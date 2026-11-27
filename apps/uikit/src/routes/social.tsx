@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { AppIcons } from "../pages/social/appIcons.tsx"
 import { DefaultCard, LegalCard, PaperCard } from "../pages/social/cards.tsx"
 import { AgentsCard, AssistantCard, AutomationsCard, SafetyCard } from "../pages/social/sectionCards.tsx"
+import { XAvatar, XHeader } from "../pages/social/xProfile.tsx"
 
 export const Route = createFileRoute("/social")({ component: KitSocial })
 
@@ -52,6 +53,12 @@ function KitSocial() {
       </Shown>
       <Shown name="Legal" use="Terms, privacy policy and risk disclosure">
         <LegalCard />
+      </Shown>
+      <Shown name="X header" use="The profile header on X, 1500 × 500 (the picture covers its bottom left)">
+        <XHeader />
+      </Shown>
+      <Shown name="X profile picture" use="The profile picture on X, 400 × 400, cropped to a circle">
+        <XAvatar />
       </Shown>
       <section className="grid gap-3">
         <b className="text-body font-semibold">App icons</b>
