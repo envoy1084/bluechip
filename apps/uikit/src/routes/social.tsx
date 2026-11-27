@@ -3,6 +3,14 @@ import type { ReactNode } from "react"
 import { AppIcons } from "../pages/social/appIcons.tsx"
 import { DefaultCard, LegalCard, PaperCard } from "../pages/social/cards.tsx"
 import { AgentsCard, AssistantCard, AutomationsCard, SafetyCard } from "../pages/social/sectionCards.tsx"
+import {
+  XHeaderAgent,
+  XHeaderBlue,
+  XHeaderButterflies,
+  XHeaderGarden,
+  XHeaderMarket,
+  XHeaderTickers
+} from "../pages/social/xHeaders.tsx"
 import { XAvatar, XHeader } from "../pages/social/xProfile.tsx"
 
 export const Route = createFileRoute("/social")({ component: KitSocial })
@@ -56,6 +64,24 @@ function KitSocial() {
       </Shown>
       <Shown name="X header" use="The profile header on X, 1500 × 500 (the picture covers its bottom left)">
         <XHeader />
+      </Shown>
+      <Shown name="X header: butterflies" use="Another header to choose from, 1500 × 500">
+        <XHeaderButterflies />
+      </Shown>
+      <Shown name="X header: market" use="Another header to choose from, 1500 × 500">
+        <XHeaderMarket />
+      </Shown>
+      <Shown name="X header: blue" use="Another header to choose from, 1500 × 500">
+        <XHeaderBlue />
+      </Shown>
+      <Shown name="X header: tickers" use="Another header to choose from, 1500 × 500">
+        <XHeaderTickers />
+      </Shown>
+      <Shown name="X header: agent" use="Another header to choose from, 1500 × 500">
+        <XHeaderAgent />
+      </Shown>
+      <Shown name="X header: garden" use="Another header to choose from, 1500 × 500">
+        <XHeaderGarden />
       </Shown>
       <Shown name="X profile picture" use="The profile picture on X, 400 × 400, cropped to a circle">
         <XAvatar />
