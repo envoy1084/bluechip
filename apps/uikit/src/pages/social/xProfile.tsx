@@ -3,8 +3,8 @@ import { Halftone } from "@bluechip/ui/motion/halftone"
 import { Capture, Headline, Lede } from "./frame.tsx"
 
 /**
- * X's profile header, 1500×500. X lays the profile picture over its bottom left (about 330 px wide on this scale) and
- * crops the top and bottom on phones, so the words sit in the upper middle and nothing important goes in that corner.
+ * X's profile header, 1500×500. X lays the profile picture over its bottom left (its top reaches about y 310 on this
+ * scale) and crops the top and bottom on phones, so the words sit high and nothing important goes in that corner.
  */
 export function XHeader() {
   return (
@@ -21,12 +21,12 @@ export function XHeader() {
         interactive={false}
         className="absolute top-0 right-[40px] h-full w-[480px]"
       />
-      <div className="relative grid h-full w-[960px] content-center gap-5 pb-[70px] pl-[120px]">
+      <div className="relative grid h-full w-[1000px] content-center gap-5 pb-[150px] pl-[120px]">
         <Headline className="text-[64px]">
           Agents trade stocks.<br />
           <span className="text-blue">You set the limits.</span>
         </Headline>
-        <Lede className="max-w-[640px] text-[24px]">
+        <Lede className="text-[23px] whitespace-nowrap">
           AI agents trade tokenized US stocks on Base, inside limits you lock with Face ID.
         </Lede>
       </div>
