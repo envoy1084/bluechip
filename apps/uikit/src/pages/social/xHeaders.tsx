@@ -42,7 +42,7 @@ export function XHeaderButterflies() {
         cell={9}
         still
         interactive={false}
-        className="absolute inset-y-0 right-0 w-[820px]"
+        className="absolute top-[70px] right-0 h-[500px] w-[820px]"
       />
       <Words
         title={
