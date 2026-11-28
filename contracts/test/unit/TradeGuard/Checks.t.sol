@@ -30,6 +30,21 @@ contract TradeGuardChecksTest is TradeGuardTest {
         finish(context);
     }
 
+    function test_cashLeavingWithoutAStockArrivingReverts() public {
+        bytes memory context = begin();
+        usdc.burn(account, 100e6);
+
+        vm.expectRevert(TradeGuard.CashWithoutStock.selector);
+        finish(context);
+    }
+
+    function test_cashArrivingWithoutAStockLeavingPasses() public {
+        bytes memory context = begin();
+        usdc.mint(account, 100e6);
+
+        finish(context);
+    }
+
     function test_aStockArrivingWithoutPaymentReverts() public {
         bytes memory context = begin();
         stocks[0].mint(account, 1e8);

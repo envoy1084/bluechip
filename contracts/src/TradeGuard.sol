@@ -40,6 +40,8 @@ contract TradeGuard is ExecutionPolicyBase {
     error SequencerDown();
     /// @notice The operation left an allowance of `token` to `spender`: a route took less than it was approved for.
     error AllowanceLeft(address token, address spender);
+    /// @notice USDC left the account and no stock the guard reads arrived or left: a route paid someone else.
+    error CashWithoutStock();
 
     bytes4 internal constant APPROVE = 0x095ea7b3;
     uint256 internal constant APPROVE_LENGTH = 4 + 2 * 32;
@@ -123,9 +125,13 @@ contract TradeGuard is ExecutionPolicyBase {
         }
 
         (bool stockMoved, Outcome.Input memory input) = _measure(config, account, context[balancesStart:approvalsStart]);
-        // As before v1: an operation that moved no stock has nothing for the rules to judge (validation lets an agent
-        // make no other calls).
-        if (!stockMoved) return;
+        // An operation that moved no stock has nothing for the rules to judge, unless USDC left: no agent operation
+        // pays out cash for nothing (gas paid in USDC is the paymaster's, after the operation), so a route that did,
+        // through a venue validation can't read inside, is refused here.
+        if (!stockMoved) {
+            if (input.cashAfter < input.cashBefore) revert CashWithoutStock();
+            return;
+        }
 
         _checkSequencer();
         _price(config, input);
