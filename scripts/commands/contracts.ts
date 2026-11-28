@@ -1,6 +1,6 @@
 import { baseDeployment } from "@bluechip/chain/deployments/Base"
 import { type Rpc, rpc } from "@bluechip/devnet/Controls"
-import { Console, Effect, FileSystem, Path, Schema } from "effect"
+import { Console, Effect, FileSystem, Option, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { parseEnv } from "node:util"
 import { type Abi, createPublicClient, createWalletClient, formatEther, type Hex, http, publicActions } from "viem"
@@ -9,6 +9,7 @@ import { base, baseSepolia } from "viem/chains"
 
 import { addressOf, CONTRACTS, type ContractSpec, deployedModule, initCodeOf } from "../contracts/artifacts.ts"
 import { contractStatus, deployContracts, type Deployment } from "../contracts/deploy.ts"
+import { BYTECODE_DIR, writeBytecodeFixtures } from "../contracts/fixtures.ts"
 import { deployPaper, sepoliaModule } from "../contracts/paper.ts"
 import { seedPrices } from "../contracts/paperPrices.ts"
 import { CheckFailed, SetupError, ToolFailed } from "../errors.ts"
@@ -19,6 +20,9 @@ export const DEPLOYED_MODULE = "packages/chain/src/policies/Deployed.ts"
 
 /** Where `contracts deploy --network sepolia` writes paper's addresses. */
 export const SEPOLIA_MODULE = "packages/chain/src/deployments/Sepolia.ts"
+
+/** Production's environment: its Base RPC (never printed), read for the test fixtures. */
+export const PRODUCTION_ENV = "deploy/.env.production"
 
 /** Paper's server environment: its Base Sepolia RPC, the operator's key, Alpaca's and BaseScan's keys (never printed). */
 export const PAPER_ENV = "deploy/.env.paper"
@@ -260,7 +264,44 @@ const status = Command.make("status", { rpcUrl }).pipe(
   )
 )
 
+const block = Flag.String("block").pipe(
+  Flag.optional,
+  Flag.withDescription("The Base block to read the fixtures at (default: the latest)")
+)
+
+const fixtures = Command.make("fixtures", { block }).pipe(
+  Command.withDescription(`Read the account stack's bytecode from Base into ${BYTECODE_DIR}, at one block`),
+  Command.withHandler(({ block }) =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = process.cwd()
+      const env = parseEnv(yield* fs.readFileString(path.join(root, PRODUCTION_ENV)).pipe(Effect.orDie))
+      const url = env["BASE_RPC_URL"]
+      if (url === undefined) return yield* SetupError.make({ message: `${PRODUCTION_ENV} needs BASE_RPC_URL` })
+
+      const client = createPublicClient({ chain: base, transport: http(url) })
+      const at = Option.isSome(block)
+        ? BigInt(block.value)
+        : yield* Effect.tryPromise({
+          try: () => client.getBlockNumber(),
+          catch: () => ToolFailed.make({ tool: "contracts fixtures", output: "reading Base's latest block failed" })
+        })
+      const manifest = yield* writeBytecodeFixtures(
+        (address, blockNumber) => client.getCode({ address, blockNumber }),
+        base.id,
+        at,
+        path.join(root, BYTECODE_DIR)
+      )
+      for (const contract of manifest.contracts) {
+        yield* Console.log(`contracts: ${contract.name} ${contract.address} ${contract.codeHash}`)
+      }
+      yield* Console.log(`contracts: wrote ${manifest.contracts.length} fixtures at Base block ${manifest.block}`)
+    })
+  )
+)
+
 export const contracts = Command.make("contracts").pipe(
   Command.withDescription("bluechip's onchain policies (Foundry, in contracts/)"),
-  Command.withSubcommands([build, test, snapshot, deploy, status])
+  Command.withSubcommands([build, test, snapshot, deploy, status, fixtures])
 )
