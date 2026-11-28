@@ -133,8 +133,8 @@ contract KyberCallsTest is Test {
         bytes memory data = swapData(description(account));
         uint256 srcToken = descStart(data);
         assembly ("memory-safe") {
-            let at := add(add(data, 0x20), srcToken)
-            mstore(at, or(mload(at), shl(160, 1)))
+            let position := add(add(data, 0x20), srcToken)
+            mstore(position, or(mload(position), shl(160, 1)))
         }
 
         (bool ok,) = calls.kyber(data, account);
