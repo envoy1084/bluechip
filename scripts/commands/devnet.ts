@@ -47,8 +47,8 @@ const capture = Command.make("capture").pipe(
       }, Effect.orDie)
       const helpers = { mockFeed: yield* runtime("MockFeed"), poolSeeder: yield* runtime("PoolSeeder") }
       yield* (yield* Tools).run("forge", ["build", "--quiet"], { cwd: path.join(root, "contracts") })
-      const policies = (yield* builtContracts(root)).map(({ address, initCode, spec }) => ({
-        label: spec.label,
+      const policies = (yield* builtContracts(root)).map(({ address, initCode, label }) => ({
+        label,
         address,
         initCode
       }))

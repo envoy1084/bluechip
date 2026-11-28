@@ -1,86 +1,108 @@
-import { baseDeployment } from "@bluechip/chain/deployments/Base"
 import { type Rpc, rpc } from "@bluechip/devnet/Controls"
 import { Console, Effect, FileSystem, Option, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { parseEnv } from "node:util"
-import { type Abi, createPublicClient, createWalletClient, formatEther, type Hex, http, publicActions } from "viem"
+import { createPublicClient, type Hex, http, zeroAddress } from "viem"
 import { privateKeyToAccount } from "viem/accounts"
-import { base, baseSepolia } from "viem/chains"
+import { base } from "viem/chains"
 
-import { addressOf, CONTRACTS, type ContractSpec, deployedModule, initCodeOf } from "../contracts/artifacts.ts"
+import { type BuiltContract, deployedModule, readBuiltContracts } from "../contracts/artifacts.ts"
 import { contractStatus, deployContracts, type Deployment } from "../contracts/deploy.ts"
 import { BYTECODE_DIR, writeBytecodeFixtures } from "../contracts/fixtures.ts"
-import { deployPaper, sepoliaModule } from "../contracts/paper.ts"
-import { seedPrices } from "../contracts/paperPrices.ts"
+import {
+  broadcastCreations,
+  BroadcastRun,
+  completeRecords,
+  DeploymentFile,
+  type DeploymentSource,
+  type DeploymentTransaction,
+  sepoliaModule
+} from "../contracts/records.ts"
 import { CheckFailed, SetupError, ToolFailed } from "../errors.ts"
 import { Tools } from "../services/Tools.ts"
 
 /** Where the generated addresses and ABIs go. */
 export const DEPLOYED_MODULE = "packages/chain/src/policies/Deployed.ts"
 
-/** Where `contracts deploy --network sepolia` writes paper's addresses. */
+/** Where `contracts record --network sepolia` writes paper's addresses. */
 export const SEPOLIA_MODULE = "packages/chain/src/deployments/Sepolia.ts"
 
-/** Production's environment: its Base RPC (never printed), read for the test fixtures. */
+/** Production's environment: its Base RPC (never printed), read for Base's scripts and the test fixtures. */
 export const PRODUCTION_ENV = "deploy/.env.production"
 
-/** Paper's server environment: its Base Sepolia RPC, the operator's key, Alpaca's and BaseScan's keys (never printed). */
+/** Paper's server environment: its Base Sepolia RPC, the operator's key and BaseScan's key (never printed). */
 export const PAPER_ENV = "deploy/.env.paper"
 
-/** The paper contracts' Foundry artifacts, deployed besides bluechip's policies (`contracts/src/paper/`). */
-const PAPER_ARTIFACTS = [
-  "TestUsdc",
-  "TestStock",
-  "PaperFeed",
-  "PaperFeedWriter",
-  "SequencerUptimeStub",
-  "PaperFactory",
-  "PaperRouter",
-  "PaperQuoter"
-] as const
+const CHAIN_IDS = { base: 8453, sepolia: 84_532 } as const
 
-const forge = Effect.fnUntraced(function*(args: ReadonlyArray<string>) {
+const contractsDir = Effect.gen(function*() {
   const path = yield* Path.Path
-  yield* (yield* Tools).run("forge", args, { cwd: path.join(process.cwd(), "contracts"), inherit: true })
+  return path.join(process.cwd(), "contracts")
 })
 
-/** A contract's Foundry artifact: its ABI and creation bytecode. */
-export const readArtifact = Effect.fn("contracts.readArtifact")(function*(root: string, name: string) {
+const forge = Effect.fnUntraced(function*(
+  args: ReadonlyArray<string>,
+  env?: Readonly<Record<string, string>>
+) {
+  const cwd = yield* contractsDir
+  yield* (yield* Tools).run("forge", args, { cwd, inherit: true, ...(env === undefined ? {} : { env }) })
+})
+
+/** A deploy environment file's settings; a missing file or setting is a setup problem, never printed. */
+const readEnv = Effect.fn("contracts.readEnv")(function*(file: string, keys: ReadonlyArray<string>) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const text = yield* fs.readFileString(path.join(root, "contracts", "out", `${name}.sol`, `${name}.json`))
-  const artifact = yield* Schema.decodeUnknownEffect(
-    Schema.fromJsonString(
-      Schema.Struct({ abi: Schema.Array(Schema.Unknown), bytecode: Schema.Struct({ object: Schema.String }) })
+  const env = parseEnv(
+    yield* fs.readFileString(path.join(process.cwd(), file)).pipe(
+      Effect.mapError(() => SetupError.make({ message: `${file} is missing` }))
     )
-  )(text)
-  return { abi: artifact.abi as Abi, bytecode: artifact.bytecode.object as Hex }
-}, Effect.orDie)
-
-/** Each contract with its ABI (TradeGuard's with the errors of `Outcome`, its checks), init code and address. */
-export const builtContracts = Effect.fn("contracts.builtContracts")(function*(root: string) {
-  const outcome = yield* readArtifact(root, "Outcome")
-  return yield* Effect.forEach(
-    CONTRACTS,
-    (spec: ContractSpec) =>
-      Effect.map(readArtifact(root, spec.name), ({ abi, bytecode }) => {
-        const initCode = initCodeOf(spec, bytecode)
-        const errors = spec.name === "TradeGuard" ? outcome.abi.filter((item) => item.type === "error") : []
-        return { spec, abi: [...abi, ...errors] as Abi, initCode, address: addressOf(spec, initCode) }
-      })
   )
+  const missing = keys.filter((key) => env[key] === undefined)
+  if (missing.length > 0) return yield* SetupError.make({ message: `${file} needs ${missing.join(", ")}` })
+  return env as Readonly<Record<string, string>>
+})
+
+/**
+ * The environment forge's scripts read for `network`: its RPC by alias (`foundry.toml`'s `base`, `paper`), Base's for
+ * paper's seed prices, and the operator's key; and the operator's address.
+ */
+const networkEnv = Effect.fn("contracts.networkEnv")(function*(network: "base" | "sepolia") {
+  const production = yield* readEnv(PRODUCTION_ENV, ["BASE_RPC_URL"])
+  if (network === "base") return { env: { BASE_RPC_URL: production["BASE_RPC_URL"]! }, operator: zeroAddress }
+
+  const paper = yield* readEnv(PAPER_ENV, ["BASE_RPC_URL", "OPERATOR_PRIVATE_KEY"])
+  const key = paper["OPERATOR_PRIVATE_KEY"]! as Hex
+  return {
+    env: {
+      BASE_RPC_URL: production["BASE_RPC_URL"]!,
+      PAPER_RPC_URL: paper["BASE_RPC_URL"]!,
+      OPERATOR_PRIVATE_KEY: key
+    },
+    operator: privateKeyToAccount(key).address
+  }
+})
+
+const alias = (network: "base" | "sepolia") => network === "base" ? "base" : "paper"
+
+/** Each contract's prediction on Base, after `Status.s.sol`'s `predict()` writes it. */
+export const builtContracts = Effect.fn("contracts.builtContracts")(function*(root: string) {
+  const path = yield* Path.Path
+  const contracts = path.join(root, "contracts")
+  yield* (yield* Tools).run("forge", ["script", "script/Status.s.sol", "--sig", "predict()", "--quiet"], {
+    cwd: contracts
+  })
+  return yield* readBuiltContracts(contracts)
 })
 
 /** Installs the Soldeer dependencies (`soldeer.lock` pins them) when a fresh checkout doesn't have them yet. */
 const installDependencies = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  if (yield* fs.exists(path.join(process.cwd(), "contracts", "dependencies"))) return
+  if (yield* fs.exists(`${yield* contractsDir}/dependencies`)) return
   yield* forge(["soldeer", "install"])
 }).pipe(Effect.orDie)
 
 const build = Command.make("build").pipe(
-  Command.withDescription(`Build the contracts and write their addresses and ABIs to ${DEPLOYED_MODULE}`),
+  Command.withDescription(`Build the contracts and write their addresses on Base and ABIs to ${DEPLOYED_MODULE}`),
   Command.withHandler(() =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
@@ -91,13 +113,13 @@ const build = Command.make("build").pipe(
       const contracts = yield* builtContracts(process.cwd())
       yield* fs.writeFileString(path.join(process.cwd(), DEPLOYED_MODULE), deployedModule(contracts))
       yield* (yield* Tools).run("pnpm", ["exec", "dprint", "fmt", DEPLOYED_MODULE])
-      for (const { address, spec } of contracts) yield* Console.log(`contracts: ${spec.name} ${address}`)
+      for (const { address, label } of contracts) yield* Console.log(`contracts: ${label} ${address}`)
     })
   )
 )
 
 const test = Command.make("test").pipe(
-  Command.withDescription("Check the contracts' formatting and lints, then run their tests (unit, fuzz, vectors)"),
+  Command.withDescription("Check the contracts' formatting and lints, then run their offline tests"),
   Command.withHandler(() =>
     Effect.gen(function*() {
       yield* installDependencies
@@ -108,15 +130,43 @@ const test = Command.make("test").pipe(
   )
 )
 
-const snapshot = Command.make("snapshot").pipe(
-  Command.withDescription("Write the contracts' gas snapshot (contracts/.gas-snapshot), without the fuzz runs"),
-  // Fuzz runs' gas changes with their random inputs, so only the fixed tests are snapshotted.
-  Command.withHandler(() => forge(["snapshot", "--no-match-path", "test/Fuzz.t.sol"]))
+const fork = Flag.Boolean("fork").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription(`Also the fork tests' snapshots, on Base through ${PRODUCTION_ENV}'s RPC`)
+)
+
+const snapshot = Command.make("snapshot", { fork }).pipe(
+  Command.withDescription("Write the gas snapshots (contracts/snapshots/), each measured cold (--isolate)"),
+  Command.withHandler(({ fork }) =>
+    Effect.gen(function*() {
+      yield* forge(["test", "--match-path", "test/gas/**", "--isolate"])
+      if (!fork) return
+      const { env } = yield* networkEnv("base")
+      yield* forge(["test", "--isolate"], { ...env, FOUNDRY_PROFILE: "fork" })
+    })
+  )
+)
+
+const network = Flag.Literals("network", ["local", "base", "sepolia"]).pipe(
+  Flag.withDefault("local"),
+  Flag.withDescription(
+    `local: an Anvil chain at --rpc-url; base: Base, from ${PRODUCTION_ENV}; sepolia: paper on Base Sepolia, from ${PAPER_ENV}`
+  )
 )
 
 const rpcUrl = Flag.String("rpc-url").pipe(
   Flag.withDefault("http://localhost:8545"),
-  Flag.withDescription("The chain's JSON-RPC URL (default: the local chain `pnpm dev` runs)")
+  Flag.withDescription("The local chain's JSON-RPC URL (default: the one `pnpm dev` runs)")
+)
+
+const broadcast = Flag.Boolean("broadcast").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription("Send the transactions (without it, forge simulates the deploy against the chain)")
+)
+
+const measuredDepth = Flag.Boolean("measured-depth").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription("Give paper's stock pools the depth measured on Base (research/v1/01-liquidity.md)")
 )
 
 const onChain = <A>(name: string, run: (node: Rpc) => Promise<A>) => (url: string) =>
@@ -130,136 +180,193 @@ const report = (deployments: ReadonlyArray<Deployment>) =>
     discard: true
   })
 
-const network = Flag.Literals("network", ["local", "sepolia"]).pipe(
-  Flag.withDefault("local"),
-  Flag.withDescription(`local: an Anvil chain at --rpc-url; sepolia: paper on Base Sepolia, from ${PAPER_ENV}`)
-)
-
-/** Paper on Base Sepolia: the operator deploys what's missing, then `SEPOLIA_MODULE` is written. */
-const deploySepolia = Effect.gen(function*() {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const root = process.cwd()
-
-  const env = parseEnv(yield* fs.readFileString(path.join(root, PAPER_ENV)).pipe(Effect.orDie))
-  const rpcUrl = env["BASE_RPC_URL"]
-  const key = env["OPERATOR_PRIVATE_KEY"]
-  if (rpcUrl === undefined || key === undefined) {
-    return yield* SetupError.make({ message: `${PAPER_ENV} needs BASE_RPC_URL and OPERATOR_PRIVATE_KEY` })
-  }
-  const keyId = env["ALPACA_API_KEY_ID"]
-  const secret = env["ALPACA_API_SECRET_KEY"]
-
-  const bytecode = Object.fromEntries(
-    yield* Effect.forEach(
-      [...PAPER_ARTIFACTS, ...CONTRACTS.map((spec) => spec.name)],
-      (name) => Effect.map(readArtifact(root, name), ({ bytecode }) => [name, bytecode] as const)
-    )
-  )
-  const client = createWalletClient({
-    account: privateKeyToAccount(key as Hex),
-    chain: baseSepolia,
-    transport: http(rpcUrl)
-  }).extend(publicActions)
-
-  const run = Effect.tryPromise({
-    try: async () => {
-      const seeds = await seedPrices(
-        baseDeployment.stocks.map((stock) => ({ symbol: stock.symbol, baseFeed: stock.feed })),
-        {
-          alpaca: keyId === undefined || secret === undefined ? undefined : { keyId, secret },
-          base: createPublicClient({ chain: base, transport: http() })
-        }
-      )
-      const before = await client.getBalance({ address: client.account.address })
-      const deployed = await deployPaper(
-        client,
-        bytecode,
-        baseDeployment.stocks.map((stock) => ({
-          symbol: stock.symbol,
-          name: stock.name,
-          price: seeds.prices.get(stock.symbol)!.price
-        }))
-      )
-      const after = await client.getBalance({ address: client.account.address })
-      return { ...deployed, seeds, spent: before - after, balance: after }
-    },
-    // viem's errors quote the RPC URL, which carries the provider's key.
-    catch: (cause) =>
-      ToolFailed.make({ tool: "contracts deploy --network sepolia", output: String(cause).replaceAll(rpcUrl, "<rpc>") })
-  })
-  const { addresses, balance, seeds, spent, steps } = yield* run
-
-  if (seeds.alpacaFailure !== undefined) yield* Console.log(`contracts: Alpaca gave no prices (${seeds.alpacaFailure})`)
-  for (const [symbol, { price, source }] of seeds.prices) {
-    yield* Console.log(`contracts: seed price ${symbol} ${Number(price) / 1e8} (${source})`)
-  }
-  for (const step of steps) yield* Console.log(`contracts: ${step.name} ${step.address} ${step.status}`)
-  yield* Console.log(`contracts: spent ${formatEther(spent)} ETH, ${formatEther(balance)} ETH left`)
-
-  yield* fs.writeFileString(path.join(root, SEPOLIA_MODULE), sepoliaModule(addresses)).pipe(Effect.orDie)
-  yield* (yield* Tools).run("pnpm", ["exec", "dprint", "fmt", SEPOLIA_MODULE])
-  yield* Console.log(`contracts: wrote ${SEPOLIA_MODULE}`)
-
-  const apiKey = env["BASESCAN_API_KEY"]
-  if (apiKey === undefined) return yield* Console.log("contracts: source verification skipped (no BASESCAN_API_KEY)")
-  // Etherscan's API (v2, one key for every chain) verifies BaseScan's; forge reads the key from its environment, so it
-  // never appears in a command line, and skips a contract verified before. BaseScan's queue can take minutes.
-  const unverified: Array<string> = []
-  for (const step of steps) {
-    if (step.source === undefined) continue
-    const verified = yield* (yield* Tools).run("forge", [
-      "verify-contract",
-      step.address,
-      step.source.artifact,
-      "--chain",
-      String(baseSepolia.id),
-      "--verifier",
-      "etherscan",
-      "--constructor-args",
-      step.source.constructorArgs,
-      "--watch",
-      "--retries",
-      "30",
-      "--delay",
-      "10"
-    ], { cwd: path.join(root, "contracts"), env: { ETHERSCAN_API_KEY: apiKey } }).pipe(
-      Effect.as(true),
-      Effect.catchTag("ToolFailed", () => Effect.succeed(false))
-    )
-    if (!verified) unverified.push(step.name)
-    const link = `https://sepolia.basescan.org/address/${step.address}#code`
-    yield* Console.log(`contracts: ${verified ? "verified" : "not verified"} ${step.name} ${link}`)
-  }
-  if (unverified.length > 0) {
-    return yield* CheckFailed.make({
-      check: "contracts verify",
-      problems: unverified.map((name) => `${name} isn't verified`)
-    })
-  }
-})
-
-const deploy = Command.make("deploy", { network, rpcUrl }).pipe(
+const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDepth }).pipe(
   Command.withDescription(
-    "Deploy the built contracts: to a local Anvil chain at their CREATE2 addresses, or paper's to Base Sepolia"
+    "Deploy bluechip's contracts with Foundry's scripts: to a local Anvil chain, Base (a dry run), or paper's to Base Sepolia"
   ),
-  Command.withHandler(({ network, rpcUrl }) =>
+  Command.withHandler(({ broadcast, measuredDepth, network, rpcUrl }) =>
     Effect.gen(function*() {
       yield* installDependencies
       yield* forge(["build", "--quiet"])
-      if (network === "sepolia") return yield* deploySepolia
-      const built = yield* builtContracts(process.cwd())
-      yield* report(yield* onChain("deploy", (node) => deployContracts(node, built))(rpcUrl))
+      if (network === "local") {
+        const built: ReadonlyArray<BuiltContract> = yield* builtContracts(process.cwd())
+        return yield* report(yield* onChain("deploy", (node) => deployContracts(node, built))(rpcUrl))
+      }
+      // Base is deployed when v1's contracts are audited (phase 16): until then only its dry run.
+      if (network === "base" && broadcast) {
+        return yield* SetupError.make({
+          message: "Base is deployed after the contracts' audit; run without --broadcast"
+        })
+      }
+
+      const { env } = yield* networkEnv(network)
+      const script = network === "base"
+        ? ["script", "script/Deploy.s.sol"]
+        : ["script", "script/PaperDeploy.s.sol", "--sig", "run(bool)", String(measuredDepth)]
+      yield* forge([...script, "--rpc-url", alias(network), ...(broadcast ? ["--broadcast"] : [])], env)
+      if (broadcast) yield* Console.log(`contracts: deployed; run contracts record --network ${network}`)
     })
   )
 )
 
-const status = Command.make("status", { rpcUrl }).pipe(
-  Command.withDescription("Show whether each built contract is at its address on a chain"),
-  Command.withHandler(({ rpcUrl }) =>
+const remoteNetwork = Flag.Literals("network", ["base", "sepolia"]).pipe(
+  Flag.withDescription(`base: Base, from ${PRODUCTION_ENV}; sepolia: paper on Base Sepolia, from ${PAPER_ENV}`)
+)
+
+const status = Command.make("status", { network, rpcUrl }).pipe(
+  Command.withDescription("Show the pre-flight checks and whether each contract is at its address on a chain"),
+  Command.withHandler(({ network, rpcUrl }) =>
     Effect.gen(function*() {
-      const built = yield* builtContracts(process.cwd())
-      yield* report(yield* onChain("status", (node) => contractStatus(node, built))(rpcUrl))
+      if (network === "local") {
+        const built = yield* builtContracts(process.cwd())
+        return yield* report(yield* onChain("status", (node) => contractStatus(node, built))(rpcUrl))
+      }
+      const { env, operator } = yield* networkEnv(network)
+      yield* forge(
+        ["script", "script/Status.s.sol", "--sig", "run(address)", operator, "--rpc-url", alias(network)],
+        env
+      )
+    })
+  )
+)
+
+/** The compiler settings in a Foundry artifact's metadata, which fix a contract's bytecode. */
+const ArtifactMetadata = Schema.Struct({
+  metadata: Schema.Struct({
+    compiler: Schema.Struct({ version: Schema.String }),
+    settings: Schema.Struct({
+      evmVersion: Schema.String,
+      optimizer: Schema.Struct({ runs: Schema.Int }),
+      viaIR: Schema.optionalKey(Schema.Boolean)
+    })
+  })
+})
+
+const record = Command.make("record", { network: remoteNetwork }).pipe(
+  Command.withDescription(
+    `Write contracts/deployments/<chainId>.json from the chain and the latest broadcast, and paper's ${SEPOLIA_MODULE}`
+  ),
+  Command.withHandler(({ network }) =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const tools = yield* Tools
+      const contracts = yield* contractsDir
+      const chainId = CHAIN_IDS[network]
+      const file = path.join(contracts, "deployments", `${chainId}.json`)
+      const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(DeploymentFile))
+      const previous = (yield* fs.exists(file))
+        ? Option.some(yield* decode(yield* fs.readFileString(file)))
+        : Option.none()
+
+      const { env, operator } = yield* networkEnv(network)
+      yield* forge(
+        ["script", "script/Status.s.sol", "--sig", "record(address)", operator, "--rpc-url", alias(network)],
+        env
+      )
+      const observed = yield* decode(yield* fs.readFileString(file))
+
+      // The creating transactions, from the latest broadcast of this network's deploy script.
+      const script = network === "base" ? "Deploy.s.sol" : "PaperDeploy.s.sol"
+      const runFile = path.join(contracts, "broadcast", script, String(chainId), "run-latest.json")
+      const run = (yield* fs.exists(runFile))
+        ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(BroadcastRun))(yield* fs.readFileString(runFile))
+        : { transactions: [] }
+      const client = createPublicClient({ transport: http(network === "base" ? env.BASE_RPC_URL : env.PAPER_RPC_URL) })
+      const created = new Map<string, DeploymentTransaction>()
+      for (const [label, hash] of broadcastCreations(observed, run)) {
+        const receipt = yield* Effect.tryPromise({
+          try: () => client.getTransactionReceipt({ hash }),
+          // viem's errors quote the RPC URL, which carries the provider's key.
+          catch: () => ToolFailed.make({ tool: "contracts record", output: `reading the receipt of ${hash} failed` })
+        })
+        created.set(label, {
+          transactionHash: hash,
+          blockNumber: Number(receipt.blockNumber),
+          blockHash: receipt.blockHash,
+          deployer: receipt.from
+        })
+      }
+
+      const commit = (yield* tools.run("git", ["rev-parse", "HEAD"])).trim()
+      const sources = new Map<string, DeploymentSource>()
+      for (const entry of Object.values(observed.contracts)) {
+        const [source, name] = entry.artifact.split(":") as [string, string]
+        const { metadata } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ArtifactMetadata))(
+          yield* fs.readFileString(path.join(contracts, "out", source, `${name}.json`))
+        )
+        sources.set(entry.artifact, {
+          commit,
+          compiler: metadata.compiler.version,
+          evmVersion: metadata.settings.evmVersion,
+          optimizerRuns: metadata.settings.optimizer.runs,
+          viaIR: metadata.settings.viaIR ?? false
+        })
+      }
+
+      const completed = completeRecords(observed, Option.getOrUndefined(previous), created, (entry) =>
+        sources.get(entry.artifact)!)
+      if (completed.problems.length > 0) {
+        return yield* CheckFailed.make({ check: "contracts record", problems: [...completed.problems] })
+      }
+      yield* fs.writeFileString(file, `${JSON.stringify(completed.file, null, 2)}\n`)
+      yield* Console.log(`contracts: recorded ${Object.keys(completed.file.contracts).length} contracts in ${file}`)
+
+      if (network !== "sepolia") {
+        return
+      }
+      yield* fs.writeFileString(path.join(process.cwd(), SEPOLIA_MODULE), sepoliaModule(completed.file))
+      yield* tools.run("pnpm", ["exec", "dprint", "fmt", SEPOLIA_MODULE])
+      yield* Console.log(`contracts: wrote ${SEPOLIA_MODULE}`)
+    })
+  )
+)
+
+const verify = Command.make("verify", { network: remoteNetwork }).pipe(
+  Command.withDescription("Verify every recorded contract's source on BaseScan (Etherscan's v2 API)"),
+  Command.withHandler(({ network }) =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const contracts = yield* contractsDir
+      const chainId = CHAIN_IDS[network]
+      const { BASESCAN_API_KEY: apiKey } = yield* readEnv(PAPER_ENV, ["BASESCAN_API_KEY"])
+      const deployed = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(DeploymentFile))(
+        yield* fs.readFileString(path.join(contracts, "deployments", `${chainId}.json`))
+      )
+
+      // forge reads the key from its environment, so it never appears on a command line, and skips a contract verified
+      // before. BaseScan's queue can take minutes.
+      const unverified: Array<string> = []
+      for (const [label, entry] of Object.entries(deployed.contracts)) {
+        const verified = yield* (yield* Tools).run("forge", [
+          "verify-contract",
+          entry.address,
+          entry.artifact,
+          "--chain",
+          String(chainId),
+          "--verifier",
+          "etherscan",
+          "--constructor-args",
+          entry.args,
+          "--watch",
+          "--retries",
+          "30",
+          "--delay",
+          "10"
+        ], { cwd: contracts, env: { ETHERSCAN_API_KEY: apiKey! } }).pipe(
+          Effect.as(true),
+          Effect.catchTag("ToolFailed", () => Effect.succeed(false))
+        )
+        if (!verified) unverified.push(label)
+        yield* Console.log(`contracts: ${verified ? "verified" : "not verified"} ${label} ${entry.address}`)
+      }
+      if (unverified.length > 0) {
+        return yield* CheckFailed.make({
+          check: "contracts verify",
+          problems: unverified.map((l) => `${l} isn't verified`)
+        })
+      }
     })
   )
 )
@@ -273,12 +380,9 @@ const fixtures = Command.make("fixtures", { block }).pipe(
   Command.withDescription(`Read the account stack's bytecode from Base into ${BYTECODE_DIR}, at one block`),
   Command.withHandler(({ block }) =>
     Effect.gen(function*() {
-      const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const root = process.cwd()
-      const env = parseEnv(yield* fs.readFileString(path.join(root, PRODUCTION_ENV)).pipe(Effect.orDie))
-      const url = env["BASE_RPC_URL"]
-      if (url === undefined) return yield* SetupError.make({ message: `${PRODUCTION_ENV} needs BASE_RPC_URL` })
+      const { BASE_RPC_URL: url } = yield* readEnv(PRODUCTION_ENV, ["BASE_RPC_URL"])
 
       const client = createPublicClient({ chain: base, transport: http(url) })
       const at = Option.isSome(block)
@@ -302,6 +406,6 @@ const fixtures = Command.make("fixtures", { block }).pipe(
 )
 
 export const contracts = Command.make("contracts").pipe(
-  Command.withDescription("bluechip's onchain policies (Foundry, in contracts/)"),
-  Command.withSubcommands([build, test, snapshot, deploy, status, fixtures])
+  Command.withDescription("bluechip's onchain contracts (Foundry, in contracts/)"),
+  Command.withSubcommands([build, test, snapshot, deploy, status, record, verify, fixtures])
 )
