@@ -5,6 +5,7 @@ import {LibERC7579} from "solady/accounts/LibERC7579.sol";
 
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
+import {PaperPaths} from "../../src/paper/PaperPaths.sol";
 import {IAllowanceHolder, IKyberRouter, ISettler, ISlipstreamRouter} from "./Venues.sol";
 
 /// @notice Builds an agent's calls and the `execute` calldata carrying them, encoded from the venues' own ABIs.
@@ -122,6 +123,42 @@ library TradeCalls {
         bytes memory settlement = abi.encodeCall(
             ISettler.execute, (ISettler.AllowedSlippage(recipient, buyToken, minOut), new bytes[](0), bytes32(0))
         );
+        return UserOpCalls.Call(
+            allowanceHolder,
+            0,
+            abi.encodeCall(IAllowanceHolder.exec, (settler, token, amount, payable(settler), settlement))
+        );
+    }
+
+    /// @notice Paper's Kyber swap (`PaperAggregator`): Kyber's calldata, its route the paper legs, `desc`'s flags as the API
+    /// sets them.
+    function paperKyberSwap(
+        address aggregator,
+        IKyberRouter.SwapDescriptionV2 memory desc,
+        PaperPaths.Leg[] memory legs
+    ) internal pure returns (UserOpCalls.Call memory) {
+        desc.srcReceivers = new address[](0);
+        desc.srcAmounts = new uint256[](0);
+        IKyberRouter.SwapExecutionParams memory execution = IKyberRouter.SwapExecutionParams({
+            callTarget: aggregator, approveTarget: aggregator, targetData: abi.encode(legs), desc: desc, clientData: ""
+        });
+        return UserOpCalls.Call(aggregator, 0, abi.encodeCall(IKyberRouter.swap, (execution)));
+    }
+
+    /// @notice Paper's 0x trade: `exec` on paper's holder handing `token` to paper's Settler, its actions the paper legs.
+    function paperZeroExExec(
+        address allowanceHolder,
+        address settler,
+        address token,
+        uint256 amount,
+        ISettler.AllowedSlippage memory slippage,
+        PaperPaths.Leg[] memory legs
+    ) internal pure returns (UserOpCalls.Call memory) {
+        bytes[] memory actions = new bytes[](legs.length);
+        for (uint256 i = 0; i < legs.length; ++i) {
+            actions[i] = abi.encode(legs[i]);
+        }
+        bytes memory settlement = abi.encodeCall(ISettler.execute, (slippage, actions, bytes32(0)));
         return UserOpCalls.Call(
             allowanceHolder,
             0,
