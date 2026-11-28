@@ -10,15 +10,63 @@ import {CallsHarness} from "../../utils/CallsHarness.sol";
 import {TradeCalls} from "../../utils/TradeCalls.sol";
 import {IAllowanceHolder, ISettler} from "../../utils/Venues.sol";
 
-/// @notice Reading 0x's `AllowanceHolder.exec` wrapping its Settler's `execute`, at the outer layer. Built from the
-/// verified ABIs: 0x's API needs a key, so there's no route it built here.
+/// @notice Reading 0x's `AllowanceHolder.exec` wrapping its Settler's `execute`, at the outer layer: on routes 0x's API
+/// built (`test/fixtures/calldata/zerox-*.json`, paying `RECIPIENT`), and on calldata built from the verified ABIs.
 contract ZeroExCallsTest is Test {
+    address internal constant RECIPIENT = 0x00000000000000000000000000000000b1C0FfEE;
+
     CallsHarness internal calls;
     address internal account = makeAddr("account");
 
     function setUp() public {
         calls = new CallsHarness();
         calls.configure(Agents.encode(Agents.momentum()), Base.USDC);
+    }
+
+    function test_aBuiltRouteBuyingAaplReadsAsItsLeg() public view {
+        (bool ok, Leg memory leg) = calls.zeroEx(fixture("zerox-buy-aapl.json"), RECIPIENT, Base.SETTLER);
+
+        assertTrue(ok);
+        assertEq(abi.encode(leg), abi.encode(Leg(Base.USDC, 100e6, Base.AAPL)));
+    }
+
+    function test_aBuiltRouteSellingAaplReadsAsItsLeg() public view {
+        (bool ok, Leg memory leg) = calls.zeroEx(fixture("zerox-sell-aapl.json"), RECIPIENT, Base.SETTLER);
+
+        assertTrue(ok);
+        assertEq(abi.encode(leg), abi.encode(Leg(Base.AAPL, 1e8, Base.USDC)));
+    }
+
+    /// @dev A route filled on Aerodrome: its actions pay the taker directly and leave the Settler's slippage terms zero,
+    /// so validation can't read who gets the output (MetaDEX's router trades the same pool, readably).
+    function test_aBuiltRouteWithoutSlippageTermsFails() public view {
+        (bool ok,) = calls.zeroEx(fixture("zerox-buy-aapl-unchecked.json"), RECIPIENT, Base.SETTLER);
+
+        assertFalse(ok);
+    }
+
+    function test_aBuiltRoutePayingAnotherAccountFails() public view {
+        (bool ok,) = calls.zeroEx(fixture("zerox-buy-aapl.json"), account, Base.SETTLER);
+
+        assertFalse(ok);
+    }
+
+    function test_aBuiltRouteThroughASettlerNotConfiguredFails() public {
+        (bool ok,) = calls.zeroEx(fixture("zerox-buy-aapl.json"), RECIPIENT, makeAddr("the previous settler"));
+
+        assertFalse(ok);
+    }
+
+    function test_aBuiltRouteCutShortFails() public view {
+        bytes memory data = fixture("zerox-buy-aapl.json");
+        // Into the Settler's slippage terms.
+        assembly ("memory-safe") {
+            mstore(data, 200)
+        }
+
+        (bool ok,) = calls.zeroEx(data, RECIPIENT, Base.SETTLER);
+
+        assertFalse(ok);
     }
 
     function test_anExecReadsAsItsLeg() public view {
@@ -99,5 +147,10 @@ contract ZeroExCallsTest is Test {
     function assertRefused(bytes memory data) internal view {
         (bool ok,) = calls.zeroEx(data, account, Base.SETTLER);
         assertFalse(ok);
+    }
+
+    function fixture(string memory name) internal view returns (bytes memory) {
+        string memory json = vm.readFile(string.concat("test/fixtures/calldata/", name));
+        return vm.parseJsonBytes(json, ".data");
     }
 }

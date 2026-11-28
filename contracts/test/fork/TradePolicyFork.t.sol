@@ -121,3 +121,37 @@ contract TradePolicyKyberForkTest is AccountTest {
         assertEq(IERC20(Base.USDC).allowance(account, Base.KYBER_ROUTER), 0, "no allowance left");
     }
 }
+
+/// @notice A route 0x's API built for the fork account (`test/fixtures/calldata/zerox-fork-buy-aapl.json`), run at the
+/// block it was built for: `TradePolicy` reads `AllowanceHolder.exec` and the Settler's slippage terms, and 0x's
+/// contracts fill it.
+contract TradePolicyZeroExForkTest is AccountTest {
+    address internal constant USDC_HOLDER = 0x4A7af46bC8aBc00048c6c7920a1488DAF568366c;
+
+    string internal route;
+    PermissionId internal permissionId;
+
+    function setUp() public {
+        route = vm.readFile("test/fixtures/calldata/zerox-fork-buy-aapl.json");
+        vm.createSelectFork("base", vm.parseJsonUint(route, ".block"));
+        setUpAccount();
+        assertEq(account, vm.parseJsonAddress(route, ".recipient"), "the account the route was built for");
+        assertEq(vm.parseJsonAddress(route, ".settler"), Base.SETTLER, "the Settler the agent lists");
+        permissionId = enable(agentSession(Agents.momentum(), keccak256("momentum")));
+        vm.prank(USDC_HOLDER);
+        IERC20(Base.USDC).transfer(account, 500e6);
+    }
+
+    function testFork_aZeroExRouteFills() public {
+        UserOpCalls.Call[] memory calls = TradeCalls.pair(
+            TradeCalls.approve(Base.USDC, Base.ALLOWANCE_HOLDER, 500e6),
+            UserOpCalls.Call(Base.ALLOWANCE_HOLDER, 0, vm.parseJsonBytes(route, ".data"))
+        );
+
+        handle(agentOp(permissionId, calls, block.timestamp));
+
+        assertEq(IERC20(Base.USDC).balanceOf(account), 0, "paid $500");
+        assertGe(IERC20(Base.AAPL).balanceOf(account), vm.parseJsonUint(route, ".minAmountOut"), "at least its minimum");
+        assertEq(IERC20(Base.USDC).allowance(account, Base.ALLOWANCE_HOLDER), 0, "no allowance left");
+    }
+}

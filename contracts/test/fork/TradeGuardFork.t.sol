@@ -215,6 +215,52 @@ contract TradeGuardKyberForkTest is Test {
     }
 }
 
+/// @notice A route 0x's API built (`test/fixtures/calldata/zerox-fork-buy-aapl.json`), run at its block by an account
+/// at the route's recipient: the guard values what 0x's Settler delivered.
+contract TradeGuardZeroExForkTest is Test {
+    address internal constant USDC_HOLDER = 0x4A7af46bC8aBc00048c6c7920a1488DAF568366c;
+    bytes32 internal constant TRADER = keccak256("trader");
+
+    string internal route;
+    GuardRunner internal runner;
+    TradeGuard internal guard;
+
+    function setUp() public {
+        route = vm.readFile("test/fixtures/calldata/zerox-fork-buy-aapl.json");
+        vm.createSelectFork("base", vm.parseJsonUint(route, ".block"));
+        runner = GuardRunner(vm.parseJsonAddress(route, ".recipient"));
+        deployCodeTo("GuardRunner.sol:GuardRunner", address(runner));
+        vm.prank(USDC_HOLDER);
+        IERC20(Base.USDC).transfer(address(runner), 510e6);
+
+        guard = new TradeGuard(Base.USDC, Base.SEQUENCER_UPTIME_FEED, 1 hours);
+        GuardConfig.Init memory init = GuardedAgents.tradeRules(GuardedAgents.momentumStocks());
+        init.opaqueSpenders = new address[](1);
+        init.opaqueSpenders[0] = Base.ALLOWANCE_HOLDER;
+        runner.configure(guard, TRADER, abi.encode(init));
+        // Steady state, as the other measurements: the ledger written once, by a small MetaDEX buy.
+        UserOpCalls.Call[] memory warmUp = TradeCalls.pair(
+            TradeCalls.approve(Base.USDC, Base.METADEX_ROUTER, 10e6),
+            TradeCalls.exactInputSingle(
+                Base.METADEX_ROUTER, Base.USDC, Base.NVDA, Base.STOCK_USDC_SPACING, address(runner), 10e6, 1
+            )
+        );
+        runner.run(guard, TRADER, warmUp);
+    }
+
+    function testFork_aZeroExRoutePasses() public {
+        UserOpCalls.Call[] memory calls = TradeCalls.pair(
+            TradeCalls.approve(Base.USDC, Base.ALLOWANCE_HOLDER, 500e6),
+            UserOpCalls.Call(Base.ALLOWANCE_HOLDER, 0, vm.parseJsonBytes(route, ".data"))
+        );
+
+        GuardRunner.Gas memory gas = runner.run(guard, TRADER, calls);
+
+        vm.snapshotValue("traderZeroExBuy", gas.pre + gas.post);
+        assertGe(IERC20(Base.AAPL).balanceOf(address(runner)), vm.parseJsonUint(route, ".minAmountOut"));
+    }
+}
+
 /// @notice One guarded buy end to end on Base: the agent's operation through the EntryPoint, validated by `TradePolicy`
 /// and `SessionHook` in Smart Sessions, run by Kernel through `executeUserOp`, the guard around MetaDEX's real swap.
 contract TradeGuardAccountForkTest is AccountTest {

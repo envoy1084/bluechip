@@ -23,7 +23,7 @@ library Base {
     address internal constant METADEX_ROUTER = 0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418;
     address internal constant KYBER_ROUTER = 0x6131B5fae19EA4f9D964eAc0408E4408b66337b5;
     address internal constant ALLOWANCE_HOLDER = 0x0000000000001fF3684f28c67538d4D072C22734;
-    address internal constant SETTLER = 0x7130a552999C7e2cae6B38F9336e90c457ABD47d;
+    address internal constant SETTLER = 0x103502909141F7025a94b7b99A276dCD128e21a8;
 
     // MetaDEX pools' tick spacings: every stock's USDC pool, the deepest USDC/cbBTC pool and MSTR's cbBTC pool.
     int24 internal constant STOCK_USDC_SPACING = 10;
