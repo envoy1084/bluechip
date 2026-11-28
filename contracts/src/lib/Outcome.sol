@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {Holding, Valuation} from "../rules/IOutcomeRule.sol";
 import {TradeMath} from "./TradeMath.sol";
+import {Holding, Valuation} from "./Valuation.sol";
 
 /// @notice What `TradeGuard` checks itself before its rules: which stocks moved (each allowed, in the agent's
 /// direction, paid for in USDC) and the portfolio's value before and after at Chainlink's prices, checking each price
@@ -35,9 +35,10 @@ library Outcome {
         uint32 pausedAge;
     }
 
-    /// @notice One stock the portfolio is valued over: whether the agent may trade it, the account's balance before and
-    /// after, and its feed's answer and update time (read only for stocks held before or after).
+    /// @notice One stock judged: its position in the guard's markets, whether the agent may trade it, the account's balance
+    /// before and after, and its feed's answer and update time (read only for stocks held before or after).
     struct Stock {
+        uint256 index;
         address token;
         bool allowed;
         uint256 before;
@@ -78,8 +79,10 @@ library Outcome {
             uint256 age = input.time > stock.updatedAt ? input.time - stock.updatedAt : 0;
             if (age > input.prices.pausedAge) revert PricesStale(stock.token);
 
+            // The price is above 0 (checked above).
             // forge-lint: disable-next-line(unsafe-typecast)
-            Holding memory holding = Holding(i, stock.token, stock.before, stock.afterward, uint256(stock.price));
+            uint256 price = uint256(stock.price);
+            Holding memory holding = Holding(stock.index, stock.token, stock.before, stock.afterward, price);
             valuation.holdings[held++] = holding;
             valuation.totalBefore += stock.before.valueOf(holding.price);
             valuation.totalAfter += stock.afterward.valueOf(holding.price);

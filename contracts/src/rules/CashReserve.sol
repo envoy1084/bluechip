@@ -2,11 +2,11 @@
 pragma solidity 0.8.38;
 
 import {TradeMath} from "../lib/TradeMath.sol";
-import {IOutcomeRule, Valuation} from "./IOutcomeRule.sol";
+import {Valuation} from "../lib/Valuation.sol";
 
-/// @title CashReserveRule
+/// @title CashReserve
 /// @notice Cash that the operation spent stays at or above the reserve's share of the portfolio.
-contract CashReserveRule is IOutcomeRule {
+library CashReserve {
     /// @notice The smallest share of the portfolio kept in cash, in basis points.
     struct Config {
         uint16 minBps;
@@ -15,9 +15,7 @@ contract CashReserveRule is IOutcomeRule {
     /// @notice Cash would fall under the reserve.
     error UnderCashReserve();
 
-    /// @inheritdoc IOutcomeRule
-    function check(Valuation calldata valuation, bytes calldata config, bytes32, address) external pure {
-        Config memory limits = abi.decode(config, (Config));
+    function check(Valuation memory valuation, Config memory limits) internal pure {
         if (
             valuation.cashAfter < valuation.cashBefore
                 && valuation.cashAfter * TradeMath.BPS < limits.minBps * valuation.totalAfter

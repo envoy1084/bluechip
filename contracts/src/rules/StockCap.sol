@@ -2,11 +2,11 @@
 pragma solidity 0.8.38;
 
 import {TradeMath} from "../lib/TradeMath.sol";
-import {IOutcomeRule, Valuation} from "./IOutcomeRule.sol";
+import {Valuation} from "../lib/Valuation.sol";
 
-/// @title StockCapRule
+/// @title StockCap
 /// @notice A stock the operation bought ends at most the cap's share of the portfolio.
-contract StockCapRule is IOutcomeRule {
+library StockCap {
     using TradeMath for uint256;
 
     /// @notice The largest share of the portfolio one stock may reach through a buy, in basis points.
@@ -17,11 +17,8 @@ contract StockCapRule is IOutcomeRule {
     /// @notice A stock the operation bought would pass the most the portfolio may hold of one stock.
     error OverStockCap(address token);
 
-    /// @inheritdoc IOutcomeRule
-    function check(Valuation calldata valuation, bytes calldata config, bytes32, address) external pure {
-        Config memory limits = abi.decode(config, (Config));
-
-        for (uint256 i; i < valuation.holdings.length; ++i) {
+    function check(Valuation memory valuation, Config memory limits) internal pure {
+        for (uint256 i = 0; i < valuation.holdings.length; ++i) {
             if (valuation.holdings[i].afterward <= valuation.holdings[i].before) continue;
 
             uint256 value = valuation.holdings[i].afterward.valueOf(valuation.holdings[i].price);

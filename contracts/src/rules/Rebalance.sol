@@ -2,13 +2,13 @@
 pragma solidity 0.8.38;
 
 import {TradeMath} from "../lib/TradeMath.sol";
-import {IOutcomeRule, Valuation} from "./IOutcomeRule.sol";
+import {Valuation} from "../lib/Valuation.sol";
 
-/// @title RebalanceRule
+/// @title Rebalance
 /// @notice Index Coop's rebalancing rules on the net moves (`packages/domain/src/agents/Rebalance.ts`): trade only
 /// when the portfolio has drifted past the band, move each asset toward its target and not past it, get closer to the
 /// target mix, and lose no more than the collar.
-contract RebalanceRule is IOutcomeRule {
+library Rebalance {
     using TradeMath for uint256;
 
     /// @notice The target mix (cash, then one target per valued stock, in the guard's order) and the tolerances, all in
@@ -32,12 +32,9 @@ contract RebalanceRule is IOutcomeRule {
     error NoProgress();
     /// @notice A Rebalancer's trade cost the portfolio more than the collar.
     error LosesValue();
-    /// @notice The configuration has fewer targets than the guard values stocks.
-    error TargetsMismatch();
 
-    /// @inheritdoc IOutcomeRule
-    function check(Valuation calldata valuation, bytes calldata config, bytes32, address) external pure {
-        Config memory limits = abi.decode(config, (Config));
+    /// @dev The guard checks at configure that there is one target per market.
+    function check(Valuation memory valuation, Config memory limits) internal pure {
         // Cash, then every valued stock: one the account never held is worth nothing either side.
         uint256 count = limits.targetBps.length + 1;
         uint256[] memory before = new uint256[](count);
@@ -51,7 +48,6 @@ contract RebalanceRule is IOutcomeRule {
         }
         for (uint256 i; i < valuation.holdings.length; ++i) {
             uint256 index = valuation.holdings[i].index;
-            if (index >= limits.targetBps.length) revert TargetsMismatch();
             before[index + 1] = valuation.holdings[i].before.valueOf(valuation.holdings[i].price);
             afterward[index + 1] = valuation.holdings[i].afterward.valueOf(valuation.holdings[i].price);
         }
@@ -87,7 +83,7 @@ contract RebalanceRule is IOutcomeRule {
         uint256 valueBefore,
         uint256 valueAfter,
         uint256 target,
-        Valuation calldata valuation,
+        Valuation memory valuation,
         Config memory limits
     ) private pure {
         if (valueAfter == valueBefore) return;
