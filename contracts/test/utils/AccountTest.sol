@@ -31,6 +31,9 @@ import {TradeCalls} from "./TradeCalls.sol";
 abstract contract AccountTest is Test {
     uint256 internal constant MODULE_TYPE_VALIDATOR = 1;
     bytes4 internal constant EXECUTE = 0xe9ae5c53;
+    /// @dev Kernel runs an operation through `executeUserOp` when its validation has a hook, and checks the selector of
+    /// the call inside it against the validator's.
+    bytes4 internal constant EXECUTE_USER_OP = 0x8dd7712f;
 
     IEntryPoint internal entryPoint = IEntryPoint(Base.ENTRY_POINT);
     ISmartSession internal smartSession = ISmartSession(Base.SMART_SESSION);
@@ -51,10 +54,29 @@ abstract contract AccountTest is Test {
         vm.deal(account, 10 ether);
     }
 
+    /// @dev As `setUpAccount`, with `SessionHook` bound to Smart Sessions' validation, so the account runs a session's
+    /// execution policies around its operations.
+    function setUpGuardedAccount() internal {
+        policy = new TradePolicy(Base.USDC);
+        owner = makeAddr("owner");
+        (agent, agentKey) = makeAddrAndKey("agent");
+        account = createAccount(
+            owner, Base.SESSION_HOOK, abi.encodePacked(bytes1(0xff), abi.encode(address(smartSession))), EXECUTE
+        );
+        vm.deal(account, 10 ether);
+    }
+
     function createAccount(address accountOwner) internal returns (address) {
-        // Smart Sessions as a validator, without a hook, allowed to validate `execute`.
-        bytes memory installData =
-            abi.encodePacked(address(1), abi.encode(bytes(""), bytes(""), abi.encodePacked(EXECUTE)));
+        return createAccount(accountOwner, address(1), "", EXECUTE);
+    }
+
+    /// @dev Smart Sessions as a validator allowed to validate `selector`, with `hook` (`address(1)` for none) installed
+    /// with `hookData` (Kernel's flag byte, then the hook's install data).
+    function createAccount(address accountOwner, address hook, bytes memory hookData, bytes4 selector)
+        internal
+        returns (address)
+    {
+        bytes memory installData = abi.encodePacked(hook, abi.encode(bytes(""), hookData, abi.encodePacked(selector)));
         bytes[] memory initConfig = new bytes[](1);
         initConfig[0] =
             abi.encodeCall(IKernel.installModule, (MODULE_TYPE_VALIDATOR, address(smartSession), installData));
@@ -98,12 +120,31 @@ abstract contract AccountTest is Test {
     function agentOp(PermissionId permissionId, UserOpCalls.Call[] memory calls, uint256 time)
         internal
         view
+        returns (ERC4337.PackedUserOperation memory)
+    {
+        return agentOp(permissionId, TradeCalls.execute(calls, time));
+    }
+
+    /// @notice As `agentOp`, run through `executeUserOp` and tagged for `SessionHook` with the session, as
+    /// `packages/chain` sends a guarded agent's operations.
+    function guardedOp(PermissionId permissionId, UserOpCalls.Call[] memory calls, uint256 time)
+        internal
+        view
+        returns (ERC4337.PackedUserOperation memory)
+    {
+        bytes memory tag = abi.encodePacked(PermissionId.unwrap(permissionId), keccak256("namera.session-hook.tag"));
+        return agentOp(permissionId, abi.encodePacked(EXECUTE_USER_OP, TradeCalls.execute(calls, time), tag));
+    }
+
+    function agentOp(PermissionId permissionId, bytes memory callData)
+        internal
+        view
         returns (ERC4337.PackedUserOperation memory op)
     {
         uint192 key = uint192(bytes24(abi.encodePacked(bytes1(0), bytes1(0x01), address(smartSession), bytes2(0))));
         op.sender = account;
         op.nonce = entryPoint.getNonce(account, key);
-        op.callData = TradeCalls.execute(calls, time);
+        op.callData = callData;
         op.accountGasLimits = bytes32((uint256(2_000_000) << 128) | 2_000_000);
         op.preVerificationGas = 100_000;
         op.gasFees = bytes32((uint256(1 gwei) << 128) | 1 gwei);

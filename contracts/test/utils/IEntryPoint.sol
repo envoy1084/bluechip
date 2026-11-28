@@ -18,6 +18,10 @@ interface IEntryPoint {
         uint256 actualGasUsed
     );
 
+    event UserOperationRevertReason(
+        bytes32 indexed userOpHash, address indexed sender, uint256 nonce, bytes revertReason
+    );
+
     function handleOps(ERC4337.PackedUserOperation[] calldata ops, address payable beneficiary) external;
     function getUserOpHash(ERC4337.PackedUserOperation calldata userOp) external view returns (bytes32);
     function getNonce(address sender, uint192 key) external view returns (uint256);

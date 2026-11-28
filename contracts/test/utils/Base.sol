@@ -16,6 +16,9 @@ library Base {
     address internal constant TSLA = 0xb2000000000000000000001e800a7f5189430cD0;
     address internal constant GOOGL = 0xb2000000000000000000002D0BA3164cc74f58B7;
 
+    /// @dev Chainlink's L2 sequencer uptime feed.
+    address internal constant SEQUENCER_UPTIME_FEED = 0xBCF85224fc0756B9Fa45aA7892530B47e10b6433;
+
     // Venues.
     address internal constant METADEX_ROUTER = 0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418;
     address internal constant KYBER_ROUTER = 0x6131B5fae19EA4f9D964eAc0408E4408b66337b5;
@@ -34,4 +37,5 @@ library Base {
     address internal constant SMART_SESSION = 0x26e62071c25F003BA503898e0d716Cd98CEF6e80;
     address internal constant ECDSA_SESSION_VALIDATOR = 0xee0a318cE5B01D2867a90fc216890Ab96cA6490F;
     address internal constant ALLOW_POLICY = 0xD7FFA7B9537E8E566E0BD261A6E55F36e09D51B4;
+    address internal constant SESSION_HOOK = 0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519;
 }
