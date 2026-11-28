@@ -1,0 +1,56 @@
+{
+  "chainId": 8453,
+  "block": "63237720",
+  "contracts": [
+    {
+      "name": "entrypoint-0.7",
+      "address": "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
+      "codeHash": "0x8db5ff695839d655407cc8490bb7a5d82337a86a6b39c3f0258aa6c3b582fc58"
+    },
+    {
+      "name": "entrypoint-0.7-sender-creator",
+      "address": "0xEFC2c1444eBCC4Db75e7613d20C6a62fF67A167C",
+      "codeHash": "0x283c9d14378f5f4c4e24045b87d621d48443fa5b4af7dd7180a599b3756a7689"
+    },
+    {
+      "name": "kernel-3.3-factory",
+      "address": "0x2577507b78c2008Ff367261CB6285d44ba5eF2E9",
+      "codeHash": "0xcc4b1b98f5716bf61042d87bfedd4709a5c9a597c41f3bb0e6fb6fe1a4ebd37a"
+    },
+    {
+      "name": "kernel-3.3-implementation",
+      "address": "0xd6CEDDe84be40893d153Be9d467CD6aD37875b28",
+      "codeHash": "0xe5b56d82025d2358308f77833fe29c3856b1a7a0f7a4b9f86b1fd77da3e3b4fb"
+    },
+    {
+      "name": "kernel-ecdsa-validator",
+      "address": "0x845ADb2C711129d4f3966735eD98a9F09fC4cE57",
+      "codeHash": "0x2f8b585e669feb673b21af5666d38b5a9ef3c361cf29a48299240fa97c890708"
+    },
+    {
+      "name": "namera-smart-session",
+      "address": "0x26e62071c25F003BA503898e0d716Cd98CEF6e80",
+      "codeHash": "0xd698d06f9e2d93beabe240e688147e83b595300cc0b3d2df33ab4418db176797"
+    },
+    {
+      "name": "namera-ecdsa-session-validator",
+      "address": "0xee0a318cE5B01D2867a90fc216890Ab96cA6490F",
+      "codeHash": "0x385d0b8465d39b75616f6d984e62ae0890cde95cfc914a88cea9d6bb485d0dcd"
+    },
+    {
+      "name": "namera-allow-policy",
+      "address": "0xD7FFA7B9537E8E566E0BD261A6E55F36e09D51B4",
+      "codeHash": "0x85afaff9140173f4f0cd8153cbe617c0d7055a6eb9f3a47ab40ffc3155e6e456"
+    },
+    {
+      "name": "namera-session-hook",
+      "address": "0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519",
+      "codeHash": "0x5a96158d6cdf7bb1709ae5b67f9427196e40d8c36a5e082d4aabbd469bfd3d5c"
+    },
+    {
+      "name": "namera-webauthn-validator",
+      "address": "0x2E041Cf8D0374D339EBaa86774baEEA36Af241a0",
+      "codeHash": "0x7f38e0f43f7dcea268d66c1f0da6196fc6f10cd46d4deab07fffb3229a6cf874"
+    }
+  ]
+}
