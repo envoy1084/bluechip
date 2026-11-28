@@ -21,6 +21,10 @@ no_match_path = "test/fork/**"
 fs_permissions = [
   { access = "read", path = "./test/vectors.json" },
   { access = "read", path = "./test/fixtures" },
+  # Scripts read the build's artifacts and write what `Status.s.sol` records and predicts.
+  { access = "read", path = "./out" },
+  { access = "read-write", path = "./out/predicted" },
+  { access = "read-write", path = "./deployments" },
 ]
 
 [fmt]
@@ -50,9 +54,11 @@ runs = 256
 depth = 64
 fail_on_revert = true
 
-# Fork tests pin their block (`test/fork/`), so Foundry's RPC cache serves repeat runs.
+# Fork tests pin their block (`test/fork/`), so Foundry's RPC cache serves repeat runs. Scripts take a chain by its
+# alias, so no URL (and its provider key) is on a command line.
 [rpc_endpoints]
 base = "${BASE_RPC_URL}"
+paper = "${PAPER_RPC_URL}"
 
 # `FOUNDRY_PROFILE=fork forge test`: only `test/fork/`, on Base's hardfork, which runs the B20 stock tokens'
 # precompiles, and a fixed fuzz seed so a fork's RPC reads repeat from the cache.
