@@ -6,16 +6,17 @@ import {PolicyBase, VALIDATION_FAILED} from "namera/policies/lib/PolicyBase.sol"
 
 /// @title RecoveryDelayPolicy
 /// @notice bluechip's account recovery delay. A recovery key's session may change the account's owners only with a
-/// call the account asked for, by its hash, at least the configured delay before, and that nobody cancelled since.
-/// During the wait the account (any owner, or a key allowed to cancel) can cancel the request.
-/// @dev An action policy (init data `abi.encode(uint256 delay)`) on each owner change the recovery session may make.
+/// call the account asked for, by its hash, at least 48 hours before, and that nobody cancelled since. During the wait
+/// the account (any owner, or a key allowed to cancel) can cancel the request.
+/// @dev An action policy (empty init data: the delay is the same for every account) on each owner change the recovery
+/// session may make.
 /// Validation can't read the clock (ERC-7562), so `checkAction` returns the request's due time as ERC-4337
 /// `validAfter` and the EntryPoint refuses the operation before it. Each request is consumed when an operation uses
 /// it, so a recovery can't be replayed later. Requests are keyed `callHash => account`, associated with the account.
 // slither-disable-next-line missing-inheritance
 contract RecoveryDelayPolicy is PolicyBase, IActionPolicy {
-    /// @notice The shortest delay a recovery may have.
-    uint256 public constant MIN_DELAY = 1 days;
+    /// @notice How long a recovery waits between its request and its owner changes.
+    uint256 public constant DELAY = 48 hours;
 
     /// @dev ERC-4337 validation data keeps `validAfter` in its top 48 bits.
     uint256 private constant VALID_AFTER_SHIFT = 208;
@@ -26,26 +27,25 @@ contract RecoveryDelayPolicy is PolicyBase, IActionPolicy {
     event RecoveryCancelled(address indexed account, bytes32 indexed callHash);
     event RecoveryUsed(address indexed account, bytes32 indexed callHash);
 
-    /// @notice The configured delay is under `MIN_DELAY`, or too long to add to a time.
-    error InvalidDelay(uint256 delay);
-    /// @notice There is no request for this call to cancel.
-    error NotRequested(bytes32 callHash);
+    /// @notice The session configured the policy with data it doesn't take: the delay isn't configurable.
+    error UnexpectedConfiguration();
 
     /// @notice Asks for the calls `callHashes` (`callHash(target, data)`) on behalf of the calling account; each may be
     /// made once its delay has passed. Asking again starts the wait again.
     function request(bytes32[] calldata callHashes) external {
         uint256 length = callHashes.length;
-        for (uint256 i; i < length; ++i) {
+        for (uint256 i = 0; i < length; ++i) {
             $requests[callHashes[i]][msg.sender] = block.timestamp;
             emit RecoveryRequested(msg.sender, callHashes[i]);
         }
     }
 
-    /// @notice Cancels the calling account's requests for `callHashes`.
+    /// @notice Cancels the calling account's requests for `callHashes`, skipping any it doesn't have: several devices,
+    /// Telegram and retried workflows may cancel one recovery, and each must succeed.
     function cancel(bytes32[] calldata callHashes) external {
         uint256 length = callHashes.length;
-        for (uint256 i; i < length; ++i) {
-            if ($requests[callHashes[i]][msg.sender] == 0) revert NotRequested(callHashes[i]);
+        for (uint256 i = 0; i < length; ++i) {
+            if ($requests[callHashes[i]][msg.sender] == 0) continue;
             delete $requests[callHashes[i]][msg.sender];
             emit RecoveryCancelled(msg.sender, callHashes[i]);
         }
@@ -66,18 +66,19 @@ contract RecoveryDelayPolicy is PolicyBase, IActionPolicy {
         external
         returns (uint256)
     {
-        uint256 delay = _wordAt(_config(id, account), 0);
+        // Reverts for a session that never configured the policy.
+        _config(id, account);
         if (value != 0) return VALIDATION_FAILED;
 
         bytes32 hash = callHash(target, data);
-        uint256 at = $requests[hash][account];
-        if (at == 0) return VALIDATION_FAILED;
+        uint256 requestedTime = $requests[hash][account];
+        if (requestedTime == 0) return VALIDATION_FAILED;
 
         delete $requests[hash][account];
         // No external call precedes this: the lint reads the internal `callHash` call as one.
         // forge-lint: disable-next-line(reentrancy-events)
         emit RecoveryUsed(account, hash);
-        return (at + delay) << VALID_AFTER_SHIFT;
+        return (requestedTime + DELAY) << VALID_AFTER_SHIFT;
     }
 
     function _supportsKind(bytes4 interfaceId) internal pure override returns (bool) {
@@ -85,8 +86,7 @@ contract RecoveryDelayPolicy is PolicyBase, IActionPolicy {
     }
 
     function _pack(bytes calldata initData) internal pure override returns (bytes memory) {
-        uint256 delay = abi.decode(initData, (uint256));
-        if (delay < MIN_DELAY || delay > type(uint32).max) revert InvalidDelay(delay);
-        return abi.encode(delay);
+        if (initData.length != 0) revert UnexpectedConfiguration();
+        return "";
     }
 }
