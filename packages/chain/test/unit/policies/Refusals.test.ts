@@ -1,0 +1,136 @@
+import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+import { tradeGuardAbi } from "@bluechip/chain/policies/Deployed"
+import { GUARD_CHECKS, refusalFrom, refusalOf } from "@bluechip/chain/policies/Refusals"
+import { RULES } from "@bluechip/chain/policies/Rules"
+import { assert, describe, it } from "@effect/vitest"
+import * as GasPolicy from "@namera-ai/contracts/GasPolicy"
+import { encodeErrorResult, parseAbi, zeroAddress } from "viem"
+
+const base = deploymentOf("base")
+const PERMISSION = "0x00000000000000000000000000000000000000000000000000000000000000aa"
+const NVDA = "0xb20000000000000000000078ee7ce2fE4908108C"
+const sessionErrors = parseAbi([
+  "error PolicyViolation(bytes32 permissionId, address policy)",
+  "error ExecutionPolicyViolation(bytes32 permissionId, address policy, bytes reason)"
+])
+
+describe("refusalOf", () => {
+  it("every error the guard reverts with while trading has a sentence", () => {
+    // Reverts of installing a configuration, which the owner's signature never reaches with bluechip's encoders, and
+    // of a call type bluechip never sends.
+    const setup = [
+      "InvalidMarket",
+      "InvalidMode",
+      "InvalidPriceAges",
+      "InvalidRule",
+      "InvalidScope",
+      "MissingRule",
+      "ScopeTooNarrow",
+      "TooManyMarkets",
+      "UnsupportedCallType",
+      "UnsupportedVersion"
+    ]
+    const said = [...Object.keys(GUARD_CHECKS), ...RULES.flatMap((rule) => Object.keys(rule.errors))]
+
+    const unsaid = tradeGuardAbi.flatMap((item) =>
+      item.type === "error" && !setup.includes(item.name) && !said.includes(item.name) ? [item.name] : []
+    )
+
+    assert.deepStrictEqual(unsaid, [])
+  })
+
+  it.each(
+    [
+      {
+        name: "a rule naming a stock",
+        reason: encodeErrorResult({ abi: tradeGuardAbi, errorName: "OverStockCap", args: [NVDA] }),
+        expected: {
+          policy: "stockCap",
+          error: "OverStockCap",
+          stock: "NVDA",
+          message: "Would put too much of your money in NVDA."
+        }
+      },
+      {
+        name: "the rebalancer naming cash",
+        reason: encodeErrorResult({ abi: tradeGuardAbi, errorName: "WrongWay", args: [zeroAddress] }),
+        expected: {
+          policy: "rebalance",
+          error: "WrongWay",
+          stock: null,
+          message: "Would move your cash away from its target."
+        }
+      },
+      {
+        name: "one of the guard's own checks",
+        reason: encodeErrorResult({ abi: tradeGuardAbi, errorName: "PricesStale", args: [NVDA] }),
+        expected: {
+          policy: "fairPrice",
+          error: "PricesStale",
+          stock: "NVDA",
+          message: "Chainlink's price for NVDA is too old."
+        }
+      }
+    ] as const
+  )("the guard in execution: $name", ({ expected, reason }) => {
+    const data = encodeErrorResult({
+      abi: sessionErrors,
+      errorName: "ExecutionPolicyViolation",
+      args: [PERMISSION, base.policies.tradeGuard, reason]
+    })
+
+    assert.deepStrictEqual(refusalOf(base, data), expected)
+  })
+
+  it.each(
+    [
+      {
+        name: "TradePolicy",
+        policy: base.policies.tradePolicy,
+        expected: {
+          policy: "trade",
+          error: null,
+          stock: null,
+          message:
+            "Not a trade it may make: another stock or venue, the other direction, or over its budget or largest trade."
+        }
+      },
+      {
+        name: "Namera's gas limit",
+        policy: GasPolicy.addressV1,
+        expected: { policy: "gasBudget", error: null, stock: null, message: "It has used today's gas." }
+      },
+      { name: "another policy", policy: "0x000000000000000000000000000000000000dEaD", expected: undefined }
+    ] as const
+  )("a policy in validation: $name", ({ expected, policy }) => {
+    const data = encodeErrorResult({ abi: sessionErrors, errorName: "PolicyViolation", args: [PERMISSION, policy] })
+
+    assert.deepStrictEqual(refusalOf(base, data), expected)
+  })
+
+  it("another contract's revert", () => {
+    assert.strictEqual(refusalOf(base, "0x08c379a0"), undefined)
+  })
+})
+
+describe("refusalFrom", () => {
+  it("finds the refusal in an error's cause", () => {
+    const data = encodeErrorResult({
+      abi: sessionErrors,
+      errorName: "PolicyViolation",
+      args: [PERMISSION, GasPolicy.addressV1]
+    })
+    const failure = new Error("UserOperation reverted", { cause: new Error(`AA23 reverted ${data}`) })
+
+    assert.deepStrictEqual(refusalFrom(base, failure), {
+      policy: "gasBudget",
+      error: null,
+      stock: null,
+      message: "It has used today's gas."
+    })
+  })
+
+  it("an error with no refusal in it", () => {
+    assert.strictEqual(refusalFrom(base, new Error("AA21 didn't pay prefund")), undefined)
+  })
+})
