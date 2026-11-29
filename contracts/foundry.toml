@@ -20,6 +20,8 @@ ignored_warnings_from = ["dependencies"]
 no_match_path = "test/fork/**"
 fs_permissions = [
   { access = "read", path = "./test/vectors.json" },
+  # Written by `test/unit/Encodings.t.sol`, read by `packages/chain`'s encoders' tests.
+  { access = "read-write", path = "./test/encodings.json" },
   { access = "read", path = "./test/fixtures" },
   # Scripts read the build's artifacts and write what `Status.s.sol` records and predicts.
   { access = "read", path = "./out" },
