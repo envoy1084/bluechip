@@ -33,3 +33,9 @@ export class Database extends Context.Service<Database, PgDrizzle.EffectPgDataba
     Layer.provide(PgClient.layerConfig({ url: Config.Redacted("DATABASE_URL") }))
   )
 }
+
+/** A transaction of the app's database, as `Database.transaction` hands it to its body. */
+export type Transaction = Parameters<Parameters<Database["Service"]["transaction"]>[0]>[0]
+
+/** Where a write goes: the database itself, or a transaction a caller has open. */
+export type Executor = Database["Service"] | Transaction

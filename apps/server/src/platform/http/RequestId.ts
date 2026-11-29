@@ -2,10 +2,13 @@ import * as Effect from "effect/Effect"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import { EventContext } from "../eventlog/EventContext.ts"
+import { callerOf } from "./Caller.ts"
 
 /**
  * Every request gets an id (the caller's `x-request-id` or a new UUID), echoed in the response header and attached to
- * every log line written while handling it. The id is also set on the request, so handlers read it from there.
+ * every log line written while handling it. The id is also set on the request, so handlers read it from there, and is
+ * the work its events and audit entries belong to (`EventContext`, with the caller's client).
  */
 export const RequestIdMiddleware = HttpRouter.middleware(
   (httpEffect) =>
@@ -17,6 +20,12 @@ export const RequestIdMiddleware = HttpRouter.middleware(
           HttpServerRequest.HttpServerRequest,
           request.modify({ headers: { ...request.headers, "x-request-id": requestId } })
         ),
+        Effect.provideService(EventContext, {
+          requestId,
+          correlationId: requestId,
+          causationId: null,
+          client: { address: callerOf(request).address, userAgent: request.headers["user-agent"] ?? "" }
+        }),
         Effect.annotateLogs("requestId", requestId)
       )
       return HttpServerResponse.setHeader(response, "x-request-id", requestId)
