@@ -1,4 +1,5 @@
-# Local development services. `docker compose up -d` starts Postgres; `docker compose --profile chain up -d` also
+# Local development services. `docker compose up -d` starts Postgres, PgBouncer in front of it, Valkey and an
+# S3-compatible store (SeaweedFS's gateway; MinIO no longer publishes images); `docker compose --profile chain up -d` also
 # starts a local Base: an Anvil fork of Base mainnet (real stocks, pools, feeds, USDC and Namera contracts, fake
 # money) and Alto, an ERC-4337 bundler, in front of it.
 services:
@@ -19,6 +20,48 @@ services:
       interval: 2s
       timeout: 2s
       retries: 30
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.24.1-p1@sha256:3db3d7223e93af52b4116f642951a1a5fa44702a88c2a59cf7562cac19320c9e
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./docker/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./docker/pgbouncer-userlist.txt:/etc/pgbouncer/userlist.txt:ro
+    ports:
+      - "6432:6432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -p 6432 -U bluechip -d bluechip"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:8.1.4-alpine@sha256:e706d1213aaba6896c162bb6a3a9e1894e1a435f28f8f856d14fab2e10aa098b
+    # Rate limits, prices, idempotent replies and live fanout: all rebuildable, so nothing is persisted.
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  storage:
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    command: ["server", "-dir=/data", "-s3", "-s3.port=9000", "-s3.config=/etc/seaweedfs/s3.json", "-ip.bind=0.0.0.0"]
+    volumes:
+      - storage:/data
+      - ./docker/s3.json:/etc/seaweedfs/s3.json:ro
+    ports:
+      - "9000:9000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9000/status || exit 1"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
 
   anvil:
     profiles: [chain]
@@ -73,4 +116,5 @@ services:
 
 volumes:
   postgres: {}
+  storage: {}
   foundry-cache: {}

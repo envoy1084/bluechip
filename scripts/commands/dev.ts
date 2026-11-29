@@ -170,10 +170,24 @@ const up = Effect.fn("dev.up")(
     const tools = yield* Tools
     const fork = options.chain === "fork"
 
-    yield* Console.log(fork ? "dev: starting Postgres, the Base fork and the bundler" : "dev: starting Postgres")
+    yield* Console.log(
+      fork
+        ? "dev: starting Postgres, PgBouncer, Valkey, object storage, the Base fork and the bundler"
+        : "dev: starting Postgres, PgBouncer, Valkey and object storage"
+    )
     yield* tools.run("docker", ["compose", ...(fork ? ["--profile", "chain"] : []), "up", "-d", "--wait"], {
       inherit: true
     })
+    // The development bucket (`STORAGE_BUCKET=bluechip`); making it again when it's there only says so.
+    yield* tools.run("docker", [
+      "compose",
+      "exec",
+      "-T",
+      "storage",
+      "sh",
+      "-c",
+      "echo 's3.bucket.create -name bluechip' | weed shell"
+    ]).pipe(Effect.ignore)
 
     const processes = devProcesses(options)
     const chain = options.chain === "local" ? yield* prepareLocalChain(process.cwd(), options.resetChain) : undefined
