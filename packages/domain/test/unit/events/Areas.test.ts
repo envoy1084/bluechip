@@ -19,6 +19,10 @@ describe("areasOf", () => {
       { name: "a limit reached", events: ["LimitReached"], expected: ["plan"] },
       { name: "a switch, everyone's", events: ["SwitchChanged"], expected: [] },
       { name: "gas paid", events: ["GasPaid"], expected: ["portfolio"] },
+      { name: "a transfer seen", events: ["TransferSeen"], expected: ["portfolio"] },
+      { name: "an operation included", events: ["UserOperationIncluded"], expected: ["intents"] },
+      { name: "a recovery onchain", events: ["RecoveryOnchain"], expected: ["account"] },
+      { name: "a chain fact reverted, money safely", events: ["ChainFactReverted"], expected: ["portfolio"] },
       {
         name: "several, each area once, in the catalog's order",
         events: ["AgentPaused", "DepositReceived", "IntentSettled", "AgentLocked"],

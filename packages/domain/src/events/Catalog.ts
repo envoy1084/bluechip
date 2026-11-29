@@ -10,6 +10,7 @@ import { Address, EventId, UserId } from "../Ids.ts"
 import { AccountEvents } from "./Account.ts"
 import { AgentEvents } from "./Agents.ts"
 import { AutomationEvents } from "./Automations.ts"
+import { ChainEvents } from "./Chain.ts"
 import { MoneyEvents } from "./Money.ts"
 import { PlanEvents } from "./Plans.ts"
 import { TradingEvents } from "./Trading.ts"
@@ -27,7 +28,8 @@ export const AREAS = {
   account: AccountEvents,
   money: MoneyEvents,
   automations: AutomationEvents,
-  plans: PlanEvents
+  plans: PlanEvents,
+  chain: ChainEvents
 } as const
 
 /**
@@ -43,7 +45,8 @@ export const DomainEvent = Schema.TaggedUnion({
   ...AccountEvents,
   ...MoneyEvents,
   ...AutomationEvents,
-  ...PlanEvents
+  ...PlanEvents,
+  ...ChainEvents
 }).annotate({ identifier: "@bluechip/domain/events/Catalog/DomainEvent" })
 
 /**

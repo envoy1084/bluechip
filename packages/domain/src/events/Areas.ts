@@ -64,7 +64,12 @@ const AREAS: Readonly<Record<EventType, ReadonlyArray<Area>>> = {
   LimitReached: ["plan"],
   // Everyone's: a switch is bluechip's own, read from the plan's page.
   SwitchChanged: [],
-  GasPaid: ["portfolio"]
+  GasPaid: ["portfolio"],
+  TransferSeen: ["portfolio"],
+  UserOperationIncluded: ["intents"],
+  RecoveryOnchain: ["account"],
+  // The reverted fact's areas aren't in this event: money is the one a reorg can change on screen.
+  ChainFactReverted: ["portfolio"]
 }
 
 /**
