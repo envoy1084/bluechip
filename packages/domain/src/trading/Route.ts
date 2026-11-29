@@ -15,6 +15,22 @@ import { Asset } from "../policies/Rebalance.ts"
 import { Venue } from "../policies/Venues.ts"
 
 /**
+ * A token a route moves through: USDC, a stock, or a hop of a path (WETH, cbBTC).
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const RouteToken = Schema.Union([Asset, Schema.Literals(["WETH", "cbBTC"])])
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type RouteToken = typeof RouteToken.Type
+
+/**
  * One leg of a route: a venue, the tokens along its path (two for one pool, up to four for three hops), the input it
  * takes and what its quote said it returns.
  *
@@ -24,7 +40,7 @@ import { Venue } from "../policies/Venues.ts"
  */
 export class RouteLeg extends Schema.Class<RouteLeg>("@bluechip/domain/trading/Route/RouteLeg")({
   venue: Venue,
-  path: Schema.Array(Asset).check(Schema.isMinLength(2), Schema.isMaxLength(4)),
+  path: Schema.Array(RouteToken).check(Schema.isMinLength(2), Schema.isMaxLength(4)),
   amountIn: Schema.BigInt,
   quotedOut: Schema.BigInt
 }) {}
