@@ -23,8 +23,10 @@
     "@effect/sql-pg": "4.1.5",
     "@namera-ai/sdk": "catalog:",
     "@simplewebauthn/server": "catalog:",
+    "aws4fetch": "1.0.20",
     "drizzle-orm": "1.0.0-rc.6",
     "effect": "catalog:",
+    "redis": "6.4.0",
     "typeid-js": "1.2.0",
     "viem": "catalog:"
   },
