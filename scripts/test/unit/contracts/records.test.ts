@@ -134,43 +134,62 @@ describe("completeRecords", () => {
 })
 
 describe("sepoliaModule", () => {
+  const address = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as const
+  const paper: DeploymentFile = {
+    chainId: 84_532,
+    contracts: {
+      "bluechip.trade-policy.v1": { ...guard, artifact: "TradePolicy.sol:TradePolicy", address: address(1) }
+    },
+    paper: {
+      operator: address(2),
+      usdc: address(3),
+      weth: address(4),
+      cbBtc: address(5),
+      feedWriter: address(6),
+      sequencerFeed: address(7),
+      ethFeed: address(8),
+      cbBtcFeed: address(9),
+      factory: address(10),
+      router: address(11),
+      quoter: address(12),
+      aggregator: address(13),
+      allowanceHolder: address(14),
+      settler: address(15),
+      usdcWethPool: address(22),
+      usdcCbBtcPool: address(23),
+      stocks: {
+        TSLA: {
+          token: address(16),
+          feed: address(17),
+          pool: address(18),
+          wethPool: address(24),
+          cbBtcPool: address(0)
+        },
+        AAPL: { token: address(19), feed: address(20), pool: address(21), wethPool: address(0), cbBtcPool: address(0) }
+      }
+    }
+  }
+
   it("fails for a record without paper's exchange", () => {
-    assert.throws(() => sepoliaModule(observed), /no paper exchange/)
+    assert.throws(() => sepoliaModule(observed, false), /no paper exchange/)
   })
 
   it("lists paper's stocks by symbol and its policies by name", () => {
-    const address = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as const
-    const paper: DeploymentFile = {
-      chainId: 84_532,
-      contracts: {
-        "bluechip.trade-policy.v1": { ...guard, artifact: "TradePolicy.sol:TradePolicy", address: address(1) }
-      },
-      paper: {
-        operator: address(2),
-        usdc: address(3),
-        weth: address(4),
-        cbBtc: address(5),
-        feedWriter: address(6),
-        sequencerFeed: address(7),
-        ethFeed: address(8),
-        cbBtcFeed: address(9),
-        factory: address(10),
-        router: address(11),
-        quoter: address(12),
-        aggregator: address(13),
-        allowanceHolder: address(14),
-        settler: address(15),
-        stocks: {
-          TSLA: { token: address(16), feed: address(17), pool: address(18) },
-          AAPL: { token: address(19), feed: address(20), pool: address(21) }
-        }
-      }
-    }
-
-    const module = sepoliaModule(paper)
+    const module = sepoliaModule(paper, false)
 
     assert.match(module, /tradePolicy: "0x0000000000000000000000000000000000000001"/)
     assert.notMatch(module, /tradeGuard:/)
     assert.isBelow(module.indexOf("\"AAPL\""), module.indexOf("\"TSLA\""))
+  })
+
+  it("lists a stock's hop pools, null where paper has none", () => {
+    const module = sepoliaModule(paper, false)
+
+    assert.match(module, /usdcWethPool: "0x0000000000000000000000000000000000000016"/)
+    assert.match(module, /wethPool: "0x0000000000000000000000000000000000000018",\s*cbBtcPool: null/)
+  })
+
+  it("marks addresses predicted before paper is deployed", () => {
+    assert.match(sepoliaModule(paper, true), /predicted: true/)
   })
 })

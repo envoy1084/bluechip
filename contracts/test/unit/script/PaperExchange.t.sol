@@ -6,6 +6,7 @@ import {VmSafe} from "forge-std/Vm.sol";
 import {PaperListing} from "../../../script/config/PaperListing.sol";
 import {PaperAddresses, PaperExchange, SeedPrices} from "../../../script/lib/PaperExchange.sol";
 import {MintableToken} from "../../../src/paper/MintableToken.sol";
+import {PaperFactory} from "../../../src/paper/PaperFactory.sol";
 import {PaperFeed} from "../../../src/paper/PaperFeed.sol";
 import {PaperPool} from "../../../src/paper/PaperPool.sol";
 import {PaperTest} from "../../utils/PaperTest.sol";
@@ -62,6 +63,43 @@ contract PaperExchangeTest is PaperTest {
         PaperPool.Depth memory depth = PaperPool(paper.stocks[MSTR].pool).depth();
 
         assertEq(abi.encode(depth), abi.encode(PaperPool.Depth(2, 0)));
+    }
+
+    function test_theFactoryCreatesPoolsInTheOrderStatusPredictsThem() public {
+        address operator = makeAddr("fresh operator");
+        PaperAddresses memory predicted = PaperExchange.predict(operator);
+        address[18] memory expected;
+        for (uint256 i = 0; i < expected.length; ++i) {
+            expected[i] = vm.computeCreateAddress(predicted.factory, i + 1);
+        }
+
+        vm.startPrank(operator);
+        PaperAddresses memory deployed = PaperExchange.deploy(operator, prices(), false);
+        vm.stopPrank();
+
+        PaperFactory pools = PaperFactory(deployed.factory);
+        for (uint256 i = 0; i < deployed.stocks.length; ++i) {
+            assertEq(deployed.stocks[i].pool, expected[i], deployed.stocks[i].symbol);
+        }
+        assertEq(pools.getPool(deployed.usdc, deployed.weth, PaperListing.USDC_WETH_SPACING), expected[13], "USDC/WETH");
+        assertEq(
+            pools.getPool(deployed.usdc, deployed.cbBtc, PaperListing.USDC_CBBTC_SPACING), expected[14], "USDC/cbBTC"
+        );
+        assertEq(
+            pools.getPool(deployed.stocks[GOOGL].token, deployed.weth, PaperListing.STOCK_WETH_SPACING),
+            expected[15],
+            "GOOGL/WETH"
+        );
+        assertEq(
+            pools.getPool(deployed.stocks[NVDA].token, deployed.weth, PaperListing.STOCK_WETH_SPACING),
+            expected[16],
+            "NVDA/WETH"
+        );
+        assertEq(
+            pools.getPool(deployed.stocks[MSTR].token, deployed.cbBtc, PaperListing.STOCK_CBBTC_SPACING),
+            expected[17],
+            "MSTR/cbBTC"
+        );
     }
 
     function test_anotherOperatorGetsAnotherExchange() public {

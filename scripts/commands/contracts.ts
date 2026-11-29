@@ -16,6 +16,7 @@ import {
   DeploymentFile,
   type DeploymentSource,
   type DeploymentTransaction,
+  PredictedPaper,
   sepoliaModule
 } from "../contracts/records.ts"
 import { CheckFailed, SetupError, ToolFailed } from "../errors.ts"
@@ -315,9 +316,40 @@ const record = Command.make("record", { network: remoteNetwork }).pipe(
       if (network !== "sepolia") {
         return
       }
-      yield* fs.writeFileString(path.join(process.cwd(), SEPOLIA_MODULE), sepoliaModule(completed.file))
+      yield* fs.writeFileString(path.join(process.cwd(), SEPOLIA_MODULE), sepoliaModule(completed.file, false))
       yield* tools.run("pnpm", ["exec", "dprint", "fmt", SEPOLIA_MODULE])
       yield* Console.log(`contracts: wrote ${SEPOLIA_MODULE}`)
+    })
+  )
+)
+
+const predict = Command.make("predict").pipe(
+  Command.withDescription(
+    `Write ${SEPOLIA_MODULE} from where paper's contracts go for the operator in ${PAPER_ENV}, before it's deployed`
+  ),
+  Command.withHandler(() =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const contracts = yield* contractsDir
+      const { operator } = yield* networkEnv("sepolia")
+
+      yield* forge(["build", "--quiet"])
+      yield* (yield* Tools).run("forge", [
+        "script",
+        "script/Status.s.sol",
+        "--sig",
+        "predictPaper(address)",
+        operator,
+        "--quiet"
+      ], { cwd: contracts })
+      const predicted = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PredictedPaper))(
+        yield* fs.readFileString(path.join(contracts, "out", "predicted", "84532.json"))
+      )
+
+      yield* fs.writeFileString(path.join(process.cwd(), SEPOLIA_MODULE), sepoliaModule(predicted, true))
+      yield* (yield* Tools).run("pnpm", ["exec", "dprint", "fmt", SEPOLIA_MODULE])
+      yield* Console.log(`contracts: wrote ${SEPOLIA_MODULE} for operator ${operator} (predicted)`)
     })
   )
 )
@@ -407,5 +439,5 @@ const fixtures = Command.make("fixtures", { block }).pipe(
 
 export const contracts = Command.make("contracts").pipe(
   Command.withDescription("bluechip's onchain contracts (Foundry, in contracts/)"),
-  Command.withSubcommands([build, test, snapshot, deploy, status, record, verify, fixtures])
+  Command.withSubcommands([build, test, snapshot, deploy, status, record, predict, verify, fixtures])
 )

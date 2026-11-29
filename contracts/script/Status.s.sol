@@ -85,6 +85,26 @@ contract Status is Script {
         vm.writeJson(json, string.concat("out/predicted/", vm.toString(Contracts.BASE), ".json"));
     }
 
+    /// @notice Paper's addresses before it's deployed, for `operator`: what `record` will find there, written to
+    /// `out/predicted/84532.json` for `contracts predict --network sepolia`.
+    function predictPaper(address operator) external {
+        string memory contracts = "contracts";
+        string memory json = "";
+        ContractSpec[] memory specs = Contracts.all(PaperExchange.network(operator));
+        for (uint256 i = 0; i < specs.length; ++i) {
+            string memory key = specs[i].label;
+            json =
+                vm.serializeString(contracts, key, vm.serializeAddress(key, "address", Contracts.addressOf(specs[i])));
+        }
+
+        string memory root = "deployment";
+        vm.serializeUint(root, "chainId", Contracts.BASE_SEPOLIA);
+        vm.serializeString(root, "paper", _paper(operator));
+        string memory document = vm.serializeString(root, "contracts", json);
+        vm.createDir("out/predicted", true);
+        vm.writeJson(document, string.concat("out/predicted/", vm.toString(Contracts.BASE_SEPOLIA), ".json"));
+    }
+
     function network(address operator) public view returns (Network memory) {
         return block.chainid == Contracts.BASE_SEPOLIA ? PaperExchange.network(operator) : Contracts.base();
     }
@@ -107,7 +127,8 @@ contract Status is Script {
         return vm.serializeString(contracts, key, vm.serializeBytes32(key, "runtimeCodeHash", keccak256(target.code)));
     }
 
-    /// @dev Paper's exchange as deployed: the CREATE2 contracts and each stock's token, feed and USDC pool.
+    /// @dev Paper's exchange: the CREATE2 contracts, the hop pools, and each stock's token, feed and pools (zero where
+    /// it has none).
     function _paper(address operator) private returns (string memory) {
         PaperAddresses memory paper = PaperExchange.predict(operator);
         string memory key = "paper";
@@ -125,21 +146,59 @@ contract Status is Script {
         vm.serializeAddress(key, "aggregator", paper.aggregator);
         vm.serializeAddress(key, "allowanceHolder", paper.allowanceHolder);
         vm.serializeAddress(key, "settler", paper.settler);
+        uint256 count = paper.stocks.length;
+        vm.serializeAddress(
+            key, "usdcWethPool", _pool(paper, paper.usdc, paper.weth, PaperListing.USDC_WETH_SPACING, count)
+        );
+        vm.serializeAddress(
+            key, "usdcCbBtcPool", _pool(paper, paper.usdc, paper.cbBtc, PaperListing.USDC_CBBTC_SPACING, count + 1)
+        );
 
         string memory stocks = "stocks";
         string memory list = "";
-        for (uint256 i = 0; i < paper.stocks.length; ++i) {
+        for (uint256 i = 0; i < count; ++i) {
             string memory stock = paper.stocks[i].symbol;
-            vm.serializeAddress(stock, "token", paper.stocks[i].token);
+            address token = paper.stocks[i].token;
+            vm.serializeAddress(stock, "token", token);
             vm.serializeAddress(stock, "feed", paper.stocks[i].feed);
-            list = vm.serializeString(stocks, stock, vm.serializeAddress(stock, "pool", _usdcPool(paper, i)));
+            vm.serializeAddress(stock, "wethPool", _paired(paper, i, PaperListing.wethPaired(), paper.weth, count + 2));
+            vm.serializeAddress(
+                stock,
+                "cbBtcPool",
+                _paired(paper, i, PaperListing.cbBtcPaired(), paper.cbBtc, count + 2 + PaperListing.wethPaired().length)
+            );
+            list = vm.serializeString(
+                stocks,
+                stock,
+                vm.serializeAddress(stock, "pool", _pool(paper, token, paper.usdc, PaperListing.STOCK_USDC_SPACING, i))
+            );
         }
         return vm.serializeString(key, "stocks", list);
     }
 
-    function _usdcPool(PaperAddresses memory paper, uint256 index) private view returns (address) {
-        if (paper.factory.code.length == 0) return address(0);
-        return
-            PaperFactory(paper.factory).getPool(paper.stocks[index].token, paper.usdc, PaperListing.STOCK_USDC_SPACING);
+    /// @dev Stock `index`'s pool against `hop` if it's one of `symbols` (the `first` pool created after them), else 0.
+    function _paired(PaperAddresses memory paper, uint256 index, string[] memory symbols, address hop, uint256 first)
+        private
+        view
+        returns (address)
+    {
+        for (uint256 j = 0; j < symbols.length; ++j) {
+            if (keccak256(bytes(symbols[j])) != keccak256(bytes(paper.stocks[index].symbol))) continue;
+            int24 spacing = hop == paper.weth ? PaperListing.STOCK_WETH_SPACING : PaperListing.STOCK_CBBTC_SPACING;
+            return _pool(paper, paper.stocks[index].token, hop, spacing, first + j);
+        }
+        return address(0);
+    }
+
+    /// @dev A pool of paper's factory: the one it has, or, before it's deployed, where its `order`th creation lands
+    /// (`PaperExchange.deploy` creates the stocks' USDC pools, the hops' USDC pools, then the stocks' hop pools).
+    function _pool(PaperAddresses memory paper, address tokenA, address tokenB, int24 spacing, uint256 order)
+        private
+        view
+        returns (address)
+    {
+        if (paper.factory.code.length != 0) return PaperFactory(paper.factory).getPool(tokenA, tokenB, spacing);
+        // A contract's nonce starts at 1.
+        return vm.computeCreateAddress(paper.factory, order + 1);
     }
 }

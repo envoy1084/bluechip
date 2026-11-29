@@ -2,7 +2,7 @@
 // what the chain has (`contracts/deployments/<chainId>.json`); this adds the transaction that created each contract,
 // from the latest broadcast run, and the source it was built from, and renders paper's addresses for `packages/chain`.
 import { Schema } from "effect"
-import { type Address, getAddress, type Hex, isAddressEqual } from "viem"
+import { type Address, getAddress, type Hex, isAddressEqual, zeroAddress } from "viem"
 
 const Hex = Schema.TemplateLiteral(["0x", Schema.String]).check(Schema.isPattern(/^0x[0-9a-fA-F]*$/))
 const Address = Schema.TemplateLiteral(["0x", Schema.String]).check(Schema.isPattern(/^0x[0-9a-fA-F]{40}$/))
@@ -55,9 +55,22 @@ export const PaperRecord = Schema.Struct({
   aggregator: Address,
   allowanceHolder: Address,
   settler: Address,
-  stocks: Schema.Record(Schema.String, Schema.Struct({ token: Address, feed: Address, pool: Address }))
+  usdcWethPool: Address,
+  usdcCbBtcPool: Address,
+  stocks: Schema.Record(
+    Schema.String,
+    Schema.Struct({ token: Address, feed: Address, pool: Address, wethPool: Address, cbBtcPool: Address })
+  )
 })
 export type PaperRecord = typeof PaperRecord.Type
+
+/** `contracts/out/predicted/84532.json`: where paper's contracts go for an operator, before it's deployed. */
+export const PredictedPaper = Schema.Struct({
+  chainId: Schema.Int,
+  contracts: Schema.Record(Schema.String, Schema.Struct({ address: Address })),
+  paper: PaperRecord
+})
+export type PredictedPaper = typeof PredictedPaper.Type
 
 /** `contracts/deployments/<chainId>.json`. */
 export const DeploymentFile = Schema.Struct({
@@ -123,10 +136,20 @@ export const completeRecords = (
   return { file: { ...file, contracts }, problems }
 }
 
-/** The generated `packages/chain/src/deployments/Sepolia.ts`, for dprint to format. */
-export const sepoliaModule = (file: DeploymentFile): string => {
+/**
+ * The generated `packages/chain/src/deployments/Sepolia.ts`, for dprint to format: from paper's deployment record, or
+ * from its prediction before it's deployed (`predicted`).
+ */
+export const sepoliaModule = (
+  file: {
+    readonly contracts: Readonly<Record<string, { readonly address: string }>>
+    readonly paper?: PaperRecord | undefined
+  },
+  predicted: boolean
+): string => {
   const paper = file.paper
   if (paper === undefined) throw new Error("contracts: the record has no paper exchange")
+  const pool = (address: string) => isAddressEqual(address as Address, zeroAddress) ? null : getAddress(address)
   const policy = (label: string): Address | undefined => {
     const record = file.contracts[label]
     return record === undefined ? undefined : getAddress(record.address)
@@ -140,6 +163,9 @@ export const sepoliaModule = (file: DeploymentFile): string => {
     ethFeed: getAddress(paper.ethFeed),
     cbBtcFeed: getAddress(paper.cbBtcFeed),
     operator: getAddress(paper.operator),
+    predicted,
+    usdcWethPool: getAddress(paper.usdcWethPool),
+    usdcCbBtcPool: getAddress(paper.usdcCbBtcPool),
     exchange: {
       factory: getAddress(paper.factory),
       router: getAddress(paper.router),
@@ -159,13 +185,16 @@ export const sepoliaModule = (file: DeploymentFile): string => {
         symbol,
         token: getAddress(stock.token),
         feed: getAddress(stock.feed),
-        pool: getAddress(stock.pool)
+        pool: getAddress(stock.pool),
+        wethPool: pool(stock.wethPool),
+        cbBtcPool: pool(stock.cbBtcPool)
       }))
   }
   return [
     "/**",
     " * bluechip's deployment on Base Sepolia (paper money). Written by `node scripts/bin.ts contracts record --network",
-    " * sepolia` from `contracts/deployments/84532.json`; do not edit.",
+    " * sepolia` from `contracts/deployments/84532.json`, or before paper is deployed by `contracts predict --network",
+    " * sepolia` (`predicted`); do not edit.",
     " *",
     " * @since 0.0.0",
     " */",
