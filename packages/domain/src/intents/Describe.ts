@@ -67,6 +67,7 @@ export const describeDecision = (decision: Decision): string => {
         dayEnding: "the UTC day is about to end",
         unavailable: "Base isn't answering",
         cash: "the money it needs is promised to another trade still on its way",
+        shares: "the shares it sells are promised to another trade still on its way",
         sponsoredGas: "this month's free gas is used and your gas setting doesn't pay in USDC"
       }
       return `Waiting: ${reasons[decision.reason]}.`

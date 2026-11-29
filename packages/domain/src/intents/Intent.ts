@@ -82,7 +82,7 @@ export type Leg = typeof Leg.Type
  * Why an intent waits instead of going ahead: prices paused (and the agent doesn't trade on them) or too old, no ETH
  * for gas, gas costing more right now than the agent's daily gas budget allows (`gasPrice`) or that budget spent for
  * today (`gasSpent`), the last minute of a UTC day (bundlers refuse an operation whose daily limits roll over), Base
- * not answering, the cash or shares it needs promised to another of the account's trades in flight (`cash`), or the
+ * not answering, the cash (`cash`) or shares (`shares`) it needs promised to another of the account's trades in flight, or the
  * month's sponsored gas spent with the gas setting `sponsoredOnly` (`sponsoredGas`).
  *
  * @stability unstable
@@ -98,6 +98,7 @@ export const WaitReason = Schema.Literals([
   "dayEnding",
   "unavailable",
   "cash",
+  "shares",
   "sponsoredGas"
 ])
 
