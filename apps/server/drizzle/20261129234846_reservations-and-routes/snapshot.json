@@ -1,0 +1,504 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b0b31b9e-6ed4-442e-b6d7-257cba68e73a",
+  "prevIds": [
+    "c8210511-1624-4efd-881f-e6e2d624a896"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "intent_routes"
+      ],
+      "writes": [
+        "s|tbl|public.intent_routes",
+        "n|tbl|public.intent_routes",
+        "e|tbl|public.intent_routes",
+        "n|rel|public.intent_routes",
+        "n|type|public.intent_routes",
+        "n|rel|public.intent_routes_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "reservations"
+      ],
+      "writes": [
+        "s|tbl|public.reservations",
+        "n|tbl|public.reservations",
+        "e|tbl|public.reservations",
+        "n|rel|public.reservations",
+        "n|type|public.reservations",
+        "n|rel|public.reservations_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "intents",
+        "lane"
+      ],
+      "writes": [
+        "s|col|public.intents.lane",
+        "n|col|public.intents.lane",
+        "e|col|public.intents.lane"
+      ],
+      "reads": [
+        "n|tbl|public.intents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "intents",
+        "route"
+      ],
+      "writes": [
+        "s|col|public.intents.route",
+        "n|col|public.intents.route",
+        "e|col|public.intents.route"
+      ],
+      "reads": [
+        "n|tbl|public.intents",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "reservations",
+        "reservations_user_asset_idx"
+      ],
+      "writes": [
+        "s|idx|public.reservations_user_asset_idx",
+        "n|idx|public.reservations_user_asset_idx",
+        "e|idx|public.reservations_user_asset_idx",
+        "n|rel|public.reservations_user_asset_idx"
+      ],
+      "reads": [
+        "n|tbl|public.reservations",
+        "n|sch|public",
+        "n|col|public.reservations.user_id",
+        "n|col|public.reservations.asset"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "intent_routes"
+      ],
+      "writes": [
+        "s|fk|public.intent_routes.intent_routes_intent_id_intents_id_fkey",
+        "n|fk|public.intent_routes.intent_routes_intent_id_intents_id_fkey",
+        "e|fk|public.intent_routes.intent_routes_intent_id_intents_id_fkey",
+        "n|con|public.intent_routes.intent_routes_intent_id_intents_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.intent_routes",
+        "n|sch|public",
+        "n|tbl|public.intents",
+        "n|sch|public",
+        "n|col|public.intent_routes.intent_id",
+        "n|col|public.intents.id",
+        "e|uniqueness|public.intents.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reservations"
+      ],
+      "writes": [
+        "s|fk|public.reservations.reservations_intent_id_intents_id_fkey",
+        "n|fk|public.reservations.reservations_intent_id_intents_id_fkey",
+        "e|fk|public.reservations.reservations_intent_id_intents_id_fkey",
+        "n|con|public.reservations.reservations_intent_id_intents_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reservations",
+        "n|sch|public",
+        "n|tbl|public.intents",
+        "n|sch|public",
+        "n|col|public.reservations.intent_id",
+        "n|col|public.intents.id",
+        "e|uniqueness|public.intents.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reservations"
+      ],
+      "writes": [
+        "s|fk|public.reservations.reservations_user_id_users_id_fkey",
+        "n|fk|public.reservations.reservations_user_id_users_id_fkey",
+        "e|fk|public.reservations.reservations_user_id_users_id_fkey",
+        "n|con|public.reservations.reservations_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reservations",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.reservations.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "intent_routes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reservations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "intent_routes",
+        "name": "intent_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "intent_routes",
+        "name": "plan",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "intent_routes",
+        "name": "built",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "intent_routes",
+        "name": "planned_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "intents",
+        "name": "lane",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "intents",
+        "name": "route",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "intent_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "asset",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "amount",
+        "type": "numeric(78,0)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "reservations_user_asset_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "asset",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "intent_routes",
+        "name": "intent_routes_intent_id_intents_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "intent_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "intents",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "reservations_intent_id_intents_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "intent_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "intents",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "reservations_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reservations",
+        "name": "reservations_pkey",
+        "columns": [
+          "intent_id",
+          "asset"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "intent_routes",
+        "name": "intent_routes_pkey",
+        "columns": [
+          "intent_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

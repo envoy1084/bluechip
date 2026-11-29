@@ -1,6 +1,8 @@
 import { Decision, Leg } from "@bluechip/domain/intents/Intent"
-import { boolean, index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
-import { dateTimeUtc, jsonbSchema, typeId } from "../../platform/db/columns.ts"
+import { Route, RoutePlan } from "@bluechip/domain/trading/Route"
+import { boolean, index, integer, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core"
+import * as Schema from "effect/Schema"
+import { dateTimeUtc, jsonbSchema, typeId, units } from "../../platform/db/columns.ts"
 import { users } from "../accounts/tables.ts"
 import { agents } from "../agents/tables.ts"
 
@@ -41,6 +43,10 @@ export const intents = pgTable("intents", {
   batchId: text("batch_id"),
   wave: integer("wave"),
   reason: text("reason").notNull(),
+  /** The nonce lane it is sent on: its agent's; `null` for your own trades, on the owner's key. */
+  lane: integer("lane"),
+  /** The route it was planned with; every candidate is in `intent_routes`. */
+  route: jsonbSchema(Route)("route"),
   status: text("status", { enum: INTENT_STATUSES }).notNull(),
   decision: jsonbSchema(Decision)("decision"),
   signingRequestId: typeId("signing")("signing_request_id"),
@@ -57,3 +63,30 @@ export const intents = pgTable("intents", {
   index("intents_status_idx").on(table.status),
   index("intents_batch_idx").on(table.batchId, table.wave)
 ])
+
+/**
+ * Cash and shares promised to intents in flight, one row per intent and asset (`Reservations`): a buy's USDC, a sale's
+ * shares, until its receipt, its drop or `until`.
+ */
+export const reservations = pgTable("reservations", {
+  intentId: typeId("intent")("intent_id").notNull().references(() => intents.id, { onDelete: "cascade" }),
+  userId: typeId("user")("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  asset: text("asset").notNull(),
+  amount: units("amount").notNull(),
+  until: dateTimeUtc("until").notNull(),
+  createdAt: dateTimeUtc("created_at").notNull()
+}, (table) => [
+  primaryKey({ columns: [table.intentId, table.asset] }),
+  index("reservations_user_asset_idx").on(table.userId, table.asset)
+])
+
+/**
+ * Each intent's latest plan (`RoutePlanner`): every candidate compared, the chosen one and why, and its legs' built
+ * calldata (an aggregator's; `null` for the exchange's pools), so the route is sent as planned.
+ */
+export const intentRoutes = pgTable("intent_routes", {
+  intentId: typeId("intent")("intent_id").primaryKey().references(() => intents.id, { onDelete: "cascade" }),
+  plan: jsonbSchema(RoutePlan)("plan").notNull(),
+  built: jsonbSchema(Schema.Array(Schema.NullOr(Schema.String)))("built").notNull(),
+  plannedAt: dateTimeUtc("planned_at").notNull()
+})

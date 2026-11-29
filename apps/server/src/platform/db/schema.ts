@@ -10,7 +10,7 @@ export { chainWatchCursors } from "../../modules/chainwatch/tables.ts"
 export { channelLinkCodes, channelLinks } from "../../modules/channels/tables.ts"
 export { faucetGrants } from "../../modules/faucet/tables.ts"
 export { transfers } from "../../modules/funding/tables.ts"
-export { intents } from "../../modules/intents/tables.ts"
+export { intentRoutes, intents, reservations } from "../../modules/intents/tables.ts"
 export { agentJournal } from "../../modules/journal/tables.ts"
 export { chunks, documents } from "../../modules/knowledge/tables.ts"
 export {
