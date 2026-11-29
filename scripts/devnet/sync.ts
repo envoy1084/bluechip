@@ -1,13 +1,18 @@
 // `pnpm dev` on the devnet: the server's market prices (from Alpaca) copied into the devnet's Chainlink feeds and
 // pools, so quotes, the fair-price check and the reference line behave as they would on Base, with no RPC.
 import { localDeployment } from "@bluechip/chain/deployments/Base"
-import { movePool, rpc, setFeed } from "@bluechip/devnet/Controls"
+import type { Anvil } from "@bluechip/devnet/Anvil"
+import { setFeed } from "@bluechip/devnet/Feeds"
+import { movePool, poolsOf, sqrtPriceAt } from "@bluechip/devnet/Pools"
+import type { RouteToken } from "@bluechip/domain/trading/Route"
+import { Effect, Schema } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
 
 /** A stock as `GET /api/market/stocks` answers it: its symbol and the market's token price, if there is one. */
-interface ListedStock {
-  readonly symbol: string
-  readonly price: { readonly price: string } | null
-}
+const ListedStock = Schema.Struct({
+  symbol: Schema.String,
+  price: Schema.NullOr(Schema.Struct({ price: Schema.String }))
+})
 
 /** What one feed should read: its stock, the price (USD per token, 8 decimals) and when it updated (Unix seconds). */
 interface FeedUpdate {
@@ -18,7 +23,7 @@ interface FeedUpdate {
 
 /** The feeds' new answers: every stock the market prices, updated now, or 30 hours ago while prices are paused. */
 export const feedUpdates = (
-  listed: ReadonlyArray<ListedStock>,
+  listed: ReadonlyArray<typeof ListedStock.Type>,
   session: string,
   now: number
 ): ReadonlyArray<FeedUpdate> =>
@@ -32,22 +37,28 @@ export const feedUpdates = (
     }]
   )
 
-/** Copies the server at `apiUrl`'s market prices into the devnet at `rpcUrl`: each feed, then each pool. */
-export const syncPrices = async (options: { readonly apiUrl: string; readonly rpcUrl: string }) => {
-  const get = async (path: string) => {
-    const response = await fetch(`${options.apiUrl}${path}`)
-    if (!response.ok) throw new Error(`${path} answered ${response.status}`)
-    return await response.json()
-  }
+/**
+ * Copies the server at `apiUrl`'s market prices into the devnet behind `anvil`: each stock's feed, then every pool
+ * with a stock in it, to its tokens' feeds.
+ */
+export const syncPrices = Effect.fnUntraced(function*(apiUrl: string, anvil: Anvil["Service"]) {
+  const client = yield* HttpClient.HttpClient
+  const status = yield* client.get(`${apiUrl}/api/market/status`).pipe(
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Struct({ session: Schema.String })))
+  )
+  const listed = yield* client.get(`${apiUrl}/api/market/stocks`).pipe(
+    Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Array(ListedStock)))
+  )
 
-  const status = await get("/api/market/status") as { readonly session: string }
-  const listed = await get("/api/market/stocks") as ReadonlyArray<ListedStock>
-  const node = rpc(options.rpcUrl)
-
+  const updated = new Set<string>()
   for (const update of feedUpdates(listed, status.session, Math.floor(Date.now() / 1000))) {
     const stock = localDeployment.stocks.find((candidate) => candidate.symbol === update.symbol)
     if (stock === undefined) continue
-    await setFeed(node, stock.feed, update.price, update.updatedAt)
-    await movePool(node, stock, update.price)
+    yield* setFeed(anvil, stock.feed, update.price, update.updatedAt)
+    updated.add(update.symbol)
   }
-}
+  for (const pool of poolsOf(localDeployment)) {
+    if (!pool.tokens.some((token: RouteToken) => updated.has(token))) continue
+    yield* movePool(anvil, localDeployment, pool, yield* sqrtPriceAt(anvil, localDeployment, pool))
+  }
+})

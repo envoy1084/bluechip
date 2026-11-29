@@ -1,5 +1,7 @@
-import { keepClock } from "@bluechip/devnet/Clock"
-import { BASE_FEE_WEI, BUNDLER_KEYS, rpc } from "@bluechip/devnet/Controls"
+import { BUNDLER_KEYS } from "@bluechip/devnet/Accounts"
+import { Anvil } from "@bluechip/devnet/Anvil"
+import * as Clock from "@bluechip/devnet/Clock"
+import { BASE_FEE_WEI } from "@bluechip/devnet/Fees"
 import { Array as Arr, Console, Effect, FileSystem, Path, Schedule, Stream } from "effect"
 import { Command, Flag } from "effect/cli"
 import { ChildProcess, ChildProcessSpawner } from "effect/process"
@@ -196,17 +198,14 @@ const up = Effect.fn("dev.up")(
       yield* Effect.gen(function*() {
         // Loading the kept state brings back its base fee and its clock; run at Base's fee, so agents' gas budgets
         // behave as on Base, and at today's time, which agents state in their operations.
-        const anvil = rpc(`http://localhost:${CHAIN_PORTS.anvil}`)
-        yield* Effect.tryPromise(async () => {
-          const latest = await anvil("eth_getBlockByNumber", ["latest", false]) as { readonly timestamp: string }
-          const now = Math.floor(Date.now() / 1000)
-          if (Number(latest.timestamp) < now) await anvil("anvil_setTime", [now])
-          await anvil("anvil_setNextBlockBaseFeePerGas", [`0x${BASE_FEE_WEI.toString(16)}`])
-          await anvil("anvil_mine", ["0x1"])
-        })
+        const anvil = Anvil.make(`http://localhost:${CHAIN_PORTS.anvil}`)
+        const now = Math.floor(Date.now() / 1000)
+        if ((yield* anvil.latestTime) < now) yield* anvil.setTime(now)
+        yield* anvil.request("anvil_setNextBlockBaseFeePerGas", [`0x${BASE_FEE_WEI.toString(16)}`])
+        yield* anvil.mine()
 
         const contracts = yield* builtContracts(process.cwd())
-        const deployed = yield* Effect.tryPromise(() => deployContracts(anvil, contracts))
+        const deployed = yield* deployContracts(anvil, contracts)
         for (const { name, status } of deployed) {
           if (status === "deployed") yield* Console.log(`dev: deployed ${name}, missing from the local chain`)
         }
@@ -217,10 +216,7 @@ const up = Effect.fn("dev.up")(
           )
         )
       )
-      yield* Effect.acquireRelease(
-        Effect.sync(() => keepClock(rpc(`http://localhost:${CHAIN_PORTS.anvil}`))),
-        (keeper) => Effect.sync(keeper.stop)
-      )
+      yield* Clock.keep(Anvil.make(`http://localhost:${CHAIN_PORTS.anvil}`))
     }
 
     yield* tools.run("pnpm", ["--silent", "--filter", "@bluechip/server", "db:migrate"], { inherit: true })
@@ -236,12 +232,10 @@ const up = Effect.fn("dev.up")(
     // Keeps the local chain's feeds and pools at the server's market prices; quiet until the server answers.
     if (chain !== undefined) {
       yield* Effect.forkScoped(
-        Effect.tryPromise(() =>
-          syncPrices({
-            apiUrl: `http://localhost:${DEV_PORTS.server}`,
-            rpcUrl: `http://localhost:${CHAIN_PORTS.anvil}`
-          })
-        ).pipe(Effect.ignore, Effect.repeat(Schedule.spaced("15 seconds")))
+        syncPrices(`http://localhost:${DEV_PORTS.server}`, Anvil.make(`http://localhost:${CHAIN_PORTS.anvil}`)).pipe(
+          Effect.ignore,
+          Effect.repeat(Schedule.spaced("15 seconds"))
+        )
       )
     }
 

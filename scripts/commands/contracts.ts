@@ -1,4 +1,5 @@
-import { type Rpc, rpc } from "@bluechip/devnet/Controls"
+import { Anvil } from "@bluechip/devnet/Anvil"
+import type { DevnetError } from "@bluechip/devnet/DevnetError"
 import { Console, Effect, FileSystem, Option, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { parseEnv } from "node:util"
@@ -119,21 +120,27 @@ const build = Command.make("build").pipe(
   )
 )
 
-const test = Command.make("test").pipe(
-  Command.withDescription("Check the contracts' formatting and lints, then run their offline tests"),
-  Command.withHandler(() =>
+const fork = Flag.Boolean("fork").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription(`The fork tests (test/fork/), on Base through ${PRODUCTION_ENV}'s RPC`)
+)
+
+const test = Command.make("test", { fork }).pipe(
+  Command.withDescription(
+    "Check the contracts' formatting and lints, then run their offline tests (--fork: the fork tests)"
+  ),
+  Command.withHandler(({ fork }) =>
     Effect.gen(function*() {
       yield* installDependencies
+      if (fork) {
+        const { env } = yield* networkEnv("base")
+        return yield* forge(["test"], { ...env, FOUNDRY_PROFILE: "fork" })
+      }
       yield* forge(["fmt", "--check"])
       yield* forge(["lint", "--deny", "warnings"])
       yield* forge(["test"])
     })
   )
-)
-
-const fork = Flag.Boolean("fork").pipe(
-  Flag.withDefault(false),
-  Flag.withDescription(`Also the fork tests' snapshots, on Base through ${PRODUCTION_ENV}'s RPC`)
 )
 
 const snapshot = Command.make("snapshot", { fork }).pipe(
@@ -170,11 +177,10 @@ const measuredDepth = Flag.Boolean("measured-depth").pipe(
   Flag.withDescription("Give paper's stock pools the depth measured on Base (research/v1/01-liquidity.md)")
 )
 
-const onChain = <A>(name: string, run: (node: Rpc) => Promise<A>) => (url: string) =>
-  Effect.tryPromise({
-    try: () => run(rpc(url)),
-    catch: (cause) => ToolFailed.make({ tool: `contracts ${name}`, output: String(cause) })
-  })
+const onChain = <A>(name: string, run: (node: Anvil["Service"]) => Effect.Effect<A, DevnetError>) => (url: string) =>
+  run(Anvil.make(url)).pipe(
+    Effect.mapError((error) => ToolFailed.make({ tool: `contracts ${name}`, output: String(error) }))
+  )
 
 const report = (deployments: ReadonlyArray<Deployment>) =>
   Effect.forEach(deployments, ({ address, name, status }) => Console.log(`contracts: ${name} ${address} ${status}`), {
