@@ -114,7 +114,8 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
   file from `VITE_API_URL`.
 - Database and keys: `POSTGRES_PASSWORD` (or `DATABASE_URL` and `ENGINE_DATABASE_URL` for a database elsewhere),
   `AGENT_KEY_ENCRYPTION_KEY` (`openssl rand -base64 32`; losing or changing it makes every agent's key unreadable, so
-  keep a copy outside the VPS).
+  keep a copy outside the VPS), `AUDIT_IP_SALT` (`openssl rand -base64 16`: salts the audit log's hashes of clients'
+  addresses).
 - Stores: `STORAGE_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`), `STORAGE_BUCKET`,
   `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` (`STORAGE_REGION` is `auto`). `ROLE` is `all` until the
   deployment splits (the compose file's comment).

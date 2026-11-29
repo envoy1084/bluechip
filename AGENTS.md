@@ -307,7 +307,8 @@ feature): a `Context.Service` is a port, a `Layer` its adapter.
   `rpc`, `signing`, `system`, `telemetry`, `trading`): its services (`Agents.ts`, `AgentSessions.ts`), its HTTP
   handlers (`http.ts`), its Drizzle tables (`tables.ts`) and its crons.
 - `platform/`: infrastructure the features share: `db/` (`Database`, columns, `schema.ts` gathering every table for
-  drizzle-kit), `embeddings/`, `engine/` (runners, shard groups), `http/` (middleware, health, `Idempotency`),
+  drizzle-kit), `embeddings/`, `engine/` (runners, shard groups), `eventlog/` (`EventLog`, `EventConsumers`,
+  `EventContext`, the monthly partitions), `http/` (middleware, health, `Idempotency`),
   `keys/` (`Keys`, the one port private keys go through), `live/` (`LiveEvents`, over Valkey), `namera/`,
   `ratelimit/` (`RateLimits`), `storage/` (`ObjectStorage`), `switches/` (`Switches`), `telemetry/` (exporters,
   tracer, metrics, the web app's telemetry proxy), `valkey/`. `config/` holds `AppConfig`, `Role`, logging and the
@@ -348,6 +349,28 @@ decided and how it ended.
 
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
+
+### The event log and the audit log
+
+Everything that happens is written once, append-only, in the transaction of the change it tells:
+
+- **Events** (`packages/domain/src/events/`, `apps/server/src/platform/eventlog/`): `EventLog.append(tx, event, owner)`
+  in the caller's transaction, then `wake` after it commits (`write` does both for a change on its own). The envelope
+  (cause, correlation, trace, request) comes from `EventContext`: the request middleware sets it, `withCorrelation`
+  names a chain of work (an automation run), and consumers set each handled event as the cause of what they write.
+  `events` is partitioned by month (`EventPartitions`, at migration and daily) and refuses updates and deletes.
+- **Consumers** are `Consumer`s run by `EventConsumers` (`consume` in a role, `drain` in tests): one cursor per
+  group and bucket, the handler in the transaction that moves it, each user's events in order, at least once
+  (idempotent by event id). Projections read this way rebuild by replay (`ActivityProjection.rebuild`); live fanout
+  turns each event into `Changed { eventId, areas }` (`areasOf`), and a stream reconnecting with `after` starts with a
+  `Resync` of what it missed.
+- **Audit** (`apps/server/src/modules/audit/`): `AuditLog.record(tx, entry)` for every action taken for a user, by
+  anyone or anything, chained per user (`audit_heads`, the domain's `chainHash`); `AuditVerifier` walks every chain
+  daily, `SupportAccess.open` records support's every look with its reason. `audit_log` is partitioned and
+  append-only too; the client is a salted hash (`AUDIT_IP_SALT`) and a browser family, never an address.
+
+New features write events and audit entries this way. The notifications' outbox and the pre-v1 `audit_events` callers
+move over as their phases rebuild them.
 
 ### Owners and recovery
 
