@@ -41,3 +41,32 @@ export class Switch extends Schema.Class<Switch>("@bluechip/domain/plans/Switche
   changedBy: Schema.NullOr(AdminId),
   changedAt: Schema.NullOr(Schema.DateTimeUtc)
 }) {}
+
+/**
+ * Whether `current` stops work on `stocks`: a switch that's on stops nothing; one that's off stops everything, or,
+ * when it names stocks (`trading`), only work on one of them, and work that names none.
+ *
+ * **Example** (Trading off for NVDA only)
+ *
+ * ```ts import.meta.vitest
+ * import { stops, Switch } from "@bluechip/domain/plans/Switches"
+ *
+ * const off = new Switch({
+ *   name: "trading",
+ *   on: false,
+ *   stocks: ["NVDA"],
+ *   reason: "Halted",
+ *   changedBy: null,
+ *   changedAt: null
+ * })
+ * stops(off, ["AAPL"]) // => false
+ * stops(off, ["NVDA", "AAPL"]) // => true
+ * ```
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.0
+ */
+export const stops = (current: Switch, stocks: ReadonlyArray<StockSymbol>): boolean =>
+  !current.on &&
+  (current.stocks.length === 0 || stocks.length === 0 || stocks.some((stock) => current.stocks.includes(stock)))
