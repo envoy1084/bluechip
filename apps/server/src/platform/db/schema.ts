@@ -6,13 +6,21 @@ export { assistantCards, conversations, messages, usageBudgets } from "../../mod
 export { auditHeads } from "../../modules/audit/tables.ts"
 export { authChallenges, sessions } from "../../modules/auth/tables.ts"
 export { automationRuns, automations, automationState, judgments, newsItems } from "../../modules/automations/tables.ts"
+export { chainWatchCursors } from "../../modules/chainwatch/tables.ts"
 export { channelLinkCodes, channelLinks } from "../../modules/channels/tables.ts"
 export { faucetGrants } from "../../modules/faucet/tables.ts"
 export { transfers } from "../../modules/funding/tables.ts"
 export { intents } from "../../modules/intents/tables.ts"
 export { agentJournal } from "../../modules/journal/tables.ts"
 export { chunks, documents } from "../../modules/knowledge/tables.ts"
-export { ledgerAdjustments, lotClosings, lots, pnlDaily, reconciliationCursors } from "../../modules/ledger/tables.ts"
+export {
+  ledgerAdjustments,
+  lotClosings,
+  lots,
+  pnlDaily,
+  reconciliationCursors,
+  reconciliationDue
+} from "../../modules/ledger/tables.ts"
 export { conversationSummaries, memories, memoryUses, recallEntries } from "../../modules/memory/tables.ts"
 export {
   notificationDeliveries,

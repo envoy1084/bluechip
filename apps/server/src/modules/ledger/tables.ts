@@ -89,3 +89,12 @@ export const reconciliationCursors = pgTable("reconciliation_cursors", {
   blockNumber: units("block_number").notNull(),
   checkedAt: dateTimeUtc("checked_at").notNull()
 })
+
+/**
+ * Accounts whose money moved: each is checked once `dueAt` comes, so a burst of transfers is one check
+ * (`ReconcileOnEvents`).
+ */
+export const reconciliationDue = pgTable("reconciliation_due", {
+  userId: typeId("user")("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  dueAt: dateTimeUtc("due_at").notNull()
+})

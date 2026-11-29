@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, text } from "drizzle-orm/pg-core"
+import { boolean, index, integer, pgTable, text } from "drizzle-orm/pg-core"
 import { dateTimeUtc, typeId } from "../../platform/db/columns.ts"
 
 export const users = pgTable("users", {
@@ -44,4 +44,4 @@ export const accounts = pgTable("accounts", {
   createdAt: dateTimeUtc("created_at").notNull(),
   /** When bluechip first saw the account's code on chain. Deployment can't be undone, so this is never asked again. */
   deployedAt: dateTimeUtc("deployed_at")
-})
+}, (table) => [index("accounts_created_at_idx").on(table.createdAt)])

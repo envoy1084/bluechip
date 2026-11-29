@@ -1,4 +1,4 @@
-// The months of the append-only logs: `events` and `audit_log` are partitioned by month, each month a table of its
+// The months of the logs: `events`, `audit_log` and `chain_events` are partitioned by month, each month a table of its
 // own, so old months can be archived whole. A daily cron makes the next months' partitions ahead of time; a row whose
 // month has none yet lands in the default partition rather than failing.
 import { sql } from "drizzle-orm"
@@ -11,7 +11,7 @@ import * as Layer from "effect/Layer"
 import { Database } from "../db/Database.ts"
 
 /** The tables partitioned by month. */
-export const PARTITIONED = ["events", "audit_log"] as const
+export const PARTITIONED = ["events", "audit_log", "chain_events"] as const
 
 /** How many months ahead are made. */
 export const MONTHS_AHEAD = 2
