@@ -7,21 +7,22 @@ import { measuredCron } from "../../platform/engine/Measured.ts"
 import { Reconciliation } from "./Reconciliation.ts"
 
 /**
- * Every account's balances against its ledger every 5 minutes; a run more than 5 minutes late is skipped. Off when
- * `RECONCILE_ENABLED` (or `SCHEDULES_ENABLED`, as in tests) is `false`.
+ * Every account's balances against its ledger once a day (04:00 UTC), the safety net under the checks the chain's
+ * events start (`ReconcileOnEvents`); a run more than an hour late is skipped. Off when `RECONCILE_ENABLED` (or
+ * `SCHEDULES_ENABLED`, as in tests) is `false`.
  */
-export const ReconcileCron = Layer.unwrap(Effect.gen(function*() {
+export const ReconcileSweep = Layer.unwrap(Effect.gen(function*() {
   const enabled = yield* Config.Boolean("RECONCILE_ENABLED").pipe(Config.withDefault(true))
   if (!enabled) return Layer.empty
 
   return measuredCron({
-    name: "ledger.reconcile",
-    cron: Cron.parseUnsafe("*/5 * * * *"),
+    name: "ledger.sweep",
+    cron: Cron.parseUnsafe("0 4 * * *"),
     execute: Effect.gen(function*() {
       const reconciliation = yield* Reconciliation
       const { checked, skipped } = yield* reconciliation.check()
       yield* Effect.annotateCurrentSpan({ checked, skipped })
-    }).pipe(Effect.withSpan("ReconcileCron")),
-    skipIfOlderThan: Duration.minutes(5)
+    }).pipe(Effect.withSpan("ReconcileSweep")),
+    skipIfOlderThan: Duration.hours(1)
   })
 }))

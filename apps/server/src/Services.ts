@@ -31,6 +31,8 @@ import { NewsWatcher } from "./modules/automations/watchers/NewsWatcher.ts"
 import { PortfolioWatcher } from "./modules/automations/watchers/PortfolioWatcher.ts"
 import { PriceWatcher } from "./modules/automations/watchers/PriceWatcher.ts"
 import { ScheduleWatcher } from "./modules/automations/watchers/ScheduleWatcher.ts"
+import { ChainFacts } from "./modules/chainwatch/ChainFacts.ts"
+import { Receipts } from "./modules/chainwatch/Receipts.ts"
 import { AnswerChatMessageLive, BotInteractionsLive, ChatHandlerLive } from "./modules/channels/BotHandlers.ts"
 import { ChannelLinks } from "./modules/channels/ChannelLinks.ts"
 import { ChatBot } from "./modules/channels/ChatBot.ts"
@@ -49,7 +51,8 @@ import { Knowledge } from "./modules/knowledge/Knowledge.ts"
 import { KnowledgeRefreshCron } from "./modules/knowledge/RefreshCron.ts"
 import { Ledger } from "./modules/ledger/Ledger.ts"
 import { LedgerCron } from "./modules/ledger/LedgerCron.ts"
-import { ReconcileCron } from "./modules/ledger/ReconcileCron.ts"
+import { ReconcileOnEvents } from "./modules/ledger/ReconcileOnEvents.ts"
+import { ReconcileSweep } from "./modules/ledger/ReconcileSweep.ts"
 import { Reconciliation } from "./modules/ledger/Reconciliation.ts"
 import { Charts } from "./modules/market/Charts.ts"
 import { MarketPrices } from "./modules/market/MarketPrices.ts"
@@ -111,7 +114,8 @@ const Schedules = Layer.unwrap(Effect.gen(function*() {
     ExpireAgentsCron,
     PortfolioSnapshotCron,
     LedgerCron,
-    ReconcileCron,
+    ReconcileSweep,
+    ReconcileOnEvents.live,
     DriftCron,
     Ledger.repairOnStart,
     RecallEmbedCron,
@@ -182,7 +186,14 @@ export const ServicesLive = Layer.mergeAll(
   Layer.provideMerge(Layer.mergeAll(Intents.layer, Memories.layer, Automations.layer, RecoveryKeys.layer, Drift.layer)),
   Layer.provideMerge(Recoveries.layer),
   Layer.provideMerge(
-    Layer.mergeAll(Trades.layer, Withdrawals.layer, Agents.layer, AgentRequests.layer, Passkeys.layer)
+    Layer.mergeAll(
+      Trades.layer,
+      Withdrawals.layer,
+      Agents.layer,
+      AgentRequests.layer,
+      Passkeys.layer,
+      ReconcileOnEvents.layer
+    )
   ),
   Layer.provideMerge(Layer.mergeAll(
     SigningRequests.layer,
@@ -191,7 +202,8 @@ export const ServicesLive = Layer.mergeAll(
     TradeLedger.layer,
     RecoveryOperations.layer,
     Reconciliation.layer,
-    Performance.layer
+    Performance.layer,
+    Receipts.layer
   )),
   Layer.provideMerge(
     Layer.mergeAll(
@@ -206,7 +218,8 @@ export const ServicesLive = Layer.mergeAll(
       Stocks.layer,
       PortfolioSnapshots.layer,
       ChannelLinks.layer,
-      Ledger.layer
+      Ledger.layer,
+      ChainFacts.layer
     )
   ),
   Layer.provideMerge(

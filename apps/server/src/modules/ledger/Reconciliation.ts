@@ -9,14 +9,14 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, valueOf } from "@bluechip/domain/market/Units"
 import { notificationOfAdjustment } from "@bluechip/domain/notifications/LedgerDrafts"
 import { and, eq, gt, gte, inArray, or, sql, sum } from "drizzle-orm"
-import * as Arr from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
-import { type Address, getAddress, parseAbiItem } from "viem"
+import { type Address, getAddress } from "viem"
 import { Database } from "../../platform/db/Database.ts"
+import { events } from "../../platform/eventlog/tables.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import {
   count,
@@ -40,15 +40,8 @@ import { ledgerAdjustments, lots, reconciliationCursors } from "./tables.ts"
 const zero = BigInt(0)
 const one = BigInt(1)
 
-const transferEvent = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)")
-
-// A new account's first check looks this far back for deposits (about an hour of Base blocks); an older account's
-// first check records its balances as they are.
+// A new account's first check isn't an opening: its deposits are in the event log from the start.
 const NEW_ACCOUNT = { hours: 1 }
-const LOOKBACK_BLOCKS = BigInt(1_800)
-
-// Providers cap a log query's range; Base makes a block every 2 seconds.
-const LOG_RANGE = BigInt(2_000)
 
 interface Deposit {
   readonly amount: bigint
@@ -57,8 +50,8 @@ interface Deposit {
 }
 
 /**
- * Reconciliation: each account's balances on chain (USDC and every stock) against what its ledger expects. USDC sent
- * to an account from outside is recorded as a deposit (and tells its owner); any other difference becomes a flagged
+ * Reconciliation: each account's balances on chain (USDC and every stock) against what its ledger expects. USDC the
+ * chain watch saw arrive from outside (`DepositReceived`) is recorded as a deposit (and tells its owner); any other difference becomes a flagged
  * ledger adjustment (a stock at the market price) and a `balanceUnexplained` notification. An account with a trade or
  * withdrawal on its way is left for the next round.
  */
@@ -75,7 +68,7 @@ export class Reconciliation extends Context.Service<Reconciliation, {
       const db = yield* Database
       const chain = yield* ChainClient
       const deployment = yield* ChainDeployment
-      const { stocks, usdc } = deployment
+      const { stocks } = deployment
       const assets = assetsOf(deployment)
       const market = yield* MarketPrices
       const ledger = yield* Ledger
@@ -83,32 +76,6 @@ export class Reconciliation extends Context.Service<Reconciliation, {
       const live = yield* LiveEvents
       const outbox = yield* NotificationOutbox
       const balances = yield* AccountBalances
-
-      // USDC transfers into `owners` in blocks `from`..`to`, by recipient.
-      const depositLogs = Effect.fnUntraced(function*(owners: ReadonlyArray<Address>, from: bigint, to: bigint) {
-        const found = new Map<string, Array<Deposit>>()
-        for (const chunk of Arr.chunksOf(owners, 100)) {
-          for (let start = from; start <= to; start += LOG_RANGE) {
-            const end = start + LOG_RANGE - one < to ? start + LOG_RANGE - one : to
-            const logs = yield* chain.use("read deposits", (client) =>
-              client.getLogs({
-                address: usdc,
-                event: transferEvent,
-                args: { to: [...chunk] },
-                fromBlock: start,
-                toBlock: end
-              }))
-            for (const log of logs) {
-              const owner = log.args.to!.toLowerCase()
-              found.set(owner, [
-                ...(found.get(owner) ?? []),
-                { amount: log.args.value!, from: log.args.from!, txHash: log.transactionHash }
-              ])
-            }
-          }
-        }
-        return found
-      })
 
       // The deposits told to analytics: each with whether it was the first, and the first one also as `first_funded`,
       // with what the person has put in overall as a range.
@@ -237,23 +204,28 @@ export class Reconciliation extends Context.Service<Reconciliation, {
             for (const row of held) add(row.userId, row.symbol, BigInt(row.shares ?? 0))
           }
 
-          // Where each account's deposits are looked for: since its last check, or a new account's last hour.
-          const fromBlock = (owner: (typeof owners)[number]) => {
-            if (owner.cursor !== null) return owner.cursor + one
-            if (DateTime.isGreaterThan(owner.createdAt, DateTime.subtract(startedAt, NEW_ACCOUNT))) {
-              return block > LOOKBACK_BLOCKS ? block - LOOKBACK_BLOCKS : zero
-            }
-            return undefined
-          }
+          // Deposits the chain watch saw (`DepositReceived`) and the ledger doesn't hold yet.
           const deposits = new Map<string, Array<Deposit>>()
-          const searched = ready.filter((owner) => fromBlock(owner) !== undefined)
-          for (const [from, group] of Object.entries(Arr.groupBy(searched, (owner) => fromBlock(owner)!.toString()))) {
-            if (BigInt(from) > block) continue
-            const found = yield* depositLogs(group.map((owner) => owner.address as Address), BigInt(from), block).pipe(
-              Effect.orDie
-            )
-            for (const [owner, logs] of found) deposits.set(owner, logs)
+          if (readyIds.length > 0) {
+            const [seen, recorded] = yield* Effect.all([
+              db.select({ userId: events.userId, payload: events.payload }).from(events)
+                .where(and(inArray(events.userId, readyIds), eq(events.type, "DepositReceived"))),
+              db.select({ txHash: transfers.txHash }).from(transfers)
+                .where(and(inArray(transfers.userId, readyIds), eq(transfers.kind, "deposit")))
+            ]).pipe(Effect.orDie)
+            const known = new Set(recorded.map((row) => row.txHash?.toLowerCase()))
+            for (const row of seen) {
+              const event = row.payload
+              if (event._tag !== "DepositReceived" || row.userId === null) continue
+              if (known.has(event.txHash.toLowerCase()) || event.from === undefined) continue
+              deposits.set(row.userId, [
+                ...(deposits.get(row.userId) ?? []),
+                { amount: event.amount, from: event.from as Address, txHash: event.txHash }
+              ])
+            }
           }
+          const isOpening = (owner: (typeof owners)[number]) =>
+            owner.cursor === null && DateTime.isLessThan(owner.createdAt, DateTime.subtract(startedAt, NEW_ACCOUNT))
 
           for (const owner of ready) {
             const userId = owner.userId as UserId
@@ -267,12 +239,10 @@ export class Reconciliation extends Context.Service<Reconciliation, {
             )
 
             const result = reconcile({
-              opening: fromBlock(owner) === undefined,
+              opening: isOpening(owner),
               expected: ledgered.get(owner.userId) ?? new Map(),
               onchain: new Map(assets.map((asset, index) => [asset.symbol, held[index] ?? zero])),
-              deposits: (deposits.get(address.toLowerCase()) ?? []).filter((log) =>
-                !tradeTxs.has(log.txHash.toLowerCase())
-              )
+              deposits: (deposits.get(owner.userId) ?? []).filter((log) => !tradeTxs.has(log.txHash.toLowerCase()))
             })
 
             const now = yield* DateTime.now
