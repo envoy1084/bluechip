@@ -192,6 +192,23 @@ export const Withdrawals = counter("bluechip.withdrawals", "{withdrawal}", "With
 export const WithdrawalsValue = counter("bluechip.withdrawals.value", "USD", "Dollars withdrawn", ["outcome"])
 export const FaucetMints = counter("bluechip.faucet.mints", "{mint}", "Paper money faucet requests", ["outcome"])
 export const FaucetValue = counter("bluechip.faucet.value", "USD", "Paper dollars minted")
+export const ChainWatchFacts = counter("bluechip.chainwatch.facts", "{fact}", "Chain facts recorded", ["kind"])
+export const ChainWatchReconnects = counter(
+  "bluechip.chainwatch.reconnects",
+  "{reconnect}",
+  "Times the chain watch's connection dropped"
+)
+export const ChainWatchReverted = counter(
+  "bluechip.chainwatch.reverted",
+  "{fact}",
+  "Chain facts undone by a reorganisation",
+  ["kind"]
+)
+export const ChainWatchLag = gauge(
+  "bluechip.chainwatch.lag_blocks",
+  "{block}",
+  "Blocks between the chain's head and what the watch has seen"
+)
 export const ReconcileUnexplained = counter(
   "bluechip.reconcile.unexplained",
   "{adjustment}",

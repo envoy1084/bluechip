@@ -2,12 +2,14 @@
 // answers (the app's database, the engine's and Valkey), and `/health` with the release and the latest migration, for
 // humans.
 import { sql } from "drizzle-orm"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
 import * as Redis from "effect/persistence/Redis"
 import { release } from "../../config/Release.ts"
+import { RoleConfig } from "../../config/Role.ts"
 import { Database } from "../db/Database.ts"
 import { EngineSql } from "../engine/Engine.ts"
 
@@ -17,7 +19,13 @@ const within = <A, E, R>(check: Effect.Effect<A, E, R>) =>
 /** `GET /health/live`: the process answers. */
 export const LiveRoute = HttpRouter.add("GET", "/health/live", Effect.succeed(HttpServerResponse.text("ok")))
 
-/** `GET /health/ready`: the stores answer, each within two seconds. */
+// The chain watch's heartbeat moves its cursors every 30 seconds; two minutes without means it is stuck or down.
+const WATCH_STALE = "2 minutes"
+
+/**
+ * `GET /health/ready`: the stores answer, each within two seconds, and on `control` (and `all`) the chain watch has
+ * moved its cursors lately (unless it is off, `CHAIN_WATCH_ENABLED=false`, or has never run).
+ */
 export const ReadyRoute = HttpRouter.add(
   "GET",
   "/health/ready",
@@ -25,14 +33,26 @@ export const ReadyRoute = HttpRouter.add(
     const db = yield* Database
     const engine = yield* EngineSql
     const redis = yield* Redis.Redis
-    const [database, engineDatabase, valkey] = yield* Effect.all([
+    const role = yield* RoleConfig
+    const watching = (role === "control" || role === "all") &&
+      (yield* Config.Boolean("CHAIN_WATCH_ENABLED").pipe(Config.withDefault(true)))
+    const [database, engineDatabase, valkey, chainWatch] = yield* Effect.all([
       within(db.execute(sql`select 1`)),
       within(engine`select 1`),
-      within(redis.send("PING"))
+      within(redis.send("PING")),
+      watching
+        ? db.execute<{ fresh: boolean | null }>(
+          sql.raw(`select max(updated_at) > now() - interval '${WATCH_STALE}' as fresh from chain_watch_cursors`)
+        ).pipe(
+          Effect.timeout("2 seconds"),
+          Effect.map((rows) => rows.rows[0]?.fresh !== false),
+          Effect.orElseSucceed(() => false)
+        )
+        : Effect.succeed(true)
     ], { concurrency: "unbounded" })
-    const ready = database && engineDatabase && valkey
+    const ready = database && engineDatabase && valkey && chainWatch
     return HttpServerResponse.jsonUnsafe(
-      { status: ready ? "ready" : "unavailable", database, engineDatabase, valkey },
+      { status: ready ? "ready" : "unavailable", database, engineDatabase, valkey, chainWatch },
       { status: ready ? 200 : 503 }
     )
   })

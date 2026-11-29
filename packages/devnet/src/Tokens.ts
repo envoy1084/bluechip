@@ -105,7 +105,7 @@ export const transfer = Effect.fnUntraced(function*(
 ) {
   const eth = yield* anvil.use("eth_getBalance", (client) => client.getBalance({ address: options.from }))
   yield* anvil.setBalance(options.from, eth + BigInt(10) ** BigInt(18))
-  yield* anvil.impersonating(
+  return yield* anvil.impersonating(
     options.from,
     anvil.send(`sending ${options.token} out`, {
       from: options.from,

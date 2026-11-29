@@ -81,6 +81,8 @@ export class Namera extends Context.Service<Namera, {
     owner: WebAuthnAccount,
     address?: `0x${string}` | undefined
   ) => Effect.Effect<KernelAccount.KernelAccount, AccountError.AccountError | ChainError.ChainError>
+  /** The bundler for reading: operations' receipts by hash. */
+  readonly bundler: BundlerClient
   /** A bundler client for `account`; `estimateFeesPerGas` replaces the bundler's own fee estimate. */
   readonly bundlerClient: (
     account: SmartAccount,
@@ -108,6 +110,11 @@ export class Namera extends Context.Service<Namera, {
       return {
         sponsorship: setup.gas,
         provider: setup.provider,
+        bundler: createBundlerClient({
+          client: chain.client,
+          pollingInterval: chain.network === "local" ? 250 : 1000,
+          ...setup.bundler
+        }),
         kernelAccount: (owner, address) =>
           KernelAccount.from({ client: chain.client, owner, ...(address === undefined ? {} : { address }) }),
         bundlerClient: (account, options) =>
