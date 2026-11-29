@@ -124,4 +124,4 @@ export const TelemetryProxyRoutes = Layer.effectDiscard(Effect.gen(function*() {
   for (const signal of ["traces", "logs", "metrics"] as const) {
     yield* router.add("POST", `/api/sync/${signal[0]}`, otlp(signal))
   }
-})).pipe(Layer.provide(RateLimiter.layer), Layer.provide(RateLimiter.layerStoreMemory))
+}))

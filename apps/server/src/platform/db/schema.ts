@@ -28,3 +28,4 @@ export { recoveryKeys, recoveryRequests } from "../../modules/recovery/tables.ts
 export { signingRequests } from "../../modules/signing/tables.ts"
 export { trades } from "../../modules/trading/tables.ts"
 export { jobRuns } from "../engine/tables.ts"
+export { switches } from "../switches/tables.ts"
