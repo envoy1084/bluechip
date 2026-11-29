@@ -1,6 +1,7 @@
-import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { swapCallGas, swapCalls } from "@bluechip/chain/market/Swaps"
+import { routeCalls } from "@bluechip/chain/market/Calls"
+import { shapeOf } from "@bluechip/chain/market/Candidates"
+import { SHAPE_GAS } from "@bluechip/chain/market/Gas"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import {
   Conflict,
@@ -17,6 +18,8 @@ import type { Address, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { Leg } from "@bluechip/domain/intents/Intent"
 import { Quote } from "@bluechip/domain/market/Market"
 import { bpsBetween } from "@bluechip/domain/market/Units"
+import type { Asset } from "@bluechip/domain/policies/Rebalance"
+import type { RoutePlan } from "@bluechip/domain/trading/Route"
 import { MINIMUM_BUY, type Trade, TradeRequest, type TradeWarning, transition } from "@bluechip/domain/trading/Trade"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm"
@@ -39,6 +42,7 @@ import { type IntentRow, IntentStore } from "../intents/IntentStore.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
 import { Quoter } from "../market/Quoter.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
+import { RoutePlanner } from "../routing/RoutePlanner.ts"
 import { OwnerOperations, type OwnerPasskey, shareOf } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { trades } from "./tables.ts"
@@ -54,7 +58,9 @@ const APART_BPS = 100
 const RECENT_TRADE = Duration.minutes(30)
 // The swap's own deadline: past the signing window, so a signed trade can't fill at an old price much later. Counted
 // from the chain's latest block, since the swap checks it against `block.timestamp`, not the server's clock.
-const SWAP_DEADLINE_SECONDS = BigInt(180)
+// Your account trades through every venue; the tolerance is the planner's default.
+const ACCOUNT_VENUES = ["single", "paths", "kyber", "zeroEx"] as const
+const ACCOUNT_COLLAR_BPS = LIVE_LIMIT_BPS
 
 /** The intent a trade carries out, and whether it is yours or an agent's trade you approved. */
 export type TradeLink = {
@@ -100,6 +106,11 @@ export class Trades extends Context.Service<Trades, {
     id: SigningRequestId,
     credential: typeof AuthenticationCredential.Type
   ) => Effect.Effect<Trade, NotFound | Conflict | SignatureRejected | Unavailable>
+  /** The route a trade of yours would go with now, across every venue, and why: nothing is prepared or sent. */
+  readonly route: (
+    owner: Owner,
+    trade: { readonly tokenIn: Asset; readonly tokenOut: Asset; readonly amountIn: bigint }
+  ) => Effect.Effect<RoutePlan, NotTradable | QuoteUnavailable | Unavailable>
 }>()("@bluechip/server/Trades") {
   static readonly layer = Layer.effect(
     Trades,
@@ -109,7 +120,7 @@ export class Trades extends Context.Service<Trades, {
       const balances = yield* AccountBalances
       const market = yield* MarketPrices
       const quoter = yield* Quoter
-      const chain = yield* ChainClient
+      const planner = yield* RoutePlanner
       const deployment = yield* ChainDeployment
       const ledger = yield* TradeLedger
       const intents = yield* IntentStore
@@ -232,7 +243,7 @@ export class Trades extends Context.Service<Trades, {
                 analytics.capture(owner.id, {
                   _tag: "quote_requested",
                   symbol: leg.symbol,
-                  side: leg.side,
+                  side: leg.side === "switch" ? "sell" : leg.side,
                   usd_bucket: usdBucket(Number(quote.usdc) / 1e6)
                 }, { id: `${requestId}:${index}` })
               ),
@@ -240,7 +251,7 @@ export class Trades extends Context.Service<Trades, {
                 analytics.capture(owner.id, {
                   _tag: "quote_failed",
                   symbol: leg.symbol,
-                  side: leg.side,
+                  side: leg.side === "switch" ? "sell" : leg.side,
                   usd_bucket: usdBucket("usdc" in leg.amount ? Number(leg.amount.usdc) / 1e6 : 0),
                   reason: error._tag === "QuoteUnavailable" ? error.reason : "notTradable"
                 }, { id: `${requestId}:${index}` })
@@ -275,9 +286,25 @@ export class Trades extends Context.Service<Trades, {
             }
           }
 
-          const block = yield* chain.use("block", (client) => client.getBlock()).pipe(
-            Effect.catchTag("ChainError", unavailable)
-          )
+          // Each leg's route across every venue, recorded with its intent.
+          const planned = yield* Effect.forEach(ordered, ({ leg }) =>
+            planner.plan({
+              tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
+              tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
+              amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
+              account: owner.account as Hex,
+              venues: ACCOUNT_VENUES,
+              collarBps: ACCOUNT_COLLAR_BPS
+            }).pipe(
+              Effect.catchTags({
+                NoRoute: () => Effect.fail(new QuoteUnavailable({ symbol: leg.symbol, reason: "poolError" })),
+                ChainError: unavailable
+              })
+            ))
+          for (const [index, { link }] of ordered.entries()) {
+            const intent = yield* intents.find(link.intentId)
+            if (intent !== undefined) yield* intents.routed(intent, planned[index]!)
+          }
           const row = yield* signing.create(owner, {
             requestId,
             kind: "trade",
@@ -291,17 +318,12 @@ export class Trades extends Context.Service<Trades, {
               }))),
               warnings: [...warnings].join(",")
             },
-            calls: ordered.flatMap(({ leg }, index) =>
-              swapCalls(deployment, {
-                stock: deployment.stocks.find((candidate) => candidate.symbol === leg.symbol)!,
-                side: leg.side,
-                amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
-                minimumOut: quotes[index]!.minimumOut,
-                recipient: owner.account as Hex,
-                deadline: block.timestamp + SWAP_DEADLINE_SECONDS
-              })
+            calls: planned.flatMap((route) =>
+              routeCalls(deployment, route.plan.route, { recipient: owner.account as Hex, built: route.built })
             ),
-            minCallGas: swapCallGas * BigInt(ordered.length)
+            // A swap's estimate comes in short (Aerodrome's swap hook): at least twice each leg's measured gas.
+            minCallGas: planned.flatMap((route) => route.plan.route.legs)
+              .reduce((total, leg) => total + SHAPE_GAS[shapeOf(leg)] * BigInt(2), BigInt(0))
           })
           return yield* toTradeRequest(row)
         }
@@ -382,7 +404,27 @@ export class Trades extends Context.Service<Trades, {
         return toTrade(rows[0]!)
       })
 
-      return Trades.of({ prepare, confirm })
+      const route = Effect.fn("Trades.route")(function*(
+        owner: Owner,
+        trade: { readonly tokenIn: Asset; readonly tokenOut: Asset; readonly amountIn: bigint }
+      ) {
+        const stock = trade.tokenIn === "USDC" ? trade.tokenOut : trade.tokenIn
+        if (trade.tokenIn === trade.tokenOut) return yield* new NotTradable({ symbol: stock })
+        const planned = yield* planner.plan({
+          ...trade,
+          account: owner.account as Hex,
+          venues: ACCOUNT_VENUES,
+          collarBps: ACCOUNT_COLLAR_BPS
+        }).pipe(
+          Effect.catchTags({
+            NoRoute: () => Effect.fail(new QuoteUnavailable({ symbol: stock, reason: "poolError" })),
+            ChainError: () => Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: 5 }))
+          })
+        )
+        return planned.plan
+      })
+
+      return Trades.of({ prepare, confirm, route })
     })
   )
 }

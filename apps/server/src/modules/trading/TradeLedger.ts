@@ -1,5 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { fillOf } from "@bluechip/chain/market/Swaps"
+import { fillOf } from "@bluechip/chain/market/Fills"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import type { TradeSource } from "@bluechip/domain/analytics/Properties"
 import { NotFound } from "@bluechip/domain/Errors"
@@ -185,7 +185,13 @@ export class TradeLedger extends Context.Service<TradeLedger, {
           yield* Effect.annotateCurrentSpan({ "trade.id": row.id, "user.id": row.userId })
           const stock = deployment.stocks.find((candidate) => candidate.symbol === row.symbol)!
           const fill = receipt?.success === true
-            ? fillOf(deployment, receipt.logs, { stock, side: row.side }, account)
+            ? fillOf(
+              receipt.logs,
+              row.side === "buy"
+                ? { tokenIn: deployment.usdc, tokenOut: stock.token }
+                : { tokenIn: stock.token, tokenOut: deployment.usdc },
+              account
+            )
             : undefined
           const next = transition(row.status, { _tag: fill === undefined ? "Failed" : "Filled" })
           if (Result.isFailure(next)) {
