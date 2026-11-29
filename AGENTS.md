@@ -46,12 +46,17 @@ more detail:
   exchange, every stock with its feed and pool, bluechip's policies, the explorer; `local` is Base's, `sepolia`
   paper's), read through `ChainDeployment` (from `NETWORK`), never module constants; shared ABIs; the account's owners
   and recovery sessions (`account/`); `DevChain` cheatcodes for the local fork.
-- **`packages/devnet`**: started from a state captured once from a fork (`state/devnet.state.gz`, rebuilt by
-  `pnpm devnet:capture`), its clock kept at the real one (`keepClock`: on Base's hardfork Anvil dates each block
-  200 ms after the last), with every contract bluechip uses at its real address and settable price feeds (`Devnet`,
-  `DevnetTest`), software passkeys (`Passkeys`), calls simulated at a later block time (`simulateAt`,
-  `handleOpsCall`), and a devnet of a test file's own whose clocks can move ahead (`DevnetTest.layerIsolated`,
-  `DevnetClock`).
+- **`packages/devnet`**: Effect services over Anvil (`Anvil`, failing `DevnetError`). It starts from a state captured
+  once from a fork (`state/devnet.state.gz`, built by `capture/` through `pnpm devnet:capture`) and keeps its clock at
+  the real one (`Clock.keep`: on Base's hardfork Anvil dates each block 200 ms after the last). It holds:
+  - every contract bluechip uses at its real address: WETH, cbBTC, Circle's paymaster, Base's L1 fee oracle, and
+    every pool the deployment lists;
+  - stand-ins for Kyber and 0x over the devnet's pools (`Aggregators`);
+  - settable feeds, balances, pool prices and depth (`Devnet`, `DevnetTest`);
+  - agents with locked v1 sessions sending on their lanes through Alto in safe mode (`TestAgents`);
+  - software passkeys (`Passkeys`);
+  - calls simulated at a later block time (`simulateAt`, `handleOpsCall`);
+  - a devnet of a test file's own whose clocks can move ahead (`DevnetTest.layerIsolated`, `DevnetClock`).
 - **`packages/ui`**: Tailwind v4 theme, base components on Base UI, bluechip's product components, motion and
   illustrations.
 - **`apps/server`**: Postgres through Drizzle ORM (1.0 RC, Effect driver); SQL migrations in `apps/server/drizzle/`
@@ -595,7 +600,9 @@ Every test guards one intended behaviour: it fails on a regression of that behav
 
 Chain tests run on the devnet (`packages/devnet`): a local Base with every contract bluechip uses at its real address,
 one Anvil and Alto per Vitest worker, started from a captured state file, so they need no fork, no RPC and no Docker.
-Only `pnpm test:fork` (not part of `pnpm check`) reads the real chain, to check the facts the devnet copies.
+Only `pnpm test:fork` (not part of `pnpm check`) reads the real chain, to check the facts the devnet copies: every pool,
+feed and venue the deployment lists (`packages/chain/test-fork/`, on a fork at localhost:8545), then Foundry's fork
+tests (`contracts test --fork`).
 
 The browser suite (`apps/e2e`, `pnpm test:e2e`, Playwright, not part of `pnpm check`: it takes several minutes) drives
 the web app in Chromium against the real server on fixed market data and the assistant's recorded model, on its own
