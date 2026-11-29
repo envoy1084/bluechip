@@ -1,5 +1,6 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import { assert, describe, layer } from "@effect/vitest"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpRouter from "effect/http/HttpRouter"
@@ -20,10 +21,12 @@ const Engine = engineLayer({
   tablePrefix: "cluster_health"
 })
 
+// An `api` process: the chain watch's freshness is `control`'s to report.
 const serverWith = <E>(valkey: Layer.Layer<Redis.Redis, E>) =>
   HttpRouter.serve(HealthRoutes).pipe(
     Layer.provideMerge(NodeHttpServer.layerTest),
-    Layer.provide([TestDatabase, Engine, valkey])
+    Layer.provide([TestDatabase, Engine, valkey]),
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ ROLE: "api" })))
   )
 
 describe("GET /health/ready", () => {
@@ -36,7 +39,8 @@ describe("GET /health/ready", () => {
           status: "ready",
           database: true,
           engineDatabase: true,
-          valkey: true
+          valkey: true,
+          chainWatch: true
         }])
       }))
 
@@ -55,7 +59,8 @@ describe("GET /health/ready", () => {
           status: "unavailable",
           database: true,
           engineDatabase: true,
-          valkey: false
+          valkey: false,
+          chainWatch: true
         }])
       }))
   })
