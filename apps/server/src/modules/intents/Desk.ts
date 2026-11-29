@@ -2,7 +2,7 @@ import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import type { ChainError } from "@bluechip/chain/ChainError"
 import { refusalFrom } from "@bluechip/chain/policies/Refusals"
 import { Conflict, NotFound, SignatureRejected, Unavailable } from "@bluechip/domain/Errors"
-import type { Address, SigningRequestId, UserId } from "@bluechip/domain/Ids"
+import type { Address, IntentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { type IntentStatus, isEnded, type WaitReason } from "@bluechip/domain/intents/Intent"
 import { Trade } from "@bluechip/domain/trading/Trade"
 import { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
@@ -30,12 +30,26 @@ import { TradeLedger } from "../trading/TradeLedger.ts"
 import { Trades } from "../trading/Trades.ts"
 import { AgentExecutor, type Decided } from "./AgentExecutor.ts"
 import { type IntentRow, IntentStore, spanAttributesOf } from "./IntentStore.ts"
+import { type Need, Reservations } from "./Reservations.ts"
 
 // Waits that hold for every leg of an operation alike: the legs wait together instead of trying one by one.
 const TOGETHER: ReadonlyArray<WaitReason> = ["dayEnding", "pricesPaused", "pricesStale", "noGas"]
 
 // Intents not decided yet, or deciding again.
 const PENDING: ReadonlyArray<IntentStatus> = ["proposed", "waiting", "deciding"]
+
+// How long cash or shares promised to an operation are held: past its deadline and receipt, with room to spare.
+const RESERVED_FOR = { minutes: 10 }
+
+// How soon an intent short of cash or shares is decided again: another lane's operation lands within seconds.
+const SHORT_RETRY = { seconds: 30 }
+
+/**
+ * The desk an intent runs on: its account's lane (an agent's own nonce sequence), or the owner's key for your own
+ * trades. Lanes of one account run in parallel; each runs one operation at a time.
+ */
+export const deskOf = (intent: { readonly userId: string; readonly lane: number | null }): string =>
+  `${intent.userId}:${intent.lane === null ? "owner" : intent.lane}`
 
 /** What one step of an intent left to do: nothing, or decide it again at `until`. */
 export const StepResult = Schema.TaggedUnion({
@@ -46,8 +60,9 @@ export const StepResult = Schema.TaggedUnion({
 export type StepResult = typeof StepResult.Type
 
 /**
- * One account's trading desk: an entity per user, so its intents are decided and sent one at a time, yours and its
- * agents' alike (an agent's buy and your own sale never race on the same balances). `Step` runs one intent as far as
+ * One lane's trading desk: an entity per account and lane (`deskOf`), so each lane's intents are decided and sent one
+ * at a time while the account's lanes run side by side; the reservation book keeps two lanes from spending the same
+ * cash or shares. `Step` runs one intent as far as
  * it can go now; `Send` sends a trade you signed with your passkey. A send is never replayed after a restart: the
  * passkey's signature is claimed once.
  */
@@ -80,6 +95,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
   const executor = yield* AgentExecutor
   const ledger = yield* TradeLedger
   const trades = yield* Trades
+  const reservations = yield* Reservations
   const deployment = yield* ChainDeployment
   const done: StepResult = StepResult.cases.Done.make({})
   const waitUntil = (until: DateTime.Utc): StepResult => StepResult.cases.WaitUntil.make({ until })
@@ -114,6 +130,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         yield* ledger.settle(trade, account, receipt && shareOf(receipt, index, operation.length))
       const status = settled?.status ?? (receipt?.success === true ? "filled" : "failed")
       yield* intents.advance(row, { _tag: status === "filled" ? "Filled" : "Failed" })
+      yield* reservations.release(row.id as IntentId)
     }
   })
 
@@ -139,6 +156,33 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     context: { readonly agentId: string; readonly address: Hex; readonly session: SessionRow }
   ) {
     const now = yield* DateTime.now
+
+    // What the operation spends, held for it: if another lane holds it, wait for that one to land.
+    const needs = rows.map((row) =>
+      row.leg.side === "buy"
+        ? { asset: "USDC" as const, amount: "usdc" in row.leg.amount ? row.leg.amount.usdc : BigInt(0) }
+        : { asset: row.leg.symbol, amount: "shares" in row.leg.amount ? row.leg.amount.shares : BigInt(0) }
+    )
+    const totals = new Map<string, bigint>()
+    for (const need of needs) totals.set(need.asset, (totals.get(need.asset) ?? BigInt(0)) + need.amount)
+    const first = rows[0]!
+    const held = yield* reservations.reserve(
+      { intentId: first.id as IntentId, userId: first.userId as UserId, account: context.address },
+      [...totals].map(([asset, amount]) => ({ asset: asset as Need["asset"], amount })),
+      DateTime.add(now, RESERVED_FOR)
+    )
+    if (held._tag === "Short") {
+      const until = DateTime.add(now, SHORT_RETRY)
+      const decision = {
+        _tag: "Wait" as const,
+        reason: held.asset === "USDC" ? "cash" as const : "shares" as const,
+        until
+      }
+      for (const row of rows) yield* intents.advance(row, { _tag: "Decided", decision }, { retryAt: until })
+      return waitUntil(until)
+    }
+    for (const [index, row] of rows.entries()) yield* intents.routed(row, decided.routes![index]!)
+
     const signed = yield* executor.sign(context.agentId, context.session, decided.calls!, decided.gas!)
     const recorded: Array<{ readonly row: IntentRow; readonly trade: TradeRow }> = []
     for (const [index, row] of rows.entries()) {
@@ -177,6 +221,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         `Intents ${rows.map((row) => row.id)}: the bundler refused the agent's operation`,
         sent.failure
       )
+      yield* reservations.release(first.id as IntentId)
       for (const { row, trade } of recorded) {
         yield* ledger.settle(trade, context.address, undefined)
         yield* intents.advance(
@@ -317,21 +362,21 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
 }))
 
 /**
- * An agent intent from start to end: each step runs on the account's desk; while it waits (prices, gas, the end of
+ * An agent intent from start to end: each step runs on its lane's desk; while it waits (prices, gas, the end of
  * a day), the workflow sleeps durably and steps again. One execution per intent, however often it is started.
  */
 export const ExecuteIntent = Workflow.make("ExecuteIntent", {
-  payload: { intentId: Schema.String, userId: Schema.String },
+  payload: { intentId: Schema.String, userId: Schema.String, desk: Schema.String },
   idempotencyKey: ({ intentId }) => intentId
 })
 
-export const ExecuteIntentLive = ExecuteIntent.toLayer(Effect.fnUntraced(function*({ intentId, userId }) {
+export const ExecuteIntentLive = ExecuteIntent.toLayer(Effect.fnUntraced(function*({ desk: deskId, intentId }) {
   const desk = yield* AccountDesk.client
   for (let attempt = 0;; attempt++) {
     const result = yield* Activity.make({
       name: `step-${attempt}`,
       success: StepResult,
-      execute: desk(userId).Step({ intentId }).pipe(Effect.orDie)
+      execute: desk(deskId).Step({ intentId }).pipe(Effect.orDie)
     })
     if (result._tag === "Done") return
 

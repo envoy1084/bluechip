@@ -2,14 +2,18 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { ChainError } from "@bluechip/chain/ChainError"
 import { callBundler } from "@bluechip/chain/ChainTelemetry"
-import { swapCalls } from "@bluechip/chain/market/Swaps"
+import { routeCalls } from "@bluechip/chain/market/Calls"
+import { shapeOf } from "@bluechip/chain/market/Candidates"
 import { simulateAsAgent } from "@bluechip/chain/policies/Simulate"
 import type { Decision, Leg } from "@bluechip/domain/intents/Intent"
 import type { Quote } from "@bluechip/domain/market/Market"
 import { fairPrice } from "@bluechip/domain/policies/FairPrice"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
+import { venues } from "@bluechip/domain/policies/Venues"
 import * as Grant from "@namera-ai/sdk/Grant"
+import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
@@ -17,10 +21,13 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type { Address, Hex } from "viem"
 import { getUserOperationHash } from "viem/account-abstraction"
+import { Database } from "../../platform/db/Database.ts"
 import { Namera } from "../../platform/namera/Namera.ts"
 import { recordUserOp } from "../../platform/telemetry/Metrics.ts"
 import { AgentSessions, type SessionRow } from "../agents/AgentSessions.ts"
+import { agents } from "../agents/tables.ts"
 import { Quoter } from "../market/Quoter.ts"
+import { type PlannedRoute, RoutePlanner } from "../routing/RoutePlanner.ts"
 import { type Receipt, toReceipt } from "../signing/OwnerOperations.ts"
 
 // How long until an intent that waits is decided again.
@@ -36,9 +43,8 @@ const RETRY = {
 // minute.
 const DAY_END_MARGIN_SECONDS = 60
 
-// The swap's own deadline, so a decided trade can't fill at an old price much later. Counted from the chain's latest
-// block, since the swap checks it against `block.timestamp`, not the server's clock.
-const SWAP_DEADLINE_SECONDS = BigInt(180)
+// A session's fair-price collar when it has none: the policy's default.
+const DEFAULT_COLLAR_BPS = 100
 
 // The tip an agent's operation offers: 0.001 gwei, Base's usual.
 const AGENT_TIP = BigInt(1_000_000)
@@ -51,12 +57,13 @@ export interface AgentGas {
 }
 
 /**
- * Trades decided for an agent, together: what the pipeline decided, and, when they pass, a quote per leg, the calls of
- * them all and the gas to send them with in one operation.
+ * Trades decided for an agent, together: what the pipeline decided, and, when they pass, a quote and a planned route
+ * per leg, the calls of them all and the gas to send them with in one operation.
  */
 export interface Decided {
   readonly decision: Decision
   readonly quotes?: ReadonlyArray<Quote> | undefined
+  readonly routes?: ReadonlyArray<PlannedRoute> | undefined
   readonly calls?: ReadonlyArray<{ readonly to: Address; readonly data: Hex }> | undefined
   readonly gas?: AgentGas | undefined
 }
@@ -102,7 +109,9 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
       const deployment = yield* ChainDeployment
       const namera = yield* Namera
       const quoter = yield* Quoter
+      const planner = yield* RoutePlanner
       const sessions = yield* AgentSessions
+      const db = yield* Database
 
       // The agent's account, signing with its session key: a bundler client for its user operations.
       // Twice the latest base fee plus a small tip, as Base prices blocks. Namera's gas policy charges an operation's
@@ -120,11 +129,20 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         }
       }
 
+      // The agent's account signing with its session key on the agent's own lane.
       const agentClient = Effect.fnUntraced(function*(agentId: string, session: SessionRow) {
         const signer = yield* sessions.signer(agentId, session)
+        const [row] = yield* db.select({ lane: agents.lane }).from(agents)
+          .where(eq(agents.id, agentId as `agent_${string}`)).pipe(Effect.orDie)
         const account = yield* chain.use(
           "agent account",
-          () => Grant.toAccount(chain.client, { grant: Grant.parse(session.grant!), signer, check: false })
+          () =>
+            Grant.toAccount(chain.client, {
+              grant: Grant.parse(session.grant!),
+              signer,
+              lane: row?.lane ?? 0,
+              check: false
+            })
         )
         return namera.bundlerClient(account as never, { estimateFeesPerGas: agentFees })
       })
@@ -196,22 +214,34 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
           if (eth === BigInt(0)) return waitFor("noGas", DateTime.addDuration(now, RETRY.noGas))
         }
 
-        const block = yield* chain.use("block", (client) => client.getBlock()).pipe(Effect.result)
-        if (block._tag === "Failure") return waitFor("unavailable", DateTime.addDuration(now, RETRY.unavailable))
-
-        const calls = options.legs.flatMap((leg, index) =>
-          swapCalls(deployment, {
-            stock: deployment.stocks.find((candidate) => candidate.symbol === leg.symbol)!,
-            side: leg.side,
+        // Each leg's route across the venues the agent may use, never looser than its collar.
+        const allowed = configOf(spec.policies, venues)?.venues ?? ["single"]
+        const collarBps = configOf(spec.policies, fairPrice)?.collarBps ?? DEFAULT_COLLAR_BPS
+        const planned = yield* Effect.forEach(options.legs, (leg) =>
+          planner.plan({
+            tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
+            tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
             amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
-            minimumOut: quotes[index]!.minimumOut,
-            recipient: options.account,
-            deadline: block.success.timestamp + SWAP_DEADLINE_SECONDS
-          })
+            account: options.account,
+            venues: allowed,
+            collarBps
+          })).pipe(Effect.result)
+        if (planned._tag === "Failure") return waitFor("unavailable", DateTime.addDuration(now, RETRY.unavailable))
+        const routes = planned.success
+
+        const calls = routes.flatMap((route) =>
+          routeCalls(deployment, route.plan.route, { recipient: options.account, built: route.built })
         )
+        const shapes = routes.flatMap((route) => route.plan.route.legs.map(shapeOf))
 
         const client = yield* agentClient(options.agentId, options.session)
-        const simulated = yield* simulateAsAgent(deployment, client as never, calls, namera.provider)
+        const simulated = yield* simulateAsAgent(
+          deployment,
+          client as never,
+          calls,
+          { shapes, scope: scopeOf(spec.policies) },
+          namera.provider
+        )
         switch (simulated._tag) {
           case "Passes": {
             const gas = {
@@ -239,6 +269,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
             return {
               decision: { _tag: "Passes", callGasLimit: gas.callGasLimit },
               quotes,
+              routes,
               calls,
               gas
             } satisfies Decided

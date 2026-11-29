@@ -46,6 +46,7 @@ import { DeskLive } from "./modules/intents/Desk.ts"
 import { ExpireIntentsCron } from "./modules/intents/ExpireCron.ts"
 import { Intents } from "./modules/intents/Intents.ts"
 import { IntentStore } from "./modules/intents/IntentStore.ts"
+import { Reservations } from "./modules/intents/Reservations.ts"
 import { AgentJournal } from "./modules/journal/AgentJournal.ts"
 import { Knowledge } from "./modules/knowledge/Knowledge.ts"
 import { KnowledgeRefreshCron } from "./modules/knowledge/RefreshCron.ts"
@@ -90,6 +91,9 @@ import { Recoveries } from "./modules/recovery/Recoveries.ts"
 import { RecoveryKeys } from "./modules/recovery/RecoveryKeys.ts"
 import { RecoveryOperations } from "./modules/recovery/RecoveryOperations.ts"
 import { RecoveryStore } from "./modules/recovery/RecoveryStore.ts"
+import { AggregatorQuotes } from "./modules/routing/AggregatorQuotes.ts"
+import { PoolQuotes } from "./modules/routing/PoolQuotes.ts"
+import { RoutePlanner } from "./modules/routing/RoutePlanner.ts"
 import { RpcProxy } from "./modules/rpc/RpcProxy.ts"
 import { OwnerOperations } from "./modules/signing/OwnerOperations.ts"
 import { SigningRequests } from "./modules/signing/SigningRequests.ts"
@@ -214,6 +218,8 @@ export const ServicesLive = Layer.mergeAll(
       AgentSessions.layer,
       IntentStore.layer,
       Quoter.layer,
+      RoutePlanner.layer,
+      Reservations.layer,
       Charts.layer,
       Stocks.layer,
       PortfolioSnapshots.layer,
@@ -225,6 +231,8 @@ export const ServicesLive = Layer.mergeAll(
   Layer.provideMerge(
     Layer.mergeAll(
       MarketPrices.layer,
+      PoolQuotes.layer,
+      AggregatorQuotes.layer,
       AuditLog.layer,
       WebAuthn.layer,
       Challenges.layer,

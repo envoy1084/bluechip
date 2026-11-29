@@ -21,7 +21,7 @@ import { AgentStore } from "../agents/AgentStore.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { type TradeLink, Trades } from "../trading/Trades.ts"
 import { AgentExecutor } from "./AgentExecutor.ts"
-import { AccountDesk, ExecuteIntent } from "./Desk.ts"
+import { AccountDesk, deskOf, ExecuteIntent } from "./Desk.ts"
 import { type IntentInput, type IntentRow, IntentStore, toIntent } from "./IntentStore.ts"
 
 type TradeError =
@@ -160,7 +160,9 @@ export class Intents extends Context.Service<Intents, {
         const { created, row } = yield* store.insert(owner, input)
         // Started once: the workflow is keyed by the intent.
         if (created) {
-          yield* ExecuteIntent.execute({ intentId: row.id, userId: row.userId as UserId }, { discard: true }).pipe(
+          yield* ExecuteIntent.execute({ intentId: row.id, userId: row.userId as UserId, desk: deskOf(row) }, {
+            discard: true
+          }).pipe(
             Effect.provideService(WorkflowEngine.WorkflowEngine, engine)
           )
         }
@@ -170,7 +172,9 @@ export class Intents extends Context.Service<Intents, {
       const propose = Effect.fn("Intents.propose")(function*(owner: Owner, input: IntentInput) {
         const { created, row } = yield* store.insert(owner, input)
         if (created) {
-          yield* ExecuteIntent.execute({ intentId: row.id, userId: row.userId as UserId }, { discard: true }).pipe(
+          yield* ExecuteIntent.execute({ intentId: row.id, userId: row.userId as UserId, desk: deskOf(row) }, {
+            discard: true
+          }).pipe(
             Effect.provideService(WorkflowEngine.WorkflowEngine, engine)
           )
         }
@@ -197,7 +201,7 @@ export class Intents extends Context.Service<Intents, {
         credential: typeof AuthenticationCredential.Type
       ) {
         // Sent on the account's desk, after any of its agents' trades already on their way.
-        const trade = yield* desk(owner.id).Send({
+        const trade = yield* desk(deskOf({ userId: owner.id, lane: null })).Send({
           userId: owner.id,
           account: owner.account,
           signingRequestId: id,
