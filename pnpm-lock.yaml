@@ -301,6 +301,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -506,6 +509,15 @@ importers:
       '@bluechip/chain':
         specifier: workspace:*
         version: link:../chain
+      '@bluechip/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@namera-ai/contracts':
+        specifier: 'catalog:'
+        version: 2.0.0-rc.0
+      '@namera-ai/sdk':
+        specifier: 'catalog:'
+        version: 2.0.0-rc.0(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)
       '@pimlico/alto':
         specifier: 0.0.21
         version: 0.0.21(patch_hash=1203313375502cab601b1f51aaeb784ec272ce6b671fe14c2cf98dc9240f1f76)(supports-color@7.2.0)(typescript@7.0.2)
@@ -7169,6 +7181,18 @@ snapshots:
     optional: true
 
   '@namera-ai/contracts@2.0.0-rc.0': {}
+
+  '@namera-ai/sdk@2.0.0-rc.0(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)':
+    dependencies:
+      '@namera-ai/contracts': 2.0.0-rc.0
+      effect: 4.1.5
+      ox: 0.14.67(typescript@7.0.2)(zod@3.25.76)
+      viem: 2.58.6(typescript@7.0.2)(zod@3.25.76)
+    optionalDependencies:
+      '@opentelemetry/api': 1.9.1
+    transitivePeerDependencies:
+      - typescript
+      - zod
 
   '@namera-ai/sdk@2.0.0-rc.0(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)':
     dependencies:

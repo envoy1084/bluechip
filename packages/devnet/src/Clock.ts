@@ -4,9 +4,20 @@
  * every 2 s), a busy one runs ahead. Behind, an agent's operation is bounded to a UTC day the bundler has left, and a
  * recovery's 48 hours count from a time already past.
  *
+ * The keeper reads the wall clock and sleeps on it whatever `Clock` the caller runs with: a test's `TestClock` would
+ * stop it, while the chain and the bundler keep real time.
+ *
  * @since 0.0.0
  */
-import type { Rpc } from "./Controls.ts"
+import * as Clock from "effect/Clock"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Ref from "effect/Ref"
+import * as Schedule from "effect/Schedule"
+import type * as Scope from "effect/Scope"
+import * as Semaphore from "effect/Semaphore"
+import type { Anvil } from "./Anvil.ts"
+import type { DevnetError } from "./DevnetError.ts"
 
 /**
  * How often the clock is checked: a chain is at most this far behind the real clock.
@@ -15,7 +26,9 @@ import type { Rpc } from "./Controls.ts"
  * @category constants
  * @since 0.0.0
  */
-export const CLOCK_INTERVAL_MS = 500
+export const CLOCK_INTERVAL = Duration.millis(500)
+
+const wallClock = Clock.Clock.defaultValue()
 
 /**
  * Moves the next block's time up to the real clock (plus `secondsAhead`) when it is behind, and never back: a clock
@@ -25,15 +38,15 @@ export const CLOCK_INTERVAL_MS = 500
  * @category controls
  * @since 0.0.0
  */
-export const alignClock = async (node: Rpc, secondsAhead = 0) => {
+export const alignClock = Effect.fnUntraced(function*(anvil: Anvil["Service"], secondsAhead = 0) {
   // The pending block carries the time Anvil will give the next one, including a time a test has just set.
-  const pending = await node("eth_getBlockByNumber", ["pending", false]) as { readonly timestamp: string }
-  const target = Math.floor(Date.now() / 1000) + secondsAhead
-  if (Number(pending.timestamp) < target) await node("anvil_setTime", [target])
-}
+  const pending = yield* anvil.use("eth_getBlockByNumber", (client) => client.getBlock({ blockTag: "pending" }))
+  const target = Math.floor(wallClock.currentTimeMillisUnsafe() / 1000) + secondsAhead
+  if (Number(pending.timestamp) < target) yield* anvil.setTime(target)
+})
 
 /**
- * A running `keepClock`.
+ * A running `keep`.
  *
  * @stability unstable
  * @category models
@@ -41,50 +54,34 @@ export const alignClock = async (node: Rpc, secondsAhead = 0) => {
  */
 export interface ClockKeeper {
   /**
-   * Keeps the chain `seconds` ahead of the real clock from now on, moving it there first. It goes through the
-   * keeper's checks, one at a time, so a check already under way can't put the clock back behind it.
+   * Keeps the chain `seconds` ahead of the real clock from now on, moving it there first. It waits for a check
+   * already under way, so that check can't put the clock back behind it.
    */
-  readonly moveAhead: (seconds: number) => Promise<void>
-  readonly stop: () => void
+  readonly moveAhead: (seconds: number) => Effect.Effect<void, DevnetError>
 }
 
 /**
- * Aligns `node`'s clock every `CLOCK_INTERVAL_MS` until stopped.
+ * Aligns `anvil`'s clock every `CLOCK_INTERVAL` for the scope. A check that fails (the node starting, restarting or
+ * stopping) is made again on the next one.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.0
  */
-export const keepClock = (node: Rpc): ClockKeeper => {
-  let secondsAhead = 0
-  let stopped = false
-  let timer: ReturnType<typeof setTimeout> | undefined
-  // Every change to the clock, in order: a check reads the pending block, then sets the time, with nothing between.
-  let changes: Promise<void> = Promise.resolve()
-  const enqueue = (change: () => Promise<void>) => {
-    const changed = changes.then(change)
-    changes = changed.catch(() => undefined)
-    return changed
-  }
+export const keep = (anvil: Anvil["Service"]): Effect.Effect<ClockKeeper, never, Scope.Scope> =>
+  Effect.gen(function*() {
+    const secondsAhead = yield* Ref.make(0)
+    // Every change to the clock, in order: a check reads the pending block, then sets the time, with nothing between.
+    const changes = yield* Semaphore.make(1)
+    const align = Effect.flatMap(Ref.get(secondsAhead), (seconds) => alignClock(anvil, seconds))
 
-  const tick = async () => {
-    // A check that fails (the node starting, restarting or stopping) is made again on the next tick.
-    await enqueue(() => alignClock(node, secondsAhead)).catch(() => undefined)
-    if (stopped) return
-    timer = setTimeout(tick, CLOCK_INTERVAL_MS)
-    timer.unref()
-  }
-  void tick()
+    yield* Semaphore.withPermit(changes, Effect.ignore(align)).pipe(
+      Effect.repeat(Schedule.spaced(CLOCK_INTERVAL)),
+      Effect.provideService(Clock.Clock, wallClock),
+      Effect.forkScoped
+    )
 
-  return {
-    moveAhead: (seconds) =>
-      enqueue(async () => {
-        secondsAhead = seconds
-        await alignClock(node, seconds)
-      }),
-    stop: () => {
-      stopped = true
-      clearTimeout(timer)
+    return {
+      moveAhead: (seconds) => Semaphore.withPermit(changes, Effect.andThen(Ref.set(secondsAhead, seconds), align))
     }
-  }
-}
+  })

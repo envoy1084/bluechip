@@ -1,7 +1,9 @@
 /**
- * A local Base for tests. Every contract bluechip uses sits at its real address (EntryPoint 0.7, Kernel 3.3,
- * Namera, USDC, the 13 stocks as real B20 tokens, Aerodrome Slipstream with seeded pools), with Chainlink's feeds
- * replaced by ones the test sets. Each Vitest worker has its own Anvil and Alto (see `globalSetup`).
+ * A local Base for tests. Every contract bluechip uses sits at its real address (EntryPoint 0.7, Kernel 3.3, Namera,
+ * USDC, WETH, cbBTC, the stocks as real B20 tokens, Aerodrome Slipstream with every pool bluechip trades through,
+ * Circle's paymaster, Base's L1 fee oracle, bluechip's policies), with Chainlink's feeds replaced by ones the test
+ * sets and Kyber and 0x by stand-ins over the devnet's pools. Each Vitest worker has its own Anvil and Alto (see
+ * `globalSetup`).
  *
  * @since 0.0.0
  */
@@ -9,10 +11,11 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { localDeployment } from "@bluechip/chain/deployments/Base"
 import { DevChain } from "@bluechip/chain/DevChain"
+import type { RouteToken } from "@bluechip/domain/trading/Route"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { type Instance, Pool } from "prool"
+import type { Instance } from "prool"
 import { Server } from "prool/vitest"
 import { type Address, encodeFunctionData, type Hex, toHex } from "viem"
 import {
@@ -21,11 +24,17 @@ import {
   toPackedUserOperation,
   type UserOperation
 } from "viem/account-abstraction"
+import { ADMIN } from "./Accounts.ts"
+import { Anvil } from "./Anvil.ts"
 import * as Clock from "./Clock.ts"
-import * as Controls from "./Controls.ts"
+import { DevnetError } from "./DevnetError.ts"
+import { feedsOf, setFeed, touchFeed } from "./Feeds.ts"
+import { BASE_FEE_WEI } from "./Fees.ts"
 import * as Instances from "./internal/instances.ts"
+import { movePool, poolOf, poolsOf, setPoolDepth, sqrtPriceAt } from "./Pools.ts"
+import { fund, transfer } from "./Tokens.ts"
 
-const { stocks } = localDeployment
+const deployment = localDeployment
 
 /**
  * The URLs `globalSetup` provides to test workers, under `contextKey`.
@@ -57,12 +66,6 @@ export const contextKey = "@bluechip/devnet/Devnet" as const
  */
 export const stateKey = "@bluechip/devnet/Devnet/state" as const
 
-const stockOf = (symbol: string) => {
-  const stock = stocks.find((candidate) => candidate.symbol === symbol)
-  if (stock === undefined) throw new Error(`Devnet: no stock ${symbol}`)
-  return stock
-}
-
 /**
  * The EntryPoint's `handleOps` of signed user operations, with the admin as beneficiary: a bundler's transaction.
  *
@@ -75,81 +78,91 @@ export const handleOpsCall = (operations: ReadonlyArray<UserOperation<"0.7">>): 
   data: encodeFunctionData({
     abi: entryPoint07Abi,
     functionName: "handleOps",
-    args: [operations.map((operation) => toPackedUserOperation(operation)), Controls.DEVNET_ADMIN]
+    args: [operations.map((operation) => toPackedUserOperation(operation)), ADMIN]
   })
 })
 
-// Starts `instance` on a free port for the scope (prool's pool picks the port), and stops it when the scope closes.
-const startInstance = (instance: Instance.Instance) =>
-  Effect.acquireRelease(
-    Effect.promise(async () => {
-      const pool = Pool.define({ instance, limit: 1 })
-      return { pool, started: await pool.start(1) }
-    }),
-    ({ pool }) => Effect.promise(() => pool.destroyAll())
-  )
+const feedOf = (token: Exclude<RouteToken, "USDC">): Address => {
+  if (token === "WETH") return deployment.hopTokens.weth.feed
+  if (token === "cbBTC") return deployment.hopTokens.cbBtc.feed
+  const stock = deployment.stocks.find((candidate) => candidate.symbol === token)
+  if (stock === undefined) throw new Error(`devnet: no stock ${token}`)
+  return stock.feed
+}
 
 // Restarts Alto with its clock `seconds` ahead of the real one: it checks an operation's validAfter against its own
 // `Date.now`, which a preload shifts. Node reads NODE_OPTIONS when Alto's process starts, so it is set only meanwhile.
-const restartAhead = async (alto: Pick<Instance.Instance, "restart">, seconds: number) => {
-  const shift = encodeURIComponent(`const now = Date.now; Date.now = () => now() + ${seconds * 1000};`)
-  const previous = process.env["NODE_OPTIONS"]
-  process.env["NODE_OPTIONS"] = [previous, `--import=data:text/javascript,${shift}`].filter(Boolean).join(" ")
-  try {
-    await alto.restart()
-  } finally {
-    if (previous === undefined) delete process.env["NODE_OPTIONS"]
-    else process.env["NODE_OPTIONS"] = previous
-  }
-}
+const restartAhead = (alto: Pick<Instance.Instance, "restart">, seconds: number) =>
+  Effect.tryPromise({
+    try: async () => {
+      const shift = encodeURIComponent(`const now = Date.now; Date.now = () => now() + ${seconds * 1000};`)
+      const previous = process.env["NODE_OPTIONS"]
+      process.env["NODE_OPTIONS"] = [previous, `--import=data:text/javascript,${shift}`].filter(Boolean).join(" ")
+      try {
+        await alto.restart()
+      } finally {
+        if (previous === undefined) delete process.env["NODE_OPTIONS"]
+        else process.env["NODE_OPTIONS"] = previous
+      }
+    },
+    catch: (cause) => new DevnetError({ operation: "restarting Alto ahead", cause })
+  })
 
 const make = Effect.fnUntraced(function*(rpcUrl: string, bundlerUrl: string) {
-  const anvil = Controls.rpc(rpcUrl)
+  const anvil = Anvil.make(rpcUrl)
   const now = () => Math.floor(Date.now() / 1000)
 
-  const setPrice = (symbol: string, price: bigint, options: { readonly ageSeconds?: number } = {}) =>
-    Effect.promise(() => Controls.setFeed(anvil, stockOf(symbol).feed, price, now() - (options.ageSeconds ?? 0)))
-  const mintShares = (account: Address, symbol: string, shares: bigint) =>
-    Effect.promise(() => Controls.mintShares(anvil, stockOf(symbol).token, account, shares))
-  const movePool = (symbol: string, price: bigint) =>
-    Effect.promise(() => Controls.movePool(anvil, stockOf(symbol), price))
-  const sendSharesOut = (account: Address, symbol: string, shares: bigint) =>
-    Effect.promise(() => Controls.transferTokens(anvil, stockOf(symbol).token, account, Controls.DEVNET_ADMIN, shares))
+  // The captured state brings back the capture's clock and base fee: agents state the latest block's time and Namera
+  // bounds their operations to its UTC day, which the bundler checks against the real clock. Its prices are as old
+  // as the capture, so every feed is marked as just updated.
+  if ((yield* anvil.latestTime) < now()) yield* anvil.setTime(now())
+  yield* anvil.request("anvil_setNextBlockBaseFeePerGas", [toHex(BASE_FEE_WEI)])
+  yield* anvil.mine()
+  for (const feed of feedsOf(deployment)) yield* touchFeed(anvil, feed, now())
+  // Alto starts on its first request; let it start now, against the ready chain.
+  yield* Anvil.make(bundlerUrl).request("eth_supportedEntryPoints")
+  const clock = yield* Clock.keep(anvil)
 
-  yield* Effect.promise(async () => {
-    // The captured state brings back the capture's clock: agents state the latest block's time and Namera
-    // bounds their operations to its UTC day, which the bundler checks against the real clock.
-    const latest = await anvil("eth_getBlockByNumber", ["latest", false]) as { readonly timestamp: string }
-    if (Number(latest.timestamp) < now()) await anvil("anvil_setTime", [now()])
-    await anvil("anvil_setNextBlockBaseFeePerGas", [toHex(Controls.BASE_FEE_WEI)])
-    await anvil("anvil_mine", ["0x1"])
-    for (const { feed } of stocks) await Controls.setFeedTime(anvil, feed, now())
-    // Alto starts on its first request; let it start now, against the ready chain.
-    await Controls.rpc(bundlerUrl)("eth_supportedEntryPoints")
-  })
-  const clock = yield* Effect.acquireRelease(
-    Effect.sync(() => Clock.keepClock(anvil)),
-    (keeper) => Effect.sync(keeper.stop)
-  )
-
-  const simulateAt = (seconds: number, calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>) =>
-    Effect.promise(async () => {
-      const latest = await anvil("eth_getBlockByNumber", ["latest", false]) as { readonly timestamp: Hex }
-      const [block] = await anvil("eth_simulateV1", [{
+  const devnet = Devnet.of({
+    rpcUrl,
+    bundlerUrl,
+    anvil,
+    setPrice: (token, price, options = {}) => setFeed(anvil, feedOf(token), price, now() - (options.ageSeconds ?? 0)),
+    fund: (account, token, amount) => fund(anvil, deployment, account, token, amount),
+    sendOut: (account, token, amount) =>
+      transfer(anvil, deployment, { token, from: account, amount }).pipe(Effect.asVoid),
+    movePool: ([token, against], price) => {
+      const pool = poolOf(deployment, token, against)
+      return Effect.flatMap(
+        sqrtPriceAt(anvil, deployment, pool, { [token]: price }),
+        (target) => movePool(anvil, deployment, pool, target)
+      )
+    },
+    alignPools: Effect.forEach(
+      poolsOf(deployment),
+      (pool) =>
+        Effect.flatMap(sqrtPriceAt(anvil, deployment, pool), (target) => movePool(anvil, deployment, pool, target)),
+      { discard: true }
+    ),
+    setPoolDepth: ([a, b], usdc) => setPoolDepth(anvil, deployment, poolOf(deployment, a, b), usdc),
+    simulateAt: Effect.fnUntraced(function*(seconds, calls) {
+      const latest = yield* anvil.latestTime
+      const [block] = (yield* anvil.request("eth_simulateV1", [{
         blockStateCalls: [{
-          blockOverrides: { time: toHex(Number(latest.timestamp) + seconds) },
-          calls: calls.map((call) => ({ from: Controls.DEVNET_ADMIN, gas: toHex(10_000_000), ...call }))
+          blockOverrides: { time: toHex(latest + seconds) },
+          calls: calls.map((call) => ({ from: ADMIN, gas: toHex(10_000_000), ...call }))
         }]
-      }, "latest"]) as ReadonlyArray<{ readonly calls: ReadonlyArray<{ status: Hex; returnData: Hex }> }>
+      }, "latest"])) as ReadonlyArray<{ readonly calls: ReadonlyArray<{ status: Hex; returnData: Hex }> }>
       return block!.calls.map((call) => ({ success: call.status === "0x1", returnData: call.returnData }))
     })
-
-  return { devnet: { rpcUrl, bundlerUrl, setPrice, mintShares, sendSharesOut, movePool, simulateAt }, clock }
+  })
+  return { devnet, clock }
 })
 
 /**
- * The current worker's devnet and the controls tests need beyond the chain's own: prices and stock balances.
- * Cash and ETH come from `DevChain`, which works on the devnet as on a fork.
+ * The current worker's devnet and the controls tests need beyond the chain's own: prices, balances of every token a
+ * route can hold, pools' prices and depth. Cash and ETH also come from `DevChain`, which works on the devnet as on a
+ * fork.
  *
  * @stability unstable
  * @category services
@@ -158,17 +171,32 @@ const make = Effect.fnUntraced(function*(rpcUrl: string, bundlerUrl: string) {
 export class Devnet extends Context.Service<Devnet, {
   readonly rpcUrl: string
   readonly bundlerUrl: string
-  /** Sets a stock's Chainlink price (USD per token, 8 decimals), updated `ageSeconds` ago (0 by default). */
-  readonly setPrice: (symbol: string, price: bigint, options?: { readonly ageSeconds?: number }) => Effect.Effect<void>
-  /** Mints `shares` (8 decimals) of a stock to `account`. */
-  readonly mintShares: (account: Address, symbol: string, shares: bigint) => Effect.Effect<void>
+  readonly anvil: Anvil["Service"]
+  /** Sets a token's Chainlink price (USD, 8 decimals), updated `ageSeconds` ago (0 by default). */
+  readonly setPrice: (
+    token: Exclude<RouteToken, "USDC">,
+    price: bigint,
+    options?: { readonly ageSeconds?: number }
+  ) => Effect.Effect<void, DevnetError>
+  /** Adds `amount` of `token` (its own units) to `account`, without a transfer. */
+  readonly fund: (account: Address, token: RouteToken, amount: bigint) => Effect.Effect<void, DevnetError>
   /**
-   * Sends `shares` (8 decimals) of a stock out of `account` to the admin, as the account itself: a transfer made
-   * outside bluechip, as with the account's key elsewhere. The account keeps its ETH.
+   * Sends `amount` of `token` out of `account` to the admin, as the account itself: a transfer made outside bluechip,
+   * as with the account's key elsewhere. The account keeps its ETH.
    */
-  readonly sendSharesOut: (account: Address, symbol: string, shares: bigint) => Effect.Effect<void>
-  /** Trades against a stock's pool until it prices the stock at `price` (USD per token, 8 decimals). */
-  readonly movePool: (symbol: string, price: bigint) => Effect.Effect<void>
+  readonly sendOut: (account: Address, token: RouteToken, amount: bigint) => Effect.Effect<void, DevnetError>
+  /**
+   * Trades against the pool of the pair until it prices the first token at `price` (USD, 8 decimals), the second at
+   * its feed's price (USDC at $1).
+   */
+  readonly movePool: (
+    pair: readonly [RouteToken, RouteToken],
+    price: bigint
+  ) => Effect.Effect<void, DevnetError>
+  /** Moves every pool to the prices of its tokens' feeds. */
+  readonly alignPools: Effect.Effect<void, DevnetError>
+  /** Replaces the pool's liquidity with about `usdc` (USDC units) of its first token around its price, as much below. */
+  readonly setPoolDepth: (pair: readonly [RouteToken, RouteToken], usdc: bigint) => Effect.Effect<void, DevnetError>
   /**
    * Simulates `calls` in one block `seconds` after the latest, from the admin, and returns each call's result; the
    * chain itself doesn't change. The bundler refuses an operation not valid yet by the wall clock, so a test checks
@@ -178,13 +206,12 @@ export class Devnet extends Context.Service<Devnet, {
   readonly simulateAt: (
     seconds: number,
     calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>
-  ) => Effect.Effect<ReadonlyArray<{ readonly success: boolean; readonly returnData: Hex }>>
+  ) => Effect.Effect<ReadonlyArray<{ readonly success: boolean; readonly returnData: Hex }>, DevnetError>
 }>()("@bluechip/devnet/Devnet") {
   /**
-   * Connects to the current worker's devnet: sets Base's base fee (loading the captured state brings the fork's own),
-   * moves its clock to now (the captured state brings the capture's) and mines a block, marks every price as just
-   * updated, since the captured state's prices are as old as the capture, and keeps the chain's clock from falling
-   * behind the real one for the scope (`Clock.keepClock`).
+   * Connects to the current worker's devnet: sets Base's base fee, moves its clock to now and mines a block, marks
+   * every price as just updated, and keeps the chain's clock from falling behind the real one for the scope
+   * (`Clock.keep`).
    *
    * @since 0.0.0
    */
@@ -208,20 +235,18 @@ export class Devnet extends Context.Service<Devnet, {
   static readonly layerIsolated = (state: string) =>
     Layer.effectContext(
       Effect.gen(function*() {
-        const anvil = yield* startInstance(Instances.anvil(state))
-        const alto = yield* startInstance(Instances.alto(anvil.started.url))
-        const { clock, devnet } = yield* make(anvil.started.url, alto.started.url)
-        const rpc = Controls.rpc(anvil.started.url)
+        const anvil = yield* Instances.start("Anvil", Instances.anvil(state))
+        const alto = yield* Instances.start("Alto", Instances.alto(anvil.url))
+        const { clock, devnet } = yield* make(anvil.url, alto.url)
 
-        const moveAhead = (seconds: number) =>
-          Effect.promise(async () => {
-            await clock.moveAhead(seconds)
-            await rpc("anvil_mine", ["0x1"])
-            await restartAhead(alto.started, seconds)
-          })
+        const moveAhead = Effect.fnUntraced(function*(seconds: number) {
+          yield* clock.moveAhead(seconds)
+          yield* devnet.anvil.mine()
+          yield* restartAhead(alto, seconds)
+        })
 
-        return Context.make(Devnet, devnet).pipe(Context.add(DevnetClock, { moveAhead }))
-      })
+        return Context.make(Devnet, devnet).pipe(Context.add(DevnetClock, DevnetClock.of({ moveAhead })))
+      }).pipe(Effect.orDie)
     )
 
   /**
@@ -252,8 +277,8 @@ export class Devnet extends Context.Service<Devnet, {
 export class DevnetClock extends Context.Service<DevnetClock, {
   /**
    * Moves the chain and the bundler `seconds` ahead of the real clock: the chain's next block is dated then (and its
-   * clock is kept that far ahead), and Alto
-   * restarts with its clock as far ahead, so an operation valid only from then (a recovery 48 hours on) is taken.
+   * clock is kept that far ahead), and Alto restarts with its clock as far ahead, so an operation valid only from then
+   * (a recovery 48 hours on) is taken.
    */
-  readonly moveAhead: (seconds: number) => Effect.Effect<void>
+  readonly moveAhead: (seconds: number) => Effect.Effect<void, DevnetError>
 }>()("@bluechip/devnet/DevnetClock") {}

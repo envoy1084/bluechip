@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "description": "A local Base for tests: Anvil and Alto per Vitest worker, started from a captured state with every contract bluechip uses at its real address.",
+  "description": "A local Base for tests: Anvil and Alto per Vitest worker, started from a captured state with every contract and pool bluechip uses at its real address, and the capture that builds it.",
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
@@ -17,6 +17,9 @@
   },
   "dependencies": {
     "@bluechip/chain": "workspace:*",
+    "@bluechip/domain": "workspace:*",
+    "@namera-ai/contracts": "catalog:",
+    "@namera-ai/sdk": "catalog:",
     "@pimlico/alto": "0.0.21",
     "ox": "catalog:",
     "prool": "0.3.0"
