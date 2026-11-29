@@ -1,5 +1,5 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
-import { agentKey, compileSession } from "@bluechip/chain/policies/Session"
+import { agentKey, agentSession, compileSession } from "@bluechip/chain/policies/Session"
 import { draftSpec, TemplateId } from "@bluechip/domain/policies/Templates"
 import { assert, describe, it } from "@effect/vitest"
 
@@ -42,5 +42,21 @@ describe("compileSession", () => {
       compileSession(deploymentOf("base"), spec, agentKey("agent_01")),
       compileSession(deploymentOf("base"), spec, agentKey("agent_01"))
     )
+  })
+})
+
+describe("agentSession", () => {
+  it("may pay its gas through a paymaster: Smart Sessions refuses one otherwise", () => {
+    const spec = draftSpec({ template: "stockPicker", preset: "balanced", stocks: ["NVDA"], targets: [] })
+
+    const session = agentSession({
+      deployment: deploymentOf("base"),
+      spec,
+      agent: agentKey("agent_01"),
+      signer: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      validUntil: 1_800_000_000
+    })
+
+    assert.strictEqual(session.sponsored, true)
   })
 })

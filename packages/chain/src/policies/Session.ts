@@ -193,6 +193,9 @@ export const agentSession = (options: {
     signer: SessionKey.ecdsa(options.signer),
     validUntil: options.validUntil,
     policies: compileSession(options.deployment, options.spec, options.agent),
+    // Every agent's gas goes through a paymaster: Alchemy's sponsorship on paper and Base, or Circle's for USDC. Smart
+    // Sessions refuses a session's operation with one unless the session allows it.
+    sponsored: true,
     ...(options.salt === undefined ? {} : { salt: options.salt })
   })
 
