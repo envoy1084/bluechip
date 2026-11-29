@@ -6,9 +6,12 @@
  */
 import * as Schema from "effect/Schema"
 import type { StockSymbol } from "../market/Market.ts"
+import { Usdc } from "../market/Units.ts"
 import { AgentSpec, POLICIES, type PolicyEntry, PolicyId, PolicyProblem } from "./AgentSpec.ts"
 import { formatDollars, formatEther, formatPercent } from "./Format.ts"
 import * as Policy from "./Policy.ts"
+import { GuardScope, scopeOf } from "./Scope.ts"
+import { proposedBudget, weeklyVolume } from "./SlippageBudget.ts"
 
 /**
  * The catalog's policy with this id.
@@ -216,8 +219,37 @@ export const compareSpecs = (before: AgentSpec, after: AgentSpec): SpecChanges =
 export class SpecCheck extends Schema.Class<SpecCheck>("@bluechip/domain/policies/Catalog/SpecCheck")({
   problems: Schema.Array(PolicyProblem),
   description: SpecDescription,
-  changes: Schema.NullOr(SpecChanges)
+  changes: Schema.NullOr(SpecChanges),
+  /** What `TradeGuard` will read for it. */
+  scope: GuardScope,
+  /** The weekly slippage budget bluechip proposes for its trading, and the most it accepts. */
+  slippage: Schema.Struct({ proposed: Usdc, most: Usdc })
 }) {}
+
+/**
+ * `spec` read against the catalog, compared with `inForce` (`null` for a new agent).
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.0
+ */
+export const specCheck = (
+  spec: AgentSpec,
+  inForce: AgentSpec | null,
+  name: (symbol: StockSymbol) => string
+): SpecCheck => {
+  const completed = complete(spec)
+  return new SpecCheck({
+    problems: checkSpec(spec),
+    description: describeSpec(completed, name),
+    changes: inForce === null ? null : compareSpecs(inForce, completed),
+    scope: scopeOf(completed.policies),
+    slippage: {
+      proposed: proposedBudget(completed.policies),
+      most: Usdc.make(weeklyVolume(completed.policies))
+    }
+  })
+}
 
 /**
  * A field of a policy as the API describes it.

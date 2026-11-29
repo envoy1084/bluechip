@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema"
 import { AgentId, AgentSessionId, SigningRequestId } from "../Ids.ts"
 import { AgentSpec, PolicyId } from "../policies/AgentSpec.ts"
 import { FieldUnit } from "../policies/Policy.ts"
+import { GuardScope } from "../policies/Scope.ts"
 import { CeremonyOptions } from "../WebAuthn.ts"
 
 /**
@@ -222,6 +223,10 @@ export class Agent extends Schema.Class<Agent>("@bluechip/domain/agents/Agent/Ag
   /** Paused by you: bluechip sends none of its trades. Its session stays locked onchain. */
   paused: Schema.Boolean,
   spec: AgentSpec,
+  /** Its nonce lane: its own sequence of operations, so the account's agents never wait on each other. */
+  lane: Schema.Int,
+  /** What `TradeGuard` reads for it, from its rules (`scopeOf`). */
+  scope: GuardScope,
   /** The policies a change or renewal on its way will lock (while `updating`). */
   pendingSpec: Schema.NullOr(AgentSpec),
   /** When its session ends: 90 days after it was locked or renewed. */

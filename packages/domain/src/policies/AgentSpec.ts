@@ -16,6 +16,7 @@ import { stopLossFloor } from "./StopLossFloor.ts"
 import { trade } from "./Trade.ts"
 import { tradeSize } from "./TradeSize.ts"
 import { tradesPerDay } from "./TradesPerDay.ts"
+import { venues } from "./Venues.ts"
 
 /**
  * Every policy in the catalog, in the order a session lists them (and `TradeGuard` runs its rules).
@@ -26,6 +27,7 @@ import { tradesPerDay } from "./TradesPerDay.ts"
  */
 export const POLICIES = [
   trade,
+  venues,
   tradeSize,
   fairPrice,
   stockCap,
