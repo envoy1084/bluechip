@@ -1,8 +1,9 @@
 // Every table, for drizzle-kit and the relations builder. The one module of platform/ that imports modules/.
 export { accounts, passkeys, users } from "../../modules/accounts/tables.ts"
+export { activityItems } from "../../modules/activity/tables.ts"
 export { agents, agentSessions, sessionKeys, sessionPolicies } from "../../modules/agents/tables.ts"
 export { assistantCards, conversations, messages, usageBudgets } from "../../modules/assistant/tables.ts"
-export { auditEvents } from "../../modules/audit/tables.ts"
+export { auditHeads } from "../../modules/audit/tables.ts"
 export { authChallenges, sessions } from "../../modules/auth/tables.ts"
 export { automationRuns, automations, automationState, judgments, newsItems } from "../../modules/automations/tables.ts"
 export { channelLinkCodes, channelLinks } from "../../modules/channels/tables.ts"
@@ -28,4 +29,5 @@ export { recoveryKeys, recoveryRequests } from "../../modules/recovery/tables.ts
 export { signingRequests } from "../../modules/signing/tables.ts"
 export { trades } from "../../modules/trading/tables.ts"
 export { jobRuns } from "../engine/tables.ts"
+export { eventCursors } from "../eventlog/tables.ts"
 export { switches } from "../switches/tables.ts"
