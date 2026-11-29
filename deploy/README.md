@@ -46,8 +46,15 @@ volume at `/var/lib/postgresql/data` and the container refuses to start, change 
 (declared in `deploy/compose.yaml`) to reach it; keep the compose service's **Isolated Deployment** off.
 
 **Option B, the bundled service.** Set `COMPOSE_PROFILES=postgres` and `POSTGRES_PASSWORD` in the compose
-service's environment, and `DATABASE_URL=postgres://bluechip:<password>@postgres:5432/bluechip`. Its data lives in
-the compose project's `postgres` volume.
+service's environment. Its data lives in the compose project's `postgres` volume.
+
+Either way, make the durable engine's database beside the app's, once: `CREATE DATABASE bluechip_engine OWNER
+bluechip;` (its `cluster_*` tables are created by the engine itself at start). The server reaches the app's database
+through the compose file's PgBouncer (`DATABASE_URL`, `pgbouncer:6432` by default; set `PGBOUNCER_DB_HOST` to the
+managed database's internal host) and the engine's directly (`ENGINE_DATABASE_URL`, `postgres:5432` by default).
+
+**Valkey** runs beside the server in the compose file (rate limits, prices, idempotent replies, live events), with no
+persistence: it rebuilds itself. **Object storage** is an S3-compatible bucket (Cloudflare R2), set by `STORAGE_*`.
 
 ## 3. The compose service
 
@@ -105,8 +112,12 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
   origin, links in messages, the only origin CORS allows), `RP_ID`, the web app's domain (`paper.bluechip.markets`;
   passkeys are bound to it for good: choose it once). The server's own origin, `API_ORIGIN`, is set by the compose
   file from `VITE_API_URL`.
-- Database and keys: `DATABASE_URL`, `AGENT_KEY_ENCRYPTION_KEY` (`openssl rand -base64 32`; losing or changing it
-  makes every agent's key unreadable, so keep a copy outside the VPS).
+- Database and keys: `POSTGRES_PASSWORD` (or `DATABASE_URL` and `ENGINE_DATABASE_URL` for a database elsewhere),
+  `AGENT_KEY_ENCRYPTION_KEY` (`openssl rand -base64 32`; losing or changing it makes every agent's key unreadable, so
+  keep a copy outside the VPS).
+- Stores: `STORAGE_ENDPOINT` (`https://<account>.r2.cloudflarestorage.com`), `STORAGE_BUCKET`,
+  `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` (`STORAGE_REGION` is `auto`). `ROLE` is `all` until the
+  deployment splits (the compose file's comment).
 - Chain: `NETWORK` (`sepolia` or `base`, matching `VITE_NETWORK`), `BASE_RPC_URL`, `BUNDLER`, `BUNDLER_URL`,
   `GAS_SPONSORSHIP`, `ALCHEMY_API_KEY`, `ALCHEMY_GAS_POLICY_ID`; paper also `OPERATOR_PRIVATE_KEY`.
 - Market data and models: `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` (one live stream per Alpaca account: a key
