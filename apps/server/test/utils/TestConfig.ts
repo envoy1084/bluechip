@@ -53,6 +53,7 @@ export const TestConfig = Layer.unwrap(Effect.gen(function*() {
     PUBLIC_ORIGIN: origin,
     RP_ID: "localhost",
     AGENT_KEY_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
+    AUDIT_IP_SALT: randomBytes(16).toString("base64"),
     BUNDLER_URL: devnet.bundlerUrl,
     BASE_RPC_URL: devnet.rpcUrl,
     VAPID_PUBLIC_KEY: vapid.getPublicKey().toString("base64url"),
