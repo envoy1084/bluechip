@@ -120,7 +120,9 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
   `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY` (`STORAGE_REGION` is `auto`). `ROLE` is `all` until the
   deployment splits (the compose file's comment).
 - Chain: `NETWORK` (`sepolia` or `base`, matching `VITE_NETWORK`), `BASE_RPC_URL`, `BUNDLER`, `BUNDLER_URL`,
-  `GAS_SPONSORSHIP`, `ALCHEMY_API_KEY`, `ALCHEMY_GAS_POLICY_ID`; paper also `OPERATOR_PRIVATE_KEY`.
+  `GAS_SPONSORSHIP`, `ALCHEMY_API_KEY`, `ALCHEMY_GAS_POLICY_ID`; paper also `OPERATOR_PRIVATE_KEY`. The chain watch:
+  `BASE_WS_URL` (Alchemy's `wss://` endpoint for the network), and optionally `CONFIRMATIONS` (2) and `CHUNK_SIZE`
+  (5000).
 - Market data and models: `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` (one live stream per Alpaca account: a key
   pair per deployment), `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_SMALL_MODEL`, `ASSISTANT_DAILY_BUDGET`,
   `VOYAGE_API_KEY`, `EMBEDDING_MODEL`.
@@ -130,7 +132,7 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
 - Telemetry and analytics: `DEPLOYMENT_ENVIRONMENT` (`paper` or `production`), `AXIOM_TOKEN`, `AXIOM_DOMAIN`,
   `AXIOM_EDGE_DOMAIN`, `AXIOM_TRACES_DATASET`, `AXIOM_LOGS_DATASET`, `AXIOM_METRICS_DATASET`, `TRACE_SAMPLE_READS`,
   and the server's PostHog settings listed in `apps/server/.env.example`.
-- Schedules: `RECONCILE_ENABLED`, `SCHEDULES_ENABLED` (both on by default).
+- Schedules: `RECONCILE_ENABLED`, `SCHEDULES_ENABLED`, `CHAIN_WATCH_ENABLED` (all on by default).
 
 **Compose** (only with the bundled Postgres): `COMPOSE_PROFILES=postgres`, `POSTGRES_PASSWORD`, and optionally
 `POSTGRES_USER`, `POSTGRES_DB`.

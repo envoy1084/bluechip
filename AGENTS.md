@@ -10,8 +10,8 @@ file before changing anything, then load the [skills](#skills) that match the ta
    software passkey
 3. [Validation](#validation)
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
-5. [Domain guides](#domain-guides): trades and intents, owners and recovery, ledger and performance, agents and
-   policies, automations, notifications, telemetry, product analytics
+5. [Domain guides](#domain-guides): trades and intents, the chain watch, owners and recovery, ledger and
+   performance, agents and policies, automations, notifications, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -350,6 +350,23 @@ decided and how it ended.
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
 
+### The chain watch
+
+bluechip never follows every block of Base (`apps/server/src/modules/chainwatch/`). What the chain did to the accounts
+is written once each through `ChainFacts`, as a `chain_events` row (partitioned by month, correctable) and its event
+(`packages/domain/src/events/Chain.ts`), from a block `CONFIRMATIONS` deep:
+
+- **`Receipts.await(userOpHash)`**: our own operations, by hash: the bundler's receipt, then the bundle's for its price,
+  L1 fee and calldata (`UserOperationIncluded`).
+- **`ChainWatch`**: a `control` singleton holding one WebSocket (`BASE_WS_URL`): USDC `Transfer` logs to the accounts'
+  addresses (`CHUNK_SIZE` a subscription) and `RecoveryDelayPolicy`'s events. USDC from outside bluechip
+  (`isOwnCounterparty`, and not the account's own operation) is also `DepositReceived`. A session subscribes, then
+  backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; new accounts join within seconds; a removed
+  log deletes its row and writes `ChainFactReverted`.
+
+Tests run the watch on the devnet over Anvil's `ws://` (`CONFIRMATIONS=0`), and a reorganisation (`anvil_reorg`) only
+on a devnet of the file's own.
+
 ### The event log and the audit log
 
 Everything that happens is written once, append-only, in the transaction of the change it tells:
@@ -397,9 +414,10 @@ fee, slippage against the trade's Chainlink reference, gas from the receipt), th
 that stock's fills and adjustments (`replay` in `packages/domain/src/ledger/Lots.ts`), then the day's `pnl_daily` rows.
 The ledger is always a replay, so backfill and repair are the same code (`Ledger.repair`, at startup and hourly).
 
-Every 5 minutes `Reconciliation` compares each account's balances on chain with its ledger: USDC transfers in are
-deposits (the `deposit` notification), anything else is a flagged adjustment with a `balanceUnexplained` alert
-(`RECONCILE_ENABLED=false` turns the schedule off; tests call `check` per user). `Performance` reads it all for the
+`Reconciliation` compares an account's balances on chain with its ledger a minute after the chain watch sees its money
+move (`ReconcileOnEvents`), and every account's once a day (`ReconcileSweep`): USDC the watch saw arrive from outside
+(`DepositReceived`) is a deposit (the `deposit` notification), anything else is a flagged adjustment with a
+`balanceUnexplained` alert (`RECONCILE_ENABLED=false` turns the sweep off; tests call `check` and `runDue` per user). `Performance` reads it all for the
 API, the pages and the assistant's read tools. Never compute profit, cost basis or costs anywhere else.
 
 ### Agents and policies
