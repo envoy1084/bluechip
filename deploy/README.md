@@ -122,7 +122,7 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
 - Chain: `NETWORK` (`sepolia` or `base`, matching `VITE_NETWORK`), `BASE_RPC_URL`, `BUNDLER`, `BUNDLER_URL`,
   `GAS_SPONSORSHIP`, `ALCHEMY_API_KEY`, `ALCHEMY_GAS_POLICY_ID`; paper also `OPERATOR_PRIVATE_KEY`. The chain watch:
   `BASE_WS_URL` (Alchemy's `wss://` endpoint for the network), and optionally `CONFIRMATIONS` (2) and `CHUNK_SIZE`
-  (5000).
+  (5000). The route planner: `ZEROEX_API_KEY` on production for 0x's quotes (Kyber needs no key).
 - Market data and models: `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` (one live stream per Alpaca account: a key
   pair per deployment), `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_SMALL_MODEL`, `ASSISTANT_DAILY_BUDGET`,
   `VOYAGE_API_KEY`, `EMBEDDING_MODEL`.
