@@ -7,6 +7,7 @@ import * as HttpApi from "effect/http-api/HttpApi"
 import * as OpenApi from "effect/http-api/OpenApi"
 import { AccountApi } from "./api/AccountApi.ts"
 import { ActivityApi } from "./api/ActivityApi.ts"
+import { AdminApi } from "./api/AdminApi.ts"
 import { AgentsApi } from "./api/AgentsApi.ts"
 import { AssistantApi } from "./api/AssistantApi.ts"
 import { AuditApi } from "./api/AuditApi.ts"
@@ -15,11 +16,14 @@ import { AutomationsApi } from "./api/AutomationsApi.ts"
 import { ChannelsApi } from "./api/ChannelsApi.ts"
 import { DevApi } from "./api/DevApi.ts"
 import { EventsApi } from "./api/EventsApi.ts"
+import { ExportsApi } from "./api/ExportsApi.ts"
 import { FaucetApi } from "./api/FaucetApi.ts"
+import { GasApi } from "./api/GasApi.ts"
 import { IntentsApi } from "./api/IntentsApi.ts"
 import { MarketApi } from "./api/MarketApi.ts"
 import { NotificationsApi } from "./api/NotificationsApi.ts"
 import { PerformanceApi } from "./api/PerformanceApi.ts"
+import { PlansApi } from "./api/PlansApi.ts"
 import { PoliciesApi } from "./api/PoliciesApi.ts"
 import { PortfolioApi } from "./api/PortfolioApi.ts"
 import { PushApi } from "./api/PushApi.ts"
@@ -57,6 +61,9 @@ export class BluechipApi extends HttpApi.make("bluechip")
   .add(AutomationsApi)
   .add(ActivityApi)
   .add(AuditApi)
+  .add(PlansApi)
+  .add(GasApi)
+  .add(ExportsApi)
   .add(AssistantApi)
   .add(NotificationsApi)
   .add(PushApi)
@@ -64,6 +71,7 @@ export class BluechipApi extends HttpApi.make("bluechip")
   .add(FaucetApi)
   .add(DevApi)
   .add(RpcApi)
+  .add(AdminApi)
   .middleware(DefectReporting)
   .middleware(MalformedIds)
   .middleware(ContractCheck)

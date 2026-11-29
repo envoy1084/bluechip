@@ -1,0 +1,89 @@
+/**
+ * bluechip's admin console: a user's plan and usage, overrides with their reasons, plan changes, the global switches,
+ * and support's read-only view of a user's audit log. Every change needs a reason and writes an `actor: admin` audit
+ * entry; support never acts as the user.
+ *
+ * @since 0.0.0
+ */
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import * as Schema from "effect/Schema"
+import { AuditEntry } from "../audit/Audit.ts"
+import { AdminAuthentication } from "../Auth.ts"
+import { Conflict, Forbidden, NotFound } from "../Errors.ts"
+import { OverrideId, RequestId, UserId } from "../Ids.ts"
+import { StockSymbol } from "../market/Market.ts"
+import { Page, PageQuery } from "../Page.ts"
+import { EntitlementKey, EntitlementValue } from "../plans/Entitlements.ts"
+import { Assignment, Override, PlanName } from "../plans/Plan.ts"
+import { Switch, SwitchName } from "../plans/Switches.ts"
+import { PlanUsage } from "../plans/Usage.ts"
+
+/**
+ * Why an admin acts: required on every change, kept in the audit entry.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const AdminReason = Schema.Trimmed.check(Schema.isMinLength(3), Schema.isMaxLength(500))
+
+/**
+ * @stability unstable
+ * @category groups
+ * @since 0.0.0
+ */
+export class AdminApi extends HttpApiGroup.make("admin").add(
+  HttpApiEndpoint.get("usage", "/admin/users/:id/usage", {
+    params: { id: UserId },
+    success: PlanUsage,
+    error: NotFound
+  }),
+  HttpApiEndpoint.post("setOverride", "/admin/users/:id/overrides", {
+    params: { id: UserId },
+    payload: Schema.Struct({
+      requestId: RequestId,
+      key: EntitlementKey,
+      value: EntitlementValue,
+      until: Schema.NullOr(Schema.DateTimeUtc),
+      reason: AdminReason
+    }),
+    success: Override,
+    /** `Forbidden`: support may only view. */
+    error: [NotFound, Forbidden]
+  }),
+  HttpApiEndpoint.post("removeOverride", "/admin/overrides/:id/remove", {
+    params: { id: OverrideId },
+    payload: Schema.Struct({ requestId: RequestId, reason: AdminReason }),
+    success: Override,
+    error: [NotFound, Forbidden]
+  }),
+  HttpApiEndpoint.post("assignPlan", "/admin/users/:id/plan", {
+    params: { id: UserId },
+    payload: Schema.Struct({ requestId: RequestId, plan: PlanName, reason: AdminReason }),
+    success: Assignment,
+    error: [NotFound, Forbidden, Conflict]
+  }),
+  HttpApiEndpoint.get("switches", "/admin/switches", {
+    success: Schema.Array(Switch)
+  }),
+  HttpApiEndpoint.post("setSwitch", "/admin/switches/:name", {
+    params: { name: SwitchName },
+    /** `stocks`: for `trading`, the stocks it stops (empty: every stock). */
+    payload: Schema.Struct({
+      requestId: RequestId,
+      on: Schema.Boolean,
+      stocks: Schema.Array(StockSymbol),
+      reason: AdminReason
+    }),
+    success: Switch,
+    error: Forbidden
+  }),
+  HttpApiEndpoint.get("audit", "/admin/users/:id/audit", {
+    params: { id: UserId },
+    /** Support's reason for looking, written to the user's audit log as `support.view`. */
+    query: { ...PageQuery, reason: AdminReason },
+    success: Page(AuditEntry),
+    error: NotFound
+  })
+).middleware(AdminAuthentication) {}

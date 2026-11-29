@@ -7,7 +7,7 @@ import * as Context from "effect/Context"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import * as HttpApiSecurity from "effect/http-api/HttpApiSecurity"
 import { Unauthenticated } from "./Errors.ts"
-import type { Address, PasskeyId, SessionId, UserId } from "./Ids.ts"
+import type { Address, AdminId, PasskeyId, SessionId, UserId } from "./Ids.ts"
 
 /**
  * The session cookie: an opaque random token, httpOnly, so page scripts never see it.
@@ -86,3 +86,37 @@ export class RecoveryAuthentication
     { security: { recovery: recoveryCookie }, error: Unauthenticated }
   )
 {}
+
+/**
+ * The admin cookie: admin and support sign in with passkeys of their own accounts, never a user's, on short sessions.
+ *
+ * @stability unstable
+ * @category security
+ * @since 0.0.0
+ */
+export const adminCookie = HttpApiSecurity.apiKey({ key: "bluechip_admin", in: "cookie" })
+
+/**
+ * The signed-in admin, provided to admin handlers by {@link AdminAuthentication}: an admin may change plans,
+ * overrides and switches; support may only view, and each view is audited.
+ *
+ * @stability unstable
+ * @category services
+ * @since 0.0.0
+ */
+export class CurrentAdmin extends Context.Service<CurrentAdmin, {
+  readonly id: AdminId
+  readonly role: "admin" | "support"
+}>()("@bluechip/domain/Auth/CurrentAdmin") {}
+
+/**
+ * Requires a live admin session; fails with `Unauthenticated` (401) otherwise.
+ *
+ * @stability unstable
+ * @category middleware
+ * @since 0.0.0
+ */
+export class AdminAuthentication extends HttpApiMiddleware.Service<AdminAuthentication, { provides: CurrentAdmin }>()(
+  "@bluechip/domain/Auth/AdminAuthentication",
+  { security: { admin: adminCookie }, error: Unauthenticated }
+) {}
