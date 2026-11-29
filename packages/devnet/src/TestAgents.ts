@@ -96,13 +96,15 @@ const refused = (refusal: Refusal) => new AgentRefused(refusal)
 export class TestAgents extends Context.Service<TestAgents, {
   /**
    * An account owned by a new passkey, holding `funds` (by token, its own units) and 1 ETH, whose owner locked a
-   * session for the agent `agentId` with `spec`, its key sending on `lane` (0 by default).
+   * session for the agent `agentId` with `spec`, its key sending on `lane` (0 by default). With `on`, another agent of
+   * that agent's account instead: its owner locks a second session, and nothing is funded again.
    */
   readonly make: (options: {
     readonly spec: AgentSpec
     readonly agentId?: string | undefined
     readonly lane?: number | undefined
     readonly funds?: Partial<Record<RouteToken, bigint>> | undefined
+    readonly on?: TestAgent | undefined
   }) => Effect.Effect<TestAgent, DevnetError>
 }>()("@bluechip/devnet/TestAgents") {
   /**
@@ -132,10 +134,11 @@ export class TestAgents extends Context.Service<TestAgents, {
         readonly agentId?: string | undefined
         readonly lane?: number | undefined
         readonly funds?: Partial<Record<RouteToken, bigint>> | undefined
+        readonly on?: TestAgent | undefined
       }) {
-        const owner = softwarePasskey()
+        const owner = options.on?.owner ?? softwarePasskey()
         const ownerAccount = yield* use("building the account", () => KernelAccount.from({ client, owner }))
-        yield* devnet.anvil.setBalance(ownerAccount.address, BigInt(10) ** BigInt(18))
+        if (options.on === undefined) yield* devnet.anvil.setBalance(ownerAccount.address, BigInt(10) ** BigInt(18))
         for (const [token, amount] of Object.entries(options.funds ?? {})) {
           yield* devnet.fund(ownerAccount.address, token as RouteToken, amount!)
         }

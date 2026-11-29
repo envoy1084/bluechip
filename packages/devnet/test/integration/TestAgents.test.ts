@@ -180,6 +180,51 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
 
         assert.strictEqual(receipt.nonce >> 64n, agentNonceKey(7))
       }))
+
+    it.effect("two agents of one account, each on its lane, sent at once: both land, each on its own sequence", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const chain = yield* ChainClient
+        const agents = yield* TestAgents
+        yield* devnet.alignPools
+        const first = yield* agents.make({
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["single"] }),
+          lane: 1,
+          funds: { USDC: 1_000_000_000n }
+        })
+        const second = yield* agents.make({
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["single"] }),
+          lane: 2,
+          on: first
+        })
+        const quoted = yield* quoteExactIn(chain, {
+          pool: NVDA_POOL,
+          tokenIn: localDeployment.usdc,
+          amountIn: 20_000_000n
+        })
+        const buy = singleCalls(localDeployment, {
+          tokenIn: "USDC",
+          tokenOut: "NVDA",
+          amountIn: 20_000_000n,
+          minOut: (quoted * 98n) / 100n,
+          recipient: first.account,
+          deadline: DEADLINE
+        })
+
+        const receipts = yield* Effect.all(
+          [first, second].map((agent) => agent.send(buy, { callGasLimit: guardedCallGas(["single"], "traded") })),
+          { concurrency: "unbounded" }
+        )
+
+        assert.strictEqual(second.account, first.account)
+        assert.deepStrictEqual(
+          receipts.map((receipt) => [receipt.success, receipt.nonce >> 64n, receipt.nonce & 0xffffffffffffffffn]),
+          [
+            [true, agentNonceKey(1), 0n],
+            [true, agentNonceKey(2), 0n]
+          ]
+        )
+      }))
   })
 
   describe("refusals", () => {
