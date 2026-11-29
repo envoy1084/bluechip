@@ -1,11 +1,13 @@
+import { isLane } from "@bluechip/chain/account/Lanes"
 import { Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import { NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { AgentId, UserId } from "@bluechip/domain/Ids"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { TEMPLATES } from "@bluechip/domain/policies/Templates"
-import { and, asc, count as countRows, eq, inArray, lt, ne, sql } from "drizzle-orm"
+import { and, asc, count as countRows, eq, inArray, lt, max, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -14,6 +16,7 @@ import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { AgentsCreated, AgentsLifecycle, AgentsLocked, count } from "../../platform/telemetry/Metrics.ts"
+import { users } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { automations } from "../automations/tables.ts"
@@ -38,6 +41,8 @@ const toAgent = (row: AgentRow, sessions: ReadonlyArray<SessionRow>): Agent => {
     template: row.templateId,
     status: row.status,
     paused: row.paused,
+    lane: row.lane,
+    scope: scopeOf(inForce.spec.policies),
     spec: inForce.spec,
     pendingSpec: current !== undefined && pending !== undefined ? pending.spec : null,
     lockedUntil: current?.validUntil ?? null,
@@ -115,9 +120,18 @@ export class AgentStore extends Context.Service<AgentStore, {
         const now = yield* DateTime.now
         return yield* db.transaction((tx) =>
           Effect.gen(function*() {
+            // The account's next lane, with its owner's row locked so two agents made at once get two lanes.
+            yield* tx.select({ id: users.id }).from(users).where(eq(users.id, owner.id as `user_${string}`))
+              .for("update")
+            const [last] = yield* tx.select({ lane: max(agents.lane) }).from(agents)
+              .where(eq(agents.userId, owner.id as `user_${string}`))
+            const lane = last?.lane === null || last?.lane === undefined ? 0 : last.lane + 1
+            if (!isLane(lane)) return yield* Effect.die(new Error(`account ${owner.id} has no lane left`))
+
             yield* tx.insert(agents).values({
               id,
               userId: owner.id as `user_${string}`,
+              lane,
               name: input.name,
               templateId: input.template,
               status: "draft",

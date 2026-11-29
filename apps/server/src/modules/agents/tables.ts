@@ -1,5 +1,5 @@
 import { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
-import { boolean, index, integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core"
+import { boolean, index, integer, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core"
 import { dateTimeUtc, jsonbSchema, typeId } from "../../platform/db/columns.ts"
 import { users } from "../accounts/tables.ts"
 
@@ -17,11 +17,16 @@ export const agents = pgTable("agents", {
   templateId: text("template_id"),
   status: text("status", { enum: AGENT_STATUSES }).notNull(),
   paused: boolean("paused").notNull().default(false),
+  /** Its nonce lane, given at creation, unique in the account and never given again: a lane is a nonce sequence. */
+  lane: integer("lane").notNull(),
   currentSessionId: typeId("agentsession")("current_session_id"),
   pendingSessionId: typeId("agentsession")("pending_session_id"),
   createdAt: dateTimeUtc("created_at").notNull(),
   updatedAt: dateTimeUtc("updated_at").notNull()
-}, (table) => [index("agents_user_created_at_idx").on(table.userId, table.createdAt)])
+}, (table) => [
+  index("agents_user_created_at_idx").on(table.userId, table.createdAt),
+  uniqueIndex("agents_user_lane_idx").on(table.userId, table.lane)
+])
 
 /**
  * Each set of policies locked (or being locked) for an agent, kept as its history: the spec (encoded `AgentSpec`), the
