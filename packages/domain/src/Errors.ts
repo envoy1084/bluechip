@@ -306,3 +306,16 @@ export class Paused extends Schema.TaggedError<Paused>("@bluechip/domain/Errors/
   { switch: SwitchName, stocks: Schema.Array(StockSymbol), reason: Schema.String },
   { httpApiStatus: 503 }
 ) {}
+
+/**
+ * The user has as many live streams open as they may (one per tab or device); a new one waits until one closes.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.0
+ */
+export class TooManyStreams extends Schema.TaggedError<TooManyStreams>("@bluechip/domain/Errors/TooManyStreams")(
+  "TooManyStreams",
+  { limit: Schema.Int },
+  { httpApiStatus: 429 }
+) {}
