@@ -1,8 +1,10 @@
 // Money moved the way a person moves it: a buy on the stock's page and a withdrawal from Portfolio, each signed with the
 // page's passkey. Holdings a screen needs without a trade come from the devnet's controls, for the test's own account.
 import { localDeployment } from "@bluechip/chain/deployments/Base"
-import { mintShares, rpc } from "@bluechip/devnet/Controls"
+import { Anvil } from "@bluechip/devnet/Anvil"
+import { fund } from "@bluechip/devnet/Tokens"
 import { expect, type Page } from "@playwright/test"
+import * as Effect from "effect/Effect"
 import type { User } from "../fixtures/users.ts"
 import { urls } from "../stack/Stack.ts"
 
@@ -32,9 +34,11 @@ export const buy = async (page: Page, symbol: string, dollars: number) => {
  * server keeps an account's balances for 15 seconds, and funding is what makes it read them again.
  */
 export const giveShares = async (user: User, shares: Readonly<Record<string, number>>) => {
-  const node = rpc(urls.anvil)
+  const anvil = Anvil.make(urls.anvil)
   for (const [symbol, count] of Object.entries(shares)) {
-    await mintShares(node, stock(symbol).token, user.address, BigInt(count) * BigInt(100_000_000))
+    await Effect.runPromise(
+      fund(anvil, localDeployment, user.address, stock(symbol).symbol as never, BigInt(count) * BigInt(100_000_000))
+    )
   }
 }
 

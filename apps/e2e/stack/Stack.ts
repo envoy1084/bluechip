@@ -1,7 +1,11 @@
 // The suite's own bluechip: a fresh database, a devnet (Anvil from the captured state, and Alto), the server and the
 // web app, each on a port of its own, so a run never touches `pnpm dev`'s database, chain or ports and needs no RPC.
-import { keepClock } from "@bluechip/devnet/Clock"
-import { BASE_FEE_WEI, BUNDLER_KEYS, rpc } from "@bluechip/devnet/Controls"
+import { BUNDLER_KEYS } from "@bluechip/devnet/Accounts"
+import { Anvil } from "@bluechip/devnet/Anvil"
+import * as Clock from "@bluechip/devnet/Clock"
+import { BASE_FEE_WEI } from "@bluechip/devnet/Fees"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { type ChildProcess, execFileSync, spawn } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import * as fs from "node:fs"
@@ -161,15 +165,18 @@ export const startStack = async (): Promise<Stack> => {
 
     // Loading the state brings back the capture's clock and base fee: run now, at Base's fee. The chain keeps the real
     // clock (Alto checks operations against it), so on weekends and holidays prices read as paused, as on Base.
-    const anvil = rpc(urls.anvil)
+    const anvil = Anvil.make(urls.anvil)
     const now = Math.floor(Date.now() / 1000)
-    await anvil("anvil_setTime", [now])
-    await anvil("anvil_setNextBlockBaseFeePerGas", [`0x${BASE_FEE_WEI.toString(16)}`])
-    await anvil("anvil_mine", ["0x1"])
+    await Effect.runPromise(Effect.all([
+      anvil.setTime(now),
+      anvil.request("anvil_setNextBlockBaseFeePerGas", [`0x${BASE_FEE_WEI.toString(16)}`]),
+      anvil.mine()
+    ], { discard: true }))
     await alignPrices(anvil, now)
     // An agent's operation is bounded to its latest block's UTC day, and Alto checks that against the real clock: on
     // Base's hardfork Anvil's own clock falls behind.
-    stopClock = keepClock(anvil).stop
+    const clock = Effect.runFork(Effect.scoped(Effect.andThen(Clock.keep(anvil), Effect.never)))
+    stopClock = () => void Effect.runFork(Fiber.interrupt(clock))
     stopPrices = keepPricesAligned(anvil).stop
 
     children.push(start("alto", path.join(root, "packages/devnet/node_modules/.bin/alto"), [
