@@ -21,22 +21,23 @@ const parts = (total: bigint, count: number): ReadonlyArray<bigint> => {
 }
 
 const split = (leg: Leg, maxPerTrade: bigint, context: PlanContext): ReadonlyArray<Leg> => {
-  if ("usdc" in leg.amount) {
+  if (leg.side !== "switch" && "usdc" in leg.amount) {
     return parts(leg.amount.usdc, tradesFor(leg.amount.usdc, maxPerTrade)).map((usdc) => ({
       ...leg,
       amount: { usdc: Usdc.make(usdc) }
     }))
   }
   const price = context.prices.get(leg.symbol)
-  if (price === undefined) return [leg]
-  const value = valueOf(leg.amount.shares, price)
+  if (price === undefined || !("shares" in leg.amount)) return [leg]
+  const total = leg.amount.shares
+  const value = valueOf(total, price)
   const count = Math.max(1, tradesFor(value, maxPerTrade))
   // A part's shares never pass the largest trade at this price.
   const most = sharesFor(Usdc.make(maxPerTrade), price)
-  const pieces = parts(leg.amount.shares, count)
+  const pieces = parts(total, count)
   return pieces.every((piece) => piece <= most || count === 1) ?
     pieces.map((shares) => ({ ...leg, amount: { shares: Shares.make(shares) } })) :
-    parts(leg.amount.shares, count + 1).map((shares) => ({ ...leg, amount: { shares: Shares.make(shares) } }))
+    parts(total, count + 1).map((shares) => ({ ...leg, amount: { shares: Shares.make(shares) } }))
 }
 
 /**

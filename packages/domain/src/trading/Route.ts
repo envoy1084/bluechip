@@ -1,0 +1,202 @@
+/**
+ * How a trade goes to market: the route the planner chose (its legs, each a venue and a path of up to three pools, the
+ * input each takes and what it quoted), the minimum out and deadline it's sent with, and every candidate it compared,
+ * so the activity page, the assistant and the audit trail can say why.
+ *
+ * Choosing is pure: what arrives after gas (`net = quoted out − gas cost`, both in the output token) decides, and the
+ * single pool is kept when another route beats it by less than one basis point (it's the cheapest to send and the
+ * simplest to explain).
+ *
+ * @since 0.0.0
+ */
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import { Asset } from "../policies/Rebalance.ts"
+import { Venue } from "../policies/Venues.ts"
+
+/**
+ * One leg of a route: a venue, the tokens along its path (two for one pool, up to four for three hops), the input it
+ * takes and what its quote said it returns.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class RouteLeg extends Schema.Class<RouteLeg>("@bluechip/domain/trading/Route/RouteLeg")({
+  venue: Venue,
+  path: Schema.Array(Asset).check(Schema.isMinLength(2), Schema.isMaxLength(4)),
+  amountIn: Schema.BigInt,
+  quotedOut: Schema.BigInt
+}) {}
+
+/**
+ * The route a trade is sent with.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class Route extends Schema.Class<Route>("@bluechip/domain/trading/Route/Route")({
+  tokenIn: Asset,
+  tokenOut: Asset,
+  amountIn: Schema.BigInt,
+  legs: Schema.Array(RouteLeg),
+  quotedOut: Schema.BigInt,
+  /** The least it accepts: the quote less the tolerance, never looser than the agent's fair-price collar. */
+  minOut: Schema.BigInt,
+  deadline: Schema.DateTimeUtc
+}) {}
+
+/**
+ * Why a candidate wasn't considered: 0x settled without its slippage terms (its actions pay the taker directly, so
+ * validation can't read who gets the output), 0x routed through a Settler other than the one the agent lists, the
+ * quote failed or timed out, or the agent may not trade through that venue.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const Rejection = Schema.Literals(["noSlippageTerms", "otherSettler", "quoteFailed", "timedOut", "notAllowed"])
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type Rejection = typeof Rejection.Type
+
+/**
+ * A route the planner compared: its legs, what it quoted, what sending it costs in gas (in the output token), and what
+ * arrives after gas; or why it wasn't considered.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class Candidate extends Schema.Class<Candidate>("@bluechip/domain/trading/Route/Candidate")({
+  legs: Schema.Array(RouteLeg),
+  quotedOut: Schema.BigInt,
+  gasCost: Schema.BigInt,
+  rejected: Schema.NullOr(Rejection)
+}) {}
+
+/**
+ * Why the chosen route won: it brings the most after gas, it's the single pool and nothing beats it by a basis point,
+ * or it was the only one quoted.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const Choice = Schema.Literals(["mostAfterGas", "singlePoolWithinBp", "onlyCandidate"])
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type Choice = typeof Choice.Type
+
+/**
+ * The route sent, every candidate (`chosen` is the winner's position) and why it won.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class RoutePlan extends Schema.Class<RoutePlan>("@bluechip/domain/trading/Route/RoutePlan")({
+  route: Route,
+  candidates: Schema.Array(Candidate),
+  chosen: Schema.Int,
+  choice: Choice
+}) {}
+
+/**
+ * What a candidate brings after gas.
+ *
+ * @stability unstable
+ * @category scoring
+ * @since 0.0.0
+ */
+export const netOf = (candidate: Pick<Candidate, "quotedOut" | "gasCost">): bigint =>
+  candidate.quotedOut - candidate.gasCost
+
+/**
+ * Whether a candidate is MetaDEX's single pool.
+ *
+ * @stability unstable
+ * @category scoring
+ * @since 0.0.0
+ */
+export const isSinglePool = (candidate: Pick<Candidate, "legs">): boolean =>
+  candidate.legs.length === 1 && candidate.legs[0]!.venue === "single" && candidate.legs[0]!.path.length === 2
+
+/**
+ * The candidate to send, by position, and why; fails when none was quoted.
+ *
+ * **Example** (The single pool, within a basis point of the best)
+ *
+ * ```ts import.meta.vitest
+ * import { choose } from "@bluechip/domain/trading/Route"
+ * import * as Result from "effect/Result"
+ *
+ * const single = { legs: [{ venue: "single", path: ["USDC", "NVDA"] }], quotedOut: 1_000_000n, gasCost: 0n, rejected: null }
+ * const kyber = { legs: [{ venue: "kyber", path: ["USDC", "NVDA"] }], quotedOut: 1_000_050n, gasCost: 0n, rejected: null }
+ * Result.getOrThrow(choose([single, kyber] as never)) // => { index: 0, choice: "singlePoolWithinBp" }
+ * ```
+ *
+ * @stability unstable
+ * @category scoring
+ * @since 0.0.0
+ */
+export const choose = (
+  candidates: ReadonlyArray<Pick<Candidate, "legs" | "quotedOut" | "gasCost" | "rejected">>
+): Result.Result<{ readonly index: number; readonly choice: Choice }, string> => {
+  const quoted = candidates.flatMap((candidate, index) => candidate.rejected === null ? [{ candidate, index }] : [])
+  if (quoted.length === 0) return Result.fail("No venue quoted this trade.")
+  if (quoted.length === 1) return Result.succeed({ index: quoted[0]!.index, choice: "onlyCandidate" })
+
+  const best = quoted.reduce((most, entry) => netOf(entry.candidate) > netOf(most.candidate) ? entry : most)
+  const single = quoted.find((entry) => isSinglePool(entry.candidate))
+  if (single !== undefined && single.index !== best.index) {
+    const margin = netOf(best.candidate) - netOf(single.candidate)
+    if (margin * BigInt(10_000) < netOf(best.candidate)) {
+      return Result.succeed({ index: single.index, choice: "singlePoolWithinBp" })
+    }
+  }
+  return Result.succeed({ index: best.index, choice: "mostAfterGas" })
+}
+
+/**
+ * The route's tolerance by default: 0.5% under its quote.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const DEFAULT_TOLERANCE_BPS = 50
+
+/**
+ * The least a route accepts: `quoted × (1 − tolerance)`, the tolerance never wider than the agent's fair-price collar
+ * (a route the guard would refuse isn't sent), rounded up.
+ *
+ * **Example** (A 1% collar, the default tolerance)
+ *
+ * ```ts import.meta.vitest
+ * import { minOutOf } from "@bluechip/domain/trading/Route"
+ *
+ * minOutOf(1_000_000n, { collarBps: 100 }) // => 995000n
+ * ```
+ *
+ * @stability unstable
+ * @category scoring
+ * @since 0.0.0
+ */
+export const minOutOf = (
+  quotedOut: bigint,
+  options: { readonly collarBps: number; readonly toleranceBps?: number }
+): bigint => {
+  const tolerance = BigInt(Math.min(options.toleranceBps ?? DEFAULT_TOLERANCE_BPS, options.collarBps))
+  const bps = BigInt(10_000)
+  return (quotedOut * (bps - tolerance) + bps - BigInt(1)) / bps
+}
