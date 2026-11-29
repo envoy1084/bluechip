@@ -1,0 +1,24 @@
+/**
+ * An agent's life: created, locked onchain, changed, renewed, paused and resumed, revoked or expired.
+ *
+ * @since 0.0.0
+ */
+import * as Schema from "effect/Schema"
+import { AgentId } from "../Ids.ts"
+import { GuardScope } from "../policies/Scope.ts"
+
+/**
+ * @stability unstable
+ * @category events
+ * @since 0.0.0
+ */
+export const AgentEvents = {
+  AgentCreated: { agentId: AgentId, template: Schema.NullOr(Schema.String), lane: Schema.Int },
+  AgentLocked: { agentId: AgentId, userOpHash: Schema.String, scope: GuardScope, lockedUntil: Schema.DateTimeUtc },
+  AgentChanged: { agentId: AgentId, userOpHash: Schema.String, looser: Schema.Boolean },
+  AgentRenewed: { agentId: AgentId, userOpHash: Schema.String, lockedUntil: Schema.DateTimeUtc },
+  AgentPaused: { agentId: AgentId, by: Schema.Literals(["owner", "system"]) },
+  AgentResumed: { agentId: AgentId },
+  AgentRevoked: { agentId: AgentId, userOpHash: Schema.String },
+  AgentExpired: { agentId: AgentId }
+}
