@@ -35,9 +35,14 @@ export const axiomHeaders = (axiom: AxiomConfig, signal: "traces" | "logs" | "me
 // Each signal its own exporter: traces and logs use the same header with different datasets, and metrics another.
 const exporters = (config: TelemetryConfig["Service"], axiom: AxiomConfig) => {
   const resource = {
-    serviceName: "bluechip-server",
+    serviceName: config.role === "all" ? "bluechip-server" : `bluechip-server-${config.role}`,
     serviceVersion: config.release,
-    attributes: { "deployment.environment": config.environment, network: config.network, "host.name": hostname() }
+    attributes: {
+      "deployment.environment": config.environment,
+      network: config.network,
+      "bluechip.role": config.role,
+      "host.name": hostname()
+    }
   }
   const common = { resource, compression: "gzip" as const, shutdownTimeout: "5 seconds" as const }
 
