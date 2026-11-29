@@ -45,7 +45,9 @@ export default defineConfig({
       ...[
         project("devnet", "packages/devnet", { test: { globalSetup: ["test/setup/devnet.ts"] } }),
         project("chain", "packages/chain", { test: { globalSetup: ["test/setup/devnet.ts"] } }),
-        project("server", "apps/server", { test: { globalSetup: ["test/setup/devnet.ts", "test/setup/database.ts"] } })
+        project("server", "apps/server", {
+          test: { globalSetup: ["test/setup/devnet.ts", "test/setup/stores.ts", "test/setup/database.ts"] }
+        })
       ].map((config) =>
         // A cold worker's first test starts a bundler and deploys an account: 15 s, not Vitest's default 5 (agreed with
         // the maintainer for the devnet-backed projects only).
