@@ -1,7 +1,8 @@
 /**
  * Why the chain refused an agent's operation, from its revert data, said as the policy that refused it: in validation
- * by `AerodromeTradePolicy` or one of Namera's limits (the bundler drops it, nothing is paid), or in execution by
- * `TradeGuard` (its own checks of what moved and the prices, or a rule it runs).
+ * by `TradePolicy` or one of Namera's limits (the bundler drops it, nothing is paid), or in execution by `TradeGuard`
+ * (its own checks of what moved, of approvals and of prices, or one of the rules compiled into it). `TradePolicy`
+ * returns a bare failure, without the check that failed; the guard's errors name theirs.
  *
  * @since 0.0.0
  */
@@ -28,8 +29,17 @@ export interface Refusal {
   readonly message: string
 }
 
-// TradeGuard's own checks: what moved belongs to the trade policy, the prices to the fair-price policy.
-const HOST: Readonly<Record<string, { readonly policy: PolicyId; readonly message: (stock: string) => string }>> = {
+/**
+ * The guard's own checks, by error: what moved and approvals belong to the trade policy, prices to the fair-price
+ * policy.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const GUARD_CHECKS: Readonly<
+  Record<string, { readonly policy: PolicyId; readonly message: (stock: string) => string }>
+> = {
   SequencerDown: {
     policy: "fairPrice",
     message: () => "Base's sequencer was down recently, so prices can't be trusted yet."
@@ -37,9 +47,18 @@ const HOST: Readonly<Record<string, { readonly policy: PolicyId; readonly messag
   NotAllowedStock: { policy: "trade", message: (stock) => `It may not trade ${stock}.` },
   WrongDirection: { policy: "trade", message: (stock) => `It may not trade ${stock} that way.` },
   NoCashSide: { policy: "trade", message: () => "A stock moved without cash moving the other way." },
+  CashWithoutStock: { policy: "trade", message: () => "Money left the account without a stock arriving." },
+  AllowanceLeft: { policy: "trade", message: () => "A route left part of an approval unspent." },
+  ReadFailed: { policy: "trade", message: () => "A token or price feed couldn't be read." },
   PricesStale: { policy: "fairPrice", message: (stock) => `Chainlink's price for ${stock} is too old.` },
-  PausedTradingOff: { policy: "fairPrice", message: () => "It doesn't trade while prices are paused." }
+  PausedTradingOff: { policy: "fairPrice", message: () => "It doesn't trade while prices are paused." },
+  PolicyNotInitialized: { policy: "trade", message: () => "This agent's session isn't set up for the guard." }
 }
+
+const sessionErrors = parseAbi([
+  "error PolicyViolation(bytes32 permissionId, address policy)",
+  "error ExecutionPolicyViolation(bytes32 permissionId, address policy, bytes reason)"
+]) as Abi
 
 const decode = (abi: Abi, data: Hex) => {
   try {
@@ -57,18 +76,12 @@ const stockNamed = (deployment: Deployment, value: unknown) =>
  * Why a policy of `deployment` refused an operation, from revert data; `undefined` when something else reverted.
  *
  * @stability unstable
- * @category decoding
+ * @category refusals
  * @since 0.0.0
  */
 export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefined => {
   // Smart Sessions refusing a session's policy, and SessionHook wrapping an execution policy's revert.
-  const session = decode(
-    parseAbi([
-      "error PolicyViolation(bytes32 permissionId, address policy)",
-      "error ExecutionPolicyViolation(bytes32 permissionId, address policy, bytes reason)"
-    ]) as Abi,
-    data
-  )
+  const session = decode(sessionErrors, data)
   if (session === undefined) return undefined
 
   const [, policy, reason] = session.args as unknown as readonly [Hex, Address, Hex | undefined]
@@ -77,9 +90,10 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
       { readonly address: Address; readonly policy: PolicyId; readonly message: string }
     > = [
       {
-        address: deployment.policies.aerodromeTradePolicy,
+        address: deployment.policies.tradePolicy,
         policy: "trade",
-        message: "Not a trade it may make: another stock, the other direction, or over its budget or largest buy."
+        message:
+          "Not a trade it may make: another stock or venue, the other direction, or over its budget or largest trade."
       },
       { address: RateLimitPolicy.addressV1, policy: "tradesPerDay", message: "It has made all of today's trades." },
       { address: GasPolicy.addressV1, policy: "gasBudget", message: "It has used today's gas." }
@@ -91,19 +105,20 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
   }
   if (!isAddressEqual(policy, deployment.policies.tradeGuard) || reason === undefined) return undefined
 
-  const host = decode(tradeGuardAbi, reason)
-  if (host !== undefined && HOST[host.errorName] !== undefined) {
-    const stock = stockNamed(deployment, host.args?.[0])
-    const { message, policy } = HOST[host.errorName]!
-    return { policy, error: host.errorName, stock, message: message(stock ?? "a stock") }
+  const found = decode(tradeGuardAbi as Abi, reason)
+  if (found === undefined) return undefined
+  const asset = found.args?.[0]
+  const stock = stockNamed(deployment, asset)
+
+  const check = GUARD_CHECKS[found.errorName]
+  if (check !== undefined) {
+    return { policy: check.policy, error: found.errorName, stock, message: check.message(stock ?? "a stock") }
   }
 
+  // The rules are compiled into the guard: its ABI carries their errors.
   for (const rule of RULES) {
-    const found = decode(rule.abi, reason)
-    const message = found === undefined ? undefined : rule.errors[found.errorName]
-    if (found === undefined || message === undefined) continue
-    const asset = found.args?.[0]
-    const stock = stockNamed(deployment, asset)
+    const message = rule.errors[found.errorName]
+    if (message === undefined) continue
     // The rebalance rule names cash as the zero address.
     const cash = typeof asset === "string" && isAddressEqual(asset as Address, zeroAddress)
     return {
@@ -121,7 +136,7 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
  * error's messages (and its causes'), or in a receipt's revert reason.
  *
  * @stability unstable
- * @category decoding
+ * @category refusals
  * @since 0.0.0
  */
 export const refusalFrom = (deployment: Deployment, failure: unknown): Refusal | undefined => {

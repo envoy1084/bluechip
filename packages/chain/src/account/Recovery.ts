@@ -98,7 +98,8 @@ const delayed = (deployment: Deployment, name: "addPasskey" | "removePasskey") =
   Policy.custom({
     kind: "call",
     address: deployment.policies.recoveryDelayPolicy,
-    initData: encodeAbiParameters([{ type: "uint256" }], [BigInt(RECOVERY_DELAY_SECONDS)]),
+    // The delay is the policy's constant: it takes no configuration.
+    initData: "0x",
     to: WebAuthnValidator.addressV1,
     selector: selectorOf(name)
   })

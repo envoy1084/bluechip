@@ -5,13 +5,14 @@
  *
  * @since 0.0.0
  */
+import type { GuardScope } from "@bluechip/domain/policies/Scope"
 import * as Effect from "effect/Effect"
 import type { Address, Chain, Hex, Transport } from "viem"
 import type { BundlerClient, SmartAccount } from "viem/account-abstraction"
 import { callBundler } from "../ChainTelemetry.ts"
 import type { Deployment } from "../Deployment.ts"
+import { guardedCallGas, type RouteShape } from "../market/Gas.ts"
 import { type Refusal, refusalFrom } from "./Refusals.ts"
-import { guardedCallGas } from "./Session.ts"
 
 /**
  * What the chain said: the operation passes every policy (with its gas), a policy refused it, or the answer couldn't
@@ -33,7 +34,9 @@ export type Decision =
 
 /**
  * Whether the agent's session lets it send `calls` (one or more approve-and-swap pairs, judged together), by
- * estimating them as the agent through `provider`'s bundler. It asks for at least `guardedCallGas` for its swaps, as it
+ * estimating them as the agent through `provider`'s bundler: `agent` is the agent's account on its lane, with the
+ * paymaster its gas goes with (`Grant.toAccount`, `paymasterFor`). It asks for at least `guardedCallGas` for its route's
+ * shapes and the guard's scope, as it
  * will when sent. The gas it passes with is what to send it with, so sending needs no second estimate. Traced as
  * `simulateAsAgent` with `simulation.result` (`passes`, `refused`, `retry`) over the bundler's
  * `eth_estimateUserOperationGas`.
@@ -46,10 +49,10 @@ export const simulateAsAgent = (
   deployment: Deployment,
   agent: BundlerClient<Transport, Chain | undefined, SmartAccount>,
   calls: ReadonlyArray<{ readonly to: Address; readonly data?: Hex | undefined; readonly value?: bigint | undefined }>,
+  route: { readonly shapes: ReadonlyArray<RouteShape>; readonly scope: GuardScope },
   provider = "alto"
 ): Effect.Effect<Decision> => {
-  // Each swap is an approval and the swap it pays for.
-  const least = guardedCallGas(calls.length / 2)
+  const least = guardedCallGas(route.shapes, route.scope)
   return callBundler(
     "eth_estimateUserOperationGas",
     provider,

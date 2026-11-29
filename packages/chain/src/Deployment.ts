@@ -23,9 +23,51 @@ export interface Stock {
   readonly token: Address
   readonly feed: Address
   /** Its USDC pool in the network's exchange, with its tick spacing; `null` when it has none to trade in. */
-  readonly pool: { readonly address: Address; readonly tickSpacing: number } | null
+  readonly pool: Pool | null
+  /** Its pools against WETH and cbBTC, where it has one: the hops of a path (NVDA and GOOGL trade against WETH, MSTR
+   * against cbBTC on Base). */
+  readonly hops: { readonly weth: Pool | null; readonly cbBtc: Pool | null }
   /** The company's logo as Coinbase publishes it for the token (its tokenized-stocks API); `null` when it has none. */
   readonly logoUrl: string | null
+}
+
+/**
+ * A pool of the exchange: its address and tick spacing.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface Pool {
+  readonly address: Address
+  readonly tickSpacing: number
+}
+
+/**
+ * A token a path goes through, priced by its feed: WETH or cbBTC.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface HopToken {
+  readonly token: Address
+  readonly feed: Address
+  /** Its pool against USDC: the first hop of a buy through it, the last of a sale. */
+  readonly usdcPool: Pool
+}
+
+/**
+ * The aggregators an agent may trade through: KyberSwap's router, and 0x's `AllowanceHolder` with the Settler it
+ * hands tokens to (0x rotates its Settler: this is the one its routes use now). `null` where the network has none.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface Aggregators {
+  readonly kyber: { readonly router: Address } | null
+  readonly zeroEx: { readonly allowanceHolder: Address; readonly settler: Address } | null
 }
 
 /**
@@ -43,24 +85,16 @@ export interface Exchange {
 }
 
 /**
- * bluechip's onchain policies and the rules `TradeGuard` runs, as `contracts build` (Base) or `contracts deploy`
- * (another network) placed them.
+ * bluechip's contracts, as `contracts build` (Base) or paper's deploy placed them.
  *
  * @stability unstable
  * @category models
  * @since 0.0.0
  */
 export interface Policies {
-  readonly aerodromeTradePolicy: Address
+  readonly tradePolicy: Address
   readonly tradeGuard: Address
   readonly recoveryDelayPolicy: Address
-  readonly tradeSizeRule: Address
-  readonly fairPriceRule: Address
-  readonly stockCapRule: Address
-  readonly cashReserveRule: Address
-  readonly rebalanceRule: Address
-  readonly stopLossFloorRule: Address
-  readonly slippageBudgetRule: Address
 }
 
 /**
@@ -82,6 +116,14 @@ export interface Deployment {
   /** Chainlink's L2 sequencer uptime feed (a stub that is always up on paper). */
   readonly sequencerFeed: Address
   readonly exchange: Exchange
+  /** WETH and cbBTC, the tokens paths go through. */
+  readonly hopTokens: { readonly weth: HopToken; readonly cbBtc: HopToken }
+  readonly aggregators: Aggregators
+  /**
+   * Gas: Circle's USDC paymaster (`null` where the account's USDC can't pay, as paper's test USDC) and Base's
+   * `GasPriceOracle`, which prices an operation's L1 data.
+   */
+  readonly gas: { readonly circlePaymaster: Address | null; readonly gasPriceOracle: Address }
   /** Every stock, in the order `TradeGuard` values them (the same symbols, in the same order, on every network). */
   readonly stocks: ReadonlyArray<Stock>
   readonly policies: Policies
@@ -90,5 +132,6 @@ export interface Deployment {
    * as its addresses are Base's.
    */
   readonly explorerUrl: string
-  readonly paper: { readonly operator: Address; readonly feedWriter: Address } | null
+  /** Paper's operator and feed writer, and whether its addresses are only predicted (paper not deployed yet). */
+  readonly paper: { readonly operator: Address; readonly feedWriter: Address; readonly predicted: boolean } | null
 }

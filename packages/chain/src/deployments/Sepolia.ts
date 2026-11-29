@@ -1,117 +1,147 @@
 /**
- * bluechip's deployment on Base Sepolia (paper money). Written by `node scripts/bin.ts contracts deploy --network
- * sepolia`; do not edit.
+ * bluechip's deployment on Base Sepolia (paper money). Written by `node scripts/bin.ts contracts record --network
+ * sepolia` from `contracts/deployments/84532.json`, or before paper is deployed by `contracts predict --network
+ * sepolia` (`predicted`); do not edit.
  *
  * @since 0.0.0
  */
 
 /**
- * Every address `contracts deploy` placed on Base Sepolia.
+ * Every address paper's deploy placed on Base Sepolia.
  *
  * @stability unstable
  * @category addresses
  * @since 0.0.0
  */
 export const sepoliaAddresses = {
-  usdc: "0x2F493035006db6a6Ad701258e87228d36e2156d3",
-  sequencerFeed: "0x57B1FE128278AA106681a5134437fE043ba11A3c",
-  feedWriter: "0x5d02B0D7430163955993DD2F768dCA8B163b6cA6",
+  usdc: "0xeB49F8cBabD12A82133F5A98455069C7BF26421B",
+  weth: "0xe0CE204dA71E3a98944164cb47c1779d812EF5EB",
+  cbBtc: "0xAabf5Dc64CE75Da02EdAED140ab1C99Ed7063Cef",
+  sequencerFeed: "0x6657557760862C1AAFf3C9D163B96B78FFdF800e",
+  feedWriter: "0x0Ee0F0aFc68d7Cb305b3682594e49C923e616044",
+  ethFeed: "0x12a16B9b551fb387C1CCa13Dbeb1024891E9242c",
+  cbBtcFeed: "0xe239c3fd747B58e5bC08723be348870FFeA3D103",
   operator: "0x4f4b3b6392cB7FD88F98733d6e8562C2E28554C0",
+  predicted: true,
+  usdcWethPool: "0xC1E04ae0a03Df28160a3BfaDF9FC07680e82153F",
+  usdcCbBtcPool: "0x247a83F496340f3F99fD860a6e235bc6b67da157",
   exchange: {
-    factory: "0x99b3c832F32a1FfF7F9d5dacfC6416235FeCeA9a",
-    router: "0xF2973d81c205adc65c5ac70aFAF8Dfd61FF2Db72",
-    quoter: "0x76AA6765b0158eFb9C4a1D4885F661085dC00B48"
+    factory: "0x1B4E5CD396B1C98593761f76F01f10309d5feC9d",
+    router: "0x67272DEba76Bf3D4DD68Fdc385f98BfB3c5feCe1",
+    quoter: "0x80Ac150190743a0B2109010945E02705229d3D90",
+    aggregator: "0x4DF017A16b9C98868Fd5d55D0513422f29A0bdE7",
+    allowanceHolder: "0x18762E4304D14217cBF33141cC2513272ef3F670",
+    settler: "0x9A021d7ae6941c24d033d6E3Ddb85E922B2ba814"
   },
   policies: {
-    aerodromeTradePolicy: "0x70f74cb5decD7fBC642B5092e735EAd339fdf8dB",
-    tradeGuard: "0xB3DfCaF534dde3808F0942515C3C45F253232AA1",
-    recoveryDelayPolicy: "0xF2C702138f8BFF92C19AA4e138ee6FE752916B4C",
-    tradeSizeRule: "0x240274AB59bd003C39eDf22542910EA9BBc3121e",
-    fairPriceRule: "0x8482F4E90a5101422044e1D54D45AF72A75d28e3",
-    stockCapRule: "0x6Ec294E0c7D091E57c67Cf4dE4f0965170Ff61DA",
-    cashReserveRule: "0x1A9aB2684e08C8fAd79D6014eeeFe874AC67E701",
-    rebalanceRule: "0xf7859d6DC9265D229F4F38e3d022bAf6a02B923E",
-    stopLossFloorRule: "0x40303065601832aED92bB4fad1d6425631ddD47e",
-    slippageBudgetRule: "0x1167EC36224BCd2FAce8502Bc7284a84b01bef4E"
+    tradePolicy: "0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D",
+    tradeGuard: "0xbB92825286DB302f4d8a388F360B8E0cF1d62B79",
+    recoveryDelayPolicy: "0x55436DD2fD485536CC93C0FdB4A4B51b3F8a6160"
   },
   stocks: [
     {
       symbol: "AAPL",
-      token: "0x6b0c816d1d714cE62440337D0C8b04Bcb9688e4b",
-      feed: "0xeCC5426A2fd1C871D8Cd7bCf9C7db166b40aF65a",
-      pool: "0xB32dEBB7928afe7E897a98f1a26603c5a38cfc3c"
+      token: "0x40eC57217f6d86EDCeA64e3Db5556C1322888ff0",
+      feed: "0xCFD82960D0f116cDe26290b1a0A5957114278E59",
+      pool: "0xaeF7ddE1dc1754A08886788297C9E2894cf0A29a",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "AMZN",
-      token: "0xDba90e840B697A662F05B5a8AaB09d6ddE7Ad3ED",
-      feed: "0x2abAAF572477D07F8dA11a00A45EE67265ec44DB",
-      pool: "0x412C5A100d8AA839cF88180BbBee3f7AFa22055E"
+      token: "0x5fFf5892a990cBf9b4eb6F02b969514f1Ea20cdA",
+      feed: "0x1Ba3CC0931b2d0506e739017Dc8652d6198bCE3d",
+      pool: "0x5D3BA35Bd40C4b4970664Bdb3BbA09b87e620ed3",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "ANT",
-      token: "0x861C63e9416754D337670e518EfF007c0D36C2Ad",
-      feed: "0x2FD75bA137224e020D5FEDD661E6c740F875D9C5",
-      pool: "0x7F8A12Ee93070ed953c342fFe5a61cD473DB6828"
+      token: "0x646b5058821A3E4a55Cab30E54863320Bd9E9cE3",
+      feed: "0xD6d0f77D392df273B15C1493Aa5DA5036b259598",
+      pool: "0x5491925f9225FD2e72e9410F6cD3A77B548719C3",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "CRCL",
-      token: "0x1aF5c0986CaBebb3cCd2A47Cbe851Ea3dD263b81",
-      feed: "0x4F9df42532fa5345B3845f6162cff8E02b44FEFB",
-      pool: "0x99fC28C35960bF74Fc35F6d66c83572073dc5d33"
+      token: "0x464CEdd9A34174Dcd1e7732948Aa3b2dfaf381db",
+      feed: "0x4EcE67A782F51B5ccF54bf580c86151cF4eF64Ab",
+      pool: "0x1B55bCDCB17379ab1F46bDddBda2d298Ac92e1eA",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "GOOGL",
-      token: "0x50a6f12E2847E9852BeE1aa93b1f7AB686cBFaD8",
-      feed: "0xcd1f14Fcfd4c1A38Fa841d1269817e756FdB2E35",
-      pool: "0x04C8A2D3FfDa26485008fEda7d7be42BD604D278"
+      token: "0xAb0Ee4c89a22a7ea5ae51F9BeCfD97729e8aa52a",
+      feed: "0x751E85125015E0F3c4A572F6f7FB78810069F5b1",
+      pool: "0xf6AAC875a6dC1a5D80272B07B3A6614e215766f9",
+      wethPool: "0xC00F27a9B16EcBfF4ea3581f57eace990003F4D6",
+      cbBtcPool: null
     },
     {
       symbol: "INTC",
-      token: "0x35Fc09c4d96Fca83cda9B59aa24576118e90b31a",
-      feed: "0x0d40Cb6724Cc700BbC0Ca9c95b31B0045181e90D",
-      pool: "0xfE6E1C7059bdCaDcFfb3E179bA6A3e23687a48Bb"
+      token: "0xE487D7bF69c6F1EaB75bb5D90C7d1335693FFDD1",
+      feed: "0x9107D942CAc147f3609b11424538E66A47682268",
+      pool: "0xd0BadC1820f0eD86d66c36305176c31214a8e2Bc",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "META",
-      token: "0x73cb8cB309BC5894b793088C64624895E314B5ce",
-      feed: "0xe324e7B92Dd5de63F33118821df50AD4DCCaed4f",
-      pool: "0xa047b007b086D0325AADa966ef39d383d8A1e640"
+      token: "0x64C13914B78F3BcCea7bAc103c22fEA047dFd7Dc",
+      feed: "0xBe9d00c771E5Dc0216De75c543B635817C65E34a",
+      pool: "0x9197441F3affF06De6Cb9E7ce6eC0925efa609c9",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "MSFT",
-      token: "0x5BCF996E7adB6C8a573f973A75BaF704FC8a44ac",
-      feed: "0x9501Fa7C53CE66ca009964b1B0b18bE9C4d11948",
-      pool: "0xA41D8B160a472231f377a3F54e1Db3Cf7eD88A3E"
+      token: "0x6f413102CdB438Fd368f34D5cb5ef224293cECdE",
+      feed: "0x61B2a05fE698dC9927BDBb31Bdd73E8e519AF218",
+      pool: "0x7bea2a3B5bd0F87783E9433769Ef0bB8081429f4",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "MSTR",
-      token: "0x3E033A4cC45D2C765e73aD5aA0D4bB646f6A59D5",
-      feed: "0x66Ee25CdBb3FC0658E0Df77D3cbdBD6E9cfAFAaC",
-      pool: "0xEefA6CE4B0b35f97Da7281758754a89283b7e298"
+      token: "0x9B39b6ab2CC843a61d78C510f82abb1addD8dD18",
+      feed: "0x619fa959cF33D666206Ce756Aa44CF2Caeb08fc9",
+      pool: "0x41B7792060a205B4260A69d74c3AA3a2C45cFF2a",
+      wethPool: null,
+      cbBtcPool: "0x7D087f760AcA1AC48058aE1882B7b577E7b025a8"
     },
     {
       symbol: "NVDA",
-      token: "0xfa66c8CAe9974eCb49a0764CEdD9033E58a5E1f2",
-      feed: "0x913807aa49d0c6f567024A778618C8148E71CDc7",
-      pool: "0xfAd6F584c027BF1fA3C25fFBce3f056D7ac65eed"
+      token: "0xcCD90dfFe5541a78598536b9ADa24120A435A45E",
+      feed: "0xcfd508Ff55b53A893ed38be86E5826343FdCCd9d",
+      pool: "0x763341FED968573Aefb54a28752eCc9968860b15",
+      wethPool: "0xd01e68C5e5AEb354FC207560aF1d2bC7484bC65f",
+      cbBtcPool: null
     },
     {
       symbol: "SNDK",
-      token: "0xdD234Ffc4bd376396808aC77071C007497824F15",
-      feed: "0x2bcfA6FADd7415C6A73dE9dc6FD4D4Fd43856Cb5",
-      pool: "0xf9242419cd25a093Ef2f76105d7b9E620a3Ba696"
+      token: "0x634cf2fF74e8029671A8c299AEa1C1dc3B55E208",
+      feed: "0x6617Fb6dfb752D55668EA1141eEe1bb42207De73",
+      pool: "0x98C1512eD2C75602bc10B3C4946bE039Ee97d8f0",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "SPCX",
-      token: "0x5c6D3f3838f45C3aCd1269E384D90871fc66F8D0",
-      feed: "0x1D61BBb46f50cef4Da792487C2a72119AB8915da",
-      pool: "0xa7BB5CB77E8Ddf1bE97f6Fd6a395a5312440337e"
+      token: "0x15B130294EfD029cF690F714969F29cD2c032DD8",
+      feed: "0x9715FdF63E5ED3FaC6914548beA8Bb0c90A8B39d",
+      pool: "0x8E3B954dD8b96bBfeEcFCBAaac3Df1647E995Fd3",
+      wethPool: null,
+      cbBtcPool: null
     },
     {
       symbol: "TSLA",
-      token: "0xdb0EA52fCA352121a8d49Be1Be5FB672Fd45260e",
-      feed: "0x6167e03cc6866fA216A5E768AA4702D108aDd1C4",
-      pool: "0x3570369b697Ac3342B211337555d27A1DBD35A2B"
+      token: "0x3bD6B2eA9815a245D2aE62c5275ae64C83327b83",
+      feed: "0x0eD8CFd8aDE39B80b5984b9ed66ea0197Dfc06b3",
+      pool: "0xa611BD1a6FbECfDC05c71AE923349838AaFc296b",
+      wethPool: null,
+      cbBtcPool: null
     }
   ]
 } as const

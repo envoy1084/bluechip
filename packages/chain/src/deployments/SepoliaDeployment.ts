@@ -1,15 +1,20 @@
 /**
- * Paper money on Base Sepolia: the addresses `contracts deploy` wrote (`Sepolia.ts`) with each stock's name and logo
- * from Base's record. Its pools are the paper exchange's, which takes Slipstream's calls at tick spacing 10.
+ * Paper money on Base Sepolia: the addresses paper's deploy placed (or, before it's deployed, where they go:
+ * `sepoliaAddresses.predicted`), with each stock's name and logo from Base's record. Its pools are the paper
+ * exchange's, which takes Slipstream's calls, at the tick spacings of `contracts/script/config/PaperListing.sol`.
  *
  * @since 0.0.0
  */
 import { baseSepolia } from "viem/chains"
-import type { Deployment } from "../Deployment.ts"
+import type { Deployment, Pool } from "../Deployment.ts"
 import { baseDeployment } from "./Base.ts"
 import { sepoliaAddresses } from "./Sepolia.ts"
 
-const PAPER_TICK_SPACING = 10
+/** Paper's tick spacings, as `PaperListing` creates its pools. */
+const SPACING = { stockUsdc: 10, usdcWeth: 50, usdcCbBtc: 50, stockWeth: 50, stockCbBtc: 10 } as const
+
+const pool = (address: `0x${string}` | null, tickSpacing: number): Pool | null =>
+  address === null ? null : { address, tickSpacing }
 
 /**
  * Base Sepolia, for paper money.
@@ -26,7 +31,30 @@ export const sepoliaDeployment: Deployment = {
   // The canonical EntryPoint v0.7 is at the same address on every chain.
   entryPoint: baseDeployment.entryPoint,
   sequencerFeed: sepoliaAddresses.sequencerFeed,
-  exchange: sepoliaAddresses.exchange,
+  exchange: {
+    factory: sepoliaAddresses.exchange.factory,
+    router: sepoliaAddresses.exchange.router,
+    quoter: sepoliaAddresses.exchange.quoter
+  },
+  hopTokens: {
+    weth: {
+      token: sepoliaAddresses.weth,
+      feed: sepoliaAddresses.ethFeed,
+      usdcPool: { address: sepoliaAddresses.usdcWethPool, tickSpacing: SPACING.usdcWeth }
+    },
+    cbBtc: {
+      token: sepoliaAddresses.cbBtc,
+      feed: sepoliaAddresses.cbBtcFeed,
+      usdcPool: { address: sepoliaAddresses.usdcCbBtcPool, tickSpacing: SPACING.usdcCbBtc }
+    }
+  },
+  // Paper's own copies: its aggregator takes Kyber's calls, its holder and Settler 0x's.
+  aggregators: {
+    kyber: { router: sepoliaAddresses.exchange.aggregator },
+    zeroEx: { allowanceHolder: sepoliaAddresses.exchange.allowanceHolder, settler: sepoliaAddresses.exchange.settler }
+  },
+  // Circle's paymaster on Base Sepolia takes Circle's test USDC, not paper's: paper runs sponsored.
+  gas: { circlePaymaster: null, gasPriceOracle: baseDeployment.gas.gasPriceOracle },
   stocks: sepoliaAddresses.stocks.map((paper) => {
     const stock = baseDeployment.stocks.find((candidate) => candidate.symbol === paper.symbol)
     return {
@@ -34,11 +62,16 @@ export const sepoliaDeployment: Deployment = {
       name: stock?.name ?? paper.symbol,
       token: paper.token,
       feed: paper.feed,
-      pool: { address: paper.pool, tickSpacing: PAPER_TICK_SPACING },
+      pool: { address: paper.pool, tickSpacing: SPACING.stockUsdc },
+      hops: { weth: pool(paper.wethPool, SPACING.stockWeth), cbBtc: pool(paper.cbBtcPool, SPACING.stockCbBtc) },
       logoUrl: stock?.logoUrl ?? null
     }
   }),
   policies: sepoliaAddresses.policies,
   explorerUrl: "https://sepolia.basescan.org",
-  paper: { operator: sepoliaAddresses.operator, feedWriter: sepoliaAddresses.feedWriter }
+  paper: {
+    operator: sepoliaAddresses.operator,
+    feedWriter: sepoliaAddresses.feedWriter,
+    predicted: sepoliaAddresses.predicted
+  }
 }
