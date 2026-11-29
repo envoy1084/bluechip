@@ -1,7 +1,6 @@
 import { ActivityItem } from "@bluechip/domain/activity/Activity"
 import type { UserId } from "@bluechip/domain/Ids"
-import { and, desc, eq, gte, lt, or } from "drizzle-orm"
-import type { PgColumn } from "drizzle-orm/pg-core"
+import { and, desc, eq, gte, inArray, lt, or } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -12,10 +11,11 @@ import { transfers } from "../funding/tables.ts"
 import { toTransfer } from "../funding/Transfers.ts"
 import { trades } from "../trading/tables.ts"
 import { toTrade } from "../trading/TradeLedger.ts"
+import { activityItems } from "./tables.ts"
 
 const PERIOD_DAYS = { "7d": 7, "30d": 30 } as const
 
-/** What the account did: its trades and withdrawals, in one timeline. */
+/** What the account did: its trades and withdrawals, in one timeline, from the activity projection. */
 export class Activity extends Context.Service<Activity, {
   /** The user's trades and withdrawals, newest first, by kind and period, a page at a time. */
   readonly list: (userId: UserId, query: {
@@ -46,49 +46,46 @@ export class Activity extends Context.Service<Activity, {
           ? undefined
           : DateTime.subtract(yield* DateTime.now, { days: PERIOD_DAYS[period] })
 
-        // Page tokens are the last item's time and id, so a page never repeats or skips one while new ones arrive.
-        const [millis, id] = query.pageToken?.split(".") ?? []
+        // Page tokens are the last item's time and event id, so a page never repeats or skips one while new ones
+        // arrive.
+        const [millis, eventId] = query.pageToken?.split(".") ?? []
         const at = DateTime.make(Number(millis))
-        const after = Option.isSome(at) && id !== undefined ? { at: at.value, id } : undefined
+        const after = Option.isSome(at) && eventId !== undefined ? { at: at.value, eventId } : undefined
 
-        // Rows of a table before the cursor and inside the period.
-        const window = (columns: { readonly userId: PgColumn; readonly createdAt: PgColumn; readonly id: PgColumn }) =>
-          and(
-            eq(columns.userId, userId),
-            since === undefined ? undefined : gte(columns.createdAt, since),
-            after === undefined ? undefined : or(
-              lt(columns.createdAt, after.at),
-              and(eq(columns.createdAt, after.at), lt(columns.id, after.id))
-            )
+        const items = yield* db.select().from(activityItems).where(and(
+          eq(activityItems.userId, userId as `user_${string}`),
+          kind === "all" ? undefined : eq(activityItems.kind, kind === "trades" ? "trade" : "withdrawal"),
+          since === undefined ? undefined : gte(activityItems.at, since),
+          after === undefined ? undefined : or(
+            lt(activityItems.at, after.at),
+            and(eq(activityItems.at, after.at), lt(activityItems.eventId, after.eventId))
           )
+        )).orderBy(desc(activityItems.at), desc(activityItems.eventId)).limit(size + 1).pipe(Effect.orDie)
+        const page = items.slice(0, size)
 
-        const tradeRows = kind === "cash" ? [] : yield* db.select().from(trades)
-          .where(window(trades))
-          .orderBy(desc(trades.createdAt), desc(trades.id)).limit(size + 1).pipe(Effect.orDie)
-        const transferRows = kind === "trades" ? [] : yield* db.select().from(transfers)
-          .where(window(transfers))
-          .orderBy(desc(transfers.createdAt), desc(transfers.id)).limit(size + 1).pipe(Effect.orDie)
-
-        const merged = [
-          ...tradeRows.map((row) => ({
-            at: row.createdAt,
-            id: row.id as string,
-            item: ActivityItem.cases.Trade.make({ trade: toTrade(row) })
-          })),
-          ...transferRows.map((row) => ({
-            at: row.createdAt,
-            id: row.id as string,
-            item: ActivityItem.cases.Withdrawal.make({ transfer: toTransfer(row) })
-          }))
-        ].sort((a, b) =>
-          DateTime.Equivalence(a.at, b.at) ? b.id.localeCompare(a.id) : DateTime.isGreaterThan(a.at, b.at) ? -1 : 1
+        // What each item points at, read in two queries.
+        const tradeIds = page.flatMap((item) => item.kind === "trade" ? [item.refId as `trade_${string}`] : [])
+        const transferIds = page.flatMap((item) =>
+          item.kind === "withdrawal" ? [item.refId as `transfer_${string}`] : []
         )
+        const tradeRows = tradeIds.length === 0
+          ? []
+          : yield* db.select().from(trades).where(inArray(trades.id, tradeIds)).pipe(Effect.orDie)
+        const transferRows = transferIds.length === 0
+          ? []
+          : yield* db.select().from(transfers).where(inArray(transfers.id, transferIds)).pipe(Effect.orDie)
 
-        const page = merged.slice(0, size)
         const last = page.at(-1)
         return {
-          items: page.map((entry) => entry.item),
-          nextPageToken: merged.length > size ? `${DateTime.toEpochMillis(last!.at)}.${last!.id}` : null
+          items: page.flatMap((item): Array<ActivityItem> => {
+            if (item.kind === "trade") {
+              const row = tradeRows.find((candidate) => candidate.id === item.refId)
+              return row === undefined ? [] : [ActivityItem.cases.Trade.make({ trade: toTrade(row) })]
+            }
+            const row = transferRows.find((candidate) => candidate.id === item.refId)
+            return row === undefined ? [] : [ActivityItem.cases.Withdrawal.make({ transfer: toTransfer(row) })]
+          }),
+          nextPageToken: items.length > size ? `${DateTime.toEpochMillis(last!.at)}.${last!.eventId}` : null
         }
       })
 
