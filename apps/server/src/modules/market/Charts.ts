@@ -8,7 +8,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { Alpaca, type BarTimeframe } from "./alpaca/Alpaca.ts"
 import { marketStatus } from "./Calendar.ts"
-import { MarketPrices, toTokenPrice } from "./MarketPrices.ts"
+import { MarketPrices } from "./MarketPrices.ts"
+import { toTokenPrice } from "./StoredPrices.ts"
 
 interface RangeBars {
   readonly timeframe: BarTimeframe

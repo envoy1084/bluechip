@@ -90,5 +90,6 @@ export const PaperFeeds = Singleton.make(
 
     yield* Effect.forkScoped(checkBalance.pipe(Effect.repeat(Schedule.spaced("10 minutes"))))
     return yield* push.pipe(Effect.repeat(Schedule.spaced("15 seconds")))
-  })
+  }),
+  { shardGroup: "singletons" }
 )
