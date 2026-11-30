@@ -1,4 +1,5 @@
 import { useRender } from "@base-ui/react/use-render"
+import { useHotkey } from "@tanstack/react-hotkeys"
 import {
   type ComponentProps,
   createContext,
@@ -7,7 +8,6 @@ import {
   type ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   useSyncExternalStore
@@ -125,16 +125,7 @@ export function SidebarProvider(
     [isMobile, openMobile, open, setOpen]
   )
 
-  useEffect(() => {
-    if (!shortcut) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "b") return
-      event.preventDefault()
-      toggleSidebar()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [shortcut, toggleSidebar])
+  useHotkey(shortcut ? "Mod+B" : null, toggleSidebar, { meta: { name: "Fold the sidebar" } })
 
   const state = open ? "expanded" : "collapsed"
   const context = useMemo(
