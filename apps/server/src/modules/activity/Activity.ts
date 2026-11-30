@@ -1,5 +1,5 @@
 import { ActivityItem } from "@bluechip/domain/activity/Activity"
-import type { UserId } from "@bluechip/domain/Ids"
+import type { IntentId, UserId } from "@bluechip/domain/Ids"
 import { and, desc, eq, gte, inArray, lt, or } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -9,6 +9,7 @@ import * as Option from "effect/Option"
 import { Database } from "../../platform/db/Database.ts"
 import { transfers } from "../funding/tables.ts"
 import { toTransfer } from "../funding/Transfers.ts"
+import { intents } from "../intents/tables.ts"
 import { trades } from "../trading/tables.ts"
 import { toTrade } from "../trading/TradeLedger.ts"
 import { activityItems } from "./tables.ts"
@@ -63,7 +64,7 @@ export class Activity extends Context.Service<Activity, {
         )).orderBy(desc(activityItems.at), desc(activityItems.eventId)).limit(size + 1).pipe(Effect.orDie)
         const page = items.slice(0, size)
 
-        // What each item points at, read in two queries.
+        // What each item points at, read in three queries.
         const tradeIds = page.flatMap((item) => item.kind === "trade" ? [item.refId as `trade_${string}`] : [])
         const transferIds = page.flatMap((item) =>
           item.kind === "withdrawal" ? [item.refId as `transfer_${string}`] : []
@@ -71,6 +72,10 @@ export class Activity extends Context.Service<Activity, {
         const tradeRows = tradeIds.length === 0
           ? []
           : yield* db.select().from(trades).where(inArray(trades.id, tradeIds)).pipe(Effect.orDie)
+        const intentRows = tradeIds.length === 0 ?
+          [] :
+          yield* db.select({ id: intents.id, tradeId: intents.tradeId }).from(intents)
+            .where(inArray(intents.tradeId, tradeIds)).pipe(Effect.orDie)
         const transferRows = transferIds.length === 0
           ? []
           : yield* db.select().from(transfers).where(inArray(transfers.id, transferIds)).pipe(Effect.orDie)
@@ -80,7 +85,9 @@ export class Activity extends Context.Service<Activity, {
           items: page.flatMap((item): Array<ActivityItem> => {
             if (item.kind === "trade") {
               const row = tradeRows.find((candidate) => candidate.id === item.refId)
-              return row === undefined ? [] : [ActivityItem.cases.Trade.make({ trade: toTrade(row) })]
+              if (row === undefined) return []
+              const intentId = intentRows.find((intent) => intent.tradeId === row.id)?.id ?? null
+              return [ActivityItem.cases.Trade.make({ trade: toTrade(row), intentId: intentId as IntentId | null })]
             }
             const row = transferRows.find((candidate) => candidate.id === item.refId)
             return row === undefined ? [] : [ActivityItem.cases.Withdrawal.make({ transfer: toTransfer(row) })]

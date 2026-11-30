@@ -4,18 +4,20 @@
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
+import { IntentId } from "../Ids.ts"
 import { Transfer } from "../portfolio/Transfer.ts"
 import { Trade } from "../trading/Trade.ts"
 
 /**
- * One line of activity.
+ * One line of activity: a trade with the intent it carried out (its route and why are `GET /intents/:id/route`;
+ * `null` for a trade no intent sent), or a withdrawal.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
 export const ActivityItem = Schema.TaggedUnion({
-  Trade: { trade: Trade },
+  Trade: { trade: Trade, intentId: Schema.NullOr(IntentId) },
   Withdrawal: { transfer: Transfer }
 }).annotate({ identifier: "@bluechip/domain/activity/Activity/ActivityItem" })
 

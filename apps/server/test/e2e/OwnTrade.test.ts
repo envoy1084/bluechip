@@ -4,6 +4,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
+import { ActivityProjection } from "../../src/modules/activity/ActivityProjection.ts"
 import { EventLog } from "../../src/platform/eventlog/EventLog.ts"
 import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
@@ -54,6 +55,47 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_own_trade"
         )
         // The challenge is single-use: the same signature never sends twice.
         assert.deepStrictEqual(replayed._tag === "SignatureRejected" && replayed.reason, "challenge")
+      }))
+  })
+
+  describe("GET /api/activity", () => {
+    it.effect("a filled trade of yours, with the intent it carried out", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        yield* devnet.fund(user.account, "USDC", 100_000_000n)
+        const request = yield* user.client.trades.prepare({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            symbol: "NVDA",
+            side: "buy",
+            amount: { usdc: Usdc.make(25_000_000n) }
+          }
+        })
+        const sent = yield* user.client.trades.confirm({
+          params: { id: request.id },
+          payload: { credential: user.passkey.assert(request.options["challenge"] as string) }
+        })
+        yield* user.client.trades.trade({ params: { id: sent.id } }).pipe(
+          Effect.repeat({
+            until: (current) => current.status !== "confirming" && current.status !== "sending",
+            schedule: Schedule.spaced("250 millis"),
+            times: 40
+          })
+        )
+        yield* ActivityProjection.use((projection) => projection.catchUp).pipe(
+          Effect.provide(ActivityProjection.layer)
+        )
+
+        const page = yield* user.client.activity.list({ query: {} })
+
+        assert.deepStrictEqual(
+          page.items.map((item) =>
+            item._tag === "Trade" && [item.trade.id, (item.intentId ?? "").startsWith("intent_")]
+          ),
+          [[sent.id, true]]
+        )
       }))
   })
 })

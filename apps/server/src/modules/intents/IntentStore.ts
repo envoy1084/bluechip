@@ -550,7 +550,7 @@ export class IntentStore extends Context.Service<IntentStore, {
         // What its receipt cost is metered against its payer's budget, the operation's hash its fact.
         const [paid] = yield* db.select({ meter: usageEvents.meter, usd: usageEvents.quantity }).from(usageEvents)
           .where(and(
-            eq(usageEvents.userId, owner.id),
+            eq(usageEvents.userId, owner.id as `user_${string}`),
             eq(usageEvents.fact, row.userOpHash),
             inArray(usageEvents.meter, ["gas.sponsoredUsd", "gas.usdcUsd"])
           ))
