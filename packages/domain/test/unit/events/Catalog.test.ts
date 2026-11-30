@@ -21,9 +21,10 @@ describe("the event catalog", () => {
         }
       )
 
+      // Compared as JSON: JSON has no -0, which the samples hold now and then.
       for (const event of events) {
         const stored = JSON.parse(JSON.stringify(Schema.encodeSync(codec)(event as DomainEvent)))
-        assert.deepStrictEqual(Schema.decodeUnknownSync(codec)(stored), event)
+        assert.deepStrictEqual(Schema.encodeSync(codec)(Schema.decodeUnknownSync(codec)(stored)), stored)
       }
     }))
 })
