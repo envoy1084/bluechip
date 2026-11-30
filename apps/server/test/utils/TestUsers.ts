@@ -93,10 +93,17 @@ export class TestUsers extends Context.Service<TestUsers, {
         return { id, client }
       })
 
+      // Each browser from an address of its own: sign-in steps are limited per address, as for real browsers.
       const browser = Effect.gen(function*() {
         const cookies = yield* Ref.make<ReadonlyArray<Cookies.Cookie>>([])
-        return yield* HttpApiClient.make(BluechipApi, { transformClient: HttpClient.withCookiesRef(cookies) })
-          .pipe(Effect.provideService(HttpClient.HttpClient, http))
+        const address = `198.51.100.${Math.floor(Math.random() * 250) + 1}-${crypto.randomUUID()}`
+        return yield* HttpApiClient.make(BluechipApi, {
+          transformClient: (client) =>
+            client.pipe(
+              HttpClient.mapRequest(HttpClientRequest.setHeader("x-forwarded-for", address)),
+              HttpClient.withCookiesRef(cookies)
+            )
+        }).pipe(Effect.provideService(HttpClient.HttpClient, http))
       })
 
       const invitedAdmin = Effect.fnUntraced(function*(role: "admin" | "support") {
