@@ -3,6 +3,7 @@ import { Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import { NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
+import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { AgentId, UserId } from "@bluechip/domain/Ids"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { scopeOf } from "@bluechip/domain/policies/Scope"
@@ -14,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { AgentsCreated, AgentsLifecycle, AgentsLocked, count } from "../../platform/telemetry/Metrics.ts"
 import { users } from "../accounts/tables.ts"
@@ -105,6 +107,7 @@ export class AgentStore extends Context.Service<AgentStore, {
     AgentStore,
     Effect.gen(function*() {
       const db = yield* Database
+      const events = yield* EventLog
       const live = yield* LiveEvents
       const outbox = yield* NotificationOutbox
       const audit = yield* AuditLog
@@ -149,6 +152,12 @@ export class AgentStore extends Context.Service<AgentStore, {
             })
             const [inserted] = yield* tx.update(agents).set({ pendingSessionId: session.id })
               .where(eq(agents.id, id)).returning()
+            yield* events.append(tx, {
+              _tag: "AgentCreated",
+              agentId: id as AgentId,
+              template: input.template,
+              lane
+            }, { userId: owner.id, account: null })
             return inserted!
           })
         ).pipe(
@@ -323,15 +332,29 @@ export class AgentStore extends Context.Service<AgentStore, {
         yield* measure(row, updated!, change)
         if (action !== undefined) {
           const byBluechip = action === "agent.active" || action === "agent.removed" || action === "agent.expired"
-          yield* audit.record({
-            userId: row.userId as UserId,
-            actor: byBluechip ? "system" : "owner",
-            action,
-            subjectType: "agent",
-            subjectId: row.id,
-            agentId: row.id,
-            data: { name: updated!.name }
-          })
+          const agentId = row.id as AgentId
+          const fact: DomainEvent | undefined = action === "agent.paused"
+            ? { _tag: "AgentPaused", agentId, by: "owner" }
+            : action === "agent.resumed"
+            ? { _tag: "AgentResumed", agentId }
+            : action === "agent.expired"
+            ? { _tag: "AgentExpired", agentId }
+            : undefined
+          yield* db.transaction((tx) =>
+            Effect.gen(function*() {
+              yield* audit.record(tx, {
+                userId: row.userId as UserId,
+                actor: byBluechip ? "system" : "user",
+                via: byBluechip ? "schedule" : "web",
+                action,
+                target: { type: "agent", id: row.id },
+                outcome: "allowed",
+                summary: `${updated!.name}: ${action.slice("agent.".length)}`
+              })
+              if (fact !== undefined) yield* events.append(tx, fact, { userId: row.userId as UserId, account: null })
+            })
+          ).pipe(Effect.orDie)
+          if (fact !== undefined) yield* events.wake
         }
         yield* live.publish(
           LiveEvent.cases.AgentChanged.make(change === undefined ? { agent } : { agent, change }),
