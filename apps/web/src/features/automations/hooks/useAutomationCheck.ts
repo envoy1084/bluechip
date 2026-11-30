@@ -4,7 +4,7 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { complete } from "@bluechip/domain/policies/Catalog"
 import { useAtomSet } from "@effect/atom-react/Hooks"
-import { useAsyncDebouncedCallback } from "@tanstack/react-pacer/async-debouncer"
+import { useDebouncedCallback } from "@tanstack/react-pacer/debouncer"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { checkAutomationAtom } from "../atoms/automations.ts"
 
@@ -42,13 +42,16 @@ export function useAutomationCheck(
     [draft, unsaved]
   )
 
-  const read = useAsyncDebouncedCallback(async (asked: AutomationDraft) => {
-    const checking = await check({ payload: { draft: asked } }).then(
+  // Debounced, then asked without waiting: Pacer's async debouncer drops an edit that settles while the check before it
+  // is still on its way, which left the editor checking for good.
+  const read = useDebouncedCallback((asked: AutomationDraft) => {
+    void check({ payload: { draft: asked } }).then(
       (found): Checking => ({ status: "checked", check: found }),
       (): Checking => ({ status: "failed" })
-    )
-    // An answer that comes back after a later edit's would undo it.
-    if (asked === latest.current) setAnswer({ draft: asked, checking })
+    ).then((checking) => {
+      // An answer that comes back after a later edit's would undo it.
+      if (asked === latest.current) setAnswer({ draft: asked, checking })
+    })
   }, { wait: SETTLE_MS })
 
   useEffect(() => {
