@@ -115,7 +115,8 @@ export const MAX_GAS_PERMIT = BigInt(1_000_000)
  *   strictly than an allowlist would;
  * - `TradePolicy` validates each operation with the agent's stocks, pools, venues and limits;
  * - `TradeGuard` runs around each operation through `SessionHook`, with the agent's rules;
- * - the daily trade count and gas budget (Namera's, the session's own: a renewal starts them again);
+ * - the daily trade count and gas budget (Namera's), counted under the agent's key (`usageKey`), so every session of
+ *   the agent shares them and a renewal keeps what it used today;
  * - on a network with Circle's paymaster, the key may sign USDC's permit to it for at most `MAX_GAS_PERMIT`, so the
  *   agent's trades can pay gas in USDC without the session changing when the user's gas setting does.
  * Experimental, as Namera's policies are.
@@ -135,8 +136,8 @@ export const compileSession = (deployment: Deployment, spec: AgentSpec, agent: H
     address: deployment.policies.tradeGuard,
     initData: encodeGuardInit(guardInit(deployment, spec, agent))
   }),
-  Policy.rateLimit({ count: required(spec, tradesPerDay).count, period: "day" }),
-  Policy.gas({ maxCost: required(spec, gasBudget).weiPerDay, period: "day" }),
+  Policy.rateLimit({ count: required(spec, tradesPerDay).count, period: "day", usageKey: agent }),
+  Policy.gas({ maxCost: required(spec, gasBudget).weiPerDay, period: "day", usageKey: agent }),
   ...(deployment.gas.circlePaymaster === null ? [] : [
     Policy.signTypedData({
       domain: { name: "USD Coin", version: "2", chainId: deployment.chainId, verifyingContract: deployment.usdc },

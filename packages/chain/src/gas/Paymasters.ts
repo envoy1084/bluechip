@@ -7,20 +7,9 @@
  */
 import type { Payer } from "@bluechip/domain/gas/Gas"
 import * as Paymaster from "@namera-ai/sdk/infra/Paymaster"
-import type { GetPaymasterDataReturnType, GetPaymasterStubDataReturnType, SmartAccount } from "viem/account-abstraction"
+import type { SmartAccount } from "viem/account-abstraction"
 import type { Deployment } from "../Deployment.ts"
 import { MAX_GAS_PERMIT } from "../policies/Session.ts"
-
-/**
- * The verification gas Circle's paymaster is given. Namera's helper gives it 200,000, enough for an owner's permit
- * but not an agent's: Smart Sessions checks the permit's ERC-1271 signature against the session's policies, about
- * 218,000 gas on the devnet. A limit's unused gas is refunded, so the margin costs nothing.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.0
- */
-export const CIRCLE_VERIFICATION_GAS = BigInt(300_000)
 
 /**
  * Whether the account can pay gas in USDC on `deployment`: Circle's paymaster takes only Circle's USDC, so paper's
@@ -48,18 +37,5 @@ export const paymasterFor = (
 ): Paymaster.Paymaster | undefined => {
   if (payer === "sponsored") return undefined
   if (!paysInUsdc(deployment)) throw new Error(`${deployment.network} has no USDC paymaster`)
-  const circle = Paymaster.circle({ token: "USDC", maxAmount: MAX_GAS_PERMIT, account: account as never })
-  return {
-    ...circle,
-    getPaymasterStubData: async (parameters) =>
-      ({
-        ...(await circle.getPaymasterStubData(parameters)),
-        paymasterVerificationGasLimit: CIRCLE_VERIFICATION_GAS
-      }) as GetPaymasterStubDataReturnType,
-    getPaymasterData: async (parameters) =>
-      ({
-        ...(await circle.getPaymasterData(parameters)),
-        paymasterVerificationGasLimit: CIRCLE_VERIFICATION_GAS
-      }) as GetPaymasterDataReturnType
-  }
+  return Paymaster.circle({ token: "USDC", maxAmount: MAX_GAS_PERMIT, account: account as never })
 }

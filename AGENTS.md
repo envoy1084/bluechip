@@ -440,7 +440,8 @@ never write a TypeScript copy of a contract's rule.
 
 Every session of one agent (its lock, each change, each renewal with a new key) carries the same `agentKey(agentId)`
 (`packages/chain/src/policies/Session.ts`): `AerodromeTradePolicy` keys the day's spending by it and `TradeGuard` its
-rules' state, so a renewal keeps what the agent spent today; Namera's trade count and gas are the session's. Removing
+rules' state and Namera's trade count and gas budget count under it (`usageKey`), so a renewal keeps what the agent
+spent and traded today. Removing
 an agent deletes its automations and its expiry pauses them, in the transaction of the agent's change
 (`AgentStore.save`).
 

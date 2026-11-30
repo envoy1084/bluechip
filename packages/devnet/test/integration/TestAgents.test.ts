@@ -1,4 +1,3 @@
-import { agentNonceKey } from "@bluechip/chain/account/Lanes"
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { localDeployment } from "@bluechip/chain/deployments/Base"
 import { aggregatorCalls, pathCalls, singleCalls } from "@bluechip/chain/market/Calls"
@@ -11,6 +10,7 @@ import { TestAgents } from "@bluechip/devnet/TestAgents"
 import { balanceOf } from "@bluechip/devnet/Tokens"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, layer } from "@effect/vitest"
+import * as Grant from "@namera-ai/sdk/Grant"
 import * as Effect from "effect/Effect"
 import * as Struct from "effect/Struct"
 import { isAddressEqual } from "viem"
@@ -178,7 +178,7 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
           { callGasLimit: guardedCallGas(["single"], "traded") }
         )
 
-        assert.strictEqual(receipt.nonce >> 64n, agentNonceKey(7))
+        assert.strictEqual(receipt.nonce >> 64n, Grant.laneNonceKey(7))
       }))
 
     it.effect("two agents of one account, each on its lane, sent at once: both land, each on its own sequence", () =>
@@ -220,8 +220,8 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
         assert.deepStrictEqual(
           receipts.map((receipt) => [receipt.success, receipt.nonce >> 64n, receipt.nonce & 0xffffffffffffffffn]),
           [
-            [true, agentNonceKey(1), 0n],
-            [true, agentNonceKey(2), 0n]
+            [true, Grant.laneNonceKey(1), 0n],
+            [true, Grant.laneNonceKey(2), 0n]
           ]
         )
       }))

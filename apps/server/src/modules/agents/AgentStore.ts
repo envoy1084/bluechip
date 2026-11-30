@@ -1,4 +1,3 @@
-import { isLane } from "@bluechip/chain/account/Lanes"
 import { Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import { LimitReached, NotFound } from "@bluechip/domain/Errors"
@@ -9,6 +8,7 @@ import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { compareSpecs } from "@bluechip/domain/policies/Catalog"
 import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { TEMPLATES } from "@bluechip/domain/policies/Templates"
+import * as Grant from "@namera-ai/sdk/Grant"
 import { and, asc, count as countRows, eq, inArray, lt, max, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -144,7 +144,7 @@ export class AgentStore extends Context.Service<AgentStore, {
             const [live] = yield* tx.select({ count: countRows() }).from(agents)
               .where(and(eq(agents.userId, owner.id as `user_${string}`), ne(agents.status, "removed")))
             yield* entitlements.check(owner.id, "agents.max", live?.count ?? 0)
-            if (!isLane(lane)) return yield* Effect.die(new Error(`account ${owner.id} has no lane left`))
+            if (lane >= Grant.lanes) return yield* Effect.die(new Error(`account ${owner.id} has no lane left`))
 
             yield* tx.insert(agents).values({
               id,
