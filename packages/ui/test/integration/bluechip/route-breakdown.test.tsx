@@ -64,6 +64,18 @@ describe("RouteBreakdown", () => {
     await expect.element(screen.getByText("$0.03, paid from your cash")).toBeVisible()
   })
 
+  it("ready: no gas row while its gas isn't counted", async () => {
+    const screen = await render(
+      <RouteBreakdown
+        venues={[{ name: "Aerodrome pool", share: 100 }]}
+        arrived="0.2391 NVDA"
+        reason="It brought the most after gas."
+      />
+    )
+
+    await expect.element(screen.getByText("Gas")).not.toBeInTheDocument()
+  })
+
   it("ready: says why this route", async () => {
     const screen = await render(
       <RouteBreakdown

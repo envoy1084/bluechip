@@ -34,10 +34,10 @@ export interface RouteBreakdownReadyProps extends Omit<ComponentProps<"section">
   readonly arrived: string
   /** The least it would have accepted, formatted: "0.2379 NVDA". */
   readonly minimum?: string
-  /** What its gas cost, formatted: "$0.02". */
-  readonly gas: string
+  /** What its gas cost, formatted: "$0.02"; left out (with `gasPaidBy`) while its receipt isn't counted. */
+  readonly gas?: string
   /** Who paid the gas: bluechip, from the month's sponsored budget, or the account, in cash (USDC). */
-  readonly gasPaidBy: "sponsored" | "usdc"
+  readonly gasPaidBy?: "sponsored" | "usdc"
   /** Why this route, as a sentence: "It brought the most after gas." */
   readonly reason: string
 }
@@ -129,10 +129,14 @@ export function RouteBreakdown(props: RouteBreakdownProps) {
             null :
             <span className="block text-caption font-normal text-g-500">At least {minimum} was accepted</span>}
         </dd>
-        <dt className="text-g-500">Gas</dt>
-        <dd className="text-right tabular-nums">
-          {gasPaidBy === "sponsored" ? `${gas}, paid by bluechip` : `${gas}, paid from your cash`}
-        </dd>
+        {gas === undefined || gasPaidBy === undefined ? null : (
+          <>
+            <dt className="text-g-500">Gas</dt>
+            <dd className="text-right tabular-nums">
+              {gasPaidBy === "sponsored" ? `${gas}, paid by bluechip` : `${gas}, paid from your cash`}
+            </dd>
+          </>
+        )}
       </dl>
 
       <p className="flex items-start gap-1.5 rounded-sm bg-g-50 px-2.5 py-2 text-label-sm text-g-600">
