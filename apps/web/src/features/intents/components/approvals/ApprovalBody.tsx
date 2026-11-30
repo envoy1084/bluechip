@@ -133,10 +133,16 @@ export function ApprovalBody(
     onHandled?.()
     void decline()
   }
-  useHotkeys([
-    { hotkey: "A", callback: onApprove, options: { meta: { name: "Approve with Face ID" } } },
-    { hotkey: "D", callback: onDecline, options: { meta: { name: "Decline" } } }
-  ], { enabled: shortcuts && !busy && !answered })
+  // Only the row with the shortcuts registers them: a list of approvals would otherwise register A and D once per row.
+  useHotkeys(
+    shortcuts ?
+      [
+        { hotkey: "A", callback: onApprove, options: { meta: { name: "Approve with Face ID" } } },
+        { hotkey: "D", callback: onDecline, options: { meta: { name: "Decline" } } }
+      ] :
+      [],
+    { enabled: !busy && !answered }
+  )
 
   if (flow.status === "approved") return <Sent trades={trades} onDone={onDone} />
   if (flow.status === "declined") {
