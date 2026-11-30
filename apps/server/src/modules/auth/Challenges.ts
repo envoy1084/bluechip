@@ -8,8 +8,11 @@ import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { authChallenges } from "./tables.ts"
 
-/** What a challenge is for: sign-up, sign-in, another passkey of yours, or the recovery passkey's ceremonies. */
-type Purpose = "register" | "login" | "passkey" | "recovery"
+/**
+ * What a challenge is for: sign-up, sign-in, another passkey of yours, the recovery passkey's ceremonies, or an
+ * admin's enrollment and sign-in.
+ */
+type Purpose = "register" | "login" | "passkey" | "recovery" | "admin"
 
 /** The challenges of passkey ceremonies, each valid for five minutes and verified at most once. */
 export class Challenges extends Context.Service<Challenges, {

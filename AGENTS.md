@@ -505,8 +505,10 @@ meter is consumed atomically (`consume`: a `usage_events` row, a UUIDv5 of user,
 `usage_counters` total, in one transaction or savepoint), so a replayed fact counts once and a refusal counts nothing.
 Every refusal is `LimitReached`, written to the event log and worded with `limitSentence`. Safety (cancelling a
 recovery, pausing or removing an agent, signing in, reading your own money) is never limited. Admins
-(`modules/admin/`, added and signed in only from `src/bin/admin.ts`) change overrides, plans and switches with a
-reason, each in the user's audit log as `actor: admin`; support may only look.
+(`modules/admin/`) are added from `src/bin/admin.ts`, enroll a passkey of their own from its invite link (one-time,
+24 hours) and sign in with it, never a user's (`AdminPasskeys`; the command line's `session` stays for emergencies).
+They change overrides, plans and switches with a reason, each in the user's audit log as `actor: admin`; support may
+only look.
 
 To add a limit: its entitlement in `ENTITLEMENTS` (and a meter in `METERS` if it counts), then `check` or `consume` at
 the one place its thing begins, and its case in `test/e2e/` or the service's integration tests.

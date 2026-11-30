@@ -9,6 +9,7 @@ import * as Layer from "effect/Layer"
 import { AccountHandlers } from "../modules/accounts/http.ts"
 import { ActivityHandlers } from "../modules/activity/http.ts"
 import { AdminAuthenticationLive } from "../modules/admin/AdminAuth.ts"
+import { AdminAuthHandlers } from "../modules/admin/authHttp.ts"
 import { AdminHandlers } from "../modules/admin/http.ts"
 import { AgentsHandlers } from "../modules/agents/http.ts"
 import { AssistantHandlers } from "../modules/assistant/http.ts"
@@ -75,6 +76,7 @@ const ApiHandlers = Layer.mergeAll(
   RpcHandlers,
   PlansHandlers,
   ExportsHandlers,
+  AdminAuthHandlers,
   AdminHandlers
 )
   .pipe(

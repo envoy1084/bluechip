@@ -26,7 +26,7 @@ export const sessions = pgTable("sessions", {
 /** WebAuthn challenges: each is used at most once, within five minutes. */
 export const authChallenges = pgTable("auth_challenges", {
   id: typeId("challenge")("id").primaryKey(),
-  purpose: text("purpose", { enum: ["register", "login", "passkey", "recovery"] }).notNull(),
+  purpose: text("purpose", { enum: ["register", "login", "passkey", "recovery", "admin"] }).notNull(),
   challenge: text("challenge").notNull(),
   expiresAt: dateTimeUtc("expires_at").notNull(),
   usedAt: dateTimeUtc("used_at")

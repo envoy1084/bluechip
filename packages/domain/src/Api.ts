@@ -8,6 +8,7 @@ import * as OpenApi from "effect/http-api/OpenApi"
 import { AccountApi } from "./api/AccountApi.ts"
 import { ActivityApi } from "./api/ActivityApi.ts"
 import { AdminApi } from "./api/AdminApi.ts"
+import { AdminAuthApi } from "./api/AdminAuthApi.ts"
 import { AgentsApi } from "./api/AgentsApi.ts"
 import { AssistantApi } from "./api/AssistantApi.ts"
 import { AuditApi } from "./api/AuditApi.ts"
@@ -71,6 +72,7 @@ export class BluechipApi extends HttpApi.make("bluechip")
   .add(FaucetApi)
   .add(DevApi)
   .add(RpcApi)
+  .add(AdminAuthApi)
   .add(AdminApi)
   .middleware(DefectReporting)
   .middleware(MalformedIds)

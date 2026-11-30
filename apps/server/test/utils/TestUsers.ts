@@ -1,15 +1,18 @@
 // Signed-in users for API tests: each a new account owned by a software passkey (`TestPasskey`),
 // registered through `Accounts` and signed in through `Sessions` as the sign-up route does, holding 1 ETH for gas, with
-// a typed client of the whole API carrying its session cookie. Admins likewise: added and signed in as `bin/admin.ts` does.
+// a typed client of the whole API carrying its session cookie. Admins likewise: added and signed in as `bin/admin.ts` does,
+// or added and invited, with a client keeping the cookies the server sets, to enroll a passkey of their own.
 import { Devnet } from "@bluechip/devnet/Devnet"
 import { BluechipApi } from "@bluechip/domain/Api"
 import type { AdminId, UserId } from "@bluechip/domain/Ids"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
+import type * as Cookies from "effect/http/Cookies"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Layer from "effect/Layer"
+import * as Ref from "effect/Ref"
 import type { Hex } from "viem"
 import { Accounts } from "../../src/modules/accounts/Accounts.ts"
 import { AdminAuth } from "../../src/modules/admin/AdminAuth.ts"
@@ -37,6 +40,14 @@ export class TestUsers extends Context.Service<TestUsers, {
   /** An admin (or support) signed in, and their client. */
   readonly admin: (role: "admin" | "support") => Effect.Effect<{
     readonly id: AdminId
+    readonly client: Effect.Success<ReturnType<typeof clientWith>>
+  }>
+  /** A browser signed in as nobody: a client keeping the cookies the server sets. */
+  readonly browser: Effect.Effect<Effect.Success<ReturnType<typeof clientWith>>>
+  /** An admin (or support) added and invited, not signed in: the invite's code and a browser for enrolling. */
+  readonly invitedAdmin: (role: "admin" | "support") => Effect.Effect<{
+    readonly id: AdminId
+    readonly code: string
     readonly client: Effect.Success<ReturnType<typeof clientWith>>
   }>
 }>()("@bluechip/server/test/TestUsers") {
@@ -82,7 +93,19 @@ export class TestUsers extends Context.Service<TestUsers, {
         return { id, client }
       })
 
-      return TestUsers.of({ make, admin })
+      const browser = Effect.gen(function*() {
+        const cookies = yield* Ref.make<ReadonlyArray<Cookies.Cookie>>([])
+        return yield* HttpApiClient.make(BluechipApi, { transformClient: HttpClient.withCookiesRef(cookies) })
+          .pipe(Effect.provideService(HttpClient.HttpClient, http))
+      })
+
+      const invitedAdmin = Effect.fnUntraced(function*(role: "admin" | "support") {
+        const id = yield* auth.add(`Test ${role}`, role)
+        const { code } = yield* auth.invite(id).pipe(Effect.orDie)
+        return { id, code, client: yield* browser }
+      })
+
+      return TestUsers.of({ make, admin, browser, invitedAdmin })
     })
   )
 }

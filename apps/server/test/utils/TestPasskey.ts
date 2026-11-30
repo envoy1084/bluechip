@@ -1,7 +1,8 @@
 // A software passkey for API tests, on Node's crypto: a P-256 key, its COSE key (as registration would store it) and
 // its uncompressed point (as Kernel's validator takes it), and assertions over a ceremony's challenge for the test
-// origin: `none` attestation's flags (user present and verified), ES256 DER signatures with low S, a counter.
-import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
+// origin: `none` attestation's flags (user present and verified), ES256 DER signatures with low S, a counter. It can
+// also answer a registration ceremony, with `none` attestation.
+import type { AuthenticationCredential, RegistrationCredential } from "@bluechip/domain/WebAuthn"
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto"
 import type { Hex } from "viem"
 
@@ -35,6 +36,8 @@ export interface TestPasskey {
   readonly coseKey: string
   /** An assertion over `challenge` (base64url, as the ceremony's options give it). */
   readonly assert: (challenge: string) => typeof AuthenticationCredential.Type
+  /** The passkey's creation over `challenge` (base64url, as the ceremony's options give it). */
+  readonly register: (challenge: string) => typeof RegistrationCredential.Type
 }
 
 /** A new passkey for `origin` and `rpId`. */
@@ -79,6 +82,46 @@ export const testPasskey = (origin: string, rpId: string): TestPasskey => {
           signature: b64url(lowS(sign("sha256", signed, privateKey)))
         }
       } as typeof AuthenticationCredential.Type
+    },
+    register: (challenge) => {
+      const clientDataJSON = Buffer.from(
+        JSON.stringify({ type: "webauthn.create", challenge, origin, crossOrigin: false })
+      )
+      const id = Buffer.from(credentialId, "base64url")
+      // rpIdHash, flags (user present, verified, attested credential data), counter 0, an all-zero AAGUID, the
+      // credential id's length and id, then its COSE key.
+      const authenticatorData = Buffer.concat([
+        createHash("sha256").update(rpId).digest(),
+        Buffer.from([0x45, 0, 0, 0, 0]),
+        Buffer.alloc(16),
+        Buffer.from([0, id.length]),
+        id,
+        Buffer.from(coseKey, "base64url")
+      ])
+      // CBOR: {"fmt": "none", "attStmt": {}, "authData": <bytes>}.
+      const attestationObject = Buffer.concat([
+        Buffer.from([0xa3, 0x63]),
+        Buffer.from("fmt"),
+        Buffer.from([0x64]),
+        Buffer.from("none"),
+        Buffer.from([0x67]),
+        Buffer.from("attStmt"),
+        Buffer.from([0xa0, 0x68]),
+        Buffer.from("authData"),
+        Buffer.from([0x58, authenticatorData.length]),
+        authenticatorData
+      ])
+      return {
+        id: credentialId,
+        rawId: credentialId,
+        type: "public-key",
+        clientExtensionResults: {},
+        response: {
+          clientDataJSON: b64url(clientDataJSON),
+          attestationObject: b64url(attestationObject),
+          transports: ["internal"]
+        }
+      } as typeof RegistrationCredential.Type
     }
   }
 }

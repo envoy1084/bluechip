@@ -9,6 +9,7 @@ import { Passkeys } from "../modules/accounts/Passkeys.ts"
 import { Activity } from "../modules/activity/Activity.ts"
 import { AdminActions } from "../modules/admin/AdminActions.ts"
 import { AdminAuth } from "../modules/admin/AdminAuth.ts"
+import { AdminPasskeys } from "../modules/admin/AdminPasskeys.ts"
 import { AgentRequests } from "../modules/agents/AgentRequests.ts"
 import { Agents } from "../modules/agents/Agents.ts"
 import { AgentSessions } from "../modules/agents/AgentSessions.ts"
@@ -156,6 +157,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
     Layer.mergeAll(
       Accounts.layer,
       Sessions.layer,
+      AdminPasskeys.layer,
       OwnerOperations.layer,
       RecoveryStore.layer,
       AgentSessions.layer,
