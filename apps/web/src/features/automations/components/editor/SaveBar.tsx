@@ -99,7 +99,7 @@ function ReadingLine({ reading, count }: Readonly<{ reading: Reading; count: num
 
 /**
  * Save, always in reach: where the draft stands (checking, ready, or how many things to fix), the screen's own
- * actions (Cancel) and Save, which ⌘ or Ctrl with Enter presses too.
+ * actions (Cancel) and Save, which its shortcut presses too.
  */
 export function SaveBar(
   { reading, count, ready, saving, saveLabel, footer, shortcut, stacked, className, onSave }: Readonly<{
@@ -109,7 +109,7 @@ export function SaveBar(
     saving: boolean
     saveLabel: string
     footer?: ReactNode
-    /** The key held with Enter to save: "⌘" or "Ctrl". */
+    /** The shortcut that saves, for this keyboard: "⌘↵" or "Ctrl+Enter". */
     shortcut: string
     /** Save over Cancel, full width, from the large width up: in a page's side column. */
     stacked: boolean
@@ -143,7 +143,6 @@ export function SaveBar(
           {saveLabel}
           <KbdGroup aria-hidden className="ml-1 hidden sm:inline-flex">
             <Kbd variant="inverse">{shortcut}</Kbd>
-            <Kbd variant="inverse">↵</Kbd>
           </KbdGroup>
         </Button>
       </div>
