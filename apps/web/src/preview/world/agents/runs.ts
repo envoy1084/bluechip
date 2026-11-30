@@ -7,6 +7,7 @@ import {
   type ConditionRecord,
   Judgment,
   type RunOutcome,
+  RunSkip as RunSkips,
   type TriggerData
 } from "@bluechip/domain/automations/Run"
 import type { SkipReason } from "@bluechip/domain/automations/Settings"
@@ -37,6 +38,9 @@ const SKIPPED: Readonly<Record<Extract<SkipReason, RunSkip>, string>> = {
   quietHours: "It is in its quiet hours.",
   marketClosed: "The market is closed."
 }
+
+// The plan's daily runs, used up, as the runner's `LimitReached` says it.
+const RUNS_LIMIT = { key: "automations.runsPerDay", limit: 50, used: 50 } as const
 
 const HEADLINES: ReadonlyArray<string> = [
   "Regulators open a probe into the company's driver-assist claims",
@@ -169,9 +173,7 @@ export const addRun = (
         if (skip === "agent") return "Its agent is paused or can't trade."
         // As the runner says them.
         if (skip === "switch") return "bluechip paused automations for now, so nothing was traded."
-        if (skip === "limit") {
-          return limitSentence({ key: "automations.runsPerDay", limit: 50, used: 50, resetsAt: null }, null)
-        }
+        if (skip === "limit") return limitSentence({ ...RUNS_LIMIT, resetsAt: null }, null)
         if (skip === "nothing" || (skip === "condition" && conditions.length === 0)) {
           return "There was nothing to trade."
         }
@@ -192,7 +194,15 @@ export const addRun = (
     intentIds: [],
     // The made-up world's proposed trades all filled.
     result: options.outcome === "proposed" ? "traded" : options.outcome,
-    blockedBy: []
+    blockedBy: [],
+    skip: skip === "limit" ?
+      RunSkips.cases.Limited.make({
+        ...RUNS_LIMIT,
+        resetsAt: DateTime.add(DateTime.startOf(options.at, "day"), { days: 1 })
+      }) :
+      skip === "switch" ?
+      RunSkips.cases.Switched.make({ name: "automations", reason: "Prices are late from our data provider." }) :
+      null
   })
   record.runs = [run, ...record.runs].sort((a, b) =>
     DateTime.toEpochMillis(b.firedAt) - DateTime.toEpochMillis(a.firedAt)

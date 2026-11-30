@@ -1,6 +1,6 @@
 import { Action, Condition, Trigger } from "@bluechip/domain/automations/Automation"
 import { JudgmentAnswer } from "@bluechip/domain/automations/conditions/Judgment"
-import { ConditionRecord, TriggerData } from "@bluechip/domain/automations/Run"
+import { ConditionRecord, RunSkip, TriggerData } from "@bluechip/domain/automations/Run"
 import { Settings } from "@bluechip/domain/automations/Settings"
 import { WatchState } from "@bluechip/domain/automations/Trigger"
 import { sql } from "drizzle-orm"
@@ -70,6 +70,8 @@ export const automationRuns = pgTable("automation_runs", {
   outcome: text("outcome", { enum: ["running", "proposed", "asked", "notified", "skipped", "failed"] }).notNull(),
   reason: text("reason").notNull(),
   intentIds: text("intent_ids").array().notNull(),
+  /** Why it was skipped before its conditions ran; `null` for every other run. */
+  skip: jsonbSchema(RunSkip)("skip"),
   notificationId: text("notification_id")
 }, (table) => [
   uniqueIndex("automation_runs_automation_window_idx").on(table.automationId, table.windowKey),

@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f08b72b8-ea8e-4e21-b972-21bbcd80d3d6",
+  "prevIds": [
+    "d9c90d06-b3fa-45f1-b77b-a2354364517a"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "automation_runs",
+        "skip"
+      ],
+      "writes": [
+        "s|col|public.automation_runs.skip",
+        "n|col|public.automation_runs.skip",
+        "e|col|public.automation_runs.skip"
+      ],
+      "reads": [
+        "n|tbl|public.automation_runs",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "automation_runs",
+        "name": "skip",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

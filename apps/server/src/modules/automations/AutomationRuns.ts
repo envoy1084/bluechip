@@ -1,5 +1,5 @@
 import type { JudgmentAnswer, JudgmentPreset } from "@bluechip/domain/automations/conditions/Judgment"
-import type { ConditionRecord, RunOutcome, TriggerData } from "@bluechip/domain/automations/Run"
+import type { ConditionRecord, RunOutcome, RunSkip, TriggerData } from "@bluechip/domain/automations/Run"
 import { AutomationRun, Judgment, runResultOf } from "@bluechip/domain/automations/Run"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { SkipReason } from "@bluechip/domain/events/Automations"
@@ -34,7 +34,14 @@ export interface RunResult {
   readonly reason: string
   readonly conditions: ReadonlyArray<ConditionRecord>
   readonly intentIds: ReadonlyArray<string>
-  readonly skip?: SkipReason | undefined
+  readonly skip?: RunSkip | undefined
+}
+
+// The event's word for a skip: a run skipped without one was stopped by a condition, or had nothing to trade.
+const SKIP_REASONS: Record<RunSkip["_tag"], SkipReason> = {
+  Limited: "limit",
+  Switched: "switch",
+  AgentPaused: "agentPaused"
 }
 
 type ProposedTrade = Pick<typeof intents.$inferSelect, "sourceId" | "status" | "decision">
@@ -55,7 +62,8 @@ const toRun = (row: RunRow, trades: ReadonlyArray<ProposedTrade>): AutomationRun
     reason: row.reason,
     intentIds: row.intentIds.map((id) => IntentId.make(id)),
     result,
-    blockedBy
+    blockedBy,
+    skip: row.skip
   })
 }
 
@@ -92,7 +100,7 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
     id: string
   ) => Effect.Effect<{ readonly run: AutomationRun; readonly automationName: string } | undefined>
   /**
-   * Ends a run with its event (`AutomationRan`, or `AutomationSkipped` with why: `skip`, a condition by default), and
+   * Ends a run with its event (`AutomationRan`, or `AutomationSkipped` with why: `skip`, a condition without one), and
    * tells its owner.
    */
   readonly finish: (id: string, result: RunResult) => Effect.Effect<RunRow>
@@ -180,7 +188,8 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
               outcome: result.outcome,
               reason: result.reason,
               conditions: result.conditions,
-              intentIds: [...result.intentIds]
+              intentIds: [...result.intentIds],
+              skip: result.skip ?? null
             }).where(eq(automationRuns.id, id as `run_${string}`)).returning()
             const [owned] = yield* db.select({ name: automations.name }).from(automations)
               .where(eq(automations.id, row!.automationId))
@@ -193,7 +202,12 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
             yield* events.append(
               tx,
               result.outcome === "skipped" ?
-                { _tag: "AutomationSkipped", automationId, runId, reason: result.skip ?? "condition" } :
+                {
+                  _tag: "AutomationSkipped",
+                  automationId,
+                  runId,
+                  reason: result.skip === undefined ? "condition" : SKIP_REASONS[result.skip._tag]
+                } :
                 { _tag: "AutomationRan", automationId, runId, intents: result.intentIds as Array<IntentId> },
               { userId: row!.userId as UserId, account: null }
             )

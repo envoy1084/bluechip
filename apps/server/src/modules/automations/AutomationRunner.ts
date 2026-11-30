@@ -2,9 +2,9 @@ import { actionOf, asksFirst, conditionOf, triggerOf } from "@bluechip/domain/au
 import type { Facts } from "@bluechip/domain/automations/Condition"
 import type { JudgmentConfig } from "@bluechip/domain/automations/conditions/Judgment"
 import { planLegs } from "@bluechip/domain/automations/Planner"
-import type { ConditionRecord, RunOutcome, TriggerData } from "@bluechip/domain/automations/Run"
+import { type ConditionRecord, type RunOutcome, RunSkip, type TriggerData } from "@bluechip/domain/automations/Run"
 import { gate, type SkipReason } from "@bluechip/domain/automations/Settings"
-import type { UserId } from "@bluechip/domain/Ids"
+import type { AgentId, UserId } from "@bluechip/domain/Ids"
 import { waves } from "@bluechip/domain/intents/Batch"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
@@ -236,9 +236,15 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
         const switchedOff = yield* switches.require("automations").pipe(Effect.flip, Effect.option)
         const agent = row.agentId === null ? undefined : yield* agentStore.get(row.agentId)
         const held = switchedOff._tag === "Some" ?
-          { skip: "switch" as const, reason: "bluechip paused automations for now, so nothing was traded." } :
+          {
+            skip: RunSkip.cases.Switched.make({ name: "automations", reason: switchedOff.value.reason }),
+            reason: "bluechip paused automations for now, so nothing was traded."
+          } :
           agent?.paused === true ?
-          { skip: "agentPaused" as const, reason: `${agent.name} is paused, so nothing was traded.` } :
+          {
+            skip: RunSkip.cases.AgentPaused.make({ agentId: agent.id as AgentId }),
+            reason: `${agent.name} is paused, so nothing was traded.`
+          } :
           undefined
         if (held !== undefined) {
           yield* runs.finish(started.row.id, { outcome: "skipped", conditions: [], intentIds: [], ...held })
@@ -251,12 +257,13 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
         })
           .pipe(Effect.flip, Effect.option)
         if (limited._tag === "Some") {
+          const { key, limit, resetsAt, used } = limited.value
           yield* runs.finish(started.row.id, {
             outcome: "skipped",
             reason: limitSentence(limited.value, null),
             conditions: [],
             intentIds: [],
-            skip: "limit"
+            skip: RunSkip.cases.Limited.make({ key, limit, used, resetsAt })
           })
           return
         }

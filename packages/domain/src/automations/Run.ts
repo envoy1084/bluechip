@@ -6,10 +6,12 @@
  */
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
-import { AutomationId, AutomationRunId, IntentId, JudgmentId, NewsItemId } from "../Ids.ts"
+import { AgentId, AutomationId, AutomationRunId, IntentId, JudgmentId, NewsItemId } from "../Ids.ts"
 import { type Intent, isEnded } from "../intents/Intent.ts"
 import { StockSymbol } from "../market/Market.ts"
 import { Price } from "../market/Units.ts"
+import { EntitlementKey } from "../plans/Entitlements.ts"
+import { SwitchName } from "../plans/Switches.ts"
 import { PolicyId } from "../policies/AgentSpec.ts"
 import { Automation } from "./Automation.ts"
 import { JudgmentAnswer, JudgmentPreset } from "./conditions/Judgment.ts"
@@ -73,6 +75,33 @@ export const RunOutcome = Schema.Literals(["proposed", "asked", "notified", "ski
  * @since 0.0.0
  */
 export type RunOutcome = typeof RunOutcome.Type
+
+/**
+ * Why a run was skipped before its conditions ran: your plan's limit for it was reached (`Limited`, as
+ * `LimitReached` says it), bluechip switched automations off (`Switched`, with the reason it gave), or the agent it
+ * runs for is paused (`AgentPaused`). A run skipped by a condition, or with nothing to trade, has none.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const RunSkip = Schema.TaggedUnion({
+  Limited: {
+    key: EntitlementKey,
+    limit: Schema.Number,
+    used: Schema.Number,
+    resetsAt: Schema.NullOr(Schema.DateTimeUtc)
+  },
+  Switched: { name: SwitchName, reason: Schema.NullOr(Schema.String) },
+  AgentPaused: { agentId: AgentId }
+})
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type RunSkip = typeof RunSkip.Type
 
 /**
  * What a run came to once its trades were decided: every trade filled (`traded`), some filled and some not
@@ -164,7 +193,9 @@ export class AutomationRun extends Schema.Class<AutomationRun>("@bluechip/domain
   /** What its trades came to, as they stand now (`runResultOf`). */
   result: RunResult.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed("working" as const))),
   /** The policies that blocked any of its trades. */
-  blockedBy: Schema.Array(PolicyId).pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed([])))
+  blockedBy: Schema.Array(PolicyId).pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed([]))),
+  /** Why it was skipped before its conditions ran, when it was. */
+  skip: Schema.NullOr(RunSkip).pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(null)))
 }) {}
 
 /**

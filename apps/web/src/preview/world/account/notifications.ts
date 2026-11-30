@@ -139,7 +139,8 @@ const runOf = (
     reason,
     intentIds: [],
     result: outcome === "proposed" ? "traded" : outcome,
-    blockedBy: []
+    blockedBy: [],
+    skip: null
   })
 
 const transferOf = (n: number, at: DateTime.Utc, kind: Transfer["kind"], dollars: number, status: Transfer["status"]) =>
