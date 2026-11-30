@@ -9,6 +9,7 @@ import {
   SheetTitle
 } from "@bluechip/ui/components/sheet"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import { Link } from "@tanstack/react-router"
 import { useRef } from "react"
 import { track } from "../../../../lib/analytics.ts"
@@ -19,7 +20,8 @@ import { ApprovalsList } from "./ApprovalsList.tsx"
 /**
  * The top bar's approvals: a quiet icon while nothing waits, a blue count once trades wait for you; it opens them in a
  * sheet. The frame holds the sheet open (`open`, `onOpenChange`, from the address), so a link, a notification or a
- * push opens it on any page. The sheet opens on its title, never on Decline, and gives focus back to the button.
+ * push opens it on any page. The sheet opens on its title, never on Decline, and gives focus back to the button. While
+ * it's open, A and D approve or decline the newest trade waiting, and the app's other shortcuts rest.
  */
 export function ApprovalsBell(
   { open, onOpenChange }: Readonly<{ open: boolean; onOpenChange: (open: boolean) => void }>
@@ -58,7 +60,9 @@ export function ApprovalsBell(
             <SheetDescription>{waitingText(count)}</SheetDescription>
           </SheetHeader>
           <SheetBody>
-            <ApprovalsList />
+            <HotkeysProvider scope="approvals" exclusive>
+              <ApprovalsList shortcuts />
+            </HotkeysProvider>
           </SheetBody>
           <SheetFooter>
             <ButtonLink variant="ghost" render={<Link to="/approvals" />} onClick={() => onOpenChange(false)}>

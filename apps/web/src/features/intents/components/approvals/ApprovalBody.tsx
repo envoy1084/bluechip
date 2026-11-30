@@ -10,6 +10,7 @@ import { Spinner } from "@bluechip/ui/components/spinner"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
+import { useHotkeys } from "@tanstack/react-hotkeys"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../../lib/amounts.ts"
 import { nothingMoved, tradeOutcome, tradesOutcome, type TradeStage } from "../../../../lib/tradeOutcome.ts"
@@ -90,10 +91,12 @@ function Sent(
  * to its end; declined, it says nothing moved. A Face ID you close is a quiet note, and the approval waits on.
  */
 export function ApprovalBody(
-  { approval, together, now, onHandled, onDone }: Readonly<{
+  { approval, together, now, shortcuts = false, onHandled, onDone }: Readonly<{
     approval: Approval
     together: ReadonlyArray<Intent>
     now: Date
+    /** A approves and D declines while the trade waits. */
+    shortcuts?: boolean
     /** Approve or Decline was pressed: the caller may keep the card until Done. */
     onHandled?: () => void
     onDone?: () => void
@@ -102,6 +105,20 @@ export function ApprovalBody(
   const { approve, decline, flow, intent } = approval
   const trades = [intent, ...together]
   const busy = flow.status === "preparing" || flow.status === "signing" || flow.status === "declining"
+  const answered = flow.status === "approved" || flow.status === "declined"
+
+  const onApprove = () => {
+    onHandled?.()
+    void approve()
+  }
+  const onDecline = () => {
+    onHandled?.()
+    void decline()
+  }
+  useHotkeys([
+    { hotkey: "A", callback: onApprove, options: { meta: { name: "Approve with Face ID" } } },
+    { hotkey: "D", callback: onDecline, options: { meta: { name: "Decline" } } }
+  ], { enabled: shortcuts && !busy && !answered })
 
   if (flow.status === "approved") return <Sent trades={trades} onDone={onDone} />
   if (flow.status === "declined") {
@@ -142,10 +159,8 @@ export function ApprovalBody(
           size="sm"
           loading={flow.status === "declining"}
           disabled={busy}
-          onClick={() => {
-            onHandled?.()
-            void decline()
-          }}
+          aria-keyshortcuts={shortcuts ? "D" : undefined}
+          onClick={onDecline}
         >
           {together.length === 0 ? "Decline" : "Decline all"}
         </Button>
@@ -153,10 +168,8 @@ export function ApprovalBody(
           size="sm"
           disabled={busy}
           aria-busy={busy || undefined}
-          onClick={() => {
-            onHandled?.()
-            void approve()
-          }}
+          aria-keyshortcuts={shortcuts ? "A" : undefined}
+          onClick={onApprove}
         >
           {flow.status === "preparing" || flow.status === "signing" ?
             <Spinner size={14} /> :

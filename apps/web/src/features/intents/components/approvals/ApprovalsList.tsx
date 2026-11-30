@@ -14,9 +14,10 @@ import { ApprovalRequest } from "./ApprovalRequest.tsx"
 
 /**
  * Every agent's trade waiting for your Face ID, newest first. One you approve or decline here stays until you press
- * Done, so you can watch it land even after it leaves the server's list.
+ * Done, so you can watch it land even after it leaves the server's list. With `shortcuts`, the newest card answers
+ * the approve and decline keys.
  */
-export function ApprovalsList() {
+export function ApprovalsList({ shortcuts = false }: Readonly<{ shortcuts?: boolean }>) {
   const approvals = useAtomValue(approvalsAtom)
   const refresh = useAtomRefresh(approvalsAtom)
   const agents = useAtomValue(agentsAtom)
@@ -58,13 +59,14 @@ export function ApprovalsList() {
 
   return (
     <ul className="grid gap-3">
-      {shown.map((group) => (
+      {shown.map((group, index) => (
         <li key={group.intent.id}>
           <ApprovalRequest
             intent={group.intent}
             together={group.together}
             agentName={agentName(group.intent)}
             now={now}
+            shortcuts={shortcuts && index === 0}
             onHandled={() =>
               setHandled((kept) => kept.some((done) => done.intent.id === group.intent.id) ? kept : [...kept, group])}
             onDone={() => setHandled((kept) => kept.filter((done) => done.intent.id !== group.intent.id))}
