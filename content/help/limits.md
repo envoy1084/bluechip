@@ -2,8 +2,8 @@
 
 ## What your plan includes
 
-Settings, Your plan lists what your plan includes and how much of each limit you have used today and this month. The free
-plan, which everyone starts on, includes:
+In Settings, See your plan opens Your plan: what your plan includes, and how much of each limit you have used today
+and this month. The free plan, which everyone starts on, includes:
 
 - 3 agents and 10 active automations, with an automation at most every 15 minutes.
 - 100 agent trades a day and 50 automation runs a day.
@@ -19,7 +19,8 @@ a recovery, signing in and reading your own money.
 ## When you reach a limit
 
 A limit that is reached says what it stopped, how much you have used and when it frees up, in your time. A daily limit
-frees up at midnight UTC and a monthly one on the first of the month. What was stopped is not lost: a trade an agent
+frees up at midnight UTC and a monthly one on the first of the month, UTC; the plan page says when that is in your time,
+in one line under your usage. What was stopped is not lost: a trade an agent
 couldn't send because of the limit shows in its activity as not sent, with the limit in words.
 
 The Plan limit reached notification tells you too, in the app.
@@ -42,5 +43,6 @@ change, such as bluechip set your agents to 5 until a date.
 
 ## Exports
 
-Settings, Exports makes a file of your trades, your money in and out, your realised profit for a tax year, or your audit
-log, as CSV or JSON. Each file counts as one of the month's exports, and the page lists the ones you made.
+In Settings, Exports makes a file of your trades, your money in and out, your realised profit for a tax year, or your audit
+log, as CSV or JSON. Each file counts as one of the month's exports, and the page lists the ones you made. A file's
+download link lasts 7 days.

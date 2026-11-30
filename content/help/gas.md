@@ -9,8 +9,8 @@ it.
 
 ## Your gas setting
 
-Settings, Who pays for gas, decides for your agents' trades, including the ones their automations make. It has three
-choices:
+In Settings, under Gas, Who pays for gas decides for your agents' trades, including the ones their automations make.
+It has three choices:
 
 - Sponsored, then your cash: bluechip pays the gas while this month's budget lasts. After that it comes from your cash
   (USDC). This is where everyone starts.
@@ -33,15 +33,15 @@ What they cost still counts toward your monthly budget.
 ## Your monthly budget
 
 The budget counts what everything bluechip sponsors for you really cost, and starts again on the first of the month,
-UTC. Settings, Your plan shows how much of it you have used, and the gas setting shows when it starts again. When most
-of it is used, the Sponsored gas running low notification tells you, and when it is spent, your setting takes over for
-your agents' trades: your cash pays, or they wait.
+UTC. The gas setting in Settings shows how much of it you have used and when it starts again, and so does Your plan.
+When most of it is used, the Sponsored gas running low notification tells you, and when it is spent, your setting takes
+over for your agents' trades: your cash pays, or they wait.
 
 ## Gas from your cash
 
-When your cash pays an agent's gas, it goes through Circle's paymaster in USDC, so your account still needs no ETH. A
-trade says who paid its gas next to the amount: paid by bluechip, or paid from your cash. The route preview before you
-sign a trade shows its gas, paid by bluechip.
+When your cash pays an agent's gas, it goes through Circle's paymaster in USDC, so your account still needs no ETH.
+Circle's paymaster works only on Base, so paper money doesn't offer it. Once a trade fills, Filled through or Filled
+across opens how it went to market, with its gas and who paid it: paid by bluechip, or paid from your cash.
 
 ## An agent's gas budget
 

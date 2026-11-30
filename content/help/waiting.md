@@ -42,6 +42,7 @@ waits in Approvals until you decide, and for at most 6 hours.
 
 ## When your plan or bluechip stops a trade
 
-Two other things hold a trade back, and neither is a wait. Your plan's limit, such as 100 agent trades a day, stops it
-with a notice that says when the limit frees up. A rule refuses it, and the card names the rule. Your plan and limits and
-Agent rules explain them.
+Three other things hold a trade back, and none is a wait. Your plan's limit, such as its agent trades a day, stops it
+with a notice that says when the limit frees up. A rule refuses it, and the card names the rule. And while bluechip has
+paused trading in a stock, an agent's trade in it is not sent, with bluechip's reason. Your plan and limits, Agent
+rules and When bluechip pauses something explain them.

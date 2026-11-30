@@ -23,7 +23,8 @@ off. Someone asked to recover your account has a Cancel recovery button.
 
 An automation ran and A judgment held an automation back go Only in the morning digest to start: one message each
 morning at 08:00 in your time zone, In app and in Telegram, with everything held for it. You can also send Trades done,
-A trade waits too long and An agent was renewed only in the digest.
+A trade waits too long, An agent was renewed, A plan limit reached and Sponsored gas running low only in the digest,
+with Only in the morning digest.
 
 ## Quiet hours
 

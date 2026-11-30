@@ -3,7 +3,7 @@
 ## What it can do
 
 In Chat, ask about your money, trade, or set up an agent. The assistant reads your portfolio, prices and quotes, each
-stock's facts, your performance, your agents (their rules, usage, journals and trades), your automations and your
+stock's facts, your performance, your agents (their rules, usage, history and trades), your automations and your
 activity, and can explain why a trade was sent, blocked or left waiting. It answers questions about bluechip from these
 help articles, and remembers what matters to you. It is the same assistant in Telegram.
 

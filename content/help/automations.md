@@ -56,5 +56,7 @@ whole, each trade is tried on its own, so one trade doesn't hold back the others
 
 ## Runs
 
-Every run is listed on the automation's page: what fired it, what it checked and the trades it made. You can pause,
-resume, edit or delete it there; deleting it stops it at once, and its trades stay in your activity.
+Every run is listed on the automation's page: what fired it, what it checked and the trades it made. A run that didn't
+go ahead says why: a check didn't pass, there was nothing to trade, its agent is paused, bluechip paused automations,
+or your plan's automation runs for the day are used. You can pause, resume, edit or delete it there; deleting it stops
+it at once, and its trades stay in your activity.
