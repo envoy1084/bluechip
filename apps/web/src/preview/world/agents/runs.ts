@@ -11,6 +11,7 @@ import {
 } from "@bluechip/domain/automations/Run"
 import type { SkipReason } from "@bluechip/domain/automations/Settings"
 import type { AutomationRunId, JudgmentId, NewsItemId } from "@bluechip/domain/Ids"
+import { limitSentence } from "@bluechip/domain/plans/Limits"
 import { formatPrice } from "@bluechip/domain/policies/Format"
 import * as DateTime from "effect/DateTime"
 import { type IdCounter, nextId } from "./AgentRecord.ts"
@@ -24,7 +25,9 @@ export const RUN_SKIPS = [
   { value: "quietHours", label: "Quiet hours" },
   { value: "marketClosed", label: "Market closed" },
   { value: "agent", label: "Agent can't trade" },
-  { value: "nothing", label: "Nothing to trade" }
+  { value: "nothing", label: "Nothing to trade" },
+  { value: "limit", label: "Plan's limit" },
+  { value: "switch", label: "Automations switched off" }
 ] as const
 
 export type RunSkip = (typeof RUN_SKIPS)[number]["value"]
@@ -118,10 +121,12 @@ export const addRun = (
   const headline = HEADLINES[ids.next % HEADLINES.length]!
   const trigger = triggerData(ids, record, headline)
   const skip = options.outcome === "skipped" ? options.skip ?? "condition" : undefined
-  const gated = skip === "cooldown" || skip === "quietHours" || skip === "marketClosed" || skip === "agent"
+  const gated = skip === "cooldown" || skip === "quietHours" || skip === "marketClosed" || skip === "agent" ||
+    skip === "limit" || skip === "switch"
   const failing = skip === "condition" ? Math.max(0, record.automation.conditions.length - 1) : -1
 
-  // The conditions in order, up to the first that fails; none when a setting or the agent stopped it first.
+  // The conditions in order, up to the first that fails; none when a setting, the agent, the plan's limit or a switch
+  // stopped it first.
   const conditions: Array<ConditionRecord> = []
   const judgments: Array<Judgment> = []
   if (!gated && options.outcome !== "failed") {
@@ -162,6 +167,11 @@ export const addRun = (
         return "Something went wrong on bluechip's side, so nothing was traded."
       case "skipped":
         if (skip === "agent") return "Its agent is paused or can't trade."
+        // As the runner says them.
+        if (skip === "switch") return "bluechip paused automations for now, so nothing was traded."
+        if (skip === "limit") {
+          return limitSentence({ key: "automations.runsPerDay", limit: 50, used: 50, resetsAt: null }, null)
+        }
         if (skip === "nothing" || (skip === "condition" && conditions.length === 0)) {
           return "There was nothing to trade."
         }
@@ -225,6 +235,7 @@ export const runPlans = (
       return [
         { daysAgo: offset + 3, outcome: "proposed" },
         { daysAgo: offset + 3.4, outcome: "skipped", skip: "cooldown" },
+        { daysAgo: offset + 8, outcome: "skipped", skip: "switch" },
         { daysAgo: offset + 12, outcome: "skipped", skip: "condition" }
       ]
     case "rebalance":
@@ -239,6 +250,7 @@ export const runPlans = (
       return [
         { daysAgo: offset + 4, outcome: "asked" },
         { daysAgo: offset + 6, outcome: "skipped", skip: "condition", answer: "no" },
+        { daysAgo: offset + 8, outcome: "skipped", skip: "limit" },
         { daysAgo: offset + 11, outcome: "skipped", skip: "condition", answer: "unsure" },
         { daysAgo: offset + 13, outcome: "skipped", skip: "agent" }
       ]

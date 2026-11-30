@@ -1,5 +1,6 @@
 // The preview world's agents slice: the cast's agents with their sessions, usage and journals, the templates you
 // saved, the automations with their runs, and the signing requests prepared for Face ID.
+import { AutomationRun, runResultOf } from "@bluechip/domain/automations/Run"
 import type { AgentId, AutomationId, SavedTemplateId } from "@bluechip/domain/Ids"
 import { draftSpec, SavedTemplate } from "@bluechip/domain/policies/Templates"
 import * as DateTime from "effect/DateTime"
@@ -41,7 +42,8 @@ const castAutomation = (
   ids: IdCounter,
   agents: ReadonlyArray<AgentRecord>,
   cast: CastAutomation,
-  now: DateTime.Utc
+  now: DateTime.Utc,
+  intents: MarketSlice["intents"]
 ): AutomationRecord => {
   const agent = cast.agentId === null ? undefined : agents.find((record) => record.id === cast.agentId)
   const ageDays = cast.ageDays
@@ -67,6 +69,19 @@ const castAutomation = (
     })
     if (agent !== undefined) agent.journal.push(...runEntries(ids, agent.id, record.automation, run, record.judgments))
   }
+
+  // Its runs that traded name the market's trades under it, newest with newest, one each.
+  const own = intents.filter((each) => each.automationId === cast.id)
+    .map((each) => each.intent)
+    .toSorted((a, b) => DateTime.toEpochMillis(b.createdAt) - DateTime.toEpochMillis(a.createdAt))
+  let next = 0
+  record.runs = record.runs.map((run) => {
+    if (run.outcome !== "proposed") return run
+    const intent = own[next++]
+    return intent === undefined ?
+      run :
+      new AutomationRun({ ...run, intentIds: [intent.id], ...runResultOf(run.outcome, [intent]) })
+  })
   return record
 }
 
@@ -120,7 +135,7 @@ export const makeAgents = (cast: Cast, now: Date, market: Pick<MarketSlice, "int
   const at = DateTime.fromDateUnsafe(now)
   const ids: IdCounter = { next: 700_000 }
   const agents = cast.agents.map((agent) => castAgent(ids, agent, at, market))
-  const automations = cast.automations.map((automation) => castAutomation(ids, agents, automation, at))
+  const automations = cast.automations.map((automation) => castAutomation(ids, agents, automation, at, market.intents))
     .toSorted((a, b) => DateTime.toEpochMillis(b.automation.createdAt) - DateTime.toEpochMillis(a.automation.createdAt))
   for (const agent of agents) sortJournal(agent)
 
