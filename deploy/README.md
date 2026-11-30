@@ -124,7 +124,7 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
   `BASE_WS_URL` (Alchemy's `wss://` endpoint for the network), and optionally `CONFIRMATIONS` (2) and `CHUNK_SIZE`
   (5000). The route planner: `ZEROEX_API_KEY` on production for 0x's quotes (Kyber needs no key).
 - Market data and models: `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY` (one live stream per Alpaca account: a key
-  pair per deployment), `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_SMALL_MODEL`, `ASSISTANT_DAILY_BUDGET`,
+  pair per deployment), `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_SMALL_MODEL`,
   `VOYAGE_API_KEY`, `EMBEDDING_MODEL`.
 - Web push: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`node scripts/bin.ts vapid`), `VAPID_SUBJECT`.
 - Telegram: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`); see
@@ -132,9 +132,11 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
 - Telemetry and analytics: `DEPLOYMENT_ENVIRONMENT` (`paper` or `production`), `AXIOM_TOKEN`, `AXIOM_DOMAIN`,
   `AXIOM_EDGE_DOMAIN`, `AXIOM_TRACES_DATASET`, `AXIOM_LOGS_DATASET`, `AXIOM_METRICS_DATASET`, `TRACE_SAMPLE_READS`,
   and the server's PostHog settings listed in `apps/server/.env.example`.
-- Gas and sending: `SPONSORED_GAS_USD_MONTH`, `SPONSORED_GAS_USD_DAY`, `CIRCLE_PAYMASTER` (off on paper), `SEND_RATE`,
+- Gas and sending: `SPONSORED_GAS_USD_DAY`, `CIRCLE_PAYMASTER` (off on paper), `SEND_RATE`,
   `SEND_SLOT_WAIT`; keep the Gas Manager policy's own daily and per-sender caps set in Alchemy's dashboard as the
   backstop.
+- Admins: `ADMIN_SESSION_MINUTES` (30). Add one on the server's host with `node apps/server/src/bin/admin.ts add <name>
+  <admin|support>`, then `… session <id>` for a cookie (`bluechip_admin`); admins are never added through the API.
 - Schedules: `RECONCILE_ENABLED`, `SCHEDULES_ENABLED`, `CHAIN_WATCH_ENABLED` (all on by default).
 
 **Compose** (only with the bundled Postgres): `COMPOSE_PROFILES=postgres`, `POSTGRES_PASSWORD`, and optionally

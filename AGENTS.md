@@ -485,6 +485,21 @@ To add a trigger, condition or action:
    built from the catalog. Add a dedicated editor only when a field's unit can't (as the `stopLossFloor` policy's price
    per stock).
 
+### Plans, limits and usage
+
+A user's entitlements are their plan version's (`FREE_PLAN`, versioned data in `packages/domain/src/plans/`) with
+their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
+A count is checked where its thing is made (`check`, inside the creating transaction with the user's row locked); a
+meter is consumed atomically (`consume`: a `usage_events` row, a UUIDv5 of user, meter and fact, and its
+`usage_counters` total, in one transaction or savepoint), so a replayed fact counts once and a refusal counts nothing.
+Every refusal is `LimitReached`, written to the event log and worded with `limitSentence`. Safety (cancelling a
+recovery, pausing or removing an agent, signing in, reading your own money) is never limited. Admins
+(`modules/admin/`, added and signed in only from `src/bin/admin.ts`) change overrides, plans and switches with a
+reason, each in the user's audit log as `actor: admin`; support may only look.
+
+To add a limit: its entitlement in `ENTITLEMENTS` (and a meter in `METERS` if it counts), then `check` or `consume` at
+the one place its thing begins, and its case in `test/e2e/` or the service's integration tests.
+
 ### Notifications
 
 Features never send messages. They say what happened: an event written to the notifications' outbox
@@ -603,7 +618,9 @@ Every package's `test/` folder is split by tier; each tier mirrors `src/`:
 | `test/utils/`       | Test layers, harness (`TestServer`, `TestUsers`) | –                                   |
 | `test/setup/`       | Vitest `globalSetup` files                       | –                                   |
 
-The e2e tier's test server is `NodeHttpServer.layerTest`; `test/utils/` also holds `TestEvents` and `EngineTest`.
+The e2e tier's test server is `TestServer` (`test/utils/`): the whole API on `NodeHttpServer.layerTest`, over the
+test stores, the worker's devnet and an engine runner of the file's own, with `TestUsers` for signed-in users and
+admins, each with a typed client.
 
 `apps/web` (project `web`) has a unit tier: `test/unit/` mirrors `src/` (`features/<feature>/model/`, `lib/`) and runs
 in Node with the viewer's time zone set to UTC; its fixtures (agents, intents, messages) are in `test/fixtures/`. Hooks
