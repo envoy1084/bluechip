@@ -393,3 +393,32 @@ export const describeAutomation = (
     settings: Settings.describeSettings(draft.settings, trigger)
   })
 }
+
+/**
+ * The stocks a trigger watches, for finding the automations a tick or a story concerns: a price trigger's stock, a news
+ * trigger's stocks (none: it watches topics, so every story may concern it), nothing for the others.
+ *
+ * **Example** (A price cross on Nvidia)
+ *
+ * ```ts import.meta.vitest
+ * import { triggerSymbols } from "@bluechip/domain/automations/Automation"
+ *
+ * triggerSymbols({ type: "priceCross", config: { symbol: "NVDA", level: 15_000_000_000n, direction: "above" } } as never)
+ * // => ["NVDA"]
+ * ```
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const triggerSymbols = (trigger: Trigger): ReadonlyArray<string> => {
+  switch (trigger.type) {
+    case "priceMove":
+    case "priceCross":
+      return [trigger.config.symbol]
+    case "news":
+      return trigger.config.symbols
+    default:
+      return []
+  }
+}
