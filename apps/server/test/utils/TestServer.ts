@@ -1,9 +1,10 @@
 // The server in a test: the `api` role's routes served in memory (`NodeHttpServer.layerTest`) and the workers'
 // entities, workflows and consumers, on the features' services wired as in production, over the test stores, this
 // worker's devnet and a runner of the engine of the server's own. Market data is `TestAlpaca`'s, embeddings are the
-// test embedder's, analytics go nowhere, and the assistant has no model (trading tests never ask it). `control`'s
-// singletons are left out and schedules are off (`SCHEDULES_ENABLED`): they sweep everyone's rows, and tests run each
-// sweep for their own user.
+// test embedder's, analytics go nowhere, and the assistant has no model (trading tests never ask it) unless a file
+// gives it one. `control`'s singletons are left out and schedules are off (`SCHEDULES_ENABLED`): they sweep everyone's
+// rows, and tests run each sweep for their own user. Switches are bluechip's, shared by every server on the database,
+// unless a file that turns them asks for its own (`ownSwitches`).
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import * as Chat from "effect/chat/Chat"
@@ -48,8 +49,14 @@ const NoModels = Layer.succeed(
 
 const engine = (prefix: string) => Layer.merge(testRunner("all", prefix), dropEngineTables(prefix))
 
+/** What a file changes in its server: the assistant's models, and switches of its own, in memory. */
+export interface TestServerOptions {
+  readonly models?: Layer.Layer<AssistantModels> | undefined
+  readonly ownSwitches?: boolean | undefined
+}
+
 // The server and its services over the test stores, on whichever devnet is given.
-const server = (prefix: string) =>
+const server = (prefix: string, options: TestServerOptions) =>
   Layer.mergeAll(
     HttpRouter.serve(ApiRoutes, { disableLogger: true, disableListenLog: true }).pipe(
       Layer.provideMerge(NodeHttpServer.layerTest)
@@ -61,12 +68,12 @@ const server = (prefix: string) =>
   ).pipe(
     Layer.provideMerge(FeaturesLive),
     Layer.provide(ReferencePrices.layerUncached),
-    Layer.provideMerge(Layer.mergeAll(NoModels, Embeddings.layerTest, Analytics.layerNoop)),
+    Layer.provideMerge(Layer.mergeAll(options.models ?? NoModels, Embeddings.layerTest, Analytics.layerNoop)),
     Layer.provide(Layer.merge(Chat.layer, FetchHttpClient.layer)),
     Layer.provideMerge(Layer.mergeAll(AuditLog.layer, EventPartitions.layer, Keys.layer, StreamSlots.layer)),
     Layer.provideMerge(Layer.mergeAll(
       LiveEvents.layer,
-      Switches.layer,
+      options.ownSwitches === true ? Switches.layerTest : Switches.layer,
       RateLimiterLive,
       Slots.layer,
       MarketPrices.layer,
@@ -79,11 +86,12 @@ const server = (prefix: string) =>
   )
 
 /** The server, its services and this worker's devnet, for a test file: `prefix` names its engine's tables. */
-export const TestServer = (prefix: string) => server(prefix).pipe(Layer.provideMerge(DevnetTest.layer))
+export const TestServer = (prefix: string, options: TestServerOptions = {}) =>
+  server(prefix, options).pipe(Layer.provideMerge(DevnetTest.layer))
 
 /**
  * The server on a devnet of the file's own, with `TestClocks` moving the chain, Alto and the server's clock ahead
  * together, for tests that wait on time.
  */
-export const TestServerIsolated = (prefix: string) =>
-  server(prefix).pipe(Layer.provideMerge(TestClocks.layer.pipe(Layer.provideMerge(DevnetTest.layerIsolated))))
+export const TestServerIsolated = (prefix: string, options: TestServerOptions = {}) =>
+  server(prefix, options).pipe(Layer.provideMerge(TestClocks.layer.pipe(Layer.provideMerge(DevnetTest.layerIsolated))))

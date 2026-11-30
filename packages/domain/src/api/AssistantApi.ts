@@ -1,16 +1,18 @@
 /**
  * @since 0.0.0
  */
-import * as AgUiServer from "effect/ai/AgUiServer"
+import * as AgUiSchema from "effect/ai/AgUiSchema"
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
+import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as Schema from "effect/Schema"
 import { Budget } from "../assistant/Budget.ts"
 import { Card } from "../assistant/Card.ts"
 import { Conversation, ConversationThread } from "../assistant/Conversation.ts"
 import { Memory, MemoryExport } from "../assistant/Memory.ts"
 import { Authentication } from "../Auth.ts"
-import { Conflict, InvalidAutomation, InvalidSpec, LimitReached, NotFound } from "../Errors.ts"
+import { Conflict, InvalidAutomation, InvalidSpec, LimitReached, NotFound, Paused } from "../Errors.ts"
 import { AgentId, CardId, ConversationId, MemoryId, RequestId, RunId } from "../Ids.ts"
 import { Page, PageQuery } from "../Page.ts"
 
@@ -22,7 +24,9 @@ import { Page, PageQuery } from "../Page.ts"
  * bluechip's records. `resume` entries (`interruptId` a card's id) confirm (`resolved`) or dismiss (`cancelled`) cards
  * before the turn. The run streams AG-UI events: text, tool calls and results, and each card as a `CUSTOM` event
  * (`CardEvent`). It ends with `RUN_FINISHED` (its outcome an `interrupt` listing the cards waiting for you) or
- * `RUN_ERROR`. A thread that isn't yours, a run already going in it, or no new message is `400`.
+ * `RUN_ERROR`. A thread that isn't yours, a run already going in it, or no new message is `400`; a new message past the
+ * plan's turns for today is `LimitReached` (each run counts once, by its `runId`), and one while bluechip has switched
+ * the assistant off is `Paused`. None of them stores the message.
  *
  * @stability unstable
  * @category groups
@@ -53,7 +57,16 @@ export class AssistantApi extends HttpApiGroup.make("assistant").add(
     success: Schema.Void,
     error: NotFound
   }),
-  AgUiServer.endpoint("run", "/assistant/run"),
+  // `AgUiServer.endpoint`'s run, with the refusals before it starts: the plan's turns for today used
+  // (`assistant.turnsPerDay`), or bluechip's `assistant` switch off.
+  HttpApiEndpoint.post("run", "/assistant/run", {
+    payload: AgUiSchema.RunAgentInput,
+    success: HttpApiSchema.WithHeaders(
+      HttpApiSchema.StreamSse({ data: AgUiSchema.Event, keepAlive: "15 seconds" }),
+      { "cache-control": Schema.Literal("no-cache") }
+    ),
+    error: [HttpApiError.BadRequest, LimitReached, Paused]
+  }),
   HttpApiEndpoint.post("cancel", "/assistant/runs/:id/cancel", {
     params: { id: RunId },
     success: Schema.Void,

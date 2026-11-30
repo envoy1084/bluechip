@@ -3,7 +3,7 @@ import { AgentRequest } from "@bluechip/domain/agents/Agent"
 import type { Card } from "@bluechip/domain/assistant/Card"
 import { AutomationDraft, describeAutomation } from "@bluechip/domain/automations/Automation"
 import { defaultAutomations } from "@bluechip/domain/automations/Templates"
-import type { LimitReached } from "@bluechip/domain/Errors"
+import type { LimitReached, Paused } from "@bluechip/domain/Errors"
 import { type Address, type AgentId, RequestId, SavedTemplateId } from "@bluechip/domain/Ids"
 import { describeDecision } from "@bluechip/domain/intents/Describe"
 import { type Intent, IntentRequest, type Leg } from "@bluechip/domain/intents/Intent"
@@ -76,6 +76,7 @@ type Failure =
   | { readonly _tag: "PriceCheckFailed"; readonly symbol: string }
   | { readonly _tag: "Unavailable" | "ChainError" | "AlpacaError" }
   | LimitReached
+  | Paused
 
 // What a service's failure means to the model, in words it can pass on.
 const problemOf = (failure: Failure): ToolProblem => {
@@ -84,6 +85,8 @@ const problemOf = (failure: Failure): ToolProblem => {
       return failure
     case "LimitReached":
       return new ToolProblem({ problem: limitSentence(failure, null) })
+    case "Paused":
+      return new ToolProblem({ problem: `bluechip has paused trading for now: ${failure.reason}` })
     case "NotFound":
       return new ToolProblem({ problem: `There is no ${failure.resource} ${failure.id} for this user.` })
     case "Conflict":

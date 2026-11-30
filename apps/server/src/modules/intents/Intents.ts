@@ -5,6 +5,7 @@ import {
   type LimitReached,
   NotFound,
   type NotTradable,
+  type Paused,
   type PriceCheckFailed,
   type QuoteUnavailable,
   type SignatureRejected,
@@ -35,6 +36,7 @@ type TradeError =
   | PriceCheckFailed
   | NotFound
   | Conflict
+  | Paused
   | Unavailable
 
 /**

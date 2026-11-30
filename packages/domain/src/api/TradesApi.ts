@@ -60,7 +60,7 @@ export class TradesApi extends HttpApiGroup.make("trades").add(
     /** The route the planner would send a trade with now, across your account's venues, and why: nothing is sent. */
     payload: Schema.Struct({ tokenIn: Asset, tokenOut: Asset, amountIn: Schema.BigInt }),
     success: RoutePlan,
-    error: [NotTradable, QuoteUnavailable, Unavailable]
+    error: [NotTradable, QuoteUnavailable, Paused, Unavailable]
   }),
   HttpApiEndpoint.post("confirm", "/trades/:id/confirm", {
     params: { id: SigningRequestId },

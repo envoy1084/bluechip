@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Redis from "effect/persistence/Redis"
+import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import { Database } from "../db/Database.ts"
 import { VALKEY_PREFIX } from "../valkey/Valkey.ts"
@@ -20,6 +21,30 @@ const CACHE_KEY = `${VALKEY_PREFIX}switches`
 const CACHE_SECONDS = 5
 
 const NAMES: ReadonlyArray<SwitchName> = ["trading", "sponsorship", "automations", "assistant", "telegram"]
+
+type Change = { readonly on: boolean; readonly stocks?: ReadonlyArray<StockSymbol>; readonly reason: string | null }
+
+// A switch after `change`: one turned on forgets its stocks and reason.
+const changed = (name: SwitchName, change: Change, by: AdminId, at: DateTime.Utc): Switch =>
+  new Switch({
+    name,
+    on: change.on,
+    stocks: change.on ? [] : [...change.stocks ?? []],
+    reason: change.on ? null : change.reason,
+    changedBy: by,
+    changedAt: at
+  })
+
+const requireIn = (all: Effect.Effect<ReadonlyArray<Switch>>) =>
+  Effect.fn("Switches.require")(function*(name: SwitchName, stocks: ReadonlyArray<StockSymbol> = []) {
+    const current = (yield* all).find((candidate) => candidate.name === name)!
+    if (!stops(current, stocks)) return
+    return yield* new Paused({
+      switch: name,
+      stocks: current.stocks,
+      reason: current.reason ?? "Paused by bluechip."
+    })
+  })
 
 /** The global switches. */
 export class Switches extends Context.Service<Switches, {
@@ -31,11 +56,7 @@ export class Switches extends Context.Service<Switches, {
    */
   readonly require: (name: SwitchName, stocks?: ReadonlyArray<StockSymbol>) => Effect.Effect<void, Paused>
   /** Turns `name` on, or off with a reason (for `trading`, maybe for some stocks only). */
-  readonly set: (
-    name: SwitchName,
-    change: { readonly on: boolean; readonly stocks?: ReadonlyArray<StockSymbol>; readonly reason: string | null },
-    by: AdminId
-  ) => Effect.Effect<Switch>
+  readonly set: (name: SwitchName, change: Change, by: AdminId) => Effect.Effect<Switch>
 }>()("@bluechip/server/Switches") {
   static readonly layer = Layer.effect(
     Switches,
@@ -75,39 +96,46 @@ export class Switches extends Context.Service<Switches, {
         return current
       }).pipe(Effect.withSpan("Switches.all"))
 
-      const require = Effect.fn("Switches.require")(
-        function*(name: SwitchName, stocks: ReadonlyArray<StockSymbol> = []) {
-          const current = (yield* all).find((candidate) => candidate.name === name)!
-          if (!stops(current, stocks)) return
-          return yield* new Paused({
-            switch: name,
-            stocks: current.stocks,
-            reason: current.reason ?? "Paused by bluechip."
-          })
-        }
-      )
-
-      const set = Effect.fn("Switches.set")(function*(
-        name: SwitchName,
-        change: { readonly on: boolean; readonly stocks?: ReadonlyArray<StockSymbol>; readonly reason: string | null },
-        by: AdminId
-      ) {
-        const values = {
+      const set = Effect.fn("Switches.set")(function*(name: SwitchName, change: Change, by: AdminId) {
+        const at = yield* DateTime.now
+        const next = changed(name, change, by, at)
+        const row = {
           name,
-          on: change.on,
-          stocks: change.on ? [] : [...change.stocks ?? []],
-          reason: change.on ? null : change.reason,
-          changedBy: by,
-          changedAt: yield* DateTime.now
+          on: next.on,
+          stocks: next.stocks,
+          reason: next.reason,
+          changedBy: by as `admin_${string}`,
+          changedAt: at
         }
-        const row = { ...values, changedBy: values.changedBy as `admin_${string}` }
         yield* db.insert(switches).values(row).onConflictDoUpdate({ target: switches.name, set: row })
           .pipe(Effect.orDie)
         yield* redis.send("DEL", CACHE_KEY).pipe(Effect.ignore)
-        return new Switch(values)
+        return next
       })
 
-      return Switches.of({ all, require, set })
+      return Switches.of({ all, require: requireIn(all), set })
+    })
+  )
+
+  /**
+   * Switches of the process's own, in memory, every one on to start: a test server whose switches turn without
+   * stopping the work of other servers on the same database.
+   */
+  static readonly layerTest = Layer.effect(
+    Switches,
+    Effect.gen(function*() {
+      const current = yield* Ref.make<ReadonlyArray<Switch>>(
+        NAMES.map((name) => new Switch({ name, on: true, stocks: [], reason: null, changedBy: null, changedAt: null }))
+      )
+      const all = Ref.get(current)
+
+      const set = Effect.fn("Switches.set")(function*(name: SwitchName, change: Change, by: AdminId) {
+        const next = changed(name, change, by, yield* DateTime.now)
+        yield* Ref.update(current, (switches) => switches.map((old) => old.name === name ? next : old))
+        return next
+      })
+
+      return Switches.of({ all, require: requireIn(all), set })
     })
   )
 }

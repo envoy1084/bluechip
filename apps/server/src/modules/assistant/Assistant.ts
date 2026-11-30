@@ -9,9 +9,8 @@ import {
 } from "@bluechip/domain/assistant/Conversation"
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
-import { NotFound } from "@bluechip/domain/Errors"
+import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
 import type { AgentId, ConversationId } from "@bluechip/domain/Ids"
-import { limitSentence } from "@bluechip/domain/plans/Limits"
 import { Caller } from "@bluechip/domain/tools/Caller"
 import { riskOf } from "@bluechip/domain/tools/Risk"
 import * as AgUi from "effect/ai/AgUi"
@@ -35,6 +34,7 @@ import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { type SlotKind, Slots } from "../../platform/slots/Slots.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import {
   AssistantToolCalls,
   AssistantTurns,
@@ -100,13 +100,14 @@ interface Run {
 export class Assistant extends Context.Service<Assistant, {
   /**
    * Starts a turn: checks the thread is the user's and not busy, applies `resume` answers to cards, stores the user's
-   * message and returns the run's events. `BadRequest` before anything is stored when the input can't run. A run
-   * still storing a turn that was stopped (cancelled, or its client gone) is waited for, not refused.
+   * message and returns the run's events. `BadRequest` before anything is stored when the input can't run; a message
+   * while bluechip has switched the assistant off is `Paused`, and one past the plan's turns for today `LimitReached`
+   * (a run counts once, by its id), neither stored. A run still storing a turn that was stopped (cancelled, or its client gone) is waited for, not refused.
    */
   readonly run: (
     owner: Owner,
     input: AgUiSchema.RunAgentInput
-  ) => Effect.Effect<Stream.Stream<AgUiSchema.Event>, HttpApiError.BadRequest>
+  ) => Effect.Effect<Stream.Stream<AgUiSchema.Event>, HttpApiError.BadRequest | LimitReached | Paused>
   /** Stops a run of the user's: the round in progress is stored as far as it got. */
   readonly cancel: (owner: Owner, runId: string) => Effect.Effect<void, NotFound>
   /**
@@ -124,6 +125,7 @@ export class Assistant extends Context.Service<Assistant, {
       const memories = yield* Memories
       const budgets = yield* Budgets
       const entitlements = yield* Entitlements
+      const switches = yield* Switches
       const agents = yield* Agents
       const models = yield* AssistantModels
       const extractor = yield* MemoryExtractor
@@ -245,14 +247,6 @@ export class Assistant extends Context.Service<Assistant, {
 
         const round = (step: number, prompt: Prompt.Prompt): Stream.Stream<AgUiSchema.Event> =>
           Stream.unwrap(Effect.gen(function*() {
-            // A turn counts once, at its first round; past the plan's turns it ends with the reason.
-            if (step === 0) {
-              const refused = yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: input.runId }).pipe(
-                Effect.flip,
-                Effect.option
-              )
-              if (refused._tag === "Some") return stop("budget", limitSentence(refused.value, null))
-            }
             if (isSpent(yield* budgets.today(owner))) {
               yield* count(AssistantTurns, { surface: context.surface, outcome: "budget_spent" })
               traced.error = "budget_spent"
@@ -567,6 +561,7 @@ export class Assistant extends Context.Service<Assistant, {
           )
         }
         if (userText.length === 0) return Stream.empty
+        yield* switches.require("assistant")
 
         // One turn of a user's at once, across every runner: a second waits briefly for the first, then is refused
         // before anything is stored. The slot is held until the turn has stored everything.
@@ -583,6 +578,10 @@ export class Assistant extends Context.Service<Assistant, {
             Effect.forkIn(scope)
           )
         if (!(yield* Deferred.await(holding))) return yield* new HttpApiError.BadRequest({})
+        // A turn counts once, by its run, before its message is stored: past the plan's turns, nothing is.
+        yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: input.runId }).pipe(
+          Effect.onError(() => Deferred.succeed(done, undefined))
+        )
 
         const userMessage = yield* conversations.append(conversation.id, {
           role: "user",

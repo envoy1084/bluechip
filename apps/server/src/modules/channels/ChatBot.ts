@@ -13,6 +13,7 @@ import {
 } from "@bluechip/domain/channels/ChatReplies"
 import type { ConversationId, UserId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
+import { limitSentence } from "@bluechip/domain/plans/Limits"
 import * as Chat from "effect/chat/Chat"
 import * as ChatThread from "effect/chat/ChatThread"
 import * as Context from "effect/Context"
@@ -143,8 +144,18 @@ export class ChatBot extends Context.Service<ChatBot, {
           messages: [{ id: randomUUID(), role: "user", content: text }],
           tools: [],
           context: []
-        }).pipe(Effect.option)
-        if (events._tag === "None") return yield* say(thread, BUSY)
+        }).pipe(Effect.result)
+        if (events._tag === "Failure") {
+          const refused = events.failure
+          return yield* say(
+            thread,
+            refused._tag === "LimitReached" ?
+              limitSentence(refused, null) :
+              refused._tag === "Paused" ?
+              `bluechip has paused the assistant for now. ${refused.reason}` :
+              BUSY
+          )
+        }
 
         const conversationPath = `/chat/${conversationId}`
         let pending = ""
@@ -153,7 +164,7 @@ export class ChatBot extends Context.Service<ChatBot, {
           pending = ""
           return said.length === 0 ? Effect.void : say(thread, said)
         })
-        yield* events.value.pipe(Stream.runForEach((event) => {
+        yield* events.success.pipe(Stream.runForEach((event) => {
           switch (event.type) {
             case "TEXT_MESSAGE_CONTENT":
               pending += event.delta

@@ -11,6 +11,7 @@ import {
   InsufficientShares,
   type NotFound,
   NotTradable,
+  type Paused,
   PriceCheckFailed,
   QuoteUnavailable,
   type SignatureRejected,
@@ -37,6 +38,7 @@ import * as Schema from "effect/Schema"
 import { typeid } from "typeid-js"
 import type { Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { accounts } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
@@ -97,6 +99,7 @@ export class Trades extends Context.Service<Trades, {
     | PriceCheckFailed
     | NotFound
     | Conflict
+    | Paused
     | Unavailable
   >
   /**
@@ -112,7 +115,7 @@ export class Trades extends Context.Service<Trades, {
   readonly route: (
     owner: Owner,
     trade: { readonly tokenIn: Asset; readonly tokenOut: Asset; readonly amountIn: bigint }
-  ) => Effect.Effect<RoutePlan, NotTradable | QuoteUnavailable | Unavailable>
+  ) => Effect.Effect<RoutePlan, NotTradable | QuoteUnavailable | Paused | Unavailable>
 }>()("@bluechip/server/Trades") {
   static readonly layer = Layer.effect(
     Trades,
@@ -131,6 +134,7 @@ export class Trades extends Context.Service<Trades, {
       const signing = yield* SigningRequests
       const scope = yield* Effect.scope
       const analytics = yield* Analytics
+      const switches = yield* Switches
 
       // Each leg of a request as its payload keeps it: the trade, its quote, and the intent it carries out.
       const PreparedLegs = Schema.fromJsonString(Schema.toCodecJson(Schema.Array(Schema.Struct({
@@ -205,6 +209,11 @@ export class Trades extends Context.Service<Trades, {
 
       const prepare = Effect.fn("Trades.prepare")(
         function*(owner: Owner, requestId: string, legs: ReadonlyArray<OwnerLeg>) {
+          yield* switches.require(
+            "trading",
+            legs.flatMap(({ leg }) => leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol])
+          )
+
           // Sells first: their cash is there for the buys.
           const ordered = [
             ...legs.filter(({ leg }) => leg.side === "sell"),
@@ -427,6 +436,10 @@ export class Trades extends Context.Service<Trades, {
       ) {
         const stock = trade.tokenIn === "USDC" ? trade.tokenOut : trade.tokenIn
         if (trade.tokenIn === trade.tokenOut) return yield* new NotTradable({ symbol: stock })
+        yield* switches.require(
+          "trading",
+          [trade.tokenIn, trade.tokenOut].flatMap((asset) => asset === "USDC" ? [] : [asset])
+        )
         const planned = yield* planner.plan({
           ...trade,
           account: owner.account as Hex,

@@ -24,6 +24,7 @@ import type { Address, Hex } from "viem"
 import { getUserOperationHash } from "viem/account-abstraction"
 import { Database } from "../../platform/db/Database.ts"
 import { Namera } from "../../platform/namera/Namera.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import { recordUserOp } from "../../platform/telemetry/Metrics.ts"
 import { AgentSessions, type SessionRow } from "../agents/AgentSessions.ts"
 import { agents } from "../agents/tables.ts"
@@ -83,7 +84,7 @@ interface SignedOperation {
 export class AgentExecutor extends Context.Service<AgentExecutor, {
   /**
    * What the pipeline decides for an agent's trades sent in one operation (one leg per stock), without sending them.
-   * A leg over the agent's largest trade goes to you (routing, not enforcement: the contract would refuse the agent
+   * First, bluechip's trading switch: off for any of the legs' stocks, they are `Switched`. Then a leg over the agent's largest trade goes to you (routing, not enforcement: the contract would refuse the agent
    * anyway); then the waits (the day's last minute, prices bluechip can't trade on, no ETH for gas); then the agent's
    * onchain policies, by simulating the operation as the agent, which judge its legs' net result.
    */
@@ -117,6 +118,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
       const planner = yield* RoutePlanner
       const sessions = yield* AgentSessions
       const db = yield* Database
+      const switches = yield* Switches
 
       // The agent's account, signing with its session key: a bundler client for its user operations.
       // Twice the latest base fee plus a small tip, as Base prices blocks. Namera's gas policy charges an operation's
@@ -185,6 +187,12 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         const waitFor = (reason: keyof typeof RETRY | "dayEnding" | "gasSpent", until: DateTime.Utc): Decided => ({
           decision: { _tag: "Wait", reason, until }
         })
+
+        const stocks = options.legs.flatMap((leg) => leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol])
+        const paused = yield* switches.require("trading", stocks).pipe(Effect.flip, Effect.option)
+        if (paused._tag === "Some") {
+          return { decision: { _tag: "Switched", reason: paused.value.reason } } satisfies Decided
+        }
 
         const seconds = Math.floor(DateTime.toEpochMillis(now) / 1000)
         const intoDay = seconds % 86_400

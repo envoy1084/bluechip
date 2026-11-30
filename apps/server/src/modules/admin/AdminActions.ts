@@ -1,6 +1,6 @@
 // What admins do for a user, each with a reason, each in the user's audit log as `actor: admin` in the change's own
 // transaction: overriding an entitlement, removing an override, moving them to a plan; and, for everyone, flipping a
-// switch. Support may only look: changes need the `admin` role. Every change drops the user's cached entitlements.
+// switch (told as `SwitchChanged`, bluechip's own event). Support may only look: changes need the `admin` role. Every change drops the user's cached entitlements.
 import type { CurrentAdmin } from "@bluechip/domain/Auth"
 import { Conflict, Forbidden, NotFound } from "@bluechip/domain/Errors"
 import type { OverrideId, UserId } from "@bluechip/domain/Ids"
@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
 import { users } from "../accounts/tables.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
@@ -67,6 +68,7 @@ export class AdminActions extends Context.Service<AdminActions, {
       const audit = yield* AuditLog
       const entitlements = yield* Entitlements
       const switches = yield* Switches
+      const events = yield* EventLog
 
       const mayChange = (admin: Admin) => admin.role === "admin" ? Effect.void : Effect.fail(new Forbidden())
       const userExists = Effect.fnUntraced(function*(userId: UserId) {
@@ -198,7 +200,12 @@ export class AdminActions extends Context.Service<AdminActions, {
         readonly reason: string
       }) {
         yield* mayChange(admin)
-        return yield* switches.set(name, { on: change.on, stocks: change.stocks, reason: change.reason }, admin.id)
+        const changed = yield* switches.set(name, change, admin.id)
+        yield* events.write(
+          { _tag: "SwitchChanged", name, on: change.on, by: admin.id, reason: change.reason },
+          { userId: null, account: null }
+        )
+        return changed
       })
 
       return AdminActions.of({ setOverride, removeOverride, assignPlan, setSwitch })
