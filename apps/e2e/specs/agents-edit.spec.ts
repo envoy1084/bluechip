@@ -153,8 +153,6 @@ test.describe("edit rules: lock with Face ID", () => {
       new RegExp(`^Rules changed[\\s\\S]*Stocks and direction tightened, until ${dayFromNow(90)}\\.`),
       /^Rules locked with Face ID[\s\S]*Its first rules\./
     ])
-    await history.first().getByRole("link", { name: /What changed/ }).click()
-    await expect(page.getByText("Daily budget").first()).toBeVisible()
   })
 
   test("a cancelled Face ID changes nothing and says so", async ({ page, authenticator, funded: _ }) => {

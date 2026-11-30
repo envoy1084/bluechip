@@ -24,8 +24,8 @@ export const buy = async (page: Page, symbol: string, dollars: number) => {
   // An amount typed before your cash has loaded is checked against none.
   await expect(page.getByText(/^\$[\d,]+\.\d{2} cash available$/)).not.toHaveText("$0.00 cash available")
   await page.getByRole("textbox", { name: `Buy ${name}` }).fill(String(dollars))
-  // The quote is in: its "You get about" row says how many shares.
-  await expect(page.getByRole("definition").filter({ hasText: /^[\d.]+ shares$/ })).toBeVisible()
+  // The quote is in: its "You get about" row says how many shares (the next, "At least", too).
+  await expect(page.getByRole("definition").filter({ hasText: /^[\d.]+ shares$/ }).first()).toBeVisible()
 
   await page.getByRole("button", { name: "Buy with Face ID" }).click()
   await expect(page.getByRole("region", { name: "Trade status" }).getByRole("heading", { name: /^Bought \$/ }))

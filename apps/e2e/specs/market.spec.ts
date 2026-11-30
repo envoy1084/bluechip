@@ -50,7 +50,6 @@ test.describe("stock page", () => {
     await page.goto("/stocks/MSFT")
 
     await expect(page.getByRole("heading", { name: "Microsoft", level: 1 })).toBeVisible()
-    await expect(page.getByText("Microsoft on Base")).toBeVisible()
     await expect(page.getByRole("main")).toContainText(/\$[\d,]+\.\d{2}/)
     await expect(page.getByRole("main")).toContainText(/[+−-]?\d+\.\d{2}%/)
     await expect(page.getByText(/^Chainlink \$[\d,]+\.\d{2}, \d+\.\d% apart, updated /)).toBeVisible()

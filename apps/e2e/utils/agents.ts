@@ -34,6 +34,8 @@ export const startAgent = async (page: Page, template = "Stock picker") => {
 /** Opens a rule's row on the rules step (folded to a line until opened) so its fields can be set. */
 export const openRule = async (page: Page, title: string) => {
   const trigger = page.locator("[data-slot='policy-row']").getByRole("button", { name: new RegExp(`^${title}`) })
+  // Where it trades, fair price, slippage, trades and gas a day sit in Fine-tuning, folded until opened.
+  if ((await trigger.count()) === 0) await openFineTuning(page)
   if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
 }
 
@@ -68,7 +70,10 @@ const reviewAgent = async (page: Page, agent: NewAgent) => {
     await openRule(page, "Where it trades")
     const venues = page.getByRole("group", { name: "Venues" })
     for (const venue of VENUES) {
-      await venues.getByRole("checkbox", { name: new RegExp(`^${venue} `) }).setChecked(agent.venues.includes(venue))
+      // A venue is named alone, or with a note after it ("Aerodrome path (multi-hop)").
+      await venues.getByRole("checkbox", { name: new RegExp(`^${venue}( |$)`) }).setChecked(
+        agent.venues.includes(venue)
+      )
     }
   }
   if (agent.anyMix === true) {

@@ -58,7 +58,8 @@ test.describe("automation editor", () => {
     await page.goto("/automations/new")
 
     await expect(sentence(page)).toHaveText(WEEKLY)
-    await expect(page.getByRole("combobox", { name: /^Trades go through/ })).toHaveText("My account")
+    // With no agent to pick, who trades is said, not asked.
+    await expect(page.getByText("My account", { exact: true }).first()).toBeVisible()
     await expect(page.getByRole("button", { name: "Save automation" })).toBeEnabled()
   })
 

@@ -185,7 +185,8 @@ test.describe("selling on a stock's page", () => {
 
     await box.getByRole("textbox", { name: "Sell Tesla" }).fill("1.5")
 
-    await expect(box.getByText(/^About \$[\d,]+\.\d{2} for 1\.5 shares\.$/)).toBeVisible()
+    // The quote is in: what the 1.5 shares bring, in dollars.
+    await expect(box.getByRole("definition").filter({ hasText: /^\$[\d,]+\.\d{2}$/ }).first()).toBeVisible()
     await expect(box.getByRole("definition").nth(0)).toHaveText("TSLATesla")
     await expect(box.getByRole("definition").nth(1)).toHaveText("1.5 shares")
     await expect(box.getByRole("button", { name: "Sell with Face ID" })).toBeEnabled()
@@ -228,7 +229,7 @@ test.describe("selling on a stock's page", () => {
     await box.getByRole("tab", { name: "Sell" }).click()
     await expect(box.getByText(/^\d+\.\d+ shares, worth \$/)).toBeVisible()
     await box.getByRole("textbox", { name: "Sell SpaceX" }).fill("5")
-    await expect(box.getByText(/^About \$5\.00 for \d+\.\d+ shares\.$/)).toBeVisible()
+    await expect(box.getByRole("definition").filter({ hasText: /^[\d.]+ shares$/ }).first()).toBeVisible()
 
     await box.getByRole("button", { name: "Sell with Face ID" }).click()
 

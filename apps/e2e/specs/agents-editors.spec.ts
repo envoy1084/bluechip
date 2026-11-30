@@ -123,12 +123,13 @@ test.describe("rules step: the rules it follows", () => {
     await stockPickerRules(page)
 
     await expect(ruleRow(page, "Trade size")).toHaveAccessibleName(
-      "Trade size Trade up to $100 at a time, and ask you before anything bigger. Edit"
+      "Trade size Trade up to $100 at a time, and ask you before anything bigger."
     )
     await expect(ruleRow(page, "Max in one stock")).toHaveAccessibleName(
-      "Max in one stock Never put over 30% of your money in one stock. Edit"
+      "Max in one stock Never put over 30% of your money in one stock."
     )
-    await expect(ruleRow(page, "Gas a day")).toHaveAccessibleName("Gas a day Spend up to 0.038 ETH on gas a day. Edit")
+    await openFineTuning(page)
+    await expect(ruleRow(page, "Gas a day")).toHaveAccessibleName("Gas a day Spend up to 0.038 ETH on gas a day.")
   })
 
   test("turning off Max in one stock drops its rule and its editor", async ({ page, user: _user }) => {
@@ -172,8 +173,8 @@ test.describe("rules step: the rules it follows", () => {
   test("without KyberSwap and 0x, turning off Weekly slippage drops its rule", async ({ page, user: _user }) => {
     await stockPickerRules(page)
     await openRule(page, "Where it trades")
-    await page.getByRole("checkbox", { name: /^KyberSwap / }).uncheck()
-    await page.getByRole("checkbox", { name: /^0x / }).uncheck()
+    await page.getByRole("checkbox", { name: /^KyberSwap( |$)/ }).uncheck()
+    await page.getByRole("checkbox", { name: /^0x( |$)/ }).uncheck()
     await openFineTuning(page)
 
     await page.getByRole("switch", { name: "Weekly slippage" }).click()
@@ -347,7 +348,7 @@ test.describe("rules step: trade size", () => {
     await page.getByRole("textbox", { name: "Ask you above" }).fill("70")
 
     await expect(ruleRow(page, "Trade size")).toHaveAccessibleName(
-      "Trade size Trade up to $70 at a time, and ask you before anything bigger. Close"
+      "Trade size Trade up to $70 at a time, and ask you before anything bigger."
     )
     await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(1, "$70"))
   })
@@ -522,7 +523,7 @@ test.describe("rules step: target mix", () => {
       name: "About rebalance when off by: It starts trading once your mix is 10% off target."
     })).toBeVisible()
     await expect(ruleRow(page, "Target mix")).toHaveAccessibleName(
-      "Target mix Start rebalancing once your mix is 10% off target. Close"
+      "Target mix Start rebalancing once your mix is 10% off target."
     )
   })
 })
@@ -579,7 +580,7 @@ test.describe("rules step: fine-tuning", () => {
     await page.getByRole("textbox", { name: "Trades a day" }).fill("3")
 
     await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(2, "3"))
-    await expect(ruleRow(page, "Trades a day")).toHaveAccessibleName("Trades a day Trade 3 times a day at most. Close")
+    await expect(ruleRow(page, "Trades a day")).toHaveAccessibleName("Trades a day Trade 3 times a day at most.")
   })
 
   test("one trade a day", async ({ page, user: _user }) => {
@@ -589,7 +590,7 @@ test.describe("rules step: fine-tuning", () => {
 
     await page.getByRole("textbox", { name: "Trades a day" }).fill("1")
 
-    await expect(ruleRow(page, "Trades a day")).toHaveAccessibleName("Trades a day Trade once a day at most. Close")
+    await expect(ruleRow(page, "Trades a day")).toHaveAccessibleName("Trades a day Trade once a day at most.")
   })
 
   test("more than 2000 trades a day can't be reviewed", async ({ page, user: _user }) => {
