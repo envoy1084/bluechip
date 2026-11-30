@@ -310,12 +310,17 @@ feature): a `Context.Service` is a port, a `Layer` its adapter.
   drizzle-kit), `embeddings/`, `engine/` (runners, shard groups), `eventlog/` (`EventLog`, `EventConsumers`,
   `EventContext`, the monthly partitions), `http/` (middleware, health, `Idempotency`),
   `keys/` (`Keys`, the one port private keys go through), `live/` (`LiveEvents`, over Valkey), `namera/`,
-  `ratelimit/` (`RateLimits`), `storage/` (`ObjectStorage`), `switches/` (`Switches`), `telemetry/` (exporters,
+  `ratelimit/` (`RateLimits`), `slots/` (`Slots`: how many of a key's go at once, across runners), `storage/`
+  (`ObjectStorage`), `switches/` (`Switches`), `telemetry/` (exporters,
   tracer, metrics, the web app's telemetry proxy), `valkey/`. `config/` holds `AppConfig`, `Role`, logging and the
   release.
-- `Platform.ts`, `roles/` (what each role hosts and serves) and `main.ts` (the process for `ROLE`) are the composition
-  root, the only place production layers are wired; `bin/` holds the CLI entrypoints. `Api.ts`, `Services.ts` and
-  `Server.ts` are the pre-v1 composition: the v1 phases move each feature into its role and delete them.
+- `Platform.ts`, `roles/` and `main.ts` (the process for `ROLE`) are the composition root, the only place production
+  layers are wired: `roles/Features.ts` (every feature's services, wired to each other), `roles/Api.ts` (every route,
+  Telegram's updates and the middlewares), `roles/Workers.ts` (each worker's entities, workflows and consumers),
+  `roles/Control.ts` (every cron, singleton and shared consumer; sweeps off with `SCHEDULES_ENABLED=false`,
+  `roles/Schedules.ts`) and `roles/Roles.ts` (a role's process). Every entity, workflow, cron and singleton names its
+  shard group (`inGroup`, `shardGroup`), so a split deployment runs it where its role hosts it. `bin/` holds the CLI
+  entrypoints.
 
 Modules use `platform/` and other modules' services and tables, never another module's `http.ts`; `platform/` never
 imports `modules/` (except `platform/db/schema.ts`).
@@ -393,8 +398,7 @@ Everything that happens is written once, append-only, in the transaction of the 
   daily, `SupportAccess.open` records support's every look with its reason. `audit_log` is partitioned and
   append-only too; the client is a salted hash (`AUDIT_IP_SALT`) and a browser family, never an address.
 
-New features write events and audit entries this way. The notifications' outbox and the pre-v1 `audit_events` callers
-move over as their phases rebuild them.
+Every feature writes its events and audit entries this way.
 
 ### Owners and recovery
 
@@ -478,10 +482,11 @@ To add a trigger, condition or action:
    or `ACTIONS` (`Automation.ts`); the stored unions and the API's catalog follow.
 2. **Runtime.** A trigger needs its watcher to produce it: schedule, price, portfolio or news in
    `apps/server/src/modules/automations/watchers/`, keeping its memory in `WatchState`; a new kind of watcher is wired
-   in `Services.ts`. Schedules are claimed with `SKIP LOCKED` on every runner (`claimDue`), portfolio automations are
+   in `roles/Control.ts` (and its service in `roles/Features.ts`). Schedules are claimed with `SKIP LOCKED` on every runner (`claimDue`), portfolio automations are
    re-checked when the account's money moves (`PortfolioTriggers`, from the event log) and swept every 5 minutes, a run
    waits out its jitter (`jitterSeconds`, `AUTOMATION_JITTER_SECONDS`) and at most 2 of a user's run at once
-   (`RunSlots`). Conditions run in `AutomationRunner`, trades are planned by `Planner.ts` (`planLegs`); nothing
+   (`RUN_SLOTS`, on the platform's `Slots`). A run is skipped, before it counts against the day's runs, while
+   automations are switched off or its agent is paused. Conditions run in `AutomationRunner`, trades are planned by `Planner.ts` (`planLegs`); nothing
    else changes for a new condition or action.
 3. **Tests.** The conformance tests (`packages/domain/test/unit/automations/Conformance.test.ts`) check every
    registered entry; add the entry's own table in `test/unit/automations/{triggers,conditions}/` (or
@@ -494,7 +499,8 @@ To add a trigger, condition or action:
 
 A user's entitlements are their plan version's (`FREE_PLAN`, versioned data in `packages/domain/src/plans/`) with
 their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
-A count is checked where its thing is made (`check`, inside the creating transaction with the user's row locked); a
+A flag is required where its feature starts (`requireFlag`: a plan without Telegram gets no link code). A count is
+checked where its thing is made (`check`, inside the creating transaction with the user's row locked); a
 meter is consumed atomically (`consume`: a `usage_events` row, a UUIDv5 of user, meter and fact, and its
 `usage_counters` total, in one transaction or savepoint), so a replayed fact counts once and a refusal counts nothing.
 Every refusal is `LimitReached`, written to the event log and worded with `limitSentence`. Safety (cancelling a
@@ -507,10 +513,10 @@ the one place its thing begins, and its case in `test/e2e/` or the service's int
 
 ### Notifications
 
-Features never send messages. They say what happened: an event written to the notifications' outbox
-(`NotificationOutbox.write`, or `notify` for a draft written as it is) in the transaction of the change it tells, then
-published live (`LiveEvents`), which wakes `NotificationFanout` to turn the user's outbox rows into notifications (at
-least once; `OutboxCron` sweeps what a stopped process left). Only what time makes (`Reminders.ts`) calls
+Features never send messages. They say what happened: an event in the event log, in the transaction of the change
+it tells. The `notifications` consumer (`EventNotifications.ts`, in `notify`) turns each event worth telling into its
+draft, from the event and the record it names (at least once; a draft that can't be made is logged and skipped, never
+holding up the events behind it, and an account that's gone gets none). Only what time makes (`Reminders.ts`) calls
 `Notifications.add` itself. `Notifications` stores it in your center once (`dedupe_key`), publishes
 `NotificationAdded`, and starts a `DeliverNotification` workflow per channel its rule picks (quiet hours wait on a
 durable clock; a platform that says try again is retried). Domain in `packages/domain/src/notifications/` and
@@ -523,8 +529,8 @@ To add a notification kind:
    `Drafts.ts` (account safety in `SecurityDrafts.ts`), a pure function of what happened with a `dedupeKey`, tested
    with a table in `test/unit/notifications/`. A kind that offers an action where it lands (Pause all, Cancel
    recovery) says so in `actionsOf` (`Actions.ts`): the bell and Telegram show its buttons.
-2. **Server.** Make it from an outbox event in `Fanout.ts`, from time in `Reminders.ts`, or with
-   `NotificationOutbox.notify` in the transaction of the change. Never call a notifier.
+2. **Server.** Make it from its event in `EventNotifications.ts` (its type in `TYPES`, its case in `draftOf`; a new
+   fact is a new event in the catalog first), or from time in `Reminders.ts`. Never call a notifier.
 3. **Web.** Nothing: the settings page and the bell are built from the catalog.
 
 To add a notifier (a channel):
@@ -541,7 +547,7 @@ To add a chat platform (Slack, Discord):
 
 1. **Domain.** Add it to `Platform` (`channels/Channel.ts`) and as a channel (above).
 2. **Server.** Its `effect/chat` adapter (`@effect/chat-<platform>`) registered in the chat router beside Telegram's
-   in `modules/channels/<platform>/`, with its transport (webhook route or socket, one consumer) wired in `Server.ts`.
+   in `modules/channels/<platform>/`, with its transport (webhook route or socket, one consumer) wired in `roles/Api.ts` (`ChatLive`).
    `ChatBot`, `BotHandlers` (the `AnswerChatMessage` workflow, `BotInteractions`) and `ChatNotifier` are
    platform-free: linking, the assistant (`surface` is the platform; tools keep their risk levels: configure cards
    confirm with buttons, sign cards link into the app, nothing is signed in a chat), commands and notifications work
