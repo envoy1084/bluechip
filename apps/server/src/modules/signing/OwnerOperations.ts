@@ -1,10 +1,18 @@
+import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { ChainError } from "@bluechip/chain/ChainError"
 import { callBundler } from "@bluechip/chain/ChainTelemetry"
+import { readEthPrice } from "@bluechip/chain/market/Prices"
 import { Unavailable } from "@bluechip/domain/Errors"
+import { maxCostWei, usdOfWei } from "@bluechip/domain/gas/Costs"
+import type { OperationKind } from "@bluechip/domain/gas/Gas"
+import type { UserId } from "@bluechip/domain/Ids"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import type * as KernelAccount from "@namera-ai/sdk/effect/accounts/KernelAccount"
 import { isoBase64URL } from "@simplewebauthn/server/helpers"
+import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -20,8 +28,13 @@ import {
   type UserOperationReceipt
 } from "viem/account-abstraction"
 import { AppConfig } from "../../config/AppConfig.ts"
+import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { Namera } from "../../platform/namera/Namera.ts"
 import { recordUserOp, type UserOpKind } from "../../platform/telemetry/Metrics.ts"
+import { GasPolicy } from "../gas/GasPolicy.ts"
+import { type Priority, Sender } from "../sending/Sender.ts"
+import { userOperations } from "../sending/tables.ts"
 
 /** One of the passkeys that own an account, and the account's address. */
 export interface OwnerPasskey {
@@ -105,11 +118,15 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
     { readonly userOperation: Record<string, unknown>; readonly hash: Hex; readonly deploysAccount: boolean },
     Unavailable
   >
-  /** Signs the prepared operation with the browser's assertion and hands it to the bundler; returns its hash. */
+  /**
+   * Signs the prepared operation with the browser's assertion and sends it through the sender, sponsored (its gas
+   * held against the month), as `operation` says it is; returns its hash.
+   */
   readonly send: (
     passkey: OwnerPasskey,
     prepared: Record<string, unknown>,
-    assertion: typeof AuthenticationCredential.Type
+    assertion: typeof AuthenticationCredential.Type,
+    operation: { readonly userId: UserId; readonly kind: OperationKind; readonly priority: Priority }
   ) => Effect.Effect<Hex, Unavailable>
   /** Waits for the operation to land; `kind` says what it was for, in the user operations' metrics. */
   readonly wait: (passkey: OwnerPasskey, hash: Hex, kind: UserOpKind) => Effect.Effect<Receipt, Unavailable>
@@ -120,6 +137,11 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
       const config = yield* AppConfig
       const namera = yield* Namera
       const deployment = yield* ChainDeployment
+      const chain = yield* ChainClient
+      const db = yield* Database
+      const events = yield* EventLog
+      const gas = yield* GasPolicy
+      const sender = yield* Sender
 
       const unavailable = (cause: unknown) =>
         Effect.logWarning("Owner operation failed", cause).pipe(
@@ -188,44 +210,94 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
       const send = Effect.fn("OwnerOperations.send")(function*(
         passkey: OwnerPasskey,
         prepared: Record<string, unknown>,
-        assertion: typeof AuthenticationCredential.Type
+        assertion: typeof AuthenticationCredential.Type,
+        operation: { readonly userId: UserId; readonly kind: OperationKind; readonly priority: Priority }
       ) {
         const account = yield* kernelAccount(passkey, assertion)
         const bundler = namera.bundlerClient(account)
         const userOperation = formatUserOperation(prepared as unknown as RpcUserOperation<"0.7">) as UserOperation<
           "0.7"
         >
-        const hash = yield* callBundler("eth_sendUserOperation", namera.provider, async () => {
-          const signature = await account.signUserOperation(userOperation)
-          // Straight to the bundler: viem's `sendUserOperation` would prepare (and re-estimate) the operation again.
-          return await bundler.request({
-            method: "eth_sendUserOperation",
-            params: [formatUserOperationRequest({ ...userOperation, signature }), account.entryPoint.address]
-          })
+        const signature = yield* Effect.tryPromise({
+          try: () => account.signUserOperation(userOperation),
+          catch: (cause) => new ChainError({ operation: "sign the owner's operation", cause })
         }).pipe(Effect.catch(unavailable))
+        const signed = { ...userOperation, signature }
+        const hash = getUserOperationHash({
+          chainId: chain.deployment.chainId,
+          entryPointAddress: account.entryPoint.address,
+          entryPointVersion: "0.7",
+          userOperation: signed
+        })
         yield* Effect.annotateCurrentSpan("user_op.hash", hash)
+
+        // Owner operations are sponsored whatever the gas mode: their hold counts against the month.
+        const now = yield* DateTime.now
+        const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
+        const gasLimits = signed.callGasLimit + signed.verificationGasLimit + signed.preVerificationGas +
+          (signed.paymasterVerificationGasLimit ?? BigInt(0)) + (signed.paymasterPostOpGasLimit ?? BigInt(0))
+        const maxUsd = usdOfWei(
+          maxCostWei({ gasLimits, maxFeePerGas: signed.maxFeePerGas, l1Fee: BigInt(0), payer: "sponsored" }),
+          ethUsd
+        )
+        yield* gas.decide({
+          userId: operation.userId,
+          key: hash,
+          kind: operation.kind === "trade" ? "owner" : operation.kind,
+          maxUsd,
+          until: DateTime.add(now, { minutes: 10 })
+        })
+        yield* sender.submit({
+          userId: operation.userId,
+          account: passkey.account as Hex,
+          lane: null,
+          nonce: signed.nonce,
+          hash,
+          kind: operation.kind,
+          priority: operation.priority,
+          payer: "sponsored",
+          maxUsd,
+          // Straight to the bundler: viem's `sendUserOperation` would prepare (and re-estimate) the operation again.
+          send: callBundler("eth_sendUserOperation", namera.provider, () =>
+            bundler.request({
+              method: "eth_sendUserOperation",
+              params: [formatUserOperationRequest(signed), account.entryPoint.address]
+            }))
+        }).pipe(Effect.catch(unavailable))
         return hash
       })
 
-      const wait = Effect.fn("OwnerOperations.wait")(function*(passkey: OwnerPasskey, hash: Hex, kind: UserOpKind) {
+      const wait = Effect.fn("OwnerOperations.wait")(function*(_passkey: OwnerPasskey, hash: Hex, kind: UserOpKind) {
         yield* Effect.annotateCurrentSpan("user_op.hash", hash)
-        const account = yield* kernelAccount(passkey)
-        const [took, landed] = yield* Effect.timed(
-          callBundler(
-            "eth_getUserOperationReceipt",
-            namera.provider,
-            () => namera.bundlerClient(account).waitForUserOperationReceipt({ hash, timeout: 120_000 })
-          ).pipe(Effect.map(toReceipt), Effect.result)
-        )
+        const [took, followed] = yield* Effect.timed(sender.follow(hash))
+        const receipt = followed._tag === "Included" ? followed.receipt : undefined
         yield* recordUserOp({
           kind,
           executor: "owner",
           provider: namera.provider,
           seconds: Duration.toSeconds(took),
-          receipt: landed._tag === "Success" ? landed.success : undefined
+          receipt
         })
-        if (landed._tag === "Failure") return yield* unavailable(landed.failure)
-        return landed.success
+        if (followed._tag === "Dropped") {
+          yield* gas.release(hash)
+          return yield* unavailable(new Error(`operation ${hash} wasn't included`))
+        }
+
+        const [owner] = yield* db.select({ userId: userOperations.userId }).from(userOperations)
+          .where(eq(userOperations.hash, hash)).pipe(Effect.orDie)
+        if (owner !== undefined) {
+          const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
+          yield* gas.record(db, {
+            userId: owner.userId as UserId,
+            key: hash,
+            userOpHash: hash,
+            payer: "sponsored",
+            usd: usdOfWei(followed.receipt.gas.wei, ethUsd),
+            gasUsed: followed.included.actualGasUsed
+          })
+          yield* events.wake
+        }
+        return followed.receipt
       })
 
       return OwnerOperations.of({ account: (passkey) => kernelAccount(passkey), prepare, send, wait })

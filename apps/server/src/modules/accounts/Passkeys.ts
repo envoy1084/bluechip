@@ -234,7 +234,11 @@ export class Passkeys extends Context.Service<Passkeys, {
           return yield* new Conflict({ reason: "lastPasskey" })
         }
 
-        const userOpHash = yield* operations.send(signer, request.userOperation, credential)
+        const userOpHash = yield* operations.send(signer, request.userOperation, credential, {
+          userId: owner.id,
+          kind: adding ? "owner" : "safety",
+          priority: adding ? "yours" : "safety"
+        })
         const saved = yield* accounts.savePasskey(row.id, { userOpHash, status: adding ? "pending" : "removing" })
         yield* changed(owner.id)
         yield* track(saved)

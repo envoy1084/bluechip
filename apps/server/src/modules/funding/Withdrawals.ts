@@ -193,7 +193,11 @@ export class Withdrawals extends Context.Service<Withdrawals, {
         credential: typeof AuthenticationCredential.Type
       ) {
         const { passkey, request } = yield* signing.claim(owner, id, "withdrawal", credential)
-        const userOpHash = yield* operations.send(passkey, request.userOperation, credential)
+        const userOpHash = yield* operations.send(passkey, request.userOperation, credential, {
+          userId: owner.id,
+          kind: "trade",
+          priority: "yours"
+        })
 
         const [row] = yield* db.insert(transfers).values({
           id: typeid("transfer").toString() as `transfer_${string}`,

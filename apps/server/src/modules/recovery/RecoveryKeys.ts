@@ -266,7 +266,11 @@ export class RecoveryKeys extends Context.Service<RecoveryKeys, {
           return yield* new Conflict({ reason: "recoveryKeyExists" })
         }
 
-        const userOpHash = yield* owners.send(signer, request.userOperation, credential)
+        const userOpHash = yield* owners.send(signer, request.userOperation, credential, {
+          userId: owner.id,
+          kind: setup ? "owner" : "safety",
+          priority: setup ? "yours" : "safety"
+        })
         const saved = yield* store.saveKey(stored.key.id, { status: setup ? "locking" : "removing", userOpHash })
         yield* changed(owner.id)
         yield* track(saved)

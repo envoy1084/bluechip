@@ -352,7 +352,11 @@ export class Trades extends Context.Service<Trades, {
         for (const intent of waiting) {
           sending.push(intent === undefined ? undefined : yield* intents.advance(intent, { _tag: "Signed" }))
         }
-        const userOpHash = yield* operations.send(passkey, request.userOperation, credential).pipe(
+        const userOpHash = yield* operations.send(passkey, request.userOperation, credential, {
+          userId: owner.id,
+          kind: "trade",
+          priority: "yours"
+        }).pipe(
           Effect.tapError(() =>
             Effect.forEach(
               sending,

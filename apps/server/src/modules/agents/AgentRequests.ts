@@ -376,7 +376,12 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const next = transition(row.status, { _tag: "Sent", action })
         if (Result.isFailure(next)) return yield* new Conflict({ reason: "agentBusy" })
 
-        const userOpHash = yield* operations.send(passkey, request.userOperation, credential)
+        const userOpHash = yield* operations.send(passkey, request.userOperation, credential, {
+          userId: owner.id,
+          // Pausing and removing protect the account: never waiting on a budget.
+          kind: action === "remove" ? "safety" : "owner",
+          priority: action === "remove" ? "safety" : "yours"
+        })
         // Its trades not sent yet were decided against the policies on their way out.
         if (action !== "lock") yield* intents.cancelAgentIntents(row.id)
         const sessionId = action === "remove" ? row.currentSessionId! : request.payload["sessionId"]!
@@ -444,7 +449,11 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const next = rows.map((row) => transition(row.status, { _tag: "Sent", action: "remove" }))
         if (next.some(Result.isFailure)) return yield* new Conflict({ reason: "agentBusy" })
 
-        const userOpHash = yield* operations.send(passkey, request.userOperation, credential)
+        const userOpHash = yield* operations.send(passkey, request.userOperation, credential, {
+          userId: owner.id,
+          kind: "safety",
+          priority: "safety"
+        })
         const agents: Array<Agent> = []
         for (const [index, row] of rows.entries()) {
           yield* intents.cancelAgentIntents(row.id)

@@ -209,11 +209,8 @@ export const ServicesLive = Layer.mergeAll(
     TradeLedger.layer,
     RecoveryOperations.layer,
     Reconciliation.layer,
-    Performance.layer,
-    Sender.layer,
-    GasPolicy.layer
+    Performance.layer
   )),
-  Layer.provideMerge(Layer.mergeAll(Receipts.layer, Bundlers.layer)),
   Layer.provideMerge(
     Layer.mergeAll(
       Accounts.layer,
@@ -229,13 +226,13 @@ export const ServicesLive = Layer.mergeAll(
       Stocks.layer,
       PortfolioSnapshots.layer,
       ChannelLinks.layer,
-      Ledger.layer,
-      ChainFacts.layer
+      Ledger.layer
     )
   ),
   Layer.provideMerge(
     Layer.mergeAll(
       MarketPrices.layer,
+      Sender.layer,
       PoolQuotes.layer,
       AggregatorQuotes.layer,
       AuditLog.layer,
@@ -250,7 +247,9 @@ export const ServicesLive = Layer.mergeAll(
       Faucet.layer
     )
   ),
-  Layer.provideMerge(Layer.mergeAll(AgentJournal.layer, Notifications.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(AgentJournal.layer, Notifications.layer, Receipts.layer, Bundlers.layer, GasPolicy.layer)
+  ),
   Layer.provideMerge(
     Layer.mergeAll(
       LiveEvents.layer,
@@ -262,6 +261,7 @@ export const ServicesLive = Layer.mergeAll(
       TelegramConfig.layer,
       NotificationOutbox.layer,
       RpcProxy.layer,
+      ChainFacts.layer,
       NetworkLive
     )
   )
