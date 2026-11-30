@@ -18,6 +18,7 @@ import { EventLog } from "./platform/eventlog/EventLog.ts"
 import { EventPartitions } from "./platform/eventlog/Partitions.ts"
 import { LiveEvents } from "./platform/live/LiveEvents.ts"
 import { RateLimiterLive } from "./platform/ratelimit/RateLimits.ts"
+import { Slots } from "./platform/slots/Slots.ts"
 import { Switches } from "./platform/switches/Switches.ts"
 import { TelemetryLive } from "./platform/telemetry/Telemetry.ts"
 import { TelemetryConfig } from "./platform/telemetry/TelemetryConfig.ts"
@@ -29,6 +30,7 @@ export const PlatformLive = Layer.mergeAll(AuditLog.layer, EventPartitions.layer
     LiveEvents.layer,
     Switches.layer,
     RateLimiterLive,
+    Slots.layer,
     MarketPrices.layer,
     EventLog.layer,
     EventConsumers.layer

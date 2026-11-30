@@ -29,7 +29,6 @@ import { AutomationRuns } from "../modules/automations/AutomationRuns.ts"
 import { Automations } from "../modules/automations/Automations.ts"
 import { Judgments } from "../modules/automations/Judgments.ts"
 import { NewsItems } from "../modules/automations/NewsItems.ts"
-import { RunSlots } from "../modules/automations/RunSlots.ts"
 import { NewsWatcher } from "../modules/automations/watchers/NewsWatcher.ts"
 import { PortfolioTriggers } from "../modules/automations/watchers/PortfolioTriggers.ts"
 import { PortfolioWatcher } from "../modules/automations/watchers/PortfolioWatcher.ts"
@@ -120,7 +119,6 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
     Layer.mergeAll(PriceWatcher.layer, ScheduleWatcher.layer, PortfolioTriggers.layer, NewsWatcher.layer)
   ),
   Layer.provideMerge(Layer.mergeAll(AutomationRunner.layer, TelemetryGauges.layer, PortfolioWatcher.layer)),
-  Layer.provideMerge(RunSlots.layer),
   Layer.provideMerge(
     Layer.mergeAll(
       AssistantToolsLive,

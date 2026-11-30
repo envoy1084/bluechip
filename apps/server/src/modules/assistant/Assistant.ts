@@ -30,9 +30,11 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { type SlotKind, Slots } from "../../platform/slots/Slots.ts"
 import {
   AssistantToolCalls,
   AssistantTurns,
@@ -56,6 +58,12 @@ import { type CardInput, Cards } from "./Cards.ts"
 import { Conversations } from "./Conversations.ts"
 import { Titles } from "./Titles.ts"
 import { promptOf, research, storedParts, toolCards, usageOf } from "./Transcript.ts"
+
+/** A user's turns at once, across every runner. */
+const TURN_SLOTS: SlotKind = { name: "turns", max: 1, lasts: "10 minutes" }
+
+/** How long a second turn waits for the first. */
+const TURN_WAIT = "5 seconds"
 
 /** The most model rounds one turn runs: each round may call tools, and the next reads their results. */
 export const MAX_ROUNDS = 8
@@ -111,6 +119,7 @@ export class Assistant extends Context.Service<Assistant, {
     Assistant,
     Effect.gen(function*() {
       const conversations = yield* Conversations
+      const slots = yield* Slots
       const cards = yield* Cards
       const memories = yield* Memories
       const budgets = yield* Budgets
@@ -559,12 +568,27 @@ export class Assistant extends Context.Service<Assistant, {
         }
         if (userText.length === 0) return Stream.empty
 
+        // One turn of a user's at once, across every runner: a second waits briefly for the first, then is refused
+        // before anything is stored. The slot is held until the turn has stored everything.
+        const done = yield* Deferred.make<void>()
+        const holding = yield* Deferred.make<boolean>()
+        yield* slots.tryWithin(
+          TURN_SLOTS,
+          owner.id,
+          Effect.andThen(Deferred.succeed(holding, true), Deferred.await(done)),
+          TURN_WAIT
+        )
+          .pipe(
+            Effect.tap((held) => Option.isNone(held) ? Deferred.succeed(holding, false) : Effect.void),
+            Effect.forkIn(scope)
+          )
+        if (!(yield* Deferred.await(holding))) return yield* new HttpApiError.BadRequest({})
+
         const userMessage = yield* conversations.append(conversation.id, {
           role: "user",
           parts: [{ type: "text", text: userText }]
-        })
+        }).pipe(Effect.onError(() => Deferred.succeed(done, undefined)))
         const stopped = yield* Deferred.make<Stopped>()
-        const done = yield* Deferred.make<void>()
         runs.set(input.runId, { userId: owner.id, conversationId: conversation.id, stopped, done })
 
         // The turn feeds a queue the response reads, so a client that goes away stops the turn instead of

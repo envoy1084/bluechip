@@ -17,6 +17,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type { Address } from "viem"
+import { type SlotKind, Slots } from "../../platform/slots/Slots.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
 import { AutomationsRuns, AutomationsSkipped, BatchesCreated, count } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
@@ -33,7 +34,9 @@ import { AutomationRuns } from "./AutomationRuns.ts"
 import { type AutomationRow, Automations } from "./Automations.ts"
 import { Judgments } from "./Judgments.ts"
 import { NewsItems } from "./NewsItems.ts"
-import { RunSlots } from "./RunSlots.ts"
+
+/** At most two of a user's runs at once, across every runner: a third waits for one to end. */
+export const RUN_SLOTS: SlotKind = { name: "runs", max: 2, lasts: "5 minutes" }
 
 // A plan's size as the batch metrics group it: 1, 2–3, 4–6, 7+.
 const sizeBucket = (size: number) => size <= 1 ? "1" : size <= 3 ? "2-3" : size <= 6 ? "4-6" : "7+"
@@ -67,7 +70,7 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
       const automations = yield* Automations
       const runs = yield* AutomationRuns
       const entitlements = yield* Entitlements
-      const slots = yield* RunSlots
+      const slots = yield* Slots
       const analytics = yield* Analytics
       const agentStore = yield* AgentStore
       const switches = yield* Switches
@@ -265,7 +268,7 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
             Effect.as({ outcome: "failed" as RunOutcome, reason, conditions: [], intentIds: [] })
           )
         // At most two of a user's runs at once: a third waits for one to end.
-        const result = yield* slots.within(row.userId as UserId, run(row, started.row.id, trigger)).pipe(
+        const result = yield* slots.within(RUN_SLOTS, row.userId, run(row, started.row.id, trigger)).pipe(
           Effect.catchTag("ChainError", failed("It couldn't read your balances just then, so nothing was traded.")),
           Effect.catchCause(failed("Something went wrong on bluechip's side, so nothing was traded."))
         )

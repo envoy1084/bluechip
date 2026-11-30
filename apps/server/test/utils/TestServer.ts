@@ -25,6 +25,7 @@ import { EventPartitions } from "../../src/platform/eventlog/Partitions.ts"
 import { Keys } from "../../src/platform/keys/Keys.ts"
 import { LiveEvents } from "../../src/platform/live/LiveEvents.ts"
 import { RateLimiterLive } from "../../src/platform/ratelimit/RateLimits.ts"
+import { Slots } from "../../src/platform/slots/Slots.ts"
 import { Switches } from "../../src/platform/switches/Switches.ts"
 import { TelemetryConfig } from "../../src/platform/telemetry/TelemetryConfig.ts"
 import { ApiRoutes } from "../../src/roles/Api.ts"
@@ -66,6 +67,7 @@ export const TestServer = (prefix: string) =>
       LiveEvents.layer,
       Switches.layer,
       RateLimiterLive,
+      Slots.layer,
       MarketPrices.layer,
       EventLog.layer,
       EventConsumers.layer
