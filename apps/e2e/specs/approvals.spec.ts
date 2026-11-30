@@ -1,16 +1,5 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures/test.ts"
-import { createAgent } from "../utils/agents.ts"
-import { agentActivity, askToBuy, tradeCard } from "../utils/intents.ts"
-
-const request = (page: Page) => page.getByRole("region", { name: "Stock picker wants to buy $150.00 of NVIDIA" })
-
-/** A $150 buy through an agent that asks above $100: it waits for your approval. */
-const askOverLargestTrade = async (page: Page) => {
-  await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
-  await askToBuy(page, 150)
-  await expect(tradeCard(page).getByText("Needs your approval", { exact: true })).toBeVisible()
-}
+import { agentActivity, approvalRequest, askOverLargestTrade } from "../utils/intents.ts"
 
 test.describe("approvals", () => {
   test("a new person has nothing waiting", async ({ page, user: _user }) => {
@@ -30,12 +19,12 @@ test.describe("approvals", () => {
     await expect(page.getByLabel("1 waiting")).toHaveText("1")
     await expect(page.getByText("1 trade waits for your approval")).toBeVisible()
     await expect(
-      request(page).getByText(
+      approvalRequest(page).getByText(
         /^Over its \$100 limit, so it needs your approval\. Asked at \d{2}:\d{2}\.$/
       )
     ).toBeVisible()
-    await expect(request(page).getByText("Expires in 6 h")).toBeVisible()
-    await expect(request(page).getByRole("button", { name: "Approve with Face ID" })).toBeVisible()
+    await expect(approvalRequest(page).getByText("Expires in 6 h")).toBeVisible()
+    await expect(approvalRequest(page).getByRole("button", { name: "Approve with Face ID" })).toBeVisible()
   })
 
   test("the top bar's Approvals button, on any page, opens them in a sheet", async ({ page, funded: _funded }) => {
@@ -58,7 +47,7 @@ test.describe("approvals", () => {
     await row.getByRole("link", { name: "Review and approve" }).click()
 
     await expect(page).toHaveURL(/\/approvals$/)
-    await expect(request(page)).toBeVisible()
+    await expect(approvalRequest(page)).toBeVisible()
   })
 
   test("declining it ends it with nothing bought, and nothing waits any more", async ({ page, funded: _funded }) => {
@@ -66,7 +55,7 @@ test.describe("approvals", () => {
     await page.goto("/approvals")
     await expect(page.getByLabel("1 waiting")).toBeVisible()
 
-    await request(page).getByRole("button", { name: "Decline" }).click()
+    await approvalRequest(page).getByRole("button", { name: "Decline" }).click()
 
     const declined = page.getByRole("region", { name: "You declined: buy $150.00 of NVIDIA" })
     await expect(declined.getByText("Nothing was bought. Your cash is where it was.")).toBeVisible()
@@ -80,7 +69,7 @@ test.describe("approvals", () => {
     await askOverLargestTrade(page)
     await page.goto("/approvals")
 
-    await request(page).getByRole("button", { name: "Approve with Face ID" }).click()
+    await approvalRequest(page).getByRole("button", { name: "Approve with Face ID" }).click()
 
     const bought = page.getByRole("region", { name: "You approved: buy $150.00 of NVIDIA" })
     await expect(bought.getByText("Bought $150.00 of NVIDIA")).toBeVisible()
@@ -93,12 +82,12 @@ test.describe("approvals", () => {
     await page.goto("/approvals")
     await authenticator.setVerified(false)
 
-    await request(page).getByRole("button", { name: "Approve with Face ID" }).click()
+    await approvalRequest(page).getByRole("button", { name: "Approve with Face ID" }).click()
 
     await expect(
-      request(page).getByText("You cancelled Face ID. Nothing was bought.")
+      approvalRequest(page).getByText("You cancelled Face ID. Nothing was bought.")
     ).toBeVisible()
-    await expect(request(page).getByRole("button", { name: "Approve with Face ID" })).toBeEnabled()
+    await expect(approvalRequest(page).getByRole("button", { name: "Approve with Face ID" })).toBeEnabled()
     await expect(page.getByLabel("1 waiting")).toBeVisible()
   })
 })

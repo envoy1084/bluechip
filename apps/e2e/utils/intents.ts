@@ -1,6 +1,6 @@
 // Asking an agent for a trade the way a person does: the agent page's "Trade with this agent" card.
 import { expect, type Page } from "@playwright/test"
-import { openRule, startAgent } from "./agents.ts"
+import { createAgent, openRule, startAgent } from "./agents.ts"
 
 /** The agent page's "Trade with this agent" card. */
 export const tradeCard = (page: Page) => page.getByRole("region", { name: "Trade with this agent" })
@@ -43,4 +43,15 @@ export const createAgentWithBudget = async (
 
   await page.getByRole("link", { name: /^Go to / }).click()
   await expect(page).toHaveURL(/\/agents\/agent_[0-9a-z]+$/)
+}
+
+/** The approval request of a $150 buy of NVIDIA through a Stock picker. */
+export const approvalRequest = (page: Page) =>
+  page.getByRole("region", { name: "Stock picker wants to buy $150.00 of NVIDIA" })
+
+/** A $150 buy through an agent that asks above $100: it waits for your approval. */
+export const askOverLargestTrade = async (page: Page) => {
+  await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+  await askToBuy(page, 150)
+  await expect(tradeCard(page).getByText("Needs your approval", { exact: true })).toBeVisible()
 }

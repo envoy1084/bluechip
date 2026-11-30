@@ -1,19 +1,16 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures/test.ts"
 import { createAgent } from "../utils/agents.ts"
 import { askToBuy } from "../utils/intents.ts"
-import { buy } from "../utils/trading.ts"
-
-const results = (page: Page, name: string) => page.getByRole("region", { name })
+import { buy, resultsCard } from "../utils/trading.ts"
 
 test.describe("performance", () => {
   test("with cash only, the portfolio says no trades yet and the profit chart waits for one", async ({ page, funded: _ }) => {
     await page.goto("/portfolio")
 
-    const card = results(page, "Your money")
+    const card = resultsCard(page, "Your money")
     await expect(card.getByText("No trades yet.")).toBeVisible()
     await expect(card.getByText("Nothing held yet")).toBeVisible()
-    const chart = results(page, "Portfolio over time")
+    const chart = resultsCard(page, "Portfolio over time")
     await chart.getByRole("tablist", { name: "Chart" }).getByRole("tab", { name: "Profit" }).click()
     await expect(chart.getByText("Your results start with your first trade")).toBeVisible()
   })
@@ -23,10 +20,10 @@ test.describe("performance", () => {
 
     await page.goto("/portfolio")
 
-    const card = results(page, "Your money")
+    const card = resultsCard(page, "Your money")
     await expect(card.getByText(/^1 trade: \$\d+\.\d{2} in pool fees and /)).toBeVisible()
     await expect(card).toContainText("on $50.00 you paid")
-    const lines = results(page, "By stock and agent").getByRole("link")
+    const lines = resultsCard(page, "By stock and agent").getByRole("link")
     await expect(lines.first()).toHaveAccessibleName(/NVIDIA Cost \$50\.00, worth \$\d/)
   })
 
@@ -36,7 +33,7 @@ test.describe("performance", () => {
 
     await page.getByRole("link", { name: "Results" }).click()
 
-    await expect(results(page, "Money moved").getByText("$50.00", { exact: true })).toBeVisible()
-    await expect(results(page, "Its rules").getByText("None of its trades were blocked.")).toBeVisible()
+    await expect(resultsCard(page, "Money moved").getByText("$50.00", { exact: true })).toBeVisible()
+    await expect(resultsCard(page, "Its rules").getByText("None of its trades were blocked.")).toBeVisible()
   })
 })

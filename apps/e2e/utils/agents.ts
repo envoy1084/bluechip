@@ -145,3 +145,51 @@ export const dayFromNow = (days: number): string =>
 
 /** A moment `days` from now. */
 export const daysFromNow = (days: number): Date => new Date(Date.now() + days * DAY)
+
+/** The rules step of a Stock picker of NVIDIA. */
+export const stockPickerRules = async (page: Page) => {
+  await startAgent(page, "Stock picker")
+  await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
+}
+
+/** The rules step of a Rebalancer of Apple and NVIDIA: 30% each, 40% cash. */
+export const rebalancerRules = async (page: Page) => {
+  await startAgent(page, "Rebalancer")
+  await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
+  await page.getByRole("button", { name: "AAPL Apple" }).click()
+}
+
+/** The rules step's Review button. */
+export const reviewButton = (page: Page) => page.getByRole("button", { name: "Review" })
+
+/** The rules at a glance, on the rules step or an agent's page. */
+export const glanceCard = (page: Page) => page.getByRole("region", { name: "Its rules at a glance" })
+
+/** A Stock picker of NVIDIA, live, at its rules step to change them. */
+export const editAgent = async (page: Page, template = "Stock picker", stocks = ["NVDA NVIDIA"]) => {
+  const agent = await createAgent(page, { template, stocks, name: "Edited one" })
+  await page.getByRole("button", { name: "Edit rules" }).click()
+  await expect(page).toHaveURL(/\/edit$/)
+  await expect(page.getByRole("heading", { name: "Its limits" })).toBeVisible()
+  return agent
+}
+
+/** The rules at a glance's daily budget ("A day $100"). */
+export const aDay = (page: Page) =>
+  page.getByRole("region", { name: "Its rules at a glance" }).getByText(/^A day/).locator("..")
+
+/** The changes an edit's review lists, one row per rule. */
+export const changeRows = (page: Page) => page.getByRole("main").getByRole("list").first().getByRole("listitem")
+
+/** Reviews a Stock picker of Apple spending $400 a day, and saves its rules as `name`. */
+export const saveTemplate = async (page: Page, name: string) => {
+  await startAgent(page, "Stock picker")
+  await page.getByRole("button", { name: "AAPL Apple" }).click()
+  await page.getByRole("textbox", { name: "Daily budget" }).fill("400")
+  await page.getByRole("button", { name: "Review" }).click()
+
+  await page.getByRole("button", { name: "Save as template" }).click()
+  await page.getByRole("textbox", { name: "Template name" }).fill(name)
+  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.getByText(`Saved as ${name}. It's with your templates for the next agent.`)).toBeVisible()
+}

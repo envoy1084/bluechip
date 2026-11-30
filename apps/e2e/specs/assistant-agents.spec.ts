@@ -1,31 +1,7 @@
-import type { Page } from "@playwright/test"
-import type { Replies } from "../fixtures/replies.ts"
 import { expect, test } from "../fixtures/test.ts"
 import { apiHeaders } from "../fixtures/users.ts"
 import { createAgent } from "../utils/agents.ts"
-import { ask, unique } from "../utils/assistant.ts"
-
-/** Asks the assistant to draft "Apple weekly", a stock picker for Apple; resolves on its card. */
-const draftAppleWeekly = async (page: Page, replies: Replies) => {
-  await ask(page, replies, {
-    to: unique("Make me an agent that picks Apple"),
-    rounds: [
-      [{
-        call: "draftAgent",
-        params: { name: "Apple weekly", draft: { template: "stockPicker", preset: "balanced", stocks: ["AAPL"] } }
-      }],
-      [{ text: "Here's the draft. Lock it with Face ID when you're happy." }]
-    ]
-  })
-  return page.getByRole("region", { name: /^(Draft agent|New agent)$/ })
-}
-
-/** Makes "Chip picker" through the new agent flow, then opens a new chat. */
-const chipPicker = async (page: Page) => {
-  const agent = await createAgent(page, { name: "Chip picker" })
-  await page.goto("/chat")
-  return agent
-}
+import { ask, chipPicker, draftAppleWeekly, unique } from "../utils/assistant.ts"
 
 test.describe("draft agent cards", () => {
   test("a draft locked with Face ID from the card goes live", async ({ page, funded: _funded, replies }) => {

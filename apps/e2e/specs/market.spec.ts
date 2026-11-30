@@ -1,19 +1,18 @@
 import { localDeployment } from "@bluechip/chain/deployments/Base"
-import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures/test.ts"
-
-const list = (page: Page) => page.getByRole("region", { name: "Stocks on bluechip" })
+import { stockList } from "../utils/trading.ts"
 
 test.describe("stocks list", () => {
   test("every stock bluechip trades is listed with its price and day", async ({ page, user: _user }) => {
     await page.goto("/stocks")
 
-    await expect(list(page).getByRole("link")).toHaveCount(localDeployment.stocks.length)
+    await expect(stockList(page).getByRole("link")).toHaveCount(localDeployment.stocks.length)
     for (const stock of localDeployment.stocks) {
-      await expect(list(page).getByRole("link", { name: new RegExp(`^${stock.symbol} ${stock.name}`) })).toBeVisible()
+      await expect(stockList(page).getByRole("link", { name: new RegExp(`^${stock.symbol} ${stock.name}`) }))
+        .toBeVisible()
     }
-    await expect(list(page).getByRole("link", { name: /^TSLA Tesla/ })).toContainText(/\$[\d,]+\.\d{2}/)
-    await expect(list(page).getByRole("link", { name: /^TSLA Tesla/ })).toContainText(/[+−-]?\d+\.\d{2}%/)
+    await expect(stockList(page).getByRole("link", { name: /^TSLA Tesla/ })).toContainText(/\$[\d,]+\.\d{2}/)
+    await expect(stockList(page).getByRole("link", { name: /^TSLA Tesla/ })).toContainText(/[+−-]?\d+\.\d{2}%/)
     await expect(page.getByText("These are Coinbase's tokenized US stocks on Base. Each one tracks its stock's price."))
       .toBeVisible()
   })
@@ -21,7 +20,7 @@ test.describe("stocks list", () => {
   test("a row opens the stock's page", async ({ page, user: _user }) => {
     await page.goto("/stocks")
 
-    await list(page).getByRole("link", { name: /^NVDA NVIDIA/ }).click()
+    await stockList(page).getByRole("link", { name: /^NVDA NVIDIA/ }).click()
 
     await expect(page).toHaveURL(/\/stocks\/NVDA$/)
     await expect(page.getByRole("heading", { name: "NVIDIA", level: 1 })).toBeVisible()

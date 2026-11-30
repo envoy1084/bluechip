@@ -66,3 +66,13 @@ export const withdraw = async (page: Page, dollars: number, to: string) => {
   // "Done" replaces "Close" once Base confirms it.
   await dialog.getByRole("button", { name: "Done", exact: true }).click()
 }
+
+/** The stocks page's list. */
+export const stockList = (page: Page) => page.getByRole("region", { name: "Stocks on bluechip" })
+
+/** Portfolio's holdings: each stock is a link to its page; cash is a button that opens Add cash. */
+export const holdingRows = (page: Page) =>
+  page.getByRole("region", { name: "Holdings" }).locator("[data-slot=holding-row], [data-slot=cash-holding-row]")
+
+/** A results card by its name ("Your money", "Money moved"…). */
+export const resultsCard = (page: Page, name: string) => page.getByRole("region", { name })

@@ -1,19 +1,5 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures/test.ts"
-import { createAgent, dayFromNow, startAgent } from "../utils/agents.ts"
-
-/** Reviews a Stock picker of Apple spending $400 a day, and saves its rules as `name`. */
-const saveTemplate = async (page: Page, name: string) => {
-  await startAgent(page, "Stock picker")
-  await page.getByRole("button", { name: "AAPL Apple" }).click()
-  await page.getByRole("textbox", { name: "Daily budget" }).fill("400")
-  await page.getByRole("button", { name: "Review" }).click()
-
-  await page.getByRole("button", { name: "Save as template" }).click()
-  await page.getByRole("textbox", { name: "Template name" }).fill(name)
-  await page.getByRole("button", { name: "Save", exact: true }).click()
-  await expect(page.getByText(`Saved as ${name}. It's with your templates for the next agent.`)).toBeVisible()
-}
+import { createAgent, dayFromNow, saveTemplate, startAgent } from "../utils/agents.ts"
 
 test.describe("saved templates", () => {
   test("saving from the review says where it went", async ({ page, user: _user }) => {
