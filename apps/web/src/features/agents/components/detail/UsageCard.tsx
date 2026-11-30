@@ -1,7 +1,7 @@
 import type { Agent, AgentUsage } from "@bluechip/domain/agents/Agent"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
+import { SectionHeader } from "@bluechip/ui/layout/section-header"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { SectionHeader } from "../../../../components/layout/SectionHeader.tsx"
 import { useNow } from "../../../../hooks/useNow.ts"
 import { nextDailyReset, yourTime } from "../../../../lib/localTime.ts"
 import { dayGone, shownLimits } from "../../model/usage.ts"

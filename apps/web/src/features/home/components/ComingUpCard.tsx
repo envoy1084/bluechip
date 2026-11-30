@@ -1,6 +1,6 @@
 import { Icon } from "@bluechip/ui/icons/icon"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { Link } from "@tanstack/react-router"
-import { PageSection } from "../../../components/layout/PageSection.tsx"
 import { localTimeZone, yourTime } from "../../../lib/localTime.ts"
 import type { ComingUp, Upcoming } from "../model/comingUp.ts"
 import { dayWord } from "../model/time.ts"

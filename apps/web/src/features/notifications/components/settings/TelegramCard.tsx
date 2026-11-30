@@ -1,12 +1,12 @@
 import type { LinkCode } from "@bluechip/domain/channels/Channel"
+import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
-import { CopyButton } from "../../../../components/CopyButton.tsx"
-import { SettingsRow, SettingsSection } from "../../../../components/layout/SettingsSection.tsx"
 import { channelKeys, channelLinksAtom, linkCodeAtom, unlinkAtom } from "../../atoms/notifications.ts"
 
 const formatDay = (date: DateTime.Utc) =>

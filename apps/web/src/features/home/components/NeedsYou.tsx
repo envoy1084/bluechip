@@ -1,8 +1,8 @@
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
 import { Link } from "@tanstack/react-router"
-import { PageSection } from "../../../components/layout/PageSection.tsx"
 import type { Need, Tone } from "../model/needsYou.ts"
 
 const ICONS: Readonly<Record<string, IconName>> = {

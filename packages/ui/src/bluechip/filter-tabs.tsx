@@ -1,6 +1,6 @@
-import { Tabs, TabsCount, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
-import { Icon, type IconName } from "@bluechip/ui/icons/icon"
-import { cn } from "@bluechip/ui/lib/cn"
+import { Tabs, TabsCount, TabsList, TabsTab } from "../components/tabs.tsx"
+import { Icon, type IconName } from "../icons/icon.tsx"
+import { cn } from "../lib/cn.ts"
 
 /** One choice of a filter bar: its label, an optional icon, and how many it shows when that's known. */
 interface FilterOption<A extends string> {

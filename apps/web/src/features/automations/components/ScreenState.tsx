@@ -1,9 +1,9 @@
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Link } from "@tanstack/react-router"
-import { IllustratedEmpty } from "../../../components/IllustratedEmpty.tsx"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
 
 /** A page of this feature while what it shows loads, or after it couldn't: one line and Try again. */
 export function ScreenState(

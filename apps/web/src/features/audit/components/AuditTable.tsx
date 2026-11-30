@@ -1,8 +1,8 @@
 import type { AuditEvent } from "@bluechip/domain/audit/Audit"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import * as Array from "effect/Array"
 import type { ReactNode } from "react"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
 import { dayHeading } from "../../../lib/localTime.ts"
 import { AuditRow } from "./AuditRow.tsx"
 

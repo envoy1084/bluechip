@@ -1,14 +1,14 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
+import { SectionHeader } from "@bluechip/ui/layout/section-header"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import * as Array from "effect/Array"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
-import { FilterTabs } from "../../../../../components/FilterTabs.tsx"
-import { IllustratedEmpty } from "../../../../../components/IllustratedEmpty.tsx"
-import { SectionHeader } from "../../../../../components/layout/SectionHeader.tsx"
-import { LoadProblem } from "../../../../../components/LoadProblem.tsx"
 import { dayHeading } from "../../../../../lib/localTime.ts"
 import {
   agentAutomationsAtom,

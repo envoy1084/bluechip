@@ -1,6 +1,6 @@
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Link } from "@tanstack/react-router"
-import { IllustratedEmpty } from "../../../components/IllustratedEmpty.tsx"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { MarketPill } from "../../../components/MarketPill.tsx"
 

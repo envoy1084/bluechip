@@ -1,5 +1,5 @@
 import { Direction } from "@bluechip/domain/policies/Trade"
-import { ChoiceField } from "../../../../../components/fields/ChoiceField.tsx"
+import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { DIRECTION_LABELS } from "../../../model/fieldText.ts"
 
 const HELP: Readonly<Record<Direction, string>> = {

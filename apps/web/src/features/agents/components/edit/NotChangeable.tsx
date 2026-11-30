@@ -1,7 +1,7 @@
 import type { Agent, AgentStatus } from "@bluechip/domain/agents/Agent"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Link } from "@tanstack/react-router"
-import { IllustratedEmpty } from "../../../../components/IllustratedEmpty.tsx"
 
 const WHY: Readonly<Record<Exclude<AgentStatus, "active">, { readonly title: string; readonly say: string }>> = {
   draft: {

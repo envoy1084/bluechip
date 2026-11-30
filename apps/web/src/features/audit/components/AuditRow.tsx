@@ -1,5 +1,6 @@
 import type { AuditEvent } from "@bluechip/domain/audit/Audit"
 import { AccountAvatar, AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { LogoMark } from "@bluechip/ui/bluechip/logo"
 import { TableCell } from "@bluechip/ui/components/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@bluechip/ui/components/tooltip"
@@ -8,7 +9,6 @@ import { cn } from "@bluechip/ui/lib/cn"
 import { Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import { useState } from "react"
-import { CopyButton } from "../../../components/CopyButton.tsx"
 import { auditData, auditExactTime, auditIds, auditRecord, auditWhen } from "../model/auditDetails.ts"
 import {
   actorLabel,

@@ -1,6 +1,6 @@
-import { Button } from "@bluechip/ui/components/button"
-import { Empty, EmptyContent, EmptyDescription } from "@bluechip/ui/components/empty"
-import { Icon } from "@bluechip/ui/icons/icon"
+import { Button } from "../components/button.tsx"
+import { Empty, EmptyContent, EmptyDescription } from "../components/empty.tsx"
+import { Icon } from "../icons/icon.tsx"
 
 /**
  * Something that didn't load, said the same way everywhere: "We couldn't load your agents. Check your connection and

@@ -1,7 +1,7 @@
-import { toast } from "@bluechip/ui/components/toast"
-import { CopyIcon } from "@bluechip/ui/icons/copy-icon"
-import { cn } from "@bluechip/ui/lib/cn"
 import { useEffect, useState } from "react"
+import { toast } from "../components/toast.tsx"
+import { CopyIcon } from "../icons/copy-icon.tsx"
+import { cn } from "../lib/cn.ts"
 
 const COPIED_FOR = 1600
 

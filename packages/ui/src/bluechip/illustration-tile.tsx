@@ -1,6 +1,6 @@
-import { agentAvatarVariants } from "@bluechip/ui/bluechip/agent-avatar"
-import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
-import { cn } from "@bluechip/ui/lib/cn"
+import { Illustration, type IllustrationName } from "../illustrations/illustration.tsx"
+import { cn } from "../lib/cn.ts"
+import { agentAvatarVariants } from "./agent-avatar.tsx"
 
 /**
  * A small pixel illustration on the same raised tile as an agent's butterfly, leading a row the way a stock's chip

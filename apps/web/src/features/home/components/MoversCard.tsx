@@ -2,9 +2,9 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { StockRow } from "@bluechip/ui/bluechip/stock-row"
 import { ButtonLink } from "@bluechip/ui/components/button"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { formatMoney } from "@bluechip/ui/lib/format"
 import { Link } from "@tanstack/react-router"
-import { PageSection } from "../../../components/layout/PageSection.tsx"
 import type { Mover } from "../model/holdings.ts"
 
 /**

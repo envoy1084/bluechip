@@ -1,6 +1,6 @@
-import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from "@bluechip/ui/components/empty"
-import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
 import type { ReactNode } from "react"
+import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from "../components/empty.tsx"
+import { Illustration, type IllustrationName } from "../illustrations/illustration.tsx"
 
 /**
  * Nothing here yet (or nothing found), said with one of bluechip's illustrations in moving halftone (still under

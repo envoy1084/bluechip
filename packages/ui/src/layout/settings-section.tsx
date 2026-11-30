@@ -1,7 +1,7 @@
-import { Icon, type IconName } from "@bluechip/ui/icons/icon"
-import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
-import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
+import { Icon, type IconName } from "../icons/icon.tsx"
+import { Illustration, type IllustrationName } from "../illustrations/illustration.tsx"
+import { cn } from "../lib/cn.ts"
 
 /**
  * A card of settings, named by its title: its illustration, title and what it is for, with `action` beside them (a

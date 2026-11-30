@@ -1,7 +1,7 @@
-import { Switch } from "@bluechip/ui/components/switch"
-import { cn } from "@bluechip/ui/lib/cn"
 import { useId } from "react"
-import { FieldHelp } from "./FieldHelp.tsx"
+import { cn } from "../../lib/cn.ts"
+import { Switch } from "../switch.tsx"
+import { FieldHelp } from "./field-help.tsx"
 
 /** A setting that is on or off, with what it means beside it. */
 export function ToggleField(

@@ -1,6 +1,6 @@
-import { cn } from "@bluechip/ui/lib/cn"
 import { type ReactNode, useId } from "react"
-import { SectionHeader } from "./SectionHeader.tsx"
+import { cn } from "../lib/cn.ts"
+import { SectionHeader } from "./section-header.tsx"
 
 /** A titled part of a page, its heading naming the region, with a line on what it holds and its links on the right. */
 export function PageSection(

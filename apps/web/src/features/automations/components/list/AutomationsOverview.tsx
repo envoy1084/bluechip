@@ -1,7 +1,7 @@
+import { FilterTabs as SharedFilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
 import { NumberRoll } from "@bluechip/ui/motion/number-roll"
-import { FilterTabs as SharedFilterTabs } from "../../../../components/FilterTabs.tsx"
 import { localTimeZone } from "../../../../lib/localTime.ts"
 import type { ListedAutomation } from "../../hooks/useListedAutomations.ts"
 import { type Filter, filterCounts, FILTERS, runsToday, summaryDetail, summaryHeadline } from "../../model/standing.ts"

@@ -1,5 +1,5 @@
-import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
+import { cn } from "../lib/cn.ts"
 
 /**
  * The head of a part of a page, the same size everywhere: its title (named by `id`, for the section's

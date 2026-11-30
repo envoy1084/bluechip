@@ -1,5 +1,5 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from "@bluechip/ui/components/tooltip"
-import { Icon } from "@bluechip/ui/icons/icon"
+import { Icon } from "../../icons/icon.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip.tsx"
 
 /**
  * A field's explanation behind an (i) beside its label, so a form of many fields stays short. A problem is never put

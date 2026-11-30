@@ -14,12 +14,12 @@ import {
   SidebarRail
 } from "@bluechip/ui/components/sidebar"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
+import { FrameActionsProvider } from "@bluechip/ui/layout/frame-actions"
 import { useAtomMount, useAtomValue } from "@effect/atom-react/Hooks"
 import { Link, Navigate, Outlet, useMatchRoute } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
 import { meAtom } from "../../../atoms/account.ts"
-import { FrameActionsProvider } from "../../../components/layout/FrameActions.tsx"
 import { PaperBadge, PaperBanner } from "../../../components/layout/PaperBadge.tsx"
 import { SignedIn } from "../../../components/SignedIn.tsx"
 import { liveEventAtom } from "../../../lib/api/events.ts"

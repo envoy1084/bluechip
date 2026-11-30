@@ -1,11 +1,11 @@
-import { InputGroup, InputGroupInput, InputGroupText } from "@bluechip/ui/components/input-group"
-import { Slider } from "@bluechip/ui/components/slider"
-import { Toggle } from "@bluechip/ui/components/toggle"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@bluechip/ui/components/tooltip"
-import { Icon } from "@bluechip/ui/icons/icon"
-import { cn } from "@bluechip/ui/lib/cn"
 import { useId, useState } from "react"
-import { FieldHelp } from "./FieldHelp.tsx"
+import { Icon } from "../../icons/icon.tsx"
+import { cn } from "../../lib/cn.ts"
+import { InputGroup, InputGroupInput, InputGroupText } from "../input-group.tsx"
+import { Slider } from "../slider.tsx"
+import { Toggle } from "../toggle.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip.tsx"
+import { FieldHelp } from "./field-help.tsx"
 
 type NumberUnit = "dollars" | "percent" | "count" | "ether"
 

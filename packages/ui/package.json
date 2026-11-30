@@ -15,6 +15,7 @@
     "./icons/*": "./src/icons/*.tsx",
     "./components/*": "./src/components/*.tsx",
     "./bluechip/*": "./src/bluechip/*.tsx",
+    "./layout/*": "./src/layout/*.tsx",
     "./motion/use-*": "./src/motion/use-*.ts",
     "./motion/halftone/*": "./src/motion/halftone/*.ts",
     "./motion/*": "./src/motion/*.tsx",

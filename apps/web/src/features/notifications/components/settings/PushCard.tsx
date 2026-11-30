@@ -1,7 +1,7 @@
 import { Button } from "@bluechip/ui/components/button"
 import { Switch } from "@bluechip/ui/components/switch"
+import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useAtomSet } from "@effect/atom-react/Hooks"
-import { SettingsRow, SettingsSection } from "../../../../components/layout/SettingsSection.tsx"
 import { pushKeys, unsubscribePushAtom } from "../../atoms/notifications.ts"
 import { type PushState, usePushDevice } from "../../hooks/usePushDevice.ts"
 

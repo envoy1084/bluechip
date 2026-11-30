@@ -1,11 +1,11 @@
 import type { AuditType } from "@bluechip/domain/audit/Audit"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
 import { Input } from "@bluechip/ui/components/input"
 import { InputGroup, InputGroupButton, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon } from "@bluechip/ui/icons/icon"
-import { FilterTabs } from "../../../components/FilterTabs.tsx"
 import { AUDIT_RANGES, type AuditDays, type AuditRangePreset } from "../model/auditRange.ts"
 import { AUDIT_TYPES } from "../model/auditText.ts"
 

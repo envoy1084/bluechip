@@ -1,4 +1,6 @@
 import type { Me } from "@bluechip/domain/Account"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Logo } from "@bluechip/ui/bluechip/logo"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
@@ -8,8 +10,6 @@ import { Navigate } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { meAtom } from "../atoms/account.ts"
 import { accountView } from "../lib/accountView.ts"
-import { IllustratedEmpty } from "./IllustratedEmpty.tsx"
-import { LoadProblem } from "./LoadProblem.tsx"
 
 /** A page of its own for when the account itself can't be shown: the logo, then what happened. */
 function Standalone({ children }: Readonly<{ children: ReactNode }>) {

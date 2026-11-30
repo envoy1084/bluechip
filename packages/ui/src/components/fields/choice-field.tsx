@@ -1,6 +1,6 @@
-import { ToggleGroup, ToggleGroupItem } from "@bluechip/ui/components/toggle-group"
-import { cn } from "@bluechip/ui/lib/cn"
-import { FieldHelp } from "./FieldHelp.tsx"
+import { cn } from "../../lib/cn.ts"
+import { ToggleGroup, ToggleGroupItem } from "../toggle-group.tsx"
+import { FieldHelp } from "./field-help.tsx"
 
 /** One of a few settings, each said in words. */
 export function ChoiceField<A extends string | number>(

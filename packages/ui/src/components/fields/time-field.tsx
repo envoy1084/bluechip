@@ -1,6 +1,6 @@
-import { TimePicker } from "@bluechip/ui/components/time-picker"
-import { cn } from "@bluechip/ui/lib/cn"
 import { useId } from "react"
+import { cn } from "../../lib/cn.ts"
+import { TimePicker } from "../time-picker.tsx"
 
 /** A time of day, 24-hour, its label above it (or only for screen readers, where the row already says it). */
 export function TimeField(

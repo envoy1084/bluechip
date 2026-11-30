@@ -1,6 +1,7 @@
 import type { Conversation } from "@bluechip/domain/assistant/Conversation"
 import type { ConversationId } from "@bluechip/domain/Ids"
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import {
   DropdownMenu,
@@ -31,7 +32,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type RefObject, useRef, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { assistantReactivityKey, conversationsAtom, deleteConversationAtom } from "../atoms/assistant.ts"
 
