@@ -7,9 +7,10 @@ import { useAtomValue } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
+import { agentUsageAtom } from "../../../../atoms/agents.ts"
 import { gasSettingAtom } from "../../../../atoms/gas.ts"
 import { agentPerformanceAtom } from "../../atoms/performance.ts"
-import { modeLine, paidLine, sponsoredLine } from "../../model/gasText.ts"
+import { modeLine, monthLine, paidLine, sponsoredLine } from "../../model/gasText.ts"
 import { SCOPE_WORDS } from "../../model/scopeWords.ts"
 
 // A value still loading keeps its row's height; one that failed says so in place.
@@ -20,10 +21,12 @@ function valueOf<A>(result: AsyncResult.AsyncResult<A, unknown>, words: (value: 
 }
 
 /**
- * Its gas: what its trades have paid, who pays now and this month's sponsored gas (the account's, which every agent
- * draws on), and what its rules check, which decides how much each trade costs.
+ * Its gas: what it has paid this month (sponsored and from your cash) and over its trades, who pays now and this
+ * month's sponsored gas (the account's, which every agent draws on), and what its rules check, which decides how much
+ * each trade costs.
  */
 export function GasCard({ agent }: Readonly<{ agent: Agent }>) {
+  const usage = useAtomValue(agentUsageAtom(agent.id))
   const performance = useAtomValue(agentPerformanceAtom(agent.id))
   const setting = useAtomValue(gasSettingAtom)
   const scope = SCOPE_WORDS[agent.scope]
@@ -38,11 +41,14 @@ export function GasCard({ agent }: Readonly<{ agent: Agent }>) {
       />
       <div className="grid gap-3 rounded-lg bg-white p-4 shadow-e1">
         <OrderPreview>
-          <OrderPreviewRow label="It has paid">
+          <OrderPreviewRow label="This month" className="flex-wrap">
+            {valueOf(usage, (read) => monthLine(read.gasThisMonth))}
+          </OrderPreviewRow>
+          <OrderPreviewRow label="Since it started">
             {valueOf(performance, (read) => paidLine(read.costs.gasWei))}
           </OrderPreviewRow>
           <OrderPreviewRow label="Paid by">{valueOf(setting, modeLine)}</OrderPreviewRow>
-          <OrderPreviewRow label="Sponsored this month" className="flex-wrap">
+          <OrderPreviewRow label="Your sponsored gas" className="flex-wrap">
             {valueOf(setting, sponsoredLine)}
           </OrderPreviewRow>
         </OrderPreview>

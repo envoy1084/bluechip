@@ -1,7 +1,8 @@
+import { AgentGas } from "@bluechip/domain/agents/Agent"
 import { GasSetting } from "@bluechip/domain/gas/GasSetting"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
-import { modeLine, paidLine, sponsoredLine } from "../../../../../src/features/agents/model/gasText.ts"
+import { modeLine, monthLine, paidLine, sponsoredLine } from "../../../../../src/features/agents/model/gasText.ts"
 
 const setting = new GasSetting({
   mode: "sponsoredFirst",
@@ -24,6 +25,30 @@ describe("paidLine", () => {
 
   it("says it paid none", () => {
     assert.strictEqual(paidLine(0n), "None paid yet.")
+  })
+})
+
+describe("monthLine", () => {
+  it.each([
+    { name: "none paid", sponsoredUsd: 0, usdcUsd: 0, expected: "None yet this month." },
+    { name: "all sponsored", sponsoredUsd: 0.42, usdcUsd: 0, expected: "$0.42, all sponsored." },
+    { name: "all from your cash", sponsoredUsd: 0, usdcUsd: 1.5, expected: "$1.50, all from your cash." },
+    {
+      name: "some of each",
+      sponsoredUsd: 0.3,
+      usdcUsd: 0.12,
+      expected: "$0.42: $0.30 sponsored, $0.12 from your cash."
+    },
+    { name: "under a cent in all", sponsoredUsd: 0.004, usdcUsd: 0, expected: "Under $0.01, all sponsored." },
+    {
+      name: "a part under a cent",
+      sponsoredUsd: 0.5,
+      usdcUsd: 0.003,
+      expected: "$0.50: $0.50 sponsored, under $0.01 from your cash."
+    },
+    { name: "exactly a cent", sponsoredUsd: 0.01, usdcUsd: 0, expected: "$0.01, all sponsored." }
+  ])("$name", ({ expected, sponsoredUsd, usdcUsd }) => {
+    assert.strictEqual(monthLine(new AgentGas({ sponsoredUsd, usdcUsd })), expected)
   })
 })
 
