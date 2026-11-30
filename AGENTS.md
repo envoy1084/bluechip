@@ -66,7 +66,8 @@ more detail:
   engine on networked runners (`platform/engine/`): its own database (`ENGINE_DATABASE_URL`, `cluster_*` tables
   created by Effect's own migrations), 2,048 shards a group, each entity and workflow in a shard group
   (`ShardGroups.ts`). Valkey holds rate limits, prices, idempotent replies, switches' cache and live events.
-- **`apps/uikit`**: a TanStack Router single-page app (`pnpm --filter @bluechip/uikit dev`, port 4000). Its `/social`
+- **`apps/uikit`**: a TanStack Router single-page app (`pnpm --filter @bluechip/uikit dev`, port 4000): the kit of the
+  web app, by surface (`src/kit/registry.ts`). Its `/social`
   page holds the web app's link previews and icons, which `node scripts/bin.ts og` renders into `apps/web/public/`
   (rerun it after changing them; the PNGs are committed).
 - **`apps/e2e`**: the web app in Chromium against the real server and its own devnet, with a virtual passkey
@@ -327,9 +328,11 @@ imports `modules/` (except `platform/db/schema.ts`).
 
 ### Screens and copy
 
-The brand kit artifact (`kit/views/screens.js` and `screens.css`) is the reference for every screen: follow its layout
-and copy with the components of `@bluechip/ui`. Never ship its example scaffolding (`Example` flags, example patterns,
-simulated actions or fake data); show real data or an honest empty state.
+The web app is the source of truth for every screen, and the component kit (`apps/uikit`) shows it: each surface's
+screens whole, then each `@bluechip/ui` component in the screen it lives in, its states switched in place
+(`StateSwitch`), with when to use it (`apps/uikit/src/kit/`, pages listed in `kit/registry.ts`). A new component or
+state goes in the kit with the screen that uses it. The kit's examples are marked as examples; the web app never shows
+example data: real data or an honest empty state.
 
 Copy never uses a middle dot (`·`) as a separator. Write it as people speak: a sentence, commas or joining words
 ("Chainlink $152.04, 0.3% apart", "Locked with Face ID until 21 Feb", "$50 of Nvidia").
