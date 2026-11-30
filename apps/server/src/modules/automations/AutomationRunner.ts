@@ -17,6 +17,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type { Address } from "viem"
+import { Switches } from "../../platform/switches/Switches.ts"
 import { AutomationsRuns, AutomationsSkipped, BatchesCreated, count } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
@@ -69,6 +70,7 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
       const slots = yield* RunSlots
       const analytics = yield* Analytics
       const agentStore = yield* AgentStore
+      const switches = yield* Switches
       const accounts = yield* Accounts
       const balances = yield* AccountBalances
       const market = yield* MarketPrices
@@ -226,6 +228,20 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
         const started = yield* runs.start({ automationId, userId: row.userId, windowKey, trigger })
         if (started.row.outcome !== "running") return
 
+        // Skipped before it counts against the day's runs: bluechip has automations switched off, or the agent it runs
+        // for is paused.
+        const switchedOff = yield* switches.require("automations").pipe(Effect.flip, Effect.option)
+        const agent = row.agentId === null ? undefined : yield* agentStore.get(row.agentId)
+        const held = switchedOff._tag === "Some" ?
+          { skip: "switch" as const, reason: "bluechip paused automations for now, so nothing was traded." } :
+          agent?.paused === true ?
+          { skip: "agentPaused" as const, reason: `${agent.name} is paused, so nothing was traded.` } :
+          undefined
+        if (held !== undefined) {
+          yield* runs.finish(started.row.id, { outcome: "skipped", conditions: [], intentIds: [], ...held })
+          return
+        }
+
         // Past the day's runs, the run is recorded as skipped and nothing is traded.
         const limited = yield* entitlements.consume(row.userId as UserId, "automations.runs", 1, {
           fact: started.row.id
@@ -236,7 +252,8 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
             outcome: "skipped",
             reason: limitSentence(limited.value, null),
             conditions: [],
-            intentIds: []
+            intentIds: [],
+            skip: "limit"
           })
           return
         }

@@ -11,8 +11,9 @@ import {
   Unavailable
 } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
-import type { Address, SigningRequestId, UserId } from "@bluechip/domain/Ids"
+import type { Address, SigningRequestId, TransferId, UserId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
+import { formatDollars } from "@bluechip/domain/policies/Format"
 import { SigningRequest, type Transfer } from "@bluechip/domain/portfolio/Transfer"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import { and, eq, isNotNull } from "drizzle-orm"
@@ -24,6 +25,7 @@ import * as Option from "effect/Option"
 import { typeid } from "typeid-js"
 import { encodeFunctionData, erc20Abi, getAddress, type Hex, isAddress, zeroAddress } from "viem"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import {
   count,
@@ -34,7 +36,7 @@ import {
 } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { Analytics } from "../analytics/Analytics.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
+import { AuditLog } from "../audit/AuditLog.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { OwnerOperations, type OwnerPasskey } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
@@ -65,7 +67,8 @@ export class Withdrawals extends Context.Service<Withdrawals, {
       const deployment = yield* ChainDeployment
       const { usdc } = deployment
       const live = yield* LiveEvents
-      const outbox = yield* NotificationOutbox
+      const events = yield* EventLog
+      const audit = yield* AuditLog
       const balances = yield* AccountBalances
       const owners = yield* Accounts
       const operations = yield* OwnerOperations
@@ -88,10 +91,10 @@ export class Withdrawals extends Context.Service<Withdrawals, {
         function*(transferId: string, owner: Owner, passkey: OwnerPasskey, userOpHash: Hex) {
           const outcome = yield* operations.wait(passkey, userOpHash, "withdrawal").pipe(Effect.result)
           const settledAt = yield* DateTime.now
-          // The withdrawal's end and its event in the notifications' outbox, in one transaction.
-          const row = yield* db.transaction(() =>
+          // The withdrawal's end and its event (its notification is made from it), in one transaction.
+          const row = yield* db.transaction((tx) =>
             Effect.gen(function*() {
-              const [row] = yield* db.update(transfers).set(
+              const [row] = yield* tx.update(transfers).set(
                 outcome._tag === "Success"
                   ? {
                     status: outcome.success.success ? "confirmed" : "failed",
@@ -101,11 +104,23 @@ export class Withdrawals extends Context.Service<Withdrawals, {
                   : { status: "failed", settledAt }
               ).where(eq(transfers.id, transferId as `transfer_${string}`)).returning()
               if (row !== undefined) {
-                yield* outbox.write(LiveEvent.cases.TransferUpdated.make({ transfer: toTransfer(row) }), owner.id)
+                const transferId = row.id as TransferId
+                yield* events.append(
+                  tx,
+                  row.status === "confirmed" ?
+                    { _tag: "WithdrawalConfirmed", transferId, txHash: row.txHash! } :
+                    {
+                      _tag: "WithdrawalFailed",
+                      transferId,
+                      reason: row.txHash === null ? "notIncluded" : "reverted"
+                    },
+                  { userId: owner.id, account: owner.account }
+                )
               }
               return row
             })
           ).pipe(Effect.orDie)
+          if (row !== undefined) yield* events.wake
 
           if (row !== undefined) {
             const outcome = row.status === "confirmed" ? "sent" : "failed"
@@ -199,25 +214,48 @@ export class Withdrawals extends Context.Service<Withdrawals, {
           priority: "yours"
         })
 
-        const [row] = yield* db.insert(transfers).values({
-          id: typeid("transfer").toString() as `transfer_${string}`,
-          userId: owner.id as `user_${string}`,
-          kind: "withdrawal",
-          asset: "USDC",
-          amount: BigInt(request.payload["amount"]!),
-          from: owner.account,
-          to: request.payload["to"]!,
-          status: "pending",
-          userOpHash,
-          createdAt: yield* DateTime.now
-        }).returning().pipe(Effect.orDie)
+        // The withdrawal, its audit entry and its event, in one transaction.
+        const row = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const [row] = yield* tx.insert(transfers).values({
+              id: typeid("transfer").toString() as `transfer_${string}`,
+              userId: owner.id as `user_${string}`,
+              kind: "withdrawal",
+              asset: "USDC",
+              amount: BigInt(request.payload["amount"]!),
+              from: owner.account,
+              to: request.payload["to"]!,
+              status: "pending",
+              userOpHash,
+              createdAt: yield* DateTime.now
+            }).returning()
+            yield* audit.record(tx, {
+              userId: owner.id,
+              actor: "user",
+              via: "web",
+              action: "withdrawal.send",
+              target: { type: "transfer", id: row.id },
+              outcome: "allowed",
+              summary: `Withdrew ${formatDollars(row.amount)} of USDC`
+            })
+            yield* events.append(tx, {
+              _tag: "WithdrawalSent",
+              transferId: row.id as TransferId,
+              asset: "USDC",
+              amount: row.amount,
+              userOpHash
+            }, { userId: owner.id, account: owner.account })
+            return row!
+          })
+        ).pipe(Effect.orDie)
+        yield* events.wake
 
         yield* analytics.capture(owner.id, {
           _tag: "withdrawal_requested",
-          usd_bucket: usdBucket(usd(row!.amount))
-        }, { id: row!.id, at: row!.createdAt })
-        yield* track(row!.id, owner, passkey, userOpHash)
-        return toTransfer(row!)
+          usd_bucket: usdBucket(usd(row.amount))
+        }, { id: row.id, at: row.createdAt })
+        yield* track(row.id, owner, passkey, userOpHash)
+        return toTransfer(row)
       })
 
       return Withdrawals.of({ prepare, confirm })

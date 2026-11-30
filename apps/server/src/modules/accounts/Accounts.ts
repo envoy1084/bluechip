@@ -3,6 +3,7 @@ import { Account, type Eligibility, Me, Passkey, User } from "@bluechip/domain/A
 import { zoneOf } from "@bluechip/domain/automations/Time"
 import { InvalidRequest } from "@bluechip/domain/Errors"
 import type { Address, PasskeyId, UserId } from "@bluechip/domain/Ids"
+import { FREE_PLAN } from "@bluechip/domain/plans/Plan"
 import * as SmartAccount from "@namera-ai/sdk/effect/accounts/SmartAccount"
 import { and, asc, eq, isNotNull, ne } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -13,10 +14,13 @@ import * as Option from "effect/Option"
 import { typeid } from "typeid-js"
 import { toWebAuthnAccount } from "viem/account-abstraction"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { Namera } from "../../platform/namera/Namera.ts"
 import { count, UsersEligibility, UsersSignedUp } from "../../platform/telemetry/Metrics.ts"
 import { Analytics } from "../analytics/Analytics.ts"
+import { AuditLog } from "../audit/AuditLog.ts"
 import type { NewPasskey } from "../auth/WebAuthn.ts"
+import { userPlans } from "../plans/tables.ts"
 import { accounts, passkeys, users } from "./tables.ts"
 
 export type PasskeyRow = typeof passkeys.$inferSelect
@@ -99,6 +103,8 @@ export class Accounts extends Context.Service<Accounts, {
       const chain = yield* ChainClient
       const namera = yield* Namera
       const analytics = yield* Analytics
+      const audit = yield* AuditLog
+      const events = yield* EventLog
 
       const register = Effect.fn("Accounts.register")(function*(input: {
         readonly displayName: string | undefined
@@ -134,9 +140,40 @@ export class Accounts extends Context.Service<Accounts, {
               lastUsedAt: now
             })
             yield* tx.insert(accounts).values({ userId, address: kernel.address, createdAt: now })
+
+            // Everyone starts on the default plan, written down so a plan is never read from a missing row.
+            yield* tx.insert(userPlans).values({
+              id: crypto.randomUUID(),
+              userId,
+              plan: FREE_PLAN.name,
+              version: FREE_PLAN.version,
+              source: "default",
+              reason: null,
+              from: now
+            })
+
+            const owner = { userId: userId as UserId, account: kernel.address as Address }
+            yield* audit.record(tx, {
+              userId: owner.userId,
+              actor: "user",
+              via: "web",
+              action: "account.create",
+              target: { type: "account", id: kernel.address },
+              outcome: "allowed",
+              summary: "Account created"
+            })
+            yield* events.append(tx, { _tag: "AccountCreated", passkeyId: passkeyId as PasskeyId }, owner)
+            yield* events.append(tx, {
+              _tag: "PlanAssigned",
+              plan: FREE_PLAN.name,
+              version: FREE_PLAN.version,
+              by: null,
+              reason: "default"
+            }, owner)
             return user!
           })
         ).pipe(Effect.orDie)
+        yield* events.wake
 
         const me = new Me({
           user: toUser(user),

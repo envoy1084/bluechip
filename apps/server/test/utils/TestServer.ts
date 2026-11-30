@@ -1,8 +1,9 @@
-// The server in a test: every route the web app calls, served in memory (`NodeHttpServer.layerTest`), on the app's
-// services wired as in production, over the test stores, this worker's devnet and a runner of the engine of the
-// server's own. Market data is `TestAlpaca`'s, embeddings are the test embedder's, analytics go nowhere, and the
-// assistant has no model (trading tests never ask it). Schedules and watchers are off (`SCHEDULES_ENABLED`), so tests
-// run each sweep for their own user.
+// The server in a test: the `api` role's routes served in memory (`NodeHttpServer.layerTest`) and the workers'
+// entities, workflows and consumers, on the features' services wired as in production, over the test stores, this
+// worker's devnet and a runner of the engine of the server's own. Market data is `TestAlpaca`'s, embeddings are the
+// test embedder's, analytics go nowhere, and the assistant has no model (trading tests never ask it). `control`'s
+// singletons are left out and schedules are off (`SCHEDULES_ENABLED`): they sweep everyone's rows, and tests run each
+// sweep for their own user.
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import * as Chat from "effect/chat/Chat"
@@ -10,7 +11,6 @@ import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as Layer from "effect/Layer"
-import { ApiRoutes } from "../../src/Api.ts"
 import { AppConfig } from "../../src/config/AppConfig.ts"
 import { Analytics } from "../../src/modules/analytics/Analytics.ts"
 import { AssistantModels } from "../../src/modules/assistant/AssistantModels.ts"
@@ -22,13 +22,14 @@ import { Embeddings } from "../../src/platform/embeddings/Embeddings.ts"
 import { EventConsumers } from "../../src/platform/eventlog/EventConsumers.ts"
 import { EventLog } from "../../src/platform/eventlog/EventLog.ts"
 import { EventPartitions } from "../../src/platform/eventlog/Partitions.ts"
-import { OriginCheckMiddleware } from "../../src/platform/http/OriginCheck.ts"
-import { RequestIdMiddleware } from "../../src/platform/http/RequestId.ts"
 import { Keys } from "../../src/platform/keys/Keys.ts"
 import { LiveEvents } from "../../src/platform/live/LiveEvents.ts"
-import { RateLimiterLive, RateLimitMiddleware } from "../../src/platform/ratelimit/RateLimits.ts"
+import { RateLimiterLive } from "../../src/platform/ratelimit/RateLimits.ts"
 import { Switches } from "../../src/platform/switches/Switches.ts"
-import { ServicesLive } from "../../src/Services.ts"
+import { TelemetryConfig } from "../../src/platform/telemetry/TelemetryConfig.ts"
+import { ApiRoutes } from "../../src/roles/Api.ts"
+import { FeaturesLive } from "../../src/roles/Features.ts"
+import { AssistantLive, AutomationsLive, NotifyLive, TradingLive } from "../../src/roles/Workers.ts"
 import { TestAlpaca } from "./TestAlpaca.ts"
 import { TestConfig } from "./TestConfig.ts"
 import { dropEngineTables, testRunner } from "./TestEngine.ts"
@@ -46,16 +47,17 @@ const NoModels = Layer.succeed(
 const engine = (prefix: string) => Layer.merge(testRunner("all", prefix), dropEngineTables(prefix))
 
 /** The server, its services and the devnet, for a test file: `prefix` names its engine's tables. */
-export const TestServer = (prefix: string) => {
-  const server = HttpRouter.serve(
-    Layer.mergeAll(ApiRoutes, RequestIdMiddleware, OriginCheckMiddleware, RateLimitMiddleware),
-    {
-      disableLogger: true,
-      disableListenLog: true
-    }
+export const TestServer = (prefix: string) =>
+  Layer.mergeAll(
+    HttpRouter.serve(ApiRoutes, { disableLogger: true, disableListenLog: true }).pipe(
+      Layer.provideMerge(NodeHttpServer.layerTest)
+    ),
+    TradingLive,
+    AutomationsLive,
+    AssistantLive,
+    NotifyLive
   ).pipe(
-    Layer.provideMerge(NodeHttpServer.layerTest),
-    Layer.provideMerge(ServicesLive),
+    Layer.provideMerge(FeaturesLive),
     Layer.provide(ReferencePrices.layerUncached),
     Layer.provideMerge(Layer.mergeAll(NoModels, Embeddings.layerTest, Analytics.layerNoop)),
     Layer.provide(Layer.merge(Chat.layer, FetchHttpClient.layer)),
@@ -69,11 +71,7 @@ export const TestServer = (prefix: string) => {
       EventConsumers.layer
     )),
     Layer.provideMerge(Layer.mergeAll(TestDatabase, TestValkey(), engine(prefix), TestAlpaca, TestObjectStorage)),
-    Layer.provideMerge(AppConfig.layer),
+    Layer.provideMerge(Layer.merge(AppConfig.layer, TelemetryConfig.layer)),
     Layer.provide(TestConfig),
     Layer.provideMerge(DevnetTest.layer)
   )
-  // The pre-v1 services' graph doesn't type-check fully yet, so its requirements read as `any`; it builds at runtime
-  // (the e2e tests prove it). Rebuilding each feature on the v1 roles makes this cast go.
-  return server as unknown as Layer.Layer<Layer.Success<typeof server>, Layer.Error<typeof server>>
-}

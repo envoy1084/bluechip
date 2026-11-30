@@ -8,7 +8,6 @@ import {
 import { NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { ChannelLinkId, ConversationId, UserId } from "@bluechip/domain/Ids"
-import { notificationOfChatLink } from "@bluechip/domain/notifications/Drafts"
 import { and, asc, eq, gt, isNull } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -16,12 +15,12 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { createHash, randomInt } from "node:crypto"
 import { typeid } from "typeid-js"
-import { Database } from "../../platform/db/Database.ts"
+import { Database, type Transaction } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { ChannelsLinks as ChannelsLinksMetric, count } from "../../platform/telemetry/Metrics.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
 import { channelLinkCodes, channelLinks } from "./tables.ts"
 import { TelegramConfig } from "./telegram/TelegramConfig.ts"
 
@@ -51,6 +50,8 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
   readonly redeem: (code: string, origin: ChatOrigin) => Effect.Effect<ChannelLinkRow | undefined>
   /** The link of a chat, while it is linked. */
   readonly ofChat: (platform: Platform, chatId: string) => Effect.Effect<ChannelLinkRow | undefined>
+  /** The link with this id, linked or not. */
+  readonly get: (id: string) => Effect.Effect<ChannelLinkRow | undefined>
   /** The user's linked chats, on one platform or all. */
   readonly ofUser: (userId: UserId, platform?: Platform | undefined) => Effect.Effect<ReadonlyArray<ChannelLinkRow>>
   readonly list: (userId: UserId) => Effect.Effect<ReadonlyArray<ChannelLink>>
@@ -67,7 +68,7 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
     ChannelLinks,
     Effect.gen(function*() {
       const db = yield* Database
-      const outbox = yield* NotificationOutbox
+      const events = yield* EventLog
       const live = yield* LiveEvents
       const audit = yield* AuditLog
       const analytics = yield* Analytics
@@ -103,22 +104,46 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
         })
       })
 
-      // The notification goes to the outbox in the change's transaction; the rest is told once it's committed.
-      const notify = (row: ChannelLinkRow, change: "linked" | "unlinked" | "blocked") =>
-        outbox.notify(notificationOfChatLink(row, change), row.userId as UserId)
+      // The change's audit entry and event (its notification is made from it), in the change's transaction; the rest
+      // is told once it's committed.
+      const recorded = Effect.fnUntraced(function*(
+        tx: Transaction,
+        row: ChannelLinkRow,
+        change: "linked" | "unlinked" | "blocked"
+      ) {
+        const userId = row.userId as UserId
+        yield* audit.record(tx, {
+          userId,
+          actor: change === "blocked" ? "system" : "user",
+          via: change === "blocked" ? "telegram" : row.platform,
+          action: change === "linked" ? "channel.link" : "channel.unlink",
+          target: { type: "channelLink", id: row.id },
+          outcome: "allowed",
+          reason: change === "blocked" ? "blocked" : null,
+          summary: change === "linked" ?
+            "Telegram linked" :
+            change === "blocked" ?
+            "Telegram unlinked: the bot was blocked" :
+            "Telegram unlinked"
+        })
+        yield* events.append(
+          tx,
+          change === "linked" ?
+            { _tag: "ChannelLinked", linkId: row.id as ChannelLinkId, platform: row.platform } :
+            {
+              _tag: "ChannelUnlinked",
+              linkId: row.id as ChannelLinkId,
+              platform: row.platform,
+              blocked: change === "blocked"
+            },
+          { userId, account: null }
+        )
+      })
 
       const told = (row: ChannelLinkRow, change: "linked" | "unlinked" | "blocked") =>
         Effect.andThen(
-          live.publish(LiveEvent.cases.AccountChanged.make({}), row.userId as UserId),
-          audit.record({
-            userId: row.userId as UserId,
-            actor: change === "blocked" ? "system" : "owner",
-            action: change === "linked" ? "channel.linked" : "channel.unlinked",
-            subjectType: "channelLink",
-            subjectId: row.id,
-            data: change === "blocked" ? { platform: row.platform, reason: "blocked" } : { platform: row.platform }
-          }).pipe(
-            Effect.andThen(count(ChannelsLinksMetric, { platform: row.platform, change })),
+          Effect.andThen(events.wake, live.publish(LiveEvent.cases.AccountChanged.make({}), row.userId as UserId)),
+          count(ChannelsLinksMetric, { platform: row.platform, change }).pipe(
             Effect.andThen(
               row.platform !== "telegram" ? Effect.void : analytics.capture(row.userId as UserId, {
                 _tag: change === "linked" ? "telegram_linked" : "telegram_unlinked"
@@ -129,6 +154,12 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
             )
           )
         )
+
+      const get = Effect.fn("ChannelLinks.get")(function*(id: string) {
+        const [row] = yield* db.select().from(channelLinks).where(eq(channelLinks.id, id as `channellink_${string}`))
+          .pipe(Effect.orDie)
+        return row
+      })
 
       const ofChat = Effect.fn("ChannelLinks.ofChat")(function*(platform: Platform, chatId: string) {
         const [row] = yield* db.select().from(channelLinks).where(and(
@@ -141,7 +172,7 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
 
       const redeem = Effect.fn("ChannelLinks.redeem")(function*(code: string, origin: ChatOrigin) {
         const now = yield* DateTime.now
-        const linked = yield* db.transaction(() =>
+        const linked = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             const [used] = yield* db.update(channelLinkCodes).set({ usedAt: now }).where(and(
               eq(channelLinkCodes.codeHash, hashOf(code)),
@@ -155,7 +186,7 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
             const before = yield* ofChat(origin.platform, origin.chatId)
             if (before !== undefined) {
               yield* db.update(channelLinks).set({ unlinkedAt: now }).where(eq(channelLinks.id, before.id))
-              yield* notify(before, "unlinked")
+              yield* recorded(tx, before, "unlinked")
             }
             const [row] = yield* db.insert(channelLinks).values({
               id: typeid("channellink").toString() as `channellink_${string}`,
@@ -168,7 +199,7 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
               linkedAt: now,
               unlinkedAt: null
             }).returning()
-            yield* notify(row!, "linked")
+            yield* recorded(tx, row!, "linked")
             return { before, row: row! }
           })
         ).pipe(Effect.orDie)
@@ -189,11 +220,11 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
 
       const close = Effect.fnUntraced(function*(row: ChannelLinkRow, change: "unlinked" | "blocked" = "unlinked") {
         const now = yield* DateTime.now
-        const closed = yield* db.transaction(() =>
+        const closed = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             const [closed] = yield* db.update(channelLinks).set({ unlinkedAt: now })
               .where(and(eq(channelLinks.id, row.id), isNull(channelLinks.unlinkedAt))).returning()
-            if (closed !== undefined) yield* notify(closed, change)
+            if (closed !== undefined) yield* recorded(tx, closed, change)
             return closed
           })
         ).pipe(Effect.orDie)
@@ -226,6 +257,7 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
           .where(eq(channelLinks.id, id)).pipe(Effect.orDie, Effect.asVoid)
 
       return ChannelLinks.of({
+        get,
         createCode,
         redeem,
         ofChat,

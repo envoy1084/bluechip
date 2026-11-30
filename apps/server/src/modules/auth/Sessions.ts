@@ -3,7 +3,6 @@ import type { CurrentUser, RecoveringUser } from "@bluechip/domain/Auth"
 import { NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { Address, PasskeyId, SessionId, UserId } from "@bluechip/domain/Ids"
-import { notificationOfDevice } from "@bluechip/domain/notifications/SecurityDrafts"
 import { and, desc, eq, gt, isNotNull, isNull, ne } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -12,13 +11,13 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import { createHash, randomBytes } from "node:crypto"
 import { typeid } from "typeid-js"
-import { Database } from "../../platform/db/Database.ts"
+import { Database, type Transaction } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { count, DevicesSignedOut } from "../../platform/telemetry/Metrics.ts"
 import { accounts, passkeys } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
 import { sessions } from "./tables.ts"
 
 /** How long a session lasts; signing in again starts a new one. */
@@ -47,6 +46,7 @@ export class Sessions extends Context.Service<Sessions, {
     readonly scope?: Scope | undefined
     /** Notify the user when this is a device they never signed in on (`newDevice`), with the session. */
     readonly tellNewDevice?: boolean | undefined
+    readonly via?: "web" | "telegram" | undefined
   }) => Effect.Effect<{
     readonly id: SessionId
     readonly token: string
@@ -64,6 +64,8 @@ export class Sessions extends Context.Service<Sessions, {
   readonly signOut: (userId: UserId, id: SessionId) => Effect.Effect<void, NotFound>
   /** Signs out every device of the user's but `keep` (none when it is omitted). */
   readonly signOutAll: (userId: UserId, keep?: SessionId | undefined) => Effect.Effect<void>
+  /** The device a session was signed in on. */
+  readonly deviceOf: (id: SessionId) => Effect.Effect<string | undefined>
   /** Signs out every device that signed in with one passkey (one that was removed). */
   readonly signOutPasskey: (passkeyId: string) => Effect.Effect<void>
 }>()("@bluechip/server/Sessions") {
@@ -71,16 +73,37 @@ export class Sessions extends Context.Service<Sessions, {
     Sessions,
     Effect.gen(function*() {
       const db = yield* Database
-      const outbox = yield* NotificationOutbox
+      const events = yield* EventLog
       const audit = yield* AuditLog
       const live = yield* LiveEvents
       const analytics = yield* Analytics
 
-      const signedOut = (userId: UserId, subjectId: string, data: object) =>
-        Effect.andThen(
-          audit.record({ userId, actor: "owner", action: "device.signedOut", subjectType: "session", subjectId, data }),
-          live.publish(LiveEvent.cases.AccountChanged.make({}), userId)
-        )
+      // Each revoked session's audit entry and event, in the transaction that revoked it.
+      const signedOut = Effect.fnUntraced(function*(
+        tx: Transaction,
+        userId: UserId,
+        revoked: ReadonlyArray<{ readonly id: string; readonly device: string }>,
+        actor: "user" | "system"
+      ) {
+        for (const session of revoked) {
+          yield* audit.record(tx, {
+            userId,
+            actor,
+            via: "web",
+            action: "auth.signOut",
+            target: { type: "session", id: session.id },
+            outcome: "allowed",
+            summary: `${session.device} signed out`
+          })
+          yield* events.append(tx, { _tag: "SignedOut", sessionId: session.id as SessionId }, {
+            userId,
+            account: null
+          })
+        }
+      })
+
+      const told = (userId: UserId) =>
+        Effect.andThen(events.wake, live.publish(LiveEvent.cases.AccountChanged.make({}), userId))
 
       const create = Effect.fn("Sessions.create")(function*(input: {
         readonly userId: UserId
@@ -88,6 +111,7 @@ export class Sessions extends Context.Service<Sessions, {
         readonly device: string
         readonly scope?: Scope | undefined
         readonly tellNewDevice?: boolean | undefined
+        readonly via?: "web" | "telegram" | undefined
       }) {
         const scope = input.scope ?? "account"
         const token = randomBytes(32).toString("base64url")
@@ -97,15 +121,16 @@ export class Sessions extends Context.Service<Sessions, {
           DateTime.add(createdAt, { days: SESSION_DAYS })
         const id = typeid("session").toString() as `session_${string}`
 
-        // The session and the new device's notification, in one transaction.
-        const newDevice = yield* db.transaction(() =>
+        // The session, its audit entry and its event (a new device's notification is made from it), in one
+        // transaction.
+        const newDevice = yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            const [seen] = yield* db.select({ id: sessions.id }).from(sessions).where(and(
+            const [seen] = yield* tx.select({ id: sessions.id }).from(sessions).where(and(
               eq(sessions.userId, input.userId as `user_${string}`),
               eq(sessions.device, input.device),
               eq(sessions.scope, "account")
             )).limit(1)
-            yield* db.insert(sessions).values({
+            yield* tx.insert(sessions).values({
               id,
               userId: input.userId as `user_${string}`,
               passkeyId: input.passkeyId as `passkey_${string}`,
@@ -117,12 +142,27 @@ export class Sessions extends Context.Service<Sessions, {
               expiresAt
             })
             const newDevice = scope === "account" && seen === undefined
-            if (newDevice && input.tellNewDevice === true) {
-              yield* outbox.notify(notificationOfDevice({ id, device: input.device }), input.userId)
-            }
+            yield* audit.record(tx, {
+              userId: input.userId,
+              actor: "user",
+              via: input.via ?? "web",
+              action: "auth.signIn",
+              target: { type: "session", id },
+              outcome: "allowed",
+              summary: scope === "recovery" ?
+                `Signed in with a recovery key on ${input.device}` :
+                `Signed in on ${input.device}`
+            })
+            yield* events.append(tx, {
+              _tag: "SignedIn",
+              sessionId: id as SessionId,
+              passkeyId: input.passkeyId,
+              newDevice: newDevice && input.tellNewDevice === true
+            }, { userId: input.userId, account: null })
             return newDevice
           })
         ).pipe(Effect.orDie)
+        yield* events.wake
         if (newDevice && input.tellNewDevice === true) {
           yield* live.publish(LiveEvent.cases.AccountChanged.make({}), input.userId)
         }
@@ -178,10 +218,17 @@ export class Sessions extends Context.Service<Sessions, {
       })
 
       const revoke = Effect.fn("Sessions.revoke")(function*(token: string) {
-        yield* db.update(sessions)
-          .set({ revokedAt: yield* DateTime.now })
-          .where(and(eq(sessions.tokenHash, hash(token)), isNull(sessions.revokedAt)))
-          .pipe(Effect.orDie)
+        const now = yield* DateTime.now
+        const revoked = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const revoked = yield* tx.update(sessions).set({ revokedAt: now })
+              .where(and(eq(sessions.tokenHash, hash(token)), isNull(sessions.revokedAt)))
+              .returning({ id: sessions.id, userId: sessions.userId, device: sessions.device })
+            for (const session of revoked) yield* signedOut(tx, session.userId as UserId, [session], "user")
+            return revoked
+          })
+        ).pipe(Effect.orDie)
+        if (revoked.length > 0) yield* events.wake
       })
 
       const devices = Effect.fn("Sessions.devices")(function*(userId: UserId, current: SessionId) {
@@ -209,32 +256,46 @@ export class Sessions extends Context.Service<Sessions, {
       })
 
       const signOut = Effect.fn("Sessions.signOut")(function*(userId: UserId, id: SessionId) {
-        const revoked = yield* db.update(sessions).set({ revokedAt: yield* DateTime.now }).where(and(
-          eq(sessions.id, id as `session_${string}`),
-          eq(sessions.userId, userId as `user_${string}`),
-          isNull(sessions.revokedAt)
-        )).returning({ id: sessions.id, device: sessions.device }).pipe(Effect.orDie)
+        const now = yield* DateTime.now
+        const revoked = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const revoked = yield* tx.update(sessions).set({ revokedAt: now }).where(and(
+              eq(sessions.id, id as `session_${string}`),
+              eq(sessions.userId, userId as `user_${string}`),
+              isNull(sessions.revokedAt)
+            )).returning({ id: sessions.id, device: sessions.device })
+            yield* signedOut(tx, userId, revoked, "user")
+            return revoked
+          })
+        ).pipe(Effect.orDie)
         if (revoked.length === 0) return yield* new NotFound({ resource: "device", id })
-        yield* signedOut(userId, id, { device: revoked[0]!.device })
+        yield* told(userId)
         yield* count(DevicesSignedOut, { scope: "one" })
         yield* analytics.capture(userId, { _tag: "device_signed_out", scope: "one" }, { id })
       })
 
       const signOutAll = Effect.fn("Sessions.signOutAll")(function*(userId: UserId, keep?: SessionId | undefined) {
-        yield* db.update(sessions).set({ revokedAt: yield* DateTime.now }).where(and(
-          eq(sessions.userId, userId as `user_${string}`),
-          isNull(sessions.revokedAt),
-          keep === undefined ? undefined : ne(sessions.id, keep as `session_${string}`)
-        )).pipe(Effect.orDie)
-        yield* signedOut(userId, keep ?? userId, { everywhere: true, kept: keep ?? null })
+        const now = yield* DateTime.now
+        yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const revoked = yield* tx.update(sessions).set({ revokedAt: now }).where(and(
+              eq(sessions.userId, userId as `user_${string}`),
+              isNull(sessions.revokedAt),
+              keep === undefined ? undefined : ne(sessions.id, keep as `session_${string}`)
+            )).returning({ id: sessions.id, device: sessions.device })
+            yield* signedOut(tx, userId, revoked, keep === undefined ? "system" : "user")
+          })
+        ).pipe(Effect.orDie)
+        yield* told(userId)
         yield* count(DevicesSignedOut, { scope: keep === undefined ? "all" : "others" })
         if (keep !== undefined) {
           yield* analytics.capture(userId, { _tag: "device_signed_out", scope: "others" }, {
-            id: `${keep}:${DateTime.formatIso(yield* DateTime.now)}`
+            id: `${keep}:${DateTime.formatIso(now)}`
           })
         }
       })
 
+      // In the caller's transaction: a removed passkey's sessions end with its removal, which is audited for itself.
       const signOutPasskey = Effect.fn("Sessions.signOutPasskey")(function*(passkeyId: string) {
         yield* db.update(sessions).set({ revokedAt: yield* DateTime.now }).where(and(
           eq(sessions.passkeyId, passkeyId as `passkey_${string}`),
@@ -242,7 +303,23 @@ export class Sessions extends Context.Service<Sessions, {
         )).pipe(Effect.orDie)
       })
 
-      return Sessions.of({ create, user, recovering, revoke, devices, signOut, signOutAll, signOutPasskey })
+      const deviceOf = Effect.fn("Sessions.deviceOf")(function*(id: SessionId) {
+        const [row] = yield* db.select({ device: sessions.device }).from(sessions)
+          .where(eq(sessions.id, id as `session_${string}`)).pipe(Effect.orDie)
+        return row?.device
+      })
+
+      return Sessions.of({
+        deviceOf,
+        create,
+        user,
+        recovering,
+        revoke,
+        devices,
+        signOut,
+        signOutAll,
+        signOutPasskey
+      })
     })
   )
 }

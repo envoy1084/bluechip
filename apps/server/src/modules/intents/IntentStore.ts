@@ -48,7 +48,6 @@ import { agents } from "../agents/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { AgentJournal } from "../journal/AgentJournal.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
 import type { PlannedRoute } from "../routing/RoutePlanner.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { intentRoutes, intents } from "./tables.ts"
@@ -189,7 +188,6 @@ export class IntentStore extends Context.Service<IntentStore, {
       const db = yield* Database
       const events = yield* EventLog
       const live = yield* LiveEvents
-      const outbox = yield* NotificationOutbox
       const audit = yield* AuditLog
       const journal = yield* AgentJournal
       const analytics = yield* Analytics
@@ -424,7 +422,7 @@ export class IntentStore extends Context.Service<IntentStore, {
           // finds the status changed and loses.
           const decision = event._tag === "Decided" ? { decision: event.decision } : {}
           const now = yield* DateTime.now
-          // The change and its event in the notifications' outbox, in one transaction.
+          // The change, its event (notifications are made from it) and its audit entry, in one transaction.
           // Who moved it: you sign, decline and cancel (pausing or removing an agent cancels its intents); the agent's
           // key sends; the rest is bluechip deciding and following.
           const byOwner = event._tag === "Signed" || event._tag === "Declined" || event._tag === "Cancelled"
@@ -435,10 +433,6 @@ export class IntentStore extends Context.Service<IntentStore, {
                 .set({ ...changes, ...decision, status: next.success, updatedAt: now })
                 .where(and(eq(intents.id, row.id), eq(intents.status, row.status))).returning()
               if (updated === undefined) return undefined
-              yield* outbox.write(
-                LiveEvent.cases.IntentChanged.make({ intent: toIntent(updated) }),
-                row.userId as UserId
-              )
               const fact = factOf(updated, event)
               if (fact !== undefined) {
                 yield* events.append(tx, fact, { userId: row.userId as UserId, account: null })

@@ -15,6 +15,7 @@ import {
   AgentsActive,
   AgentsSessionsExpiring,
   AutomationsActive,
+  ConsumerLag,
   DbConnections,
   DeskQueue,
   EmbeddingsBacklog,
@@ -24,8 +25,6 @@ import {
   IntentsOpen,
   MarketFeedGap,
   MarketPriceAge,
-  OutboxAge,
-  OutboxPending,
   record,
   UsersActive
 } from "../../platform/telemetry/Metrics.ts"
@@ -99,12 +98,14 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
       })
 
       const operations = Effect.gen(function*() {
-        const outbox = yield* db.execute<{ readonly n: number; readonly age: number | null }>(
-          sql`select count(*)::int as n, extract(epoch from now() - min(created_at))::float as age
-            from notification_outbox`
-        ).pipe(Effect.orDie)
-        yield* record(OutboxPending, Number(outbox.rows[0]?.n ?? 0), {})
-        yield* record(OutboxAge, Number(outbox.rows[0]?.age ?? 0), {})
+        // Each group's oldest event past its cursors, from the last day's events (a group further behind than that
+        // is an outage the logs already tell).
+        const lag = yield* counts(sql`select c."group" as label,
+            coalesce(extract(epoch from now() - min(e.at)), 0)::int as n
+          from event_cursors c join events e on e.bucket = c.bucket and (e.tx, e.id) > (c.last_tx, c.last_id)
+          where e.at > now() - interval '1 day'
+          group by c."group"`)
+        for (const [group, seconds] of lag) yield* record(ConsumerLag, seconds, { group })
 
         const engine = yield* counts(sql`select entity_type as label, count(*)::int as n from cluster_messages
           where not processed group by entity_type`)
@@ -185,6 +186,7 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
         effect.pipe(Effect.catchCause((cause) => Effect.logWarning("Telemetry gauges failed", cause)))
       yield* Effect.forkScoped(logged(gauges.sampleHourly).pipe(Effect.repeat(Schedule.spaced("1 hour"))))
       yield* logged(gauges.sample).pipe(Effect.repeat(Schedule.spaced("1 minute")))
-    })
+    }),
+    { shardGroup: "singletons" }
   )
 }

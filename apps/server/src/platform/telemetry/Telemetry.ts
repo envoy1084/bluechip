@@ -22,7 +22,6 @@ import { type AxiomConfig, TelemetryConfig } from "./TelemetryConfig.ts"
 export const TICKS: ReadonlySet<string> = new Set([
   "ScheduleWatcher.runDue",
   "PortfolioWatcher.check",
-  "ClusterCron/notifications.outbox.run",
   "TelemetryGauges.sample"
 ])
 

@@ -2,8 +2,7 @@ import { addOwnerCall, removeOwnerCall } from "@bluechip/chain/account/Owners"
 import { PasskeyChange } from "@bluechip/domain/Account"
 import { Conflict, NotFound, SignatureRejected, type Unavailable } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
-import type { SigningRequestId, UserId } from "@bluechip/domain/Ids"
-import { notificationOfPasskey } from "@bluechip/domain/notifications/SecurityDrafts"
+import type { PasskeyId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { type AuthenticationCredential, Ceremony, type RegistrationCredential } from "@bluechip/domain/WebAuthn"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -12,6 +11,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import type { Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { count, Passkeys as PasskeysMetric } from "../../platform/telemetry/Metrics.ts"
 import { Analytics } from "../analytics/Analytics.ts"
@@ -20,7 +20,6 @@ import { Challenges } from "../auth/Challenges.ts"
 import { passkeyLabel } from "../auth/PasskeyLabel.ts"
 import { Sessions } from "../auth/Sessions.ts"
 import { WebAuthn } from "../auth/WebAuthn.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
 import { OwnerOperations } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { Accounts, type PasskeyRow, toPasskey } from "./Accounts.ts"
@@ -68,7 +67,7 @@ export class Passkeys extends Context.Service<Passkeys, {
       const operations = yield* OwnerOperations
       const sessions = yield* Sessions
       const db = yield* Database
-      const outbox = yield* NotificationOutbox
+      const events = yield* EventLog
       const audit = yield* AuditLog
       const live = yield* LiveEvents
       const scope = yield* Effect.scope
@@ -120,25 +119,31 @@ export class Passkeys extends Context.Service<Passkeys, {
           return yield* changed(userId)
         }
 
-        // The owner change and its notification, in one transaction.
-        yield* db.transaction(() =>
+        // The owner change, its audit entry and its event (which the notification is made from), in one transaction.
+        yield* db.transaction((tx) =>
           Effect.gen(function*() {
             yield* accounts.savePasskey(
               row.id,
               adding ? { status: "active", userOpHash: null } : { status: "removed", removedAt: now, userOpHash: null }
             )
             if (!adding) yield* sessions.signOutPasskey(row.id)
-            yield* audit.record({
+            yield* audit.record(tx, {
               userId,
-              actor: "owner",
-              action: adding ? "passkey.added" : "passkey.removed",
-              subjectType: "passkey",
-              subjectId: row.id,
-              data: { label: row.label }
+              actor: "user",
+              via: "web",
+              action: adding ? "owner.add" : "owner.remove",
+              target: { type: "passkey", id: row.id },
+              outcome: "allowed",
+              summary: `${row.label ?? "A passkey"} ${adding ? "added as an owner" : "removed as an owner"}`
             })
-            yield* outbox.notify(notificationOfPasskey(row, adding), userId)
+            yield* events.append(tx, {
+              _tag: adding ? "OwnerAdded" : "OwnerRemoved",
+              passkeyId: row.id as PasskeyId,
+              userOpHash: row.userOpHash!
+            }, { userId, account: null })
           })
         ).pipe(Effect.orDie)
+        yield* events.wake
         yield* count(PasskeysMetric, { change: adding ? "added" : "removed" })
         const owners = (yield* accounts.owners(userId)).length
         yield* analytics.capture(userId, { _tag: adding ? "passkey_added" : "passkey_removed", count_after: owners }, {

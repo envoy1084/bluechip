@@ -3,11 +3,10 @@ import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { assetsOf, readBalances } from "@bluechip/chain/funding/Balances"
 import { fundedBucket, usdBucket } from "@bluechip/domain/analytics/Buckets"
 import { LiveEvent } from "@bluechip/domain/Events"
-import type { UserId } from "@bluechip/domain/Ids"
+import type { Address as AccountAddress, UserId } from "@bluechip/domain/Ids"
 import { reconcile } from "@bluechip/domain/ledger/Reconcile"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, valueOf } from "@bluechip/domain/market/Units"
-import { notificationOfAdjustment } from "@bluechip/domain/notifications/LedgerDrafts"
 import { and, eq, gt, gte, inArray, min, or, sql, sum } from "drizzle-orm"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
@@ -17,6 +16,7 @@ import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
 import { type Address, getAddress } from "viem"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { events } from "../../platform/eventlog/tables.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import {
@@ -33,7 +33,6 @@ import { chainWatchCursors } from "../chainwatch/tables.ts"
 import { transfers } from "../funding/tables.ts"
 import { toTransfer } from "../funding/Transfers.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { trades } from "../trading/tables.ts"
 import { Ledger } from "./Ledger.ts"
@@ -74,13 +73,12 @@ export class Reconciliation extends Context.Service<Reconciliation, {
       const db = yield* Database
       const chain = yield* ChainClient
       const deployment = yield* ChainDeployment
-      const { stocks } = deployment
       const assets = assetsOf(deployment)
       const market = yield* MarketPrices
       const ledger = yield* Ledger
       const analytics = yield* Analytics
       const live = yield* LiveEvents
-      const outbox = yield* NotificationOutbox
+      const eventLog = yield* EventLog
       const balances = yield* AccountBalances
       // Without the chain watch, its cursors say nothing about this chain: balances are read at the head.
       const watching = yield* Config.Boolean("CHAIN_WATCH_ENABLED").pipe(Config.withDefault(true))
@@ -292,8 +290,8 @@ export class Reconciliation extends Context.Service<Reconciliation, {
                     createdAt: now,
                     settledAt: now
                   }).returning()
+                  // Told from the chain watch's `DepositReceived`, which this booking follows.
                   transferRows.push(row!)
-                  yield* outbox.write(LiveEvent.cases.TransferUpdated.make({ transfer: toTransfer(row!) }), userId)
                 }
 
                 const adjustmentRows = result.adjustments.length === 0 ?
@@ -322,10 +320,19 @@ export class Reconciliation extends Context.Service<Reconciliation, {
                       }
                     })
                   ).returning()
+                // Each booked difference is an event, which its notification is made from.
+                const expected = ledgered.get(owner.userId) ?? new Map<string, bigint>()
+                const onchainOf = new Map(assets.map((asset, index) => [asset.symbol, held[index] ?? zero]))
                 for (const row of adjustmentRows) {
-                  const name = stocks.find((stock) => stock.symbol === row.asset)?.name ?? row.asset
-                  const draft = notificationOfAdjustment(row, name)
-                  if (draft !== undefined) yield* outbox.notify(draft, userId)
+                  yield* eventLog.append(tx, {
+                    _tag: "BalanceUnexplained",
+                    asset: row.asset as never,
+                    onChain: onchainOf.get(row.asset) ?? zero,
+                    ledger: expected.get(row.asset) ?? zero,
+                    adjustmentId: row.id,
+                    reason: row.reason,
+                    amount: row.amount
+                  }, { userId, account: owner.address as AccountAddress })
                 }
 
                 yield* tx.insert(reconciliationCursors).values({
@@ -345,6 +352,7 @@ export class Reconciliation extends Context.Service<Reconciliation, {
               if (symbol !== "USDC") yield* ledger.rebuild(userId, symbol)
             }
             if (transferRows.length === 0 && adjustmentRows.length === 0) continue
+            if (adjustmentRows.length > 0) yield* eventLog.wake
 
             for (const row of transferRows) {
               yield* count(Deposits, { network: chain.network })

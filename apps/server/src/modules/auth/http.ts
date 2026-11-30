@@ -14,7 +14,6 @@ import { AppConfig } from "../../config/AppConfig.ts"
 import { count, UsersSignedIn } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { Analytics } from "../analytics/Analytics.ts"
-import { AuditLog } from "../audit/AuditLog.ts"
 import { Challenges } from "./Challenges.ts"
 import { passkeyLabel } from "./PasskeyLabel.ts"
 import { Sessions } from "./Sessions.ts"
@@ -33,7 +32,6 @@ export const AuthHandlers = HttpApiBuilder.group(
     const challenges = yield* Challenges
     const sessions = yield* Sessions
     const webAuthn = yield* WebAuthn
-    const audit = yield* AuditLog
     const analytics = yield* Analytics
 
     // Starts a session for the user on this browser and sets its cookie on the response. A sign-in on a device the
@@ -42,14 +40,6 @@ export const AuthHandlers = HttpApiBuilder.group(
       const request = yield* HttpServerRequest.HttpServerRequest
       const device = deviceOf(request.headers["user-agent"])
       const session = yield* sessions.create({ userId, passkeyId, device, tellNewDevice: !firstSession })
-      yield* audit.record({
-        userId,
-        actor: "owner",
-        action: "device.signedIn",
-        subjectType: "session",
-        subjectId: session.id,
-        data: { device }
-      })
       yield* HttpApiBuilder.securitySetCookie(sessionCookie, session.token, {
         path: "/",
         sameSite: "lax",

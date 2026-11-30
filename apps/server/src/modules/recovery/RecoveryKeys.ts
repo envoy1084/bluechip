@@ -3,7 +3,6 @@ import { revokeCalls } from "@bluechip/chain/policies/Session"
 import { Conflict, type NotFound, SignatureRejected, type Unavailable } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { RecoveryKeyId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
-import { notificationOfRecoveryKey } from "@bluechip/domain/notifications/SecurityDrafts"
 import { AccountRecovery, RecoveryKeyChange } from "@bluechip/domain/recovery/Recovery"
 import { type AuthenticationCredential, Ceremony, type RegistrationCredential } from "@bluechip/domain/WebAuthn"
 import * as Context from "effect/Context"
@@ -15,6 +14,7 @@ import type { Hex } from "viem"
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { encryptKey } from "../../platform/keys/Sealing.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { count, Recovery as RecoveryMetric } from "../../platform/telemetry/Metrics.ts"
@@ -24,7 +24,6 @@ import { AuditLog } from "../audit/AuditLog.ts"
 import { Challenges } from "../auth/Challenges.ts"
 import { passkeyLabel } from "../auth/PasskeyLabel.ts"
 import { WebAuthn } from "../auth/WebAuthn.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
 import { OwnerOperations } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { Recoveries } from "./Recoveries.ts"
@@ -69,7 +68,7 @@ export class RecoveryKeys extends Context.Service<RecoveryKeys, {
       const recoveries = yield* Recoveries
       const store = yield* RecoveryStore
       const db = yield* Database
-      const outbox = yield* NotificationOutbox
+      const events = yield* EventLog
       const audit = yield* AuditLog
       const analytics = yield* Analytics
       const live = yield* LiveEvents
@@ -135,8 +134,8 @@ export class RecoveryKeys extends Context.Service<RecoveryKeys, {
           return yield* changed(userId)
         }
 
-        // The key's change and its notification, in one transaction.
-        yield* db.transaction(() =>
+        // The key's change, its audit entry and its event (its notification is made from it), in one transaction.
+        yield* db.transaction((tx) =>
           Effect.gen(function*() {
             yield* store.saveKey(
               row.id,
@@ -150,17 +149,23 @@ export class RecoveryKeys extends Context.Service<RecoveryKeys, {
             )
             // A recovery under way can't be made without its key's session.
             if (!locking) yield* recoveries.abandon(userId)
-            yield* audit.record({
+            yield* audit.record(tx, {
               userId,
-              actor: "owner",
-              action: locking ? "recovery.keySet" : "recovery.keyRemoved",
-              subjectType: "recoveryKey",
-              subjectId: row.id,
-              data: { label: passkey.label }
+              actor: "user",
+              via: "web",
+              action: locking ? "recoveryKey.add" : "recoveryKey.remove",
+              target: { type: "recoveryKey", id: row.id },
+              outcome: "allowed",
+              summary: `${passkey.label ?? "A recovery key"} ${locking ? "set up for recovery" : "removed"}`
             })
-            yield* outbox.notify(notificationOfRecoveryKey({ id: row.id, label: passkey.label }, locking), userId)
+            yield* events.append(tx, {
+              _tag: locking ? "RecoveryKeyAdded" : "RecoveryKeyRemoved",
+              recoveryKeyId: row.id as RecoveryKeyId,
+              userOpHash: row.userOpHash ?? ""
+            }, { userId, account: null })
           })
         ).pipe(Effect.orDie)
+        yield* events.wake
         yield* count(RecoveryMetric, { change: locking ? "key_added" : "key_removed" })
         if (locking) {
           yield* analytics.capture(userId, { _tag: "recovery_key_added", by: "device" }, {

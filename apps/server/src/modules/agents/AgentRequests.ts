@@ -220,9 +220,12 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           })
         }
 
+        const userOpHash = sending.userOpHash!
         if (row.status === "removing") {
           yield* sessions.save(sending.id, { status: "revoked", endedAt: now, userOpHash: null })
-          return yield* store.save(row, { status: next.success })
+          return yield* store.save(row, { status: next.success }, {
+            landed: { userOpHash, session: sending, replaced: undefined }
+          })
         }
 
         const current = row.currentSessionId === null ? undefined : yield* sessions.get(row.currentSessionId)
@@ -249,12 +252,10 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         if (current !== undefined && current.status !== "expired") {
           yield* sessions.save(current.id, { status: "replaced", endedAt: now })
         }
-        // A renewal locks a new key; a change of policies keeps the current one.
-        const renewed = current !== undefined && current.sessionKey !== sending.sessionKey
         return yield* store.save(
           row,
           { status: next.success, currentSessionId: sending.id, pendingSessionId: null },
-          renewed ? "renewed" : undefined
+          { landed: { userOpHash, session: sending, replaced: current } }
         )
       }, Effect.catchTag("ChainError", (error) => Effect.logWarning("Agent settle failed", error)))
 

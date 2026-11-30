@@ -12,7 +12,14 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, Usdc } from "@bluechip/domain/market/Units"
 import { limitSentence } from "@bluechip/domain/plans/Limits"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
-import { catalogInfo, compareSpecs, complete, describeSpec, SpecCheck } from "@bluechip/domain/policies/Catalog"
+import {
+  catalogInfo,
+  compareSpecs,
+  complete,
+  describeSpec,
+  SpecCheck,
+  specCheck
+} from "@bluechip/domain/policies/Catalog"
 import { formatDollars } from "@bluechip/domain/policies/Format"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { rebalance } from "@bluechip/domain/policies/Rebalance"
@@ -284,15 +291,11 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
       if (agentId === null) {
         if (draft === null) return yield* problem("Give a draft for a new agent, or an agent to change.")
         const { problems, spec } = yield* draftedSpec(draft)
-        return new SpecCheck({ problems, description: describeSpec(spec, nameOf), changes: null })
+        return new SpecCheck({ ...specCheck(spec, null, nameOf), problems })
       }
       const current = yield* agentSpec(agentId)
       const { problems, spec } = applyPatch(current.spec, changes ?? {})
-      return new SpecCheck({
-        problems,
-        description: describeSpec(spec, nameOf),
-        changes: compareSpecs(current.spec, spec)
-      })
+      return new SpecCheck({ ...specCheck(spec, current.spec, nameOf), problems })
     }, asProblem),
 
     proposeTrade: Effect.fn("AssistantTools.proposeTrade")(function*(params) {

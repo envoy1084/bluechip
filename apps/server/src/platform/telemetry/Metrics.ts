@@ -380,8 +380,12 @@ export const CronRuns = counter("bluechip.cron.runs", "{run}", "Cron runs", ["cr
 export const CronLag = histogram("bluechip.cron.lag", "s", "From a cron's time to its start", [1, 5, 30, 60, 300], [
   "cron"
 ])
-export const OutboxPending = gauge("bluechip.outbox.pending", "{event}", "Outbox events not handled")
-export const OutboxAge = gauge("bluechip.outbox.age", "s", "Age of the oldest outbox event")
+export const ConsumerLag = gauge(
+  "bluechip.events.consumer_lag",
+  "s",
+  "Age of the oldest event a consumer group hasn't handled",
+  ["group"]
+)
 export const MarketPriceAge = gauge("bluechip.market.price_age", "s", "Seconds since the newest price", [
   "source",
   "symbol"
