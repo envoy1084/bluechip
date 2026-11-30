@@ -8,6 +8,7 @@ import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useNavigate } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import { useEffect, useState } from "react"
+import { useInterval } from "usehooks-ts"
 import { OnboardingFrame, OnboardingTitle } from "../../../components/layout/OnboardingFrame.tsx"
 import { PasskeySignIn } from "../../../components/PasskeySignIn.tsx"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
@@ -40,11 +41,7 @@ export function RecoverScreen() {
   const step = recovering === undefined ? undefined : recoverStep(recovering, DateTime.nowUnsafe(), localTimeZone())
 
   // While Base takes a step there's no live stream for a recovery session: look again every few seconds.
-  useEffect(() => {
-    if (step?.tone !== "pending") return
-    const timer = setInterval(() => void reload().then(setRecovering, () => undefined), 3000)
-    return () => clearInterval(timer)
-  }, [step?.tone, reload])
+  useInterval(() => void reload().then(setRecovering, () => undefined), step?.tone === "pending" ? 3000 : null)
 
   // The recovery this device made landed: it is signed in with its new passkey, and goes home. Another device (or a
   // recovery sign-in that ended) signs in with the new passkey by hand.
