@@ -7,9 +7,10 @@ import { InputGroup, InputGroupButton, InputGroupInput } from "@bluechip/ui/comp
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
+import { useDebouncedValue } from "@tanstack/react-pacer/debouncer"
 import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { memoriesAtom } from "../atoms/assistant.ts"
@@ -57,16 +58,11 @@ export function MemoryScreen() {
   const refresh = useAtomRefresh(memoriesAtom(""))
   const agents = useAtomValue(agentsAtom)
   const [query, setQuery] = useState("")
-  const [search, setSearch] = useState("")
   const [kind, setKind] = useState<MemoryKind | "all">("all")
   const [now] = useState(() => new Date())
   const typed = query.trim()
+  const [search] = useDebouncedValue(typed, { wait: SEARCH_SETTLE_MS })
   const recalled = useAtomValue(memoriesAtom(search))
-
-  useEffect(() => {
-    const settle = setTimeout(() => setSearch(query.trim()), SEARCH_SETTLE_MS)
-    return () => clearTimeout(settle)
-  }, [query])
 
   const agentName = (memory: Memory) =>
     memory.agentId === null || !AsyncResult.isSuccess(agents) ?
