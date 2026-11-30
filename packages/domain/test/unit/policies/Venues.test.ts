@@ -49,3 +49,17 @@ describe("venues.compare", () => {
     assert.strictEqual(venues.compare({ venues: before }, { venues: after }), expected)
   })
 })
+
+describe("venues.describe", () => {
+  it("names all four venues", () => {
+    const described = venues.describe(
+      { venues: ["single", "paths", "kyber", "zeroEx"] },
+      { policies: [], name: (symbol) => symbol }
+    )
+
+    assert.deepStrictEqual(described, {
+      can: ["Trade through Aerodrome, Aerodrome through other pools, KyberSwap and 0x"],
+      never: ["Trade anywhere else"]
+    })
+  })
+})

@@ -1,4 +1,4 @@
-import { formatShareCount } from "@bluechip/domain/policies/Format"
+import { formatShareCount, listNames } from "@bluechip/domain/policies/Format"
 import { assert, describe, it } from "@effect/vitest"
 
 describe("formatShareCount", () => {
@@ -16,5 +16,24 @@ describe("formatShareCount", () => {
     ] as const
   )("$name", ({ expected, shares }) => {
     assert.strictEqual(formatShareCount(shares), expected)
+  })
+})
+
+describe("listNames", () => {
+  it.each(
+    [
+      { name: "none", names: [], expected: "no stocks" },
+      { name: "one", names: ["NVDA"], expected: "NVDA" },
+      { name: "two", names: ["NVDA", "AAPL"], expected: "NVDA and AAPL" },
+      { name: "three", names: ["NVDA", "AAPL", "TSLA"], expected: "NVDA, AAPL and TSLA" },
+      { name: "four, every one named", names: ["NVDA", "AAPL", "TSLA", "META"], expected: "NVDA, AAPL, TSLA and META" },
+      {
+        name: "five, three and a count",
+        names: ["NVDA", "AAPL", "TSLA", "META", "MSFT"],
+        expected: "NVDA, AAPL, TSLA and 2 more"
+      }
+    ] as const
+  )("$name", ({ expected, names }) => {
+    assert.strictEqual(listNames(names), expected)
   })
 })

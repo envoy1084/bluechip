@@ -102,7 +102,8 @@ const etherFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 })
 export const formatEther = (wei: bigint | number): string => `${etherFormat.format(Number(wei) / 1e18)} ETH`
 
 /**
- * Names as people list them: `NVDA, AAPL and TSLA`, `NVDA, AAPL, TSLA and 2 more`.
+ * Names as people list them, every one while there are four or fewer: `NVDA, AAPL, TSLA and META`; past four, the
+ * first three and a count: `NVDA, AAPL, TSLA and 2 more`.
  *
  * @stability unstable
  * @category formatting
@@ -110,7 +111,7 @@ export const formatEther = (wei: bigint | number): string => `${etherFormat.form
  */
 export const listNames = (names: ReadonlyArray<string>): string => {
   if (names.length <= 1) return names[0] ?? "no stocks"
-  if (names.length > 3) return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
+  if (names.length > 4) return `${names.slice(0, 3).join(", ")} and ${names.length - 3} more`
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 }
 
