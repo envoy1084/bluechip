@@ -1,4 +1,6 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
+import { paymasterFor, paysInUsdc } from "@bluechip/chain/gas/Paymasters"
+import type { Payer } from "@bluechip/domain/gas/Gas"
 import type * as AccountError from "@namera-ai/sdk/effect/accounts/AccountError"
 import * as KernelAccount from "@namera-ai/sdk/effect/accounts/KernelAccount"
 import type * as ChainError from "@namera-ai/sdk/effect/ChainError"
@@ -29,6 +31,8 @@ interface Setup {
   readonly gas: GasSponsorship
   readonly bundler: Bundler.Bundler
   readonly paymaster: Paymaster.Paymaster | undefined
+  /** The same bundler without sponsorship: operations paid in USDC through Circle's paymaster go through it. */
+  readonly unsponsored: Bundler.Bundler
 }
 
 const setupFromConfig = Effect.gen(function*() {
@@ -38,11 +42,13 @@ const setupFromConfig = Effect.gen(function*() {
   if (bundler === "local") {
     if (gas !== "none") return yield* Effect.die(new Error(`GAS_SPONSORSHIP=${gas} needs BUNDLER=alchemy`))
     const url = yield* Config.String("BUNDLER_URL").pipe(Config.withDefault("http://localhost:4337"))
-    return { provider: "alto", gas, bundler: Bundler.from({ url }), paymaster: undefined } satisfies Setup
+    const bundler = Bundler.from({ url })
+    return { provider: "alto", gas, bundler, paymaster: undefined, unsponsored: bundler } satisfies Setup
   }
   const apiKey = Redacted.value(yield* Config.Redacted("ALCHEMY_API_KEY"))
+  const unsponsored = Bundler.alchemy({ apiKey })
   if (gas === "none") {
-    return { provider: "alchemy", gas, bundler: Bundler.alchemy({ apiKey }), paymaster: undefined } satisfies Setup
+    return { provider: "alchemy", gas, bundler: unsponsored, paymaster: undefined, unsponsored } satisfies Setup
   }
   const policyId = yield* Config.String("ALCHEMY_GAS_POLICY_ID")
   return gas === "alchemy-bso"
@@ -50,13 +56,15 @@ const setupFromConfig = Effect.gen(function*() {
       provider: "alchemy",
       gas,
       bundler: Bundler.alchemy({ apiKey, sponsorship: { policyId } }),
-      paymaster: undefined
+      paymaster: undefined,
+      unsponsored
     } satisfies Setup
     : {
       provider: "alchemy",
       gas,
-      bundler: Bundler.alchemy({ apiKey }),
-      paymaster: Paymaster.alchemy({ apiKey, policyId })
+      bundler: unsponsored,
+      paymaster: Paymaster.alchemy({ apiKey, policyId }),
+      unsponsored
     } satisfies Setup
 })
 
@@ -83,10 +91,17 @@ export class Namera extends Context.Service<Namera, {
   ) => Effect.Effect<KernelAccount.KernelAccount, AccountError.AccountError | ChainError.ChainError>
   /** The bundler for reading: operations' receipts by hash. */
   readonly bundler: BundlerClient
-  /** A bundler client for `account`; `estimateFeesPerGas` replaces the bundler's own fee estimate. */
+  /** Whether operations can pay in USDC here: Circle's paymaster on the deployment. */
+  readonly paysInUsdc: boolean
+  /**
+   * A bundler client for `account`, its operations paid by `payer` (sponsored by default: as `GAS_SPONSORSHIP` says;
+   * `usdc`: Circle's paymaster with the permit `account` signs, through the bundler without sponsorship);
+   * `estimateFeesPerGas` replaces the bundler's own fee estimate.
+   */
   readonly bundlerClient: (
     account: SmartAccount,
     options?: {
+      readonly payer?: Payer | undefined
       readonly estimateFeesPerGas?:
         | (() => Promise<{ readonly maxFeePerGas: bigint; readonly maxPriorityFeePerGas: bigint }>)
         | undefined
@@ -107,6 +122,19 @@ export class Namera extends Context.Service<Namera, {
       if (!compat.ok) {
         return yield* Effect.die(new Error(`Namera: ${compat.problems.map((problem) => problem.message).join("; ")}`))
       }
+      const usdc = paysInUsdc(chain.deployment)
+      if (usdc) {
+        const circle = Compat.check({
+          bundler: setup.unsponsored,
+          paymaster: paymasterFor(chain.deployment, "usdc"),
+          chainId: chain.deployment.chainId
+        })
+        if (!circle.ok) {
+          return yield* Effect.die(
+            new Error(`Namera, Circle: ${circle.problems.map((problem) => problem.message).join("; ")}`)
+          )
+        }
+      }
       return {
         sponsorship: setup.gas,
         provider: setup.provider,
@@ -117,19 +145,23 @@ export class Namera extends Context.Service<Namera, {
         }),
         kernelAccount: (owner, address) =>
           KernelAccount.from({ client: chain.client, owner, ...(address === undefined ? {} : { address }) }),
-        bundlerClient: (account, options) =>
-          createBundlerClient({
+        paysInUsdc: usdc,
+        bundlerClient: (account, options) => {
+          const inUsdc = options?.payer === "usdc"
+          const paymaster = inUsdc ? paymasterFor(chain.deployment, "usdc", account) : setup.paymaster
+          return createBundlerClient({
             account,
             client: chain.client,
             // The local fork mines every second; production bundlers include in a block or two (2 s on Base).
             pollingInterval: chain.network === "local" ? 250 : 1000,
-            ...setup.bundler,
-            ...(setup.paymaster === undefined ? {} : { paymaster: setup.paymaster }),
+            ...(inUsdc ? setup.unsponsored : setup.bundler),
+            ...(paymaster === undefined ? {} : { paymaster }),
             // After the bundler's settings, which carry its own fee estimate.
             ...(options?.estimateFeesPerGas === undefined ? {} : {
               userOperation: { estimateFeesPerGas: async () => ({ ...(await options.estimateFeesPerGas!()) }) }
             })
           })
+        }
       }
     })
   )
