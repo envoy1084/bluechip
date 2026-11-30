@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
 import { Database } from "../../platform/db/Database.ts"
 import { Embeddings } from "../../platform/embeddings/Embeddings.ts"
+import { EngineMessages } from "../../platform/engine/Engine.ts"
 import {
   AgentsActive,
   AgentsSessionsExpiring,
@@ -48,6 +49,7 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
       const chain = yield* ChainClient
       const market = yield* MarketPrices
       const embeddings = yield* Embeddings
+      const engineMessages = yield* EngineMessages
 
       const counts = (query: SQL) =>
         db.execute<{ readonly label: string | null; readonly n: number }>(query).pipe(
@@ -107,8 +109,7 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
           group by c."group"`)
         for (const [group, seconds] of lag) yield* record(ConsumerLag, seconds, { group })
 
-        const engine = yield* counts(sql`select entity_type as label, count(*)::int as n from cluster_messages
-          where not processed group by entity_type`)
+        const engine = yield* engineMessages.unprocessed
         for (const [entity, n] of engine) yield* record(EngineBacklog, n, { entity })
         yield* record(DeskQueue, engine.get("AccountDesk") ?? 0, {})
 

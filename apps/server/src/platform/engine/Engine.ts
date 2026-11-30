@@ -22,6 +22,30 @@ import { SHARD_GROUPS, SHARDS_PER_GROUP } from "./ShardGroups.ts"
 /** The engine's database client, apart from the app's: for readiness checks, never for app data. */
 export class EngineSql extends Context.Service<EngineSql, PgClient.PgClient>()("@bluechip/server/EngineSql") {}
 
+/** What the engine has yet to do, read from its own tables (whatever their prefix), for the gauges. */
+export class EngineMessages extends Context.Service<EngineMessages, {
+  /** Messages saved and not yet processed, by entity type (workflows and the durable clock among them). */
+  readonly unprocessed: Effect.Effect<ReadonlyMap<string, number>>
+}>()("@bluechip/server/EngineMessages") {
+  static readonly layer = (prefix: string) =>
+    Layer.effect(
+      EngineMessages,
+      Effect.gen(function*() {
+        const sql = yield* EngineSql
+        const messages = sql(`${prefix}_messages`)
+
+        const unprocessed = sql<{ readonly entity_type: string; readonly n: number }>`
+          select entity_type, count(*)::int as n from ${messages} where not processed group by entity_type
+        `.pipe(
+          Effect.map((rows) => new Map(rows.map((row) => [row.entity_type, row.n]))),
+          Effect.orDie
+        )
+
+        return EngineMessages.of({ unprocessed })
+      })
+    )
+}
+
 /**
  * The engine's settings: its database, and where this runner listens and how other runners reach it
  * (`RUNNER_HOST`: the container's address on Swarm, `localhost` alone).
@@ -71,6 +95,7 @@ export const engineLayer = (options: {
   return ClusterWorkflowEngine.layer.pipe(
     Layer.provideMerge(NodeClusterSocket.layer({ clientOnly: options.role === "api", storage: "byo", shardingConfig })),
     Layer.provideMerge(storage),
+    Layer.provideMerge(EngineMessages.layer(prefix)),
     Layer.provideMerge(Layer.effect(EngineSql, PgClient.PgClient)),
     Layer.provide(PgClient.layer({ url: options.databaseUrl, applicationName: `bluechip-engine-${options.role}` }))
   )
