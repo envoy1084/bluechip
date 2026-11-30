@@ -5,21 +5,19 @@ import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
-import * as Array from "effect/Array"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useRef, useState } from "react"
+import { type ReactNode, useRef, useState } from "react"
 import { activityAtom } from "../../../atoms/activity.ts"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { cashDialogAtom } from "../../../atoms/cashDialog.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
-import { activityAt, activityId } from "../../../lib/activityText.ts"
-import { dayHeading } from "../../../lib/localTime.ts"
-import { activityPagesAtom } from "../atoms/activity.ts"
+import { activityPagesAtom, unsentIntentsAtom } from "../atoms/activity.ts"
 import { ActivityDetails } from "../components/ActivityDetails.tsx"
-import { ActivityEntry } from "../components/ActivityEntry.tsx"
 import { ActivityFilters } from "../components/ActivityFilters.tsx"
+import { ActivityList } from "../components/ActivityList.tsx"
 import { ActivitySummary, ActivitySummarySkeleton } from "../components/ActivitySummary.tsx"
+import { activityEntries } from "../model/activityEntries.ts"
 import { emptyActivity } from "../model/emptyActivity.ts"
 
 type Kind = typeof ActivityKind.Type
@@ -85,10 +83,13 @@ function EmptyActivity({ filtered, onShowAll }: Readonly<{ filtered: boolean; on
 }
 
 /**
- * Every trade, deposit and withdrawal, filtered by type and period: the period's totals, then the items by day, each
- * opening its details, older ones page by page.
+ * Every trade, deposit and withdrawal, and the trades waiting or blocked, filtered by type and period: the period's
+ * totals, then the entries by day, each opening its details, older ones page by page. `routeOf` shows how a filled
+ * trade was routed in its details (the intents feature's piece, composed by the route).
  */
-export function ActivityScreen() {
+export function ActivityScreen(
+  { routeOf }: Readonly<{ routeOf: (trade: Extract<ActivityItem, { _tag: "Trade" }>) => ReactNode }>
+) {
   const [kind, setKind] = useState<Kind>("all")
   const [period, setPeriod] = useState<Period>("7d")
   const [pageTokens, setPageTokens] = useState<ReadonlyArray<string>>([""])
@@ -110,8 +111,15 @@ export function ActivityScreen() {
   const pending = loadedCount === -1 ? undefined : pages[loadedCount]
   const nextPageToken = pending === undefined ? (loaded.at(-1)?.nextPageToken ?? null) : null
   const items = loaded.flatMap((page) => page.items)
-  // Each day's items under its heading, in the order they came.
-  const days = Array.groupBy(items, (item) => dayHeading(activityAt(item), now))
+  const waiting = useAtomValue(unsentIntentsAtom("waiting"))
+  const blocked = useAtomValue(unsentIntentsAtom("blocked"))
+  const unsent = [waiting, blocked].flatMap((page) => AsyncResult.isSuccess(page) ? page.value.items : [])
+  const entries = activityEntries(items, unsent, {
+    kind,
+    period,
+    complete: nextPageToken === null && pending === undefined,
+    now
+  })
 
   const agentNames = new Map(AsyncResult.isSuccess(agents) ? agents.value.map((agent) => [agent.id, agent.name]) : [])
   const pageQuery = (index: number) => {
@@ -142,7 +150,7 @@ export function ActivityScreen() {
         </div>
       )
     }
-    if (items.length === 0) {
+    if (entries.length === 0) {
       return (
         <div className="rounded-lg bg-white shadow-e2">
           <EmptyActivity
@@ -156,47 +164,38 @@ export function ActivityScreen() {
     return (
       <>
         <ActivitySummary items={items} kind={kind} partial={nextPageToken !== null || pending !== undefined} />
-        <div className="overflow-hidden rounded-lg bg-white shadow-e2">
-          {Object.entries(days).map(([day, dayItems]) => (
-            <section key={day} aria-label={day}>
-              <h2 className="border-b border-g-100 bg-g-50/70 px-5 py-2 text-caption font-semibold text-g-500">
-                {day}
-              </h2>
-              <ul>
-                {dayItems.map((item) => (
-                  <ActivityEntry
-                    key={activityId(item)}
-                    item={item}
-                    names={names}
-                    agentName={(id) => agentNames.get(id)}
-                    onOpen={(row) => {
-                      opener.current = row
-                      setSelected(item)
-                    }}
-                  />
-                ))}
-              </ul>
-            </section>
-          ))}
-          {pending === undefined ?
-            null :
-            AsyncResult.isInitial(pending) ?
-            <ListSkeleton /> :
-            <PageProblem query={pageQuery(loadedCount)} what="your older activity" />}
-          {nextPageToken === null ?
-            null :
-            (
-              <div className="grid border-t border-g-100 p-2.5">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setPageTokens((tokens) => [...tokens, nextPageToken])}
-                >
-                  Show older activity
-                </Button>
-              </div>
-            )}
-        </div>
+        <ActivityList
+          entries={entries}
+          now={now}
+          names={names}
+          agentName={(id) => agentNames.get(id)}
+          onOpen={(item, row) => {
+            opener.current = row
+            setSelected(item)
+          }}
+          footer={
+            <>
+              {pending === undefined ?
+                null :
+                AsyncResult.isInitial(pending) ?
+                <ListSkeleton /> :
+                <PageProblem query={pageQuery(loadedCount)} what="your older activity" />}
+              {nextPageToken === null ?
+                null :
+                (
+                  <div className="grid border-t border-g-100 p-2.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setPageTokens((tokens) => [...tokens, nextPageToken])}
+                    >
+                      Show older activity
+                    </Button>
+                  </div>
+                )}
+            </>
+          }
+        />
       </>
     )
   }
@@ -212,7 +211,13 @@ export function ActivityScreen() {
         />
       )}
       {body()}
-      <ActivityDetails item={selected} names={names} opener={opener} onClose={() => setSelected(undefined)} />
+      <ActivityDetails
+        item={selected}
+        names={names}
+        opener={opener}
+        routeOf={routeOf}
+        onClose={() => setSelected(undefined)}
+      />
     </AppPage>
   )
 }

@@ -4,7 +4,7 @@ import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Link } from "@tanstack/react-router"
 import { useNow } from "../../../hooks/useNow.ts"
-import { decisionNote } from "../model/decisionNote.ts"
+import { decisionNote } from "../../../lib/decisionNote.ts"
 import { DecisionLine } from "./DecisionLine.tsx"
 
 /**

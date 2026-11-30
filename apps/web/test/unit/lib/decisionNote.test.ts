@@ -1,7 +1,7 @@
 import type { Decision } from "@bluechip/domain/intents/Intent"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
-import { decisionNote } from "../../../../../src/features/intents/model/decisionNote.ts"
+import { decisionNote } from "../../../src/lib/decisionNote.ts"
 
 const now = new Date("2026-11-30T10:00:00Z")
 

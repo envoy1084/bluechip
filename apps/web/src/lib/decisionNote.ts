@@ -2,9 +2,9 @@
 // limit as a `LimitNotice` (the limit, and when it resets), anything else as its decision line.
 import type { Decision } from "@bluechip/domain/intents/Intent"
 import type { WaitingReason } from "@bluechip/ui/bluechip/waiting-note"
-import { LIMIT_TITLES, limitedReason, limitResetText } from "../../../lib/limitWords.ts"
-import { localTimeZone } from "../../../lib/localTime.ts"
-import { waitNote } from "../../../lib/waitWords.ts"
+import { LIMIT_TITLES, limitedReason, limitResetText } from "./limitWords.ts"
+import { localTimeZone } from "./localTime.ts"
+import { waitNote } from "./waitWords.ts"
 
 export type DecisionNote =
   | {
