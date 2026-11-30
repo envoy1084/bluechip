@@ -22,8 +22,8 @@ export function SealSection() {
     >
       <InContext frame="phone" className="grid justify-items-center gap-2 py-8 text-center">
         <Seal ref={seal} playing className="mb-1 size-[136px]" label="Passkey saved" />
-        <b className="text-title-2 font-semibold">Your passkey is saved</b>
-        <p className="text-body-sm text-g-600">You sign in and approve with Face ID from now on.</p>
+        <b className="text-title-2 font-semibold">Your account is ready</b>
+        <p className="text-label-sm text-gain">Passkey saved with Face ID</p>
         <Button variant="secondary" size="sm" onClick={() => seal.current?.play()}>
           <Icon name="refresh" size={14} />Again
         </Button>
