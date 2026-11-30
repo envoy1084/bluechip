@@ -2,15 +2,19 @@ import type { Automation } from "@bluechip/domain/automations/Automation"
 import type { AutomationRun, Judgment, RunResult } from "@bluechip/domain/automations/Run"
 import type { IntentId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
+import { ButtonLink } from "@bluechip/ui/components/button"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { formatTime } from "@bluechip/ui/lib/format"
+import { Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import type { ComponentType } from "react"
 import { RUN_RESULT, runResultText } from "../../../../lib/automationWords.ts"
 import { localTimeZone } from "../../../../lib/localTime.ts"
 import { catalogEntry } from "../../model/drafts.ts"
+import { runSkipNote } from "../../model/runSkip.ts"
 import { AutomationSentence } from "../AutomationSentence.tsx"
 import { JudgmentCard } from "./JudgmentCard.tsx"
 
@@ -37,8 +41,8 @@ const neededFor = (automation: Automation, judgment: Judgment): number | null =>
 
 /**
  * One run on the timeline: its mark, the time and how it ended, what fired it, each condition it checked (passed or
- * not, with a model's answer where one decided it), why it ended so (unless a condition already said it), and the
- * trades it proposed.
+ * not, with a model's answer where one decided it), why it ended so (unless a condition already said it: the plan's
+ * limit with the way to your plan, or the switch that held it), and the trades it proposed.
  */
 export function RunEntry(
   { automation, run, judgments, symbols, Intent, index, entering }: Readonly<{
@@ -57,6 +61,7 @@ export function RunEntry(
   const outcome = RUN_RESULT[run.result]
   const saidByCondition = run.conditions.some((condition) => condition.reason === run.reason)
   const resultText = runResultText(run)
+  const skipNote = runSkipNote(run)
 
   return (
     <li
@@ -123,12 +128,35 @@ export function RunEntry(
           </ul>
         )}
 
-        {saidByCondition ? null : (
-          <p className="flex items-start gap-1.5 text-label-sm text-g-600">
-            <Icon name="info" size={14} className="mt-px shrink-0 text-g-400" />
-            {run.reason}
-          </p>
-        )}
+        {skipNote._tag === "Limited" ?
+          (
+            <LimitNotice
+              title={skipNote.title}
+              {...(skipNote.resetsAt === undefined ? {} : { resetsAt: skipNote.resetsAt })}
+              action={
+                <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/plan" />}>
+                  See your plan
+                </ButtonLink>
+              }
+            >
+              {skipNote.text}
+            </LimitNotice>
+          ) :
+          skipNote._tag === "Switched" ?
+          (
+            <p className="flex items-start gap-1.5 text-label-sm text-g-600">
+              <Icon name="pause" size={14} className="mt-px shrink-0 text-g-400" />
+              {skipNote.text}
+            </p>
+          ) :
+          saidByCondition ?
+          null :
+          (
+            <p className="flex items-start gap-1.5 text-label-sm text-g-600">
+              <Icon name="info" size={14} className="mt-px shrink-0 text-g-400" />
+              {run.reason}
+            </p>
+          )}
 
         {resultText === null ? null : (
           <p className="flex items-start gap-1.5 text-label-sm text-g-600">
