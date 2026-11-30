@@ -62,9 +62,28 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_reconcile"
     it.effect("$5 leaving the account by no trade or withdrawal: flagged as unexplained", () =>
       Effect.gen(function*() {
         const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
         const user = yield* (yield* TestUsers).make
         const reconciliation = yield* Reconciliation
-        yield* devnet.fund(user.account, "USDC", 20_000_000n)
+        // $20 deposited the way the chain watch sees deposits, so the account starts explained.
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "USDC", 20_000_000n)
+        const sent = yield* transfer(devnet.anvil, deployment, {
+          token: "USDC",
+          from: outsider,
+          to: user.account,
+          amount: 20_000_000n
+        })
+        const log = sent.logs.find((entry) => entry.address.toLowerCase() === deployment.usdc.toLowerCase())!
+        yield* (yield* ChainFacts).transferIn({
+          blockNumber: sent.blockNumber,
+          blockHash: sent.blockHash,
+          txHash: sent.transactionHash,
+          logIndex: log.logIndex,
+          from: outsider as Address,
+          to: user.account as Address,
+          amount: 20_000_000n
+        })
         yield* reconciliation.check({ userId: user.id })
 
         yield* devnet.sendOut(user.account, "USDC", 5_000_000n)

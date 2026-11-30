@@ -157,8 +157,9 @@ export class Reconciliation extends Context.Service<Reconciliation, {
           const ids = owners.map((owner) => owner.userId)
 
           const recent = DateTime.subtract(startedAt, { hours: 1 })
-          // Settled after the block read: the chain doesn't show it yet, the ledger does.
-          const settledSince = DateTime.subtract(startedAt, SETTLED_WINDOW)
+          // Settled after the block read: the chain doesn't show it yet, the ledger does. Read at the head, that's only
+          // what settles during this check.
+          const settledSince = watching ? DateTime.subtract(startedAt, SETTLED_WINDOW) : startedAt
           const moving = yield* db.selectDistinct({ userId: trades.userId }).from(trades).where(and(
             inArray(trades.userId, ids),
             or(

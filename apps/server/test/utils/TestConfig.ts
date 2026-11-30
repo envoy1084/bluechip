@@ -67,6 +67,8 @@ export const TestConfig = Layer.unwrap(Effect.gen(function*() {
     CHAIN_WATCH_ENABLED: "false",
     // Runs go when they're due: tests don't wait out the open's spread.
     AUTOMATION_JITTER_SECONDS: "0",
+    // Never the aggregators' live APIs: their routes are built for Base, not this devnet.
+    AGGREGATORS_ENABLED: "false",
     // Only for recording the assistant's evals on the live models (`recordEvalsTo` in `RecordedModel`).
     ...(process.env["ASSISTANT_EVALS_RECORD"] === undefined
       ? {}

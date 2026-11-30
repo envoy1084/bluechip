@@ -56,7 +56,9 @@ export class AggregatorQuotes extends Context.Service<AggregatorQuotes, {
       const deployment = yield* ChainDeployment
       const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
       const zeroExKey = yield* Config.option(Config.Redacted("ZEROEX_API_KEY"))
-      const onBase = deployment.network === "base" || deployment.network === "local"
+      // Off, the planner quotes the exchange's pools alone (tests, or an aggregator misbehaving).
+      const enabled = yield* Config.Boolean("AGGREGATORS_ENABLED").pipe(Config.withDefault(true))
+      const onBase = enabled && (deployment.network === "base" || deployment.network === "local")
 
       const available: Array<Aggregator> = []
       if (onBase && deployment.aggregators.kyber !== null) available.push("kyber")
