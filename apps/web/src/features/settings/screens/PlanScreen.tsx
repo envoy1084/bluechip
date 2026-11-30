@@ -2,11 +2,11 @@ import { PlanCard } from "@bluechip/ui/bluechip/plan-card"
 import { UsageList } from "@bluechip/ui/bluechip/usage-list"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import { planAtom } from "../../../atoms/plan.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { BackToSettings } from "../../../components/layout/BackToSettings.tsx"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { planLabel, usageItems } from "../../../lib/usageWords.ts"
-import { planAtom } from "../atoms/settings.ts"
 import { overridesNote, planIncludes } from "../model/planText.ts"
 
 /** Your plan: what it includes as resolved for you, anything bluechip changed for you alone, and what you've used. */

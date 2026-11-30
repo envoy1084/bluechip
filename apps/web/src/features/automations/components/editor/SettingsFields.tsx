@@ -5,9 +5,12 @@ import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { NumberField } from "@bluechip/ui/components/fields/number-field"
 import { TimeField } from "@bluechip/ui/components/fields/time-field"
 import { ToggleField } from "@bluechip/ui/components/fields/toggle-field"
+import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as DateTime from "effect/DateTime"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ReactNode, useId } from "react"
-import { COOLDOWNS } from "../../model/automationText.ts"
+import { planAtom } from "../../../../atoms/plan.ts"
+import { cooldownChoices } from "../../model/automationText.ts"
 import type { DraftFields } from "../../model/drafts.ts"
 
 // The day in your time zone, as the last day is kept: its end in your time.
@@ -58,9 +61,11 @@ export function SettingsFields(
   const { settings } = draft
   const trigger = triggerOf(draft.trigger)
   const set = (changes: Partial<Settings>) => onChange({ ...settings, ...changes })
-  const cooldowns = COOLDOWNS.some((option) => option.minutes === settings.cooldownMinutes) ?
-    COOLDOWNS :
-    [...COOLDOWNS, { minutes: settings.cooldownMinutes, label: `${settings.cooldownMinutes} min` }]
+  const plan = useAtomValue(planAtom)
+  const minimum = AsyncResult.isSuccess(plan) ? plan.value.entitlements["automations.minInterval"] : 0
+  const minimumSeconds = typeof minimum === "number" ? minimum : 0
+  const scheduled = draft.trigger.type === "schedule"
+  const cooldowns = cooldownChoices(minimumSeconds, settings.cooldownMinutes, scheduled)
   const trades = draft.action.type !== "notify" && draft.action.type !== "ask"
   const unsure = trigger.asks || draft.conditions.some((condition) => condition.type === "judgment")
 
@@ -69,6 +74,9 @@ export function SettingsFields(
       <SettingsGroup title="How often">
         <ChoiceField
           label="Wait between runs"
+          {...(minimumSeconds === 0 || scheduled ?
+            {} :
+            { help: `Your plan waits at least ${Math.round(minimumSeconds / 60)} min between runs.` })}
           value={settings.cooldownMinutes}
           options={cooldowns.map((option) => ({ value: option.minutes, label: option.label }))}
           onChange={(minutes) => set({ cooldownMinutes: minutes })}

@@ -64,7 +64,7 @@ export const ACTION_EXAMPLES: Readonly<Record<Action["type"], string>> = {
 }
 
 /** Waits between two fires the settings offer, in minutes. */
-export const COOLDOWNS: ReadonlyArray<{ readonly minutes: number; readonly label: string }> = [
+const COOLDOWNS: ReadonlyArray<{ readonly minutes: number; readonly label: string }> = [
   { minutes: 0, label: "No wait" },
   { minutes: 15, label: "15 min" },
   { minutes: 60, label: "1 hour" },
@@ -72,6 +72,23 @@ export const COOLDOWNS: ReadonlyArray<{ readonly minutes: number; readonly label
   { minutes: 24 * 60, label: "1 day" },
   { minutes: 7 * 24 * 60, label: "1 week" }
 ]
+
+/**
+ * The waits the settings offer under a plan whose runs must be at least `minimumSeconds` apart: shorter ones are left
+ * out, except the one already chosen, so an automation saved before keeps showing what it has. A schedule runs at
+ * most once a day, so every wait fits it.
+ */
+export const cooldownChoices = (
+  minimumSeconds: number,
+  chosenMinutes: number,
+  scheduled: boolean
+): ReadonlyArray<{ readonly minutes: number; readonly label: string }> => {
+  const fits = (minutes: number) => scheduled || minutes * 60 >= minimumSeconds || minutes === chosenMinutes
+  const offered = COOLDOWNS.filter((option) => fits(option.minutes))
+  return offered.some((option) => option.minutes === chosenMinutes) ?
+    offered :
+    [...offered, { minutes: chosenMinutes, label: `${chosenMinutes} min` }]
+}
 
 export const WEEKDAYS: ReadonlyArray<{ readonly day: Weekday; readonly label: string; readonly name: string }> = [
   { day: "monday", label: "Mon", name: "Monday" },

@@ -1,11 +1,6 @@
 import type { RequestId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
-import {
-  agentsReactivityKey,
-  BluechipApiClient,
-  liveReactivityKey,
-  planReactivityKey
-} from "../../../lib/api/client.ts"
+import { agentsReactivityKey, BluechipApiClient, liveReactivityKey } from "../../../lib/api/client.ts"
 import { signWithPasskey } from "../../../lib/passkey.ts"
 
 export const signOutAtom = BluechipApiClient.mutation("auth", "logout")
@@ -29,11 +24,6 @@ export const removeAllAgentsAtom = BluechipApiClient.runtime.fn(
 export const exportsReactivityKey = "exports"
 
 export const changeGasModeAtom = BluechipApiClient.mutation("gas", "change")
-
-/** Your plan, what it includes as resolved for you, and every meter used and left. */
-export const planAtom = BluechipApiClient.query("plans", "mine", {
-  reactivityKeys: [planReactivityKey, liveReactivityKey]
-})
 
 /** Your exports, newest first. */
 export const exportsAtom = BluechipApiClient.query("exports", "list", {

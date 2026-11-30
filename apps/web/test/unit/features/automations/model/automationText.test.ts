@@ -1,6 +1,6 @@
 import { Conflict, LimitReached, NotFound } from "@bluechip/domain/Errors"
 import { assert, describe, it } from "@effect/vitest"
-import { saveProblem } from "../../../../../src/features/automations/model/automationText.ts"
+import { cooldownChoices, saveProblem } from "../../../../../src/features/automations/model/automationText.ts"
 
 describe("saveProblem", () => {
   it.each(
@@ -33,5 +33,56 @@ describe("saveProblem", () => {
     ]
   )("$name", ({ error, expected }) => {
     assert.strictEqual(saveProblem(error), expected)
+  })
+})
+
+describe("cooldownChoices", () => {
+  it.each(
+    [
+      {
+        name: "no minimum offers every wait",
+        minimumSeconds: 0,
+        chosen: 60,
+        scheduled: false,
+        expected: ["No wait", "15 min", "1 hour", "4 hours", "1 day", "1 week"]
+      },
+      {
+        name: "a 15-minute minimum leaves out no wait",
+        minimumSeconds: 15 * 60,
+        chosen: 60,
+        scheduled: false,
+        expected: ["15 min", "1 hour", "4 hours", "1 day", "1 week"]
+      },
+      {
+        name: "a minimum just over 15 minutes leaves out 15 min too",
+        minimumSeconds: 15 * 60 + 1,
+        chosen: 60,
+        scheduled: false,
+        expected: ["1 hour", "4 hours", "1 day", "1 week"]
+      },
+      {
+        name: "a wait saved before the minimum stays shown",
+        minimumSeconds: 15 * 60,
+        chosen: 0,
+        scheduled: false,
+        expected: ["No wait", "15 min", "1 hour", "4 hours", "1 day", "1 week"]
+      },
+      {
+        name: "a schedule fits every wait",
+        minimumSeconds: 15 * 60,
+        chosen: 60,
+        scheduled: true,
+        expected: ["No wait", "15 min", "1 hour", "4 hours", "1 day", "1 week"]
+      },
+      {
+        name: "a wait not in the list is added",
+        minimumSeconds: 0,
+        chosen: 90,
+        scheduled: false,
+        expected: ["No wait", "15 min", "1 hour", "4 hours", "1 day", "1 week", "90 min"]
+      }
+    ]
+  )("$name", ({ chosen, expected, minimumSeconds, scheduled }) => {
+    assert.deepStrictEqual(cooldownChoices(minimumSeconds, chosen, scheduled).map((option) => option.label), expected)
   })
 })
