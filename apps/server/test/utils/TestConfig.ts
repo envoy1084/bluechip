@@ -61,6 +61,8 @@ export const TestConfig = Layer.unwrap(Effect.gen(function*() {
     VAPID_SUBJECT: "mailto:tests@bluechip.test",
     TELEGRAM_BOT_USERNAME: "bluechip_test_bot",
     SCHEDULES_ENABLED: "false",
+    // The devnet mines a block per transaction and no more: a fact is written from its own block.
+    CONFIRMATIONS: "0",
     // Only for recording the assistant's evals on the live models (`recordEvalsTo` in `RecordedModel`).
     ...(process.env["ASSISTANT_EVALS_RECORD"] === undefined
       ? {}

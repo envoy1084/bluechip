@@ -1,8 +1,7 @@
-// Signed-in users for API tests: each a new account owned by a software passkey (`softwarePasskey`, the devnet's),
+// Signed-in users for API tests: each a new account owned by a software passkey (`TestPasskey`),
 // registered through `Accounts` and signed in through `Sessions` as the sign-up route does, holding 1 ETH for gas, with
 // a typed client of the whole API carrying its session cookie. Admins likewise: added and signed in as `bin/admin.ts` does.
 import { Devnet } from "@bluechip/devnet/Devnet"
-import { softwarePasskey } from "@bluechip/devnet/Passkeys"
 import { BluechipApi } from "@bluechip/domain/Api"
 import type { AdminId, UserId } from "@bluechip/domain/Ids"
 import * as Context from "effect/Context"
@@ -15,6 +14,8 @@ import type { Hex } from "viem"
 import { Accounts } from "../../src/modules/accounts/Accounts.ts"
 import { AdminAuth } from "../../src/modules/admin/AdminAuth.ts"
 import { Sessions } from "../../src/modules/auth/Sessions.ts"
+import { origin } from "./TestConfig.ts"
+import { type TestPasskey, testPasskey } from "./TestPasskey.ts"
 
 const clientWith = (cookie: string) =>
   HttpApiClient.make(BluechipApi, {
@@ -25,6 +26,8 @@ const clientWith = (cookie: string) =>
 export interface TestUser {
   readonly id: UserId
   readonly account: Hex
+  /** The account's owner passkey: `passkey.assert(options.challenge)` confirms a request with Face ID. */
+  readonly passkey: TestPasskey
   readonly client: Effect.Success<ReturnType<typeof clientWith>>
 }
 
@@ -47,13 +50,13 @@ export class TestUsers extends Context.Service<TestUsers, {
       const devnet = yield* Devnet
 
       const make = Effect.gen(function*() {
-        const passkey = softwarePasskey()
+        const passkey = testPasskey(origin, "localhost")
         const { me, passkeyId } = yield* accounts.register({
           displayName: undefined,
           label: "Test passkey",
           passkey: {
-            credentialId: passkey.id,
-            coseKey: "",
+            credentialId: passkey.credentialId,
+            coseKey: passkey.coseKey,
             publicKey: passkey.publicKey,
             counter: 0,
             transports: ["internal"],
@@ -67,7 +70,7 @@ export class TestUsers extends Context.Service<TestUsers, {
         const client = yield* clientWith(`bluechip_session=${session.token}`).pipe(
           Effect.provideService(HttpClient.HttpClient, http)
         )
-        return { id: me.user.id, account: me.account.address as Hex, client }
+        return { id: me.user.id, account: me.account.address as Hex, passkey, client }
       })
 
       const admin = Effect.fnUntraced(function*(role: "admin" | "support") {
