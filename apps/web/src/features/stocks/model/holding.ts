@@ -5,7 +5,7 @@ import { configOf } from "@bluechip/domain/policies/Policy"
 import { stockCap } from "@bluechip/domain/policies/StockCap"
 import { trade } from "@bluechip/domain/policies/Trade"
 import type { Holding } from "@bluechip/domain/portfolio/Portfolio"
-import type { HoldingDetailProps } from "@bluechip/ui/bluechip/holding-detail"
+import type { HoldingDetailReadyProps } from "@bluechip/ui/bluechip/holding-detail"
 import { bpsPercent, priceDollars, shareCount } from "../../../lib/amounts.ts"
 
 /**
@@ -16,7 +16,7 @@ export const holdingFacts = (
   holding: Holding,
   stock: Stock,
   agents: ReadonlyArray<Agent>
-): Omit<HoldingDetailProps, "actions" | "className"> | null => {
+): Omit<HoldingDetailReadyProps, "actions" | "className"> | null => {
   const price = stock.price?.price ?? holding.price?.price
   if (price === undefined || holding.shares === BigInt(0)) return null
 

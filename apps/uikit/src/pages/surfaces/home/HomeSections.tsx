@@ -1,6 +1,5 @@
 // Home's parts: the headline, the money card, what needs you, the first steps, what's coming up and what moved.
-import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
-import { MoneyCardSkeleton } from "@bluechip/ui/bluechip/portfolio-summary"
+import { MoneyCard } from "@bluechip/ui/bluechip/portfolio-summary"
 import { Button } from "@bluechip/ui/components/button"
 import { toast } from "@bluechip/ui/components/toast"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -78,7 +77,7 @@ export function HomeSections() {
               label: "Loading",
               render: () => (
                 <InContext>
-                  <MoneyCardSkeleton />
+                  <MoneyCard state="loading" />
                 </InContext>
               )
             },
@@ -86,7 +85,7 @@ export function HomeSections() {
               label: "Didn't load",
               render: () => (
                 <InContext>
-                  <LoadProblem what="your money" safe variant="card" onRetry={() => toast("Trying again")} />
+                  <MoneyCard state="error" onRetry={() => toast("Trying again")} />
                 </InContext>
               )
             }

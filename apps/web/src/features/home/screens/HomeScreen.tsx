@@ -1,6 +1,6 @@
 import type { Automation } from "@bluechip/domain/automations/Automation"
 import type { Intent } from "@bluechip/domain/intents/Intent"
-import { MoneyCardSkeleton } from "@bluechip/ui/bluechip/portfolio-summary"
+import { MoneyCard as MoneyCardFrame } from "@bluechip/ui/bluechip/portfolio-summary"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
@@ -90,7 +90,7 @@ export function HomeScreen(
       {welcome ?
         <GettingStarted steps={setup.steps} welcome /> :
         emptyMoney && !AsyncResult.isSuccess(agents) ?
-        <MoneyCardSkeleton /> :
+        <MoneyCardFrame state="loading" /> :
         <MoneyCard />}
 
       {loaded ? <NeedsYou needs={needs} onReviewApprovals={onReviewApprovals} /> : null}

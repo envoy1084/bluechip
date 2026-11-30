@@ -4,10 +4,12 @@ import { cn } from "../lib/cn.ts"
 import { formatChange, formatMoney, formatShareCount } from "../lib/format.ts"
 import { NumberRoll } from "../motion/number-roll.tsx"
 import { AgentAvatar } from "./agent-avatar.tsx"
+import { LoadProblem } from "./load-problem.tsx"
 import { PriceChange } from "./price-change.tsx"
 import { TickerChip } from "./ticker-chip.tsx"
 
-export interface HoldingDetailProps {
+export interface HoldingDetailReadyProps {
+  readonly state?: "ready"
   readonly symbol: string
   readonly name: string
   readonly shares: number
@@ -27,6 +29,19 @@ export interface HoldingDetailProps {
   readonly actions?: ReactNode
   readonly className?: string
 }
+
+/** The holding while it loads, or when it couldn't be read. */
+export interface HoldingDetailPendingProps {
+  readonly state: "loading" | "error"
+  /** The way to read it again, when it failed. */
+  readonly onRetry?: () => void
+  readonly className?: string
+}
+
+export type HoldingDetailProps = HoldingDetailReadyProps | HoldingDetailPendingProps
+
+const isPending = (props: HoldingDetailProps): props is HoldingDetailPendingProps =>
+  props.state === "loading" || props.state === "error"
 
 const NO_AGENTS: ReadonlyArray<{ readonly id: string; readonly name: string }> = []
 
@@ -54,11 +69,22 @@ function Figure({ label, value, detail, className }: {
 
 /**
  * One holding, compact: what it's worth and how much of your money it is, how it moved today, what it returned on
- * what you paid, and the agents that trade it. Values roll as prices move.
+ * what you paid, and the agents that trade it. Values roll as prices move. `state` is `loading` while it's read and
+ * `error` when it couldn't be.
  */
-export function HoldingDetail(
+export function HoldingDetail(props: HoldingDetailProps) {
+  if (!isPending(props)) return <HoldingDetailReady {...props} />
+  if (props.state === "loading") return <HoldingDetailSkeleton className={props.className} />
+  return (
+    <section aria-label="Your holding" className={cn("grid rounded-lg bg-white p-5 shadow-e2", props.className)}>
+      <LoadProblem what="this holding" onRetry={props.onRetry ?? (() => undefined)} size="sm" />
+    </section>
+  )
+}
+
+function HoldingDetailReady(
   { symbol, name, shares, price, dayChangePercent, cost, weight, cap, agents = NO_AGENTS, actions, className }:
-    HoldingDetailProps
+    HoldingDetailReadyProps
 ) {
   const value = shares * price
   const dayChange = value - value / (1 + dayChangePercent / 100)
@@ -128,8 +154,7 @@ export function HoldingDetail(
   )
 }
 
-/** A holding's detail while it loads. */
-export function HoldingDetailSkeleton({ className }: { readonly className?: string }) {
+function HoldingDetailSkeleton({ className }: { readonly className?: string | undefined }) {
   return (
     <div
       aria-busy

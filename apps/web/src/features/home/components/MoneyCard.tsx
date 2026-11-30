@@ -1,7 +1,6 @@
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
 import { AllocationBar, allocationColor } from "@bluechip/ui/bluechip/allocation-bar"
-import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
-import { MoneyCard as MoneyCardFrame, MoneyCardSkeleton } from "@bluechip/ui/bluechip/portfolio-summary"
+import { MoneyCard as MoneyCardFrame } from "@bluechip/ui/bluechip/portfolio-summary"
 import { Sparkline, sparklineTone } from "@bluechip/ui/bluechip/sparkline"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -54,10 +53,8 @@ export function MoneyCard() {
   const openCash = useAtomSet(cashDialogAtom)
   const { nameOf } = useStockLookup()
 
-  if (AsyncResult.isInitial(portfolio)) return <MoneyCardSkeleton />
-  if (!AsyncResult.isSuccess(portfolio)) {
-    return <LoadProblem what="your money" onRetry={refresh} safe variant="card" />
-  }
+  if (AsyncResult.isInitial(portfolio)) return <MoneyCardFrame state="loading" />
+  if (!AsyncResult.isSuccess(portfolio)) return <MoneyCardFrame state="error" onRetry={refresh} />
 
   const { value, dayChange, dayChangePercent, cash } = moneySummary(portfolio.value, nameOf)
   const parts = mixParts(portfolio.value, nameOf)

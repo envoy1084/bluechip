@@ -1,6 +1,6 @@
 // The stocks surface's market pieces: the stock row, a price and its change, the market pill, a stock's header and
 // your holding of it.
-import { HoldingDetail, HoldingDetailSkeleton } from "@bluechip/ui/bluechip/holding-detail"
+import { HoldingDetail } from "@bluechip/ui/bluechip/holding-detail"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Price, PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { Button } from "@bluechip/ui/components/button"
@@ -267,7 +267,15 @@ export function StockSections() {
               label: "Loading",
               render: () => (
                 <InContext>
-                  <HoldingDetailSkeleton />
+                  <HoldingDetail state="loading" />
+                </InContext>
+              )
+            },
+            {
+              label: "Didn't load",
+              render: () => (
+                <InContext>
+                  <HoldingDetail state="error" onRetry={() => toast("Trying again")} />
                 </InContext>
               )
             }
