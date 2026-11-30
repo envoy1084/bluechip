@@ -36,7 +36,7 @@ export const DAYS: ReadonlyArray<readonly [string, ReadonlyArray<AuditEntry>]> =
       whoName: "Nimbus",
       icon: "chart-line",
       tone: "loss",
-      what: "A policy stopped a trade",
+      what: "A rule stopped a trade",
       about: "Buy $120.00 of Nvidia"
     },
     {

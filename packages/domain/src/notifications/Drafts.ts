@@ -101,7 +101,7 @@ export const notificationOfIntent = (intent: Intent, names: Names): Notification
     case "blocked":
       return intentDraft(intent, {
         kind: "intentBlocked",
-        title: `A policy stopped ${names.agent ?? "a trade"}`,
+        title: `A rule stopped ${names.agent ?? "a trade"}`,
         body: `${trade}. ${intent.decision === null ? "" : describeDecision(intent.decision)}`.trim(),
         link: agentLink
       })
@@ -185,7 +185,7 @@ export const notificationOfAgent = (
     {
       kind: "sessionRenewed",
       title: `${agent.name} was renewed`,
-      body: "Its policies hold for another 90 days.",
+      body: "Its rules hold for another 90 days.",
       link: `/agents/${agent.id}`,
       subjectType: "agent",
       subjectId: agent.id,

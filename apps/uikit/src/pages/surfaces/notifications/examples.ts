@@ -129,8 +129,8 @@ export const SECTIONS: ReadonlyArray<{
         on: EVERYWHERE
       },
       {
-        label: "A policy stopped a trade",
-        description: "Which policy refused it, and why.",
+        label: "A rule stopped a trade",
+        description: "Which rule refused it, and why.",
         channels: EVERYWHERE,
         on: ["inApp", "telegram"]
       },

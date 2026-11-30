@@ -83,8 +83,8 @@ export const KINDS: ReadonlyArray<KindInfo> = [
   kind({
     kind: "intentBlocked",
     group: "trades",
-    label: "A policy stopped a trade",
-    description: "Which policy refused it, and why.",
+    label: "A rule stopped a trade",
+    description: "Which rule refused it, and why.",
     severity: "important",
     defaults: ["inApp", "telegram"]
   }),
@@ -124,7 +124,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "sessionRenewed",
     group: "agents",
     label: "An agent was renewed",
-    description: "Its policies hold for another 90 days.",
+    description: "Its rules hold for another 90 days.",
     severity: "info",
     defaults: ["inApp"]
   }),
