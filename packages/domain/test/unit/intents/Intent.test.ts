@@ -12,6 +12,17 @@ describe("transition", () => {
   )("a $decision._tag decision blocks the intent", ({ decision }) => {
     assert.deepStrictEqual(transition("deciding", { _tag: "Decided", decision }), Result.succeed("blocked"))
   })
+
+  it.each(["sending", "confirming"] as const)("an operation dropped while %s: proposed again", (status) => {
+    assert.deepStrictEqual(transition(status, { _tag: "Dropped" }), Result.succeed("proposed"))
+  })
+
+  it("a filled intent dropped: refused, it ended", () => {
+    assert.deepStrictEqual(
+      transition("filled", { _tag: "Dropped" }),
+      Result.fail("a filled intent can't be sent again")
+    )
+  })
 })
 
 describe("Leg", () => {

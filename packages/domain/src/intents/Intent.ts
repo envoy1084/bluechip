@@ -188,6 +188,7 @@ export type IntentEvent =
   | { readonly _tag: "Accepted" }
   | { readonly _tag: "Filled" }
   | { readonly _tag: "Failed" }
+  | { readonly _tag: "Dropped" }
   | { readonly _tag: "Declined" }
   | { readonly _tag: "Expired" }
   | { readonly _tag: "Cancelled" }
@@ -248,6 +249,9 @@ export const transition = (status: IntentStatus, event: IntentEvent): Result.Res
       return step(status, ["confirming"], "filled", "fill")
     case "Failed":
       return step(status, ["sending", "confirming"], "failed", "fail")
+    // Never included: proposed again, to be decided and sent with fresh fees.
+    case "Dropped":
+      return step(status, ["sending", "confirming"], "proposed", "be sent again")
     case "Declined":
       return step(status, ["needsApproval", "awaitingSignature"], "declined", "be declined")
     case "Expired":

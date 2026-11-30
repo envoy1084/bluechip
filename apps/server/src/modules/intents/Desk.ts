@@ -10,6 +10,7 @@ import type { Address, IntentId, SigningRequestId, UserId } from "@bluechip/doma
 import { type IntentStatus, isEnded, type WaitReason } from "@bluechip/domain/intents/Intent"
 import { Trade } from "@bluechip/domain/trading/Trade"
 import { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
+import { and, count as countRows, eq, sql } from "drizzle-orm"
 import * as Array from "effect/Array"
 import * as ClusterSchema from "effect/cluster/ClusterSchema"
 import * as Entity from "effect/cluster/Entity"
@@ -27,6 +28,7 @@ import { Database } from "../../platform/db/Database.ts"
 import { measuredWorkflow } from "../../platform/engine/Measured.ts"
 import { inGroup } from "../../platform/engine/ShardGroups.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
+import { events as eventsTable } from "../../platform/eventlog/tables.ts"
 import { BatchesWavesSent, count } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import type { SessionRow } from "../agents/AgentSessions.ts"
@@ -46,6 +48,9 @@ const TOGETHER: ReadonlyArray<WaitReason> = ["dayEnding", "pricesPaused", "price
 
 // Intents not decided yet, or deciding again.
 const PENDING: ReadonlyArray<IntentStatus> = ["proposed", "waiting", "deciding"]
+
+// How long a dropped operation waits before it's decided and sent again.
+const RESEND_SECONDS = 5
 
 // How long cash or shares promised to an operation are held: past its deadline and receipt, with room to spare.
 const RESERVED_FOR = { minutes: 10 }
@@ -131,12 +136,48 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     return (yield* intents.batch(row.userId, row.batchId)).filter((other) => other.userOpHash === row.userOpHash)
   })
 
+  // How often an intent was sent: its `IntentSent` events.
+  const sendsOf = Effect.fnUntraced(function*(row: IntentRow) {
+    const [sent] = yield* db.select({ n: countRows() }).from(eventsTable).where(and(
+      eq(eventsTable.userId, row.userId),
+      eq(eventsTable.type, "IntentSent"),
+      sql`${eventsTable.payload}->>'intentId' = ${row.id}`
+    )).pipe(Effect.orDie)
+    return sent?.n ?? 0
+  })
+
+  // An operation the bundler dropped (never included) the first time it was sent: its trades failed, its intents
+  // proposed again, to be decided and signed by the agent's key with fresh fees. A second drop fails them.
+  const resend = Effect.fnUntraced(function*(operation: ReadonlyArray<IntentRow>, account: Hex) {
+    const first = operation[0]!
+    const failed = yield* db.transaction((tx) =>
+      Effect.gen(function*() {
+        yield* gas.release(gasKeyOf(first))
+        const failed: Array<TradeRow> = []
+        for (const sent of operation) {
+          if (isEnded(sent.status)) continue
+          const trade = sent.tradeId === null ? undefined : yield* ledger.row(sent.tradeId)
+          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, undefined, BigInt(0))
+          if (saved !== undefined) failed.push(saved)
+          yield* intents.advance(sent, { _tag: "Dropped" }, { userOpHash: null, tradeId: null })
+        }
+        return failed
+      })
+    ).pipe(Effect.catchTag("SqlError", Effect.die))
+    for (const trade of failed) yield* ledger.told(trade, account, undefined)
+    for (const sent of operation) yield* reservations.release(sent.id as IntentId)
+    return waitUntil(DateTime.add(yield* DateTime.now, { seconds: RESEND_SECONDS }))
+  })
+
   // Follows a sent operation to its receipt, records each of its trades (the operation's gas shared between them),
-  // and ends their intents.
+  // and ends their intents; one dropped the first time is sent again.
   const finish = Effect.fnUntraced(function*(operation: ReadonlyArray<IntentRow>, account: Hex) {
     const first = operation[0]!
     const followed = yield* sender.follow(first.userOpHash as Hex)
     const receipt = followed._tag === "Included" ? followed.receipt : undefined
+    if (followed._tag === "Dropped" && first.executor === "agent" && (yield* sendsOf(first)) <= 1) {
+      return yield* resend(operation, account)
+    }
 
     // What its gas cost against its payer's month, each trade with its share of it, and each intent's end, in one
     // transaction: a restart never finds a trade settled without its event or its gas.
@@ -180,6 +221,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
       if (!isEnded(sent.status)) yield* reservations.release(sent.id as IntentId)
     }
     yield* events.wake
+    return done
   })
 
   // An intent that asks you first (an automation's, or one proposing your own trade) goes to your approvals; an
@@ -334,8 +376,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         payer: paying.payer
       }, { userId: row.userId as UserId, account: context.address as Address })
     }
-    yield* finish(accepted, context.address)
-    return done
+    return yield* finish(accepted, context.address)
   })
 
   // Decides `rows` (one agent's legs, one per stock) together and sends them in one operation when they pass. A wait
@@ -416,8 +457,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
 
     // A sent operation is only ever followed, never sent again.
     if (row.userOpHash !== null && session !== undefined) {
-      yield* finish(yield* operationOf(row), address)
-      return done
+      return yield* finish(yield* operationOf(row), address)
     }
 
     // A plan's earlier operations go first; each leg still to decide goes with the others of its wave.
