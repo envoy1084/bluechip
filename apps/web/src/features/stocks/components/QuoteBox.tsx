@@ -4,6 +4,7 @@ import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import { useForm, useStore } from "@tanstack/react-form"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import { useEffect } from "react"
 import { portfolioAtom } from "../../../atoms/portfolio.ts"
 import { useQuote } from "../../../hooks/useQuote.ts"
 import { track } from "../../../lib/analytics.ts"
@@ -57,6 +58,14 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
     held: owned?.holdings.find((holding) => holding.symbol === stock.symbol)?.shares ?? BigInt(0),
     price
   }
+
+  // The amount was checked against the cash and shares known when it was typed; check it again once they load or
+  // move, so an amount typed before your cash arrived isn't left marked as more than you have. The funds are what
+  // set it off, not what it reads: the field's validator already has them.
+  useEffect(() => {
+    if (form.getFieldValue("text") !== "") void form.validateField("text", "change")
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [form, funds.cash, funds.held, price])
 
   const amount = amountOf(text, unit, funds)
   const problem = errors.flatMap((error) => error === undefined ? [] : [(error as { message: AmountProblem }).message])
