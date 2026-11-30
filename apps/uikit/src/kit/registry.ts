@@ -1,6 +1,6 @@
 // Every page of the kit, in the sidebar's order: its route, its name, and the components it shows (what the search
 // finds, each linking to its section's anchor, `#` + the component's name in kebab case). The web app is the source
-// of truth: each surface page shows what its feature's screens show, built from the same `@bluechip/ui` components.
+// of truth: each surface page shows the components its feature's screens are built from, each with its states.
 import type { IconName } from "@bluechip/ui/icons/icon"
 
 /** One page of the kit. */
@@ -74,14 +74,12 @@ export const KIT: ReadonlyArray<KitGroup> = [
       { to: "/surfaces/notifications", label: "Notifications", icon: "bell", components: ["Notification"] },
       { to: "/surfaces/settings", label: "Settings and security", icon: "settings", components: ["Security"] },
       { to: "/surfaces/admin", label: "Admin", icon: "key", components: ["Admin"] },
-      { to: "/surfaces/sign-in", label: "Sign-in and recovery", icon: "face-id", components: ["Passkey button"] },
-      { to: "/surfaces/landing", label: "Landing and help", icon: "globe", components: ["Landing"] }
+      { to: "/surfaces/sign-in", label: "Sign-in and recovery", icon: "face-id", components: ["Passkey button"] }
     ]
   },
   {
     label: "Showcase",
     pages: [
-      { to: "/screens", label: "Screens", icon: "monitor", components: [] },
       { to: "/states", label: "States", icon: "check-circle", components: ["Outcome"] },
       { to: "/social", label: "Social images", icon: "share", components: ["Link preview"] }
     ]

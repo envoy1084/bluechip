@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ScreensRouteImport } from './routes/screens'
 import { Route as SocialRouteImport } from './routes/social'
 import { Route as StatesRouteImport } from './routes/states'
 import { Route as BrandLogoRouteImport } from './routes/brand/logo'
@@ -36,7 +35,6 @@ import { Route as SurfacesAutomationsRouteImport } from './routes/surfaces/autom
 import { Route as SurfacesChatRouteImport } from './routes/surfaces/chat'
 import { Route as SurfacesFundingRouteImport } from './routes/surfaces/funding'
 import { Route as SurfacesHomeRouteImport } from './routes/surfaces/home'
-import { Route as SurfacesLandingRouteImport } from './routes/surfaces/landing'
 import { Route as SurfacesNotificationsRouteImport } from './routes/surfaces/notifications'
 import { Route as SurfacesPortfolioRouteImport } from './routes/surfaces/portfolio'
 import { Route as SurfacesSettingsRouteImport } from './routes/surfaces/settings'
@@ -46,11 +44,6 @@ import { Route as SurfacesStocksRouteImport } from './routes/surfaces/stocks'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ScreensRoute = ScreensRouteImport.update({
-  id: '/screens',
-  path: '/screens',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SocialRoute = SocialRouteImport.update({
@@ -179,11 +172,6 @@ const SurfacesHomeRoute = SurfacesHomeRouteImport.update({
   path: '/surfaces/home',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SurfacesLandingRoute = SurfacesLandingRouteImport.update({
-  id: '/surfaces/landing',
-  path: '/surfaces/landing',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SurfacesNotificationsRoute = SurfacesNotificationsRouteImport.update({
   id: '/surfaces/notifications',
   path: '/surfaces/notifications',
@@ -212,7 +200,6 @@ const SurfacesStocksRoute = SurfacesStocksRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/screens': typeof ScreensRoute
   '/social': typeof SocialRoute
   '/states': typeof StatesRoute
   '/brand/logo': typeof BrandLogoRoute
@@ -238,7 +225,6 @@ export interface FileRoutesByFullPath {
   '/surfaces/chat': typeof SurfacesChatRoute
   '/surfaces/funding': typeof SurfacesFundingRoute
   '/surfaces/home': typeof SurfacesHomeRoute
-  '/surfaces/landing': typeof SurfacesLandingRoute
   '/surfaces/notifications': typeof SurfacesNotificationsRoute
   '/surfaces/portfolio': typeof SurfacesPortfolioRoute
   '/surfaces/settings': typeof SurfacesSettingsRoute
@@ -247,7 +233,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/screens': typeof ScreensRoute
   '/social': typeof SocialRoute
   '/states': typeof StatesRoute
   '/brand/logo': typeof BrandLogoRoute
@@ -273,7 +258,6 @@ export interface FileRoutesByTo {
   '/surfaces/chat': typeof SurfacesChatRoute
   '/surfaces/funding': typeof SurfacesFundingRoute
   '/surfaces/home': typeof SurfacesHomeRoute
-  '/surfaces/landing': typeof SurfacesLandingRoute
   '/surfaces/notifications': typeof SurfacesNotificationsRoute
   '/surfaces/portfolio': typeof SurfacesPortfolioRoute
   '/surfaces/settings': typeof SurfacesSettingsRoute
@@ -283,7 +267,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/screens': typeof ScreensRoute
   '/social': typeof SocialRoute
   '/states': typeof StatesRoute
   '/brand/logo': typeof BrandLogoRoute
@@ -309,7 +292,6 @@ export interface FileRoutesById {
   '/surfaces/chat': typeof SurfacesChatRoute
   '/surfaces/funding': typeof SurfacesFundingRoute
   '/surfaces/home': typeof SurfacesHomeRoute
-  '/surfaces/landing': typeof SurfacesLandingRoute
   '/surfaces/notifications': typeof SurfacesNotificationsRoute
   '/surfaces/portfolio': typeof SurfacesPortfolioRoute
   '/surfaces/settings': typeof SurfacesSettingsRoute
@@ -320,7 +302,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/screens'
     | '/social'
     | '/states'
     | '/brand/logo'
@@ -346,7 +327,6 @@ export interface FileRouteTypes {
     | '/surfaces/chat'
     | '/surfaces/funding'
     | '/surfaces/home'
-    | '/surfaces/landing'
     | '/surfaces/notifications'
     | '/surfaces/portfolio'
     | '/surfaces/settings'
@@ -355,7 +335,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/screens'
     | '/social'
     | '/states'
     | '/brand/logo'
@@ -381,7 +360,6 @@ export interface FileRouteTypes {
     | '/surfaces/chat'
     | '/surfaces/funding'
     | '/surfaces/home'
-    | '/surfaces/landing'
     | '/surfaces/notifications'
     | '/surfaces/portfolio'
     | '/surfaces/settings'
@@ -390,7 +368,6 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/screens'
     | '/social'
     | '/states'
     | '/brand/logo'
@@ -416,7 +393,6 @@ export interface FileRouteTypes {
     | '/surfaces/chat'
     | '/surfaces/funding'
     | '/surfaces/home'
-    | '/surfaces/landing'
     | '/surfaces/notifications'
     | '/surfaces/portfolio'
     | '/surfaces/settings'
@@ -426,7 +402,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  ScreensRoute: typeof ScreensRoute
   SocialRoute: typeof SocialRoute
   StatesRoute: typeof StatesRoute
   BrandLogoRoute: typeof BrandLogoRoute
@@ -452,7 +427,6 @@ export interface RootRouteChildren {
   SurfacesChatRoute: typeof SurfacesChatRoute
   SurfacesFundingRoute: typeof SurfacesFundingRoute
   SurfacesHomeRoute: typeof SurfacesHomeRoute
-  SurfacesLandingRoute: typeof SurfacesLandingRoute
   SurfacesNotificationsRoute: typeof SurfacesNotificationsRoute
   SurfacesPortfolioRoute: typeof SurfacesPortfolioRoute
   SurfacesSettingsRoute: typeof SurfacesSettingsRoute
@@ -467,13 +441,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/screens': {
-      id: '/screens'
-      path: '/screens'
-      fullPath: '/screens'
-      preLoaderRoute: typeof ScreensRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/social': {
@@ -651,13 +618,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SurfacesHomeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/surfaces/landing': {
-      id: '/surfaces/landing'
-      path: '/surfaces/landing'
-      fullPath: '/surfaces/landing'
-      preLoaderRoute: typeof SurfacesLandingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/surfaces/notifications': {
       id: '/surfaces/notifications'
       path: '/surfaces/notifications'
@@ -698,7 +658,6 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  ScreensRoute: ScreensRoute,
   SocialRoute: SocialRoute,
   StatesRoute: StatesRoute,
   BrandLogoRoute: BrandLogoRoute,
@@ -724,7 +683,6 @@ const rootRouteChildren: RootRouteChildren = {
   SurfacesChatRoute: SurfacesChatRoute,
   SurfacesFundingRoute: SurfacesFundingRoute,
   SurfacesHomeRoute: SurfacesHomeRoute,
-  SurfacesLandingRoute: SurfacesLandingRoute,
   SurfacesNotificationsRoute: SurfacesNotificationsRoute,
   SurfacesPortfolioRoute: SurfacesPortfolioRoute,
   SurfacesSettingsRoute: SurfacesSettingsRoute,
