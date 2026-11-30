@@ -25,6 +25,20 @@ if (appRedirect !== null) {
     else if (softPasskey) (await import("./preview/softPasskey/install.ts")).install()
   }
 
+  // The router starts the browser's view transitions and waits only for each one's update. When another navigation
+  // comes before one is ready (signing out, then the redirect), the browser skips it and rejects its `ready` with an
+  // AbortError that nothing awaits. That skip is expected; anything else still surfaces as an unhandled rejection.
+  if (typeof document.startViewTransition === "function") {
+    const start = document.startViewTransition.bind(document)
+    document.startViewTransition = (...args: Parameters<typeof start>) => {
+      const transition = start(...args)
+      transition.ready.catch((cause: unknown) => {
+        if (!(cause instanceof DOMException && cause.name === "AbortError")) throw cause
+      })
+      return transition
+    }
+  }
+
   // Before hydrating, so every atom's API calls are traced from the first one. Off in development and preview mode.
   await startObservability()
 
