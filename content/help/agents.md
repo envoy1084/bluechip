@@ -3,7 +3,7 @@
 ## What an agent is
 
 An agent trades for you within rules you lock onchain. It is a key on your bluechip account that carries rules: the
-stocks it may trade, how much it may spend, how large a trade it makes on its own and more. Base checks every trade it
+stocks it may trade, where it may trade them, how much it may spend, how large a trade it makes on its own and more. Base checks every trade it
 sends against those rules, so nothing bluechip runs can make it go past them. An agent can never send money out of your
 account or change its own rules.
 
@@ -37,5 +37,5 @@ trade again and its automations are deleted with it; your stocks and cash stay i
 
 ## The agent's page
 
-Each agent's page shows its trades, how much of its limits it has used today, its results and its journal: what it did
-and why, written as it happened. Its automations are listed there too.
+Each agent's page shows its trades, with the route each took, how much of its limits it has used today, what its gas cost
+this month, its results and its journal: what it did and why, written as it happened. Its automations are listed there too.

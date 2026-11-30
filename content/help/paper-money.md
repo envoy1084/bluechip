@@ -17,8 +17,8 @@ today. You can also send test USDC on Base Sepolia to your account's address.
 
 Your account, passkeys and recovery key work as they do on Base. Trades are checked against a reference price, and
 agents can never go past the rules you lock with Face ID. Prices follow the stock market: they move from Sunday evening
-to Friday evening, New York time, and pause on weekends and market holidays. bluechip pays the network fee for every
-trade.
+to Friday evening, New York time, and pause on weekends and market holidays. bluechip pays the network fee for your trades, up to the
+month's sponsored gas budget.
 
 ## What is different
 

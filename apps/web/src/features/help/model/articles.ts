@@ -101,10 +101,14 @@ const GROUPS: ReadonlyArray<{ readonly title: string; readonly image: SocialImag
   {
     title: "Agents and trading",
     image: "agents",
-    slugs: ["agents", "policies", "approvals", "trading", "automations"]
+    slugs: ["agents", "policies", "approvals", "trading", "waiting", "automations"]
   },
   { title: "The assistant", image: "assistant", slugs: ["assistant", "memory", "telegram"] },
-  { title: "Your account", image: "safety", slugs: ["portfolio", "notifications", "recovery", "privacy"] }
+  {
+    title: "Your account",
+    image: "safety",
+    slugs: ["portfolio", "limits", "notifications", "switches", "recovery", "privacy"]
+  }
 ]
 
 /** The articles on their shelves; one no shelf names is under More, by title, so a new article is never left out. */

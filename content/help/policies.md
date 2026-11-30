@@ -2,14 +2,20 @@
 
 ## How rules work
 
-Each agent carries rules (policies), locked onchain with your Face ID, and Base checks every trade the agent sends
-against them. Before sending a trade, bluechip also tries it as the agent: if a rule would refuse it, the trade is
+Each agent carries rules, locked onchain with your Face ID, and Base checks every trade the agent sends against them. Before sending a trade, bluechip also tries it as the agent: if a rule would refuse it, the trade is
 blocked and you see which rule refused it and why. Some rules every agent has; the others are optional.
 
 ## Stocks and direction
 
 The stocks it may trade, which way, and how much it may spend a day. It may buy and sell, only buy, only sell, or only
 trade back toward your target mix. Every agent has this rule; its daily budget starts at $250.
+
+## Where it trades
+
+The venues it may trade through: the exchange's own pool and paths through other pools of the exchange to start, and
+KyberSwap or 0x if you add them. Pick at least one. An aggregator, KyberSwap or 0x, also needs the Fair price, Weekly
+slippage and Trade size rules, since they bound what a route can lose. Every agent has this rule. How a trade is routed
+is in Trading.
 
 ## Trade size
 
@@ -45,16 +51,17 @@ aren't affected. A Stop-loss guard offers it. Optional.
 
 ## Weekly slippage
 
-The most it may lose to prices over seven days, as a share of your portfolio (1% to start). The allowance frees up
-gradually over the week. Optional.
+The most it may lose to prices over seven days, in dollars. bluechip starts it at 1% of a week of the agent's trading.
+The allowance frees up gradually as the week ages out. Optional.
 
 ## Set by bluechip
 
 One rule every agent carries, set by bluechip: the check that each operation it sends is a trade its other rules allow,
-so it can never send money out of your account. Its gas budget, Gas a day, is one of its limits you can change.
+so it can never send money out of your account. Its gas budget, Gas a day, is another rule you can change; Gas
+explains it.
 
 ## When a trade is blocked
 
-A blocked trade sends nothing and costs nothing. Its card, the agent's activity and the A policy stopped a trade
+A blocked trade sends nothing and costs nothing. Its card, the agent's activity and the A rule stopped a trade
 notification say which rule refused it. You can make the same trade from your own account with Face ID, or change the
 agent's rules.
