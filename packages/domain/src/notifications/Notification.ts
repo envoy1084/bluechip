@@ -73,6 +73,8 @@ export const NotificationKind = Schema.Literals([
   "deposit",
   "withdrawal",
   "balanceUnexplained",
+  "limitReached",
+  "sponsorshipLow",
   "dailyDigest"
 ])
 

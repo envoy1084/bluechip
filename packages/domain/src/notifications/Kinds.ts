@@ -179,6 +179,23 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     defaults: EVERYWHERE
   }),
   kind({
+    kind: "limitReached",
+    group: "money",
+    label: "A plan limit reached",
+    description:
+      "Something your plan allows so many of a day or a month ran out: agent trades, automation runs, exports.",
+    severity: "info",
+    defaults: ["inApp"]
+  }),
+  kind({
+    kind: "sponsorshipLow",
+    group: "money",
+    label: "Sponsored gas running low",
+    description: "Most of the month's sponsored gas is used: after it, trades pay their gas as your gas setting says.",
+    severity: "info",
+    defaults: ["inApp"]
+  }),
+  kind({
     kind: "passkeyAdded",
     group: "security",
     label: "A new passkey",
