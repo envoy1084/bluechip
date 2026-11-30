@@ -86,6 +86,8 @@ services:
       DB_HOST: ${PGBOUNCER_DB_HOST:-postgres}
       DB_USER: bluechip
       DB_PASSWORD: ${POSTGRES_PASSWORD:-}
+      # The image listens on 5432 unless told; the server's URLs and the health check use 6432.
+      LISTEN_PORT: "6432"
       POOL_MODE: transaction
       MAX_PREPARED_STATEMENTS: "200"
       MAX_CLIENT_CONN: "1000"
