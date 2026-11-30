@@ -26,7 +26,7 @@ import { OriginCheckMiddleware } from "../../src/platform/http/OriginCheck.ts"
 import { RequestIdMiddleware } from "../../src/platform/http/RequestId.ts"
 import { Keys } from "../../src/platform/keys/Keys.ts"
 import { LiveEvents } from "../../src/platform/live/LiveEvents.ts"
-import { RateLimiterLive } from "../../src/platform/ratelimit/RateLimits.ts"
+import { RateLimiterLive, RateLimitMiddleware } from "../../src/platform/ratelimit/RateLimits.ts"
 import { Switches } from "../../src/platform/switches/Switches.ts"
 import { ServicesLive } from "../../src/Services.ts"
 import { TestAlpaca } from "./TestAlpaca.ts"
@@ -47,7 +47,7 @@ const engine = (prefix: string) => Layer.merge(testRunner("all", prefix), dropEn
 
 /** The server, its services and the devnet, for a test file: `prefix` names its engine's tables. */
 export const TestServer = (prefix: string) =>
-  HttpRouter.serve(Layer.mergeAll(ApiRoutes, RequestIdMiddleware, OriginCheckMiddleware), {
+  HttpRouter.serve(Layer.mergeAll(ApiRoutes, RequestIdMiddleware, OriginCheckMiddleware, RateLimitMiddleware), {
     disableLogger: true,
     disableListenLog: true
   }).pipe(

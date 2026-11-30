@@ -23,6 +23,7 @@ import { HealthRoutes } from "./platform/http/Health.ts"
 import { OriginCheckMiddleware } from "./platform/http/OriginCheck.ts"
 import { RequestIdMiddleware } from "./platform/http/RequestId.ts"
 import { RequestTelemetryMiddleware } from "./platform/http/RequestTelemetry.ts"
+import { RateLimitMiddleware } from "./platform/ratelimit/RateLimits.ts"
 import { TelemetryLive } from "./platform/telemetry/Telemetry.ts"
 import { TelemetryProxyRoutes } from "./platform/telemetry/TelemetryProxy.ts"
 import { ServicesLive } from "./Services.ts"
@@ -38,7 +39,8 @@ export const Routes = Layer.mergeAll(
   RequestIdMiddleware,
   CorsMiddleware,
   OriginCheckMiddleware,
-  RequestTelemetryMiddleware
+  RequestTelemetryMiddleware,
+  RateLimitMiddleware
 )
 
 /**
