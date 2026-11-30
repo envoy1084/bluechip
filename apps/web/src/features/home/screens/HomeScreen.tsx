@@ -21,7 +21,8 @@ import { NeedsYou } from "../components/NeedsYou.tsx"
 import { useSetup } from "../hooks/useSetup.ts"
 import { comingUp } from "../model/comingUp.ts"
 import { movers } from "../model/holdings.ts"
-import { type AutomationAttention, needsYou } from "../model/needsYou.ts"
+import type { AutomationAttention } from "../model/needs/need.ts"
+import { needsYou } from "../model/needsYou.ts"
 
 /** An automation as home reads it, from the automations feature: what's next for it, and whether it needs a look. */
 interface HomeAutomation extends AutomationAttention {

@@ -3,7 +3,7 @@ import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
 import { Link } from "@tanstack/react-router"
-import type { Need, Tone } from "../model/needsYou.ts"
+import type { Need, Tone } from "../model/needs/need.ts"
 
 const ICONS: Readonly<Record<string, IconName>> = {
   recovery: "shield",
