@@ -32,6 +32,7 @@ import { AutomationRuns } from "./AutomationRuns.ts"
 import { type AutomationRow, Automations } from "./Automations.ts"
 import { Judgments } from "./Judgments.ts"
 import { NewsItems } from "./NewsItems.ts"
+import { RunSlots } from "./RunSlots.ts"
 
 // A plan's size as the batch metrics group it: 1, 2–3, 4–6, 7+.
 const sizeBucket = (size: number) => size <= 1 ? "1" : size <= 3 ? "2-3" : size <= 6 ? "4-6" : "7+"
@@ -65,6 +66,7 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
       const automations = yield* Automations
       const runs = yield* AutomationRuns
       const entitlements = yield* Entitlements
+      const slots = yield* RunSlots
       const analytics = yield* Analytics
       const agentStore = yield* AgentStore
       const accounts = yield* Accounts
@@ -245,7 +247,8 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
           Effect.logWarning(`Automation ${automationId} failed to run`, cause).pipe(
             Effect.as({ outcome: "failed" as RunOutcome, reason, conditions: [], intentIds: [] })
           )
-        const result = yield* run(row, started.row.id, trigger).pipe(
+        // At most two of a user's runs at once: a third waits for one to end.
+        const result = yield* slots.within(row.userId as UserId, run(row, started.row.id, trigger)).pipe(
           Effect.catchTag("ChainError", failed("It couldn't read your balances just then, so nothing was traded.")),
           Effect.catchCause(failed("Something went wrong on bluechip's side, so nothing was traded."))
         )
