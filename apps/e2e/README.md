@@ -12,6 +12,8 @@ pnpm test:e2e specs/auth.spec.ts               # one file
 pnpm --filter @bluechip/e2e stack              # keep a stack up while writing tests (Ctrl+C stops it), then:
 BLUECHIP_E2E_STACK=running pnpm test:e2e specs/agents-new.spec.ts --project app
 BLUECHIP_E2E_LIVE=1 pnpm test:e2e specs/assistant-live.spec.ts   # one test on Anthropic's real models (costs cents)
+BLUECHIP_E2E_LIVE=1 ASSISTANT_MODEL=claude-haiku-5-5 ASSISTANT_EVALS_OUT=evals.jsonl \
+  pnpm test:e2e specs/assistant-evals.spec.ts --repeat-each 3   # the assistant's evals on one model
 ```
 
 Needs Docker Compose's Postgres, Valkey and object storage (started for you), Anvil on the `PATH` and Playwright's

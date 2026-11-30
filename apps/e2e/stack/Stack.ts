@@ -106,8 +106,12 @@ const answersRpc = (url: string, method: string) => async () => {
 
 /**
  * With `BLUECHIP_E2E_LIVE=1`, the server's assistant on Anthropic's models: the key (and model ids, if set) from
- * `apps/server/.env.local`, handed to the server process only.
+ * `apps/server/.env.local`, handed to the server process only. `ASSISTANT_MODEL` and `ASSISTANT_SMALL_MODEL` in the
+ * run's environment win over the file's.
  */
+const pick = (name: string, value: string | undefined): Record<string, string> =>
+  value === undefined || value === "" ? {} : { [name]: value }
+
 const liveAssistant = (): Record<string, string> => {
   if (process.env["BLUECHIP_E2E_LIVE"] !== "1") return {}
   const file = path.join(root, "apps/server/.env.local")
@@ -119,8 +123,9 @@ const liveAssistant = (): Record<string, string> => {
   return {
     BLUECHIP_E2E_LIVE: "1",
     ANTHROPIC_API_KEY: key,
-    ...(env["ASSISTANT_MODEL"] === undefined ? {} : { ASSISTANT_MODEL: env["ASSISTANT_MODEL"] }),
-    ...(env["ASSISTANT_SMALL_MODEL"] === undefined ? {} : { ASSISTANT_SMALL_MODEL: env["ASSISTANT_SMALL_MODEL"] })
+    // The run's own model ids (the evals compare models) before the file's.
+    ...pick("ASSISTANT_MODEL", process.env["ASSISTANT_MODEL"] ?? env["ASSISTANT_MODEL"]),
+    ...pick("ASSISTANT_SMALL_MODEL", process.env["ASSISTANT_SMALL_MODEL"] ?? env["ASSISTANT_SMALL_MODEL"])
   }
 }
 
