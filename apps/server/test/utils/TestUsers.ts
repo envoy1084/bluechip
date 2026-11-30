@@ -1,0 +1,81 @@
+// Signed-in users for API tests: each a new account owned by a software passkey (`softwarePasskey`, the devnet's),
+// registered through `Accounts` and signed in through `Sessions` as the sign-up route does, with a typed client of
+// the whole API carrying its session cookie. Admins likewise: added and signed in as `bin/admin.ts` does.
+import { softwarePasskey } from "@bluechip/devnet/Passkeys"
+import { BluechipApi } from "@bluechip/domain/Api"
+import type { AdminId, UserId } from "@bluechip/domain/Ids"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as HttpApiClient from "effect/http-api/HttpApiClient"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as Layer from "effect/Layer"
+import type { Hex } from "viem"
+import { Accounts } from "../../src/modules/accounts/Accounts.ts"
+import { AdminAuth } from "../../src/modules/admin/AdminAuth.ts"
+import { Sessions } from "../../src/modules/auth/Sessions.ts"
+
+const clientWith = (cookie: string) =>
+  HttpApiClient.make(BluechipApi, {
+    transformClient: HttpClient.mapRequest(HttpClientRequest.setHeader("cookie", cookie))
+  })
+
+/** A signed-in user and their client. */
+export interface TestUser {
+  readonly id: UserId
+  readonly account: Hex
+  readonly client: Effect.Success<ReturnType<typeof clientWith>>
+}
+
+/** Makes signed-in users and admins. */
+export class TestUsers extends Context.Service<TestUsers, {
+  readonly make: Effect.Effect<TestUser>
+  /** An admin (or support) signed in, and their client. */
+  readonly admin: (role: "admin" | "support") => Effect.Effect<{
+    readonly id: AdminId
+    readonly client: Effect.Success<ReturnType<typeof clientWith>>
+  }>
+}>()("@bluechip/server/test/TestUsers") {
+  static readonly layer = Layer.effect(
+    TestUsers,
+    Effect.gen(function*() {
+      const accounts = yield* Accounts
+      const sessions = yield* Sessions
+      const auth = yield* AdminAuth
+      const http = yield* HttpClient.HttpClient
+
+      const make = Effect.gen(function*() {
+        const passkey = softwarePasskey()
+        const { me, passkeyId } = yield* accounts.register({
+          displayName: undefined,
+          label: "Test passkey",
+          passkey: {
+            credentialId: passkey.id,
+            coseKey: "",
+            publicKey: passkey.publicKey,
+            counter: 0,
+            transports: ["internal"],
+            aaguid: "00000000-0000-0000-0000-000000000000",
+            synced: false
+          }
+        })
+        const session = yield* sessions.create({ userId: me.user.id, passkeyId, device: "Test" })
+        const client = yield* clientWith(`bluechip_session=${session.token}`).pipe(
+          Effect.provideService(HttpClient.HttpClient, http)
+        )
+        return { id: me.user.id, account: me.account.address as Hex, client }
+      })
+
+      const admin = Effect.fnUntraced(function*(role: "admin" | "support") {
+        const id = yield* auth.add(`Test ${role}`, role)
+        const { token } = yield* auth.open(id)
+        const client = yield* clientWith(`bluechip_admin=${token}`).pipe(
+          Effect.provideService(HttpClient.HttpClient, http)
+        )
+        return { id, client }
+      })
+
+      return TestUsers.of({ make, admin })
+    })
+  )
+}
