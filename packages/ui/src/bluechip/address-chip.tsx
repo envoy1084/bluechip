@@ -1,4 +1,5 @@
-import { type ComponentProps, useEffect, useState } from "react"
+import { useDebouncedCallback } from "@tanstack/react-pacer/debouncer"
+import { type ComponentProps, useState } from "react"
 import { toast } from "../components/toast.tsx"
 import { CopyIcon } from "../icons/copy-icon.tsx"
 import { cn } from "../lib/cn.ts"
@@ -29,22 +30,21 @@ export function AddressChip(
   { address, network = true, feedback = "inline", full = false, onCopied, className, ...props }: AddressChipProps
 ) {
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle")
-
-  useEffect(() => {
-    if (copied === "idle") return
-    const timer = setTimeout(() => setCopied("idle"), COPIED_FOR)
-    return () => clearTimeout(timer)
-  }, [copied])
+  const settle = useDebouncedCallback(() => setCopied("idle"), { wait: COPIED_FOR })
+  const show = (outcome: "copied" | "failed") => {
+    setCopied(outcome)
+    settle()
+  }
 
   const copy = () => {
     navigator.clipboard.writeText(address).then(
       () => {
-        setCopied("copied")
+        show("copied")
         onCopied?.()
         if (feedback === "toast") toast.success("Address copied", { description: shortAddress(address) })
       },
       () => {
-        setCopied("failed")
+        show("failed")
         if (feedback === "toast") {
           toast.error("Couldn't copy the address", { description: "Select it and copy it by hand." })
         }

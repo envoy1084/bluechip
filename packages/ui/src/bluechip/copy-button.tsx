@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { useDebouncedCallback } from "@tanstack/react-pacer/debouncer"
+import { useState } from "react"
 import { toast } from "../components/toast.tsx"
 import { CopyIcon } from "../icons/copy-icon.tsx"
 import { cn } from "../lib/cn.ts"
@@ -18,12 +19,7 @@ export function CopyButton(
   }>
 ) {
   const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), COPIED_FOR)
-    return () => clearTimeout(timer)
-  }, [copied])
+  const settle = useDebouncedCallback(() => setCopied(false), { wait: COPIED_FOR })
 
   return (
     <button
@@ -31,7 +27,10 @@ export function CopyButton(
       aria-label={copied ? `${what} copied` : `Copy ${what}`}
       onClick={() =>
         navigator.clipboard.writeText(text).then(
-          () => setCopied(true),
+          () => {
+            setCopied(true)
+            settle()
+          },
           () => toast.error(`Couldn't copy ${what}`, { description: "Select it and copy it by hand." })
         )}
       className={cn(
