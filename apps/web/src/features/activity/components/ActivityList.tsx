@@ -4,7 +4,8 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { cn } from "@bluechip/ui/lib/cn"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import * as Array from "effect/Array"
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
+import type { ReactNode } from "react"
+import { usePageTop } from "../../../hooks/usePageTop.ts"
 import { dayHeading } from "../../../lib/localTime.ts"
 import { type ActivityEntry as Entry, entryAt, entryId } from "../model/activityEntries.ts"
 import { ActivityEntry } from "./ActivityEntry.tsx"
@@ -34,12 +35,7 @@ export function ActivityList(
     ...dayEntries.map((entry): Line => ({ _tag: "Entry", entry }))
   ])
 
-  // Where the list starts on the page: the virtualizer counts the window's scroll from there.
-  const listRef = useRef<HTMLDivElement>(null)
-  const [listTop, setListTop] = useState(0)
-  useLayoutEffect(() => {
-    if (listRef.current !== null) setListTop(listRef.current.getBoundingClientRect().top + window.scrollY)
-  }, [entries])
+  const [listRef, listTop] = usePageTop<HTMLDivElement>()
 
   // No React Compiler here, so the virtualizer's unmemoizable functions are fine.
   // oxlint-disable-next-line react/incompatible-library

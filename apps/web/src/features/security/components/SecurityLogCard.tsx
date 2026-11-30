@@ -7,9 +7,10 @@ import { cn } from "@bluechip/ui/lib/cn"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { useNow } from "../../../hooks/useNow.ts"
+import { usePageTop } from "../../../hooks/usePageTop.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { securityLogPageAtom, securityLogPagesAtom } from "../atoms/security.ts"
 import { securityLogRow } from "../model/securityLogText.ts"
@@ -40,12 +41,7 @@ export function SecurityLogCard() {
   const nextPageToken = pendingToken === undefined ? (loaded.at(-1)?.nextPageToken ?? null) : null
   const entries = loaded.flatMap((page) => page.items)
 
-  // Where the list starts on the page: the virtualizer counts the window's scroll from there.
-  const listRef = useRef<HTMLUListElement>(null)
-  const [listTop, setListTop] = useState(0)
-  useLayoutEffect(() => {
-    if (listRef.current !== null) setListTop(listRef.current.getBoundingClientRect().top + window.scrollY)
-  }, [entries.length])
+  const [listRef, listTop] = usePageTop<HTMLUListElement>()
 
   // No React Compiler here, so the virtualizer's unmemoizable functions are fine.
   // oxlint-disable-next-line react/incompatible-library

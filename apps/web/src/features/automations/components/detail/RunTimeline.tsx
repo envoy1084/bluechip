@@ -4,8 +4,9 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import * as Array from "effect/Array"
-import { type ComponentType, useLayoutEffect, useRef, useState } from "react"
+import { type ComponentType, useState } from "react"
 import { useTimeout } from "usehooks-ts"
+import { usePageTop } from "../../../../hooks/usePageTop.ts"
 import { dayHeading, localTimeZone } from "../../../../lib/localTime.ts"
 import { stocksIn } from "../../model/sentence.ts"
 import { nowLine } from "../../model/standing.ts"
@@ -70,27 +71,7 @@ export function RunTimeline(
   const [entering, setEntering] = useState(true)
   useTimeout(() => setEntering(false), ENTERING_MS)
 
-  // Where the list starts on the page: the virtualizer counts the window's scroll from there. The results above it
-  // load after it, so it moves whenever the page's height does.
-  const listRef = useRef<HTMLDivElement>(null)
-  const [listTop, setListTop] = useState(0)
-  useLayoutEffect(() => {
-    const measure = () => {
-      if (listRef.current !== null) setListTop(listRef.current.getBoundingClientRect().top + window.scrollY)
-    }
-    measure()
-    // Measured on the next frame, so the move it makes isn't reported back to the same observation.
-    let frame = 0
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(measure)
-    })
-    observer.observe(document.body)
-    return () => {
-      observer.disconnect()
-      cancelAnimationFrame(frame)
-    }
-  }, [runs.length])
+  const [listRef, listTop] = usePageTop<HTMLDivElement>()
 
   // No React Compiler here, so the virtualizer's unmemoizable functions are fine.
   // oxlint-disable-next-line react/incompatible-library

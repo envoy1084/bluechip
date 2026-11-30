@@ -3,7 +3,8 @@ import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import * as Array from "effect/Array"
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
+import type { ReactNode } from "react"
+import { usePageTop } from "../../../hooks/usePageTop.ts"
 import type { AgentNames } from "../../../lib/auditText.ts"
 import { dayHeading } from "../../../lib/localTime.ts"
 import { AuditRow } from "./AuditRow.tsx"
@@ -64,12 +65,7 @@ export function AuditTable(
     ...dayEntries.map((entry): Line => ({ _tag: "Entry", entry }))
   ])
 
-  // Where the table starts on the page: the virtualizer counts the window's scroll from there.
-  const tableRef = useRef<HTMLTableElement>(null)
-  const [tableTop, setTableTop] = useState(0)
-  useLayoutEffect(() => {
-    if (tableRef.current !== null) setTableTop(tableRef.current.getBoundingClientRect().top + window.scrollY)
-  }, [entries])
+  const [tableRef, tableTop] = usePageTop<HTMLTableElement>()
 
   // No React Compiler here, so the virtualizer's unmemoizable functions are fine.
   // oxlint-disable-next-line react/incompatible-library
