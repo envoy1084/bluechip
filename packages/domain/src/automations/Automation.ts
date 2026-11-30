@@ -422,3 +422,22 @@ export const triggerSymbols = (trigger: Trigger): ReadonlyArray<string> => {
       return []
   }
 }
+
+/**
+ * The least time between two of its runs, in seconds, as `automations.minInterval` measures it: its wait between runs,
+ * or a day for a schedule, which runs at most once a day whatever its wait.
+ *
+ * **Example** (A price move with no wait)
+ *
+ * ```ts import.meta.vitest
+ * import { runInterval } from "@bluechip/domain/automations/Automation"
+ *
+ * runInterval({ trigger: { type: "priceMove" }, settings: { cooldownMinutes: 0 } } as never) // => 0
+ * ```
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const runInterval = (draft: Pick<AutomationDraft, "trigger" | "settings">): number =>
+  Math.max(draft.settings.cooldownMinutes * 60, draft.trigger.type === "schedule" ? 24 * 60 * 60 : 0)

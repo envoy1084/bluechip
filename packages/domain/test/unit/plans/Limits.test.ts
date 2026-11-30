@@ -27,6 +27,12 @@ describe("limitSentence", () => {
         limit: { key: "agents.max", limit: 3, used: 3, resetsAt: null },
         reset: null,
         expected: "You have 3 agents, the most your plan allows."
+      },
+      {
+        name: "the least time between an automation's runs",
+        limit: { key: "automations.minInterval", limit: 900, used: 0, resetsAt: null },
+        reset: null,
+        expected: "Your plan runs an automation at most every 15 minutes."
       }
     ] as const
   )("$name", ({ expected, limit, reset }) => {

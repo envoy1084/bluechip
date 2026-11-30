@@ -63,6 +63,8 @@ export class Entitlements extends Context.Service<Entitlements, {
   readonly limitOf: (userId: UserId, key: EntitlementKey) => Effect.Effect<number>
   /** Refuses with `LimitReached` when `using` (the count now, before creating one more) is at the limit. */
   readonly check: (userId: UserId, key: EntitlementKey, using: number) => Effect.Effect<void, LimitReached>
+  /** Refuses with `LimitReached` when `value` is under the plan's least (a duration, as `automations.minInterval`). */
+  readonly checkAtLeast: (userId: UserId, key: EntitlementKey, value: number) => Effect.Effect<void, LimitReached>
   /** Refuses a feature the user's plan has switched off (a flag set to `false`). */
   readonly requireFlag: (userId: UserId, key: EntitlementKey) => Effect.Effect<void, LimitReached>
   /**
@@ -153,6 +155,13 @@ export class Entitlements extends Context.Service<Entitlements, {
         const limit = yield* limitOf(userId, key)
         if (using >= limit) return yield* refuse(userId, key, limit, using)
       })
+
+      const checkAtLeast = Effect.fn("Entitlements.checkAtLeast")(
+        function*(userId: UserId, key: EntitlementKey, value: number) {
+          const least = (yield* resolveUser(userId)).entitlements[key]
+          if (typeof least === "number" && value < least) return yield* refuse(userId, key, least, value)
+        }
+      )
 
       const requireFlag = Effect.fn("Entitlements.requireFlag")(function*(userId: UserId, key: EntitlementKey) {
         if ((yield* resolveUser(userId)).entitlements[key] === false) return yield* refuse(userId, key, 0, 0)
@@ -260,7 +269,17 @@ export class Entitlements extends Context.Service<Entitlements, {
 
       const invalidate = (userId: UserId) => redis.send("DEL", cacheKey(userId)).pipe(Effect.ignore)
 
-      return Entitlements.of({ resolve: resolveUser, limitOf, check, requireFlag, consume, used, usage, invalidate })
+      return Entitlements.of({
+        resolve: resolveUser,
+        limitOf,
+        check,
+        checkAtLeast,
+        requireFlag,
+        consume,
+        used,
+        usage,
+        invalidate
+      })
     })
   )
 }

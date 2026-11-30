@@ -21,3 +21,17 @@ export const scheduleFired: TriggerData = {
   price: null,
   newsItemId: null
 }
+
+/** A note of yours when Nvidia falls 3% from yesterday's close, waiting `cooldownMinutes` between runs. */
+export const nvdaDropNote = (cooldownMinutes: number) =>
+  new AutomationDraft({
+    name: "Nvidia drop",
+    agentId: null,
+    trigger: {
+      type: "priceMove",
+      config: { symbol: "NVDA", reference: "previousClose", bps: 300, direction: "down" }
+    },
+    conditions: [],
+    action: { type: "notify", config: { message: "Nvidia fell." } },
+    settings: { ...DEFAULT_SETTINGS, cooldownMinutes }
+  } as never)

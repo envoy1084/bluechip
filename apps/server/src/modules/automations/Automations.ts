@@ -4,6 +4,7 @@ import {
   type AutomationDraft,
   checkAutomation,
   describeAutomation,
+  runInterval,
   Trigger,
   TRIGGERS,
   triggerSymbols
@@ -149,9 +150,11 @@ export class Automations extends Context.Service<Automations, {
         return defaultAutomations(agent.template, complete(agent.pendingSpec ?? agent.spec), agent.id)
       })
 
+      // Valid, and running no more often than the plan allows.
       const valid = Effect.fnUntraced(function*(owner: Owner, draft: AutomationDraft) {
         const { problems } = yield* check(owner, draft)
         if (problems.length > 0) return yield* new InvalidAutomation({ problems })
+        yield* entitlements.checkAtLeast(owner.id, "automations.minInterval", runInterval(draft))
       })
 
       const owned = Effect.fnUntraced(function*(owner: Owner, id: string) {

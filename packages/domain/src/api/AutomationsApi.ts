@@ -54,7 +54,10 @@ export class AutomationsApi extends HttpApiGroup.make("automations").add(
       createdBy: Schema.optionalKey(Schema.Literals(["owner", "template"]))
     }),
     success: Automation,
-    /** `LimitReached`: the plan's active automations (`automations.maxActive`). */
+    /**
+     * `LimitReached`: the plan's active automations (`automations.maxActive`), or runs closer together than it allows
+     * (`automations.minInterval`, against `runInterval`).
+     */
     error: [InvalidAutomation, NotFound, Conflict, LimitReached]
   }),
   HttpApiEndpoint.patch("update", "/automations/:id", {
@@ -66,7 +69,10 @@ export class AutomationsApi extends HttpApiGroup.make("automations").add(
       draft: Schema.optionalKey(AutomationDraft)
     }),
     success: Automation,
-    /** `LimitReached`: the plan's active automations (`automations.maxActive`). */
+    /**
+     * `LimitReached`: the plan's active automations (`automations.maxActive`), or runs closer together than it allows
+     * (`automations.minInterval`, against `runInterval`).
+     */
     error: [InvalidAutomation, NotFound, Conflict, LimitReached]
   }),
   HttpApiEndpoint.delete("remove", "/automations/:id", {

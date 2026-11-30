@@ -9,7 +9,8 @@ import { entitlementOf } from "./Entitlements.ts"
 
 /**
  * `limit` as a sentence. A meter: "You've used your 50 automation runs today; they reset at 01:00." A count: "You
- * have 3 agents, the most your plan allows."
+ * have 3 agents, the most your plan allows." The least time between an automation's runs: "Your plan runs an
+ * automation at most every 15 minutes."
  *
  * **Example** (A daily meter)
  *
@@ -29,6 +30,9 @@ export const limitSentence = (
   resetText: string | null
 ): string => {
   const entitlement = entitlementOf(limit.key)
+  if (limit.key === "automations.minInterval") {
+    return `Your plan runs an automation at most every ${Math.round(limit.limit / 60)} minutes.`
+  }
   if (entitlement.kind !== "meter") return `You have ${limit.used} ${entitlement.noun}, the most your plan allows.`
 
   const dollars = entitlement.unit === "usd"
