@@ -80,7 +80,8 @@ export function LimitCard(
         null :
         <UsageMeter compact used={used} limit={limit} dayGone={dayGone} />}
 
-      <p className="mt-auto border-t border-g-100 pt-3 text-label-sm text-g-600">{footer}</p>
+      {/* Two lines kept for every footer, so the dividers of a row of cards line up. */}
+      <p className="mt-auto min-h-[calc(2lh+0.75rem)] border-t border-g-100 pt-3 text-label-sm text-g-600">{footer}</p>
     </section>
   )
 }

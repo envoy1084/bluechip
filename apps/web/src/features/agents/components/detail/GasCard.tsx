@@ -48,7 +48,7 @@ export function GasCard({ agent }: Readonly<{ agent: Agent }>) {
             {valueOf(performance, (read) => paidLine(read.costs.gasWei))}
           </OrderPreviewRow>
           <OrderPreviewRow label="Paid by">{valueOf(setting, modeLine)}</OrderPreviewRow>
-          <OrderPreviewRow label="Your sponsored gas" className="flex-wrap">
+          <OrderPreviewRow label="Sponsored gas" className="flex-wrap">
             {valueOf(setting, sponsoredLine)}
           </OrderPreviewRow>
         </OrderPreview>
