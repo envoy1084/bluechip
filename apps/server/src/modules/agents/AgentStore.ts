@@ -1,7 +1,7 @@
 import { isLane } from "@bluechip/chain/account/Lanes"
 import { Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
-import { NotFound } from "@bluechip/domain/Errors"
+import { LimitReached, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { AgentId, UserId } from "@bluechip/domain/Ids"
@@ -78,7 +78,7 @@ export class AgentStore extends Context.Service<AgentStore, {
     readonly name: string
     readonly template: string | null
     readonly spec: AgentSpec
-  }) => Effect.Effect<AgentRow>
+  }) => Effect.Effect<AgentRow, LimitReached>
   /** The owner's agent with this id. */
   readonly owned: (owner: Owner, id: AgentId) => Effect.Effect<AgentRow, NotFound>
   readonly get: (id: AgentRow["id"]) => Effect.Effect<AgentRow | undefined>
@@ -166,7 +166,8 @@ export class AgentStore extends Context.Service<AgentStore, {
             return inserted!
           })
         ).pipe(
-          Effect.orDie,
+          // Past the plan's agents: refused, nothing made; anything else from the database is a defect.
+          Effect.catch((error) => error instanceof LimitReached ? Effect.fail(error) : Effect.die(error)),
           Effect.tap(count(AgentsCreated, { template: templateOf(input.template) })),
           Effect.tap((row) =>
             analytics.capture(owner.id, {

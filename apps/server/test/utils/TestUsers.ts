@@ -1,6 +1,7 @@
 // Signed-in users for API tests: each a new account owned by a software passkey (`softwarePasskey`, the devnet's),
-// registered through `Accounts` and signed in through `Sessions` as the sign-up route does, with a typed client of
-// the whole API carrying its session cookie. Admins likewise: added and signed in as `bin/admin.ts` does.
+// registered through `Accounts` and signed in through `Sessions` as the sign-up route does, holding 1 ETH for gas, with
+// a typed client of the whole API carrying its session cookie. Admins likewise: added and signed in as `bin/admin.ts` does.
+import { Devnet } from "@bluechip/devnet/Devnet"
 import { softwarePasskey } from "@bluechip/devnet/Passkeys"
 import { BluechipApi } from "@bluechip/domain/Api"
 import type { AdminId, UserId } from "@bluechip/domain/Ids"
@@ -43,6 +44,7 @@ export class TestUsers extends Context.Service<TestUsers, {
       const sessions = yield* Sessions
       const auth = yield* AdminAuth
       const http = yield* HttpClient.HttpClient
+      const devnet = yield* Devnet
 
       const make = Effect.gen(function*() {
         const passkey = softwarePasskey()
@@ -59,6 +61,8 @@ export class TestUsers extends Context.Service<TestUsers, {
             synced: false
           }
         })
+        // Without sponsorship (the devnet's), the account pays its own gas.
+        yield* devnet.anvil.setBalance(me.account.address as Hex, 10n ** 18n).pipe(Effect.orDie)
         const session = yield* sessions.create({ userId: me.user.id, passkeyId, device: "Test" })
         const client = yield* clientWith(`bluechip_session=${session.token}`).pipe(
           Effect.provideService(HttpClient.HttpClient, http)

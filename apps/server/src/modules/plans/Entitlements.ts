@@ -2,7 +2,7 @@
 // (`resolve`, cached in Valkey for 60 s and dropped on any change), counts checked by the feature that creates
 // (`check`, inside its transaction with the user's row locked), and meters consumed atomically (`consume`: the
 // usage event and its counter in one transaction, refused past the limit). A metered fact is counted once however
-// often it is replayed: its event's id is a UUIDv5 of its meter and the fact.
+// often it is replayed: its event's id is a UUIDv5 of the user, the meter and the fact.
 import { LimitReached } from "@bluechip/domain/Errors"
 import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { UserId } from "@bluechip/domain/Ids"
@@ -32,10 +32,10 @@ const PLANS: ReadonlyArray<Plan> = [FREE_PLAN]
 const planOf = (name: string, version: number): Plan =>
   PLANS.find((plan) => plan.name === name && plan.version === version) ?? FREE_PLAN
 
-// The UUIDv5 (RFC 9562, SHA-1) of `name` in bluechip's usage namespace.
+// The UUIDv5 (RFC 9562, SHA-1) of the user's fact for a meter, in bluechip's usage namespace.
 const USAGE_NAMESPACE = Buffer.from("6f1d8b3a2c4e4a6f9b0d1e2f3a4b5c6d", "hex")
-export const usageIdOf = (meter: Meter, fact: string): string => {
-  const hash = createHash("sha1").update(USAGE_NAMESPACE).update(`${meter}:${fact}`).digest()
+const usageIdOf = (userId: UserId, meter: Meter, fact: string): string => {
+  const hash = createHash("sha1").update(USAGE_NAMESPACE).update(`${userId}:${meter}:${fact}`).digest()
   hash[6] = (hash[6]! & 0x0f) | 0x50
   hash[8] = (hash[8]! & 0x3f) | 0x80
   const hex = hash.subarray(0, 16).toString("hex")
@@ -166,7 +166,7 @@ export class Entitlements extends Context.Service<Entitlements, {
 
         const counted = Effect.fnUntraced(function*(tx: Executor) {
           const [written] = yield* tx.insert(usageEvents).values({
-            id: usageIdOf(meter, options.fact),
+            id: usageIdOf(userId, meter, options.fact),
             userId: userId as `user_${string}`,
             meter,
             quantity,

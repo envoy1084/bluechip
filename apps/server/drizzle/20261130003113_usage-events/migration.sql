@@ -1,5 +1,5 @@
 -- Every metered fact, append-only like the event log and partitioned by month (`EventPartitions` makes the months
--- ahead). Its id is a UUIDv5 of its meter and fact, and `at` is the start of the month it counts in, so the key
+-- ahead). Its id is a UUIDv5 of its user, meter and fact, and `at` is the start of the month it counts in, so the key
 -- (`id`, `at`) holds a replayed step to one event in its month (Postgres needs the partition column in a unique key);
 -- `recorded_at` is when it was written. Each is written in the transaction that adds it to its counter.
 CREATE TABLE "usage_events" (
