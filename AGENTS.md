@@ -76,7 +76,7 @@ more detail:
   (`ShardGroups.ts`). Valkey holds rate limits, prices, idempotent replies, switches' cache and live events.
 - **`apps/uikit`**: a TanStack Router single-page app (`pnpm --filter @bluechip/uikit dev`, port 4000): the kit of the
   web app, in the web app's own frame, by product surface (`src/kit/registry.ts`: brand, foundations, primitives,
-  money, agents, account, states, social). Each page shows the components its feature's screens are built from, each
+  money, agents, account, showcase). Each page shows the components its feature's screens are built from, each
   switched between its states in place (`StateSwitch`), never a whole screen. Its `/social` page holds the web app's
   link previews and icons, which `node scripts/bin.ts og` renders into `apps/web/public/` (rerun it after changing
   them; the PNGs are committed).
@@ -539,7 +539,7 @@ by simulating it as the agent (`simulateAsAgent` in `packages/chain/src/policies
 never write a TypeScript copy of a contract's rule.
 
 Every session of one agent (its lock, each change, each renewal with a new key) carries the same `agentKey(agentId)`
-(`packages/chain/src/policies/Session.ts`): `AerodromeTradePolicy` keys the day's spending by it and `TradeGuard` its
+(`packages/chain/src/policies/Session.ts`): `TradePolicy` keys the day's spending by it and `TradeGuard` its
 rules' state and Namera's trade count and gas budget count under it (`usageKey`), so a renewal keeps what the agent
 spent and traded today. Removing
 an agent deletes its automations and its expiry pauses them, in the transaction of the agent's change
@@ -693,8 +693,9 @@ To add a chat platform (Slack, Discord):
    in `modules/channels/<platform>/`, with its transport (webhook route or socket, one consumer) wired in `roles/Api.ts` (`ChatLive`).
    `ChatBot`, `BotHandlers` (the `AnswerChatMessage` workflow, `BotInteractions`) and `ChatNotifier` are
    platform-free: linking, the assistant (`surface` is the platform; tools keep their risk levels: configure cards
-   confirm with buttons, sign cards link into the app, nothing is signed in a chat), commands and notifications work
-   as they are. Add the platform to `Surface` (`assistant/Conversation.ts`).
+   confirm with buttons, sign cards link into the app, nothing is signed in a chat; a turn sends only its answer
+   after the last tool call, then the cards that need the user, in Markdown with names escaped by `escapeMarkdown`),
+   commands and notifications work as they are. Add the platform to `Surface` (`assistant/Conversation.ts`).
 3. **Tests.** Conversations on `ChatTest` with the platform's capabilities (as `TelegramTest` in `TestServer.ts`,
    through `TestTelegram`), and the transport against an in-process API (as `BotApiTest`). Tests never reach the
    platform; a live probe goes in `research/scratchpad/` and is deleted after.
@@ -841,13 +842,13 @@ tests (`contracts test --fork`).
 The browser suite (`apps/e2e`, `pnpm test:e2e`, Playwright, not part of `pnpm check`: it takes several minutes) drives
 the web app in Chromium against the real server on fixed market data and the assistant's recorded model, on its own
 database (`bluechip_e2e`, recreated each run), its own devnet and its own ports (web 13000, server 18080, Anvil 18545,
-Alto 14337), with a virtual WebAuthn authenticator for every Face ID step; it needs Docker's Postgres only. Run it
+Alto 14337), with a virtual WebAuthn authenticator for every Face ID step; it needs Docker's Postgres, Valkey and storage. Run it
 before pushing a change to a screen, a flow or the API the web app calls, and add a test for every new page, action or
 card (coverage table in `apps/e2e/README.md`).
 
 ## Deploy
 
-Paper and production run on Dokploy from `deploy/compose.yaml` (step by step in `deploy/README.md`), each service on
+Paper and production run on Dokploy from `deploy/compose.yaml` (step by step in `deploy/README.md`; Google Cloud and AWS in `deploy/gcp.md` and `deploy/aws.md`, every setting in `deploy/.env.example`), each service on
 its own domain, on Postgres with pgvector:
 
 | Service  | Image                                | Production             | Paper                        |

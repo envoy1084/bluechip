@@ -4,13 +4,13 @@ Thanks for helping improve bluechip. Bug reports, fixes, features, tests and doc
 larger change, open an issue first so we can agree on the approach.
 
 Read [AGENTS.md](./AGENTS.md) before changing anything: it is the guide to the codebase for people and coding agents
-alike (workspace map, conventions, how to add a policy, an automation trigger, a notification or a chat platform). Its
+alike (workspace map, conventions, how to add a rule, an automation trigger, a notification or a chat platform). Its
 coding skills install with `npx skills add envoy1084/skills`.
 
 ## Setup
 
 - Node.js 26 (`.node-version`) and pnpm 12 (`packageManager` in `package.json`)
-- Docker, for Postgres
+- Docker, for Postgres, PgBouncer, Valkey and the object store
 - [Foundry](https://getfoundry.sh), for `contracts/` and for Anvil (the local chain and the chain tests)
 
 ```sh
@@ -33,18 +33,23 @@ pnpm check
 It runs, in order: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm circular`, `pnpm contracts:test` and
 `pnpm test`. While you work, use the narrowest check that covers the change:
 
-| Change          | Validation                                                                   |
-| --------------- | ---------------------------------------------------------------------------- |
-| Source or tests | `pnpm lint:fix`, `pnpm format`, `pnpm test <file>`, `pnpm typecheck`         |
-| Contracts       | `forge fmt` (in `contracts/`), `pnpm contracts:test`, `pnpm contracts:build` |
-| Docs only       | `pnpm format`                                                                |
+| Change                            | Validation                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| Source or tests                   | `pnpm lint:fix`, `pnpm format`, `pnpm test <file>`, `pnpm typecheck`         |
+| A screen, a flow or the web's API | Then `pnpm test:e2e` (the affected specs)                                    |
+| Contracts                         | `forge fmt` (in `contracts/`), `pnpm contracts:test`, `pnpm contracts:build` |
+| Docs only                         | `pnpm format`                                                                |
 
-The Git hooks format and lint staged files on commit, check the commit message, and run lint, type checking and tests
-before a push. CI runs on pushes to `main` and by hand (`workflow_dispatch`), not on pull requests, so run
-`pnpm check` yourself and say in the pull request what you ran.
+A change to a contract's bytecode moves its address: rebuild, then `pnpm devnet:capture`, and update the gas snapshot
+(`node scripts/bin.ts contracts snapshot`). Never broadcast the contracts to Base Sepolia or Base: they wait on an
+internal audit.
 
-A change to a screen, a flow or the API the web app calls also needs the browser suite (`pnpm test:e2e`, about 10
-minutes, Docker's Postgres and Anvil only), and a new page, action or card needs a test there (coverage table in
+The Git hooks format and lint staged files on commit, check the commit message, and run lint, type checking and the fast
+tests (`pnpm test:fast`) before a push. CI runs on pushes to `main` and by hand (`workflow_dispatch`), not on pull
+requests, so run `pnpm check` yourself and say in the pull request what you ran.
+
+The browser suite (`pnpm test:e2e`, about 19 minutes, on Docker's Postgres, Valkey and object store and its own
+Anvil) is not part of `pnpm check`. A new page, action or card needs a test there (coverage table in
 [apps/e2e/README.md](./apps/e2e/README.md)).
 
 ## Tests
