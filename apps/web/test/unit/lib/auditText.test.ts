@@ -101,7 +101,7 @@ describe("describeAudit", () => {
         action: "recovery.request",
         outcome: "refused",
         summary: "Recovery asked",
-        expected: "Someone tried to recover your account with your recovery key"
+        expected: "Your recovery key tried to recover your account"
       },
       {
         action: "recovery.cancel",

@@ -172,7 +172,7 @@ const attemptOf = (entry: AuditEntry): string => {
     case "recoveryKey.remove":
       return "Someone tried to remove your recovery key"
     case "recovery.request":
-      return "Someone tried to recover your account with your recovery key"
+      return "Your recovery key tried to recover your account"
     case "recovery.cancel":
       return "Someone tried to cancel a recovery"
     case "automation.created":

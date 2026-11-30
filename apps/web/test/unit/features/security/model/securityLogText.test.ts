@@ -93,7 +93,7 @@ describe("securityLogRow", () => {
         "UTC"
       ),
       {
-        summary: "Your recovery key asked to recover your account",
+        summary: "Your recovery key tried to recover your account",
         actor: "Your recovery key",
         via: "on the web",
         at: "Yesterday at 22:03",
@@ -113,7 +113,7 @@ describe("securityLogRow", () => {
           target: { type: "agent", id: AGENT_ID },
           actor: "system",
           via: "schedule",
-          outcome: "failed"
+          outcome: "allowed"
         }),
         agentNames,
         now,
@@ -123,7 +123,7 @@ describe("securityLogRow", () => {
         summary: "bluechip paused Momentum",
         actor: "bluechip",
         at: "Yesterday at 22:03",
-        outcome: "failed",
+        outcome: "allowed",
         icon: "agent"
       }
     )
