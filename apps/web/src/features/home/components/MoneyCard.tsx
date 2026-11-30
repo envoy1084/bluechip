@@ -1,6 +1,6 @@
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
-import { MixBar, mixColor } from "@bluechip/ui/bluechip/mix-bar"
-import { MoneyCard as MoneyCardFrame, MoneyCardSkeleton } from "@bluechip/ui/bluechip/portfolio-summary"
+import { AllocationBar, allocationColor } from "@bluechip/ui/bluechip/allocation-bar"
+import { MoneyCard as MoneyCardFrame } from "@bluechip/ui/bluechip/portfolio-summary"
 import { Sparkline, sparklineTone } from "@bluechip/ui/bluechip/sparkline"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -10,7 +10,6 @@ import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { cashDialogAtom } from "../../../atoms/cashDialog.ts"
 import { portfolioAtom, portfolioHistoryAtom } from "../../../atoms/portfolio.ts"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
 import { usdcDollars } from "../../../lib/amounts.ts"
 import { track } from "../../../lib/analytics.ts"
@@ -54,10 +53,8 @@ export function MoneyCard() {
   const openCash = useAtomSet(cashDialogAtom)
   const { nameOf } = useStockLookup()
 
-  if (AsyncResult.isInitial(portfolio)) return <MoneyCardSkeleton />
-  if (!AsyncResult.isSuccess(portfolio)) {
-    return <LoadProblem what="your money" onRetry={refresh} safe variant="card" />
-  }
+  if (AsyncResult.isInitial(portfolio)) return <MoneyCardFrame state="loading" />
+  if (!AsyncResult.isSuccess(portfolio)) return <MoneyCardFrame state="error" onRetry={refresh} />
 
   const { value, dayChange, dayChangePercent, cash } = moneySummary(portfolio.value, nameOf)
   const parts = mixParts(portfolio.value, nameOf)
@@ -72,11 +69,11 @@ export function MoneyCard() {
     >
       {parts.length === 0 ? null : (
         <div className="grid gap-2">
-          <MixBar parts={parts} />
+          <AllocationBar parts={parts} />
           <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label-sm" aria-hidden>
             {parts.map((part, index) => (
               <li key={part.id} className="flex items-center gap-1.5">
-                <i className="size-2 rounded-full" style={{ background: mixColor(part.id) }} />
+                <i className="size-2 rounded-full" style={{ background: allocationColor(part.id) }} />
                 <span className="text-g-700">{part.label}</span>
                 <span className="text-g-500 tabular-nums">{percents[index]}%</span>
               </li>

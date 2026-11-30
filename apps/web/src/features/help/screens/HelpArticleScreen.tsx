@@ -1,5 +1,7 @@
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Link } from "@tanstack/react-router"
+import { useEffect } from "react"
+import { track } from "../../../lib/analytics.ts"
 import { HelpBlocks } from "../components/HelpBlocks.tsx"
 import { HelpFrame } from "../components/HelpFrame.tsx"
 import { HelpShelves } from "../components/HelpShelves.tsx"
@@ -10,6 +12,7 @@ import { HELP_GROUPS } from "../model/content.ts"
 export function HelpArticleScreen({ article }: Readonly<{ article: HelpArticle }>) {
   const group = groupOf(HELP_GROUPS, article.slug)
   const { previous, next } = neighboursOf(HELP_GROUPS, article.slug)
+  useEffect(() => track({ _tag: "help_article_viewed", slug: article.slug }), [article.slug])
 
   return (
     <HelpFrame>

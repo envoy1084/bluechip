@@ -1,5 +1,7 @@
 import { addAuthenticator } from "../fixtures/authenticator.ts"
 import { expect, test } from "../fixtures/test.ts"
+import { clientAddress } from "../fixtures/users.ts"
+import { createAgent } from "../utils/agents.ts"
 
 test.describe("security: passkeys", () => {
   test("the passkey you signed up with is the one owner, and can't be removed", async ({ page, user: _user }) => {
@@ -79,7 +81,7 @@ test.describe("security: devices", () => {
   })
 
   test("another browser signed in is listed, notified, and signed out from here", async ({ browser, page, authenticator, user: _user }) => {
-    const other = await browser.newPage()
+    const other = await browser.newPage({ extraHTTPHeaders: { "x-forwarded-for": clientAddress() } })
     await authenticator.copyTo(await addAuthenticator(other))
     await other.goto("/welcome")
     await other.getByRole("button", { name: "Sign in with passkey" }).click()
@@ -97,7 +99,7 @@ test.describe("security: devices", () => {
   })
 
   test("a browser signed out from another one says so, and offers to sign in again", async ({ browser, page, authenticator, user: _user }) => {
-    const other = await browser.newPage()
+    const other = await browser.newPage({ extraHTTPHeaders: { "x-forwarded-for": clientAddress() } })
     await authenticator.copyTo(await addAuthenticator(other))
     await other.goto("/welcome")
     await other.getByRole("button", { name: "Sign in with passkey" }).click()
@@ -112,5 +114,25 @@ test.describe("security: devices", () => {
     await other.getByRole("link", { name: "Sign in again" }).click()
     await expect(other).toHaveURL(/\/welcome$/)
     await other.close()
+  })
+})
+
+test.describe("security log", () => {
+  test("a new account's log is this browser signing in, by you on the web", async ({ page, user: _user }) => {
+    await page.goto("/settings/security")
+
+    const log = page.getByRole("list", { name: "Security log" }).getByRole("listitem")
+    await expect(log).toHaveCount(1)
+    await expect(log).toHaveText(/^You signed in on Chrome on \w+\s*You on the web, Chrome, Today at \d{2}:\d{2}$/)
+  })
+
+  test("an agent locked with Face ID is logged above the sign-in", async ({ page, funded: _funded }) => {
+    await createAgent(page, { name: "Logged picker" })
+
+    await page.goto("/settings/security")
+
+    const log = page.getByRole("list", { name: "Security log" }).getByRole("listitem")
+    await expect(log.first()).toContainText("You locked Logged picker's rules with Face ID")
+    await expect(log.last()).toContainText("You signed in on Chrome")
   })
 })

@@ -8,6 +8,7 @@ import type { Agent } from "../agents/Agent.ts"
 import type { StockSymbol } from "../market/Market.ts"
 import { formatShareCount } from "../policies/Format.ts"
 import type { Portfolio } from "../portfolio/Portfolio.ts"
+import { escapeMarkdown } from "./ChatCards.ts"
 
 /**
  * The only reply a chat that isn't linked gets: how to link it. Never any account's data.
@@ -20,14 +21,13 @@ export const NOT_LINKED = "This chat isn't linked to a bluechip account. In blue
   "Notifications, and choose Link Telegram: send me the code it shows."
 
 /**
- * What `/start` adds on paper money, so nobody takes its test dollars for real ones.
+ * What a chat is told once on paper money, when it links, so nobody takes its test dollars for real ones.
  *
  * @stability unstable
  * @category replies
  * @since 0.0.0
  */
-export const PAPER_MONEY = "Paper money: this is bluechip on Base Sepolia with test dollars at live prices. Nothing " +
-  "here is worth real money."
+export const PAPER_MONEY = "This is paper money: test dollars on Base Sepolia at live prices, worth nothing."
 
 /**
  * The reply to a code that's wrong, used or expired.
@@ -46,8 +46,8 @@ export const CODE_REFUSED = "That code didn't work: it may have expired (codes l
  * @category replies
  * @since 0.0.0
  */
-export const LINKED = "Linked to your bluechip account. Ask me anything about your portfolio, agents and stocks, " +
-  "or send /help. Anything that needs Face ID finishes in the app."
+export const LINKED = "**Linked to your bluechip account.**\nAsk me about your portfolio, agents and stocks, or send " +
+  "/help. Anything that needs Face ID finishes in the app."
 
 /**
  * The reply to a chat linked only in a private chat: links work one person at a time.
@@ -86,14 +86,14 @@ export const BUSY = "I'm still answering your last message. Ask again once I'm d
 export const HELP = [
   "Ask me anything you'd ask bluechip's assistant: prices, your portfolio, your agents, a trade.",
   "",
-  "/portfolio: your cash, stocks and total value",
-  "/agents: your agents and how they stand",
-  "/pause: pause one agent",
-  "/pause_all: pause every agent at once",
-  "/cancel_recovery: cancel a recovery of your account you didn't ask for",
-  "/unlink: unlink this chat",
+  "- /portfolio: your cash, stocks and total value",
+  "- /agents: your agents and how they stand",
+  "- /pause: pause one agent",
+  "- /pause\\_all: pause every agent at once",
+  "- /cancel\\_recovery: cancel a recovery of your account you didn't ask for",
+  "- /unlink: unlink this chat",
   "",
-  "An agent trades only inside its policies. Anything beyond them, and anything you sign, finishes in the app with " +
+  "An agent trades only inside its rules. Anything beyond them, and anything you sign, finishes in the app with " +
   "Face ID."
 ].join("\n")
 
@@ -122,8 +122,7 @@ export const chatPortfolio = (
   stock: (symbol: StockSymbol) => string
 ): string => {
   const lines = portfolio.holdings.map((holding) => {
-    return `${stock(holding.symbol)}: ${formatShareCount(Number(holding.shares) / 1e8)}, ` +
-      dollars(holding.value)
+    return `- ${stock(holding.symbol)}: ${dollars(holding.value)}, ${formatShareCount(Number(holding.shares) / 1e8)}`
   })
   return [
     `**Total value: ${dollars(portfolio.value)}**`,
@@ -162,7 +161,7 @@ export const agentStanding = (agent: Pick<Agent, "status" | "paused">): string =
  * import { chatAgents } from "@bluechip/domain/channels/ChatReplies"
  *
  * chatAgents([{ name: "Tech picker", status: "active", paused: false }, { name: "Dip buyer", status: "active", paused: true }] as never)
- * // => "**Your agents**\nTech picker: trading\nDip buyer: paused"
+ * // => "**Your agents**\n- Tech picker: trading\n- Dip buyer: paused"
  * ```
  *
  * @stability unstable
@@ -172,5 +171,6 @@ export const agentStanding = (agent: Pick<Agent, "status" | "paused">): string =
 export const chatAgents = (agents: ReadonlyArray<Pick<Agent, "name" | "status" | "paused">>): string => {
   const shown = agents.filter((agent) => agent.status !== "removed")
   if (shown.length === 0) return "You have no agents yet. Make one in bluechip, or ask me to draft one."
-  return ["**Your agents**", ...shown.map((agent) => `${agent.name}: ${agentStanding(agent)}`)].join("\n")
+  return ["**Your agents**", ...shown.map((agent) => `- ${escapeMarkdown(agent.name)}: ${agentStanding(agent)}`)]
+    .join("\n")
 }

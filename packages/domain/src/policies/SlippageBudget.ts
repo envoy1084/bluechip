@@ -1,23 +1,28 @@
 /**
  * The `slippageBudget` policy: the most an agent may lose to prices (fills against Chainlink's price) over seven days,
- * as a share of the portfolio. Enforced by `SlippageBudgetRule`, whose ledger decays linearly over the week so the
- * budget frees up gradually instead of all at once.
+ * in dollars. `TradeGuard` keeps the agent's ledger, which decays linearly over the week, so the budget frees up
+ * gradually instead of all at once, and a renewal of the agent keeps what it lost.
+ *
+ * A dollar budget, not a share of the portfolio: it needs no valuation of stocks the agent doesn't trade, so an agent
+ * with trade rules only runs in the guard's traded scope, and it doesn't grow with money the agent doesn't manage.
  *
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
 import { Usdc } from "../market/Units.ts"
-import { formatPercent } from "./Format.ts"
+import { dollars, formatCents, formatDollars } from "./Format.ts"
 import * as Policy from "./Policy.ts"
+import { trade } from "./Trade.ts"
+import { tradeSize } from "./TradeSize.ts"
 
 /**
- * The budget, in basis points of the portfolio per seven days.
+ * The budget in USDC units per seven days.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const SlippageBudgetConfig = Schema.Struct({ weeklyBps: Schema.Int })
+export const SlippageBudgetConfig = Schema.Struct({ budgetUsdc: Usdc })
 
 /**
  * @stability unstable
@@ -34,6 +39,15 @@ export type SlippageBudgetConfig = typeof SlippageBudgetConfig.Type
  * @since 0.0.0
  */
 export const SLIPPAGE_WINDOW_SECONDS = 7 * 24 * 60 * 60
+
+/**
+ * The smallest budget bluechip accepts: $1.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const MIN_SLIPPAGE_BUDGET = dollars(1)
 
 /**
  * What the ledger holds as of `now` (Unix seconds), from what it recorded at `updatedAt`: `used − used × elapsed /
@@ -62,6 +76,42 @@ export const slippageUsed = (ledger: { readonly used: Usdc; readonly updatedAt: 
 }
 
 /**
+ * What the agent may move in a week, the base of its budget: its daily budget, or for an agent that only sells (no
+ * daily budget) its largest trade, seven times.
+ *
+ * @stability unstable
+ * @category slippage
+ * @since 0.0.0
+ */
+export const weeklyVolume = (policies: Policy.Entries): bigint => {
+  const perDay = Policy.configOf(policies, trade)?.dailyBudget ?? BigInt(0)
+  const perTrade = Policy.configOf(policies, tradeSize)?.maxPerTrade ?? BigInt(0)
+  return (perDay > perTrade ? perDay : perTrade) * BigInt(7)
+}
+
+/**
+ * The budget bluechip proposes: 1% of a week of the agent's trading (`weeklyVolume`), in whole cents, at least $1.
+ *
+ * **Example** (A $250 a day budget)
+ *
+ * ```ts import.meta.vitest
+ * import { proposedBudget } from "@bluechip/domain/policies/SlippageBudget"
+ *
+ * proposedBudget([{ id: "trade", config: { stocks: ["NVDA"], direction: "buy", dailyBudget: 250_000_000n } }])
+ * // => 17500000n
+ * ```
+ *
+ * @stability unstable
+ * @category slippage
+ * @since 0.0.0
+ */
+export const proposedBudget = (policies: Policy.Entries): Usdc => {
+  const cent = BigInt(10_000)
+  const proposed = weeklyVolume(policies) / BigInt(100) / cent * cent
+  return Usdc.make(proposed > MIN_SLIPPAGE_BUDGET ? proposed : MIN_SLIPPAGE_BUDGET)
+}
+
+/**
  * @stability unstable
  * @category policies
  * @since 0.0.0
@@ -70,19 +120,32 @@ export const slippageBudget = Policy.make({
   id: "slippageBudget",
   kind: "rule",
   title: "Weekly slippage",
-  summary: "The most it may lose to prices in a week, as a share of your money.",
+  summary: "The most it may lose to prices in a week, in dollars.",
   aliases: ["slippage budget", "loss limit", "weekly loss"],
-  examples: ["Don't lose more than 0.5% a week to bad fills"],
+  examples: ["Don't lose more than $20 a week to bad fills"],
   config: SlippageBudgetConfig,
   fields: {
-    weeklyBps: new Policy.Field({ label: "Weekly slippage", unit: "bps", min: 10, max: 500, choices: [50, 100, 200] })
+    budgetUsdc: new Policy.Field({
+      label: "Weekly slippage",
+      unit: "usd",
+      min: Number(MIN_SLIPPAGE_BUDGET),
+      sliderMax: Number(dollars(200)),
+      step: Number(dollars(1)),
+      choices: [10, 25, 50].map((amount) => Number(dollars(amount)))
+    })
   },
   required: false,
   hidden: false,
-  defaults: { weeklyBps: 100 },
+  defaults: { budgetUsdc: Usdc.make(dollars(15)) },
+  validate: (config, policies) => {
+    const most = weeklyVolume(policies)
+    return config.budgetUsdc > most && most > BigInt(0)
+      ? [{ field: "budgetUsdc", message: `At most ${formatDollars(most)}, a week of its trading.` }]
+      : []
+  },
   describe: (config) => ({
     can: [],
-    never: [`Lose more than ${formatPercent(config.weeklyBps)} of your money to prices in a week`]
+    never: [`Lose more than ${formatCents(config.budgetUsdc)} to prices in a week`]
   }),
-  compare: (before, after) => Policy.compareNumbers(before.weeklyBps, after.weeklyBps, "lower")
+  compare: (before, after) => Policy.compareNumbers(before.budgetUsdc, after.budgetUsdc, "lower")
 })

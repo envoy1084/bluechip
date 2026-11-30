@@ -1,13 +1,20 @@
 // The mock API's own parts: the contract and sign-in middleware (always signed in, unless the panel signs you out or
-// marks this build outdated), the live event stream, and the server's version.
+// marks this build outdated), the live event stream, the server's version, and what the world has switched off.
 import { BluechipApi } from "@bluechip/domain/Api"
 import { RpcBodyLimit } from "@bluechip/domain/api/RpcApi"
-import { ServerVersion } from "@bluechip/domain/api/SystemApi"
-import { Authentication, CurrentUser, RecoveringUser, RecoveryAuthentication } from "@bluechip/domain/Auth"
+import { ServerVersion, SwitchedOff, SystemStatus } from "@bluechip/domain/api/SystemApi"
+import {
+  AdminAuthentication,
+  Authentication,
+  CurrentAdmin,
+  CurrentUser,
+  RecoveringUser,
+  RecoveryAuthentication
+} from "@bluechip/domain/Auth"
 import { ContractCheck, ContractVersion, DefectReporting, MalformedIds } from "@bluechip/domain/Contract"
 import { ClientOutdated, Unauthenticated } from "@bluechip/domain/Errors"
 import { heartbeatInterval, LiveEvent } from "@bluechip/domain/Events"
-import type { Address, PasskeyId, SessionId } from "@bluechip/domain/Ids"
+import type { Address, AdminId, PasskeyId, SessionId } from "@bluechip/domain/Ids"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -53,6 +60,14 @@ export const MiddlewareLive = Layer.mergeAll(
       })
     })
   ),
+  // An admin who only looks, so the console previews read-only.
+  Layer.succeed(
+    AdminAuthentication,
+    AdminAuthentication.of({
+      admin: (httpEffect) =>
+        Effect.provideService(httpEffect, CurrentAdmin, { id: previewId("admin", 1) as AdminId, role: "support" })
+    })
+  ),
   Layer.succeed(
     RecoveryAuthentication,
     RecoveryAuthentication.of({ recovery: (httpEffect) => Effect.provideService(httpEffect, RecoveringUser, signedIn) })
@@ -63,11 +78,22 @@ export const SystemHandlers = HttpApiBuilder.group(
   BluechipApi,
   "system",
   Effect.fn(function*(handlers) {
+    const preview = yield* Preview
+
     return handlers.handleAll({
       version: () =>
         Effect.map(
           DateTime.now,
           (serverTime) => new ServerVersion({ version: "preview", contract: ContractVersion, network, serverTime })
+        ),
+      status: () =>
+        Effect.sync(() =>
+          new SystemStatus({
+            off: preview.world.plan.switches
+              .filter((each) => !each.on)
+              .map((each) => new SwitchedOff({ name: each.name, stocks: each.stocks, reason: each.reason })),
+            bundlerHealthy: preview.world.plan.bundlerHealthy
+          })
         )
     })
   })

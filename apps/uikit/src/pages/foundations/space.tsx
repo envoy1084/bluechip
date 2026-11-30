@@ -1,0 +1,184 @@
+import { cn } from "@bluechip/ui/lib/cn"
+import type { ReactNode } from "react"
+import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
+
+// Tailwind's 4 px step, as the web app uses it: the gaps and paddings that recur across its screens.
+const SPACING = [
+  ["1", 4, "An icon and its label"],
+  ["1.5", 6, "A label and its field"],
+  ["2", 8, "Buttons side by side"],
+  ["3", 12, "Rows of a list, a card's parts"],
+  ["4", 16, "A card's padding on phones, page gutter"],
+  ["5", 20, "A card's padding"],
+  ["6", 24, "Between sections of a card"],
+  ["8", 32, "Between a page's sections"],
+  ["10", 40, "A page's top on desktop"]
+] as const
+
+const RADII = [
+  ["xs", 6, "Chips, keys"],
+  ["sm", 8, "Small buttons, menu items"],
+  ["md", 10, "Buttons, fields"],
+  ["lg", 14, "Cards, tables"],
+  ["xl", 18, "Sheets, banners"],
+  ["2xl", 24, "Dialogs, hero art"]
+] as const
+
+const ELEVATION = [
+  ["hair", "shadow-hair", "An edge with no lift"],
+  ["e1", "shadow-e1", "Flat cards, rows, tables"],
+  ["e2", "shadow-e2", "Cards"],
+  ["e3", "shadow-e3", "Menus, popovers, a card on hover"],
+  ["e4", "shadow-e4", "Dialogs and sheets"]
+] as const
+
+const FOCUS = [
+  ["outline-2 outline-offset-2 outline-blue", "outline-2 outline-offset-2 outline-blue shadow-e1"],
+  ["fields: 1 px blue and a 4 px halo", "shadow-[0_0_0_1px_var(--color-blue),0_0_0_4px_rgba(42,91,255,.12)]"],
+  ["ring-focus", "ring-focus"]
+] as const
+
+const SURFACES = [
+  ["surface-primary", "surface-primary", "Buy with Face ID", "The one action that matters"],
+  ["surface-secondary", "surface-secondary", "Review withdrawal", "Everything else you press"],
+  ["surface-danger", "surface-danger", "Pause all agents", "Quiet destructive actions"],
+  ["surface-field", "surface-field text-g-400", "Search by name or stock", "Fields and chips at rest"],
+  ["surface-well", "surface-well text-g-600", "$180 of $250", "Meters, grouped rows"],
+  ["surface-glass", "surface-glass", "Prices are paused", "Bars and cards over art"]
+] as const
+
+function Token({ children }: { readonly children: ReactNode }) {
+  return (
+    <code className="w-fit rounded-[5px] bg-white px-1.5 py-px font-mono text-[11.5px] text-g-700 shadow-[inset_0_0_0_1px_var(--color-g-200)]">
+      {children}
+    </code>
+  )
+}
+
+export function SpacePage() {
+  return (
+    <KitPage
+      title="Space and depth"
+      intro="Spacing, corners and shadows."
+    >
+      <KitSection
+        name="Spacing"
+        purpose="A 4 px step."
+        source="tailwindcss (spacing 0.25rem)"
+        usedIn={["every feature"]}
+      >
+        <ul className="grid gap-2 rounded-lg bg-white p-5 shadow-e1">
+          {SPACING.map(([step, px, use]) => (
+            <li key={step} className="grid grid-cols-[64px_120px_minmax(0,1fr)] items-center gap-4">
+              <Token>{step}</Token>
+              <span className="h-3 rounded-xs bg-blue-200" style={{ width: px * 2 }} />
+              <span className="text-label text-g-600">
+                <b className="font-semibold text-ink tabular-nums">{px} px</b> {use}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <UsageNote when="Gaps on the parent, not margins." />
+      </KitSection>
+
+      <KitSection
+        name="Radius"
+        purpose="Rounder as surfaces grow."
+        source="packages/ui/src/styles/theme.css"
+        usedIn={["every feature"]}
+      >
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
+          {RADII.map(([token, px, use]) => (
+            <li key={token} className="grid justify-items-start gap-2 rounded-lg bg-white p-4 shadow-e1">
+              <span
+                className="size-16 bg-blue-50 shadow-[inset_0_0_0_1.5px_var(--color-blue)]"
+                style={{ borderRadius: `var(--radius-${token})` }}
+              />
+              <Token>rounded-{token}</Token>
+              <span className="text-caption text-g-500">
+                <span className="tabular-nums">{px} px</span>, {use}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <UsageNote when="A nested corner steps down one size." />
+      </KitSection>
+
+      <KitSection
+        name="Elevation"
+        purpose="Five soft shadows instead of borders."
+        source="packages/ui/src/styles/theme.css"
+        usedIn={["every feature"]}
+      >
+        <InContext className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,150px),1fr))] gap-5 surface-well">
+          {ELEVATION.map(([token, className, use]) => (
+            <span key={token} className={cn("grid min-h-28 content-end gap-1 rounded-lg bg-white p-4", className)}>
+              <Token>shadow-{token}</Token>
+              <span className="text-caption text-g-500">{use}</span>
+            </span>
+          ))}
+        </InContext>
+        <UsageNote when="e1 rows, e2 cards, e3 and e4 overlays." />
+      </KitSection>
+
+      <KitSection
+        name="Surfaces"
+        purpose="Gradients and lit edges as utilities."
+        source="packages/ui/src/styles/surfaces.css"
+        usedIn={["@bluechip/ui components"]}
+      >
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+          {SURFACES.map(([token, className, label, use]) => (
+            <li key={token} className="grid gap-3 rounded-lg bg-white p-4 shadow-e1">
+              {token === "surface-glass" ?
+                (
+                  <span className="relative h-[38px] overflow-hidden rounded-md bg-[linear-gradient(110deg,var(--color-blue),var(--color-cerulean)_45%,var(--color-lime))]">
+                    <span
+                      className={cn(
+                        "absolute inset-x-2 inset-y-1.5 grid place-items-center rounded-sm text-label font-[550]",
+                        className
+                      )}
+                    >
+                      {label}
+                    </span>
+                  </span>
+                ) :
+                (
+                  <span
+                    className={cn(
+                      "flex h-[38px] items-center justify-center rounded-md px-3 text-body-sm font-[550]",
+                      className
+                    )}
+                  >
+                    {label}
+                  </span>
+                )}
+              <span className="grid gap-1">
+                <Token>{token}</Token>
+                <span className="text-caption text-g-500">{use}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <UsageNote when="Only for surfaces you make yourself." />
+      </KitSection>
+
+      <KitSection
+        name="Focus ring"
+        purpose="Where the keyboard is."
+        source="packages/ui/src/styles/surfaces.css"
+        usedIn={["@bluechip/ui components"]}
+      >
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+          {FOCUS.map(([token, className]) => (
+            <li key={token} className="grid gap-3 rounded-lg bg-white p-4 shadow-e1">
+              <span className={cn("h-[38px] rounded-md bg-white", className)} />
+              <Token>{token}</Token>
+            </li>
+          ))}
+        </ul>
+        <UsageNote when="On :focus-visible; never remove it." />
+      </KitSection>
+    </KitPage>
+  )
+}

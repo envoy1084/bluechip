@@ -2,12 +2,12 @@ import { AgentDraftCard } from "@bluechip/ui/bluechip/agent-draft-card"
 import { LogoMark } from "@bluechip/ui/bluechip/logo"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useReducedMotion } from "@bluechip/ui/motion/use-reduced-motion"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useInView } from "../hooks/useInView.ts"
 
 const ASK = "Buy $50 of Microsoft every Monday"
 const ANSWER =
-  "I can set that up as a Weekly buyer: $50 of Microsoft every Monday, and never more than $50 in a day. Here are its limits. Nothing runs until you lock them with Face ID."
+  "I can set that up as a Weekly buyer: $50 of Microsoft every Monday, and never more than $50 in a day. Here are its rules. Nothing runs until you lock them with Face ID."
 const WORDS = ANSWER.split(" ")
 
 // When each part arrives, in ms after the chat comes into view; the answer streams in between.
@@ -22,8 +22,7 @@ const CARD_AT = ANSWER_AT + WORDS.length * WORD_MS + 250
  * draft agent to lock. Decorative; the section's words say the same. Under reduced motion it is already finished.
  */
 export function ChatDemo() {
-  const root = useRef<HTMLDivElement>(null)
-  const seen = useInView(root)
+  const { ref: root, isIntersecting: seen } = useInView()
   const reduced = useReducedMotion()
   const [elapsed, setElapsed] = useState(0)
 
@@ -92,7 +91,7 @@ export function ChatDemo() {
             name="Weekly buyer"
             detail="Buys Microsoft every Monday"
             can={["Buy Microsoft", "Spend up to $50 a day"]}
-            never={["Send money out of your account", "Change its own limits"]}
+            never={["Send money out of your account", "Change its own rules"]}
             state="Not running yet"
             footer={
               <span className="surface-primary inline-flex h-[30px] items-center gap-1.5 rounded-sm px-[11px] text-label font-[550]">

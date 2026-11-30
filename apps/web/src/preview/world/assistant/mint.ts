@@ -6,7 +6,7 @@ import type { Cast } from "../cast.ts"
 import { previewId, previewUuid } from "../ids.ts"
 
 /** Where records come from, each with its own id range. */
-export type MintSource = "seed" | "action" | "run"
+type MintSource = "seed" | "action" | "run"
 
 export type Counters = Record<MintSource, number>
 

@@ -2,10 +2,14 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec, PolicyId } from "@bluechip/domain/policies/AgentSpec"
 import { policyOf } from "@bluechip/domain/policies/Catalog"
 import { addPolicy, cantAdd, cantRemove, hasPolicy, removePolicy } from "@bluechip/domain/policies/SpecEdits"
+import { NO_TRADE_LIMIT } from "@bluechip/domain/policies/TradesPerDay"
 import { PolicyRow } from "@bluechip/ui/bluechip/policy-row"
 import { Switch } from "@bluechip/ui/components/switch"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { useNow } from "../../../../hooks/useNow.ts"
+import { dailyResetText } from "../../../../lib/localTime.ts"
 import { policySummary } from "../../model/policySections.ts"
+import { heldByVenues } from "../../model/venueRules.ts"
 import { type ChangeKind, ChangeMark } from "./ChangeMark.tsx"
 import { PolicyEditor } from "./editors/PolicyEditor.tsx"
 import type { FieldContext } from "./fields/FieldEditor.tsx"
@@ -24,6 +28,20 @@ const sideEffect = (spec: AgentSpec, id: PolicyId, on: boolean): string | undefi
   return !on && missing.length > 0 ?
     `Adds ${joined(missing.map((needed) => policyOf(needed as PolicyId).title.toLowerCase()))} too.` :
     undefined
+}
+
+// What a rule whose one field is named by its title means, said beside that title rather than over the field.
+const helpOf = (id: PolicyId, now: Date): string | undefined => {
+  switch (id) {
+    case "slippageBudget":
+      return "What it may lose to prices, its fills against Chainlink's, over any seven days. It frees up as the week ages."
+    case "tradesPerDay":
+      return `The most trades it sends in a day; ${NO_TRADE_LIMIT} or more is no limit of its own. Resets at ${
+        dailyResetText(now)
+      }.`
+    default:
+      return undefined
+  }
 }
 
 /**
@@ -47,10 +65,11 @@ export function RuleRow(
     onSpecChange: (spec: AgentSpec) => void
   }>
 ) {
+  const now = useNow(60_000)
   const { spec } = context
   const policy = policyOf(id)
   const on = hasPolicy(spec, id)
-  const blocked = on ? cantRemove(spec, id) : cantAdd(spec, id)
+  const blocked = on ? cantRemove(spec, id) ?? heldByVenues(spec, id) : cantAdd(spec, id)
   const note = policy.required ? undefined : blocked ?? sideEffect(spec, id, on)
 
   return (
@@ -60,6 +79,7 @@ export function RuleRow(
       open={open || held}
       onOpenChange={onOpenChange}
       badge={<ChangeMark change={change} />}
+      help={helpOf(id, now)}
       problem={problem}
       summary={policySummary(spec, id, nameOf)}
       control={policy.required ?

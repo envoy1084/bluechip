@@ -83,7 +83,7 @@ const templateProperties = (properties: Record<string, unknown> | undefined, ori
 }
 
 /** An event as PostHog sends it, with this site's addresses templated by route (`before_send`). */
-export const templateCapture = (capture: CaptureResult, origin: string): CaptureResult => {
+const templateCapture = (capture: CaptureResult, origin: string): CaptureResult => {
   const $set = templateProperties(capture.$set, origin)
   const $set_once = templateProperties(capture.$set_once, origin)
   return {
@@ -98,7 +98,7 @@ export const templateCapture = (capture: CaptureResult, origin: string): Capture
  * PostHog's settings for this page. Events go to PostHog's reverse proxy on our own domain (`VITE_POSTHOG_HOST`, so
  * ad blockers keep the funnels whole); only identified people get a profile; events are the typed catalogue's (no autocapture), plus
  * pageviews by route, page leaves, exceptions and web vitals. Replays never record what anyone types, nor the network
- * bodies (amounts), and on production they record no text at all (on paper, only what is marked `data-ph-mask`).
+ * bodies (amounts), and record no text at all: the same on paper and production, which share one PostHog project.
  */
 export const posthogConfig = (
   setup: AnalyticsSetup,
@@ -122,7 +122,7 @@ export const posthogConfig = (
   respect_dnt: true,
   session_recording: {
     maskAllInputs: true,
-    maskTextSelector: setup.environment === "production" ? "*" : "[data-ph-mask]",
+    maskTextSelector: "*",
     recordHeaders: false,
     recordBody: false,
     captureJsonLd: false

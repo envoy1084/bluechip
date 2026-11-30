@@ -3,6 +3,7 @@
 import { expect, type Page } from "@playwright/test"
 import { randomUUID } from "node:crypto"
 import { apiHeaders } from "../fixtures/users.ts"
+import { createAgent } from "./agents.ts"
 
 /** A new automation's sentence: a weekly buy of the first stock it may trade. */
 export const WEEKLY = /^Every Monday at 10:00 New York time, buy \$50 of [A-Za-z. ]+\.$/
@@ -67,7 +68,7 @@ const saveBuy = async (page: Page, agent: AgentBuy, asks: boolean): Promise<stri
 /** Saves an automation for the agent `agentId` that asks you first about a buy (see `saveBuy`); resolves with its id. */
 export const saveAskingBuy = (page: Page, agent: AgentBuy): Promise<string> => saveBuy(page, agent, true)
 
-/** Saves an automation for the agent `agentId` that has it buy on its own, within its policies; resolves with its id. */
+/** Saves an automation for the agent `agentId` that has it buy on its own, within its rules; resolves with its id. */
 export const saveAgentBuy = (page: Page, agent: AgentBuy): Promise<string> => saveBuy(page, agent, false)
 
 /**
@@ -77,4 +78,24 @@ export const saveAgentBuy = (page: Page, agent: AgentBuy): Promise<string> => sa
 export const fireAutomation = async (page: Page, id: string) => {
   const response = await page.request.post(`/api/dev/automations/${id}/fire`, { headers: apiHeaders, data: {} })
   expect(response.status(), "POST /api/dev/automations/:id/fire").toBe(204)
+}
+
+/** The approval request a fired plan of buys through the Stock picker waits on. */
+export const batchApproval = (page: Page) => page.getByRole("region", { name: /^Stock picker wants to buy / })
+
+/**
+ * A Stock picker on NVIDIA and Apple that asks above $50, with an automation that asks you first about $200 split
+ * between them, fired: one plan of two $100 buys, each over its largest trade, waiting for one approval. Resolves with
+ * the agent's id.
+ */
+export const fireBatch = async (page: Page) => {
+  const agent = await createAgent(page, { stocks: ["NVDA NVIDIA", "AAPL Apple"], askAbove: 50 })
+  const automation = await saveAskingBuy(page, {
+    agentId: agent.id,
+    name: "Split buy",
+    dollars: 200,
+    symbols: ["NVDA", "AAPL"]
+  })
+  await fireAutomation(page, automation)
+  return agent
 }

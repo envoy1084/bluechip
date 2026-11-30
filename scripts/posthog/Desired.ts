@@ -1,21 +1,34 @@
 import { actions, cohorts } from "./Cohorts.ts"
 import { counters } from "./Counters.ts"
 import { funnels } from "./Funnels.ts"
-import { agents, assistant, automations, engagement, growth, money, webQuality } from "./Insights.ts"
-import { HOME_DASHBOARD, manualSteps, settings } from "./Settings.ts"
-import type { DashboardSpec, InsightSpec, PostHogDesired, ProjectName } from "./Spec.ts"
+import {
+  agents,
+  assistant,
+  automations,
+  engagement,
+  growth,
+  landing,
+  money,
+  plans,
+  trading,
+  webQuality
+} from "./Insights.ts"
+import { manualSteps, settings } from "./Settings.ts"
+import { type DashboardSpec, ENVIRONMENTS, type InsightSpec, type PostHogDesired } from "./Spec.ts"
 
 const names = (insights: ReadonlyArray<InsightSpec>) => insights.map((insight) => insight.name)
 
-/** Everything a project should say: its settings, actions, cohorts, insights and the seven dashboards. */
-export const desired = (project: ProjectName): PostHogDesired => {
-  const moneyInsights = money(project)
-  const top = counters(project)
+/**
+ * Everything the project should say: its settings, actions, cohorts, insights, and the ten dashboards once per
+ * deployment, each filtered to its `environment` (the insights are shared; a dashboard's filter narrows its tiles).
+ */
+export const desired = (): PostHogDesired => {
+  const top = counters
   // Each dashboard reads top down: its numbers for the week, then charts side by side, then funnels and tables across.
   const dashboards: ReadonlyArray<DashboardSpec> = [
     {
-      name: HOME_DASHBOARD,
-      description: "Visitors, sign-ups, activation, active people, retention and where people come from.",
+      name: "bluechip: Growth",
+      description: "Visitors, sign-ups, activation to an agent's first trade, active people, retention and adoption.",
       insights: [
         ...names(top.growth),
         "Active people",
@@ -25,6 +38,7 @@ export const desired = (project: ProjectName): PostHogDesired => {
         "Activation",
         "Activation by source",
         "Activation, time to convert",
+        "Feature adoption",
         "Retention: came back",
         "Retention: traded",
         "Retention: agents trading",
@@ -32,31 +46,61 @@ export const desired = (project: ProjectName): PostHogDesired => {
       ]
     },
     {
+      name: "bluechip: Landing",
+      description: "The landing page's visitors and calls to action, brand downloads, and who goes on to sign up.",
+      insights: [
+        ...names(top.landing),
+        "Landing visitors",
+        "Landing calls to action",
+        "Landing clicks by section",
+        "Visitors by source",
+        "Brand files downloaded",
+        "Landing to app",
+        "Paths from sign-up"
+      ]
+    },
+    {
       name: "bluechip: Money",
-      description: "Money in, value traded, traders and trade sizes.",
+      description: "Money in and out: first funding, deposits and withdrawals.",
       insights: [
         ...names(top.money),
-        "Value traded by source",
-        "Value traded by side",
         "Money in (USD)",
         "First funded per week",
+        "Deposit sizes",
+        "Withdrawals"
+      ]
+    },
+    {
+      name: "bluechip: Trading",
+      description: "Value traded, traders, trade sizes, the routes trades took and the first trade.",
+      insights: [
+        ...names(top.trading),
+        "Value traded by source",
+        "Value traded by side",
         "Traders per day",
         "Trades per trader",
-        "Value traded by stock",
+        "Trades by venue",
+        "Why a route won",
         "Trade sizes",
+        "Gas sponsored on trades",
+        "Value traded by stock",
+        "Quotes that failed",
         "First trade"
       ]
     },
     {
       name: "bluechip: Agents",
-      description: "Agents made and locked, templates, refusals and approvals.",
+      description: "Agents made and locked, their templates and venues, decisions, refusals, waits and approvals.",
       insights: [
         ...names(top.agents),
         "Agents created and locked",
         "People with an active agent",
-        "Intents ended by outcome",
-        "Refused by policy",
         "Agents by template",
+        "Agents by venues",
+        "Decisions",
+        "Intents ended by outcome",
+        "Refused by rule",
+        "Waits by reason",
         "Time to approve",
         "Agent creation",
         "Agent to first agent trade",
@@ -69,10 +113,24 @@ export const desired = (project: ProjectName): PostHogDesired => {
       insights: [
         ...names(top.automations),
         "Automation fires by outcome",
-        "Automation skips by condition",
+        "Automation skips by reason",
         "Automations by trigger",
         "Automations by action",
         "Automation"
+      ]
+    },
+    {
+      name: "bluechip: Plans and settings",
+      description: "Limits reached and the plan page, gas settings, exports and help articles.",
+      insights: [
+        ...names(top.plans),
+        "Limits reached",
+        "People at a limit",
+        "Plan page views",
+        "Gas setting changes",
+        "Exports",
+        "Help articles read",
+        "Limit to plan page"
       ]
     },
     {
@@ -104,7 +162,6 @@ export const desired = (project: ProjectName): PostHogDesired => {
         "Telegram",
         "Safety set-up",
         "Sign-up friction",
-        "Paths from sign-up",
         "Paths to an agent",
         "Paths after a passkey failure"
       ]
@@ -125,21 +182,26 @@ export const desired = (project: ProjectName): PostHogDesired => {
   ]
 
   return {
-    settings: (refs) => settings(project, refs),
+    settings,
     actions,
-    cohorts: cohorts(project),
+    cohorts,
     insights: [
       ...Object.values(top).flat(),
-      ...funnels(project),
+      ...funnels,
       ...growth,
-      ...moneyInsights,
+      ...landing,
+      ...money,
+      ...trading,
       ...agents,
       ...automations,
+      ...plans,
       ...assistant,
       ...engagement,
       ...webQuality
     ],
-    dashboards,
-    manual: manualSteps(project)
+    dashboards: ENVIRONMENTS.flatMap((environment) =>
+      dashboards.map((dashboard) => ({ ...dashboard, key: `${dashboard.name} (${environment})`, environment }))
+    ),
+    manual: manualSteps
   }
 }

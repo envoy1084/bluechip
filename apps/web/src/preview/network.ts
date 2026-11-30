@@ -1,5 +1,5 @@
 // The parts of the API the panel can slow down, hang or break, by the paths they answer.
-export interface NetworkArea {
+interface NetworkArea {
   readonly id: string
   readonly label: string
   readonly prefixes: ReadonlyArray<string>

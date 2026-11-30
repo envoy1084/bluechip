@@ -1,8 +1,10 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
 import { formatChange } from "@bluechip/ui/lib/format"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
@@ -11,8 +13,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { agentsAtom } from "../../../../atoms/agents.ts"
 import { AgentStatePill } from "../../../../components/AgentStatePill.tsx"
-import { PageSection } from "../../../../components/layout/PageSection.tsx"
-import { LoadProblem } from "../../../../components/LoadProblem.tsx"
 import { agentDot } from "../../../../lib/agentState.ts"
 import { usdcDollars } from "../../../../lib/amounts.ts"
 import { agentPerformanceAtom } from "../../atoms/performance.ts"
@@ -62,12 +62,14 @@ function AgentTile({ listed, now }: Readonly<{ listed: ListedAgent; now: Date }>
         <span className="flex items-center gap-3">
           <AgentAvatar agentId={agent.id} size="md" {...(settled ? { status: agentDot(state) } : {})} />
           <span className="grid min-w-0 flex-1 gap-0.5">
-            <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{agent.name}</b>
+            <span className="flex items-center justify-between gap-2">
+              <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{agent.name}</b>
+              <AgentStatePill state={settled ? state : undefined} />
+            </span>
             {state === "unlocked" ?
               <span className="text-label-sm text-g-500">A draft</span> :
               <WeekLine agent={agent} now={now} />}
           </span>
-          <AgentStatePill state={settled ? state : undefined} />
         </span>
         <GlanceLine glance={glanceOf(listed)} />
       </Link>

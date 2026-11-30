@@ -17,7 +17,14 @@ import {
   SESSION_DAYS,
   transition
 } from "@bluechip/domain/agents/Agent"
-import { Conflict, InvalidSpec, type NotFound, type SignatureRejected, type Unavailable } from "@bluechip/domain/Errors"
+import {
+  Conflict,
+  InvalidSpec,
+  type LimitReached,
+  type NotFound,
+  type SignatureRejected,
+  type Unavailable
+} from "@bluechip/domain/Errors"
 import type { AgentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { checkSpec, complete } from "@bluechip/domain/policies/Catalog"
@@ -34,6 +41,7 @@ import type { Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { IntentStore } from "../intents/IntentStore.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import { SavedTemplates } from "../policies/SavedTemplates.ts"
 import { OwnerOperations, type OwnerPasskey } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
@@ -58,22 +66,22 @@ export class AgentRequests extends Context.Service<AgentRequests, {
   readonly create: (
     owner: Owner,
     input: AgentInput
-  ) => Effect.Effect<AgentRequest, InvalidSpec | Conflict | NotFound | Unavailable>
+  ) => Effect.Effect<AgentRequest, LimitReached | InvalidSpec | Conflict | NotFound | Unavailable>
   readonly lock: (
     owner: Owner,
     id: AgentId,
     requestId: string
-  ) => Effect.Effect<AgentRequest, NotFound | Conflict | Unavailable>
+  ) => Effect.Effect<AgentRequest, LimitReached | NotFound | Conflict | Unavailable>
   readonly change: (
     owner: Owner,
     id: AgentId,
     input: { readonly requestId: string; readonly spec: AgentSpec }
-  ) => Effect.Effect<AgentRequest, InvalidSpec | NotFound | Conflict | Unavailable>
+  ) => Effect.Effect<AgentRequest, LimitReached | InvalidSpec | NotFound | Conflict | Unavailable>
   readonly renew: (
     owner: Owner,
     id: AgentId,
     requestId: string
-  ) => Effect.Effect<AgentRequest, NotFound | Conflict | Unavailable>
+  ) => Effect.Effect<AgentRequest, LimitReached | NotFound | Conflict | Unavailable>
   readonly remove: (
     owner: Owner,
     id: AgentId,
@@ -104,6 +112,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
       const deployment = yield* ChainDeployment
       const owners = yield* Accounts
       const store = yield* AgentStore
+      const entitlements = yield* Entitlements
       const sessions = yield* AgentSessions
       const templates = yield* SavedTemplates
       const intents = yield* IntentStore
@@ -149,6 +158,10 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           readonly calls: ReadonlyArray<{ readonly to: Hex; readonly data: Hex }>
         }
       ) {
+        // Locks, changes and renewals are sponsored owner operations: the month's installs count them.
+        if (request.action !== "remove") {
+          yield* entitlements.consume(owner.id, "sessions.installs", 1, { fact: request.requestId })
+        }
         const created = yield* signing.create(owner, {
           requestId: request.requestId,
           kind: "agent",
@@ -176,7 +189,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const row = yield* store.get(agentId)
         if (row === undefined) return
         const sending = yield* sessions.get(row.status === "removing" ? row.currentSessionId : row.pendingSessionId)
-        const outcome = yield* operations.wait(passkey, sending.userOpHash as Hex, "agent_install").pipe(Effect.result)
+        const outcome = yield* operations.wait(passkey, sending.userOpHash as Hex).pipe(Effect.result)
         // The wait takes up to 2 minutes, and every server follows every operation in flight when it starts: act only
         // if the agent is still where it was, or this would undo what another server (or a later change) did.
         const latest = yield* store.get(agentId)
@@ -207,9 +220,12 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           })
         }
 
+        const userOpHash = sending.userOpHash!
         if (row.status === "removing") {
           yield* sessions.save(sending.id, { status: "revoked", endedAt: now, userOpHash: null })
-          return yield* store.save(row, { status: next.success })
+          return yield* store.save(row, { status: next.success }, {
+            landed: { userOpHash, session: sending, replaced: undefined }
+          })
         }
 
         const current = row.currentSessionId === null ? undefined : yield* sessions.get(row.currentSessionId)
@@ -236,12 +252,10 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         if (current !== undefined && current.status !== "expired") {
           yield* sessions.save(current.id, { status: "replaced", endedAt: now })
         }
-        // A renewal locks a new key; a change of policies keeps the current one.
-        const renewed = current !== undefined && current.sessionKey !== sending.sessionKey
         return yield* store.save(
           row,
           { status: next.success, currentSessionId: sending.id, pendingSessionId: null },
-          renewed ? "renewed" : undefined
+          { landed: { userOpHash, session: sending, replaced: current } }
         )
       }, Effect.catchTag("ChainError", (error) => Effect.logWarning("Agent settle failed", error)))
 
@@ -362,7 +376,10 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           requestId,
           action: "remove",
           calls: revokeCalls(Grant.parse(current.grant!))
-        })
+        }).pipe(
+          // A removal isn't an install: never counted, never refused.
+          Effect.catchTag("LimitReached", Effect.die)
+        )
       })
 
       const confirm = Effect.fn("AgentRequests.confirm")(function*(
@@ -376,7 +393,12 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const next = transition(row.status, { _tag: "Sent", action })
         if (Result.isFailure(next)) return yield* new Conflict({ reason: "agentBusy" })
 
-        const userOpHash = yield* operations.send(passkey, request.userOperation, credential)
+        const userOpHash = yield* operations.send(passkey, request.userOperation, credential, {
+          userId: owner.id,
+          // Pausing and removing protect the account: never waiting on a budget.
+          kind: action === "remove" ? "safety" : "owner",
+          priority: action === "remove" ? "safety" : "yours"
+        })
         // Its trades not sent yet were decided against the policies on their way out.
         if (action !== "lock") yield* intents.cancelAgentIntents(row.id)
         const sessionId = action === "remove" ? row.currentSessionId! : request.payload["sessionId"]!
@@ -444,7 +466,11 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const next = rows.map((row) => transition(row.status, { _tag: "Sent", action: "remove" }))
         if (next.some(Result.isFailure)) return yield* new Conflict({ reason: "agentBusy" })
 
-        const userOpHash = yield* operations.send(passkey, request.userOperation, credential)
+        const userOpHash = yield* operations.send(passkey, request.userOperation, credential, {
+          userId: owner.id,
+          kind: "safety",
+          priority: "safety"
+        })
         const agents: Array<Agent> = []
         for (const [index, row] of rows.entries()) {
           yield* intents.cancelAgentIntents(row.id)

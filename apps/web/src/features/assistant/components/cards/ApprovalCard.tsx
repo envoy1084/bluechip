@@ -10,10 +10,17 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import { useState } from "react"
 import { QuoteSummary } from "../../../../components/trading/QuoteSummary.tsx"
 import { liveIntentsAtom } from "../../../../lib/api/events.ts"
+import type { TradeSide } from "../../../../lib/tradeOutcome.ts"
 import { tradeProblem } from "../../../../lib/tradeProblem.ts"
 import { confirmIntentAtom, prepareIntentAtom } from "../../atoms/assistant.ts"
 import { hasExpired } from "../../model/cardText.ts"
 import type { CardViews } from "./CardViews.ts"
+
+const SIGN_LABEL: Readonly<Record<TradeSide, string>> = {
+  buy: "Buy with Face ID",
+  sell: "Sell with Face ID",
+  switch: "Switch with Face ID"
+}
 
 const WARNING: Readonly<Record<TradeWarning, string>> = {
   pricesPaused: "The market is closed, so prices are paused. It trades at the pool's price.",
@@ -69,13 +76,12 @@ export function ApprovalCard(
       title={describeLeg(intent.leg, nameOf)}
       detail="At the pool's price now, checked against Chainlink's"
       preview={<QuoteSummary stock={{ symbol: intent.leg.symbol, name: nameOf(intent.leg.symbol) }} quote={quote} />}
-      reason={intent.reason}
       warnings={request.warnings.map((warning) => WARNING[warning])}
       setsUpAccount={request.deploysAccount}
       problem={problem}
       action={
         <PasskeyButton doneLabel="Sent" onAuthenticate={approve}>
-          {intent.leg.side === "buy" ? "Buy with Face ID" : "Sell with Face ID"}
+          {SIGN_LABEL[intent.leg.side]}
         </PasskeyButton>
       }
     />

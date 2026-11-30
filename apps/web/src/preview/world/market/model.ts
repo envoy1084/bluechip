@@ -1,9 +1,11 @@
 // What the preview's market slice holds: the market's settings and prices, and the account's money, trades and
 // intents, changed in place by the mock API and the panel.
+import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { AgentId, AutomationId, IntentId, SigningRequestId } from "@bluechip/domain/Ids"
-import type { Intent, Leg } from "@bluechip/domain/intents/Intent"
+import type { Intent, IntentStatus, Leg } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Transfer } from "@bluechip/domain/portfolio/Transfer"
+import type { RoutePlan } from "@bluechip/domain/trading/Route"
 import type { Trade } from "@bluechip/domain/trading/Trade"
 import type { Cast } from "../cast.ts"
 import type { DayMove, LivePrice, PriceBook } from "./prices.ts"
@@ -20,20 +22,32 @@ export type FeedSetting = "live" | "paused" | "stale"
  */
 export type ApartSetting = "none" | "market" | "pool"
 
-/** A trade, and the automation whose run made it, if any. */
+/** A trade, the automation whose run made it, if any, and once filled, what its gas cost and who paid. */
 export interface TradeRecord {
   trade: Trade
   readonly automationId: AutomationId | null
+  gas?: { readonly usd: number; readonly payer: Payer }
 }
 
-/** An intent, and the automation whose run made it, if any. */
+/** An intent's status, and when it moved there. */
+export interface IntentStep {
+  readonly status: IntentStatus
+  readonly at: number
+}
+
+/**
+ * An intent, the automation whose run made it, if any, the route plan it was sent with (its candidates), and the
+ * statuses it moved through while the tab was open (before that, its audit entries are told from where it ended).
+ */
 export interface IntentRecord {
   intent: Intent
   readonly automationId: AutomationId | null
+  plan?: RoutePlan
+  steps?: Array<IntentStep>
 }
 
 /** Shares that arrived or left outside bluechip's trades, found by reconciliation (flagged in the ledger). */
-export interface Adjustment {
+interface Adjustment {
   readonly symbol: StockSymbol
   /** Signed: positive when shares arrived. */
   readonly shares: bigint
@@ -72,6 +86,8 @@ export interface MarketSlice {
   transfers: Array<Transfer>
   adjustments: Array<Adjustment>
   requests: Map<string, SigningPlan>
+  /** Each agent's nonce lane: its own line of trades. */
+  lanes: Map<AgentId, number>
   /** The next number for a made-up id. */
   nextId: number
 }

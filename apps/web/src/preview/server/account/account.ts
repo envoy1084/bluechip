@@ -129,11 +129,9 @@ const AccountHandlers = HttpApiBuilder.group(
             replacePasskey(world.account, added)
             world.account.deployed = true
             record(world.account, {
-              actor: "owner",
-              action: "passkey.added",
-              subjectType: "passkey",
-              subjectId: added.id,
-              data: { label: added.label }
+              action: "owner.add",
+              target: { type: "passkey", id: added.id },
+              summary: `${added.label ?? "A passkey"} added as an owner`
             })
             return [accountChanged(), notify(world.account, notificationOfPasskey(added, true))]
           })
@@ -160,11 +158,9 @@ const AccountHandlers = HttpApiBuilder.group(
             )
           world.account.deployed = true
           record(world.account, {
-            actor: "owner",
-            action: "passkey.removed",
-            subjectType: "passkey",
-            subjectId: passkey.id,
-            data: { label: passkey.label }
+            action: "owner.remove",
+            target: { type: "passkey", id: passkey.id },
+            summary: `${passkey.label ?? "A passkey"} removed as an owner`
           })
           return [accountChanged(), notify(world.account, notificationOfPasskey(passkey, false))]
         })
@@ -179,11 +175,9 @@ const AccountHandlers = HttpApiBuilder.group(
         preview.update((world) => {
           world.account.devices = world.account.devices.filter((candidate) => candidate.id !== device.id)
           record(world.account, {
-            actor: "owner",
-            action: "device.signedOut",
-            subjectType: "session",
-            subjectId: device.id,
-            data: { device: device.device }
+            action: "auth.signOut",
+            target: { type: "session", id: device.id },
+            summary: `${device.device} signed out`
           })
         })
         preview.emit(accountChanged())
@@ -192,15 +186,14 @@ const AccountHandlers = HttpApiBuilder.group(
       signOutOthers: () =>
         Effect.sync(() => {
           preview.update((world) => {
-            const current = world.account.devices.find((device) => device.current)
+            for (const device of world.account.devices.filter((candidate) => !candidate.current)) {
+              record(world.account, {
+                action: "auth.signOut",
+                target: { type: "session", id: device.id },
+                summary: `${device.device} signed out`
+              })
+            }
             world.account.devices = world.account.devices.filter((device) => device.current)
-            record(world.account, {
-              actor: "owner",
-              action: "device.signedOut",
-              subjectType: "session",
-              subjectId: current?.id ?? previewId("session", 1),
-              data: {}
-            })
           })
           preview.emit(accountChanged())
         })

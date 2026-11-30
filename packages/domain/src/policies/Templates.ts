@@ -14,8 +14,11 @@ import { complete } from "./Catalog.ts"
 import { dollars } from "./Format.ts"
 import { gasPerDay } from "./GasBudget.ts"
 import type { Target } from "./Rebalance.ts"
+import { GuardScope, scopeOf } from "./Scope.ts"
+import { proposedBudget } from "./SlippageBudget.ts"
 import { Direction } from "./Trade.ts"
 import { NO_TRADE_LIMIT } from "./TradesPerDay.ts"
+import { Venue } from "./Venues.ts"
 
 /**
  * The agents bluechip offers: a Rebalancer keeps your target mix, a Stock picker trades a few stocks both ways, a
@@ -68,6 +71,8 @@ export interface Template {
   readonly maxDailyBudget: bigint
   readonly rules: ReadonlyArray<PolicyId>
   readonly options: ReadonlyArray<PolicyId>
+  /** Where it trades: every template uses MetaDEX's pools and paths, and the aggregators where size can need them. */
+  readonly venues: ReadonlyArray<Venue>
   /**
    * The stocks the assistant drafts it with when you name none: a mix needs some to be a mix. The builder never picks
    * for you; every template starts there with none.
@@ -95,6 +100,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: dollars(5000),
     rules: ["stockCap", "cashReserve", "rebalance", "slippageBudget"],
     options: [],
+    venues: ["single", "paths", "kyber"],
     defaultStocks: ["AAPL", "MSFT", "NVDA", "AMZN"],
     // A rebalance moves a share of everything at once: room for it in a day, in a few trades.
     presets: {
@@ -113,6 +119,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: dollars(2000),
     rules: ["stockCap", "cashReserve", "slippageBudget"],
     options: [],
+    venues: ["single", "paths", "kyber", "zeroEx"],
     defaultStocks: []
   },
   weeklyBuyer: {
@@ -125,6 +132,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: dollars(500),
     rules: ["stockCap", "cashReserve", "slippageBudget"],
     options: [],
+    venues: ["single", "paths"],
     defaultStocks: []
   },
   stopLossGuard: {
@@ -137,6 +145,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: BigInt(0),
     rules: ["slippageBudget"],
     options: ["stopLossFloor"],
+    venues: ["single", "paths"],
     defaultStocks: []
   }
 }
@@ -211,18 +220,24 @@ export const draftSpec = (options: {
   const dailyBudget = Usdc.make(min(preset.dailyBudget, template.maxDailyBudget))
   const maxPerTrade = Usdc.make(dailyBudget > BigInt(0) ? min(preset.maxPerTrade, dailyBudget) : preset.maxPerTrade)
 
+  const tradeEntry: PolicyEntry = {
+    id: "trade",
+    config: { stocks: options.stocks, direction: template.direction, dailyBudget }
+  }
+  const tradeSizeEntry: PolicyEntry = { id: "tradeSize", config: { maxPerTrade, minPerTrade: Usdc.make(dollars(5)) } }
   const rules: Record<string, PolicyEntry> = {
     stockCap: { id: "stockCap", config: { maxBps: preset.stockCapBps } },
     cashReserve: { id: "cashReserve", config: { minBps: preset.cashReserveBps } },
     rebalance: { id: "rebalance", config: { targets: options.targets, triggerBps: 500 } },
-    slippageBudget: { id: "slippageBudget", config: { weeklyBps: 100 } }
+    slippageBudget: { id: "slippageBudget", config: { budgetUsdc: proposedBudget([tradeEntry, tradeSizeEntry]) } }
   }
 
   return complete(
     new AgentSpec({
       policies: [
-        { id: "trade", config: { stocks: options.stocks, direction: template.direction, dailyBudget } },
-        { id: "tradeSize", config: { maxPerTrade, minPerTrade: Usdc.make(dollars(5)) } },
+        tradeEntry,
+        { id: "venues", config: { venues: template.venues } },
+        tradeSizeEntry,
         { id: "fairPrice", config: { collarBps: 100, tradeWhilePaused: template.tradeWhilePaused } },
         ...template.rules.map((id) => rules[id]!),
         { id: "tradesPerDay", config: { count: template.tradesPerDay } },
@@ -245,7 +260,10 @@ export class TemplateInfo extends Schema.Class<TemplateInfo>("@bluechip/domain/p
   summary: Schema.String,
   direction: Direction,
   rules: Schema.Array(PolicyId),
-  options: Schema.Array(PolicyId)
+  options: Schema.Array(PolicyId),
+  venues: Schema.Array(Venue),
+  /** What `TradeGuard` reads for it, from its rules. */
+  scope: GuardScope
 }) {}
 
 /**
@@ -257,8 +275,9 @@ export class TemplateInfo extends Schema.Class<TemplateInfo>("@bluechip/domain/p
  */
 export const templateInfos = (): ReadonlyArray<TemplateInfo> =>
   TemplateId.literals.map((id) => {
-    const { direction, options, rules, summary, title } = TEMPLATES[id]
-    return new TemplateInfo({ id, title, summary, direction, rules, options })
+    const { direction, options, rules, summary, title, venues } = TEMPLATES[id]
+    const scope = scopeOf(rules.map((rule) => ({ id: rule, config: null })))
+    return new TemplateInfo({ id, title, summary, direction, rules, options, venues, scope })
   })
 
 /**

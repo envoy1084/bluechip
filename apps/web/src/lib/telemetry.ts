@@ -22,24 +22,24 @@ import { apiUrl } from "./api/origin.ts"
 import { templatePath } from "./pagePath.ts"
 
 /** The share of page sessions whose traces are kept. Errors are logs, kept from every session. */
-export const TRACE_SAMPLE_RATE = 0.2
+const TRACE_SAMPLE_RATE = 0.2
 
 /**
  * Whether this tab's session keeps its traces: the decision already stored for it (`"1"` or `"0"`), or a new one from
  * `roll` (uniform in [0, 1)).
  */
-export const sessionSampled = (stored: string | null, roll: number): boolean =>
+const sessionSampled = (stored: string | null, roll: number): boolean =>
   stored === "1" ? true : stored === "0" ? false : roll < TRACE_SAMPLE_RATE
 
 // The live stream never ends, and telemetry's own export would trace itself.
 const UNTRACED_PREFIXES = ["/api/sync/"]
 
 /** Whether a request from the page gets no client span (and so no `traceparent`). */
-export const untracedRequest = (pathname: string): boolean =>
+const untracedRequest = (pathname: string): boolean =>
   pathname === "/api/events" || UNTRACED_PREFIXES.some((prefix) => pathname.startsWith(prefix))
 
 /** A request's client span name by route: `POST /api/trades/:id/confirm`. */
-export const requestSpanName = (method: string, pathname: string): string => `${method} ${templatePath(pathname)}`
+const requestSpanName = (method: string, pathname: string): string => `${method} ${templatePath(pathname)}`
 
 const SAMPLED_KEY = "bluechip.telemetry.sampled"
 
@@ -129,7 +129,7 @@ const run = (effect: Effect.Effect<void, never, OtlpExporter.Flusher>) => {
 }
 
 /** Reports an error the page didn't handle, as an error log with the route it happened on. */
-export const reportError = (error: unknown) => {
+const reportError = (error: unknown) => {
   const { name, message, stack } = error instanceof Error ?
     error :
     { name: "NonError", message: String(error), stack: undefined }

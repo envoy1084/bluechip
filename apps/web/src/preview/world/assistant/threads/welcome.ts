@@ -25,7 +25,7 @@ export const welcome = ({ mint, memories }: ThreadContext): ReadonlyArray<Turn> 
               "inside rules you lock in yourself.\n\n" +
               "A few things that make it different:\n\n" +
               "- **You hold everything.** Your stocks and cash sit in your own account, and nobody else can move them.\n" +
-              "- **Agents can't break their rules.** An agent is a key with policies attached onchain, like a daily " +
+              "- **Agents can't break their rules.** An agent is a key with rules attached onchain, like a daily " +
               "budget or a cap per stock. If a trade breaks one, Base refuses it.\n" +
               "- **Anything bigger asks you first.** Trades over an agent's largest trade wait for your Face ID.\n\n" +
               "You can read more in [How agents work](/help/agents) and [Buying and selling](/help/trading)."

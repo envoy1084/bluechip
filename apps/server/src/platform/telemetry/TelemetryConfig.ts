@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import type * as Redacted from "effect/Redacted"
 import { release } from "../../config/Release.ts"
+import { type Role, RoleConfig } from "../../config/Role.ts"
 
 /** Where the server runs: telemetry leaves the machine only on `paper` and `production`. */
 type DeploymentEnvironment = "development" | "paper" | "production"
@@ -33,6 +34,8 @@ export class TelemetryConfig extends Context.Service<TelemetryConfig, {
   readonly environment: DeploymentEnvironment
   readonly network: Network
   readonly release: string
+  /** The process's role: each role reports as its own service. */
+  readonly role: Role
   readonly axiom: AxiomConfig | undefined
   readonly posthog: { readonly ingest: string } | undefined
   readonly sampleReads: number
@@ -43,6 +46,7 @@ export class TelemetryConfig extends Context.Service<TelemetryConfig, {
       const environment = yield* Config.Literals(["development", "paper", "production"], "DEPLOYMENT_ENVIRONMENT")
         .pipe(Config.withDefault("development" as const))
       const network = yield* NetworkConfig
+      const role = yield* RoleConfig
       const deployed = environment !== "development"
 
       const axiom = yield* Config.option(Config.all({
@@ -64,6 +68,7 @@ export class TelemetryConfig extends Context.Service<TelemetryConfig, {
         environment,
         network,
         release,
+        role,
         axiom: !deployed || Option.isNone(axiom) ? undefined : {
           token: axiom.value.token,
           url: /^https?:\/\//.test(axiom.value.domain) ? axiom.value.domain : `https://${axiom.value.domain}`,

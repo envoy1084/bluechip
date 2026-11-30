@@ -1,4 +1,6 @@
 import type { Executor, IntentSource } from "@bluechip/domain/intents/Intent"
+import type { Venue } from "@bluechip/domain/policies/Venues"
+import type { Route } from "@bluechip/domain/trading/Route"
 import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -89,6 +91,10 @@ export const sourceOf = (source: IntentSource, executor: Executor): string => {
   }
 }
 
+/** Where a route went, as the dashboards group it: its one venue, or `split` when it is spread over two. */
+export const venueOf = (route: Pick<Route, "legs">): Venue | "split" =>
+  route.legs.length === 1 ? route.legs[0]!.venue : "split"
+
 /** Why a model call failed, as the models' error metric groups it, from the error's tag and message. */
 export const modelErrorKind = (error: unknown): "overloaded" | "rate_limited" | "timeout" | "invalid" | "other" => {
   const text = `${(error as { _tag?: unknown })?._tag ?? ""} ${error instanceof Error ? error.message : String(error)}`
@@ -112,7 +118,8 @@ export const TradesFilled = counter("bluechip.trades.filled", "{trade}", "Trades
   "side",
   "source",
   "executor",
-  "symbol"
+  "symbol",
+  "venue"
 ])
 export const TradesValue = counter("bluechip.trades.value", "USD", "Dollars traded", [
   "side",
@@ -152,11 +159,12 @@ export const IntentsEnded = counter("bluechip.intents.ended", "{intent}", "Inten
   "source",
   "executor"
 ])
-export const IntentsBlocked = counter("bluechip.intents.blocked", "{intent}", "Intents a policy refused", [
-  "policy",
-  "source"
-])
-export const IntentsWaited = counter("bluechip.intents.waited", "{wait}", "Intents told to wait, by why", ["reason"])
+export const IntentsDecided = counter(
+  "bluechip.intents.decided",
+  "{decision}",
+  "What the pipeline decided, and why: the policy, wait or entitlement",
+  ["decision", "reason", "source"]
+)
 export const IntentsDuration = histogram(
   "bluechip.intents.duration",
   "s",
@@ -186,12 +194,72 @@ export const BatchesCreated = counter("bluechip.batches.created", "{batch}", "Pl
 export const BatchesWavesSent = counter("bluechip.batches.waves_sent", "{wave}", "Waves of a plan sent or split", [
   "outcome"
 ])
+export const RoutesPlanned = counter("bluechip.routes.planned", "{plan}", "Routes chosen, by why and where", [
+  "choice",
+  "venue"
+])
+export const RoutesCandidates = counter(
+  "bluechip.routes.candidates",
+  "{candidate}",
+  "Candidates compared, quoted or rejected and why",
+  ["venue", "outcome"]
+)
+export const RoutesEdge = histogram(
+  "bluechip.routes.edge",
+  "{bp}",
+  "What the chosen route brings after gas over the exchange's single pool",
+  [0, 1, 5, 10, 25, 50, 100, 250],
+  ["venue"]
+)
+export const GasDecided = counter("bluechip.gas.decided", "{operation}", "Who pays an operation's gas, or wait", [
+  "kind",
+  "payer"
+])
+export const GasPaid = counter("bluechip.gas.paid", "USD", "Gas operations cost, by who paid", ["kind", "payer"])
+export const GasHeld = gauge("bluechip.gas.held", "USD", "Gas held for operations in flight", ["payer"])
+export const GasSponsoredDayLeft = gauge(
+  "bluechip.gas.sponsored_day_left",
+  "USD",
+  "Sponsored gas left under everyone's daily cap"
+)
+export const LimitsReached = counter("bluechip.limits.reached", "{refusal}", "Refusals at a plan's limit", [
+  "entitlement"
+])
+export const SwitchesOff = gauge("bluechip.switches.off", "{switch}", "1 while a switch is off", ["switch"])
+export const ExportsCreated = counter("bluechip.exports.created", "{export}", "Exports built", [
+  "kind",
+  "format",
+  "outcome"
+])
 export const Deposits = counter("bluechip.deposits", "{deposit}", "USDC deposits seen", ["network"])
 export const DepositsValue = counter("bluechip.deposits.value", "USD", "Dollars deposited", ["network"])
 export const Withdrawals = counter("bluechip.withdrawals", "{withdrawal}", "Withdrawals", ["outcome"])
 export const WithdrawalsValue = counter("bluechip.withdrawals.value", "USD", "Dollars withdrawn", ["outcome"])
 export const FaucetMints = counter("bluechip.faucet.mints", "{mint}", "Paper money faucet requests", ["outcome"])
 export const FaucetValue = counter("bluechip.faucet.value", "USD", "Paper dollars minted")
+export const ChainWatchFacts = counter("bluechip.chainwatch.facts", "{fact}", "Chain facts recorded", ["kind"])
+export const ChainWatchReconnects = counter(
+  "bluechip.chainwatch.reconnects",
+  "{reconnect}",
+  "Times the chain watch's connection dropped"
+)
+export const ChainWatchReverted = counter(
+  "bluechip.chainwatch.reverted",
+  "{fact}",
+  "Chain facts undone by a reorganisation",
+  ["kind"]
+)
+export const ChainWatchLag = gauge(
+  "bluechip.chainwatch.lag_blocks",
+  "{block}",
+  "Blocks between the chain's head and what the watch has seen"
+)
+export const ReconcileAccounts = counter(
+  "bluechip.reconcile.accounts",
+  "{account}",
+  "Accounts reconciled, or left for the next round",
+  ["outcome"]
+)
 export const ReconcileUnexplained = counter(
   "bluechip.reconcile.unexplained",
   "{adjustment}",
@@ -227,8 +295,8 @@ export const AutomationsRuns = counter("bluechip.automations.runs", "{run}", "Au
   "action",
   "outcome"
 ])
-export const AutomationsSkipped = counter("bluechip.automations.skipped", "{run}", "Runs a condition stopped", [
-  "condition"
+export const AutomationsSkipped = counter("bluechip.automations.skipped", "{run}", "Runs skipped, by why", [
+  "reason"
 ])
 export const AutomationsJudgments = counter("bluechip.automations.judgments", "{judgment}", "Model judgments", [
   "preset",
@@ -333,6 +401,29 @@ export const DbTransactionDuration = histogram(
   ["outcome"]
 )
 export const DbConnections = gauge("db.client.connections", "{connection}", "Database connections", ["state"])
+export const AggregatorsDuration = histogram(
+  "bluechip.aggregators.duration",
+  "ms",
+  "How long an aggregator took to quote",
+  [50, 100, 200, 400, 600, 800, 1_000],
+  ["aggregator", "outcome"]
+)
+export const BundlerHealthy = gauge("bluechip.bundler.healthy", "1", "1 while the bundler answers")
+export const SenderSubmitted = counter("bluechip.sender.submitted", "{op}", "Operations handed to the sender", [
+  "kind",
+  "priority",
+  "outcome"
+])
+export const SenderSlotWait = histogram(
+  "bluechip.sender.slot_wait",
+  "s",
+  "How long an operation waited for one of its account's slots",
+  [0.1, 1, 5, 15, 60, 300, 600],
+  ["priority"]
+)
+export const UserOpsInFlight = gauge("bluechip.user_ops.in_flight", "{op}", "Operations queued or with the bundler", [
+  "status"
+])
 export const UserOpsLatency = histogram(
   "bluechip.user_ops.latency",
   "s",
@@ -342,9 +433,10 @@ export const UserOpsLatency = histogram(
 )
 export const UserOpsOutcome = counter("bluechip.user_ops.outcome", "{op}", "How user operations ended", [
   "kind",
+  "executor",
   "outcome"
 ])
-export const GasSponsored = counter("bluechip.gas.sponsored", "ETH", "Gas a sponsor paid", ["kind", "provider"])
+export const UserOpsResent = counter("bluechip.user_ops.resent", "{op}", "Agents' operations sent again after a drop")
 export const GasPrice = gauge("bluechip.gas.price", "gwei", "Base's gas price")
 export const WorkflowDuration = histogram(
   "bluechip.engine.workflow.duration",
@@ -363,8 +455,19 @@ export const CronRuns = counter("bluechip.cron.runs", "{run}", "Cron runs", ["cr
 export const CronLag = histogram("bluechip.cron.lag", "s", "From a cron's time to its start", [1, 5, 30, 60, 300], [
   "cron"
 ])
-export const OutboxPending = gauge("bluechip.outbox.pending", "{event}", "Outbox events not handled")
-export const OutboxAge = gauge("bluechip.outbox.age", "s", "Age of the oldest outbox event")
+export const EventsConsumed = counter("bluechip.events.consumed", "{event}", "Events consumers handled", [
+  "group",
+  "outcome"
+])
+export const ConsumerLag = gauge(
+  "bluechip.events.consumer_lag",
+  "s",
+  "Age of the oldest event a consumer group hasn't handled",
+  ["group"]
+)
+export const HistoryArchived = counter("bluechip.history.archived", "{row}", "Log rows archived and dropped", [
+  "log"
+])
 export const MarketPriceAge = gauge("bluechip.market.price_age", "s", "Seconds since the newest price", [
   "source",
   "symbol"
@@ -387,31 +490,3 @@ export const NotifierErrors = counter("bluechip.notifier.errors", "{error}", "No
   "channel",
   "retryable"
 ])
-
-/** What a user operation is for, as its latency and outcome are counted. */
-export type UserOpKind = "trade" | "owner_change" | "agent_install" | "recovery" | "withdrawal"
-
-/**
- * Counts how a user operation followed from its send ended (`included`, `reverted`, or `timeout` without a receipt),
- * its latency, and the gas a sponsor paid for it.
- */
-export const recordUserOp = Effect.fnUntraced(function*(options: {
-  readonly kind: UserOpKind
-  readonly executor: "agent" | "owner"
-  readonly provider: string
-  readonly seconds: number
-  readonly receipt:
-    | { readonly success: boolean; readonly gas: { readonly wei: bigint; readonly paidBy: string } }
-    | undefined
-}) {
-  const outcome = options.receipt === undefined ? "timeout" : options.receipt.success ? "included" : "reverted"
-  yield* count(UserOpsOutcome, { kind: options.kind, outcome })
-  if (options.receipt === undefined) return
-  yield* record(UserOpsLatency, options.seconds, { kind: options.kind, executor: options.executor })
-  if (options.receipt.gas.paidBy === "sponsor") {
-    yield* record(GasSponsored, Number(options.receipt.gas.wei) / 1e18, {
-      kind: options.kind,
-      provider: options.provider
-    })
-  }
-})

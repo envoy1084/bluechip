@@ -24,12 +24,23 @@ export class Database extends Context.Service<Database, PgDrizzle.EffectPgDataba
     Layer.provideMerge(PgClient.layerConfig({ url: Config.Redacted("DATABASE_URL") }))
   )
 
-  /** Postgres, migrated to the latest schema at startup (development). */
+  /**
+   * Postgres, migrated to the latest schema: as the tables' owner (`MIGRATION_DATABASE_URL`), since the server's own
+   * user (`DATABASE_URL`, a member of `bluechip_app`) can't create or alter tables. Development has one user for both.
+   */
   static readonly layerMigrated = Layer.effect(
     Database,
     Effect.tap(PgDrizzle.make({ relations }), (db) => migrate(db, { migrationsFolder }))
   ).pipe(
     Layer.provide(PgDrizzle.DefaultServices),
-    Layer.provide(PgClient.layerConfig({ url: Config.Redacted("DATABASE_URL") }))
+    Layer.provide(PgClient.layerConfig({
+      url: Config.Redacted("MIGRATION_DATABASE_URL").pipe(Config.orElse(() => Config.Redacted("DATABASE_URL")))
+    }))
   )
 }
+
+/** A transaction of the app's database, as `Database.transaction` hands it to its body. */
+export type Transaction = Parameters<Parameters<Database["Service"]["transaction"]>[0]>[0]
+
+/** Where a write goes: the database itself, or a transaction a caller has open. */
+export type Executor = Database["Service"] | Transaction

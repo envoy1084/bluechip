@@ -48,7 +48,7 @@ export interface Turn {
   readonly rounds: ReadonlyArray<Round>
 }
 
-export const MODEL = "claude-sonnet-5-5"
+const MODEL = "claude-sonnet-5-5"
 
 export const say = (text: string): Beat => ({ _tag: "Text", text })
 
@@ -57,7 +57,7 @@ export const own = (card: Card): Beat => ({ _tag: "Card", card })
 export const failed = (message: string): Beat => ({ _tag: "Failed", message })
 
 /** A tool's result as it is stored and streamed: JSON from its success schema. */
-export const encodeResult = <A>(schema: Schema.Codec<A, unknown>, value: A): unknown =>
+const encodeResult = <A>(schema: Schema.Codec<A, unknown>, value: A): unknown =>
   Schema.encodeUnknownSync(Schema.toCodecJson(schema))(value)
 
 /** A tool call that read something. */

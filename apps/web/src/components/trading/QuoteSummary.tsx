@@ -3,6 +3,7 @@ import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/blue
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
+import type { ReactNode } from "react"
 import { bpsPercent, priceDollars, shareCount, usdcDollars } from "../../lib/amounts.ts"
 
 const usdc = (units: bigint) => formatMoney(usdcDollars(units))
@@ -36,9 +37,12 @@ function FairPrice({ quote }: Readonly<{ quote: Quote }>) {
 
 /**
  * What a quoted trade does, in its side's words and in dollars, as the receipt will say it: the stock, what you pay
- * (a buy) or sell (a sell), at what price, what you get about, the fair price check and the least out.
+ * (a buy) or sell (a sell), at what price, what you get about, the fair price check and the least out, then any rows
+ * of the caller's (the route and its gas).
  */
-export function QuoteSummary({ stock, quote }: Readonly<{ stock: Pick<Stock, "symbol" | "name">; quote: Quote }>) {
+export function QuoteSummary(
+  { stock, quote, children }: Readonly<{ stock: Pick<Stock, "symbol" | "name">; quote: Quote; children?: ReactNode }>
+) {
   const buying = quote.side === "buy"
   return (
     <OrderPreview>
@@ -57,12 +61,15 @@ export function QuoteSummary({ stock, quote }: Readonly<{ stock: Pick<Stock, "sy
       <OrderPreviewRow label="At least, after 0.5% slippage">
         {buying ? shares(quote.minimumOut) : usdc(quote.minimumOut)}
       </OrderPreviewRow>
+      {children}
     </OrderPreview>
   )
 }
 
-/** The summary's own rows while the quote loads: the labels and the stock are known, only the values shimmer. */
-export function QuoteSummarySkeleton({ stock, side }: Readonly<{ stock: Stock; side: Quote["side"] }>) {
+/** The summary's rows while the quote loads: the labels and the stock are known, only the values shimmer. */
+export function QuoteSummarySkeleton(
+  { stock, side }: Readonly<{ stock: Stock; side: Quote["side"] }>
+) {
   // The summary sits in a grey well, so its bars shimmer a shade darker than on white.
   const value = (width: string) => (
     <SkeletonBlock

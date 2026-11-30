@@ -13,12 +13,18 @@ import type { AgentId, AutomationId, IntentId, TradeId } from "@bluechip/domain/
 import { type Decision, Intent, type IntentEvent, type Leg, transition } from "@bluechip/domain/intents/Intent"
 import { Quote, type StockSymbol } from "@bluechip/domain/market/Market"
 import { bpsBetween, lessBps, Price, priceOf, Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
+import { resetsAt } from "@bluechip/domain/plans/Plan"
 import { MINIMUM_BUY, Trade, type TradeStatus, type TradeWarning } from "@bluechip/domain/trading/Trade"
 import * as Result from "effect/Result"
 import type { CastAgent } from "../cast.ts"
+import { limitOf, meterUsed, pausedBy, payerOf } from "../usage.ts"
+import type { World } from "../World.ts"
 import type { IntentRecord, MarketSlice, MarketWorld, TradeRecord } from "./model.ts"
 import { LISTINGS } from "./prices.ts"
 import { type IntentInput, makeIntent, nextNumber, pricedTrade, txHashOf, utc } from "./records.ts"
+import { refusal } from "./refusals.ts"
+import { routeInputOf, routePlanOf } from "./routes.ts"
+import { stepsOf } from "./steps.ts"
 import { marketStatusOf, referenceOf } from "./valuation.ts"
 
 const MINUTE = 60_000
@@ -68,7 +74,8 @@ export const quoteOf = (
   return Result.succeed(
     new Quote({
       symbol: leg.symbol,
-      side: leg.side,
+      // A switch is quoted as the sale of its first stock, as the server quotes it.
+      side: leg.side === "switch" ? "sell" : leg.side,
       usdc,
       shares,
       price: filled,
@@ -120,14 +127,17 @@ export const checkFunds = (
       Result.void
   }
   const held = market.holdings.get(leg.symbol) ?? BigInt(0)
-  return leg.side === "sell" && leg.amount.shares > held ?
+  return leg.side !== "buy" && leg.amount.shares > held ?
     Result.fail(new InsufficientShares({ symbol: leg.symbol, available: held })) :
     Result.void
 }
 
-/** What an agent's policies decide about `leg` now, as the simulation would answer. */
+/**
+ * What bluechip and an agent's policies decide about `leg` now, as the server would: bluechip's switches, your plan's
+ * daily agent trades, a bundler that isn't answering and who pays the gas first, then the simulation's answer.
+ */
 export const decide = (
-  world: MarketWorld,
+  world: World,
   agent: CastAgent,
   leg: Leg,
   now: number
@@ -136,33 +146,29 @@ export const decide = (
   const funds = checkFunds(world.market, leg)
   if (Result.isFailure(funds)) return Result.fail(funds.failure)
 
-  const name = LISTINGS.find((listing) => listing.symbol === leg.symbol)!.name
-  if (!agent.stocks.includes(leg.symbol)) {
-    return Result.succeed({
-      _tag: "Refused",
-      policy: "trade",
-      error: "NotAllowed",
-      stock: leg.symbol,
-      message: `It doesn't trade ${name}.`
-    })
+  const stocks = leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol]
+  const paused = pausedBy(world, "trading", stocks)
+  if (paused !== null) return Result.succeed({ _tag: "Switched", reason: paused.reason })
+  // The intent being decided counts already: it was counted when it was made.
+  const limit = limitOf(world, "intents.agentPerDay", now)
+  if (limit !== null && meterUsed(world, "intents.agent", now) > limit) {
+    return Result.succeed({ _tag: "Limited", key: "intents.agentPerDay", limit, resetsAt: resetsAt("day", utc(now)) })
   }
-  if (agent.state === "doneForToday") {
-    return Result.succeed({
-      _tag: "Refused",
-      policy: "tradesPerDay",
-      error: null,
-      stock: null,
-      message: "It has made all of today's trades."
-    })
-  }
+
+  const outside = stocks.find((symbol) => !agent.stocks.includes(symbol))
+  if (outside !== undefined) return Result.succeed(refusal("trade", "NotAllowedStock", outside))
+  if (agent.state === "doneForToday") return Result.succeed(refusal("tradesPerDay", null, null))
 
   const market = world.market
   if (market.feeds === "stale") {
     return Result.succeed({ _tag: "Wait", reason: "pricesStale", until: utc(now + 15 * MINUTE) })
   }
-  const paused = market.feeds === "paused" || market.session === "weekend" || market.session === "holiday"
-  if (paused && agent.template !== "rebalancer") {
+  const closed = market.feeds === "paused" || market.session === "weekend" || market.session === "holiday"
+  if (closed && agent.template !== "rebalancer") {
     return Result.succeed({ _tag: "Wait", reason: "pricesPaused", until: marketStatusOf(market, now).changesAt })
+  }
+  if (!world.plan.bundlerHealthy) {
+    return Result.succeed({ _tag: "Wait", reason: "unavailable", until: utc(now + 5 * MINUTE) })
   }
 
   const reference = referenceOf(market, leg.symbol, now)
@@ -173,16 +179,20 @@ export const decide = (
     : valueOf(leg.amount.shares, reference.price)
   const max = dollars(MAX_PER_TRADE[agent.preset])
   if (size > max) return Result.succeed({ _tag: "OverLargestTrade", maxPerTrade: max })
+  if (payerOf(world, now, 0.1) === "wait") {
+    return Result.succeed({ _tag: "Wait", reason: "sponsoredGas", until: resetsAt("month", utc(now)) })
+  }
   return Result.succeed({ _tag: "Passes", callGasLimit: BigInt(412_000) })
 }
 
 /** Adds an intent to the slice. */
 export const addIntent = (
   market: MarketSlice,
-  input: Omit<IntentInput, "n">,
+  input: Omit<IntentInput, "n" | "lane">,
   automationId: AutomationId | null = null
 ): { readonly intent: Intent; readonly events: ReadonlyArray<LiveEvent> } => {
-  const intent = makeIntent({ ...input, n: nextNumber(market) })
+  const lane = input.agentId === null ? null : market.lanes.get(input.agentId) ?? null
+  const intent = makeIntent({ ...input, lane, n: nextNumber(market) })
   market.intents.push({ intent, automationId })
   return { intent, events: [LiveEvent.cases.IntentChanged.make({ intent })] }
 }
@@ -196,13 +206,14 @@ export const advanceIntent = (
   id: IntentId,
   event: IntentEvent,
   now: number,
-  changes: Partial<Pick<Intent, "decision" | "tradeId" | "executor" | "expiresAt">> = {}
+  changes: Partial<Pick<Intent, "decision" | "tradeId" | "executor" | "expiresAt" | "route">> = {}
 ): Result.Result<{ readonly intent: Intent; readonly events: ReadonlyArray<LiveEvent> }, Conflict> => {
   const record = recordOf(market, id)
   if (record === undefined) return Result.fail(new Conflict({ reason: "intentChanged" }))
   const next = transition(record.intent.status, event)
   if (Result.isFailure(next)) return Result.fail(new Conflict({ reason: "intentClosed" }))
 
+  record.steps = [...stepsOf(record), { status: next.success, at: now }]
   record.intent = new Intent({
     ...record.intent,
     ...changes,
@@ -231,7 +242,7 @@ export const sendTrade = (
     trade: pricedTrade({
       n,
       symbol: leg.symbol,
-      side: leg.side,
+      side: leg.side === "switch" ? "sell" : leg.side,
       amount: leg.amount,
       reference: reference === null ? 0 : Number(reference.price) / 1e8,
       referenceStatus: reference?.status ?? "live",
@@ -284,9 +295,16 @@ export const advanceTrade = (
   if (status === "filled") {
     const held = market.holdings.get(trade.symbol) ?? BigInt(0)
     const buy = trade.side === "buy"
-    market.cash = buy ? market.cash - trade.usdc : market.cash + trade.usdc
-    if (market.cash < BigInt(0)) market.cash = BigInt(0)
     market.holdings.set(trade.symbol, buy ? held + trade.shares : held > trade.shares ? held - trade.shares : BigInt(0))
+    // A switch's dollars go straight into the other stock, in the same operation.
+    const leg = intent?.leg
+    const into = leg?.side === "switch" ? referenceOf(market, leg.to, now) : null
+    if (leg?.side === "switch" && into !== null) {
+      market.holdings.set(leg.to, (market.holdings.get(leg.to) ?? BigInt(0)) + sharesFor(trade.usdc, into.price))
+    } else {
+      market.cash = buy ? market.cash - trade.usdc : market.cash + trade.usdc
+      if (market.cash < BigInt(0)) market.cash = BigInt(0)
+    }
     events.push(LiveEvent.cases.PortfolioChanged.make({}))
   }
   return events
@@ -303,16 +321,19 @@ export const sendIntent = (
   if (record === undefined) return { trade: null, events: [] }
 
   const trade = sendTrade(market, record.intent.leg, record.intent.agentId, record.automationId, now)
-  const moved = advanceIntent(market, id, event, now, { tradeId: trade.trade.id })
+  const plan = routePlanOf(market, now, routeInputOf(record.intent.leg))
+  const route = Result.isSuccess(plan) ? plan.success.route : null
+  const moved = advanceIntent(market, id, event, now, { tradeId: trade.trade.id, route })
   if (Result.isFailure(moved)) {
     market.trades.pop()
     return { trade: null, events: [] }
   }
+  if (Result.isSuccess(plan)) record.plan = plan.success
   return { trade, events: [...moved.success.events, LiveEvent.cases.TradeUpdated.make({ trade: trade.trade })] }
 }
 
 /** A leg of `amount` dollars (a buy) or shares worth about that much (a sale) of `symbol`. */
-export const legOf = (market: MarketSlice, symbol: StockSymbol, side: Leg["side"], amount: number): Leg => {
+export const legOf = (market: MarketSlice, symbol: StockSymbol, side: "buy" | "sell", amount: number): Leg => {
   if (side === "buy") return { symbol, side, amount: { usdc: dollars(amount) } }
   const price = market.prices.get(symbol)?.price ?? 100
   const wanted = BigInt(Math.round((amount / price) * 1e8))

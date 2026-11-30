@@ -2,10 +2,11 @@
 // and the deposits and withdrawals, a withdrawal prepared, signed, then landing on Base a few seconds later.
 import { BluechipApi } from "@bluechip/domain/Api"
 import type { AuditFilter } from "@bluechip/domain/api/AuditApi"
-import type { AuditEvent } from "@bluechip/domain/audit/Audit"
+import { type AuditEntry, SECURITY_ACTIONS } from "@bluechip/domain/audit/Audit"
 import { InsufficientCash, InvalidRequest, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { SigningRequestId } from "@bluechip/domain/Ids"
+import { formatDollars } from "@bluechip/domain/policies/Format"
 import { SigningRequest, Transfer } from "@bluechip/domain/portfolio/Transfer"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -13,8 +14,9 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Layer from "effect/Layer"
 import type * as Schema from "effect/Schema"
 import type { AccountSlice } from "../../world/account.ts"
-import { nextNumber, portfolioChanged, settleWithdrawal } from "../../world/account/changes.ts"
+import { nextNumber, portfolioChanged, record, settleWithdrawal } from "../../world/account/changes.ts"
 import { transferOf } from "../../world/account/history.ts"
+import { auditLog } from "../../world/audit.ts"
 import { ACCOUNT_ADDRESS } from "../../world/cast.ts"
 import { previewId } from "../../world/ids.ts"
 import { Preview } from "../Preview.ts"
@@ -24,10 +26,11 @@ import { pageOf } from "./pages.ts"
 type Filter = Schema.Struct.Type<typeof AuditFilter>
 
 // Actions are `subject.verb`, so a kind of thing is the actions starting with its name.
-const matching = (events: ReadonlyArray<AuditEvent>, filter: Filter) =>
+const matching = (events: ReadonlyArray<AuditEntry>, filter: Filter) =>
   events.filter((event) =>
-    (filter.type === undefined || event.action.startsWith(`${filter.type}.`)) &&
-    (filter.agentId === undefined || event.agentId === filter.agentId) &&
+    (filter.actor === undefined || event.actor === filter.actor) &&
+    (filter.actorId === undefined || event.actorId === filter.actorId) &&
+    (filter.subject === undefined || event.action.startsWith(`${filter.subject}.`)) &&
     (filter.from === undefined || DateTime.isGreaterThanOrEqualTo(event.at, filter.from)) &&
     (filter.to === undefined || DateTime.isLessThan(event.at, filter.to))
   )
@@ -41,12 +44,19 @@ const AuditHandlers = HttpApiBuilder.group(
     return handlers.handleAll({
       list: ({ query }) =>
         Effect.sync(() =>
-          pageOf(matching(preview.world.account.audit, query), {
+          pageOf(matching(auditLog(preview.world), query), {
             pageSize: query.pageSize ?? 25,
             pageToken: query.pageToken
           })
         ),
-      export: ({ query }) => Effect.sync(() => matching(preview.world.account.audit, query).slice(0, 10_000))
+      export: ({ query }) => Effect.sync(() => matching(auditLog(preview.world), query).slice(0, 10_000)),
+      security: ({ query }) =>
+        Effect.sync(() =>
+          pageOf(auditLog(preview.world).filter((entry) => SECURITY_ACTIONS.includes(entry.action)), {
+            pageSize: query.pageSize ?? 25,
+            pageToken: query.pageToken
+          })
+        )
     })
   })
 )
@@ -103,6 +113,11 @@ const TransfersHandlers = HttpApiBuilder.group(
           world.account.signing.delete(params.id)
           world.account.transfers.unshift(sent)
           world.account.deployed = true
+          record(world.account, {
+            action: "withdrawal.send",
+            target: { type: "transfer", id: sent.id },
+            summary: `Withdrew ${formatDollars(sent.amount)} of USDC`
+          })
           return [LiveEvent.cases.TransferUpdated.make({ transfer: sent }), portfolioChanged()]
         })
         yield* landLater(preview, (world) => settleWithdrawal(world.account, sent.id, "confirmed"))

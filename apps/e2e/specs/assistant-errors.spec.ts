@@ -3,21 +3,19 @@ import { apiHeaders } from "../fixtures/users.ts"
 import { ask, composer, conversationId, lastTurn, unique } from "../utils/assistant.ts"
 
 test.describe("when the assistant stops early", () => {
-  test("a spent day's budget stops the next answer and says when it resets", async ({ page, user: _user, replies }) => {
-    // The recorded model is priced as Sonnet: 100,000 tokens out are $1, the whole of the suite's daily budget.
+  test("a spent day's budget says when it resets, and stops the next answer", async ({ page, user: _user, replies }) => {
+    // The recorded model is priced as Sonnet: 100,000 tokens out are $1, the whole of the free plan's daily budget.
     await ask(page, replies, {
       to: unique("Write me a long essay"),
       rounds: [[{ text: "Here is a long essay." }]],
       usage: { input: 0, output: 100_000 }
     })
-    await expect(
-      page.getByText(
-        /^You've used today's assistant budget\. It resets at \d{2}:\d{2} your time, midnight UTC, and everything else in bluechip still works\.$/
-      )
-    ).toBeVisible()
 
-    const to = unique("Are you still there?")
-    await ask(page, replies, { to, rounds: [[{ text: "Yes." }]] })
+    const notice = page.getByRole("status").filter({ hasText: "The assistant is done for today" })
+    await expect(notice).toContainText("You've used today's assistant budget. Everything else in bluechip still works.")
+    await expect(notice).toContainText(/Resets at \d{2}:\d{2} your time/)
+
+    await ask(page, replies, { to: unique("Are you still there?"), rounds: [[{ text: "Yes." }]] })
 
     await expect(
       lastTurn(page).getByText(

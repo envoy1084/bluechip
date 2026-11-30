@@ -1,6 +1,6 @@
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Link } from "@tanstack/react-router"
-import { IllustratedEmpty } from "../../../components/IllustratedEmpty.tsx"
 import { HelpFrame } from "../components/HelpFrame.tsx"
 
 /** A help link to an article that doesn't exist (renamed, or mistyped): say so, and lead back to the help center. */

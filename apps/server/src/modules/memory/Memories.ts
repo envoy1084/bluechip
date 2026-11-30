@@ -15,7 +15,7 @@ import {
 } from "@bluechip/domain/assistant/Recall"
 import { NotFound } from "@bluechip/domain/Errors"
 import { type AgentId, type ConversationId, MemoryId, type MessageId, type UserId } from "@bluechip/domain/Ids"
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -25,6 +25,7 @@ import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { messages } from "../assistant/tables.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { Recall } from "./Recall.ts"
 import { RecallIndex } from "./RecallIndex.ts"
@@ -109,6 +110,7 @@ export class Memories extends Context.Service<Memories, {
     Memories,
     Effect.gen(function*() {
       const db = yield* Database
+      const entitlements = yield* Entitlements
       const recall = yield* Recall
       const recallIndex = yield* RecallIndex
       const analytics = yield* Analytics
@@ -196,6 +198,20 @@ export class Memories extends Context.Service<Memories, {
         readonly confirmed: boolean
       }) {
         const now = yield* DateTime.now
+
+        // At the plan's most memories, the oldest least-used goes to make room.
+        const limit = yield* entitlements.limitOf(owner.id, "memory.maxItems")
+        const [held] = yield* db.select({ n: count() }).from(memories)
+          .where(eq(memories.userId, owner.id as `user_${string}`)).pipe(Effect.orDie)
+        const over = (held?.n ?? 0) - limit + 1
+        if (over > 0) {
+          const oldest = db.select({ id: memories.id }).from(memories)
+            .where(eq(memories.userId, owner.id as `user_${string}`))
+            .orderBy(asc(sql`coalesce(${memories.lastUsedAt}, ${memories.createdAt})`), asc(memories.id))
+            .limit(over)
+          yield* db.delete(memories).where(inArray(memories.id, oldest)).pipe(Effect.orDie)
+        }
+
         const [row] = yield* db.insert(memories).values({
           id: typeid("memory").toString() as `memory_${string}`,
           userId: owner.id as `user_${string}`,

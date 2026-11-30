@@ -1,4 +1,4 @@
-import { SettingsRow as Row } from "../../../components/layout/SettingsSection.tsx"
+import { SettingsRow as Row } from "@bluechip/ui/layout/settings-section"
 import { hasTestMoney, TestMoney } from "../../../components/TestMoney.tsx"
 
 /** Test USDC from the faucet, only where money is pretend. */

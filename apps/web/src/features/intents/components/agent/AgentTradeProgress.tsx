@@ -14,8 +14,9 @@ import { useApprovalGroup } from "../../hooks/useApprovalGroup.ts"
 import { useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { sentLeg, shownDecision } from "../../model/intentText.ts"
 import { ApprovalBody } from "../approvals/ApprovalBody.tsx"
-import { DecisionLine } from "../DecisionLine.tsx"
+import { DecisionNote } from "../DecisionNote.tsx"
 import { FilledTrade } from "../FilledTrade.tsx"
+import { RouteLink } from "../RouteLink.tsx"
 import { CancelIntentButton } from "./CancelIntentButton.tsx"
 
 // What an ended intent that sent nothing says.
@@ -71,7 +72,15 @@ export function AgentTradeProgress(
     return (
       <div className="grid gap-3">
         <Outcome tone={text.tone} title={text.title} description={text.description} actions={again ?? undefined} />
-        {stage === "filled" && intent.tradeId !== null ? <FilledTrade id={intent.tradeId} withTx /> : null}
+        {stage === "filled" && intent.tradeId !== null ?
+          (
+            <FilledTrade
+              id={intent.tradeId}
+              withTx
+              route={<RouteLink id={intent.id} tradeId={intent.tradeId} />}
+            />
+          ) :
+          null}
       </div>
     )
   }
@@ -88,11 +97,11 @@ export function AgentTradeProgress(
       {deciding ?
         (
           <p className="flex items-center gap-2 text-label-sm text-g-600">
-            <Spinner size={14} />Checking it against the agent's policies…
+            <Spinner size={14} />Checking it against the agent's rules…
           </p>
         ) :
         null}
-      {decision !== null && !deciding && !needsYou ? <DecisionLine decision={decision} /> : null}
+      {decision !== null && !deciding && !needsYou ? <DecisionNote decision={decision} /> : null}
       {intent.status === "blocked" || quiet !== undefined ?
         (
           <p className="inline-flex items-center gap-1.5 text-label-sm text-g-600">

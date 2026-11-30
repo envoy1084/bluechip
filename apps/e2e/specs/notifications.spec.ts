@@ -1,5 +1,6 @@
 import { expect, test } from "../fixtures/test.ts"
-import { createAgent } from "../utils/agents.ts"
+import { apiHeaders } from "../fixtures/users.ts"
+import { createAgent, statePill } from "../utils/agents.ts"
 import { askToBuy } from "../utils/intents.ts"
 
 test.describe("notification bell", () => {
@@ -14,28 +15,34 @@ test.describe("notification bell", () => {
     await expect(page.getByText("Trades, approvals, your agents' news and account safety show up here.")).toBeVisible()
   })
 
-  test("pausing an agent: the badge counts it, opening it reads it and goes to the agent", async ({ page, funded: _funded }) => {
+  test("pausing an agent is news: opening it reads it and goes to the agent", async ({ page, funded: _funded }) => {
     const { id } = await createAgent(page, { name: "Bell agent" })
-    await page.getByRole("button", { name: "Pause", exact: true }).click()
 
-    await expect(page.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible()
+    await page.getByRole("button", { name: "Pause", exact: true }).click()
+    await expect(statePill(page)).toContainText("Paused")
+
     await page.goto("/home")
-    await page.getByRole("button", { name: "Notifications, 1 unread" }).click()
+    await page.getByRole("button", { name: /^Notifications, \d+ unread$/ }).click()
     const today = page.getByRole("region", { name: "Today" })
-    const row = today.getByTestId("notification").filter({ hasText: "Bell agent is paused" })
+    const row = today.getByRole("button", { name: /^Bell agent is paused/ })
     await expect(row).toContainText("It can't trade until you resume it. Nothing was sold.")
+    await expect(row).toHaveAccessibleName(/ Unread$/)
     // News of a pause offers nothing to do but open it.
     await expect(today.getByRole("button", { name: "Pause all agents" })).toHaveCount(0)
     await row.click()
-
     await expect(page).toHaveURL(new RegExp(`/agents/${id}$`))
-    await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible()
+    const read = await page.request.get("/api/notifications", { headers: apiHeaders })
+    const { items } = await read.json() as { readonly items: ReadonlyArray<{ title: string; readAt: string | null }> }
+    expect(items.find((each) => each.title === "Bell agent is paused")?.readAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
   })
 
   test("Mark all read clears the badge", async ({ page, funded: _funded }) => {
     await createAgent(page, { name: "Read agent" })
     await page.getByRole("button", { name: "Pause", exact: true }).click()
-    await page.getByRole("button", { name: "Notifications, 1 unread" }).click()
+    await expect(statePill(page)).toContainText("Paused")
+    await page.getByRole("button", { name: /^Notifications, \d+ unread$/ }).click()
+    await expect(page.getByRole("region", { name: "Today" }).getByRole("button", { name: /^Read agent is paused/ }))
+      .toBeVisible()
 
     await page.getByRole("button", { name: "Mark all read" }).click()
 

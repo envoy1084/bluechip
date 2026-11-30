@@ -129,7 +129,8 @@ export const getActivity = (mint: Mint, count: number): Beat =>
           txHash: `0x${"ab".repeat(31)}${(index + 16).toString(16)}` as Trade["txHash"],
           createdAt: at,
           settledAt: DateTime.add(at, { seconds: 4 })
-        })
+        }),
+        intentId: null
       }
     })
   )

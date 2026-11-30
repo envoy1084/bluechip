@@ -1,5 +1,14 @@
 import { expect, test } from "../fixtures/test.ts"
-import { createAgent, dayFromNow, openFineTuning, openRule, setFloors, startAgent } from "../utils/agents.ts"
+import {
+  canRules,
+  createAgent,
+  dayFromNow,
+  neverRules,
+  openFineTuning,
+  openRule,
+  setFloors,
+  startAgent
+} from "../utils/agents.ts"
 
 test.describe("new agent: template step", () => {
   test("it offers the four templates and scratch, the Stock picker first", async ({ page, user: _user }) => {
@@ -61,6 +70,20 @@ test.describe("new agent: from each template to live", () => {
     const glance = page.getByRole("region", { name: "Its rules at a glance" })
     await expect(glance).toContainText("Buys and sells")
     await expect(glance.getByRole("list", { name: "Its stocks" }).getByRole("listitem")).toHaveText(["NVDA"])
+  })
+
+  test("a Stock picker locked with one venue and a $400 budget trades only there, up to $400 a day", async ({ page, funded: _funded }) => {
+    await createAgent(page, { venues: ["Aerodrome pool"], dailyBudget: 400 })
+
+    const glance = page.getByRole("region", { name: "Its rules at a glance" })
+    await expect(glance.getByRole("definition")).toHaveText(["$400", "$100", "No limit"])
+    await expect(canRules(page).first()).toHaveText("Trade through Aerodrome")
+    await expect(neverRules(page).first()).toHaveText("Never trade anywhere else")
+    await page.getByRole("link", { name: "Usage" }).click()
+    await expect(
+      page.getByRole("region", { name: "Today's usage" }).getByRole("heading", { name: "$400 left to spend today" })
+    )
+      .toBeVisible()
   })
 
   test("a Weekly buyer of Tesla is live", async ({ page, funded: _funded }) => {
@@ -215,9 +238,8 @@ test.describe("new agent: review", () => {
 
     await page.getByRole("button", { name: "Review" }).click()
 
-    await expect(page.getByText("Target mix", { exact: true }).locator("xpath=..")).toHaveText(
-      /^Target mix\s*AAPL\s*20%\s*NVDA\s*30%\s*USDC\s*50%$/
-    )
+    await expect(page.getByText("Target mix", { exact: true }).locator("xpath=..").filter({ hasText: "USDC" }))
+      .toHaveText(/^Target mix\s*AAPL\s*20%\s*NVDA\s*30%\s*USDC\s*50%$/)
   })
 
   test("renaming it renames the draft and the live agent", async ({ page, funded: _funded }) => {

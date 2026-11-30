@@ -137,7 +137,7 @@ export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
       explainDecision(
         mint,
         blocked,
-        "Its Max in one stock policy refused it: the stock would be over its share of your money."
+        "Its Max in one stock rule refused it: the stock would be over its share of your money."
       )
     ]),
     turn("Why one waits", [
@@ -174,7 +174,7 @@ export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
           "When you're asked",
           "A trade over the agent's largest trade waits for your Face ID. Nothing moves until you approve it."
         ],
-        ["agents", "How agents work", "Policies", "Every agent carries policies locked onchain."]
+        ["agents", "How agents work", "Setting its rules", "Every agent carries rules locked onchain."]
       ])
     ]),
     turn("Help with no answer", [searchHelp(mint, "zzz", [])]),

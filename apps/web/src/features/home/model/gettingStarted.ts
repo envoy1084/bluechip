@@ -3,7 +3,7 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
 import type { AgentId } from "@bluechip/domain/Ids"
 
-export type StepId = "cash" | "agent" | "trade" | "automation" | "recovery"
+type StepId = "cash" | "agent" | "trade" | "automation" | "recovery"
 
 export interface Step {
   readonly id: StepId
@@ -15,7 +15,7 @@ export interface Step {
 }
 
 /** What someone has done so far, read from their money, agents, trades, automations and recovery. */
-export interface SetupFacts {
+interface SetupFacts {
   readonly hasMoney: boolean
   /** Every agent, oldest first, removed ones included. */
   readonly agents: ReadonlyArray<Pick<Agent, "id" | "name" | "status">>

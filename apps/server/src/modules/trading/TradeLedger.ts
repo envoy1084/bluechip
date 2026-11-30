@@ -1,10 +1,11 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { fillOf } from "@bluechip/chain/market/Swaps"
+import { fillOf } from "@bluechip/chain/market/Fills"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import type { TradeSource } from "@bluechip/domain/analytics/Properties"
 import { NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
-import type { AgentId, TradeId, TxHash, UserId } from "@bluechip/domain/Ids"
+import { usdOfWei } from "@bluechip/domain/gas/Costs"
+import type { Address, AgentId, IntentId, TradeId, TxHash, UserId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { bpsBetween, Price, priceOf, Shares, Usdc } from "@bluechip/domain/market/Units"
 import { Trade, transition } from "@bluechip/domain/trading/Trade"
@@ -15,7 +16,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import type { Hex } from "viem"
-import { Database } from "../../platform/db/Database.ts"
+import { Database, type Transaction } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import {
   count,
@@ -27,10 +29,11 @@ import {
   TradesSize,
   TradesSlippage,
   TradesValue,
-  usd
+  usd,
+  venueOf
 } from "../../platform/telemetry/Metrics.ts"
 import { Analytics } from "../analytics/Analytics.ts"
-import { intents } from "../intents/tables.ts"
+import { intentRoutes, intents } from "../intents/tables.ts"
 import { Ledger } from "../ledger/Ledger.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import type { Receipt } from "../signing/OwnerOperations.ts"
@@ -67,12 +70,20 @@ export class TradeLedger extends Context.Service<TradeLedger, {
   /** The owner's trade with this id. */
   readonly find: (owner: Owner, id: TradeId) => Effect.Effect<Trade, NotFound>
   /**
-   * Records how a sent trade ended, from its receipt (`undefined` when none came): filled with exactly what moved
-   * (read from the logs), or failed (the money stays); a fill goes to the ledger. Then refreshes the account's
-   * balances and tells its owner.
-   * Returns the trade as saved, or `undefined` when it had already ended.
+   * Records how a sent trade ended, from its receipt (`undefined` when none came), in the caller's transaction:
+   * filled with exactly what moved (read from the logs), with its intent's `IntentSettled` (its gas valued at
+   * `ethUsd`), or failed (the money stays). Returns the trade as saved, or `undefined` when it had already ended; call
+   * `told` with it once the transaction commits.
    */
-  readonly settle: (row: TradeRow, account: Hex, receipt: Receipt | undefined) => Effect.Effect<TradeRow | undefined>
+  readonly settle: (
+    tx: Transaction,
+    row: TradeRow,
+    account: Hex,
+    receipt: Receipt | undefined,
+    ethUsd: bigint
+  ) => Effect.Effect<TradeRow | undefined>
+  /** After a settlement commits: the fill to the ledger, the account's balances refreshed, and its owner told. */
+  readonly told: (trade: TradeRow, account: Hex, receipt: Receipt | undefined) => Effect.Effect<void>
 }>()("@bluechip/server/TradeLedger") {
   static readonly layer = Layer.effect(
     TradeLedger,
@@ -83,6 +94,7 @@ export class TradeLedger extends Context.Service<TradeLedger, {
       const ledger = yield* Ledger
       const deployment = yield* ChainDeployment
       const analytics = yield* Analytics
+      const events = yield* EventLog
 
       const record = Effect.fn("TradeLedger.record")(function*(trade: typeof trades.$inferInsert) {
         const [row] = yield* db.insert(trades).values(trade).returning().pipe(Effect.orDie)
@@ -137,8 +149,13 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         }
         const dollars = usd(trade.usdc)
         yield* Effect.annotateCurrentSpan("trade.usd", dollars)
+        const [routed] = trade.intentId === null ?
+          [] :
+          yield* db.select({ plan: intentRoutes.plan }).from(intentRoutes)
+            .where(eq(intentRoutes.intentId, trade.intentId)).pipe(Effect.orDie)
+        const venue = routed === undefined ? null : venueOf(routed.plan.route)
         const traded = { side: trade.side, source, executor, symbol: trade.symbol }
-        yield* count(TradesFilled, traded)
+        yield* count(TradesFilled, { ...traded, venue: venue ?? "unknown" })
         yield* recordMetric(TradesValue, dollars, traded)
         yield* recordMetric(TradesSize, dollars, { side: trade.side, source })
         yield* recordMetric(TradesSlippage, trade.gapBps, { side: trade.side, symbol: trade.symbol })
@@ -169,6 +186,8 @@ export class TradeLedger extends Context.Service<TradeLedger, {
           batch_id: intent?.batchId ?? null,
           slippage_bps: trade.gapBps,
           fee_usd: costs?.fee == null ? 0 : usd(costs.fee),
+          venue,
+          route_choice: routed?.plan.choice ?? null,
           gas_sponsored: gasPaidBy === "sponsor",
           is_first: fills === 1,
           seconds_to_fill: Math.max(0, (DateTime.toEpochMillis(settledAt) - DateTime.toEpochMillis(asked)) / 1000)
@@ -181,11 +200,17 @@ export class TradeLedger extends Context.Service<TradeLedger, {
       })
 
       const settle = Effect.fn("TradeLedger.settle")(
-        function*(row: TradeRow, account: Hex, receipt: Receipt | undefined) {
+        function*(tx: Transaction, row: TradeRow, account: Hex, receipt: Receipt | undefined, ethUsd: bigint) {
           yield* Effect.annotateCurrentSpan({ "trade.id": row.id, "user.id": row.userId })
           const stock = deployment.stocks.find((candidate) => candidate.symbol === row.symbol)!
           const fill = receipt?.success === true
-            ? fillOf(deployment, receipt.logs, { stock, side: row.side }, account)
+            ? fillOf(
+              receipt.logs,
+              row.side === "buy"
+                ? { tokenIn: deployment.usdc, tokenOut: stock.token }
+                : { tokenIn: stock.token, tokenOut: deployment.usdc },
+              account
+            )
             : undefined
           const next = transition(row.status, { _tag: fill === undefined ? "Failed" : "Filled" })
           if (Result.isFailure(next)) {
@@ -207,28 +232,44 @@ export class TradeLedger extends Context.Service<TradeLedger, {
               ? bpsBetween(priceOf(usdc, shares), row.reference)
               : bpsBetween(row.reference, priceOf(usdc, shares))
           }
-          const [updated] = yield* db.update(trades).set({
+          const [updated] = yield* tx.update(trades).set({
             status: next.success,
             txHash: receipt?.txHash ?? null,
             settledAt: yield* DateTime.now,
             ...filled
           }).where(eq(trades.id, row.id)).returning().pipe(Effect.orDie)
-          // The ledger catches up on its next repair if this is cut off; the trade's own record never waits on it.
-          yield* ledger.recordFill(updated!, receipt?.gas).pipe(
-            Effect.catchCause((cause) => Effect.logWarning(`Trade ${row.id}: the ledger couldn't record it`, cause))
-          )
 
-          yield* measure(updated!, receipt)
-
-          // Fresh balances before the events, so a client that refetches on them sees the new holdings.
-          yield* balances.invalidate(account)
-          yield* live.publish(LiveEvent.cases.TradeUpdated.make({ trade: toTrade(updated!) }), row.userId as UserId)
-          yield* live.publish(LiveEvent.cases.PortfolioChanged.make({}), row.userId as UserId)
+          if (updated!.status === "filled" && updated!.intentId !== null) {
+            yield* events.append(tx, {
+              _tag: "IntentSettled",
+              intentId: updated!.intentId as IntentId,
+              tradeId: updated!.id as TradeId,
+              amountIn: updated!.side === "buy" ? updated!.usdc : updated!.shares,
+              amountOut: updated!.side === "buy" ? updated!.shares : updated!.usdc,
+              gasUsd: usdOfWei(receipt?.gas.wei ?? BigInt(0), ethUsd)
+            }, { userId: row.userId as UserId, account: account as Address })
+          }
           return updated!
         }
       )
 
-      return TradeLedger.of({ record, row, find, settle })
+      const told = Effect.fn("TradeLedger.told")(
+        function*(trade: TradeRow, account: Hex, receipt: Receipt | undefined) {
+          // The ledger catches up on its next repair if this is cut off; the trade's own record never waits on it.
+          yield* ledger.recordFill(trade, receipt?.gas).pipe(
+            Effect.catchCause((cause) => Effect.logWarning(`Trade ${trade.id}: the ledger couldn't record it`, cause))
+          )
+          yield* measure(trade, receipt)
+
+          // Fresh balances before the events, so a client that refetches on them sees the new holdings.
+          yield* balances.invalidate(account)
+          yield* events.wake
+          yield* live.publish(LiveEvent.cases.TradeUpdated.make({ trade: toTrade(trade) }), trade.userId as UserId)
+          yield* live.publish(LiveEvent.cases.PortfolioChanged.make({}), trade.userId as UserId)
+        }
+      )
+
+      return TradeLedger.of({ record, row, find, settle, told })
     })
   )
 }

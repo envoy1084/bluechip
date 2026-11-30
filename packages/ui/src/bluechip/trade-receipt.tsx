@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { cn } from "../lib/cn.ts"
 import { formatMoney, formatShareCount } from "../lib/format.ts"
 import { OrderPreview, OrderPreviewRow } from "./order-preview.tsx"
@@ -75,14 +76,16 @@ export interface TradeFillProps {
   readonly price: number
   /** The transaction on the network's explorer (BaseScan), for the link under the facts. */
   readonly txUrl?: string
+  /** How it was routed, in a few words, beside the link: "Filled through Aerodrome pool". */
+  readonly route?: ReactNode
   readonly className?: string
 }
 
 /**
  * What a filled trade moved, compact for a card or a row: paid or got, shares and the price they make, side by side on
- * a recessed panel, with the transaction on Base.
+ * a recessed panel, then how it was routed and the transaction on Base.
  */
-export function TradeFill({ side, total, shares, price, txUrl, className }: TradeFillProps) {
+export function TradeFill({ side, total, shares, price, txUrl, route, className }: TradeFillProps) {
   const facts = [
     { label: side === "buy" ? "Paid" : "Got", value: formatMoney(total) },
     { label: side === "buy" ? "Shares bought" : "Shares sold", value: formatShareCount(shares) },
@@ -93,18 +96,20 @@ export function TradeFill({ side, total, shares, price, txUrl, className }: Trad
     <div data-slot="trade-fill" className={cn("grid gap-1.5", className)}>
       <dl className="grid grid-cols-3 gap-3 rounded-[10px] px-3 py-2.5 surface-well">
         {facts.map((fact) => (
-          <div key={fact.label} className="grid gap-0.5">
+          <div key={fact.label} className="grid content-start gap-0.5">
             <dt className="text-caption text-g-500">{fact.label}</dt>
             <dd className="text-[13.5px] font-semibold tabular-nums">{fact.value}</dd>
           </div>
         ))}
       </dl>
-      {txUrl === undefined ?
+      {txUrl === undefined && route === undefined ?
         null :
         (
-          <OutcomeLink href={txUrl} className="justify-self-end">
-            View on BaseScan
-          </OutcomeLink>
+          // Centred under the facts, as the outcome above them is.
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            {route}
+            {txUrl === undefined ? null : <OutcomeLink href={txUrl}>View on BaseScan</OutcomeLink>}
+          </div>
         )}
     </div>
   )

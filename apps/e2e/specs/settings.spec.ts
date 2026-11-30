@@ -39,9 +39,14 @@ test.describe("settings", () => {
     await expect(zone).toHaveValue(browserZone === "UTC" ? "UTC" : browserZone.split("/").at(-1)!.replaceAll("_", " "))
 
     await zone.fill("Tokyo")
+    const saved = page.waitForResponse((response) =>
+      response.url().endsWith("/api/account/time-zone") &&
+      response.request().postData()?.includes("Asia/Tokyo") === true
+    )
     await page.getByRole("option", { name: /^Tokyo/ }).click()
 
     await expect(zone).toHaveValue("Tokyo")
+    expect((await saved).status(), "the time zone saved").toBe(200)
     await page.reload()
     await expect(page.getByRole("combobox", { name: "Time zone" })).toHaveValue("Tokyo")
     await page.goto("/settings/notifications")
@@ -59,7 +64,8 @@ test.describe("settings", () => {
   test("Settings stays highlighted in the sidebar on its pages", async ({ page, user: _user }) => {
     await page.goto("/settings/security")
 
-    await expect(page.getByRole("link", { name: "Settings" })).toHaveAttribute("data-active", "true")
+    await expect(page.getByRole("complementary", { name: "App navigation" }).getByRole("link", { name: "Settings" }))
+      .toHaveAttribute("data-active", "true")
   })
 
   test("Security settings opens your passkeys, recovery and devices", async ({ page, user: _user }) => {

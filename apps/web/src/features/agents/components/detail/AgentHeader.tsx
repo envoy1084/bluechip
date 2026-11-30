@@ -63,7 +63,7 @@ export function AgentHeader(
           <h2 className="truncate text-[22px] font-semibold tracking-[-0.025em]">{agent.name}</h2>
           <AgentStatePill state={state} />
         </div>
-        <span className="text-label-sm text-g-500">{summary(agent, templateLabel)}</span>
+        <span className="text-label-sm text-pretty text-g-500">{summary(agent, templateLabel)}</span>
         {promise === null ? null : <span className="text-[13.5px] text-g-700">{promise}</span>}
         {state === "stopped" && limit !== null ? <span className="text-label-sm text-g-600">{limit}</span> : null}
         {agent.paused && !removed ?

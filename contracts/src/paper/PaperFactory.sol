@@ -6,9 +6,10 @@ import {Ownable} from "solady/auth/Ownable.sol";
 import {PaperPool} from "./PaperPool.sol";
 
 /// @title PaperFactory
-/// @notice Paper's stock pools against Test USDC, found like Slipstream's (`getPool(tokenA, tokenB, tickSpacing)`).
-/// Its owner (bluechip's operator) creates them.
+/// @notice Paper's pools, found like Slipstream's (`getPool(tokenA, tokenB, tickSpacing)`). Its owner (bluechip's
+/// operator) creates them.
 contract PaperFactory is Ownable {
+    /// @notice Test USDC: the one token priced without a feed, at $1.
     address public immutable USDC;
 
     /// @notice The pool of two tokens at a tick spacing, in either order; zero when there is none.
@@ -17,9 +18,9 @@ contract PaperFactory is Ownable {
     /// @notice Slipstream's `PoolCreated`.
     event PoolCreated(address indexed token0, address indexed token1, int24 indexed tickSpacing, address pool);
 
-    /// @notice There already is a pool of the stock at that tick spacing.
+    /// @notice There already is a pool of the two tokens at that tick spacing.
     error PoolExists();
-    /// @notice A stock, feed and fee under 100% are required.
+    /// @notice Two different tokens, a feed for each but USDC, and a fee under 100% are required.
     error InvalidPool();
 
     // forge-lint: disable-next-line(missing-zero-check)
@@ -28,21 +29,30 @@ contract PaperFactory is Ownable {
         USDC = usdc;
     }
 
-    /// @notice Creates `stock`'s pool against USDC at `tickSpacing`, priced from `feed` and keeping `fee` pips.
-    function createPool(address stock, address feed, int24 tickSpacing, uint24 fee)
-        external
-        onlyOwner
-        returns (address pool)
-    {
-        if (stock == address(0) || stock == USDC || feed == address(0) || fee >= 1_000_000) {
+    /// @notice Creates the pool of `tokenA` (priced by `feedA`) and `tokenB` (by `feedB`) at `tickSpacing`, keeping
+    /// `fee` pips; USDC's feed is zero.
+    function createPool(
+        address tokenA,
+        address feedA,
+        address tokenB,
+        address feedB,
+        int24 tickSpacing,
+        uint24 fee,
+        PaperPool.Depth calldata depth
+    ) external onlyOwner returns (address pool) {
+        if (tokenA == address(0) || tokenB == address(0) || tokenA == tokenB || fee >= 1_000_000) {
             revert InvalidPool();
         }
-        if (getPool[USDC][stock][tickSpacing] != address(0)) revert PoolExists();
+        if ((feedA == address(0)) != (tokenA == USDC) || (feedB == address(0)) != (tokenB == USDC)) {
+            revert InvalidPool();
+        }
+        if (getPool[tokenA][tokenB][tickSpacing] != address(0)) revert PoolExists();
 
-        pool = address(new PaperPool(USDC, stock, feed, tickSpacing, fee));
-        getPool[USDC][stock][tickSpacing] = pool;
-        getPool[stock][USDC][tickSpacing] = pool;
-        (address token0, address token1) = USDC < stock ? (USDC, stock) : (stock, USDC);
+        (address token0, address feed0, address token1, address feed1) =
+            tokenA < tokenB ? (tokenA, feedA, tokenB, feedB) : (tokenB, feedB, tokenA, feedA);
+        pool = address(new PaperPool(token0, feed0, token1, feed1, tickSpacing, fee, depth));
+        getPool[tokenA][tokenB][tickSpacing] = pool;
+        getPool[tokenB][tokenA][tickSpacing] = pool;
         // forge-lint: disable-next-line(reentrancy-events)
         emit PoolCreated(token0, token1, tickSpacing, pool);
     }

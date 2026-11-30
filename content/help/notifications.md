@@ -9,9 +9,9 @@ push on, and to Telegram once you link it. Choose which in Settings, under Notif
 
 - Everywhere: An agent needs your approval, An agent's session is ending, Tell me, and Money moved outside bluechip.
 - In app and Push: An approval is about to expire.
-- In app and Telegram: Trades done, A policy stopped a trade, An agent was paused, An automation ran, A judgment held an
+- In app and Telegram: Trades done, A rule stopped a trade, An agent was paused, An automation ran, A judgment held an
   automation back, Cash arrived and Withdrawals.
-- In app only: A trade waits too long and An agent was renewed.
+- In app only: A trade waits too long, An agent was renewed, A plan limit reached and Sponsored gas running low.
 
 ## Security notifications
 
@@ -23,7 +23,8 @@ off. Someone asked to recover your account has a Cancel recovery button.
 
 An automation ran and A judgment held an automation back go Only in the morning digest to start: one message each
 morning at 08:00 in your time zone, In app and in Telegram, with everything held for it. You can also send Trades done,
-A trade waits too long and An agent was renewed only in the digest.
+A trade waits too long, An agent was renewed, A plan limit reached and Sponsored gas running low only in the digest,
+with Only in the morning digest.
 
 ## Quiet hours
 

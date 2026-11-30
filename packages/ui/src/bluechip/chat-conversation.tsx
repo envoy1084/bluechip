@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useCallback } from "react"
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom"
 import { Button } from "../components/button.tsx"
 import { Icon } from "../icons/icon.tsx"
@@ -40,6 +40,16 @@ export function ChatConversationContent(
       {children}
     </StickToBottom.Content>
   )
+}
+
+/**
+ * The log's scrolling element, from inside its content: a long conversation renders only the messages near the screen
+ * against it.
+ */
+export function useChatScrollElement(): () => HTMLElement | null {
+  const { scrollRef } = useStickToBottomContext()
+  // `use-stick-to-bottom` leaves its ref `undefined` until the log mounts, after its content's layout effects ran.
+  return useCallback(() => scrollRef.current ?? null, [scrollRef])
 }
 
 /** Shown once you've scrolled up from the latest message; takes you back down. */

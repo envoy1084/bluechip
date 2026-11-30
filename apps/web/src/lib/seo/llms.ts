@@ -44,7 +44,7 @@ const entry = (site: Site, page: MarkdownPage) =>
  * `/llms.txt` (llmstxt.org): what bluechip is, then every public page as a link to its Markdown twin with a line on
  * what it says. The Optional section is what an agent can skip on a short context.
  */
-export const llmsTxt = (site: Site, pages: PublicPages): string =>
+const llmsTxt = (site: Site, pages: PublicPages): string =>
   [
     `# ${site.name}`,
     "",
@@ -52,7 +52,8 @@ export const llmsTxt = (site: Site, pages: PublicPages): string =>
     "",
     ...siteNote(site),
     "bluechip is a web app at its own site: you sign in with a passkey (Face ID), hold USDC and Coinbase's tokenized US " +
-    "stocks in a smart account on Base, and hire AI agents whose limits are enforced onchain. It is not available to " +
+    "stocks in a smart account on Base, and hire AI agents whose rules are enforced onchain. Each trade goes through Aerodrome, KyberSwap or 0x, wherever it " +
+    "brings the most after gas. It is not available to " +
     "people in the United States, and nothing on it is investment advice. Every page below is plain Markdown; " +
     `${canonicalUrl("/llms-full.txt", site)} has all of them in one file.`,
     "",
@@ -85,7 +86,7 @@ const section = (site: Site, page: MarkdownPage) => {
 }
 
 /** `/llms-full.txt`: the product overview, every help article and the legal pages, whole, in one Markdown file. */
-export const llmsFullTxt = (site: Site, pages: PublicPages): string =>
+const llmsFullTxt = (site: Site, pages: PublicPages): string =>
   [
     section(site, pages.landing),
     ...pages.articles.map((page) => section(site, page)),

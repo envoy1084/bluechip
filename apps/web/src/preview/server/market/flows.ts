@@ -6,13 +6,14 @@ import type { IntentId, TradeId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import type { PreviewStore } from "../../store.ts"
-import type { MarketWorld } from "../../world/market/model.ts"
+import { refusal } from "../../world/market/refusals.ts"
 import { advanceIntent, advanceTrade, agentOf, decide, sendIntent } from "../../world/market/trading.ts"
+import type { World } from "../../world/World.ts"
 
 /** Changes the world with `change`, then sends its events; fails, changing nothing visible, when it does. */
 export const inWorld = <A, E>(
   preview: PreviewStore,
-  change: (world: MarketWorld, now: number) => Result.Result<readonly [A, ReadonlyArray<LiveEvent>], E>
+  change: (world: World, now: number) => Result.Result<readonly [A, ReadonlyArray<LiveEvent>], E>
 ): Effect.Effect<A, E> =>
   Effect.suspend(() => {
     const made: { result?: Result.Result<readonly [A, ReadonlyArray<LiveEvent>], E> } = {}
@@ -27,7 +28,7 @@ export const inWorld = <A, E>(
     return Effect.succeed(value)
   })
 
-const step = (preview: PreviewStore, change: (world: MarketWorld, now: number) => ReadonlyArray<LiveEvent>) =>
+const step = (preview: PreviewStore, change: (world: World, now: number) => ReadonlyArray<LiveEvent>) =>
   inWorld(preview, (world, now) => Result.succeed([undefined, change(world, now)] as const))
 
 /** A sent trade's progress: accepted by the bundler, then filled on Base. */
@@ -56,15 +57,7 @@ export const decideLater = (preview: PreviewStore, id: IntentId) =>
 
       const decided = decide(world, agent, intent.leg, now)
       // Funds that changed since it was asked show as the policy the simulation would trip.
-      const decision = Result.isSuccess(decided) ?
-        decided.success :
-        {
-          _tag: "Refused" as const,
-          policy: "cashReserve" as const,
-          error: "UnderCashReserve",
-          stock: null,
-          message: "Would leave too little in cash."
-        }
+      const decision = Result.isSuccess(decided) ? decided.success : refusal("cashReserve", "UnderCashReserve", null)
       if (decision._tag === "Passes") {
         const sent = sendIntent(world.market, id, { _tag: "Decided", decision }, now)
         return Result.succeed([sent.trade?.trade.id ?? null, sent.events] as const)

@@ -1,38 +1,25 @@
-import { isDue, isOpen } from "@bluechip/domain/recovery/Recovery"
+import { isExpired } from "@bluechip/domain/recovery/Recovery"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 
-const at = (iso: string) => DateTime.makeUnsafe(iso)
+describe("isExpired", () => {
+  const due = DateTime.makeUnsafe("2026-11-01T10:00:00Z")
 
-describe("isDue", () => {
   it.each(
     [
-      { name: "a second before it can be made", status: "waiting", executableAt: "2026-11-29T10:00:01Z", due: false },
-      { name: "the moment it can be made", status: "waiting", executableAt: "2026-11-29T10:00:00Z", due: true },
-      { name: "a second after", status: "waiting", executableAt: "2026-11-29T09:59:59Z", due: true },
-      { name: "its request not onchain yet", status: "requesting", executableAt: null, due: false },
-      { name: "cancelled", status: "cancelled", executableAt: "2026-11-27T10:00:00Z", due: false },
-      { name: "being made", status: "executing", executableAt: "2026-11-27T10:00:00Z", due: false }
+      { name: "a second short of 14 days after it was due", now: "2026-11-15T09:59:59Z", expected: false },
+      { name: "exactly 14 days after it was due", now: "2026-11-15T10:00:00Z", expected: false },
+      { name: "a second past 14 days after it was due", now: "2026-11-15T10:00:01Z", expected: true }
     ] as const
-  )("$name", ({ due, executableAt, status }) => {
-    assert.strictEqual(
-      isDue({ status, executableAt: executableAt === null ? null : at(executableAt) }, at("2026-11-29T10:00:00Z")),
-      due
-    )
+  )("$name", ({ expected, now }) => {
+    assert.strictEqual(isExpired({ status: "waiting", executableAt: due }, DateTime.makeUnsafe(now)), expected)
   })
-})
 
-describe("isOpen", () => {
-  it.each(
-    [
-      { status: "requesting", open: true },
-      { status: "waiting", open: true },
-      { status: "executing", open: true },
-      { status: "cancelled", open: false },
-      { status: "completed", open: false },
-      { status: "failed", open: false }
-    ] as const
-  )("$status", ({ open, status }) => {
-    assert.strictEqual(isOpen({ status }), open)
+  it("a recovery not yet onchain has no due time", () => {
+    assert.isFalse(isExpired({ status: "waiting", executableAt: null }, DateTime.makeUnsafe("2027-01-01T00:00:00Z")))
+  })
+
+  it("a cancelled recovery", () => {
+    assert.isFalse(isExpired({ status: "cancelled", executableAt: due }, DateTime.makeUnsafe("2027-01-01T00:00:00Z")))
   })
 })

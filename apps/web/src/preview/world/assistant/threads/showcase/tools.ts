@@ -61,7 +61,7 @@ export const everyToolRow = (context: ThreadContext): ReadonlyArray<Turn> => {
         ],
         [
           getAgentJournal(mint, agent),
-          ...(refused === null ? [] : [explainDecision(mint, refused, "Its Max in one stock policy refused it.")])
+          ...(refused === null ? [] : [explainDecision(mint, refused, "Its Max in one stock rule refused it.")])
         ],
         [
           listPolicies(mint),
@@ -124,7 +124,7 @@ export const everyToolRow = (context: ThreadContext): ReadonlyArray<Turn> => {
       ]]
     },
     {
-      you: "Check this spec with every policy spelled out",
+      you: "Check this spec with every rule spelled out",
       rounds: [[
         checkSpec(mint, specOf(agent), {
           name: agent.name,
@@ -132,7 +132,7 @@ export const everyToolRow = (context: ThreadContext): ReadonlyArray<Turn> => {
             id: policy.id,
             config: JSON.stringify(policy.config, (_, value) => typeof value === "bigint" ? value.toString() : value)
           })),
-          note: "Every policy and its settings, as the model sends a whole spec to check. ".repeat(4)
+          note: "Every rule and its settings, as the model sends a whole spec to check. ".repeat(4)
         })
       ], [say("No problems with it.")]]
     },

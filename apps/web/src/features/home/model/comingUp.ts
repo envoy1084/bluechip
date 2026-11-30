@@ -5,7 +5,7 @@ import { type Automation, triggerOf } from "@bluechip/domain/automations/Automat
 import type { Watcher } from "@bluechip/domain/automations/Trigger"
 import type { AgentId, AutomationId } from "@bluechip/domain/Ids"
 import * as DateTime from "effect/DateTime"
-import { ENDING_SOON_DAYS } from "./needsYou.ts"
+import { ENDING_SOON_DAYS } from "./needs/agentNeeds.ts"
 
 export type Upcoming =
   | {

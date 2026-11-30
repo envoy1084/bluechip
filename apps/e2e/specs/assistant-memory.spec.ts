@@ -1,29 +1,7 @@
-import type { Page } from "@playwright/test"
 import { readFile } from "node:fs/promises"
-import type { Replies } from "../fixtures/replies.ts"
 import { expect, test } from "../fixtures/test.ts"
 import { apiHeaders } from "../fixtures/users.ts"
-import { ask, unique } from "../utils/assistant.ts"
-
-/** A message after which bluechip infers that you have kids, a guess it asks you to confirm. */
-const mentionKids = (page: Page, replies: Replies) =>
-  ask(page, replies, {
-    to: unique("My kids love Nintendo games"),
-    rounds: [[{ text: "Nintendo isn't on bluechip yet." }]],
-    notes: {
-      title: null,
-      memories: [{ kind: "fact", text: "You have kids.", source: "inferred", confidence: 0.6, replaces: null }]
-    }
-  })
-
-const rememberTesla = (page: Page, replies: Replies) =>
-  ask(page, replies, {
-    to: unique("Remember that I never want Tesla"),
-    rounds: [
-      [{ call: "remember", params: { kind: "constraint", text: "You never want Tesla.", agentId: null } }],
-      [{ text: "Noted." }]
-    ]
-  })
+import { ask, mentionKids, rememberTesla, unique } from "../utils/assistant.ts"
 
 test.describe("memory cards", () => {
   test("what you ask bluechip to remember is saved, and the memory page lists it", async ({ page, user: _user, replies }) => {

@@ -64,7 +64,7 @@ export const BRAND = "bluechip"
 
 /** What bluechip is, in one sentence: the default description of every page. */
 export const SITE_DESCRIPTION =
-  "AI agents trade tokenized US stocks on Base inside limits you set and lock with Face ID. Base enforces them on every trade, checked against Chainlink."
+  "AI agents trade tokenized US stocks on Base inside rules you set and lock with Face ID. Base enforces them on every trade, routed for the best price and checked against Chainlink."
 
 /** What people search for when they look for bluechip. */
 export const SITE_KEYWORDS = [
@@ -72,10 +72,12 @@ export const SITE_KEYWORDS = [
   "tokenized stocks",
   "US stocks onchain",
   "Base",
-  "trading limits",
+  "trading rules",
+  "best execution",
   "passkeys",
   "Chainlink prices",
   "USDC",
   "trading automations",
+  "Aerodrome",
   "AI investing assistant"
 ]

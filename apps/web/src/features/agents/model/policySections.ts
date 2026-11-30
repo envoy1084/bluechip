@@ -9,7 +9,13 @@ import { hasPolicy, VISIBLE_POLICIES } from "@bluechip/domain/policies/SpecEdits
 import { trade } from "@bluechip/domain/policies/Trade"
 
 // Settings most people leave as they are, folded away unless one of them blocks locking.
-export const FINE_TUNING: ReadonlyArray<PolicyId> = ["fairPrice", "slippageBudget", "tradesPerDay"]
+export const FINE_TUNING: ReadonlyArray<PolicyId> = [
+  "venues",
+  "fairPrice",
+  "slippageBudget",
+  "tradesPerDay",
+  "gasBudget"
+]
 
 interface PolicySections {
   /** Its limits after what it trades: every visible policy but the trade and fine-tuning, carried or one to add. */

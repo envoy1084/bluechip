@@ -43,23 +43,23 @@ const gauge = (name: string, unit: string, attributes: ReadonlyArray<string> = [
 })
 
 /**
- * Business metrics: trades, intents, money, people, agents, automations, the assistant and notifications.
+ * Business metrics: trades and their routes, intents and their decisions, gas, plans and switches, money, people,
+ * agents, automations, the assistant and notifications.
  *
  * @stability unstable
  * @category catalog
  * @since 0.0.0
  */
 export const BUSINESS_METRICS: ReadonlyArray<MetricInfo> = [
-  counter("bluechip.trades.filled", "{trade}", ["side", "source", "executor", "symbol"]),
+  counter("bluechip.trades.filled", "{trade}", ["side", "source", "executor", "symbol", "venue"]),
   counter("bluechip.trades.value", "USD", ["side", "source", "executor", "symbol"]),
   histogram("bluechip.trades.size", "USD", ["side", "source"]),
   counter("bluechip.trades.fees", "USD", ["kind", "gas_paid_by"]),
   histogram("bluechip.trades.slippage", "{bp}", ["side", "symbol"]),
   counter("bluechip.trades.failed", "{trade}", ["reason", "source"]),
   counter("bluechip.intents.created", "{intent}", ["source", "executor", "batched"]),
+  counter("bluechip.intents.decided", "{decision}", ["decision", "reason", "source"]),
   counter("bluechip.intents.ended", "{intent}", ["outcome", "source", "executor"]),
-  counter("bluechip.intents.blocked", "{intent}", ["policy", "source"]),
-  counter("bluechip.intents.waited", "{wait}", ["reason"]),
   histogram("bluechip.intents.duration", "s", ["outcome", "source", "executor"]),
   gauge("bluechip.intents.open", "{intent}", ["status"]),
   counter("bluechip.approvals.requested", "{approval}", ["reason"]),
@@ -67,13 +67,28 @@ export const BUSINESS_METRICS: ReadonlyArray<MetricInfo> = [
   histogram("bluechip.approvals.time_to_resolve", "s", ["outcome"]),
   counter("bluechip.batches.created", "{batch}", ["legs", "waves"]),
   counter("bluechip.batches.waves_sent", "{wave}", ["outcome"]),
+  counter("bluechip.routes.planned", "{plan}", ["choice", "venue"]),
+  counter("bluechip.routes.candidates", "{candidate}", ["venue", "outcome"]),
+  histogram("bluechip.routes.edge", "{bp}", ["venue"]),
+  counter("bluechip.gas.decided", "{operation}", ["kind", "payer"]),
+  counter("bluechip.gas.paid", "USD", ["kind", "payer"]),
+  gauge("bluechip.gas.held", "USD", ["payer"]),
+  gauge("bluechip.gas.sponsored_day_left", "USD"),
+  counter("bluechip.limits.reached", "{refusal}", ["entitlement"]),
+  gauge("bluechip.switches.off", "{switch}", ["switch"]),
+  counter("bluechip.exports.created", "{export}", ["kind", "format", "outcome"]),
   counter("bluechip.deposits", "{deposit}", ["network"]),
   counter("bluechip.deposits.value", "USD", ["network"]),
   counter("bluechip.withdrawals", "{withdrawal}", ["outcome"]),
   counter("bluechip.withdrawals.value", "USD", ["outcome"]),
   counter("bluechip.faucet.mints", "{mint}", ["outcome"]),
   counter("bluechip.faucet.value", "USD"),
+  counter("bluechip.reconcile.accounts", "{account}", ["outcome"]),
   counter("bluechip.reconcile.unexplained", "{adjustment}", ["asset"]),
+  counter("bluechip.chainwatch.facts", "{fact}", ["kind"]),
+  counter("bluechip.chainwatch.reconnects", "{reconnect}"),
+  counter("bluechip.chainwatch.reverted", "{fact}", ["kind"]),
+  gauge("bluechip.chainwatch.lag_blocks", "{block}"),
   counter("bluechip.users.signed_up", "{user}"),
   counter("bluechip.users.signed_in", "{sign_in}", ["method", "outcome"]),
   counter("bluechip.users.eligibility", "{answer}", ["answer"]),
@@ -85,7 +100,7 @@ export const BUSINESS_METRICS: ReadonlyArray<MetricInfo> = [
   gauge("bluechip.agents.sessions_expiring", "{session}", ["within"]),
   counter("bluechip.automations.created", "{automation}", ["trigger", "action", "created_by"]),
   counter("bluechip.automations.runs", "{run}", ["trigger", "action", "outcome"]),
-  counter("bluechip.automations.skipped", "{run}", ["condition"]),
+  counter("bluechip.automations.skipped", "{run}", ["reason"]),
   counter("bluechip.automations.judgments", "{judgment}", ["preset", "verdict"]),
   gauge("bluechip.automations.active", "{automation}", ["trigger"]),
   counter("bluechip.assistant.turns", "{turn}", ["surface", "outcome"]),
@@ -110,8 +125,8 @@ export const BUSINESS_METRICS: ReadonlyArray<MetricInfo> = [
 ]
 
 /**
- * Operational metrics: HTTP, the database, the chain and bundler, the engine, crons, the market and paper's
- * operator.
+ * Operational metrics: HTTP, the database, the chain, the aggregators, the bundler and the sender, the engine, the
+ * event consumers, crons, history, the market and paper's operator.
  *
  * @stability unstable
  * @category catalog
@@ -131,11 +146,16 @@ export const OPERATIONAL_METRICS: ReadonlyArray<MetricInfo> = [
   gauge("db.client.connections", "{connection}", ["state"]),
   histogram("bluechip.chain.rpc.duration", "ms", ["operation", "outcome"]),
   counter("bluechip.chain.rpc.errors", "{error}", ["operation", "kind"]),
+  histogram("bluechip.aggregators.duration", "ms", ["aggregator", "outcome"]),
   counter("bluechip.bundler.calls", "{call}", ["rpc.method", "provider", "outcome", "error_code"]),
   histogram("bluechip.bundler.duration", "ms", ["rpc.method", "provider"]),
+  gauge("bluechip.bundler.healthy", "1"),
+  counter("bluechip.sender.submitted", "{op}", ["kind", "priority", "outcome"]),
+  histogram("bluechip.sender.slot_wait", "s", ["priority"]),
+  gauge("bluechip.user_ops.in_flight", "{op}", ["status"]),
   histogram("bluechip.user_ops.latency", "s", ["kind", "executor"]),
-  counter("bluechip.user_ops.outcome", "{op}", ["kind", "outcome"]),
-  counter("bluechip.gas.sponsored", "ETH", ["kind", "provider"]),
+  counter("bluechip.user_ops.outcome", "{op}", ["kind", "executor", "outcome"]),
+  counter("bluechip.user_ops.resent", "{op}"),
   gauge("bluechip.gas.price", "gwei"),
   histogram("bluechip.engine.workflow.duration", "s", ["workflow", "outcome"]),
   counter("bluechip.engine.workflow.retries", "{retry}", ["workflow", "activity"]),
@@ -143,8 +163,9 @@ export const OPERATIONAL_METRICS: ReadonlyArray<MetricInfo> = [
   gauge("bluechip.desk.queue", "{step}"),
   counter("bluechip.cron.runs", "{run}", ["cron", "outcome"]),
   histogram("bluechip.cron.lag", "s", ["cron"]),
-  gauge("bluechip.outbox.pending", "{event}"),
-  gauge("bluechip.outbox.age", "s"),
+  counter("bluechip.events.consumed", "{event}", ["group", "outcome"]),
+  gauge("bluechip.events.consumer_lag", "s", ["group"]),
+  counter("bluechip.history.archived", "{row}", ["log"]),
   gauge("bluechip.market.price_age", "s", ["source", "symbol"]),
   gauge("bluechip.market.feed_gap", "{bp}", ["symbol"]),
   counter("bluechip.market.stream_reconnects", "{reconnect}", ["stream"]),

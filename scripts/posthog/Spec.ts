@@ -1,8 +1,11 @@
 /** Marks the objects `posthog apply` owns, at the start of their description, so a rerun finds and updates them. */
 export const TAG = "[bluechip]"
 
-/** bluechip's two PostHog projects. */
-export type ProjectName = "paper" | "production"
+/** bluechip's two deployments, one PostHog project: every event carries its `environment`, as in Axiom. */
+export type Environment = "paper" | "production"
+
+/** Both, in the order their dashboards are listed. */
+export const ENVIRONMENTS: ReadonlyArray<Environment> = ["paper", "production"]
 
 /** The ids of objects made earlier in the same run, by name; `undefined` in a dry run that would make them. */
 export interface Refs {
@@ -25,11 +28,14 @@ export interface InsightSpec {
   readonly query: (refs: Refs) => unknown
 }
 
-/** A dashboard and the insights on it, by name, in order. */
+/** A dashboard and the insights on it, by name, in order; `environment` filters every tile on it to one deployment. */
 export interface DashboardSpec {
   readonly name: string
   readonly description: string
   readonly insights: ReadonlyArray<string>
+  readonly environment?: Environment
+  /** Its identity when its name is shared with another deployment's: the name and the deployment. */
+  readonly key?: string
 }
 
 /** Everything `posthog apply` makes a project say. */

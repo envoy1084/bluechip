@@ -19,7 +19,7 @@ export const agentAtom = Atom.family((id: AgentId) =>
 )
 
 /** The size of a page of an agent's journal. */
-export const journalPageSize = 20
+const journalPageSize = 20
 
 /** A page of an agent's journal, newest first: `"<agentId> <pageToken>"`, the token empty for the first page. */
 export const agentJournalAtom = Atom.family((key: string) => {
@@ -87,7 +87,7 @@ export const confirmAgentAtom = BluechipApiClient.runtime.fn(
 )
 
 /** An agent's last filled trade (a page of one), refetched as its trades change. */
-export const agentLastTradeAtom = Atom.family((id: AgentId) =>
+const agentLastTradeAtom = Atom.family((id: AgentId) =>
   BluechipApiClient.query("intents", "list", {
     query: { agentId: id, status: "filled", pageSize: 1 },
     reactivityKeys: [...reactivityKeys, intentsReactivityKey]

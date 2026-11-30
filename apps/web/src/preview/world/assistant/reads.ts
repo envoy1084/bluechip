@@ -1,6 +1,6 @@
 // The read tools the assistant calls in the preview, with results its tool rows can sum up ("$178.42 a share",
 // "3 agents", the help article): each encoded with the tool's own success schema, as the server stores them.
-import { AgentUsage, PolicyUsage } from "@bluechip/domain/agents/Agent"
+import { AgentGas, AgentUsage, PolicyUsage } from "@bluechip/domain/agents/Agent"
 import type { Memory } from "@bluechip/domain/assistant/Memory"
 import { RecallHit } from "@bluechip/domain/assistant/Recall"
 import type { Automation } from "@bluechip/domain/automations/Automation"
@@ -9,9 +9,12 @@ import type { Intent } from "@bluechip/domain/intents/Intent"
 import { JournalEntry } from "@bluechip/domain/journal/Journal"
 import { Citation, Passage } from "@bluechip/domain/knowledge/Knowledge"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
+import { Usdc } from "@bluechip/domain/market/Units"
 import type { AgentSpec, PolicyProblem } from "@bluechip/domain/policies/AgentSpec"
 import { catalogInfo, SpecCheck } from "@bluechip/domain/policies/Catalog"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
+import { proposedBudget, weeklyVolume } from "@bluechip/domain/policies/SlippageBudget"
 import { templateInfos } from "@bluechip/domain/policies/Templates"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradesPerDay } from "@bluechip/domain/policies/TradesPerDay"
@@ -89,6 +92,7 @@ export const getAgentUsage = (mint: Mint, agent: CastAgent, none = false): Beat 
     { agentId: agent.id },
     GetAgentUsage.successSchema,
     new AgentUsage({
+      gasThisMonth: new AgentGas({ sponsoredUsd: none ? 0 : 0.04, usdcUsd: 0 }),
       policies: none ? [] : [
         ...(budget === BigInt(0) ?
           [] :
@@ -162,7 +166,13 @@ export const checkSpec = (
     "checkAgentSpec",
     params,
     CheckAgentSpec.successSchema,
-    new SpecCheck({ problems, description: describe(spec), changes: null })
+    new SpecCheck({
+      problems,
+      description: describe(spec),
+      changes: null,
+      scope: scopeOf(spec.policies),
+      slippage: { proposed: proposedBudget(spec.policies), most: Usdc.make(weeklyVolume(spec.policies)) }
+    })
   )
 
 /** What a search of memory and past conversations recalled. */

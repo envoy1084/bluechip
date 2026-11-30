@@ -1,27 +1,29 @@
 import { HoldingDetail } from "@bluechip/ui/bluechip/holding-detail"
 import { describe, expect, it } from "@effect/vitest"
 import { render } from "vitest-browser-react"
-
-const APPLE = { symbol: "AAPL", name: "Apple", shares: 2, price: 200, dayChangePercent: 1, weight: 23 } as const
+import { userEvent } from "vitest/browser"
 
 describe("HoldingDetail", () => {
-  it("says what it returned against what you paid", async () => {
-    const screen = await render(<HoldingDetail {...APPLE} cost={320} />)
-    await expect.element(screen.getByText("on $320.00 paid")).toBeVisible()
+  it("ready: the holding's shares", async () => {
+    const screen = await render(
+      <HoldingDetail symbol="NVDA" name="Nvidia" shares={2.5} price={180} dayChangePercent={1.2} weight={27} />
+    )
+
+    await expect.element(screen.getByText("2.5 shares", { exact: false })).toBeVisible()
   })
 
-  it("has no return without a cost", async () => {
-    const screen = await render(<HoldingDetail {...APPLE} />)
-    await expect.element(screen.getByText("Return")).not.toBeInTheDocument()
+  it("loading: busy", async () => {
+    const screen = await render(<HoldingDetail state="loading" />)
+
+    await expect.element(screen.getByLabelText("Loading the holding")).toHaveAttribute("aria-busy", "true")
   })
 
-  it("says its share of your money against the max", async () => {
-    const screen = await render(<HoldingDetail {...APPLE} cap={30} />)
-    await expect.element(screen.getByText("23% of your money, 30% at most")).toBeVisible()
-  })
+  it("error: tries again", async () => {
+    let retried = 0
+    const screen = await render(<HoldingDetail state="error" onRetry={() => retried++} />)
 
-  it("lists the agents that trade it", async () => {
-    const screen = await render(<HoldingDetail {...APPLE} agents={[{ id: "a1", name: "Nimbus" }]} />)
-    await expect.element(screen.getByRole("listitem")).toHaveTextContent("Nimbus")
+    await expect.element(screen.getByText(/We couldn't load this holding/)).toBeVisible()
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(retried).toBe(1)
   })
 })

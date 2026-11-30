@@ -1,6 +1,9 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { swapCallGas, swapCalls } from "@bluechip/chain/market/Swaps"
+import { routeCalls } from "@bluechip/chain/market/Calls"
+import { shapeOf } from "@bluechip/chain/market/Candidates"
+import { SHAPE_GAS } from "@bluechip/chain/market/Gas"
+import { readEthPrice } from "@bluechip/chain/market/Prices"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import {
   Conflict,
@@ -8,6 +11,7 @@ import {
   InsufficientShares,
   type NotFound,
   NotTradable,
+  type Paused,
   PriceCheckFailed,
   QuoteUnavailable,
   type SignatureRejected,
@@ -17,6 +21,8 @@ import type { Address, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { Leg } from "@bluechip/domain/intents/Intent"
 import { Quote } from "@bluechip/domain/market/Market"
 import { bpsBetween } from "@bluechip/domain/market/Units"
+import type { Asset } from "@bluechip/domain/policies/Rebalance"
+import type { RoutePlan } from "@bluechip/domain/trading/Route"
 import { MINIMUM_BUY, type Trade, TradeRequest, type TradeWarning, transition } from "@bluechip/domain/trading/Trade"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import { and, asc, eq, inArray, isNotNull } from "drizzle-orm"
@@ -32,6 +38,7 @@ import * as Schema from "effect/Schema"
 import { typeid } from "typeid-js"
 import type { Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { accounts } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
@@ -39,7 +46,8 @@ import { type IntentRow, IntentStore } from "../intents/IntentStore.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
 import { Quoter } from "../market/Quoter.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
-import { OwnerOperations, type OwnerPasskey, shareOf } from "../signing/OwnerOperations.ts"
+import { RoutePlanner } from "../routing/RoutePlanner.ts"
+import { OwnerOperations, type OwnerPasskey, type Receipt, shareOf } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { trades } from "./tables.ts"
 import { toTrade, TradeLedger, type TradeRow } from "./TradeLedger.ts"
@@ -54,7 +62,9 @@ const APART_BPS = 100
 const RECENT_TRADE = Duration.minutes(30)
 // The swap's own deadline: past the signing window, so a signed trade can't fill at an old price much later. Counted
 // from the chain's latest block, since the swap checks it against `block.timestamp`, not the server's clock.
-const SWAP_DEADLINE_SECONDS = BigInt(180)
+// Your account trades through every venue; the tolerance is the planner's default.
+const ACCOUNT_VENUES = ["single", "paths", "kyber", "zeroEx"] as const
+const ACCOUNT_COLLAR_BPS = LIVE_LIMIT_BPS
 
 /** The intent a trade carries out, and whether it is yours or an agent's trade you approved. */
 export type TradeLink = {
@@ -89,6 +99,7 @@ export class Trades extends Context.Service<Trades, {
     | PriceCheckFailed
     | NotFound
     | Conflict
+    | Paused
     | Unavailable
   >
   /**
@@ -100,16 +111,22 @@ export class Trades extends Context.Service<Trades, {
     id: SigningRequestId,
     credential: typeof AuthenticationCredential.Type
   ) => Effect.Effect<Trade, NotFound | Conflict | SignatureRejected | Unavailable>
+  /** The route a trade of yours would go with now, across every venue, and why: nothing is prepared or sent. */
+  readonly route: (
+    owner: Owner,
+    trade: { readonly tokenIn: Asset; readonly tokenOut: Asset; readonly amountIn: bigint }
+  ) => Effect.Effect<RoutePlan, NotTradable | QuoteUnavailable | Paused | Unavailable>
 }>()("@bluechip/server/Trades") {
   static readonly layer = Layer.effect(
     Trades,
     Effect.gen(function*() {
+      const chain = yield* ChainClient
       const db = yield* Database
       const owners = yield* Accounts
       const balances = yield* AccountBalances
       const market = yield* MarketPrices
       const quoter = yield* Quoter
-      const chain = yield* ChainClient
+      const planner = yield* RoutePlanner
       const deployment = yield* ChainDeployment
       const ledger = yield* TradeLedger
       const intents = yield* IntentStore
@@ -117,6 +134,7 @@ export class Trades extends Context.Service<Trades, {
       const signing = yield* SigningRequests
       const scope = yield* Effect.scope
       const analytics = yield* Analytics
+      const switches = yield* Switches
 
       // Each leg of a request as its payload keeps it: the trade, its quote, and the intent it carries out.
       const PreparedLegs = Schema.fromJsonString(Schema.toCodecJson(Schema.Array(Schema.Struct({
@@ -147,21 +165,31 @@ export class Trades extends Context.Service<Trades, {
       // Follows sent trades (one operation) to its receipt in the background: how each ended, and its intent with it.
       const track = Effect.fnUntraced(
         function*(rows: ReadonlyArray<TradeRow>, owner: Owner, passkey: OwnerPasskey) {
-          const outcome = yield* operations.wait(passkey, rows[0]!.userOpHash as Hex, "trade").pipe(Effect.result)
-          for (const [index, row] of rows.entries()) {
-            const settled = yield* ledger.settle(
-              row,
-              owner.account as Hex,
-              outcome._tag === "Success" ? shareOf(outcome.success, index, rows.length) : undefined
-            )
-            if (settled === undefined || settled.intentId === null) continue
+          const outcome = yield* operations.wait(passkey, rows[0]!.userOpHash as Hex).pipe(Effect.result)
+          const receipt = outcome._tag === "Success" ? outcome.success : undefined
+          const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
 
-            const intent = yield* intents.find(settled.intentId)
-            if (intent === undefined) continue
-            yield* intents.advance(intent, { _tag: settled.status === "filled" ? "Filled" : "Failed" }).pipe(
-              Effect.ignore
-            )
-          }
+          // Each trade, its intent's end and its event, in one transaction.
+          const settled = yield* db.transaction((tx) =>
+            Effect.gen(function*() {
+              const settled: Array<{ readonly trade: TradeRow; readonly receipt: Receipt | undefined }> = []
+              for (const [index, row] of rows.entries()) {
+                const share = receipt && shareOf(receipt, index, rows.length)
+                const saved = yield* ledger.settle(tx, row, owner.account as Hex, share, ethUsd)
+                if (saved === undefined) continue
+                settled.push({ trade: saved, receipt: share })
+                if (saved.intentId === null) continue
+
+                const intent = yield* intents.find(saved.intentId)
+                if (intent === undefined) continue
+                yield* intents.advance(intent, { _tag: saved.status === "filled" ? "Filled" : "Failed" }).pipe(
+                  Effect.catchTag("Conflict", () => Effect.void)
+                )
+              }
+              return settled
+            })
+          ).pipe(Effect.orDie)
+          for (const { receipt: share, trade } of settled) yield* ledger.told(trade, owner.account as Hex, share)
         },
         Effect.forkIn(scope),
         Effect.asVoid
@@ -181,6 +209,11 @@ export class Trades extends Context.Service<Trades, {
 
       const prepare = Effect.fn("Trades.prepare")(
         function*(owner: Owner, requestId: string, legs: ReadonlyArray<OwnerLeg>) {
+          yield* switches.require(
+            "trading",
+            legs.flatMap(({ leg }) => leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol])
+          )
+
           // Sells first: their cash is there for the buys.
           const ordered = [
             ...legs.filter(({ leg }) => leg.side === "sell"),
@@ -232,7 +265,7 @@ export class Trades extends Context.Service<Trades, {
                 analytics.capture(owner.id, {
                   _tag: "quote_requested",
                   symbol: leg.symbol,
-                  side: leg.side,
+                  side: leg.side === "switch" ? "sell" : leg.side,
                   usd_bucket: usdBucket(Number(quote.usdc) / 1e6)
                 }, { id: `${requestId}:${index}` })
               ),
@@ -240,7 +273,7 @@ export class Trades extends Context.Service<Trades, {
                 analytics.capture(owner.id, {
                   _tag: "quote_failed",
                   symbol: leg.symbol,
-                  side: leg.side,
+                  side: leg.side === "switch" ? "sell" : leg.side,
                   usd_bucket: usdBucket("usdc" in leg.amount ? Number(leg.amount.usdc) / 1e6 : 0),
                   reason: error._tag === "QuoteUnavailable" ? error.reason : "notTradable"
                 }, { id: `${requestId}:${index}` })
@@ -275,9 +308,25 @@ export class Trades extends Context.Service<Trades, {
             }
           }
 
-          const block = yield* chain.use("block", (client) => client.getBlock()).pipe(
-            Effect.catchTag("ChainError", unavailable)
-          )
+          // Each leg's route across every venue, recorded with its intent.
+          const planned = yield* Effect.forEach(ordered, ({ leg }) =>
+            planner.plan({
+              tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
+              tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
+              amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
+              account: owner.account as Hex,
+              venues: ACCOUNT_VENUES,
+              collarBps: ACCOUNT_COLLAR_BPS
+            }).pipe(
+              Effect.catchTags({
+                NoRoute: () => Effect.fail(new QuoteUnavailable({ symbol: leg.symbol, reason: "poolError" })),
+                ChainError: unavailable
+              })
+            ))
+          for (const [index, { link }] of ordered.entries()) {
+            const intent = yield* intents.find(link.intentId)
+            if (intent !== undefined) yield* intents.routed(intent, planned[index]!)
+          }
           const row = yield* signing.create(owner, {
             requestId,
             kind: "trade",
@@ -291,17 +340,12 @@ export class Trades extends Context.Service<Trades, {
               }))),
               warnings: [...warnings].join(",")
             },
-            calls: ordered.flatMap(({ leg }, index) =>
-              swapCalls(deployment, {
-                stock: deployment.stocks.find((candidate) => candidate.symbol === leg.symbol)!,
-                side: leg.side,
-                amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
-                minimumOut: quotes[index]!.minimumOut,
-                recipient: owner.account as Hex,
-                deadline: block.timestamp + SWAP_DEADLINE_SECONDS
-              })
+            calls: planned.flatMap((route) =>
+              routeCalls(deployment, route.plan.route, { recipient: owner.account as Hex, built: route.built })
             ),
-            minCallGas: swapCallGas * BigInt(ordered.length)
+            // A swap's estimate comes in short (Aerodrome's swap hook): at least twice each leg's measured gas.
+            minCallGas: planned.flatMap((route) => route.plan.route.legs)
+              .reduce((total, leg) => total + SHAPE_GAS[shapeOf(leg)] * BigInt(2), BigInt(0))
           })
           return yield* toTradeRequest(row)
         }
@@ -330,7 +374,11 @@ export class Trades extends Context.Service<Trades, {
         for (const intent of waiting) {
           sending.push(intent === undefined ? undefined : yield* intents.advance(intent, { _tag: "Signed" }))
         }
-        const userOpHash = yield* operations.send(passkey, request.userOperation, credential).pipe(
+        const userOpHash = yield* operations.send(passkey, request.userOperation, credential, {
+          userId: owner.id,
+          kind: "trade",
+          priority: "yours"
+        }).pipe(
           Effect.tapError(() =>
             Effect.forEach(
               sending,
@@ -382,7 +430,31 @@ export class Trades extends Context.Service<Trades, {
         return toTrade(rows[0]!)
       })
 
-      return Trades.of({ prepare, confirm })
+      const route = Effect.fn("Trades.route")(function*(
+        owner: Owner,
+        trade: { readonly tokenIn: Asset; readonly tokenOut: Asset; readonly amountIn: bigint }
+      ) {
+        const stock = trade.tokenIn === "USDC" ? trade.tokenOut : trade.tokenIn
+        if (trade.tokenIn === trade.tokenOut) return yield* new NotTradable({ symbol: stock })
+        yield* switches.require(
+          "trading",
+          [trade.tokenIn, trade.tokenOut].flatMap((asset) => asset === "USDC" ? [] : [asset])
+        )
+        const planned = yield* planner.plan({
+          ...trade,
+          account: owner.account as Hex,
+          venues: ACCOUNT_VENUES,
+          collarBps: ACCOUNT_COLLAR_BPS
+        }).pipe(
+          Effect.catchTags({
+            NoRoute: () => Effect.fail(new QuoteUnavailable({ symbol: stock, reason: "poolError" })),
+            ChainError: () => Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: 5 }))
+          })
+        )
+        return planned.plan
+      })
+
+      return Trades.of({ prepare, confirm, route })
     })
   )
 }

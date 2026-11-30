@@ -45,13 +45,34 @@ export default defineConfig({
       ...[
         project("devnet", "packages/devnet", { test: { globalSetup: ["test/setup/devnet.ts"] } }),
         project("chain", "packages/chain", { test: { globalSetup: ["test/setup/devnet.ts"] } }),
-        project("server", "apps/server", { test: { globalSetup: ["test/setup/devnet.ts", "test/setup/database.ts"] } })
+        project("server", "apps/server", {
+          test: { globalSetup: ["test/setup/devnet.ts", "test/setup/stores.ts", "test/setup/database.ts"] }
+        })
       ].map((config) =>
         // A cold worker's first test starts a bundler and deploys an account: 15 s, not Vitest's default 5 (agreed with
         // the maintainer for the devnet-backed projects only).
         // oxlint-disable-next-line landmines-testing/no-flake-masking
         mergeConfig(config, { test: { maxWorkers: 4, testTimeout: 15_000, sequence: { groupOrder: 1 } } })
       ),
+      // The server's queries at scale (300,000 automations, 10,000 due at once): only with `pnpm test:load`.
+      ...(process.env["BLUECHIP_LOAD_TESTS"] === "1"
+        ? [(() => {
+          const load = project("load", "apps/server", {
+            test: { globalSetup: ["test/setup/devnet.ts", "test/setup/stores.ts", "test/setup/database.ts"] }
+          })
+          return {
+            ...load,
+            test: {
+              ...load.test,
+              include: ["test-load/**/*.test.ts"],
+              maxWorkers: 1,
+              // Seeding 300,000 rows takes longer than a test's usual budget.
+              // oxlint-disable-next-line landmines-testing/no-flake-masking
+              testTimeout: 300_000
+            }
+          }
+        })()]
+        : []),
       // Real-chain facts on a fork of Base: only with `pnpm test:fork`.
       ...(process.env["BLUECHIP_FORK_TESTS"] === "1"
         ? [{

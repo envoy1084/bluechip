@@ -10,7 +10,9 @@ import * as Schema from "effect/Schema"
 import { AgentId, IntentId, SigningRequestId, TradeId } from "../Ids.ts"
 import { Quote, StockSymbol } from "../market/Market.ts"
 import { Shares, Usdc } from "../market/Units.ts"
+import { EntitlementKey } from "../plans/Entitlements.ts"
 import { PolicyId } from "../policies/AgentSpec.ts"
+import { Route } from "../trading/Route.ts"
 import { TradeWarning } from "../trading/Trade.ts"
 import { CeremonyOptions } from "../WebAuthn.ts"
 
@@ -47,18 +49,27 @@ export const Executor = Schema.Literals(["agent", "owner"])
 export type Executor = typeof Executor.Type
 
 /**
- * The trade: a stock, buy or sell, and how much (USDC to spend on a buy, shares to sell). One intent is one swap; an
- * action over several stocks makes several intents.
+ * The trade: a stock, buy or sell, and how much (USDC to spend on a buy, shares to sell); or a switch of shares of one
+ * stock for another (`to`), through USDC in one operation. One intent is one trade; an action over several stocks
+ * makes several intents.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const Leg = Schema.Struct({
-  symbol: StockSymbol,
-  side: Schema.Literals(["buy", "sell"]),
-  amount: Schema.Union([Schema.Struct({ usdc: Usdc }), Schema.Struct({ shares: Shares })])
-})
+export const Leg = Schema.Union([
+  Schema.Struct({
+    symbol: StockSymbol,
+    side: Schema.Literals(["buy", "sell"]),
+    amount: Schema.Union([Schema.Struct({ usdc: Usdc }), Schema.Struct({ shares: Shares })])
+  }),
+  Schema.Struct({
+    symbol: StockSymbol,
+    side: Schema.Literal("switch"),
+    to: StockSymbol,
+    amount: Schema.Struct({ shares: Shares })
+  })
+])
 
 /**
  * @stability unstable
@@ -70,8 +81,9 @@ export type Leg = typeof Leg.Type
 /**
  * Why an intent waits instead of going ahead: prices paused (and the agent doesn't trade on them) or too old, no ETH
  * for gas, gas costing more right now than the agent's daily gas budget allows (`gasPrice`) or that budget spent for
- * today (`gasSpent`), the last minute of a UTC day (bundlers refuse an operation whose daily limits roll over), or
- * Base not answering.
+ * today (`gasSpent`), the last minute of a UTC day (bundlers refuse an operation whose daily limits roll over), Base
+ * not answering, the cash (`cash`) or shares (`shares`) it needs promised to another of the account's trades in flight, or the
+ * month's sponsored gas spent with the gas setting `sponsoredOnly` (`sponsoredGas`).
  *
  * @stability unstable
  * @category schemas
@@ -84,7 +96,10 @@ export const WaitReason = Schema.Literals([
   "gasPrice",
   "gasSpent",
   "dayEnding",
-  "unavailable"
+  "unavailable",
+  "cash",
+  "shares",
+  "sponsoredGas"
 ])
 
 /**
@@ -97,7 +112,8 @@ export type WaitReason = typeof WaitReason.Type
 /**
  * What the pipeline decided: the agent may send it (with the gas the simulation needs), it is bigger than the agent's
  * largest trade (your Face ID), it asks you first (an automation that asks, or one proposing your own trade: your
- * Face ID), a policy refused it, or it has to wait.
+ * Face ID), a policy refused it, it has to wait, your plan's limit for it is reached (`Limited`), or bluechip has
+ * switched trading off (`Switched`).
  *
  * @stability unstable
  * @category schemas
@@ -113,7 +129,9 @@ export const Decision = Schema.TaggedUnion({
     stock: Schema.NullOr(Schema.String),
     message: Schema.String
   },
-  Wait: { reason: WaitReason, until: Schema.DateTimeUtc }
+  Wait: { reason: WaitReason, until: Schema.DateTimeUtc },
+  Limited: { key: EntitlementKey, limit: Schema.Number, resetsAt: Schema.NullOr(Schema.DateTimeUtc) },
+  Switched: { reason: Schema.String }
 })
 
 /**
@@ -170,6 +188,7 @@ export type IntentEvent =
   | { readonly _tag: "Accepted" }
   | { readonly _tag: "Filled" }
   | { readonly _tag: "Failed" }
+  | { readonly _tag: "Dropped" }
   | { readonly _tag: "Declined" }
   | { readonly _tag: "Expired" }
   | { readonly _tag: "Cancelled" }
@@ -214,7 +233,9 @@ export const transition = (status: IntentStatus, event: IntentEvent): Result.Res
         OverLargestTrade: "needsApproval",
         Ask: "needsApproval",
         Refused: "blocked",
-        Wait: "waiting"
+        Wait: "waiting",
+        Limited: "blocked",
+        Switched: "blocked"
       }
       return step(status, ["deciding"], decided[event.decision._tag], "take a decision")
     }
@@ -228,6 +249,9 @@ export const transition = (status: IntentStatus, event: IntentEvent): Result.Res
       return step(status, ["confirming"], "filled", "fill")
     case "Failed":
       return step(status, ["sending", "confirming"], "failed", "fail")
+    // Never included: proposed again, to be decided and sent with fresh fees.
+    case "Dropped":
+      return step(status, ["sending", "confirming"], "proposed", "be sent again")
     case "Declined":
       return step(status, ["needsApproval", "awaitingSignature"], "declined", "be declined")
     case "Expired":
@@ -250,6 +274,11 @@ export class Intent extends Schema.Class<Intent>("@bluechip/domain/intents/Inten
   agentId: Schema.NullOr(AgentId),
   source: IntentSource,
   executor: Executor,
+  /**
+   * The agent's nonce lane: its own sequence at the EntryPoint, so the account's agents trade in parallel. `null` for
+   * your own trades, which use your passkey's.
+   */
+  lane: Schema.NullOr(Schema.Int),
   leg: Leg,
   /** Why, in words. */
   reason: Schema.String,
@@ -260,6 +289,8 @@ export class Intent extends Schema.Class<Intent>("@bluechip/domain/intents/Inten
    * goes out in (`wave`): the legs of a wave are sent in one operation. `null` for a trade on its own.
    */
   batch: Schema.NullOr(Schema.Struct({ id: Schema.String, wave: Schema.Int })),
+  /** The route it was sent with, once planned; its candidates are `GET /intents/:id/route`. */
+  route: Schema.NullOr(Route),
   tradeId: Schema.NullOr(TradeId),
   expiresAt: Schema.NullOr(Schema.DateTimeUtc),
   createdAt: Schema.DateTimeUtc,

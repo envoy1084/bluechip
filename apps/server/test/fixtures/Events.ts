@@ -1,22 +1,34 @@
-// Live events the tests write themselves.
-import { LiveEvent } from "@bluechip/domain/Events"
-import { Address, TransferId } from "@bluechip/domain/Ids"
-import { Transfer } from "@bluechip/domain/portfolio/Transfer"
-import * as DateTime from "effect/DateTime"
+// Events and users for tests of the event log and what reads it: each test makes its own user, so it reads back only
+// its own events from the shared log.
+import { DomainEvent } from "@bluechip/domain/events/Catalog"
+import { IntentId, TradeId, TransferId, UserId } from "@bluechip/domain/Ids"
 import { typeid } from "typeid-js"
 
-/** $25 of USDC that arrived at `account` (a new deposit each call). */
-export const depositArrived = (account: string) =>
-  LiveEvent.cases.TransferUpdated.make({
-    transfer: new Transfer({
-      id: TransferId.make(typeid("transfer").toString()),
-      kind: "deposit",
-      asset: "USDC",
-      amount: 25_000_000n,
-      from: Address.make("0x0000000000000000000000000000000000000001"),
-      to: Address.make(account),
-      status: "confirmed",
-      txHash: null,
-      createdAt: DateTime.nowUnsafe()
-    })
+/** A user no other test has. */
+export const newUser = (): UserId => UserId.make(typeid("user").toString())
+
+/** A deposit of `amount` USDC units. */
+export const deposit = (amount: bigint) =>
+  DomainEvent.cases.DepositReceived.make({ asset: "USDC", amount, txHash: `0x${"ab".repeat(32)}` })
+
+/** An intent settled into a new trade. */
+export const settled = (tradeId: TradeId = TradeId.make(typeid("trade").toString())) =>
+  DomainEvent.cases.IntentSettled.make({
+    intentId: IntentId.make(typeid("intent").toString()),
+    tradeId,
+    amountIn: 100_000_000n,
+    amountOut: 55_000_000n,
+    gasUsd: 0.01
   })
+
+/** A withdrawal sent, of a new transfer. */
+export const withdrawn = (transferId: TransferId = TransferId.make(typeid("transfer").toString())) =>
+  DomainEvent.cases.WithdrawalSent.make({
+    transferId,
+    asset: "USDC",
+    amount: 25_000_000n,
+    userOpHash: `0x${"cd".repeat(32)}`
+  })
+
+/** No owner's account: the tests' users have none. */
+export const ownedBy = (userId: UserId) => ({ userId, account: null })

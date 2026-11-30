@@ -4,13 +4,13 @@ import type { Stock, StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { trade } from "@bluechip/domain/policies/Trade"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useEffect, useState } from "react"
 import { stocksAtom } from "../../../atoms/market.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
 import { track } from "../../../lib/analytics.ts"
 import { agentAtom, removeAgentAtom } from "../atoms/agents.ts"
 import { templatesAtom } from "../atoms/policies.ts"
@@ -19,6 +19,7 @@ import { NewAgentShell } from "../components/new/NewAgentShell.tsx"
 import { PoliciesStep } from "../components/new/PoliciesStep.tsx"
 import { ReviewStep } from "../components/new/ReviewStep.tsx"
 import { TemplateStep } from "../components/new/TemplateStep.tsx"
+import { useAgentForm } from "../hooks/useAgentForm.ts"
 import { type Origin, originEventTemplate, originLabel, originOf, originPresets, originSpec } from "../model/origin.ts"
 import { type AutomationSlots, type TemplateAutomation, templateAutomations } from "../model/templateAutomations.ts"
 
@@ -84,7 +85,8 @@ function FromDraft(
 
 /**
  * Template, rules, review, then Face ID: nothing is saved until the review's Face ID, which saves a draft and locks
- * it. Once the lock is sent the page follows it to Base until the agent is live.
+ * it. Its name and rules are one form (`useAgentForm`), checked by the server as they change. Once the lock is sent
+ * the page follows it to Base until the agent is live.
  */
 function NewAgentFlow(
   { stocks, start, slots }: Readonly<{
@@ -96,8 +98,12 @@ function NewAgentFlow(
   const remove = useAtomSet(removeAgentAtom, { mode: "promise" })
   const [step, setStep] = useState<"template" | "rules" | "review">(start === null ? "template" : "rules")
   const [origin, setOrigin] = useState<Origin>(() => start === null ? FIRST : start.origin)
-  const [name, setName] = useState(() => start === null ? originLabel(FIRST) : start.draft.name)
-  const [spec, setSpec] = useState(() => start === null ? originSpec(FIRST, []) : start.draft.spec)
+  const [initial] = useState(() =>
+    start === null ?
+      { name: originLabel(FIRST), spec: originSpec(FIRST, []) } :
+      { name: start.draft.name, spec: start.draft.spec }
+  )
+  const { form, spec, setSpec, checking, latest, checkNow, retry } = useAgentForm({ ...initial, before: null })
   const [draft, setDraft] = useState<Agent | null>(start === null ? null : start.draft)
   const [requestId, setRequestId] = useState(newRequestId)
   const [editProblem, setEditProblem] = useState<string | null>(null)
@@ -135,9 +141,11 @@ function NewAgentFlow(
   }
 
   const pickOrigin = (picked: Origin) => {
-    if (name.trim() === "" || name === originLabel(origin)) setName(originLabel(picked))
+    const name = form.state.values.name
+    if (name.trim() === "" || name === originLabel(origin)) form.setFieldValue("name", originLabel(picked))
     setOrigin(picked)
-    setSpec(originSpec(picked, configOf(spec.policies, trade)?.stocks ?? []))
+    // A template starts its rules afresh, its slippage at what bluechip proposes: no amount set by hand.
+    form.setFieldValue("spec", originSpec(picked, configOf(spec.policies, trade)?.stocks ?? []))
   }
 
   // A draft saved by a Face ID that didn't finish holds the old rules, so changing them sets it aside first.
@@ -193,10 +201,12 @@ function NewAgentFlow(
       <NewAgentShell step="Rules">
         <PoliciesStep
           spec={spec}
+          latest={latest}
           template={originPresets(origin)}
           stocks={stocks}
           nameOf={nameOf}
           onChange={setSpec}
+          checkNow={checkNow}
           onBack={() => setStep("template")}
           onReview={() => void toReview()}
         />
@@ -207,10 +217,10 @@ function NewAgentFlow(
   return (
     <NewAgentShell step="Review">
       <ReviewStep
+        form={form}
+        checking={checking}
+        onRetry={retry}
         origin={origin}
-        spec={spec}
-        name={name}
-        onNameChange={setName}
         nameOf={nameOf}
         draft={draft}
         requestId={requestId}

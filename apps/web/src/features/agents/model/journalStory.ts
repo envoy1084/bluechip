@@ -53,6 +53,8 @@ const ENDINGS: ReadonlyArray<readonly [string, TradeMoment]> = [
   [": expired before it was answered.", "expired"],
   [": cancelled before it was sent.", "cancelled"],
   [": you approved it, and it waits for your Face ID.", "approved"],
+  [", sent within its rules.", "sent"],
+  // Lines written before the journal said "rules".
   [", sent within its policies.", "sent"]
 ]
 
@@ -105,7 +107,10 @@ const tradeOf = (sentence: string, nameOf: (symbol: StockSymbol) => string): Jou
   }
 
   if (refusal !== undefined) {
-    const policy = POLICIES.map((entry) => entry.title).find((title) => refusal.startsWith(`${title}: `))
+    // "Cash reserve. It would…", or "Cash reserve: it would…" in lines written before.
+    const policy = POLICIES.map((entry) => entry.title).find((title) =>
+      refusal.startsWith(`${title}. `) || refusal.startsWith(`${title}: `)
+    )
     return {
       _tag: "Trade",
       trade,

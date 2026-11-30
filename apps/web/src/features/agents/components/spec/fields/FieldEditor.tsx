@@ -2,16 +2,17 @@ import type { Stock, StockSymbol } from "@bluechip/domain/market/Market"
 import { Usdc } from "@bluechip/domain/market/Units"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { cashReserve } from "@bluechip/domain/policies/CashReserve"
+import type { SpecCheck } from "@bluechip/domain/policies/Catalog"
 import { formatPercent } from "@bluechip/domain/policies/Format"
 import { configOf, type Field } from "@bluechip/domain/policies/Policy"
 import type { Target } from "@bluechip/domain/policies/Rebalance"
 import { stockCap } from "@bluechip/domain/policies/StockCap"
 import type { Floor } from "@bluechip/domain/policies/StopLossFloor"
 import { type Direction, trade } from "@bluechip/domain/policies/Trade"
-import { ChoiceField } from "../../../../../components/fields/ChoiceField.tsx"
-import { NumberField } from "../../../../../components/fields/NumberField.tsx"
+import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
+import { NumberField } from "@bluechip/ui/components/fields/number-field"
+import { ToggleField } from "@bluechip/ui/components/fields/toggle-field"
 import { StockField } from "../../../../../components/fields/StockField.tsx"
-import { ToggleField } from "../../../../../components/fields/ToggleField.tsx"
 import { toDollars, toEther } from "../../../model/fieldText.ts"
 import { DirectionField } from "./DirectionField.tsx"
 import { FloorsField } from "./FloorsField.tsx"
@@ -24,6 +25,8 @@ export interface FieldContext {
   /** Changes when what the target mix depends on changes, so the mix editor starts again. */
   readonly mixKey: string
   readonly nameOf: (symbol: StockSymbol) => string
+  /** The weekly slippage bluechip proposes for the draft and the most it accepts, once the spec check has read it. */
+  readonly slippage?: SpecCheck["slippage"] | undefined
 }
 
 const DEFAULT_DOLLAR_STEP = 1_000_000

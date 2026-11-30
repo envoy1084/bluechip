@@ -3,7 +3,8 @@ import { DepositArrivedCard } from "@bluechip/ui/bluechip/deposit-arrived-card"
 import { DepositCard } from "@bluechip/ui/bluechip/deposit-card"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useEffect, useState } from "react"
+import { useState } from "react"
+import { useInterval } from "usehooks-ts"
 import { fetchedPortfolioAtom } from "../../../atoms/portfolio.ts"
 import { TestMoney } from "../../../components/TestMoney.tsx"
 import { usdcDollars } from "../../../lib/amounts.ts"
@@ -38,11 +39,7 @@ export function AddCashPanel(
     ? cash - startingCash
     : undefined
 
-  useEffect(() => {
-    if (arrived !== undefined) return
-    const timer = setInterval(refresh, CHECK_EVERY_MS)
-    return () => clearInterval(timer)
-  }, [arrived, refresh])
+  useInterval(refresh, arrived === undefined ? CHECK_EVERY_MS : null)
 
   return (
     <div className="grid gap-3">

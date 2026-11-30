@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {Holding, Valuation} from "../rules/IOutcomeRule.sol";
 import {TradeMath} from "./TradeMath.sol";
+import {Holding, Valuation} from "./Valuation.sol";
 
 /// @notice What `TradeGuard` checks itself before its rules: which stocks moved (each allowed, in the agent's
 /// direction, paid for in USDC) and the portfolio's value before and after at Chainlink's prices, checking each price
@@ -28,16 +28,18 @@ library Outcome {
     error PausedTradingOff(address token);
 
     /// @notice How old a price may be: live, and paused (weekends and holidays), and whether the agent trades on a
-    /// paused price.
+    /// paused price. A price also counts as paused while the US market is closed for the weekend, whatever its age:
+    /// Chainlink holds its last price then while the pools keep trading.
     struct Prices {
         bool tradeWhilePaused;
         uint32 liveAge;
         uint32 pausedAge;
     }
 
-    /// @notice One stock the portfolio is valued over: whether the agent may trade it, the account's balance before and
-    /// after, and its feed's answer and update time (read only for stocks held before or after).
+    /// @notice One stock judged: its position in the guard's markets, whether the agent may trade it, the account's balance
+    /// before and after, and its feed's answer and update time (read only for stocks held before or after).
     struct Stock {
+        uint256 index;
         address token;
         bool allowed;
         uint256 before;
@@ -67,8 +69,10 @@ library Outcome {
         valuation.totalBefore = input.cashBefore;
         valuation.totalAfter = input.cashAfter;
         valuation.time = input.time;
-        uint256 stocksTraded = 0;
+        uint256 stocksIn = 0;
+        uint256 stocksOut = 0;
         uint256 held = 0;
+        bool closed = marketClosed(input.time);
 
         for (uint256 i; i < input.stocks.length; ++i) {
             Stock memory stock = input.stocks[i];
@@ -78,26 +82,39 @@ library Outcome {
             uint256 age = input.time > stock.updatedAt ? input.time - stock.updatedAt : 0;
             if (age > input.prices.pausedAge) revert PricesStale(stock.token);
 
+            // The price is above 0 (checked above).
             // forge-lint: disable-next-line(unsafe-typecast)
-            Holding memory holding = Holding(i, stock.token, stock.before, stock.afterward, uint256(stock.price));
+            uint256 price = uint256(stock.price);
+            Holding memory holding = Holding(stock.index, stock.token, stock.before, stock.afterward, price);
             valuation.holdings[held++] = holding;
             valuation.totalBefore += stock.before.valueOf(holding.price);
             valuation.totalAfter += stock.afterward.valueOf(holding.price);
             if (stock.afterward == stock.before) continue;
 
-            if (age > input.prices.liveAge) {
+            if (closed || age > input.prices.liveAge) {
                 if (!input.prices.tradeWhilePaused) revert PausedTradingOff(stock.token);
                 valuation.paused = true;
             }
-            stocksTraded += amountMoved(holding).valueOf(holding.price);
+            uint256 movedValue = amountMoved(holding).valueOf(holding.price);
+            if (stock.afterward > stock.before) stocksIn += movedValue;
+            else stocksOut += movedValue;
         }
 
         valuation.lost = valuation.totalBefore > valuation.totalAfter ? valuation.totalBefore - valuation.totalAfter : 0;
-        uint256 cashMoved = input.cashAfter > input.cashBefore
-            ? input.cashAfter - input.cashBefore
-            : input.cashBefore - input.cashAfter;
-        valuation.traded = cashMoved > stocksTraded ? cashMoved : stocksTraded;
+        // One trade's size, whichever way it went: what came in (cash and stocks) or what went out, the larger. Adding
+        // both legs of a switch would double it, and with it the loss the fair-price collar allows.
+        uint256 valueIn = (input.cashAfter > input.cashBefore ? input.cashAfter - input.cashBefore : 0) + stocksIn;
+        uint256 valueOut = (input.cashBefore > input.cashAfter ? input.cashBefore - input.cashAfter : 0) + stocksOut;
+        valuation.traded = valueIn > valueOut ? valueIn : valueOut;
         return (true, valuation);
+    }
+
+    /// @notice Whether `time` falls in the US market's weekend, Saturday 00:00 to Monday 00:00 UTC: the hours it is
+    /// closed in both EST and EDT. Holidays aren't known onchain; their prices are paused once older than `liveAge`.
+    function marketClosed(uint256 time) internal pure returns (bool) {
+        // 1 January 1970 was a Thursday: day 0 is weekday 4, counting from Sunday as 0.
+        uint256 weekday = (time / 1 days + 4) % 7;
+        return weekday == 0 || weekday == 6;
     }
 
     /// @notice How much of a holding moved, either way.

@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "bluechip",
+      "credentials": [{ "accessKey": "bluechip", "secretKey": "bluechip-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

@@ -1,8 +1,10 @@
-// What `contracts build` hands the TypeScript side: each contract's ABI, its constructor arguments and init code,
-// and its deterministic address (CREATE2 through the Arachnid deployer, salt `keccak256("bluechip.<name>")`), the
-// same on every chain where the constructor arguments match (all of Base's).
-import { baseDeployment } from "@bluechip/chain/deployments/Base"
-import { type Abi, type Address, encodeAbiParameters, getContractAddress, type Hex, keccak256, toHex } from "viem"
+// What `contracts build` hands the TypeScript side. The contracts, their labels and constructor arguments are Foundry's
+// (`contracts/script/config/Contracts.sol`); `Status.s.sol`'s `predict()` writes where each goes on Base and the devnet
+// (CREATE2 through the Arachnid deployer, salt `keccak256(label)`), and this reads it with each ABI.
+import { Effect, FileSystem, Path, Schema } from "effect"
+import type { Abi, Address, Hex } from "viem"
+
+import { SetupError } from "../errors.ts"
 
 /** The deterministic deployment proxy every chain (and Anvil) has, which Namera deploys through too. */
 export const CREATE2_DEPLOYER: Address = "0x4e59b44847b379578588920cA78FbF26c0B4956C"
@@ -10,79 +12,70 @@ export const CREATE2_DEPLOYER: Address = "0x4e59b44847b379578588920cA78FbF26c0B4
 /** Chainlink's L2 sequencer uptime feed on Base. */
 export const SEQUENCER_FEED: Address = "0xBCF85224fc0756B9Fa45aA7892530B47e10b6433"
 
-/** How long after Base's sequencer comes back prices aren't trusted: Chainlink's recommendation. */
-export const SEQUENCER_GRACE_SECONDS = 3600
+/** Where `Status.s.sol`'s `predict()` writes Base's addresses, from `contracts/`. */
+export const PREDICTED = "out/predicted/8453.json"
 
-/** The rules `TradeGuard` runs, each its own contract with no constructor arguments. */
-export const RULES = [
-  "TradeSizeRule",
-  "FairPriceRule",
-  "StockCapRule",
-  "CashReserveRule",
-  "RebalanceRule",
-  "StopLossFloorRule",
-  "SlippageBudgetRule"
-] as const
+const Hex = Schema.TemplateLiteral(["0x", Schema.String]).check(Schema.isPattern(/^0x[0-9a-fA-F]*$/))
 
-/** A contract bluechip deploys: its label, Foundry artifact, and constructor arguments. */
-export interface ContractSpec {
-  readonly name: "AerodromeTradePolicy" | "TradeGuard" | "RecoveryDelayPolicy" | typeof RULES[number]
+/** `out/predicted/8453.json`: each contract by label. */
+const Predicted = Schema.Record(
+  Schema.String,
+  Schema.Struct({ artifact: Schema.String, address: Hex, salt: Hex, initcode: Hex })
+)
+
+/** A contract `contracts build` predicted: its label, contract name, ABI, initcode and address on Base. */
+export interface BuiltContract {
   readonly label: string
-  readonly constructorTypes: ReadonlyArray<{ readonly type: string }>
-  readonly constructorArgs: ReadonlyArray<unknown>
+  readonly name: string
+  readonly abi: Abi
+  readonly salt: Hex
+  readonly initCode: Hex
+  readonly address: Address
 }
 
-export const CONTRACTS: ReadonlyArray<ContractSpec> = [
-  {
-    name: "AerodromeTradePolicy",
-    label: "bluechip.aerodrome-trade-policy",
-    constructorTypes: [{ type: "address" }, { type: "address" }],
-    constructorArgs: [baseDeployment.usdc, baseDeployment.exchange.router]
-  },
-  {
-    name: "TradeGuard",
-    label: "bluechip.trade-guard",
-    constructorTypes: [{ type: "address" }, { type: "address" }, { type: "uint256" }],
-    constructorArgs: [baseDeployment.usdc, SEQUENCER_FEED, BigInt(SEQUENCER_GRACE_SECONDS)]
-  },
-  {
-    name: "RecoveryDelayPolicy",
-    label: "bluechip.recovery-delay-policy",
-    constructorTypes: [],
-    constructorArgs: []
-  },
-  // `TradeSizeRule` → `bluechip.trade-size-rule`.
-  ...RULES.map((name) => ({
-    name,
-    label: `bluechip.${name.replace(/[A-Z]/g, (letter, at) => `${at === 0 ? "" : "-"}${letter.toLowerCase()}`)}`,
-    constructorTypes: [],
-    constructorArgs: []
-  }))
-]
+/** The contract a Foundry artifact identifier names: `TradeGuard.sol:TradeGuard` is `TradeGuard`. */
+export const contractName = (artifact: string): string => artifact.slice(artifact.indexOf(":") + 1)
 
-/** A contract's salt: its label, hashed. */
-export const saltOf = (label: string): Hex => keccak256(toHex(label))
+/** Each contract `predict()` wrote, with its ABI from the Foundry build in `contracts`. */
+export const readBuiltContracts = Effect.fn("contracts.readBuiltContracts")(function*(contracts: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
 
-/** A contract's init code: its creation bytecode followed by its encoded constructor arguments. */
-export const initCodeOf = (spec: ContractSpec, bytecode: Hex): Hex =>
-  `${bytecode}${encodeAbiParameters(spec.constructorTypes as never, spec.constructorArgs as never).slice(2)}`
+  const file = path.join(contracts, PREDICTED)
+  if (!(yield* fs.exists(file))) {
+    return yield* SetupError.make({ message: `${PREDICTED} is missing: run node scripts/bin.ts contracts build` })
+  }
+  const predicted = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Predicted))(yield* fs.readFileString(file))
 
-/** Where CREATE2 through the deployer puts a contract with `initCode`. */
-export const addressOf = (spec: ContractSpec, initCode: Hex): Address =>
-  getContractAddress({ opcode: "CREATE2", from: CREATE2_DEPLOYER, salt: saltOf(spec.label), bytecode: initCode })
+  return yield* Effect.forEach(Object.entries(predicted), ([label, entry]) =>
+    Effect.gen(function*() {
+      const name = contractName(entry.artifact)
+      const source = entry.artifact.slice(0, entry.artifact.indexOf(":"))
+      const text = yield* fs.readFileString(path.join(contracts, "out", source, `${name}.json`))
+      const { abi } = yield* Schema.decodeUnknownEffect(
+        Schema.fromJsonString(Schema.Struct({ abi: Schema.Array(Schema.Unknown) }))
+      )(text)
+      return {
+        label,
+        name,
+        abi: abi as Abi,
+        salt: entry.salt,
+        initCode: entry.initcode,
+        address: entry.address as Address
+      } satisfies BuiltContract
+    }))
+}, Effect.orDie)
 
 /** The generated TypeScript module of each contract's ABI and address, for `packages/chain/src/policies/Deployed.ts`. */
-export const deployedModule = (
-  contracts: ReadonlyArray<{ readonly spec: ContractSpec; readonly abi: Abi; readonly address: Address }>
-): string => {
-  const exports = contracts.map(({ abi, address, spec }) => {
-    const name = spec.name[0]!.toLowerCase() + spec.name.slice(1)
+export const deployedModule = (contracts: ReadonlyArray<BuiltContract>): string => {
+  const exports = contracts.map(({ abi, address, label, name }) => {
+    const binding = name[0]!.toLowerCase() + name.slice(1)
     return [
-      `/**\n * \`${spec.name}\` (\`${spec.label}\`): its address on Base and the devnet.\n *\n * @stability unstable\n * @category contracts\n * @since 0.0.0\n */`,
-      `export const ${name}: Address = "${address}"`,
+      `/**\n * \`${name}\` (\`${label}\`): its address on Base and the devnet.\n *\n * @stability unstable\n * @category contracts\n * @since 0.0.0\n */`,
+      `export const ${binding}: Address = "${address}"`,
       "",
-      `/**\n * \`${spec.name}\`'s ABI.\n *\n * @stability unstable\n * @category abis\n * @since 0.0.0\n */`,
-      `export const ${name}Abi = ${JSON.stringify(abi)} as const`
+      `/**\n * \`${name}\`'s ABI.\n *\n * @stability unstable\n * @category abis\n * @since 0.0.0\n */`,
+      `export const ${binding}Abi = ${JSON.stringify(abi)} as const`
     ].join("\n")
   })
   return [

@@ -20,7 +20,7 @@ const PRIVATE_PATHS = [
 ]
 
 /** `robots.txt`: production opens its public pages and points at the sitemap; paper money and local close everything. */
-export const robotsTxt = (site: Site): string => {
+const robotsTxt = (site: Site): string => {
   if (!site.indexed) return "User-agent: *\nDisallow: /\n"
 
   return [
@@ -45,7 +45,7 @@ const escapeXml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
 /** `sitemap.xml`: the public pages with the day each last changed. */
-export const sitemapXml = (site: Site, pages: ReadonlyArray<SitemapPage>): string =>
+const sitemapXml = (site: Site, pages: ReadonlyArray<SitemapPage>): string =>
   [
     `<?xml version="1.0" encoding="UTF-8"?>`,
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,

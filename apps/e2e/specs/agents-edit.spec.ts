@@ -1,21 +1,14 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures/test.ts"
-import { createAgent, createDraft, dayFromNow, openFineTuning, openRule } from "../utils/agents.ts"
-
-/** A Stock picker of NVIDIA, live, at its rules step to change them. */
-const editAgent = async (page: Page, template = "Stock picker", stocks = ["NVDA NVIDIA"]) => {
-  const agent = await createAgent(page, { template, stocks, name: "Edited one" })
-  await page.getByRole("button", { name: "Edit rules" }).click()
-  await expect(page).toHaveURL(/\/edit$/)
-  await expect(page.getByRole("heading", { name: "Its limits" })).toBeVisible()
-  return agent
-}
-
-// The rules at a glance's daily budget ("A day $100").
-const aDay = (page: Page) =>
-  page.getByRole("region", { name: "Its rules at a glance" }).getByText(/^A day/).locator("..")
-
-const changeRows = (page: Page) => page.getByRole("main").getByRole("list").first().getByRole("listitem")
+import {
+  aDay,
+  changeRows,
+  createDraft,
+  dayFromNow,
+  editAgent,
+  openFineTuning,
+  openRule,
+  rulesHistory
+} from "../utils/agents.ts"
 
 test.describe("edit rules: the rules step", () => {
   test("it opens on the rules in force, with nothing to review yet", async ({ page, funded: _funded }) => {
@@ -109,7 +102,7 @@ test.describe("edit rules: review", () => {
     await expect(page.getByText("1 tighter, 1 looser")).toBeVisible()
     await expect(changeRows(page)).toHaveText([
       /^Max in one stock\s*30%\s*New$/,
-      /^Weekly slippage\s*1%\s*Removed$/
+      /^Weekly slippage\s*\$[\d.]+\s*Removed$/
     ])
   })
 
@@ -155,16 +148,11 @@ test.describe("edit rules: lock with Face ID", () => {
     await page.getByRole("button", { name: "Lock new rules with Face ID" }).click()
 
     await expect(page.getByRole("heading", { name: "Edited one", level: 2 })).toBeVisible()
-    await page.getByRole("link", { name: "History" }).click()
-    const history = page.getByRole("region", { name: "Its rules over time" })
-    await expect(history.locator("li")).toHaveText([
-      new RegExp(
-        `^Locked ${dayFromNow(0)} by you, until ${dayFromNow(90)}\\s*Stocks and direction tighter\\.\\s*In force`
-      ),
-      new RegExp(`^Locked ${dayFromNow(0)} by you, ended ${dayFromNow(0)}\\s*Its first rules\\.\\s*Replaced`)
+    const history = await rulesHistory(page)
+    await expect(history).toHaveText([
+      new RegExp(`^Rules changed[\\s\\S]*Stocks and direction tightened, until ${dayFromNow(90)}\\.`),
+      /^Rules locked with Face ID[\s\S]*Its first rules\./
     ])
-    await history.getByRole("button", { name: "What changed" }).click()
-    await expect(history.getByText("Daily budget")).toBeVisible()
   })
 
   test("a cancelled Face ID changes nothing and says so", async ({ page, authenticator, funded: _ }) => {

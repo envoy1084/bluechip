@@ -1,7 +1,9 @@
 import type { Call } from "@bluechip/chain/account/Owners"
 import {
-  cancelCall,
+  callHashOf,
+  cancelHashesCall,
   RECOVERY_DELAY_SECONDS,
+  RECOVERY_WINDOW_SECONDS,
   recoveryCalls,
   requestCall,
   requestedAt
@@ -13,8 +15,7 @@ import type { RecoveringUser } from "@bluechip/domain/Auth"
 import { Conflict, NotFound, SignatureRejected, type Unavailable } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { Address, PasskeyId, RecoveryRequestId, SessionId, UserId } from "@bluechip/domain/Ids"
-import { notificationOfRecovery } from "@bluechip/domain/notifications/SecurityDrafts"
-import { type CancelledFrom, isDue, Recovering, RecoverySigning } from "@bluechip/domain/recovery/Recovery"
+import { type CancelledFrom, isDue, isExpired, Recovering, RecoverySigning } from "@bluechip/domain/recovery/Recovery"
 import { type AuthenticationCredential, Ceremony, type RegistrationCredential } from "@bluechip/domain/WebAuthn"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -24,11 +25,12 @@ import * as Option from "effect/Option"
 import type { Hex } from "viem"
 import { privateKeyToAccount } from "viem/accounts"
 import { AppConfig } from "../../config/AppConfig.ts"
-import { Database } from "../../platform/db/Database.ts"
+import { Database, type Transaction } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
+import { decryptKey } from "../../platform/keys/Sealing.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { count, Recovery as RecoveryMetric, UsersSignedIn } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
-import { decryptKey } from "../agents/Keys.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { Challenges } from "../auth/Challenges.ts"
@@ -36,7 +38,6 @@ import { passkeyLabel } from "../auth/PasskeyLabel.ts"
 import { Sessions } from "../auth/Sessions.ts"
 import { deviceOf } from "../auth/UserAgents.ts"
 import { WebAuthn } from "../auth/WebAuthn.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
 import { challengeOf, OwnerOperations } from "../signing/OwnerOperations.ts"
 import { RecoveryOperations } from "./RecoveryOperations.ts"
 import { type RecoveryRequestRow, RecoveryStore, type StoredKey } from "./RecoveryStore.ts"
@@ -83,8 +84,16 @@ export class Recoveries extends Context.Service<Recoveries, {
     id: RecoveryRequestId,
     credential: typeof AuthenticationCredential.Type
   ) => Effect.Effect<Recovering, NotFound | Conflict | SignatureRejected | Unavailable>
-  /** Cancels the recovery waiting out its delay, with the guard key; waits until the cancel landed. */
-  readonly cancel: (userId: UserId, from: CancelledFrom) => Effect.Effect<RecoveryRequestRow, Conflict | Unavailable>
+  /**
+   * Cancels the recovery waiting out its delay, and every other request open onchain for the account (one sent
+   * outside bluechip included), with the guard key; waits until the cancel landed.
+   */
+  readonly cancel: (userId: UserId, from: CancelledFrom) => Effect.Effect<void, Conflict | Unavailable>
+  /**
+   * The account's call cancelling every recovery request still open onchain, for an owner operation to carry (removing
+   * a recovery key leaves none behind for a later key to use); none when there is nothing open.
+   */
+  readonly cancelOpen: (userId: UserId) => Effect.Effect<ReadonlyArray<Call>>
   /**
    * Marks an open recovery cancelled without sending anything (its recovery key's sessions were revoked); call it in
    * the transaction of the key's removal, which its notification joins.
@@ -113,7 +122,7 @@ export class Recoveries extends Context.Service<Recoveries, {
       const operations = yield* RecoveryOperations
       const store = yield* RecoveryStore
       const db = yield* Database
-      const outbox = yield* NotificationOutbox
+      const events = yield* EventLog
       const audit = yield* AuditLog
       const live = yield* LiveEvents
       const scope = yield* Effect.scope
@@ -121,26 +130,59 @@ export class Recoveries extends Context.Service<Recoveries, {
 
       const changed = (userId: string) => live.publish(LiveEvent.cases.AccountChanged.make({}), userId as UserId)
 
-      const recordAudit = (
+      const SUMMARIES = {
+        requested: "A recovery key asked to replace your passkeys",
+        completed: "Your passkeys were replaced by recovery",
+        cancelled: "A recovery was cancelled"
+      } as const
+
+      // The step's audit entry and event (its notification is made from it), in the step's transaction.
+      const recorded = Effect.fnUntraced(function*(
+        tx: Transaction,
         row: RecoveryRequestRow,
         action: "requested" | "completed" | "cancelled",
-        actor: "owner" | "system",
-        data: { readonly from?: CancelledFrom; readonly [field: string]: unknown } = {}
-      ) =>
-        audit.record({
-          userId: row.userId as UserId,
-          actor,
-          action: `recovery.${action}`,
-          subjectType: "recovery",
-          subjectId: row.id,
-          data
-        }).pipe(
-          Effect.andThen(count(RecoveryMetric, { change: action === "requested" ? "started" : action })),
-          Effect.andThen(analytics.capture(row.userId as UserId, {
-            _tag: action === "requested" ? "recovery_started" : `recovery_${action}`,
-            by: data.from === "telegram" ? "telegram" : "device"
-          }, { id: `${row.id}:${action}` }))
+        from?: CancelledFrom
+      ) {
+        const userId = row.userId as UserId
+        const recoveryId = row.id as RecoveryRequestId
+        yield* audit.record(tx, {
+          userId,
+          actor: "user",
+          via: from === "telegram" ? "telegram" : "web",
+          action: action === "requested" ?
+            "recovery.request" :
+            action === "completed" ?
+            "recovery.complete" :
+            "recovery.cancel",
+          target: { type: "recovery", id: row.id },
+          outcome: "allowed",
+          summary: SUMMARIES[action]
+        })
+        yield* events.append(
+          tx,
+          action === "requested"
+            ? { _tag: "RecoveryRequested", recoveryId, dueAt: row.executableAt! }
+            : action === "completed"
+            ? { _tag: "RecoveryCompleted", recoveryId, userOpHash: row.userOpHash ?? "" }
+            : { _tag: "RecoveryCancelled", recoveryId, via: from ?? "app" },
+          { userId, account: null }
         )
+      })
+
+      // Told once the step commits: live, measured and to analytics.
+      const told = Effect.fnUntraced(function*(
+        row: RecoveryRequestRow,
+        action: "requested" | "completed" | "cancelled",
+        from?: CancelledFrom
+      ) {
+        yield* events.wake
+        yield* count(RecoveryMetric, { change: action === "requested" ? "started" : action })
+        yield* analytics.capture(row.userId as UserId, {
+          _tag: action === "requested" ? "recovery_started" : `recovery_${action}`,
+          by: from === "telegram" ? "telegram" : "device"
+        }, { id: `${row.id}:${action}` })
+        yield* changed(row.userId)
+      })
 
       // The recovery passkey's session and guard, as locked on the account.
       const grantsOf = Effect.fnUntraced(function*(stored: StoredKey) {
@@ -177,7 +219,7 @@ export class Recoveries extends Context.Service<Recoveries, {
       const settle = Effect.fnUntraced(function*(row: RecoveryRequestRow) {
         const userId = row.userId as UserId
         const signer = yield* accounts.ownerPasskey(userId)
-        const outcome = yield* owners.wait(signer, row.userOpHash as Hex, "recovery").pipe(Effect.result)
+        const outcome = yield* owners.wait(signer, row.userOpHash as Hex).pipe(Effect.result)
         const now = yield* DateTime.now
 
         if (row.status === "requesting") {
@@ -194,14 +236,14 @@ export class Recoveries extends Context.Service<Recoveries, {
             at === undefined ? now : DateTime.makeUnsafe(at * 1000),
             { seconds: RECOVERY_DELAY_SECONDS }
           )
-          yield* db.transaction(() =>
+          const saved = yield* db.transaction((tx) =>
             Effect.gen(function*() {
               const saved = yield* store.saveRequest(row.id, { status: "waiting", executableAt, userOpHash: null })
-              yield* recordAudit(saved, "requested", "owner", { executableAt: DateTime.formatIso(executableAt) })
-              yield* outbox.notify(notificationOfRecovery(saved, { _tag: "Requested" }), userId)
+              yield* recorded(tx, saved, "requested")
+              return saved
             })
           ).pipe(Effect.orDie)
-          return yield* changed(userId)
+          return yield* told(saved, "requested")
         }
 
         // The recovery itself. With no receipt it never went through: it waits again. One that reverted used its
@@ -214,7 +256,7 @@ export class Recoveries extends Context.Service<Recoveries, {
           yield* store.saveRequest(row.id, { status: "failed", userOpHash: null })
           return yield* changed(userId)
         }
-        yield* db.transaction(() =>
+        const completed = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             for (const old of yield* accounts.owners(userId)) {
               yield* accounts.savePasskey(old.id, { status: "removed", removedAt: now })
@@ -223,11 +265,11 @@ export class Recoveries extends Context.Service<Recoveries, {
             const saved = yield* store.saveRequest(row.id, { status: "completed", executedAt: now, userOpHash: null })
             // Every device is signed out but the one that made it, which signs in with its new passkey next.
             yield* sessions.signOutAll(userId, row.executedBy === null ? undefined : row.executedBy as SessionId)
-            yield* recordAudit(saved, "completed", "owner")
-            yield* outbox.notify(notificationOfRecovery(saved, { _tag: "Completed" }), userId)
+            yield* recorded(tx, { ...saved, userOpHash: row.userOpHash }, "completed")
+            return saved
           })
         ).pipe(Effect.orDie)
-        yield* changed(userId)
+        yield* told(completed, "completed")
       })
 
       const track = (row: RecoveryRequestRow) =>
@@ -266,13 +308,6 @@ export class Recoveries extends Context.Service<Recoveries, {
             passkeyId: passkey.id as PasskeyId,
             device: deviceOf(input.userAgent),
             scope: "recovery"
-          })
-          yield* audit.record({
-            userId,
-            actor: "owner",
-            action: "recovery.signedIn",
-            subjectType: "passkey",
-            subjectId: passkey.id
           })
           yield* count(UsersSignedIn, { method: "recovery", outcome: "ok" })
           const { account } = yield* accounts.ownerPasskey(userId)
@@ -370,8 +405,13 @@ export class Recoveries extends Context.Service<Recoveries, {
         if (Option.isNone(latest) || latest.value.status !== "waiting") {
           return yield* new Conflict({ reason: "noRecoveryRequest" })
         }
-        if (!isDue({ status: "waiting", executableAt: latest.value.executableAt }, yield* DateTime.now)) {
-          return yield* new Conflict({ reason: "recoveryNotDue" })
+        const now = yield* DateTime.now
+        const timing = { status: "waiting" as const, executableAt: latest.value.executableAt }
+        if (!isDue(timing, now)) return yield* new Conflict({ reason: "recoveryNotDue" })
+        // The policy refuses an owner change this late, so the recovery ends here and has to be asked for again.
+        if (isExpired(timing, now)) {
+          yield* abandon(user.id)
+          return yield* new Conflict({ reason: "recoveryExpired" })
         }
         return yield* prepareSigning(latest.value, stored, "execute", latest.value.calls as ReadonlyArray<Call>)
       })
@@ -403,7 +443,7 @@ export class Recoveries extends Context.Service<Recoveries, {
         yield* store.saveRequest(row.id, { signing: null, userOperation: null, hash: null, signingExpiresAt: null })
 
         const { recovery } = yield* grantsOf(stored)
-        const userOpHash = yield* operations.send(recovery, stored.passkey, row.userOperation, credential)
+        const userOpHash = yield* operations.send(user.id, recovery, stored.passkey, row.userOperation, credential)
         const saved = yield* store.saveRequest(
           row.id,
           row.signing === "request" ?
@@ -415,52 +455,75 @@ export class Recoveries extends Context.Service<Recoveries, {
         return yield* get(user)
       })
 
+      // Requests older than the delay and the window can't change the owners any more: nothing to cancel there.
+      const openSince = Effect.map(
+        DateTime.now,
+        (now) => DateTime.subtract(now, { seconds: RECOVERY_DELAY_SECONDS + RECOVERY_WINDOW_SECONDS })
+      )
+
+      const cancelOpen = Effect.fn("Recoveries.cancelOpen")(function*(userId: UserId) {
+        const open = yield* store.openOnchain(userId, yield* openSince)
+        return open.length === 0 ? [] : [cancelHashesCall(deployment, open)]
+      })
+
       const cancel = Effect.fn("Recoveries.cancel")(function*(userId: UserId, from: CancelledFrom) {
         const latest = yield* store.latest(userId)
-        if (Option.isNone(latest) || latest.value.status !== "waiting") {
-          return yield* new Conflict({ reason: "noRecoveryRequest" })
+        const row = Option.filter(latest, (request) => request.status === "waiting")
+        const open = yield* store.openOnchain(userId, yield* openSince)
+        const hashes = new Set<`0x${string}`>(open)
+        if (Option.isSome(row)) {
+          for (const call of row.value.calls as ReadonlyArray<Call>) hashes.add(callHashOf(call))
         }
-        const row = latest.value
-        const stored = yield* store.key(row.recoveryKeyId)
+        if (hashes.size === 0) return yield* new Conflict({ reason: "noRecoveryRequest" })
+
+        // The guard key of the recovery waiting, or else of the account's recovery key: a request sent outside
+        // bluechip can only come from a session of that key.
+        const found = Option.isSome(row)
+          ? Option.some(yield* store.key(row.value.recoveryKeyId))
+          : yield* store.keyOf(userId)
+        if (Option.isNone(found)) return yield* new Conflict({ reason: "noRecoveryRequest" })
+        const stored = found.value
         const { guard } = yield* grantsOf(stored)
         const key = privateKeyToAccount(decryptKey(config.agentKeyEncryptionKey, stored.key.id, stored.key.guardKey))
 
-        const hash = yield* operations.sendAsGuard(guard, key, [
-          cancelCall(deployment, row.calls as ReadonlyArray<Call>)
-        ])
-        const receipt = yield* owners.wait(yield* accounts.ownerPasskey(userId), hash, "recovery")
+        const hash = yield* operations.sendAsGuard(userId, guard, key, [cancelHashesCall(deployment, [...hashes])])
+        const receipt = yield* owners.wait(yield* accounts.ownerPasskey(userId), hash)
         if (!receipt.success) return yield* new Conflict({ reason: "noRecoveryRequest" })
+        if (Option.isNone(row)) return
 
         const now = yield* DateTime.now
-        const saved = yield* db.transaction(() =>
+        const saved = yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            const saved = yield* store.saveRequest(row.id, {
+            const saved = yield* store.saveRequest(row.value.id, {
               status: "cancelled",
               cancelledAt: now,
               cancelledFrom: from
             })
-            yield* accounts.savePasskey(row.newPasskeyId, { status: "removed", removedAt: now })
-            yield* recordAudit(saved, "cancelled", "owner", { from })
-            yield* outbox.notify(notificationOfRecovery(saved, { _tag: "Cancelled", from }), userId)
+            yield* accounts.savePasskey(row.value.newPasskeyId, { status: "removed", removedAt: now })
+            yield* recorded(tx, saved, "cancelled", from)
             return saved
           })
         ).pipe(Effect.orDie)
-        yield* changed(userId)
-        return saved
+        yield* told(saved, "cancelled", from)
       })
 
       const abandon = Effect.fn("Recoveries.abandon")(function*(userId: UserId) {
         const latest = yield* store.latest(userId)
         if (Option.isNone(latest) || latest.value.status !== "waiting") return
         const now = yield* DateTime.now
-        const saved = yield* store.saveRequest(latest.value.id, {
-          status: "cancelled",
-          cancelledAt: now,
-          cancelledFrom: "app"
-        })
-        yield* accounts.savePasskey(saved.newPasskeyId, { status: "removed", removedAt: now })
-        yield* recordAudit(saved, "cancelled", "owner", { from: "app", keyRemoved: true })
-        yield* outbox.notify(notificationOfRecovery(saved, { _tag: "Cancelled", from: "app" }), userId)
+        const saved = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const saved = yield* store.saveRequest(latest.value.id, {
+              status: "cancelled",
+              cancelledAt: now,
+              cancelledFrom: "app"
+            })
+            yield* accounts.savePasskey(saved.newPasskeyId, { status: "removed", removedAt: now })
+            yield* recorded(tx, saved, "cancelled", "app")
+            return saved
+          })
+        ).pipe(Effect.orDie)
+        yield* told(saved, "cancelled", "app")
       })
 
       const signInRecovered = Effect.fn("Recoveries.signInRecovered")(
@@ -477,14 +540,6 @@ export class Recoveries extends Context.Service<Recoveries, {
             device: deviceOf(userAgent)
           })
           yield* sessions.signOut(user.id, user.session).pipe(Effect.catchTag("NotFound", () => Effect.void))
-          yield* audit.record({
-            userId: user.id,
-            actor: "owner",
-            action: "device.signedIn",
-            subjectType: "session",
-            subjectId: session.id,
-            data: { device: deviceOf(userAgent), recovered: true }
-          })
           return { token: session.token, expiresAt: session.expiresAt, me: yield* accounts.me(user.id) }
         }
       )
@@ -497,6 +552,7 @@ export class Recoveries extends Context.Service<Recoveries, {
         passkeyOptions,
         request,
         execute,
+        cancelOpen,
         confirm,
         cancel,
         abandon

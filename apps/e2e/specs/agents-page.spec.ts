@@ -1,7 +1,7 @@
 import { addAuthenticator } from "../fixtures/authenticator.ts"
 import { expect, test } from "../fixtures/test.ts"
-import { signUp } from "../fixtures/users.ts"
-import { canRules, createAgent, createDraft, dayFromNow, neverRules, statePill } from "../utils/agents.ts"
+import { clientAddress, signUp } from "../fixtures/users.ts"
+import { canRules, createAgent, createDraft, dayFromNow, neverRules, rulesHistory, statePill } from "../utils/agents.ts"
 
 test.describe("agents list", () => {
   test("with no agents it says so and offers a new one", async ({ page, user: _user }) => {
@@ -138,14 +138,17 @@ test.describe("agent page", () => {
     const glance = page.getByRole("region", { name: "Its rules at a glance" })
     await expect(glance).toContainText("Only sells")
     await expect(glance.getByRole("definition")).toHaveText(["No buys", "$100", "No limit"])
+    // The suite's server quotes no aggregators, so a locked agent trades through Aerodrome alone.
     await expect(canRules(page)).toHaveText([
+      "Trade through Aerodrome and Aerodrome through other pools",
       "Trade on weekends and holidays, with a tighter price limit",
       "Spend up to 0.038 ETH on gas a day"
     ])
     await expect(neverRules(page)).toHaveText([
+      "Never trade anywhere else",
       "Never trade more than 1% away from Chainlink's price",
       "Never sell Apple above $100",
-      "Never lose more than 1% of your money to prices in a week"
+      /^Never lose more than \$[\d.]+ to prices in a week$/
     ])
     await expect(page.getByText(`Locked with Face ID until ${dayFromNow(90)}`)).toBeVisible()
     await expect(page.getByRole("button", { name: "Edit rules" })).toBeVisible()
@@ -169,7 +172,7 @@ test.describe("agent page", () => {
     await expect(usage.getByRole("heading", { name: "$250 left to spend today" })).toBeVisible()
     await expect(usage.getByRole("figure", { name: /^Daily budget: \$0 of \$250 used\./ })).toBeVisible()
     await expect(usage.getByRole("region", { name: "Weekly slippage" })).toContainText(
-      "What it lost to prices over the last 7 days; it stops at 1% of your money."
+      "What it lost to prices over the last 7 days; it stops at $17.50."
     )
     await expect(usage.getByRole("region", { name: "Trades today" })).toContainText(
       "No limit of its own: its budget stops it first."
@@ -190,11 +193,9 @@ test.describe("agent page", () => {
   test("its history starts with its first rules, in force", async ({ page, funded: _funded }) => {
     await createAgent(page)
 
-    await page.getByRole("link", { name: "History" }).click()
-
-    const history = page.getByRole("region", { name: "Its rules over time" }).locator("li")
+    const history = await rulesHistory(page)
     await expect(history).toHaveText([
-      new RegExp(`^Locked ${dayFromNow(0)} by you, until ${dayFromNow(90)}\\s*Its first rules\\.\\s*In force`)
+      new RegExp(`^Rules locked with Face ID[\\s\\S]*Its first rules, until ${dayFromNow(90)}\\.`)
     ])
   })
 
@@ -245,7 +246,7 @@ test.describe("agent page", () => {
 
   test("another account's agent is not found", async ({ page, browser, funded: _funded }) => {
     const { id } = await createAgent(page)
-    const other = await browser.newContext()
+    const other = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": clientAddress() } })
     const otherPage = await other.newPage()
     await addAuthenticator(otherPage)
     await signUp(otherPage)

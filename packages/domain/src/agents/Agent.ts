@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema"
 import { AgentId, AgentSessionId, SigningRequestId } from "../Ids.ts"
 import { AgentSpec, PolicyId } from "../policies/AgentSpec.ts"
 import { FieldUnit } from "../policies/Policy.ts"
+import { GuardScope } from "../policies/Scope.ts"
 import { CeremonyOptions } from "../WebAuthn.ts"
 
 /**
@@ -129,13 +130,16 @@ export const transition = (status: AgentStatus, event: AgentEvent): Result.Resul
 export const MAX_NAME_LENGTH = 40
 
 /**
- * An agent's name: what you call it, 1 to 40 characters without leading or trailing spaces.
+ * An agent's name: what you call it, 1 to 40 characters without leading or trailing spaces, its problems in words.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const AgentName = Schema.Trimmed.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_NAME_LENGTH))
+export const AgentName = Schema.Trimmed.check(
+  Schema.isMinLength(1, { message: "Give it a name." }),
+  Schema.isMaxLength(MAX_NAME_LENGTH, { message: `Keep it to ${MAX_NAME_LENGTH} characters.` })
+)
 
 /**
  * How long a session lasts before the agent needs your Face ID again: 90 days.
@@ -222,6 +226,10 @@ export class Agent extends Schema.Class<Agent>("@bluechip/domain/agents/Agent/Ag
   /** Paused by you: bluechip sends none of its trades. Its session stays locked onchain. */
   paused: Schema.Boolean,
   spec: AgentSpec,
+  /** Its nonce lane: its own sequence of operations, so the account's agents never wait on each other. */
+  lane: Schema.Int,
+  /** What `TradeGuard` reads for it, from its rules (`scopeOf`). */
+  scope: GuardScope,
   /** The policies a change or renewal on its way will lock (while `updating`). */
   pendingSpec: Schema.NullOr(AgentSpec),
   /** When its session ends: 90 days after it was locked or renewed. */
@@ -278,12 +286,26 @@ export class PolicyUsage extends Schema.Class<PolicyUsage>("@bluechip/domain/age
 }) {}
 
 /**
- * What an agent has used, read from its session onchain, policy by policy.
+ * What an agent's operations paid for gas this month (the plan's month, UTC), in dollars: bluechip's sponsored gas
+ * and your cash.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class AgentGas extends Schema.Class<AgentGas>("@bluechip/domain/agents/Agent/AgentGas")({
+  sponsoredUsd: Schema.Number,
+  usdcUsd: Schema.Number
+}) {}
+
+/**
+ * What an agent has used: its limits, read from its session onchain policy by policy, and its gas this month.
  *
  * @stability unstable
  * @category models
  * @since 0.0.0
  */
 export class AgentUsage extends Schema.Class<AgentUsage>("@bluechip/domain/agents/Agent/AgentUsage")({
-  policies: Schema.Array(PolicyUsage)
+  policies: Schema.Array(PolicyUsage),
+  gasThisMonth: AgentGas
 }) {}

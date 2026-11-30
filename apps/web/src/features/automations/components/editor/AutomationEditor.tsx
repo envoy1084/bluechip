@@ -1,17 +1,17 @@
-import {
-  asksFirst,
-  type AutomationDraft,
-  type AutomationProblem,
-  describeAutomation
-} from "@bluechip/domain/automations/Automation"
+import { asksFirst, type AutomationDraft, describeAutomation } from "@bluechip/domain/automations/Automation"
+import { LimitReached } from "@bluechip/domain/Errors"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { complete } from "@bluechip/domain/policies/Catalog"
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useStore } from "@tanstack/react-form"
+import { useFormatForDisplay, useHotkey } from "@tanstack/react-hotkeys"
+import { type ReactNode, useId, useMemo, useRef, useState } from "react"
 import { useAutomationCheck } from "../../hooks/useAutomationCheck.ts"
+import { useAutomationForm } from "../../hooks/useAutomationForm.ts"
+import { useChangedPhrases } from "../../hooks/useChangedPhrases.ts"
 import { saveProblem } from "../../model/automationText.ts"
 import { type DraftFields, suggestedName, toDraft } from "../../model/drafts.ts"
-import { changedPhrases, type Phrase, phrasesOf } from "../../model/phrases.ts"
+import { type Part, problemAt, schemaProblems } from "../../model/problems.ts"
 import { offeredStarters, starterOf, starterRecipe } from "../../model/starters.ts"
 import { AutomationForm } from "./AutomationForm.tsx"
 import type { EditorContext } from "./editorContext.ts"
@@ -19,11 +19,7 @@ import { EditorSummary } from "./EditorSummary.tsx"
 import { type Reading, SaveBar, SaveProblems } from "./SaveBar.tsx"
 import { StarterPicker } from "./StarterPicker.tsx"
 
-// The keyboard's platform never changes while the page is open.
-const keepsStill = () => () => {}
-
-// How long a phrase an edit changed stays marked in the sentence.
-const MARKED_MS = 1600
+const SHORTCUT = "Mod+Enter"
 
 /**
  * The editor of one automation: ideas to start from (with `starters`, on a page), its parts (When, Only if, Then,
@@ -53,52 +49,48 @@ export function AutomationEditor(
     }>
 ) {
   const id = useId()
-  const [fields, setFields] = useState(initial)
-  const [saving, setSaving] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
-  const shortcut = useSyncExternalStore(
-    keepsStill,
-    () => /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl",
-    () => "Ctrl"
-  )
   const root = useRef<HTMLDivElement>(null)
-  // Each idea picked starts the form again, so its checks take new places.
+  const formatShortcut = useFormatForDisplay()
+  const [problem, setProblem] = useState<string | null>(null)
+  // Each idea picked starts the parts again, so their checks take new places.
   const [revision, setRevision] = useState(0)
+
+  const form = useAutomationForm(initial, {
+    onChange: () => setProblem(null),
+    onSubmit: async (value) => {
+      try {
+        await onSave(toDraft(value, describeAutomation(value, context.nameOf).action))
+      } catch (error) {
+        // The plan's refusal shows as its notice, beside the editor's other problems.
+        setProblem(error instanceof LimitReached ? null : saveProblem(error))
+      }
+    }
+  })
+  const fields = useStore(form.store, (state) => state.values)
+  const saving = useStore(form.store, (state) => state.isSubmitting)
+  const schemaErrors = useStore(form.store, (state) => state.errorMap.onChange)
 
   // Read here as you type, so the sentence never waits for bluechip; bluechip's check says what can't run.
   const description = describeAutomation(fields, context.nameOf)
   const draft = useMemo(() => toDraft(fields, description.action), [fields, description.action])
   const { checking, retry } = useAutomationCheck(draft, unsaved)
-  const check = checking.status === "checked" ? checking.check : undefined
-  const problems = check?.problems ?? []
-  const ready = check !== undefined && problems.length === 0 && !saving
+  const said = useChangedPhrases(description)
+
+  const problems = [
+    ...schemaProblems(schemaErrors as Readonly<Record<string, unknown>> | undefined),
+    ...(checking.status === "checked" ? checking.check.problems : [])
+  ]
   const reading: Reading = checking.status === "checked" ?
     problems.length === 0 ? "ready" : "problems" :
     checking.status
-
-  // The sentence as last shown, so an edit can mark the phrases it changed until they settle.
-  const [said, setSaid] = useState(() => ({
-    sentence: description.sentence,
-    phrases: phrasesOf(description),
-    changed: [] as ReadonlyArray<Phrase>
-  }))
-  if (said.sentence !== description.sentence) {
-    const phrases = phrasesOf(description)
-    setSaid({ sentence: description.sentence, phrases, changed: changedPhrases(said.phrases, phrases) })
-  }
-
-  useEffect(() => {
-    if (said.changed.length === 0) return
-    const timer = setTimeout(() => setSaid((current) => ({ ...current, changed: [] })), MARKED_MS)
-    return () => clearTimeout(timer)
-  }, [said.changed])
+  const ready = reading === "ready" && !saving
 
   const editor: EditorContext = {
     ...context,
     check: { spec: spec === null ? null : complete(spec), trigger: fields.trigger.type, asking: asksFirst(fields) }
   }
 
-  const idOf = (part: AutomationProblem["part"], index: number | null) =>
+  const idOf = (part: Part, index: number | null) =>
     part === "conditions" && index !== null ? `${id}-conditions-${index}` : `${id}-${part}`
 
   const jump = (target: string) => {
@@ -109,63 +101,41 @@ export function AutomationEditor(
     element.focus({ preventScroll: true })
   }
 
-  const save = async () => {
-    if (!ready) return
-    setSaving(true)
-    setProblem(null)
-    try {
-      await onSave(draft)
-    } catch (error) {
-      setProblem(saveProblem(error))
-    } finally {
-      setSaving(false)
-    }
+  const save = () => {
+    if (ready) void form.handleSubmit()
   }
 
-  // ⌘ or Ctrl with Enter saves from anywhere in the editor; the listener is set again with each render's `save`.
-  useEffect(() => {
-    const element = root.current
-    if (element === null) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return
-      event.preventDefault()
-      void save()
-    }
-    element.addEventListener("keydown", onKeyDown)
-    return () => element.removeEventListener("keydown", onKeyDown)
-  })
-
-  const nameProblem = problems.find((found) => found.part === "name")?.message
+  // ⌘ or Ctrl with Enter saves from anywhere in the editor, a text field included.
+  useHotkey(SHORTCUT, save, { target: root, meta: { name: saveLabel } })
 
   const summary = (
-    <EditorSummary
-      phrases={said.phrases}
-      changed={said.changed}
-      draft={fields}
-      nameId={idOf("name", null)}
-      namePlaceholder={suggestedName(description.action)}
-      nameProblem={nameProblem}
-      whoTrades={whoTrades}
-      onName={(name) => {
-        setFields({ ...fields, name })
-        setProblem(null)
-      }}
-      onJump={(phrase) => jump(idOf(phrase.part, phrase.index))}
-    />
+    <form.Field name="name">
+      {(field) => (
+        <EditorSummary
+          phrases={said.phrases}
+          changed={said.changed}
+          draft={{ ...fields, name: field.state.value }}
+          nameId={idOf("name", null)}
+          namePlaceholder={suggestedName(description.action)}
+          nameProblem={problemAt(problems, "name", null, null)}
+          whoTrades={whoTrades}
+          onName={field.handleChange}
+          targetOf={(phrase) => idOf(phrase.part, phrase.index)}
+          onJump={(phrase) => jump(idOf(phrase.part, phrase.index))}
+        />
+      )}
+    </form.Field>
   )
 
-  const form = (
+  const parts = (
     <AutomationForm
       key={revision}
+      form={form}
       draft={fields}
       context={editor}
       problems={problems}
       settingsSummary={description.settings}
       idOf={idOf}
-      onChange={(next) => {
-        setFields(next)
-        setProblem(null)
-      }}
     />
   )
 
@@ -176,14 +146,12 @@ export function AutomationEditor(
         starters={offeredStarters({ spec })}
         onPick={(picked) => {
           const stock = context.stocks[0]!
-          setFields({
-            ...fields,
-            ...starterRecipe(picked, {
-              symbol: stock.symbol,
-              name: stock.name,
-              price: stock.reference?.price ?? stock.price?.price ?? null
-            })
+          const recipe = starterRecipe(picked, {
+            symbol: stock.symbol,
+            name: stock.name,
+            price: stock.reference?.price ?? stock.price?.price ?? null
           })
+          form.reset({ ...fields, ...recipe }, { keepDefaultValues: true })
           setRevision(revision + 1)
           setProblem(null)
         }}
@@ -209,10 +177,10 @@ export function AutomationEditor(
       saving={saving}
       saveLabel={saveLabel}
       footer={footer}
-      shortcut={shortcut}
+      shortcut={formatShortcut(SHORTCUT)}
       stacked={stacked}
       className={className}
-      onSave={() => void save()}
+      onSave={save}
     />
   )
 
@@ -220,7 +188,7 @@ export function AutomationEditor(
     return (
       <div ref={root} className="grid gap-4">
         {summary}
-        {form}
+        {parts}
         {saveProblems}
         {bar(false, "sticky bottom-0 z-[5]")}
       </div>
@@ -228,8 +196,8 @@ export function AutomationEditor(
   }
 
   // The page reads in the order it shows: the sentence, its name and who trades (which decides what the form offers),
-  // the form, then Save. One column up to the large width, Save floating at the bottom; then the form beside a sticky
-  // column with the sentence and Save. Save is in that column or after the form, whichever the width shows.
+  // the parts, then Save. One column up to the large width, Save floating at the bottom; then the parts beside a
+  // sticky column with the sentence and Save. Save is in that column or after the parts, whichever the width shows.
   return (
     <div ref={root} className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="grid min-w-0 gap-3 lg:sticky lg:top-[76px] lg:col-start-2 lg:row-start-1">
@@ -239,7 +207,7 @@ export function AutomationEditor(
       </div>
       <div className="grid min-w-0 gap-[18px] lg:col-start-1 lg:row-start-1">
         {ideas}
-        {form}
+        {parts}
       </div>
       <div className="grid gap-3 empty:hidden lg:hidden">{saveProblems}</div>
       {bar(true, "sticky bottom-3 z-[5] lg:hidden")}

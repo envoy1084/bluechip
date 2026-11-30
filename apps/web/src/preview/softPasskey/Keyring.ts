@@ -32,14 +32,3 @@ export const localKeyring = (): Keyring => ({
   },
   save: (credentials) => localStorage.setItem(STORAGE_KEY, JSON.stringify(credentials))
 })
-
-/** Credentials kept in memory, gone with the page: for tests. */
-export const memoryKeyring = (): Keyring => {
-  let credentials: ReadonlyArray<SoftCredential> = []
-  return {
-    list: () => credentials,
-    save: (next) => {
-      credentials = next
-    }
-  }
-}

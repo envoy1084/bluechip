@@ -1,6 +1,7 @@
 import type { ActivityKind, ActivityPeriod } from "@bluechip/domain/activity/Activity"
 import * as Atom from "effect/reactivity/Atom"
 import { activityAtom } from "../../../atoms/activity.ts"
+import { BluechipApiClient, intentsReactivityKey, liveReactivityKey } from "../../../lib/api/client.ts"
 
 /**
  * The pages of activity loaded so far for a kind and a period, read together so the list and its totals cover the
@@ -18,3 +19,14 @@ export const activityPagesAtom = Atom.family((key: string) => {
     )
   )
 })
+
+/**
+ * Your trades and agents' that haven't gone out, by status: waiting (for cash, Base, gas, a new day) or blocked (by a
+ * rule, a plan's limit or a switch); the newest 50 of each, refetched as intents change.
+ */
+export const unsentIntentsAtom = Atom.family((status: "waiting" | "blocked") =>
+  BluechipApiClient.query("intents", "list", {
+    query: { status, pageSize: 50 },
+    reactivityKeys: [intentsReactivityKey, liveReactivityKey]
+  })
+)

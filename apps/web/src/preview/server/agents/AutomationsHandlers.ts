@@ -11,17 +11,19 @@ import {
 import { AutomationCheck, catalogInfo } from "@bluechip/domain/automations/Catalog"
 import { AutomationDetail } from "@bluechip/domain/automations/Run"
 import { defaultAutomations } from "@bluechip/domain/automations/Templates"
-import { Conflict, InvalidAutomation, NotFound } from "@bluechip/domain/Errors"
+import { Conflict, InvalidAutomation, LimitReached, NotFound } from "@bluechip/domain/Errors"
 import type { AgentId, AutomationId } from "@bluechip/domain/Ids"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { complete } from "@bluechip/domain/policies/Catalog"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import { record as recordAudit } from "../../world/account/changes.ts"
 import { findAgent, findAutomation } from "../../world/agents.ts"
 import { nextId, toAgent } from "../../world/agents/AgentRecord.ts"
 import { saveAutomation, savedAutomation } from "../../world/agents/automations.ts"
 import { stockName } from "../../world/agents/stockName.ts"
+import { limitOf } from "../../world/usage.ts"
 import { Preview } from "../Preview.ts"
 
 const LATEST_RUNS = 20
@@ -64,6 +66,23 @@ export const AutomationsHandlers = HttpApiBuilder.group(
       return record === undefined ? Effect.fail(new NotFound({ resource: "automation", id })) : Effect.succeed(record)
     }
 
+    // What the server's `Automations` writes to the audit log for a change to one.
+    const audited = (automation: { readonly id: AutomationId; readonly name: string }, action: string) =>
+      recordAudit(preview.world.account, {
+        action: `automation.${action}`,
+        target: { type: "automation", id: automation.id },
+        summary: `${automation.name}: ${action}`
+      })
+
+    // One more active automation must stay within the plan's.
+    const activeWithin = Effect.suspend(() => {
+      const limit = limitOf(preview.world, "automations.maxActive", Date.now())
+      const active = preview.world.agents.automations.filter(({ automation }) => automation.status === "active")
+      return limit === null || active.length < limit ?
+        Effect.void :
+        Effect.fail(new LimitReached({ key: "automations.maxActive", limit, used: active.length, resetsAt: null }))
+    })
+
     return handlers.handleAll({
       catalog: () => Effect.succeed(catalog),
       list: ({ query }) =>
@@ -91,6 +110,7 @@ export const AutomationsHandlers = HttpApiBuilder.group(
           const existing = preview.world.agents.automations.find((record) => record.requestKey === requestKey)
           if (existing !== undefined) return existing.automation
           yield* valid(payload.draft)
+          yield* activeWithin
 
           const now = yield* DateTime.now
           let saved: ReturnType<typeof savedAutomation> | undefined
@@ -105,6 +125,7 @@ export const AutomationsHandlers = HttpApiBuilder.group(
               requestKey
             })
             world.agents.automations.unshift(saved)
+            audited(saved.automation, "created")
           })
           return saved!.automation
         }),
@@ -130,8 +151,14 @@ export const AutomationsHandlers = HttpApiBuilder.group(
             yield* valid(draft)
           }
 
+          if (payload.status === "active" && status !== "active") yield* activeWithin
+
           const now = yield* DateTime.now
-          preview.update(() =>
+          preview.update(() => {
+            audited(
+              record.automation,
+              draft === undefined ? (payload.status === "paused" ? "paused" : "resumed") : "edited"
+            )
             saveAutomation(record, {
               ...(draft === undefined ? {} : {
                 name: draft.name.trim(),
@@ -142,14 +169,17 @@ export const AutomationsHandlers = HttpApiBuilder.group(
               }),
               ...(payload.status === undefined ? {} : { status: payload.status })
             }, now)
-          )
+          })
           return record.automation
         }),
       remove: ({ params }) =>
         Effect.gen(function*() {
           const record = yield* owned(params.id)
           const now = yield* DateTime.now
-          preview.update(() => saveAutomation(record, { status: "deleted" }, now))
+          preview.update(() => {
+            audited(record.automation, "deleted")
+            saveAutomation(record, { status: "deleted" }, now)
+          })
         })
     })
   })

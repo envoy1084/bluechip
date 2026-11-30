@@ -4,7 +4,7 @@
 import type { AgentLimits } from "@bluechip/domain/automations/AgentLimits"
 import type { AutomationRun, Judgment } from "@bluechip/domain/automations/Run"
 import type { AgentId, AutomationId, JournalEntryId } from "@bluechip/domain/Ids"
-import type { Decision, Intent, Leg } from "@bluechip/domain/intents/Intent"
+import type { Decision, Intent } from "@bluechip/domain/intents/Intent"
 import { JournalEntry, journalOfIntent, journalOfJudgment, journalOfRun } from "@bluechip/domain/journal/Journal"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Usdc } from "@bluechip/domain/market/Units"
@@ -12,7 +12,7 @@ import * as DateTime from "effect/DateTime"
 import { type AgentRecord, type IdCounter, nextId } from "./AgentRecord.ts"
 import { stockName } from "./stockName.ts"
 
-const WHY: Readonly<Record<Leg["side"], ReadonlyArray<string>>> = {
+const WHY: Readonly<Record<"buy" | "sell", ReadonlyArray<string>>> = {
   buy: [
     "Momentum after a strong earnings week.",
     "Back toward its target mix.",
@@ -105,7 +105,7 @@ export const tradeEntry = (
   record: Pick<AgentRecord, "id">,
   options: {
     readonly moment: TradeMoment
-    readonly side: Leg["side"]
+    readonly side: "buy" | "sell"
     readonly symbol: StockSymbol
     readonly limits: AgentLimits
     readonly share: number

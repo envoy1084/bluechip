@@ -2,6 +2,7 @@ import type { ActivityItem } from "@bluechip/domain/activity/Activity"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Trade } from "@bluechip/domain/trading/Trade"
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
+import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import {
@@ -16,9 +17,8 @@ import { formatDate, formatMoney, formatShares } from "@bluechip/ui/lib/format"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { type RefObject, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useRef, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
-import { CopyButton } from "../../../components/CopyButton.tsx"
 import { activityAt, activityStatus, activityTitle, fairPriceText } from "../../../lib/activityText.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../lib/amounts.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
@@ -52,13 +52,15 @@ function Address({ address }: Readonly<{ address: string }>) {
 }
 
 /**
- * Everything about one activity item: a filled trade's receipt, or its amounts, prices and the check against Chainlink,
- * status and transaction.
+ * Everything about one activity item: a filled trade's receipt and how it was routed, or its amounts, prices and the
+ * check against Chainlink, status and transaction.
  */
 export function ActivityDetails(
-  { item, names, opener, onClose }: Readonly<{
+  { item, names, opener, routeOf, onClose }: Readonly<{
     item: ActivityItem | undefined
     names: ReadonlyMap<StockSymbol, string>
+    /** How a filled trade was routed. */
+    routeOf: (trade: Extract<ActivityItem, { _tag: "Trade" }>) => ReactNode
     /** The row that opened it, where focus goes back on close. */
     opener: RefObject<HTMLElement | null>
     onClose: () => void
@@ -95,25 +97,32 @@ export function ActivityDetails(
               </SheetDescription>
             </SheetHeader>
             <SheetBody className="grid content-start gap-4">
-              {item._tag === "Trade" ? <TradeRows item={item} names={names} /> : (
-                <OrderPreview>
-                  <OrderPreviewRow label="Type">
-                    {item.transfer.kind === "deposit" ? "Deposit" : "Withdrawal"}
-                  </OrderPreviewRow>
-                  <OrderPreviewRow label="Amount">
-                    {item.transfer.asset === "USDC" ?
-                      `${formatMoney(usdcDollars(item.transfer.amount))} USDC` :
-                      `${formatShares(shareCount(item.transfer.amount))} ${item.transfer.asset}`}
-                  </OrderPreviewRow>
-                  <OrderPreviewRow label={item.transfer.kind === "deposit" ? "From" : "To"}>
-                    <Address address={item.transfer.kind === "deposit" ? item.transfer.from : item.transfer.to} />
-                  </OrderPreviewRow>
-                  <OrderPreviewRow label="Status">{activityStatus(item).label}</OrderPreviewRow>
-                  <OrderPreviewRow label="Transaction">
-                    <Transaction txHash={item.transfer.txHash} />
-                  </OrderPreviewRow>
-                </OrderPreview>
-              )}
+              {item._tag === "Trade" ?
+                (
+                  <>
+                    <TradeRows item={item} names={names} />
+                    {filled === null ? null : routeOf(item)}
+                  </>
+                ) :
+                (
+                  <OrderPreview>
+                    <OrderPreviewRow label="Type">
+                      {item.transfer.kind === "deposit" ? "Deposit" : "Withdrawal"}
+                    </OrderPreviewRow>
+                    <OrderPreviewRow label="Amount">
+                      {item.transfer.asset === "USDC" ?
+                        `${formatMoney(usdcDollars(item.transfer.amount))} USDC` :
+                        `${formatShares(shareCount(item.transfer.amount))} ${item.transfer.asset}`}
+                    </OrderPreviewRow>
+                    <OrderPreviewRow label={item.transfer.kind === "deposit" ? "From" : "To"}>
+                      <Address address={item.transfer.kind === "deposit" ? item.transfer.from : item.transfer.to} />
+                    </OrderPreviewRow>
+                    <OrderPreviewRow label="Status">{activityStatus(item).label}</OrderPreviewRow>
+                    <OrderPreviewRow label="Transaction">
+                      <Transaction txHash={item.transfer.txHash} />
+                    </OrderPreviewRow>
+                  </OrderPreview>
+                )}
             </SheetBody>
           </>
         )}

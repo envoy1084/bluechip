@@ -1,0 +1,76 @@
+// Your money on the portfolio, as `features/portfolio/components/YourMoney.tsx` lays it out: what it's worth with
+// today's move first, and its value or profit over time.
+import { PortfolioChart, type PortfolioRange } from "@bluechip/ui/bluechip/portfolio-chart"
+import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
+import { useState } from "react"
+import { DAY_CHANGE, profitRanges, TOTAL, valueRanges } from "../money/examples.ts"
+import { PROFIT } from "./examples.ts"
+
+/** The card: drawn, its chart still loading, or its chart starting today. */
+export type YourMoneyState = "drawn" | "chartLoading" | "building"
+
+// Today, then the week and the month: today is the month's last day of 4-hourly points, with today's move.
+const valueWithToday = (value: number, dayChange: number): ReadonlyArray<PortfolioRange> => {
+  const ranges = valueRanges(value)
+  const month = ranges.at(-1)!
+  const today: PortfolioRange = {
+    id: "1D",
+    description: "Today",
+    // Ticked by hour, as the app's today is: the last of the seven 4-hourly points is 20:00.
+    points: month.points.slice(-7).map(({ label, value: worth }, index) => ({
+      label,
+      value: worth,
+      tick: `${String((20 + index * 4) % 24).padStart(2, "0")}:00`
+    })),
+    change: { amount: dayChange, percent: (dayChange / (value - dayChange)) * 100 }
+  }
+  return [today, ...ranges]
+}
+
+/** Your money in one card; `moved` is dollars a new price moved it by, so its value rolls. */
+export function YourMoneyCard({ state = "drawn", moved = 0 }: {
+  readonly state?: YourMoneyState
+  readonly moved?: number
+}) {
+  const [measure, setMeasure] = useState<"value" | "profit">("value")
+  const ranges = measure === "value" ? valueWithToday(TOTAL + moved, DAY_CHANGE + moved) : profitRanges(PROFIT)
+
+  return (
+    <section aria-label="Your money" className="grid rounded-lg bg-white pt-4 shadow-e2">
+      <Tabs
+        variant="segmented"
+        value={measure}
+        onValueChange={(value) => setMeasure(value === "profit" ? "profit" : "value")}
+        className="px-5"
+      >
+        <TabsList
+          aria-label="Chart"
+          className="w-fit [&_[role=tab]]:h-[26px] [&_[role=tab]]:px-3 [&_[role=tab]]:text-label-sm"
+        >
+          <TabsTab value="value">Value</TabsTab>
+          <TabsTab value="profit">Profit</TabsTab>
+        </TabsList>
+      </Tabs>
+
+      {state === "building" && measure === "value" ?
+        (
+          <p className="px-5 pt-4 pb-5 text-body-sm text-g-600">
+            Your chart starts building today. We record your portfolio's value every 4 hours and keep the last 30 days.
+          </p>
+        ) :
+        (
+          <PortfolioChart
+            key={measure}
+            title={measure === "value" ? "Your money" : "Profit and loss"}
+            measure={measure}
+            loading={state === "chartLoading"}
+            ranges={ranges}
+            defaultRange={measure === "value" ? "1D" : "All"}
+            height={170}
+            holdRangeRoom
+            className="rounded-none bg-transparent pt-3 shadow-none"
+          />
+        )}
+    </section>
+  )
+}

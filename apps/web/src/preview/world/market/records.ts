@@ -17,8 +17,8 @@ import { previewId } from "../ids.ts"
 import type { MarketSlice } from "./model.ts"
 import { toPrice } from "./prices.ts"
 
-export const tradeIdOf = (n: number) => previewId("trade", 10_000 + n) as TradeId
-export const intentIdOf = (n: number) => previewId("intent", 20_000 + n) as IntentId
+const tradeIdOf = (n: number) => previewId("trade", 10_000 + n) as TradeId
+const intentIdOf = (n: number) => previewId("intent", 20_000 + n) as IntentId
 export const signingIdOf = (n: number) => previewId("signing", 30_000 + n) as SigningRequestId
 export const transferIdOf = (n: number) => previewId("transfer", 40_000 + n) as TransferId
 export const txHashOf = (n: number) => `0x${n.toString(16).padStart(8, "0")}${"5eedb1c4".repeat(7)}` as TxHash
@@ -73,6 +73,8 @@ export interface IntentInput {
   readonly agentId: AgentId | null
   readonly source: IntentSource
   readonly executor?: Executor
+  /** The agent's lane; `null` for your own trades. */
+  readonly lane: number | null
   readonly leg: Leg
   readonly reason?: string
   readonly status: IntentStatus
@@ -91,11 +93,13 @@ export const makeIntent = (input: IntentInput): Intent =>
     agentId: input.agentId,
     source: input.source,
     executor: input.executor ?? (input.agentId === null ? "owner" : "agent"),
+    lane: input.lane,
     leg: input.leg,
     reason: input.reason ?? (input.agentId === null ? "You traded." : "You asked this agent to trade."),
     status: input.status,
     decision: input.decision,
     batch: input.batch ?? null,
+    route: null,
     tradeId: input.tradeId ?? null,
     expiresAt: input.expiresAt == null ? null : utc(input.expiresAt),
     createdAt: utc(input.at),

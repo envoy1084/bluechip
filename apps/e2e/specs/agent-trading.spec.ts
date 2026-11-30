@@ -3,12 +3,12 @@ import { createAgent, statePill } from "../utils/agents.ts"
 import { agentActivity, askToBuy, createAgentWithBudget, tradeCard, typeBuy } from "../utils/intents.ts"
 
 test.describe("asking an agent for a trade", () => {
-  test("the preview says a trade within its policies is sent by the agent itself", async ({ page, funded: _funded }) => {
+  test("the preview says a trade within its rules is sent by the agent itself", async ({ page, funded: _funded }) => {
     await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
 
     await typeBuy(page, 50)
 
-    await expect(tradeCard(page).getByText("Within its policies, so it sends it itself.")).toBeVisible()
+    await expect(tradeCard(page).getByText("Within its rules, so it sends it itself.")).toBeVisible()
   })
 
   test("the preview says a trade over its largest trade needs your Face ID", async ({ page, funded: _funded }) => {
@@ -23,7 +23,7 @@ test.describe("asking an agent for a trade", () => {
     await expect(tradeCard(page).getByRole("button", { name: "Ask Stock picker to buy" })).toBeEnabled()
   })
 
-  test("a trade within its policies is sent and fills", async ({ page, funded: _funded }) => {
+  test("a trade within its rules is sent and fills", async ({ page, funded: _funded }) => {
     await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
 
     await askToBuy(page, 50)
@@ -32,17 +32,17 @@ test.describe("asking an agent for a trade", () => {
     await expect(tradeCard(page).getByRole("button", { name: "Trade again" })).toBeVisible()
   })
 
-  test("the journal tells a filled trade by day, newest first, after its rules were locked", async ({ page, funded: _funded }) => {
+  test("its history tells a filled trade by day, newest first, after its rules were locked", async ({ page, funded: _funded }) => {
     await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
     await askToBuy(page, 50)
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $50.00 of NVIDIA" })).toBeVisible()
 
-    await page.getByRole("link", { name: "Journal" }).click()
-    const today = page.getByRole("region", { name: "Journal" }).getByRole("region", { name: "Today" })
+    await page.getByRole("link", { name: "History" }).click()
+    const today = page.getByRole("region", { name: "History" }).getByRole("region", { name: "Today" })
     const lines = today.getByRole("listitem")
     await expect(lines.first()).toContainText("Buy $50.00 of NVIDIA")
     await expect(lines.first().getByText("Filled", { exact: true })).toBeVisible()
-    await expect(lines.filter({ hasText: "Within its policies, so it sends it itself." })).toContainText("Sent")
+    await expect(lines.first()).toContainText("Within its rules, so it sends it itself.")
     await expect(lines.last()).toContainText("Rules locked with Face ID")
 
     await page.getByRole("tablist", { name: "Show" }).getByRole("tab", { name: "Rules" }).click()
@@ -65,7 +65,7 @@ test.describe("asking an agent for a trade", () => {
       .toBeVisible()
 
     await page.goto("/stocks/NVDA")
-    const trade = page.getByRole("region", { name: "Trade NVIDIA" })
+    const trade = page.getByRole("form", { name: "Trade NVIDIA" })
     await trade.getByRole("tab", { name: "Sell" }).click()
     await expect(trade.getByText(/^0\.\d+ shares, worth \$\d+\.\d{2}$/)).toBeVisible()
 
@@ -73,7 +73,7 @@ test.describe("asking an agent for a trade", () => {
     await expect(page.getByText("Bought $50.00 of NVIDIA")).toBeVisible()
   })
 
-  test("a buy that would put over 30% in one stock is blocked, with the policy in words", async ({ page, funded: _funded }) => {
+  test("a buy that would put over 30% in one stock is blocked, with the rule in words", async ({ page, funded: _funded }) => {
     await createAgentWithBudget(page, { dailyBudget: 500, askAbove: 400 })
 
     await askToBuy(page, 350)

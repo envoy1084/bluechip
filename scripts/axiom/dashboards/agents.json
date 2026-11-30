@@ -1,7 +1,7 @@
 {
   "uid": "bluechip-agents",
-  "name": "bluechip Agents and automations",
-  "description": "[bluechip] Agents created and locked, their states and changes, and automation runs.",
+  "name": "bluechip People and agents",
+  "description": "[bluechip] Sign-ups and sign-ins, active people, agents made, locked and changed, sessions ending, and account safety.",
   "owner": "X-AXIOM-EVERYONE",
   "refreshTime": 60,
   "schemaVersion": 2,
@@ -34,6 +34,26 @@
       ]
     },
     {
+      "id": "signups-total",
+      "type": "Statistic",
+      "name": "Sign-ups",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.users.signed_up`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "active-now",
+      "type": "Statistic",
+      "name": "Active people, 7 days",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.users.active`\n| where `deployment.environment` == $env\n| where `window` == \"7d\"\n| align using last\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
       "id": "agents-created-total",
       "type": "Statistic",
       "name": "Agents created",
@@ -54,24 +74,36 @@
       "showChart": true
     },
     {
-      "id": "automation-runs-total",
-      "type": "Statistic",
-      "name": "Automation runs",
+      "id": "signups",
+      "type": "TimeSeries",
+      "name": "Sign-ups",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.automations.runs`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
-      },
-      "colorScheme": "Blue",
-      "showChart": true
+        "mpl": "`${METRICS_DATASET}`:`bluechip.users.signed_up`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group using sum"
+      }
     },
     {
-      "id": "judgments-total",
-      "type": "Statistic",
-      "name": "Judgments",
+      "id": "signins",
+      "type": "TimeSeries",
+      "name": "Sign-ins by outcome",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.automations.judgments`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
-      },
-      "colorScheme": "Blue",
-      "showChart": true
+        "mpl": "`${METRICS_DATASET}`:`bluechip.users.signed_in`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
+      }
+    },
+    {
+      "id": "active",
+      "type": "TimeSeries",
+      "name": "Active people by window",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.users.active`\n| where `deployment.environment` == $env\n| align to $__interval using last\n| group by `window` using sum"
+      }
+    },
+    {
+      "id": "eligibility",
+      "type": "TimeSeries",
+      "name": "Eligibility answers",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.users.eligibility`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `answer` using sum"
+      }
     },
     {
       "id": "agents-created",
@@ -114,43 +146,35 @@
       }
     },
     {
-      "id": "automations-active",
+      "id": "installs",
       "type": "TimeSeries",
-      "name": "Active automations by trigger",
+      "name": "Rule changes refused at the plan's limit",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.automations.active`\n| where `deployment.environment` == $env\n| align to $__interval using avg\n| group by `trigger` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.limits.reached`\n| where `deployment.environment` == $env\n| where `entitlement` == \"sessions.installsPerMonth\"\n| align to $__interval using sum\n| group using sum"
       }
     },
     {
-      "id": "runs",
+      "id": "passkeys",
       "type": "TimeSeries",
-      "name": "Automation runs by outcome",
+      "name": "Passkeys added and removed",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.automations.runs`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.passkeys`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `change` using sum"
       }
     },
     {
-      "id": "runs-by-trigger",
+      "id": "recovery",
       "type": "TimeSeries",
-      "name": "Automation runs by trigger",
+      "name": "Recovery keys and requests",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.automations.runs`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `trigger` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.recovery`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `change` using sum"
       }
     },
     {
-      "id": "skipped",
+      "id": "devices",
       "type": "TimeSeries",
-      "name": "Skipped by condition",
+      "name": "Devices signed out",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.automations.skipped`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `condition` using sum"
-      }
-    },
-    {
-      "id": "judgments",
-      "type": "TimeSeries",
-      "name": "Judgments by verdict",
-      "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.automations.judgments`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `verdict` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.devices.signed_out`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `scope` using sum"
       }
     }
   ],
@@ -163,101 +187,122 @@
       "h": 1
     },
     {
-      "i": "agents-created-total",
+      "i": "signups-total",
       "x": 0,
       "y": 1,
       "w": 3,
       "h": 2
     },
     {
-      "i": "agents-locked-total",
+      "i": "active-now",
       "x": 3,
       "y": 1,
       "w": 3,
       "h": 2
     },
     {
-      "i": "automation-runs-total",
+      "i": "agents-created-total",
       "x": 6,
       "y": 1,
       "w": 3,
       "h": 2
     },
     {
-      "i": "judgments-total",
+      "i": "agents-locked-total",
       "x": 9,
       "y": 1,
       "w": 3,
       "h": 2
     },
     {
-      "i": "agents-created",
+      "i": "signups",
       "x": 0,
       "y": 3,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "signins",
+      "x": 6,
+      "y": 3,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "active",
+      "x": 0,
+      "y": 7,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "eligibility",
+      "x": 6,
+      "y": 7,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "agents-created",
+      "x": 0,
+      "y": 11,
       "w": 6,
       "h": 4
     },
     {
       "i": "agents-locked",
       "x": 6,
-      "y": 3,
+      "y": 11,
       "w": 6,
       "h": 4
     },
     {
       "i": "agents-active",
       "x": 0,
-      "y": 7,
+      "y": 15,
       "w": 6,
       "h": 4
     },
     {
       "i": "agents-lifecycle",
       "x": 6,
-      "y": 7,
+      "y": 15,
       "w": 6,
       "h": 4
     },
     {
       "i": "sessions-expiring",
       "x": 0,
-      "y": 11,
-      "w": 6,
-      "h": 4
-    },
-    {
-      "i": "automations-active",
-      "x": 6,
-      "y": 11,
-      "w": 6,
-      "h": 4
-    },
-    {
-      "i": "runs",
-      "x": 0,
-      "y": 15,
-      "w": 6,
-      "h": 4
-    },
-    {
-      "i": "runs-by-trigger",
-      "x": 6,
-      "y": 15,
-      "w": 6,
-      "h": 4
-    },
-    {
-      "i": "skipped",
-      "x": 0,
       "y": 19,
       "w": 6,
       "h": 4
     },
     {
-      "i": "judgments",
+      "i": "installs",
       "x": 6,
       "y": 19,
       "w": 6,
+      "h": 4
+    },
+    {
+      "i": "passkeys",
+      "x": 0,
+      "y": 23,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "i": "recovery",
+      "x": 4,
+      "y": 23,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "i": "devices",
+      "x": 8,
+      "y": 23,
+      "w": 4,
       "h": 4
     }
   ]

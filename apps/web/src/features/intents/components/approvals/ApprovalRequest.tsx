@@ -1,7 +1,6 @@
 import { describeLeg } from "@bluechip/domain/intents/Describe"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
-import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { describeTrades } from "../../../../lib/tradeOutcome.ts"
 import { useApproveIntent } from "../../hooks/useApproveIntent.ts"
@@ -15,11 +14,13 @@ const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1
  * shared approval body (every trade sent with it, why, its deadline, Approve or Decline).
  */
 export function ApprovalRequest(
-  { intent: asked, together, agentName, now, onHandled, onDone }: Readonly<{
+  { intent: asked, together, agentName, now, shortcuts, onHandled, onDone }: Readonly<{
     intent: Intent
     together: ReadonlyArray<Intent>
     agentName: string
     now: Date
+    /** A approves and D declines, anywhere in the scope it's in. */
+    shortcuts: boolean
     /** Approve or Decline was pressed: keep the card until Done. */
     onHandled: () => void
     onDone: () => void
@@ -41,11 +42,17 @@ export function ApprovalRequest(
     <section aria-label={title} className="grid gap-3.5 rounded-lg bg-white px-[18px] py-4 shadow-e2">
       <div className="flex items-center gap-3">
         <AgentAvatar agentId={asked.agentId ?? asked.id} size="lg" status="waiting" />
-        <b className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em]">
-          <TextMorph>{title}</TextMorph>
-        </b>
+        {/* A sentence of content, not a state label: it wraps on a phone, where a morph's letters can't. */}
+        <b className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em]">{title}</b>
       </div>
-      <ApprovalBody approval={approval} together={together} now={now} onHandled={onHandled} onDone={onDone} />
+      <ApprovalBody
+        approval={approval}
+        together={together}
+        now={now}
+        shortcuts={shortcuts}
+        onHandled={onHandled}
+        onDone={onDone}
+      />
     </section>
   )
 }

@@ -15,10 +15,10 @@ const RECOVERY_USER_NAME = "bluechip recovery"
 
 const P256 = { name: "ECDSA", namedCurve: "P-256" } as const
 
-export const toBase64Url = (bytes: Uint8Array): string =>
+const toBase64Url = (bytes: Uint8Array): string =>
   btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")
 
-export const fromBase64Url = (text: string): Uint8Array =>
+const fromBase64Url = (text: string): Uint8Array =>
   Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (char) => char.charCodeAt(0))
 
 const bytesOf = (source: BufferSource): Uint8Array =>

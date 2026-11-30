@@ -134,11 +134,9 @@ const AccountRecoveryHandlers = HttpApiBuilder.group(
             cancelRecovery(world.account, "app") :
             []
           record(world.account, {
-            actor: "owner",
-            action: set ? "recovery.keySet" : "recovery.keyRemoved",
-            subjectType: "recoveryKey",
-            subjectId: key.id,
-            data: { label: key.label }
+            action: set ? "recoveryKey.add" : "recoveryKey.remove",
+            target: { type: "recoveryKey", id: key.id },
+            summary: `${key.label ?? "A recovery key"} ${set ? "set up for recovery" : "removed"}`
           })
           return [...ended, accountChanged(), notify(world.account, notificationOfRecoveryKey(key, set))]
         })
@@ -171,11 +169,9 @@ const RecoveryHandlers = HttpApiBuilder.group(
 
         preview.update((world) => {
           record(world.account, {
-            actor: "owner",
-            action: "recovery.signedIn",
-            subjectType: "passkey",
-            subjectId: account.recoveryKey!.id,
-            data: {}
+            action: "auth.signIn",
+            target: { type: "session", id: previewId("session", nextNumber(world.account)) },
+            summary: "Signed in with a recovery key on Chrome on Mac"
           })
         })
         return recoveringOf(account)
@@ -256,11 +252,9 @@ const RecoveringHandlers = HttpApiBuilder.group(
               executableAt: DateTime.add(now, { hours: RECOVERY_DELAY_HOURS })
             })
             record(world.account, {
-              actor: "system",
-              action: "recovery.requested",
-              subjectType: "recovery",
-              subjectId: request.id,
-              data: {}
+              action: "recovery.request",
+              target: { type: "recovery", id: request.id },
+              summary: "A recovery key asked to replace your passkeys"
             })
             return [accountChanged(), notify(world.account, notificationOfRecovery(request, { _tag: "Requested" }))]
           })
@@ -289,11 +283,9 @@ const RecoveringHandlers = HttpApiBuilder.group(
           ]
           world.account.devices = world.account.devices.filter((device) => device.current)
           record(world.account, {
-            actor: "system",
-            action: "recovery.completed",
-            subjectType: "recovery",
-            subjectId: request.id,
-            data: {}
+            action: "recovery.complete",
+            target: { type: "recovery", id: request.id },
+            summary: "Your passkeys were replaced by recovery"
           })
           return [accountChanged(), notify(world.account, notificationOfRecovery(request, { _tag: "Completed" }))]
         })

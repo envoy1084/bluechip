@@ -1,5 +1,4 @@
 // How each result card reads: its title and icon, what it says when its tool found nothing, and when it failed.
-import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { IconName } from "@bluechip/ui/icons/icon"
 import { dailyResetText, nextDailyReset } from "../../../lib/localTime.ts"
 import type { ReadTool } from "./readResult.ts"
@@ -102,7 +101,7 @@ export const RESULT_LOOK: Readonly<Record<ReadTool, ResultLook>> = {
     empty: "No templates.",
     failed: "Couldn't read the templates"
   },
-  listPolicies: { title: "Policies", icon: "shield", empty: "No policies.", failed: "Couldn't read the policies" },
+  listPolicies: { title: "Rules", icon: "shield", empty: "No rules.", failed: "Couldn't read the rules" },
   listMemories: {
     title: "What I remember",
     icon: "book",
@@ -136,10 +135,6 @@ export const failedText = (tool: ReadTool, problem: string | null): string => {
   const said = problem.trim()
   return `${start}. ${/[.!?]$/u.test(said) ? said : `${said}.`}`
 }
-
-/** Whether a trade waits for you: over its agent's largest trade, or approved and waiting for Face ID. */
-export const waitsForYou = (intent: Pick<Intent, "status">): boolean =>
-  intent.status === "needsApproval" || intent.status === "awaitingSignature"
 
 /** When the daily limits start again, from `now`: "Starts again at 05:30 your time, midnight UTC, in 5 h 20 min". */
 export const resetText = (now: Date): string => {

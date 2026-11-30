@@ -1,8 +1,9 @@
-// How automations read on screen: what a model answered, and each of the editor's choices in words.
+// How automations read on screen: each of the editor's choices in words.
 import type { Action, AutomationProblem, Trigger } from "@bluechip/domain/automations/Automation"
-import type { JudgmentAnswer, JudgmentPreset } from "@bluechip/domain/automations/conditions/Judgment"
+import type { JudgmentPreset } from "@bluechip/domain/automations/conditions/Judgment"
 import type { Weekday } from "@bluechip/domain/automations/Time"
-import { Conflict, InvalidAutomation, NotFound } from "@bluechip/domain/Errors"
+import { Conflict, InvalidAutomation, LimitReached, NotFound } from "@bluechip/domain/Errors"
+import { limitProblem } from "../../../lib/limitWords.ts"
 
 export const CREATED_BY: Readonly<Record<"owner" | "assistant" | "template", string>> = {
   owner: "You set it up",
@@ -15,10 +16,6 @@ const PRESETS: Readonly<Record<JudgmentPreset, string>> = {
   materiallyPositive: "Good news",
   earningsRelated: "About earnings"
 }
-
-/** A model's answer in words: "Yes, 82% sure", then its reason. */
-export const judgmentText = (answer: JudgmentAnswer): string =>
-  `${answer.verdict ? "Yes" : "No"}, ${Math.round(answer.confidence * 100)}% sure`
 
 /** One choice of a `choice` field in words; some depend on the rest of the entry (a fall is from a high). */
 export const choiceLabel = (type: string, field: string, value: string, config: unknown): string => {
@@ -67,7 +64,7 @@ export const ACTION_EXAMPLES: Readonly<Record<Action["type"], string>> = {
 }
 
 /** Waits between two fires the settings offer, in minutes. */
-export const COOLDOWNS: ReadonlyArray<{ readonly minutes: number; readonly label: string }> = [
+const COOLDOWNS: ReadonlyArray<{ readonly minutes: number; readonly label: string }> = [
   { minutes: 0, label: "No wait" },
   { minutes: 15, label: "15 min" },
   { minutes: 60, label: "1 hour" },
@@ -75,6 +72,23 @@ export const COOLDOWNS: ReadonlyArray<{ readonly minutes: number; readonly label
   { minutes: 24 * 60, label: "1 day" },
   { minutes: 7 * 24 * 60, label: "1 week" }
 ]
+
+/**
+ * The waits the settings offer under a plan whose runs must be at least `minimumSeconds` apart: shorter ones are left
+ * out, except the one already chosen, so an automation saved before keeps showing what it has. A schedule runs at
+ * most once a day, so every wait fits it.
+ */
+export const cooldownChoices = (
+  minimumSeconds: number,
+  chosenMinutes: number,
+  scheduled: boolean
+): ReadonlyArray<{ readonly minutes: number; readonly label: string }> => {
+  const fits = (minutes: number) => scheduled || minutes * 60 >= minimumSeconds || minutes === chosenMinutes
+  const offered = COOLDOWNS.filter((option) => fits(option.minutes))
+  return offered.some((option) => option.minutes === chosenMinutes) ?
+    offered :
+    [...offered, { minutes: chosenMinutes, label: `${chosenMinutes} min` }]
+}
 
 export const WEEKDAYS: ReadonlyArray<{ readonly day: Weekday; readonly label: string; readonly name: string }> = [
   { day: "monday", label: "Mon", name: "Monday" },
@@ -109,6 +123,7 @@ export const saveProblem = (error: unknown): string => {
       "This was already saved. Refresh the page to see it."
   }
   if (error instanceof NotFound) return "This automation or its agent is gone, so nothing was saved."
+  if (error instanceof LimitReached) return limitProblem(error)
   return "We couldn't reach bluechip just now. Nothing changed, so try again."
 }
 

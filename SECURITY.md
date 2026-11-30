@@ -1,7 +1,7 @@
 # Security policy
 
-bluechip runs an open beta on paper money (Base Sepolia, test tokens worth nothing). Its contracts have not had an
-external audit yet; mainnet follows one.
+bluechip is in development. Its contracts have had internal reviews but no external audit, and they are not deployed
+on Base Sepolia (paper money) or Base until an internal audit is done.
 
 ## Report a vulnerability
 
@@ -18,24 +18,36 @@ Include:
 
 Redact API keys, tokens, credentials and personal data.
 
+## What bluechip promises
+
+- An account is a Kernel smart account whose owners are passkeys on Namera's `WebAuthnValidator`. Only an owner's
+  signature sends money out of the account or changes an agent's rules.
+- An agent is a session key whose rules are enforced onchain: `TradePolicy` decides which venues, pairs and amounts it
+  may call, and `TradeGuard` measures what moved and runs its rules (`contracts/src/rules/`). The server can't take it
+  past them, and it can never send money out of the account.
+- A recovery key may only ask for owner changes, and `RecoveryDelayPolicy` makes them wait 48 hours onchain. Only
+  Smart Sessions may consume a request, and a request lapses 14 days after it is due.
+  bluechip's guard key may only cancel a pending recovery, never start or speed one.
+- Agents' keys are sealed at rest. The event log, the audit log and usage are append-only: a trigger refuses updates
+  and deletes, and the server's database role (`bluechip_app`) may only insert into them.
+
 ## Scope
 
 In scope:
 
-- **Contracts** (`contracts/`): `AerodromeTradePolicy`, `TradeGuard` and its rules, `RecoveryDelayPolicy`, and how
-  bluechip compiles an agent's session from them. For example, an agent's session key doing anything outside its
-  policies, a recovery that skips or shortens its 48-hour delay, or a trade that escapes the Chainlink price check.
+- **Contracts** (`contracts/`): `TradePolicy`, `TradeGuard` and its rules, `RecoveryDelayPolicy`, and how bluechip
+  compiles an agent's session from them. For example, an agent's session key doing anything outside its rules, a
+  recovery that skips or shortens its 48-hour delay, or a trade that escapes the Chainlink price check.
 - **The server** (`apps/server`): authentication and sessions, passkey verification, access to another user's data,
-  sealed agent keys, the bluechip guard key doing more than cancel a recovery, the Telegram bot and the assistant's
-  tools acting past their risk levels.
+  sealed agent keys, the guard key doing more than cancel a recovery, editing the append-only logs, the admin console
+  and support access, the Telegram bot and the assistant's tools acting past their risk levels.
 - **The web app** (`apps/web`): cross-site scripting, signing something other than what the screen shows, leaking
   session data.
 
 Out of scope: findings that need a compromised device or passkey, denial of service by volume, missing best-practice
 headers without a concrete impact, and vulnerabilities solely in a dependency (report those to that project).
 
-Test against your own local stack (`pnpm dev`) or your own paper money account. Do not access other users' data,
-disrupt the public deployments, or spam the faucet.
+Test against your own local stack (`pnpm dev`). Do not access other users' data or disrupt any public site.
 
 ## Disclosure
 

@@ -15,7 +15,7 @@ import { type Address, keccak256, type LocalAccount, stringToHex } from "viem"
 import { privateKeyToAccount } from "viem/accounts"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
-import { decryptKey, newAgentKey } from "./Keys.ts"
+import { decryptKey, newAgentKey } from "../../platform/keys/Sealing.ts"
 import { agentSessions, sessionKeys, sessionPolicies } from "./tables.ts"
 
 export type SessionRow = typeof agentSessions.$inferSelect

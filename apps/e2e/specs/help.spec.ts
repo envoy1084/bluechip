@@ -21,7 +21,9 @@ test.describe("help center", () => {
 
     await expect(page).toHaveURL(/\/help\/gas$/)
     await expect(page.getByRole("heading", { name: "Gas", level: 1 })).toBeVisible()
-    await expect(page.getByRole("region", { name: "Who pays gas" })).toContainText("bluechip pays it for you today")
+    await expect(page.getByRole("region", { name: "Who pays gas" })).toContainText(
+      "bluechip pays it for the trades you sign yourself, always."
+    )
     await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Help" }).click()
     await expect(page).toHaveURL(/\/help$/)
   })

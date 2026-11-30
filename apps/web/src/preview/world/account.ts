@@ -2,7 +2,6 @@
 // the devices and chats that reach you, your notifications and where they go, the audit log, and your deposits and
 // withdrawals. The mock API and the panel change it in place.
 import type { Device, Passkey, User } from "@bluechip/domain/Account"
-import type { AuditEvent } from "@bluechip/domain/audit/Audit"
 import type { ChannelLink } from "@bluechip/domain/channels/Channel"
 import type { Address, PasskeyId, RecoveryRequestId } from "@bluechip/domain/Ids"
 import type { Usdc } from "@bluechip/domain/market/Units"
@@ -10,10 +9,12 @@ import type { Channel, Notification, NotificationKind, QuietHours } from "@bluec
 import type { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import type { PushDevice } from "@bluechip/domain/push/Push"
 import type { RecoveryKey, RecoveryRequest } from "@bluechip/domain/recovery/Recovery"
-import { makeAudit, makeTransfers } from "./account/history.ts"
+import { type AuditDraft, startingAudit } from "./account/audit.ts"
+import { makeTransfers } from "./account/history.ts"
 import { makeNotifications } from "./account/notifications.ts"
 import { makeSecurity, PUSH_PUBLIC_KEY } from "./account/security.ts"
 import type { Cast } from "./cast.ts"
+import type { PlanSlice } from "./plan.ts"
 
 /** A change prepared for a passkey to sign, kept until it is confirmed. */
 export type Signing =
@@ -45,8 +46,8 @@ export interface AccountSlice {
   quietHours: QuietHours | null
   /** Newest first. */
   notifications: Array<Notification>
-  /** Newest first. */
-  audit: Array<AuditEvent>
+  /** What the audit log recorded other than trades' steps (see `audit.ts`), oldest first. */
+  audit: Array<AuditDraft>
   /** Newest first. */
   transfers: Array<Transfer>
   /** Changes prepared for a passkey to sign, by their signing request's id. */
@@ -55,8 +56,9 @@ export interface AccountSlice {
   nextId: number
 }
 
-export const makeAccount = (cast: Cast, now: Date): AccountSlice => {
+export const makeAccount = (cast: Cast, now: Date, plan: PlanSlice): AccountSlice => {
   const security = makeSecurity(cast, now)
+  const transfers = makeTransfers(cast, now)
 
   return {
     user: security.user,
@@ -81,8 +83,8 @@ export const makeAccount = (cast: Cast, now: Date): AccountSlice => {
     ),
     quietHours: cast.scenario === "heavy" ? { from: "22:00", to: "07:00" } : null,
     notifications: makeNotifications(cast, now),
-    audit: makeAudit(cast, now, security),
-    transfers: makeTransfers(cast, now),
+    audit: startingAudit(cast, now, security, plan, transfers),
+    transfers,
     signing: new Map(),
     nextId: 10_000
   }

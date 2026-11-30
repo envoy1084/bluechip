@@ -2,21 +2,21 @@ import type { Agent } from "@bluechip/domain/agents/Agent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { trade } from "@bluechip/domain/policies/Trade"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { SectionHeader } from "@bluechip/ui/layout/section-header"
 import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ComponentType, ReactNode } from "react"
-import { IllustratedEmpty } from "../../../components/IllustratedEmpty.tsx"
-import { SectionHeader } from "../../../components/layout/SectionHeader.tsx"
 import { useAgentState } from "../../../hooks/useAgentState.ts"
 import { useNow } from "../../../hooks/useNow.ts"
 import { limitLine } from "../../../lib/agentState.ts"
 import { useAgentPage } from "../components/detail/AgentPageContext.ts"
+import type { TradeById } from "../components/detail/journal/JournalLines.tsx"
 import { JournalSection } from "../components/detail/journal/JournalSection.tsx"
 import { PoliciesSection } from "../components/detail/PoliciesSection.tsx"
 import { AgentResults } from "../components/detail/results/AgentResults.tsx"
-import { SessionHistory } from "../components/detail/SessionHistory.tsx"
 import { UsageCard } from "../components/detail/UsageCard.tsx"
 
 /** A section another feature draws for the agent, with stock names. */
@@ -25,7 +25,7 @@ type Section = ComponentType<{ agent: Agent; nameOf: (symbol: StockSymbol) => st
 /**
  * Its rules, and beside them trading with it while it can trade (the trade box comes from the intents feature). Done
  * for today, it says until when instead; a rebalancer trades only back to its mix, so it offers a rebalance, which the
- * assistant proposes.
+ * assistant proposes. Below, its trades in line and its gas; a draft has neither until it's locked.
  */
 export function AgentOverviewScreen({ Trade }: Readonly<{ Trade: Section }>) {
   const { agent, nameOf, usage } = useAgentPage()
@@ -40,13 +40,15 @@ export function AgentOverviewScreen({ Trade }: Readonly<{ Trade: Section }>) {
     null
 
   return (
-    <div
-      className={side === null ?
-        "grid gap-4" :
-        "grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"}
-    >
-      <PoliciesSection agent={agent} nameOf={nameOf} />
-      {side}
+    <div className="grid gap-6">
+      <div
+        className={side === null ?
+          "grid gap-4" :
+          "grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"}
+      >
+        <PoliciesSection agent={agent} nameOf={nameOf} />
+        {side}
+      </div>
     </div>
   )
 }
@@ -99,12 +101,6 @@ function DoneForToday({ agent, limit }: Readonly<{ agent: Agent; limit: string |
   )
 }
 
-/** What it did and why, as it happened. */
-export function AgentJournalScreen() {
-  const { agent } = useAgentPage()
-  return <JournalSection agent={agent} />
-}
-
 /** What it contributed: profit, what it bought and sold, its costs and what its policies held back. */
 export function AgentResultsScreen() {
   const { agent } = useAgentPage()
@@ -126,13 +122,8 @@ export function AgentUsageScreen() {
   )
 }
 
-/** Its trades (from the intents feature), then each time its rules were locked. */
-export function AgentHistoryScreen({ Activity }: Readonly<{ Activity: Section }>) {
-  const { agent, nameOf } = useAgentPage()
-  return (
-    <div className="grid gap-4">
-      <Activity agent={agent} nameOf={nameOf} />
-      <SessionHistory agent={agent} nameOf={nameOf} />
-    </div>
-  )
+/** Everything it did and why, as one timeline; its trades drawn by the intents feature, which the route passes in. */
+export function AgentHistoryScreen({ Trade }: Readonly<{ Trade: TradeById }>) {
+  const { agent } = useAgentPage()
+  return <JournalSection agent={agent} Trade={Trade} />
 }

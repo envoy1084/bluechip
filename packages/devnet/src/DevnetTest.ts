@@ -1,6 +1,6 @@
 /**
- * The devnet in a test file: this worker's `Devnet`, with the chain client, its deployment and `DevChain` on it. The project's
- * Vitest `globalSetup` must serve the devnet (`globalSetup.ts`).
+ * The devnet in a test file: this worker's `Devnet`, with the chain client, its deployment, `DevChain` and
+ * `TestAgents` on it. The project's Vitest `globalSetup` must serve the devnet (`globalSetup.ts`).
  *
  * @since 0.0.0
  */
@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer"
 import { Server } from "prool/vitest"
 import { inject } from "vitest"
 import { contextKey, Devnet, type DevnetContext, stateKey } from "./Devnet.ts"
+import { TestAgents } from "./TestAgents.ts"
 
 declare module "vitest" {
   interface ProvidedContext {
@@ -16,28 +17,31 @@ declare module "vitest" {
   }
 }
 
-/**
- * This worker's devnet with `ChainClient`, `ChainDeployment` and `DevChain`, for `layer(...)` in a test file.
- *
- * @stability unstable
- * @category layers
- * @since 0.0.0
- */
-export const layer = Layer.provideMerge(Devnet.layerChain, Devnet.layer(inject(contextKey)))
+const withChain = <A, E, R>(devnet: Layer.Layer<Devnet | A, E, R>) => {
+  // Fresh: the chain layer is memoized, and a shared one would talk to another devnet's chain.
+  const chain = Layer.provideMerge(Layer.fresh(Devnet.layerChain), devnet)
+  return Layer.provideMerge(TestAgents.layer, chain)
+}
 
 /**
- * A devnet of the file's own (`Devnet.layerIsolated`) with `ChainClient`, `ChainDeployment` and `DevChain`, for tests that move the
- * chain's clock, which must never move on the worker's shared chain.
+ * This worker's devnet with `ChainClient`, `ChainDeployment`, `DevChain` and `TestAgents`, for `layer(...)` in a
+ * test file. Experimental, as `TestAgents` is.
  *
- * @stability unstable
+ * @stability experimental
  * @category layers
  * @since 0.0.0
  */
-export const layerIsolated = Layer.provideMerge(
-  // Fresh: the chain layer is memoized, and the shared one would talk to the worker's chain.
-  Layer.fresh(Devnet.layerChain),
-  Devnet.layerIsolated(inject(stateKey))
-)
+export const layer = withChain(Devnet.layer(inject(contextKey)))
+
+/**
+ * A devnet of the file's own (`Devnet.layerIsolated`) with the same services and `DevnetClock`, for tests that move the
+ * chain's clock, which must never move on the worker's shared chain. Experimental, as `TestAgents` is.
+ *
+ * @stability experimental
+ * @category layers
+ * @since 0.0.0
+ */
+export const layerIsolated = withChain(Devnet.layerIsolated(inject(stateKey)))
 
 /**
  * This worker's Anvil and Alto URLs, for code that reads them from config (such as `BUNDLER_URL`).

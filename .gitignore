@@ -315,3 +315,5 @@ packages/devnet/contracts/cache/
 contracts/out/
 contracts/cache/
 contracts/dependencies/
+# Forge scripts' runs and dry runs: `contracts record` reads them into the committed contracts/deployments/.
+contracts/broadcast/

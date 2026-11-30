@@ -12,6 +12,7 @@ import { count, CronLag, CronRuns, record, WorkflowDuration } from "../telemetry
  */
 export const measuredCron = <E, R>(options: Parameters<typeof ClusterCron.make<E, R>>[0]) =>
   ClusterCron.make({
+    shardGroup: "singletons",
     ...options,
     execute: Effect.gen(function*() {
       const scheduled = yield* ClusterCron.CurrentScheduledTime

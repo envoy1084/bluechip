@@ -4,11 +4,12 @@ import { expect, type Page, test as base } from "@playwright/test"
 import { addAuthenticator, type Authenticator } from "./authenticator.ts"
 import { Chain } from "./chain.ts"
 import { Replies } from "./replies.ts"
-import { signUp, type User } from "./users.ts"
+import { clientAddress, signUp, type User } from "./users.ts"
 
 // What a healthy page still logs: Chromium's note that bluechip's passkeys allow only P-256 (ES256; the account's
 // onchain verifier needs it), GPU notices from headless WebGL, and the failed load Chromium logs for each 4xx answer
-// (a signed-out visitor's account check, a refused trade). Server errors are caught from the responses instead.
+// (a signed-out visitor's account check, a refused trade, a plan's limit). Server errors are caught from the responses
+// instead.
 const ignoredConsole = [
   /pubKeyCredParams is missing/,
   /GL Driver Message/,
@@ -38,6 +39,11 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+  // Each test is a person on a network of their own (see `clientAddress`).
+  extraHTTPHeaders: async ({ browserName: _browserName }, use) => {
+    await use({ "x-forwarded-for": clientAddress() })
+  },
+
   page: async ({ page }, use) => {
     await page.route(/metadata\.coinbase\.com/, (route) => route.fulfill({ contentType: "image/png", body: pixel }))
     await use(page)

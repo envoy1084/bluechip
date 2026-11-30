@@ -1,5 +1,6 @@
 import { BluechipApi } from "@bluechip/domain/Api"
 import { ContractVersion, contractVersionHeader } from "@bluechip/domain/Contract"
+import { LimitReached } from "@bluechip/domain/Errors"
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -9,12 +10,14 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as AtomHttpApi from "effect/reactivity/AtomHttpApi"
 import * as Reactivity from "effect/reactivity/Reactivity"
+import * as Schema from "effect/Schema"
 import { replaySessionId, track } from "../analytics.ts"
+import { reportLimitReached } from "./limitRefusals.ts"
 import { apiOrigin } from "./origin.ts"
 import { sessionAfter } from "./session.ts"
 
 /** The header that names the session replay a request comes from, so the server's events and spans link to it. */
-export const replaySessionHeader = "x-bluechip-replay-session"
+const replaySessionHeader = "x-bluechip-replay-session"
 
 // `/api/<group>/…`: the endpoint group, for `api_error`. The live stream's drops are reconnects, not errors.
 const reportApiError = (url: string, error: string) => {
@@ -35,11 +38,20 @@ const followSession = (status: number, url: string) =>
     if (Option.isSome(reactivity)) reactivity.value.invalidateUnsafe([accountReactivityKey])
   })
 
+// A refusal by the plan's limits, told to every form's notice (`LimitSlot`) whichever endpoint refused it. Other 429s
+// (a rate limit, the faucet's) aren't one, and the caller still gets every 429 as its typed error.
+const reportRefusal = (body: Effect.Effect<unknown, unknown>) =>
+  body.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.toCodecJson(LimitReached))),
+    Effect.tap((refusal) => Effect.sync(() => reportLimitReached(refusal))),
+    Effect.ignore
+  )
+
 /**
  * The typed client for `BluechipApi`, with atoms for queries and mutations. Requests go to the server's origin
  * (`apiOrigin`: its own domain on paper and production, the page's own under Vite's proxy) with the session cookie,
  * the live stream's included. Each carries the replay's session when analytics is on; a server error or a request that never arrived is an `api_error` event
- * (failures the API names are answers, and the server's events count them). A 401 after the account was shown reads
+ * (failures the API names are answers, and the server's events count them). A plan's refusal (`LimitReached`) is told to the forms' notices. A 401 after the account was shown reads
  * the account again, so the signed-in frame says you were signed out.
  */
 export class BluechipApiClient extends AtomHttpApi.Service<BluechipApiClient>()("@bluechip/web/BluechipApiClient", {
@@ -57,7 +69,10 @@ export class BluechipApiClient extends AtomHttpApi.Service<BluechipApiClient>()(
     HttpClient.tap((response) =>
       Effect.suspend(() => {
         if (response.status >= 500) reportApiError(response.request.url, String(response.status))
-        return followSession(response.status, response.request.url)
+        return Effect.andThen(
+          followSession(response.status, response.request.url),
+          response.status === 429 ? reportRefusal(response.json) : Effect.void
+        )
       })
     ),
     HttpClient.tapError((error) => Effect.sync(() => reportApiError(error.request.url, error.reason._tag)))
@@ -96,3 +111,9 @@ export const channelsReactivityKey = "channels"
 
 /** Passkeys, devices and the recovery refetch when this key is invalidated (live `AccountChanged` events). */
 export const securityReactivityKey = "security"
+
+/** The plan, its usage and limits refetch when this key is invalidated (live `plan` area changes). */
+export const planReactivityKey = "plan"
+
+/** What bluechip has switched off refetches when this key is invalidated (a reconnect, or its own interval). */
+export const systemReactivityKey = "system"

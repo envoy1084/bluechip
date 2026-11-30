@@ -122,7 +122,10 @@ export const ActivityHandlers = HttpApiBuilder.group(
           const items = [
             ...(kind === "cash" ? [] : market.trades.map(({ trade }) => ({
               at: trade.createdAt.epochMilliseconds,
-              item: ActivityItem.cases.Trade.make({ trade })
+              item: ActivityItem.cases.Trade.make({
+                trade,
+                intentId: market.intents.find(({ intent }) => intent.tradeId === trade.id)?.intent.id ?? null
+              })
             }))),
             ...(kind === "trades" ? [] : market.transfers.map((transfer) => ({
               at: transfer.createdAt.epochMilliseconds,

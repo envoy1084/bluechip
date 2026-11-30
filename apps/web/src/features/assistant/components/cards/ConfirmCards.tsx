@@ -1,7 +1,7 @@
 // The cards bluechip applies when you confirm them: pausing or resuming agents, saving a template, keeping a memory.
 import type { Card } from "@bluechip/domain/assistant/Card"
 import { TemplateId, TEMPLATES } from "@bluechip/domain/policies/Templates"
-import { AgentControlCard as AgentControlView } from "@bluechip/ui/bluechip/agent-control-card"
+import { AgentCard } from "@bluechip/ui/bluechip/agent-card"
 import { MemoryCard as MemoryView } from "@bluechip/ui/bluechip/memory-card"
 import { SaveTemplateCard as SaveTemplateView } from "@bluechip/ui/bluechip/save-template-card"
 import { ButtonLink } from "@bluechip/ui/components/button"
@@ -23,7 +23,8 @@ export function AgentControlCard(
   const answer = useCardAnswer(card, onCard)
 
   return (
-    <AgentControlView
+    <AgentCard
+      layout="control"
       action={card.action}
       agentName={card.agentName}
       status={card.status}

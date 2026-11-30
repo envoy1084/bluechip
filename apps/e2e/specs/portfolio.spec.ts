@@ -1,10 +1,5 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures/test.ts"
-import { giveShares } from "../utils/trading.ts"
-
-// Each stock is a link to its page; cash is a button that opens Add cash.
-const holdingRows = (page: Page) =>
-  page.getByRole("region", { name: "Holdings" }).locator("[data-slot=holding-row], [data-slot=cash-holding-row]")
+import { giveShares, holdingRows } from "../utils/trading.ts"
 
 test.describe("portfolio", () => {
   test("with no money, it says how to start", async ({ page, user: _user }) => {
@@ -36,7 +31,8 @@ test.describe("portfolio", () => {
 
     const money = page.getByRole("region", { name: "Your money" })
     await expect(money).toContainText("$1,000.00")
-    await expect(money.getByRole("img")).toHaveCount(0)
+    // The mix has a card of its own: your money shows no allocation bar.
+    await expect(money.getByRole("img", { name: /Cash/ })).toHaveCount(0)
     await expect(money.getByRole("button", { name: "Add cash" })).toHaveCount(0)
   })
 

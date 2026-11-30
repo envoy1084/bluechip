@@ -2,7 +2,6 @@ import { buttonVariants } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Halftone, type Palette } from "@bluechip/ui/motion/halftone"
 import { Scramble } from "@bluechip/ui/motion/scramble"
-import { useRef } from "react"
 import { AppLink } from "../../../components/AppLink.tsx"
 import { track } from "../../../lib/analytics.ts"
 import { useInView } from "../hooks/useInView.ts"
@@ -17,8 +16,7 @@ const ON_BLUE: Palette = ["#4c76ff", "#7f9dff", "#c6d3ff", "#ffffff"]
  * agent, fly in white halftone beside the way in.
  */
 export function FinalCta() {
-  const root = useRef<HTMLDivElement>(null)
-  const seen = useInView(root)
+  const { ref: root, isIntersecting: seen } = useInView()
 
   return (
     <section aria-labelledby="landing-final" className="bg-white px-4 py-20 sm:px-6 sm:py-28">

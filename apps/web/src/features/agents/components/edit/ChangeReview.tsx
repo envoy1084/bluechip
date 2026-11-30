@@ -4,25 +4,30 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { compareSpecs, policyOf } from "@bluechip/domain/policies/Catalog"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
-import { Alert, AlertDescription, AlertTitle } from "@bluechip/ui/components/alert"
+import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomSet } from "@effect/atom-react/Hooks"
+import { LimitSlot } from "../../../../components/LimitSlot.tsx"
 import { changeAgentAtom } from "../../atoms/agents.ts"
+import type { SpecChecking } from "../../hooks/useAgentForm.ts"
 import { useAgentSigning } from "../../hooks/useAgentSigning.ts"
-import { useSpecCheck } from "../../hooks/useSpecCheck.ts"
 import { AgentAtAGlance } from "../spec/AgentAtAGlance.tsx"
+import { CheckAlerts } from "../spec/CheckAlerts.tsx"
 import { SpecChangeRows } from "../spec/SpecChangeRows.tsx"
 
 /**
- * The change as bluechip reads it (`POST /sessions/check` against the rules in force): each policy that moves, what
+ * The change as bluechip reads it (the form's spec check against the rules in force): each policy that moves, what
  * its values were and become, whether that's tighter or looser, and what the agent could do after. Every change is
  * a new session locked onchain, so all of them take Face ID.
  */
 export function ChangeReview(
-  { agent, spec, nameOf, onBack, onSent }: Readonly<{
+  { agent, spec, checking, onRetry, nameOf, onBack, onSent }: Readonly<{
     agent: Agent
     spec: AgentSpec
+    /** The form's spec check of `spec` against the rules in force. */
+    checking: SpecChecking
+    onRetry: () => void
     nameOf: (symbol: StockSymbol) => string
     onBack: () => void
     onSent: (agent: Agent) => void
@@ -30,7 +35,6 @@ export function ChangeReview(
 ) {
   const change = useAtomSet(changeAgentAtom, { mode: "promise" })
   const { signing, sign } = useAgentSigning()
-  const { checking, retry } = useSpecCheck(spec, agent.spec)
 
   const check = checking.status === "checked" ? checking.check : undefined
   const changes = check?.changes ?? compareSpecs(agent.spec, spec)
@@ -66,29 +70,9 @@ export function ChangeReview(
 
       <AgentAtAGlance spec={spec} nameOf={nameOf} lockedLine="These changes aren't locked yet" />
 
-      {checking.status === "failed" && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            We couldn't check this change just now.{" "}
-            <button type="button" className="font-semibold underline" onClick={retry}>Try again</button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {problems.length > 0 && (
-        <Alert variant="destructive">
-          <AlertTitle>These rules can't be locked yet</AlertTitle>
-          <AlertDescription>
-            <ul className="grid gap-1">
-              {problems.map((found) => (
-                <li key={`${found.policy}-${found.field}-${found.message}`}>
-                  {policyOf(found.policy).title}: {found.message}
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
-      )}
-      {signing.status === "failed" && (
+      <CheckAlerts checking={checking} onRetry={onRetry} what="this change" />
+      <LimitSlot limits={["sessions.installsPerMonth"]} />
+      {signing.status === "failed" && !signing.limited && (
         <Alert variant="destructive">
           <AlertDescription>{signing.message}</AlertDescription>
         </Alert>

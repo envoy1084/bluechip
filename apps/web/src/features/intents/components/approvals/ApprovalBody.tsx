@@ -1,21 +1,24 @@
-import { describeDecision, describeLeg } from "@bluechip/domain/intents/Describe"
+import { describeLeg } from "@bluechip/domain/intents/Describe"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import { Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
-import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
 import { Spinner } from "@bluechip/ui/components/spinner"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
+import { useHotkeys } from "@tanstack/react-hotkeys"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../../lib/amounts.ts"
 import { nothingMoved, tradeOutcome, tradesOutcome, type TradeStage } from "../../../../lib/tradeOutcome.ts"
 import type { useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { useLatestIntents } from "../../hooks/useLatestIntent.ts"
+import { decisionText } from "../../model/decisionText.ts"
 import { clockTime, expiresIn, sentLeg } from "../../model/intentText.ts"
+import { LegChips } from "../LegChips.tsx"
+import { RouteLink } from "../RouteLink.tsx"
 
 type Approval = ReturnType<typeof useApproveIntent>
 
@@ -33,12 +36,16 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
       {trades.map((intent) => {
         const stock = stockOf(intent.leg.symbol)
         const price = stock?.price?.price ?? stock?.reference?.price ?? null
-        const { amount } = intent.leg
-        // "You get about 0.26 shares at $190.62 a share", or what a sale brings in.
+        const { amount, side } = intent.leg
+        // "You get about 0.26 shares at $190.62 a share", what a sale brings in, or how much of a stock a switch moves.
         const estimate = price === null ?
           null :
           "usdc" in amount ?
           `You get about ${formatShareCount(shareCount(sharesFor(Usdc.make(amount.usdc), price)))}` :
+          side === "switch" ?
+          `About ${formatMoney(usdcDollars(valueOf(Shares.make(amount.shares), price)))} of ${
+            nameOf(intent.leg.symbol)
+          }` :
           `You receive about ${formatMoney(usdcDollars(valueOf(Shares.make(amount.shares), price)))}`
         const atPrice = price === null ? null : `${estimate} at ${formatMoney(priceDollars(price))} a share`
         // A plan can trade one stock twice, in two steps: the step tells them apart.
@@ -47,7 +54,7 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
 
         return (
           <li key={intent.id} className="flex items-center gap-3 py-2.5">
-            <TickerChip symbol={intent.leg.symbol} size="sm" />
+            <LegChips leg={intent.leg} size="sm" />
             <div className="grid min-w-0 flex-1 gap-0.5">
               <b className="text-label font-semibold">{describeLeg(intent.leg, nameOf)}</b>
               {line === null ? null : <span className="text-label-sm text-g-500 tabular-nums">{line}</span>}
@@ -59,7 +66,7 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
   )
 }
 
-/** After Face ID: one outcome for everything it sent, until each trade lands. */
+/** After Face ID: one outcome for everything it sent, until each trade lands, then how each filled one was routed. */
 function Sent(
   { trades, onDone }: Readonly<{ trades: ReadonlyArray<Intent>; onDone?: (() => void) | undefined }>
 ) {
@@ -72,14 +79,26 @@ function Sent(
   const settled = stages.every((stage) => stage === "filled" || stage === "failed")
 
   return (
-    <Outcome
-      tone={text.tone}
-      title={text.title}
-      description={text.description}
-      actions={settled && onDone !== undefined ?
-        <Button variant="secondary" className="w-full" onClick={onDone}>Done</Button> :
-        undefined}
-    />
+    <div className="grid gap-3">
+      <Outcome
+        tone={text.tone}
+        title={text.title}
+        description={text.description}
+        actions={settled && onDone !== undefined ?
+          <Button variant="secondary" className="w-full" onClick={onDone}>Done</Button> :
+          undefined}
+      />
+      {latest.map((intent) =>
+        intent.status === "filled" && intent.tradeId !== null ?
+          (
+            <p key={intent.id} className="flex flex-wrap items-center gap-x-1.5 text-label-sm text-g-600">
+              {latest.length > 1 ? <span className="font-semibold">{nameOf(intent.leg.symbol)}</span> : null}
+              <RouteLink id={intent.id} tradeId={intent.tradeId} />
+            </p>
+          ) :
+          null
+      )}
+    </div>
   )
 }
 
@@ -90,10 +109,12 @@ function Sent(
  * to its end; declined, it says nothing moved. A Face ID you close is a quiet note, and the approval waits on.
  */
 export function ApprovalBody(
-  { approval, together, now, onHandled, onDone }: Readonly<{
+  { approval, together, now, shortcuts = false, onHandled, onDone }: Readonly<{
     approval: Approval
     together: ReadonlyArray<Intent>
     now: Date
+    /** A approves and D declines while the trade waits. */
+    shortcuts?: boolean
     /** Approve or Decline was pressed: the caller may keep the card until Done. */
     onHandled?: () => void
     onDone?: () => void
@@ -102,6 +123,26 @@ export function ApprovalBody(
   const { approve, decline, flow, intent } = approval
   const trades = [intent, ...together]
   const busy = flow.status === "preparing" || flow.status === "signing" || flow.status === "declining"
+  const answered = flow.status === "approved" || flow.status === "declined"
+
+  const onApprove = () => {
+    onHandled?.()
+    void approve()
+  }
+  const onDecline = () => {
+    onHandled?.()
+    void decline()
+  }
+  // Only the row with the shortcuts registers them: a list of approvals would otherwise register A and D once per row.
+  useHotkeys(
+    shortcuts ?
+      [
+        { hotkey: "A", callback: onApprove, options: { meta: { name: "Approve with Face ID" } } },
+        { hotkey: "D", callback: onDecline, options: { meta: { name: "Decline" } } }
+      ] :
+      [],
+    { enabled: !busy && !answered }
+  )
 
   if (flow.status === "approved") return <Sent trades={trades} onDone={onDone} />
   if (flow.status === "declined") {
@@ -118,8 +159,9 @@ export function ApprovalBody(
       <Trades trades={trades} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-label-sm text-g-600">
-          {intent.decision === null ? "It needs your Face ID." : describeDecision(intent.decision)} Asked at{" "}
-          {clockTime(intent.createdAt)}.
+          {intent.decision === null ?
+            "It needs your Face ID." :
+            decisionText(intent.decision, { besideStatus: false, now })} Asked at {clockTime(intent.createdAt)}.
         </span>
         {intent.expiresAt === null ?
           null :
@@ -142,10 +184,8 @@ export function ApprovalBody(
           size="sm"
           loading={flow.status === "declining"}
           disabled={busy}
-          onClick={() => {
-            onHandled?.()
-            void decline()
-          }}
+          aria-keyshortcuts={shortcuts ? "D" : undefined}
+          onClick={onDecline}
         >
           {together.length === 0 ? "Decline" : "Decline all"}
         </Button>
@@ -153,10 +193,8 @@ export function ApprovalBody(
           size="sm"
           disabled={busy}
           aria-busy={busy || undefined}
-          onClick={() => {
-            onHandled?.()
-            void approve()
-          }}
+          aria-keyshortcuts={shortcuts ? "A" : undefined}
+          onClick={onApprove}
         >
           {flow.status === "preparing" || flow.status === "signing" ?
             <Spinner size={14} /> :

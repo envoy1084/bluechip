@@ -2,11 +2,11 @@
 export const QUESTIONS: ReadonlyArray<readonly [string, string]> = [
   [
     "Can an agent take my money?",
-    "No. An agent can only trade the stocks you allow, inside its limits, and Base checks every trade it sends. It can never send money out of your account or change its own limits; changing them takes your Face ID."
+    "No. An agent can only trade the stocks you allow, inside its rules, and Base checks every trade it sends. It can never send money out of your account or change its own rules; changing them takes your Face ID."
   ],
   [
     "What are tokenized stocks?",
-    "Coinbase's tokens on Base that track US stocks like Apple and Nvidia. bluechip prices each one with Chainlink's feed for it and trades it against USDC, your cash, on Aerodrome."
+    "Coinbase's tokens on Base that track US stocks like Apple and Nvidia. bluechip prices each one with Chainlink's feed for it and trades it against USDC, your cash, on Aerodrome, KyberSwap or 0x, wherever it brings the most after gas."
   ],
   [
     "What happens when the market is closed?",
@@ -18,7 +18,7 @@ export const QUESTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "Who pays for gas?",
-    "Every trade on Base costs a little gas. Unless bluechip pays it for you, it's paid in ETH from your account, and each agent has a gas budget for the day."
+    "Every trade on Base costs a little gas. bluechip sponsors it from your plan's monthly budget; after that it's paid in USDC from your cash, or your agents' trades wait for next month if you'd rather. Each agent has a gas budget for the day too."
   ],
   [
     "Who can use bluechip?",
@@ -26,6 +26,6 @@ export const QUESTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "Is this financial advice?",
-    "No. Agents act only on the instructions and limits you set. Prices go down as well as up, and you decide what your agents may do."
+    "No. Agents act only on the instructions and rules you set. Prices go down as well as up, and you decide what your agents may do."
   ]
 ]

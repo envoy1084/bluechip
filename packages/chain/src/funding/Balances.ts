@@ -43,14 +43,19 @@ const multicall3Abi = parseAbi([
 ])
 
 /**
- * Every account's balance of every asset token, all at the same block, with that block's number and time. One
- * `eth_call` per 200 accounts: the first also asks Multicall3 for the block, the rest read at that block.
+ * Every account's balance of every asset token, all at the same block (the latest, or `blockNumber`), with that block's
+ * number and time. One `eth_call` per 200 accounts: the first also asks Multicall3 for the block, the rest read at that
+ * block.
  *
  * @stability unstable
  * @category reads
  * @since 0.0.0
  */
-export const readBalances = (chain: ChainClient["Service"], accounts: ReadonlyArray<Address>) =>
+export const readBalances = (
+  chain: ChainClient["Service"],
+  accounts: ReadonlyArray<Address>,
+  options: { readonly blockNumber?: bigint | undefined } = {}
+) =>
   chain.use("read balances", async (client): Promise<Balances> => {
     const multicall3 = client.chain.contracts.multicall3.address
     const assetTokens = assetsOf(chain.deployment).map((asset) => asset.token)
@@ -72,7 +77,8 @@ export const readBalances = (chain: ChainClient["Service"], accounts: ReadonlyAr
         ...balanceCalls(first ?? [])
       ],
       allowFailure: false,
-      batchSize: 0
+      batchSize: 0,
+      ...(options.blockNumber === undefined ? {} : { blockNumber: options.blockNumber })
     }) as unknown as [bigint, bigint, ...Array<bigint>]
     const restBalances = await Promise.all(
       rest.map((owners) =>

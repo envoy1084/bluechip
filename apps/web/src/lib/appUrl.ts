@@ -3,11 +3,12 @@
 import { site } from "./seo/currentSite.ts"
 
 /** A page of the app as a link: its path when the app is on this site, its URL on the app's site otherwise. */
-export const appHrefOf = (app: string | null, path: string): string => app === null ? path : `${app}${path}`
+const appHrefOf = (app: string | null, path: string): string => app === null ? path : `${app}${path}`
 
 /** The landing's own pages, the ones it prerenders: everything else is the app. */
-export const isLandingPath = (pathname: string): boolean =>
-  pathname === "/" || pathname === "/help" || pathname.startsWith("/help/") || pathname.startsWith("/legal/")
+const isLandingPath = (pathname: string): boolean =>
+  pathname === "/" || pathname === "/brand" || pathname === "/help" || pathname.startsWith("/help/") ||
+  pathname.startsWith("/legal/")
 
 /**
  * Where a page of the landing-only site sends its visitor: the same path, query and hash on the app's site, or `null`

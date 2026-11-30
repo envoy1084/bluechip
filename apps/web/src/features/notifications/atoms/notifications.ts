@@ -8,7 +8,7 @@ import {
 export const notificationKeys = [notificationsReactivityKey, liveReactivityKey]
 
 /** How many notifications the bell's list shows. */
-export const bellPageSize = 20
+const bellPageSize = 20
 
 /** The latest notifications, newest first. */
 export const notificationsAtom = BluechipApiClient.query("notifications", "list", {

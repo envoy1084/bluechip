@@ -22,6 +22,7 @@ import { type AutomationState, setAutomationStatus } from "../../world/agents/au
 import { castAgent } from "../../world/agents/castAgents.ts"
 import { runEntries, tradeEntry, type TradeMoment } from "../../world/agents/journal.ts"
 import { addRun, type RunSkip } from "../../world/agents/runs.ts"
+import { limitOf, meterUsed } from "../../world/usage.ts"
 import type { World } from "../../world/World.ts"
 
 const changed = (record: AgentRecord) => [LiveEvent.cases.AgentChanged.make({ agent: toAgent(record) })]
@@ -89,10 +90,13 @@ const STARTING_STOCKS: Readonly<Record<TemplateId, ReadonlyArray<StockSymbol>>> 
 export const addAgentFromTemplate = defineAction("agents.add", (world, template, preset) => {
   const id = template as TemplateId
   const stocks = STARTING_STOCKS[id]
+  const agentId = nextId(world.agents.ids, "agent") as AgentId
+  const lanes = world.market.lanes
+  lanes.set(agentId, Math.max(0, ...lanes.values()) + 1)
   const record = castAgent(
     world.agents.ids,
     {
-      id: nextId(world.agents.ids, "agent") as AgentId,
+      id: agentId,
       name: `New ${TEMPLATES[id].title.toLowerCase()}`,
       template: id,
       preset: preset as Preset,
@@ -129,8 +133,31 @@ const runOf = (world: World, id: unknown, options: Omit<Parameters<typeof addRun
   const record = findAutomation(world.agents, id as AutomationId)
   if (record === undefined) return []
 
+  // As the runner holds a run back before it counts: automations switched off, its agent paused, the day's runs used.
   const now = DateTime.nowUnsafe()
-  const run = addRun(world.agents.ids, record, { ...options, at: now, now })
+  const at = DateTime.toEpochMillis(now)
+  const owner = record.automation.agentId === null ? undefined : findAgent(world.agents, record.automation.agentId)
+  const automations = world.plan.switches.find((each) => each.name === "automations")!
+  const runsLimit = limitOf(world, "automations.runsPerDay", at) ?? Infinity
+  const runsUsed = meterUsed(world, "automations.runs", at)
+  const held: RunSkip | undefined = !automations.on ?
+    "switch" :
+    owner?.paused === true ?
+    "agent" :
+    runsUsed >= runsLimit ?
+    "limit" :
+    undefined
+  const run = addRun(world.agents.ids, record, {
+    ...options,
+    ...(held === undefined ? {} : { outcome: "skipped", skip: held }),
+    hold: {
+      agentName: owner?.name ?? "Its agent",
+      switchReason: automations.reason,
+      runs: { limit: runsLimit, used: runsUsed }
+    },
+    at: now,
+    now
+  })
   const agent = record.automation.agentId === null ? undefined : findAgent(world.agents, record.automation.agentId)
   if (agent !== undefined) {
     agent.journal.unshift(...runEntries(world.agents.ids, agent.id, record.automation, run, record.judgments))

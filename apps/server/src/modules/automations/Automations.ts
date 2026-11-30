@@ -4,20 +4,22 @@ import {
   type AutomationDraft,
   checkAutomation,
   describeAutomation,
+  runInterval,
   Trigger,
-  TRIGGERS
+  TRIGGERS,
+  triggerSymbols
 } from "@bluechip/domain/automations/Automation"
 import { AutomationCheck, catalogInfo, type EntryInfo } from "@bluechip/domain/automations/Catalog"
 import { AutomationDetail } from "@bluechip/domain/automations/Run"
 import { defaultAutomations } from "@bluechip/domain/automations/Templates"
 import { EMPTY_STATE, sameState, type Step, type Watcher, type WatchState } from "@bluechip/domain/automations/Trigger"
 import { nextRun } from "@bluechip/domain/automations/triggers/Schedule"
-import { Conflict, InvalidAutomation, NotFound } from "@bluechip/domain/Errors"
+import { Conflict, InvalidAutomation, type LimitReached, NotFound } from "@bluechip/domain/Errors"
 import type { AgentId, AutomationId, MessageId, UserId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { complete } from "@bluechip/domain/policies/Catalog"
-import { and, count as countRows, desc, eq, inArray, lte, ne, sql } from "drizzle-orm"
+import { and, count as countRows, desc, eq, inArray, lte, ne, or, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -29,6 +31,7 @@ import { AutomationsCreated, count } from "../../platform/telemetry/Metrics.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { AutomationRuns } from "./AutomationRuns.ts"
 import { automations, automationState } from "./tables.ts"
@@ -56,12 +59,12 @@ export class Automations extends Context.Service<Automations, {
   readonly create: (
     owner: Owner,
     input: { readonly requestId: string; readonly draft: AutomationDraft } & Origin
-  ) => Effect.Effect<Automation, InvalidAutomation | NotFound | Conflict>
+  ) => Effect.Effect<Automation, InvalidAutomation | NotFound | Conflict | LimitReached>
   /** Pauses, resumes or edits an automation that hasn't ended; its agent stays the same. */
   readonly update: (owner: Owner, id: AutomationId, changes: {
     readonly status?: "active" | "paused" | undefined
     readonly draft?: AutomationDraft | undefined
-  }) => Effect.Effect<Automation, InvalidAutomation | NotFound | Conflict>
+  }) => Effect.Effect<Automation, InvalidAutomation | NotFound | Conflict | LimitReached>
   readonly remove: (owner: Owner, id: AutomationId) => Effect.Effect<void, NotFound>
   /** The owner's automations not deleted, newest first; only one agent's with `agentId`. */
   readonly list: (owner: Owner, agentId?: AgentId | undefined) => Effect.Effect<ReadonlyArray<Automation>>
@@ -69,9 +72,17 @@ export class Automations extends Context.Service<Automations, {
   readonly detail: (owner: Owner, id: AutomationId) => Effect.Effect<AutomationDetail, NotFound>
   readonly get: (id: string) => Effect.Effect<AutomationRow | undefined>
   /** Active automations whose trigger the watcher serves: everyone's, or one user's. */
-  readonly watched: (watcher: Watcher, userId?: UserId | undefined) => Effect.Effect<ReadonlyArray<AutomationRow>>
-  /** Active schedules due at `now`: everyone's, or one user's. */
-  readonly due: (now: DateTime.Utc, userId?: UserId | undefined) => Effect.Effect<ReadonlyArray<AutomationRow>>
+  /** Active automations of a watcher (everyone's, or one user's), only those concerning `symbols` when given. */
+  readonly watched: (
+    watcher: Watcher,
+    userId?: UserId | undefined,
+    symbols?: ReadonlyArray<string> | undefined
+  ) => Effect.Effect<ReadonlyArray<AutomationRow>>
+  /** Claims the active schedules due at `now` (everyone's, or one user's), each by one caller, moved to their next time. */
+  readonly claimDue: (
+    now: DateTime.Utc,
+    options?: { readonly userId?: UserId | undefined; readonly limit?: number | undefined }
+  ) => Effect.Effect<ReadonlyArray<AutomationRow>>
   readonly state: (id: string) => Effect.Effect<WatchState>
   /**
    * Moves an automation's watch state on with `step` and returns the window to fire, if any. One step of an
@@ -91,6 +102,7 @@ export class Automations extends Context.Service<Automations, {
     Automations,
     Effect.gen(function*() {
       const db = yield* Database
+      const entitlements = yield* Entitlements
       const agents = yield* Agents
       const runs = yield* AutomationRuns
       const audit = yield* AuditLog
@@ -138,9 +150,11 @@ export class Automations extends Context.Service<Automations, {
         return defaultAutomations(agent.template, complete(agent.pendingSpec ?? agent.spec), agent.id)
       })
 
+      // Valid, and running no more often than the plan allows.
       const valid = Effect.fnUntraced(function*(owner: Owner, draft: AutomationDraft) {
         const { problems } = yield* check(owner, draft)
         if (problems.length > 0) return yield* new InvalidAutomation({ problems })
+        yield* entitlements.checkAtLeast(owner.id, "automations.minInterval", runInterval(draft))
       })
 
       const owned = Effect.fnUntraced(function*(owner: Owner, id: string) {
@@ -157,13 +171,24 @@ export class Automations extends Context.Service<Automations, {
         draft.trigger.type === "schedule" ? nextRun(draft.trigger.config, now) : null
 
       const record = (row: AutomationRow, action: string) =>
-        audit.record({
+        audit.record(db, {
           userId: row.userId as UserId,
-          actor: "owner",
+          actor: "user",
+          via: "web",
           action: `automation.${action}`,
-          subjectType: "automation",
-          subjectId: row.id
+          target: { type: "automation", id: row.id },
+          outcome: "allowed",
+          summary: `${row.name}: ${action}`
         })
+
+      // One more active automation must stay within the plan's.
+      const activeWithin = Effect.fnUntraced(function*(owner: Owner) {
+        const [active] = yield* db.select({ count: countRows() }).from(automations).where(and(
+          eq(automations.userId, owner.id as `user_${string}`),
+          eq(automations.status, "active")
+        )).pipe(Effect.orDie)
+        yield* entitlements.check(owner.id, "automations.maxActive", active?.count ?? 0)
+      })
 
       const create = Effect.fn("Automations.create")(function*(
         owner: Owner,
@@ -177,6 +202,7 @@ export class Automations extends Context.Service<Automations, {
         if (existing !== undefined) return toAutomation(existing)
 
         yield* valid(owner, input.draft)
+        yield* activeWithin(owner)
         const now = yield* DateTime.now
         const { draft } = input
         const [row] = yield* db.insert(automations).values({
@@ -186,6 +212,7 @@ export class Automations extends Context.Service<Automations, {
           requestKey,
           name: draft.name.trim(),
           trigger: draft.trigger,
+          triggerSymbols: [...triggerSymbols(draft.trigger)],
           conditions: draft.conditions,
           action: draft.action,
           settings: draft.settings,
@@ -240,10 +267,12 @@ export class Automations extends Context.Service<Automations, {
           yield* valid(owner, draft)
         }
         const resumed = changes.status === "active" && row.status === "paused"
+        if (resumed) yield* activeWithin(owner)
         const [updated] = yield* db.update(automations).set({
           ...(draft === undefined ? {} : {
             name: draft.name.trim(),
             trigger: draft.trigger,
+            triggerSymbols: [...triggerSymbols(draft.trigger)],
             conditions: draft.conditions,
             action: draft.action,
             settings: draft.settings
@@ -302,19 +331,44 @@ export class Automations extends Context.Service<Automations, {
       const ofUser = (userId: UserId | undefined) =>
         userId === undefined ? undefined : eq(automations.userId, userId as `user_${string}`)
 
-      const watched = Effect.fn("Automations.watched")(function*(watcher: Watcher, userId?: UserId | undefined) {
+      const watched = Effect.fn("Automations.watched")(function*(
+        watcher: Watcher,
+        userId?: UserId | undefined,
+        symbols?: ReadonlyArray<string> | undefined
+      ) {
         const types = TRIGGERS.filter((trigger) => trigger.watcher === watcher).map((trigger) => trigger.type)
+        // Given stocks, only automations watching one of them, or none (a news trigger on topics alone).
+        const concerned = symbols === undefined ? undefined : or(
+          sql`${automations.triggerSymbols} && ARRAY[${
+            sql.join(symbols.map((symbol) => sql`${symbol}`), sql`, `)
+          }]::text[]`,
+          sql`${automations.triggerSymbols} = '{}'::text[]`
+        )
         return yield* db.select().from(automations).where(and(
           eq(automations.status, "active"),
           inArray(sql<string>`${automations.trigger}->>'type'`, types),
-          ofUser(userId)
+          ofUser(userId),
+          concerned
         )).pipe(Effect.orDie)
       })
 
-      const due = Effect.fn("Automations.due")(function*(now: DateTime.Utc, userId?: UserId | undefined) {
-        return yield* db.select().from(automations)
-          .where(and(eq(automations.status, "active"), lte(automations.nextRunAt, now), ofUser(userId)))
-          .pipe(Effect.orDie)
+      // The schedules due at `now`, claimed with `SKIP LOCKED` (so runners share them, each once) and moved to their
+      // next time in the claiming transaction; a claimed row is fired by its claimer.
+      const claimDue = Effect.fn("Automations.claimDue")(function*(
+        now: DateTime.Utc,
+        options: { readonly userId?: UserId | undefined; readonly limit?: number | undefined } = {}
+      ) {
+        return yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const rows = yield* tx.select().from(automations)
+              .where(and(eq(automations.status, "active"), lte(automations.nextRunAt, now), ofUser(options.userId)))
+              .limit(options.limit ?? 100).for("update", { skipLocked: true })
+            for (const row of rows) {
+              yield* tx.update(automations).set({ nextRunAt: nextRunOf(row, now) }).where(eq(automations.id, row.id))
+            }
+            return rows
+          })
+        ).pipe(Effect.orDie)
       })
 
       const state = Effect.fn("Automations.state")(function*(id: string) {
@@ -366,6 +420,7 @@ export class Automations extends Context.Service<Automations, {
       })
 
       return Automations.of({
+        claimDue,
         catalog: catalogInfo(),
         check,
         defaults,
@@ -376,7 +431,6 @@ export class Automations extends Context.Service<Automations, {
         detail,
         get,
         watched,
-        due,
         state,
         advance,
         schedule,

@@ -1,0 +1,318 @@
+{
+  "uid": "bluechip-overview",
+  "name": "bluechip Overview",
+  "description": "[bluechip] The launch at a glance: API errors, trades, decisions, the bundler, switches, consumers and chain watch.",
+  "owner": "X-AXIOM-EVERYONE",
+  "refreshTime": 60,
+  "schemaVersion": 2,
+  "timeWindowStart": "qr-now-7d",
+  "timeWindowEnd": "qr-now",
+  "charts": [
+    {
+      "id": "filters",
+      "type": "SmartFilter",
+      "name": "Filters",
+      "filters": [
+        {
+          "id": "env",
+          "name": "Environment",
+          "type": "select",
+          "selectType": "list",
+          "active": true,
+          "options": [
+            {
+              "key": "production",
+              "value": "production",
+              "default": true
+            },
+            {
+              "key": "paper",
+              "value": "paper"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "requests-total",
+      "type": "Statistic",
+      "name": "Requests",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`http.server.request.duration`\n| where `deployment.environment` == $env\n| where `axiom.histogram` == \"count\"\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "errors-5xx",
+      "type": "Statistic",
+      "name": "5xx responses",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`http.server.request.duration`\n| where `deployment.environment` == $env\n| where `axiom.histogram` == \"count\"\n| where `http.response.status_class` == \"5xx\"\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "trades-total",
+      "type": "Statistic",
+      "name": "Trades filled",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.trades.filled`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "value-total",
+      "type": "Statistic",
+      "name": "Dollars traded",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.trades.value`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true,
+      "customUnits": "USD"
+    },
+    {
+      "id": "bundler-now",
+      "type": "Statistic",
+      "name": "Bundler healthy (1 = yes)",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.bundler.healthy`\n| where `deployment.environment` == $env\n| align using last\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "switches-now",
+      "type": "Statistic",
+      "name": "Switches off",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.switches.off`\n| where `deployment.environment` == $env\n| align using last\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "consumer-lag-now",
+      "type": "Statistic",
+      "name": "Consumers behind (s)",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.events.consumer_lag`\n| where `deployment.environment` == $env\n| align using max\n| group using max"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "chain-lag-now",
+      "type": "Statistic",
+      "name": "Chain watch behind (blocks)",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.lag_blocks`\n| where `deployment.environment` == $env\n| align using max\n| group using max"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "requests-by-class",
+      "type": "TimeSeries",
+      "name": "Requests by status class",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`http.server.request.duration`\n| where `deployment.environment` == $env\n| where `axiom.histogram` == \"count\"\n| align to $__interval using sum\n| group by `http.response.status_class` using sum"
+      }
+    },
+    {
+      "id": "latency",
+      "type": "TimeSeries",
+      "name": "API latency p50 / p95 / p99 (ms)",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`http.server.request.duration`\n| where `deployment.environment` == $env\n| bucket to $__interval using interpolate_delta_histogram(0.5, 0.95, 0.99)"
+      }
+    },
+    {
+      "id": "decisions",
+      "type": "TimeSeries",
+      "name": "Intent decisions",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `decision` using sum"
+      }
+    },
+    {
+      "id": "intents-ended",
+      "type": "TimeSeries",
+      "name": "Intents ended by outcome",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.ended`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
+      }
+    },
+    {
+      "id": "userop-outcomes",
+      "type": "TimeSeries",
+      "name": "User operations by outcome",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.user_ops.outcome`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
+      }
+    },
+    {
+      "id": "sender-outcomes",
+      "type": "TimeSeries",
+      "name": "Sends by outcome",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.sender.submitted`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
+      }
+    },
+    {
+      "id": "limits",
+      "type": "TimeSeries",
+      "name": "Limits reached by entitlement",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.limits.reached`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `entitlement` using sum"
+      }
+    },
+    {
+      "id": "switches",
+      "type": "TimeSeries",
+      "name": "Switches off",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.switches.off`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group by `switch` using max"
+      }
+    },
+    {
+      "id": "recent-errors",
+      "type": "Table",
+      "name": "Errors with their trace",
+      "query": {
+        "apl": "declare query_parameters (env:string = \"production\");\n['${LOGS_DATASET}']\n| where tostring(column_ifexists('resource.deployment.environment', '')) == env\n| extend level = toupper(tostring(column_ifexists('severity_text', '')))\n| where level in ('ERROR', 'FATAL')\n| project _time, level, body = tostring(column_ifexists('body', '')), trace_id = tostring(column_ifexists('trace_id', ''))\n| order by _time desc\n| take 50"
+      }
+    }
+  ],
+  "layout": [
+    {
+      "i": "filters",
+      "x": 0,
+      "y": 0,
+      "w": 12,
+      "h": 1
+    },
+    {
+      "i": "requests-total",
+      "x": 0,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "errors-5xx",
+      "x": 3,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "trades-total",
+      "x": 6,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "value-total",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "bundler-now",
+      "x": 0,
+      "y": 3,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "switches-now",
+      "x": 3,
+      "y": 3,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "consumer-lag-now",
+      "x": 6,
+      "y": 3,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "chain-lag-now",
+      "x": 9,
+      "y": 3,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "requests-by-class",
+      "x": 0,
+      "y": 5,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "latency",
+      "x": 6,
+      "y": 5,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "decisions",
+      "x": 0,
+      "y": 9,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "intents-ended",
+      "x": 6,
+      "y": 9,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "userop-outcomes",
+      "x": 0,
+      "y": 13,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "sender-outcomes",
+      "x": 6,
+      "y": 13,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "limits",
+      "x": 0,
+      "y": 17,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "switches",
+      "x": 6,
+      "y": 17,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "recent-errors",
+      "x": 0,
+      "y": 21,
+      "w": 12,
+      "h": 4
+    }
+  ]
+}

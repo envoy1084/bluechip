@@ -4,13 +4,13 @@ import { DEFAULT_SETTINGS } from "@bluechip/domain/automations/Settings"
 import type { AgentId, RequestId } from "@bluechip/domain/Ids"
 import type { Stock } from "@bluechip/domain/market/Market"
 import { ButtonLink } from "@bluechip/ui/components/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import { Link, useNavigate } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useEffect, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { stocksAtom } from "../../../atoms/market.ts"
+import { AgentPicker } from "../../../components/AgentPicker.tsx"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
 import { previousPage, track } from "../../../lib/analytics.ts"
@@ -20,7 +20,7 @@ import { changedKeys, createAutomationAtom } from "../atoms/automations.ts"
 import { AutomationEditor } from "../components/editor/AutomationEditor.tsx"
 import { ScreenState } from "../components/ScreenState.tsx"
 import { catalogEntry, newDraft, whyUnavailable } from "../model/drafts.ts"
-import { specOf, stocksOf, takesAutomations, traderName } from "../model/traders.ts"
+import { specOf, stocksOf, takesAutomations } from "../model/traders.ts"
 
 const YOU = "you"
 
@@ -81,10 +81,6 @@ function NewAutomation(
 
   const spec = trader === null ? null : specOf(trader)
   const choices = stocksOf(spec, stocks)
-  const items = [
-    { value: YOU, label: traderName(null) },
-    ...traders.map((agent) => ({ value: agent.id, label: agent.name }))
-  ]
 
   return (
     <AppPage
@@ -103,18 +99,11 @@ function NewAutomation(
         context={{ stocks: choices, nameOf, zone: localTimeZone() }}
         spec={spec}
         whoTrades={
-          <Select
-            items={items}
-            value={trader?.id ?? YOU}
-            onValueChange={(value) => setTrader(traders.find((agent) => agent.id === value) ?? null)}
-          >
-            <SelectTrigger size="sm" aria-label="Trades through" className="max-w-[240px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <AgentPicker
+            agentId={trader?.id ?? null}
+            agents={traders}
+            onChange={(id) => setTrader(traders.find((agent) => agent.id === id) ?? null)}
+          />
         }
         saveLabel="Save automation"
         starters

@@ -6,7 +6,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as Schema from "effect/Schema"
 import { Agent, AgentName, AgentRequest, AgentSession, AgentsRemoval, AgentUsage } from "../agents/Agent.ts"
 import { Authentication } from "../Auth.ts"
-import { Conflict, InvalidSpec, NotFound, SignatureRejected, Unavailable } from "../Errors.ts"
+import { Conflict, InvalidSpec, LimitReached, NotFound, Paused, SignatureRejected, Unavailable } from "../Errors.ts"
 import { AgentId, RequestId, SigningRequestId } from "../Ids.ts"
 import { JournalEntry } from "../journal/Journal.ts"
 import { Page, PageQuery } from "../Page.ts"
@@ -58,25 +58,27 @@ export class AgentsApi extends HttpApiGroup.make("agents").add(
       spec: AgentSpec
     }),
     success: AgentRequest,
-    error: [InvalidSpec, NotFound, Conflict, Unavailable]
+    /** `LimitReached`: the plan's agents (`agents.max`). */
+    error: [InvalidSpec, NotFound, Conflict, LimitReached, Unavailable]
   }),
   HttpApiEndpoint.post("lock", "/agents/:id/lock", {
     params: { id: AgentId },
     payload: Schema.Struct({ requestId: RequestId }),
     success: AgentRequest,
-    error: [NotFound, Conflict, Unavailable]
+    /** `LimitReached`: the month's sponsored locks and renewals (`sessions.installsPerMonth`). */
+    error: [NotFound, Conflict, LimitReached, Paused, Unavailable]
   }),
   HttpApiEndpoint.post("change", "/agents/:id/sessions", {
     params: { id: AgentId },
     payload: Schema.Struct({ requestId: RequestId, spec: AgentSpec }),
     success: AgentRequest,
-    error: [InvalidSpec, NotFound, Conflict, Unavailable]
+    error: [InvalidSpec, NotFound, Conflict, LimitReached, Paused, Unavailable]
   }),
   HttpApiEndpoint.post("renew", "/agents/:id/renew", {
     params: { id: AgentId },
     payload: Schema.Struct({ requestId: RequestId }),
     success: AgentRequest,
-    error: [NotFound, Conflict, Unavailable]
+    error: [NotFound, Conflict, LimitReached, Paused, Unavailable]
   }),
   HttpApiEndpoint.post("remove", "/agents/:id/remove", {
     params: { id: AgentId },

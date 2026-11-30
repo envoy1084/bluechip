@@ -9,7 +9,7 @@ import { say, shows, type ThreadContext, type Turn } from "../../rounds.ts"
 import { cardTurn } from "./cardTurns.ts"
 
 const ASK: Readonly<Record<CastAgent["state"], readonly [you: string, kind: CardKind, after: string]>> = {
-  active: ["Buy $50 of its first stock", "tradeSent", "Sent within its rules."],
+  active: ["Buy $50 of its first stock", "tradeSent", "Want it to buy more on dips? I can set up an automation."],
   doneForToday: ["Buy a little more today", "tradeBlocked", "Its daily budget is spent: it resets at midnight UTC."],
   asking: ["Go ahead with the big one", "tradeAsking", "That one waits for your Face ID."],
   paused: ["Resume it", "resumeAgent", "Confirm and it trades again."],

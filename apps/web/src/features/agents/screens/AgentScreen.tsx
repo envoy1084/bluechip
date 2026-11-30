@@ -1,6 +1,7 @@
 import type { Agent, AgentUsage } from "@bluechip/domain/agents/Agent"
 import { NotFound as NotFoundError } from "@bluechip/domain/Errors"
 import type { AgentId } from "@bluechip/domain/Ids"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { TabsLink, TabsNav } from "@bluechip/ui/components/tabs"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
@@ -11,7 +12,6 @@ import * as Atom from "effect/reactivity/Atom"
 import { type ComponentType, type ReactNode, useState } from "react"
 import { agentUsageAtom } from "../../../atoms/agents.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
 import { useAgentState } from "../../../hooks/useAgentState.ts"
 import { usePageTitle } from "../../../hooks/usePageTitle.ts"
 import { hasSession, limitLine } from "../../../lib/agentState.ts"
@@ -29,15 +29,14 @@ import { AgentPageContext } from "../components/detail/AgentPageContext.ts"
 const TABS = [
   { to: "/agents/$agentId", label: "Overview", exact: true },
   { to: "/agents/$agentId/automations", label: "Automations", exact: false },
-  { to: "/agents/$agentId/journal", label: "Journal", exact: false },
   { to: "/agents/$agentId/results", label: "Results", exact: false },
   { to: "/agents/$agentId/usage", label: "Usage", exact: false },
   { to: "/agents/$agentId/history", label: "History", exact: false }
 ] as const
 
 /**
- * An agent's page: its alerts and header, then tabs for its overview (rules and trading), automations, journal,
- * results, usage and history. Each tab is a route of its own, drawn in `children`, reading the agent from
+ * An agent's page: its alerts and header, then tabs for its overview (rules and trading), automations, results,
+ * usage and history. Each tab is a route of its own, drawn in `children`, reading the agent from
  * {@link AgentPageContext}; the way to ask about it comes from the assistant feature, so the route passes it in.
  */
 export function AgentScreen(

@@ -1,5 +1,5 @@
 import type { Agent, AgentUsage } from "@bluechip/domain/agents/Agent"
-import { UsageDial } from "@bluechip/ui/bluechip/usage-dial"
+import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { formatDollars } from "@bluechip/ui/lib/agent-limits"
@@ -69,7 +69,8 @@ export function UsageHero(
       </div>
 
       {dialed === undefined ? null : (
-        <UsageDial
+        <UsageMeter
+          variant="dial"
           label={dialed.policy === "trade" ? "Daily budget" : "Trades today"}
           used={amount(dialed.used)}
           limit={dialed.limit === null ? null : amount(dialed.limit)}

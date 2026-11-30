@@ -1,25 +1,39 @@
-import { formatEther, formatPrice } from "@bluechip/domain/policies/Format"
+import { formatShareCount, listNames } from "@bluechip/domain/policies/Format"
 import { assert, describe, it } from "@effect/vitest"
 
-describe("formatPrice", () => {
-  it.each<{ name: string; price: bigint; expected: string }>([
-    { name: "whole dollars", price: 15_000_000_000n, expected: "$150" },
-    { name: "cents", price: 15_204_000_000n, expected: "$152.04" },
-    { name: "ten cents", price: 18_050_000_000n, expected: "$180.50" },
-    { name: "thousands", price: 123_456_000_000n, expected: "$1,234.56" },
-    { name: "under a cent, rounded", price: 1n, expected: "$0" }
-  ])("$name", ({ expected, price }) => {
-    assert.strictEqual(formatPrice(price), expected)
+describe("formatShareCount", () => {
+  it.each(
+    [
+      { name: "exactly one", shares: 1, expected: "1 share" },
+      { name: "whole shares", shares: 12, expected: "12 shares" },
+      { name: "none", shares: 0, expected: "0 shares" },
+      { name: "a half", shares: 0.5, expected: "0.5 shares" },
+      { name: "a token's 8 decimals, to 4", shares: 12.34567891, expected: "12.3457 shares" },
+      { name: "a fraction, to 4 significant digits", shares: 0.00412345, expected: "0.004123 shares" },
+      { name: "a fraction under a ten-thousandth", shares: 0.00000123, expected: "0.00000123 shares" },
+      { name: "thousands keep their decimals", shares: 1234.56789, expected: "1,234.5679 shares" },
+      { name: "rounding to one is still plural-free", shares: 1.00001, expected: "1 share" }
+    ] as const
+  )("$name", ({ expected, shares }) => {
+    assert.strictEqual(formatShareCount(shares), expected)
   })
 })
 
-describe("formatEther", () => {
-  it.each<{ name: string; wei: bigint; expected: string }>([
-    { name: "a thousandth", wei: 1_000_000_000_000_000n, expected: "0.001 ETH" },
-    { name: "to a ten-thousandth", wei: 37_500_000_000_000_000n, expected: "0.0375 ETH" },
-    { name: "under a ten-thousandth, rounded", wei: 12_345_678_000_000n, expected: "0 ETH" },
-    { name: "whole ether", wei: 1_000_000_000_000_000_000n, expected: "1 ETH" }
-  ])("$name", ({ expected, wei }) => {
-    assert.strictEqual(formatEther(wei), expected)
+describe("listNames", () => {
+  it.each(
+    [
+      { name: "none", names: [], expected: "no stocks" },
+      { name: "one", names: ["NVDA"], expected: "NVDA" },
+      { name: "two", names: ["NVDA", "AAPL"], expected: "NVDA and AAPL" },
+      { name: "three", names: ["NVDA", "AAPL", "TSLA"], expected: "NVDA, AAPL and TSLA" },
+      { name: "four, every one named", names: ["NVDA", "AAPL", "TSLA", "META"], expected: "NVDA, AAPL, TSLA and META" },
+      {
+        name: "five, three and a count",
+        names: ["NVDA", "AAPL", "TSLA", "META", "MSFT"],
+        expected: "NVDA, AAPL, TSLA and 2 more"
+      }
+    ] as const
+  )("$name", ({ expected, names }) => {
+    assert.strictEqual(listNames(names), expected)
   })
 })

@@ -1,17 +1,15 @@
-// Agent specs the tests lock, change and save.
-import { AgentSpec, type PolicyEntry, type PolicyId } from "@bluechip/domain/policies/AgentSpec"
-import { draftSpec } from "@bluechip/domain/policies/Templates"
+// Agents' specs for tests on the devnet, as its own tests make them.
+import { Usdc } from "@bluechip/domain/market/Units"
+import { AgentSpec, type PolicyEntry } from "@bluechip/domain/policies/AgentSpec"
 
-/** A balanced Stock picker for NVDA and AAPL: $100 a trade, $250 a day, 30% in one stock, 10% cash. */
-export const PICKER = draftSpec({ template: "stockPicker", preset: "balanced", stocks: ["NVDA", "AAPL"], targets: [] })
-
-/** `spec` with each entry's configuration changed. */
-export const changed = (spec: AgentSpec, ...changes: ReadonlyArray<{ id: PolicyId; config: object }>) =>
-  new AgentSpec({
-    policies: spec.policies.map((entry) => {
-      const change = changes.find((candidate) => candidate.id === entry.id)
-      return (change === undefined
-        ? entry
-        : { id: entry.id, config: { ...entry.config, ...change.config } }) as PolicyEntry
-    })
-  })
+/** An agent trading NVDA both ways in its pool, up to $500 a trade and $10,000 a day, at Chainlink's price within 1%. */
+export const nvdaAgent = new AgentSpec({
+  policies: [
+    { id: "trade", config: { stocks: ["NVDA"], direction: "both", dailyBudget: Usdc.make(10_000_000_000n) } },
+    { id: "venues", config: { venues: ["single"] } },
+    { id: "tradeSize", config: { maxPerTrade: Usdc.make(500_000_000n), minPerTrade: Usdc.make(1_000_000n) } },
+    { id: "fairPrice", config: { collarBps: 100, tradeWhilePaused: true } },
+    { id: "tradesPerDay", config: { count: 50 } },
+    { id: "gasBudget", config: { weiPerDay: 10n ** 17n } }
+  ] as ReadonlyArray<PolicyEntry>
+})

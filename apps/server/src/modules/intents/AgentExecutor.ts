@@ -2,14 +2,19 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { ChainError } from "@bluechip/chain/ChainError"
 import { callBundler } from "@bluechip/chain/ChainTelemetry"
-import { swapCalls } from "@bluechip/chain/market/Swaps"
+import { routeCalls } from "@bluechip/chain/market/Calls"
+import { shapeOf } from "@bluechip/chain/market/Candidates"
 import { simulateAsAgent } from "@bluechip/chain/policies/Simulate"
+import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { Decision, Leg } from "@bluechip/domain/intents/Intent"
 import type { Quote } from "@bluechip/domain/market/Market"
 import { fairPrice } from "@bluechip/domain/policies/FairPrice"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
+import { venues } from "@bluechip/domain/policies/Venues"
 import * as Grant from "@namera-ai/sdk/Grant"
+import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
@@ -17,10 +22,13 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type { Address, Hex } from "viem"
 import { getUserOperationHash } from "viem/account-abstraction"
+import { Database } from "../../platform/db/Database.ts"
 import { Namera } from "../../platform/namera/Namera.ts"
-import { recordUserOp } from "../../platform/telemetry/Metrics.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import { AgentSessions, type SessionRow } from "../agents/AgentSessions.ts"
+import { agents } from "../agents/tables.ts"
 import { Quoter } from "../market/Quoter.ts"
+import { type PlannedRoute, RoutePlanner } from "../routing/RoutePlanner.ts"
 import { type Receipt, toReceipt } from "../signing/OwnerOperations.ts"
 
 // How long until an intent that waits is decided again.
@@ -36,9 +44,8 @@ const RETRY = {
 // minute.
 const DAY_END_MARGIN_SECONDS = 60
 
-// The swap's own deadline, so a decided trade can't fill at an old price much later. Counted from the chain's latest
-// block, since the swap checks it against `block.timestamp`, not the server's clock.
-const SWAP_DEADLINE_SECONDS = BigInt(180)
+// A session's fair-price collar when it has none: the policy's default.
+const DEFAULT_COLLAR_BPS = 100
 
 // The tip an agent's operation offers: 0.001 gwei, Base's usual.
 const AGENT_TIP = BigInt(1_000_000)
@@ -51,12 +58,15 @@ export interface AgentGas {
 }
 
 /**
- * Trades decided for an agent, together: what the pipeline decided, and, when they pass, a quote per leg, the calls of
- * them all and the gas to send them with in one operation.
+ * Trades decided for an agent, together: what the pipeline decided, and, when they pass, a quote and a planned route
+ * per leg, the calls of them all and the gas to send them with in one operation.
  */
 export interface Decided {
   readonly decision: Decision
   readonly quotes?: ReadonlyArray<Quote> | undefined
+  readonly routes?: ReadonlyArray<PlannedRoute> | undefined
+  /** The most per gas at the market now, whoever pays: what the gas budget's hold is priced at. */
+  readonly maxFeePerGas?: bigint | undefined
   readonly calls?: ReadonlyArray<{ readonly to: Address; readonly data: Hex }> | undefined
   readonly gas?: AgentGas | undefined
 }
@@ -64,6 +74,7 @@ export interface Decided {
 /** An agent's operation, signed and hashed: `send` hands it to the bundler, `wait` follows it to its receipt. */
 interface SignedOperation {
   readonly hash: Hex
+  readonly nonce: bigint
   readonly send: Effect.Effect<Hex, ChainError>
   readonly wait: Effect.Effect<Receipt | undefined>
 }
@@ -72,7 +83,7 @@ interface SignedOperation {
 export class AgentExecutor extends Context.Service<AgentExecutor, {
   /**
    * What the pipeline decides for an agent's trades sent in one operation (one leg per stock), without sending them.
-   * A leg over the agent's largest trade goes to you (routing, not enforcement: the contract would refuse the agent
+   * First, bluechip's trading switch: off for any of the legs' stocks, they are `Switched`. Then a leg over the agent's largest trade goes to you (routing, not enforcement: the contract would refuse the agent
    * anyway); then the waits (the day's last minute, prices bluechip can't trade on, no ETH for gas); then the agent's
    * onchain policies, by simulating the operation as the agent, which judge its legs' net result.
    */
@@ -90,7 +101,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
     agentId: string,
     session: SessionRow,
     calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>,
-    gas: AgentGas
+    gas: AgentGas,
+    payer: Payer
   ) => Effect.Effect<SignedOperation, ChainError>
   /** Waits for an agent operation already sent, after a restart. */
   readonly wait: (agentId: string, session: SessionRow, hash: Hex) => Effect.Effect<Receipt | undefined, ChainError>
@@ -102,49 +114,54 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
       const deployment = yield* ChainDeployment
       const namera = yield* Namera
       const quoter = yield* Quoter
+      const planner = yield* RoutePlanner
       const sessions = yield* AgentSessions
+      const db = yield* Database
+      const switches = yield* Switches
 
       // The agent's account, signing with its session key: a bundler client for its user operations.
       // Twice the latest base fee plus a small tip, as Base prices blocks. Namera's gas policy charges an operation's
       // maximum cost (gas × the most per gas) against the agent's daily gas budget, so a bundler's generous default
       // would spend it in one trade.
       // Alchemy's bundler sponsorship refuses any fee but zero, and charges the agent's gas budget nothing.
-      const agentFees = async () => {
-        if (namera.sponsorship === "alchemy-bso") {
-          return { maxFeePerGas: BigInt(0), maxPriorityFeePerGas: BigInt(0) }
-        }
+      const marketFees = async () => {
         const block = await chain.client.getBlock()
         return {
           maxFeePerGas: (block.baseFeePerGas ?? BigInt(0)) * BigInt(2) + AGENT_TIP,
           maxPriorityFeePerGas: AGENT_TIP
         }
       }
+      const agentFees = (payer: Payer) => async () =>
+        payer === "sponsored" && namera.sponsorship === "alchemy-bso"
+          ? { maxFeePerGas: BigInt(0), maxPriorityFeePerGas: BigInt(0) }
+          : await marketFees()
 
-      const agentClient = Effect.fnUntraced(function*(agentId: string, session: SessionRow) {
-        const signer = yield* sessions.signer(agentId, session)
-        const account = yield* chain.use(
-          "agent account",
-          () => Grant.toAccount(chain.client, { grant: Grant.parse(session.grant!), signer, check: false })
-        )
-        return namera.bundlerClient(account as never, { estimateFeesPerGas: agentFees })
-      })
+      // The agent's account signing with its session key on the agent's own lane.
+      const agentClient = Effect.fnUntraced(
+        function*(agentId: string, session: SessionRow, payer: Payer = "sponsored") {
+          const signer = yield* sessions.signer(agentId, session)
+          const [row] = yield* db.select({ lane: agents.lane }).from(agents)
+            .where(eq(agents.id, agentId as `agent_${string}`)).pipe(Effect.orDie)
+          const account = yield* chain.use(
+            "agent account",
+            () =>
+              Grant.toAccount(chain.client, {
+                grant: Grant.parse(session.grant!),
+                signer,
+                lane: row?.lane ?? 0,
+                check: false
+              })
+          )
+          return namera.bundlerClient(account as never, { payer, estimateFeesPerGas: agentFees(payer) })
+        }
+      )
 
       const receiptOf = Effect.fnUntraced(function*(client: Effect.Success<ReturnType<typeof agentClient>>, hash: Hex) {
-        const [took, receipt] = yield* Effect.timed(
-          callBundler(
-            "eth_getUserOperationReceipt",
-            namera.provider,
-            () => client.waitForUserOperationReceipt({ hash, timeout: 120_000 })
-          ).pipe(Effect.map(toReceipt), Effect.orElseSucceed(() => undefined))
-        )
-        yield* recordUserOp({
-          kind: "trade",
-          executor: "agent",
-          provider: namera.provider,
-          seconds: Duration.toSeconds(took),
-          receipt
-        })
-        return receipt
+        return yield* callBundler(
+          "eth_getUserOperationReceipt",
+          namera.provider,
+          () => client.waitForUserOperationReceipt({ hash, timeout: 120_000 })
+        ).pipe(Effect.map(toReceipt), Effect.orElseSucceed(() => undefined))
       })
 
       const decide = Effect.fn("AgentExecutor.decide")(function*(options: {
@@ -159,6 +176,12 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         const waitFor = (reason: keyof typeof RETRY | "dayEnding" | "gasSpent", until: DateTime.Utc): Decided => ({
           decision: { _tag: "Wait", reason, until }
         })
+
+        const stocks = options.legs.flatMap((leg) => leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol])
+        const paused = yield* switches.require("trading", stocks).pipe(Effect.flip, Effect.option)
+        if (paused._tag === "Some") {
+          return { decision: { _tag: "Switched", reason: paused.value.reason } } satisfies Decided
+        }
 
         const seconds = Math.floor(DateTime.toEpochMillis(now) / 1000)
         const intoDay = seconds % 86_400
@@ -196,22 +219,34 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
           if (eth === BigInt(0)) return waitFor("noGas", DateTime.addDuration(now, RETRY.noGas))
         }
 
-        const block = yield* chain.use("block", (client) => client.getBlock()).pipe(Effect.result)
-        if (block._tag === "Failure") return waitFor("unavailable", DateTime.addDuration(now, RETRY.unavailable))
-
-        const calls = options.legs.flatMap((leg, index) =>
-          swapCalls(deployment, {
-            stock: deployment.stocks.find((candidate) => candidate.symbol === leg.symbol)!,
-            side: leg.side,
+        // Each leg's route across the venues the agent may use, never looser than its collar.
+        const allowed = configOf(spec.policies, venues)?.venues ?? ["single"]
+        const collarBps = configOf(spec.policies, fairPrice)?.collarBps ?? DEFAULT_COLLAR_BPS
+        const planned = yield* Effect.forEach(options.legs, (leg) =>
+          planner.plan({
+            tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
+            tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
             amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
-            minimumOut: quotes[index]!.minimumOut,
-            recipient: options.account,
-            deadline: block.success.timestamp + SWAP_DEADLINE_SECONDS
-          })
+            account: options.account,
+            venues: allowed,
+            collarBps
+          })).pipe(Effect.result)
+        if (planned._tag === "Failure") return waitFor("unavailable", DateTime.addDuration(now, RETRY.unavailable))
+        const routes = planned.success
+
+        const calls = routes.flatMap((route) =>
+          routeCalls(deployment, route.plan.route, { recipient: options.account, built: route.built })
         )
+        const shapes = routes.flatMap((route) => route.plan.route.legs.map(shapeOf))
 
         const client = yield* agentClient(options.agentId, options.session)
-        const simulated = yield* simulateAsAgent(deployment, client as never, calls, namera.provider)
+        const simulated = yield* simulateAsAgent(
+          deployment,
+          client as never,
+          calls,
+          { shapes, scope: scopeOf(spec.policies) },
+          namera.provider
+        )
         switch (simulated._tag) {
           case "Passes": {
             const gas = {
@@ -223,7 +258,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
 
             // The simulation doesn't price gas, but the gas policy charges the operation's maximum cost: when that
             // is more than the agent's gas budget has left, the trade waits instead of failing at the bundler.
-            const fees = yield* chain.use("agent fees", agentFees)
+            const fees = yield* chain.use("agent fees", agentFees("sponsored"))
+            const market = yield* chain.use("market fees", marketFees)
             const maxCost = (gas.callGasLimit + gas.verificationGasLimit + gas.preVerificationGas) * fees.maxFeePerGas
             const status = yield* chain.use(
               "agent gas budget",
@@ -239,6 +275,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
             return {
               decision: { _tag: "Passes", callGasLimit: gas.callGasLimit },
               quotes,
+              routes,
+              maxFeePerGas: market.maxFeePerGas,
               calls,
               gas
             } satisfies Decided
@@ -255,9 +293,10 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         agentId: string,
         session: SessionRow,
         calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>,
-        gas: AgentGas
+        gas: AgentGas,
+        payer: Payer
       ) {
-        const client = yield* agentClient(agentId, session)
+        const client = yield* agentClient(agentId, session, payer)
         const account = client.account!
 
         const prepared = yield* chain.use(
@@ -291,7 +330,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
               } as never
             )
         )
-        return { hash, send, wait: receiptOf(client, hash) }
+        return { hash, nonce: prepared.nonce, send, wait: receiptOf(client, hash) }
       })
 
       const wait = Effect.fn("AgentExecutor.wait")(function*(agentId: string, session: SessionRow, hash: Hex) {

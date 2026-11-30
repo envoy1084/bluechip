@@ -1,9 +1,9 @@
 import { LogoMark } from "@bluechip/ui/bluechip/logo"
 import { SidebarTrigger } from "@bluechip/ui/components/sidebar"
+import { useFrameActions } from "@bluechip/ui/layout/frame-actions"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
 import { ConnectionBanner } from "./ConnectionBanner.tsx"
-import { useFrameActions } from "./FrameActions.tsx"
 
 /**
  * A signed-in page: the top bar with its icon, title and actions (then the frame's own: approvals and notifications),

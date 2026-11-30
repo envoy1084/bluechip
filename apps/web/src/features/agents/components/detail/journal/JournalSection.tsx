@@ -1,14 +1,14 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
+import { SectionHeader } from "@bluechip/ui/layout/section-header"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import * as Array from "effect/Array"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
-import { FilterTabs } from "../../../../../components/FilterTabs.tsx"
-import { IllustratedEmpty } from "../../../../../components/IllustratedEmpty.tsx"
-import { SectionHeader } from "../../../../../components/layout/SectionHeader.tsx"
-import { LoadProblem } from "../../../../../components/LoadProblem.tsx"
 import { dayHeading } from "../../../../../lib/localTime.ts"
 import {
   agentAutomationsAtom,
@@ -25,7 +25,8 @@ import {
   rulesMoments
 } from "../../../model/journalTimeline.ts"
 import { useAgentPage } from "../AgentPageContext.ts"
-import { type AutomationTrigger, JournalLineRow } from "./JournalLines.tsx"
+import { JournalLineRow, type TradeById } from "./JournalLines.tsx"
+import type { AutomationTrigger } from "./lines/RunLine.tsx"
 
 function Loading() {
   return (
@@ -44,10 +45,11 @@ function PageProblem({ pageKey, what }: Readonly<{ pageKey: string; what: string
 }
 
 /**
- * The agent's journal as a story, newest first, by day: its trades with their moments, its automations' runs and
- * judgments, and each time its rules changed, each with why; filtered by kind, older entries page by page.
+ * The agent's history, newest first, by day: its trades (each its full row when `Trade` is given: what its rules
+ * decided, its fill and route), its automations' runs and judgments, and each time its rules changed, each with why;
+ * filtered by kind, older entries page by page.
  */
-export function JournalSection({ agent }: Readonly<{ agent: Agent }>) {
+export function JournalSection({ agent, Trade }: Readonly<{ agent: Agent; Trade?: TradeById | undefined }>) {
   const { nameOf } = useAgentPage()
   const [pageTokens, setPageTokens] = useState<ReadonlyArray<string>>([""])
   const [filter, setFilter] = useState<JournalFilter>("all")
@@ -88,13 +90,12 @@ export function JournalSection({ agent }: Readonly<{ agent: Agent }>) {
     if (loaded.length === 0 && pending !== undefined) {
       return AsyncResult.isInitial(pending) ?
         <Loading /> :
-        <PageProblem pageKey={`${agent.id} ${pageTokens[0]}`} what="its journal" />
+        <PageProblem pageKey={`${agent.id} ${pageTokens[0]}`} what="its history" />
     }
     if (complete && lines.length === 0) {
       return (
-        <IllustratedEmpty illustration="notebook" title="Nothing written yet">
-          What {agent.name}{" "}
-          does and why, its automations' runs and each change to its rules are written here as they happen.
+        <IllustratedEmpty illustration="notebook" title="Nothing yet">
+          {agent.name}'s trades, its automations' runs and each change to its rules show up here as they happen.
         </IllustratedEmpty>
       )
     }
@@ -118,9 +119,9 @@ export function JournalSection({ agent }: Readonly<{ agent: Agent }>) {
                 <JournalLineRow
                   key={line.id}
                   line={line}
-                  agentId={agent.id}
                   nameOf={nameOf}
                   triggerOf={(id) => triggers.get(id)}
+                  Trade={Trade}
                 />
               ))}
             </ul>
@@ -149,12 +150,12 @@ export function JournalSection({ agent }: Readonly<{ agent: Agent }>) {
   }
 
   return (
-    <section aria-labelledby={`journal-${agent.id}`} className="grid content-start gap-3">
+    <section aria-labelledby={`history-${agent.id}`} className="grid content-start gap-3">
       <SectionHeader
-        id={`journal-${agent.id}`}
+        id={`history-${agent.id}`}
         level="h3"
-        title="Journal"
-        description="What it did and why, in bluechip's words, as it happened."
+        title="History"
+        description="Everything it did and why: its trades, its automations' runs and each change to its rules."
         actions={
           <FilterTabs
             label="Show"

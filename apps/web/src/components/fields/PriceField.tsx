@@ -1,8 +1,8 @@
 import { Price } from "@bluechip/domain/market/Units"
+import { FieldHelp } from "@bluechip/ui/components/fields/field-help"
 import { InputGroup, InputGroupInput, InputGroupText } from "@bluechip/ui/components/input-group"
 import { cn } from "@bluechip/ui/lib/cn"
 import { useId, useState } from "react"
-import { FieldHelp } from "./FieldHelp.tsx"
 
 const PRICE_SCALE = 100_000_000
 

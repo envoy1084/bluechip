@@ -17,7 +17,7 @@ export interface StartIdea {
 }
 
 /** Where you are: money in the account, stocks held, and your agents that haven't been removed. */
-export interface Situation {
+interface Situation {
   readonly hasMoney: boolean
   readonly holdsStocks: boolean
   readonly agents: number

@@ -8,6 +8,8 @@ import * as Duration from "effect/Duration"
 import * as Schema from "effect/Schema"
 import { Agent } from "./agents/Agent.ts"
 import { AutomationRun } from "./automations/Run.ts"
+import { Area } from "./events/Areas.ts"
+import { EventId } from "./Ids.ts"
 import { Intent } from "./intents/Intent.ts"
 import { MarketPrice } from "./market/Market.ts"
 import { Notification } from "./notifications/Notification.ts"
@@ -54,7 +56,11 @@ export const LiveEvent = Schema.TaggedUnion({
   /** A new notification in the user's center (only sent to its owner). */
   NotificationAdded: { notification: Notification },
   /** The user's passkeys, devices or recovery changed: refetch them (only sent to its owner). */
-  AccountChanged: {}
+  AccountChanged: {},
+  /** One of the user's events, from the event log: read these areas again (only sent to its owner). */
+  Changed: { eventId: EventId, areas: Schema.Array(Area) },
+  /** After a reconnect: the areas the events missed meanwhile changed, to read again (only sent to its owner). */
+  Resync: { areas: Schema.Array(Area) }
 }).annotate({ identifier: "@bluechip/domain/Events/LiveEvent" })
 
 /**

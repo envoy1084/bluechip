@@ -3,9 +3,9 @@ import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { AllocationCompare } from "@bluechip/ui/bluechip/allocation-bar"
 import { ChatCardNote } from "@bluechip/ui/bluechip/chat-card"
 import { ChatResult, ChatResultHeadline, ChatResultRow, ChatResultRows } from "@bluechip/ui/bluechip/chat-result"
-import { MixCompare } from "@bluechip/ui/bluechip/mix-bar"
 import { PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
@@ -133,7 +133,7 @@ export function RebalanceResult(
         ))}
       </ChatResultRows>
       {shifts === null ? null : (
-        <MixCompare
+        <AllocationCompare
           changes={shifts.map((shift) => ({
             id: shift.id,
             label: shift.id === "cash" ? "Cash" : nameOf(shift.id),
@@ -142,7 +142,7 @@ export function RebalanceResult(
           }))}
         />
       )}
-      <ChatCardNote icon="shield">Each trade is decided by its policies, in its own card below.</ChatCardNote>
+      <ChatCardNote icon="shield">Each trade is decided by its rules, in its own card below.</ChatCardNote>
     </LookedResult>
   )
 }

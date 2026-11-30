@@ -2,7 +2,8 @@
 // tab per part of the app to switch it into any state.
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
-import { type ComponentType, useEffect, useState } from "react"
+import { useHotkey } from "@tanstack/react-hotkeys"
+import { type ComponentType, useState } from "react"
 import { switchPreview } from "../activation.ts"
 import { SCENARIOS } from "../world/cast.ts"
 import { usePreview } from "./controls.tsx"
@@ -11,10 +12,12 @@ import { AgentsSection } from "./sections/AgentsSection.tsx"
 import { AssistantSection } from "./sections/AssistantSection.tsx"
 import { NetworkSection, ScenarioSection } from "./sections/CoreSections.tsx"
 import { MarketSection } from "./sections/MarketSection.tsx"
+import { PlanSection } from "./sections/PlanSection.tsx"
 
 const SECTIONS: ReadonlyArray<{ readonly id: string; readonly label: string; readonly Section: ComponentType }> = [
   { id: "scenario", label: "Account", Section: ScenarioSection },
   { id: "market", label: "Money", Section: MarketSection },
+  { id: "plan", label: "Plan", Section: PlanSection },
   { id: "agents", label: "Agents", Section: AgentsSection },
   { id: "assistant", label: "Chat", Section: AssistantSection },
   { id: "account", label: "Security", Section: AccountSection },
@@ -31,18 +34,11 @@ export function Panel() {
   const scenario = SCENARIOS.find((candidate) => candidate.id === store.scenario)!
   const Section = (SECTIONS.find((section) => section.id === tab) ?? SECTIONS[0]!).Section
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === ".") {
-        event.preventDefault()
-        setOpen((was) => !was)
-        setMenu(false)
-      }
-      if (event.key === "Escape") setMenu(false)
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
+  useHotkey("Mod+.", () => {
+    setOpen((was) => !was)
+    setMenu(false)
+  }, { meta: { name: "God mode" } })
+  useHotkey("Escape", () => setMenu(false), { enabled: menu, meta: { name: "Close the preview menu" } })
 
   const choose = (id: string) => {
     setTab(id)

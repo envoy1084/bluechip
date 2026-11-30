@@ -30,7 +30,7 @@ export const momentNote = (moment: TradeMoment, side: "buy" | "sell"): string | 
     case "waiting":
       return null
     case "sent":
-      return "Within its policies, so it sends it itself."
+      return "Within its rules, so it sends it itself."
     case "approved":
       return "You approved it, and it waited for your Face ID."
     case "blocked":

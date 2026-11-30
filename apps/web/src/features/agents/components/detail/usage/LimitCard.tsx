@@ -1,9 +1,9 @@
 import type { Agent, PolicyUsage } from "@bluechip/domain/agents/Agent"
 import { policyOf } from "@bluechip/domain/policies/Catalog"
-import { formatPercent } from "@bluechip/domain/policies/Format"
+import { formatCents } from "@bluechip/domain/policies/Format"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { slippageBudget } from "@bluechip/domain/policies/SlippageBudget"
-import { UsageBar } from "@bluechip/ui/bluechip/usage-meter"
+import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
 import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
 import { formatDollars } from "@bluechip/ui/lib/agent-limits"
 import { NumberRoll } from "@bluechip/ui/motion/number-roll"
@@ -44,11 +44,11 @@ export function LimitCard(
   const { illustration, title } = LIMIT[counted.policy] ??
     { title: policyOf(counted.policy).title, illustration: "shield" as const }
   const weekly = counted.policy === "slippageBudget"
-  const weeklyBps = configOf(agent.spec.policies, slippageBudget)?.weeklyBps
+  const weeklyBudget = configOf(agent.spec.policies, slippageBudget)?.budgetUsdc
 
   const footer = weekly ?
     `What it lost to prices over the last 7 days${
-      weeklyBps === undefined ? "" : `; it stops at ${formatPercent(weeklyBps)} of your money`
+      weeklyBudget === undefined ? "" : `; it stops at ${formatCents(weeklyBudget)}`
     }.` :
     limit === null ?
     (counted.policy === "tradesPerDay" ? "No limit of its own: its budget stops it first." : "No limit.") :
@@ -79,9 +79,10 @@ export function LimitCard(
 
       {limit === null || limit === 0 || standing === "open" ?
         null :
-        <UsageBar used={used} limit={limit} dayGone={dayGone} />}
+        <UsageMeter compact used={used} limit={limit} dayGone={dayGone} />}
 
-      <p className="mt-auto border-t border-g-100 pt-3 text-label-sm text-g-600">{footer}</p>
+      {/* Two lines kept for every footer, so the dividers of a row of cards line up. */}
+      <p className="mt-auto min-h-[calc(2lh+0.75rem)] border-t border-g-100 pt-3 text-label-sm text-g-600">{footer}</p>
     </section>
   )
 }

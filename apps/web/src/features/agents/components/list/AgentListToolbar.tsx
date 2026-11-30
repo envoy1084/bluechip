@@ -1,7 +1,7 @@
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
 import { InputGroup, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon } from "@bluechip/ui/icons/icon"
-import { FilterTabs } from "../../../../components/FilterTabs.tsx"
 import { AGENT_FILTERS, AGENT_SORTS, type AgentFilter, type AgentSort } from "../../model/agentList.ts"
 
 /**

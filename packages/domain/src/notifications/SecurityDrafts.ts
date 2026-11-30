@@ -179,3 +179,39 @@ export const notificationOfRecovery = (
       }
   }
 }
+
+/**
+ * A recovery request made onchain outside bluechip: the recovery key's session sent it to a bundler itself. `at` is
+ * when it landed; it can change the owners 48 hours later, so the owner is told at once, with Cancel recovery.
+ *
+ * **Example** (A request that landed on 27 November)
+ *
+ * ```ts import.meta.vitest
+ * import * as DateTime from "effect/DateTime"
+ * import { notificationOfOutsideRecovery } from "@bluechip/domain/notifications/SecurityDrafts"
+ *
+ * notificationOfOutsideRecovery({ txHash: "0xabc", at: DateTime.makeUnsafe("2026-11-27T10:00:00Z") }).title
+ * // => "Someone asked to recover your account outside bluechip"
+ * ```
+ *
+ * @stability unstable
+ * @category drafts
+ * @since 0.0.0
+ */
+export const notificationOfOutsideRecovery = (
+  request: { readonly txHash: string; readonly at: DateTime.Utc }
+): NotificationDraft => {
+  const due = DateTime.add(request.at, { hours: 48 })
+  return {
+    link: SECURITY_LINK,
+    subjectType: "recovery",
+    subjectId: request.txHash,
+    kind: "recoveryRequested",
+    title: "Someone asked to recover your account outside bluechip",
+    body: "Your recovery key asked onchain to change your passkeys, without going through bluechip. It can happen " +
+      `from ${dueFormat.format(DateTime.toDateUtc(due)).replace(" at ", ", ")} UTC. If this wasn't you, cancel it ` +
+      "now and remove your recovery key.",
+    // One request names several calls, each its own event: one notification for the transaction.
+    dedupeKey: `recoveryOutside:${request.txHash}`
+  }
+}

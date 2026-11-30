@@ -1,6 +1,6 @@
-import { CAME_BACK } from "./Cohorts.ts"
-import { event, paths, retention, stickiness, trends, where } from "./Queries.ts"
-import type { InsightSpec, ProjectName } from "./Spec.ts"
+import { CAME_BACK, FUNDED, MONEY_IN } from "./Cohorts.ts"
+import { action, event, paths, retention, stickiness, trends, where } from "./Queries.ts"
+import type { InsightSpec } from "./Spec.ts"
 
 const insight = (name: string, description: string, query: InsightSpec["query"]): InsightSpec => ({
   name,
@@ -45,61 +45,94 @@ export const growth: ReadonlyArray<InsightSpec> = [
   insight("Stickiness", "Days per week people opened bluechip.", () => stickiness([event("$pageview")]))
 ]
 
-/** Money: funding, value traded, traders and trade sizes. */
-export const money = (project: ProjectName): ReadonlyArray<InsightSpec> => {
-  const funding = project === "production" ? "deposit_detected" : "faucet_minted"
-  const firstFunding = project === "production" ? event("first_funded") : event("faucet_minted", { math: "dau" })
-  return [
-    insight(
-      "First funded per week",
-      "People putting money in for the first time, weekly.",
-      () => trends([firstFunding], { interval: "week", from: "-12w" })
-    ),
-    insight(
-      "Money in (USD)",
-      `Dollars in per day (${funding}).`,
-      () => trends([event(funding, { math: "sum", property: "usd" })], { display: "ActionsBar" })
-    ),
-    insight(
-      "Value traded by source",
-      "Sum of trade_filled.usd per day by who asked.",
-      () =>
-        trends([event("trade_filled", { math: "sum", property: "usd" })], {
-          breakdown: { by: "source" },
-          display: "ActionsBar"
-        })
-    ),
-    insight(
-      "Value traded by side",
-      "Sum of trade_filled.usd per day, buys and sells.",
-      () => trends([event("trade_filled", { math: "sum", property: "usd" })], { breakdown: { by: "side" } })
-    ),
-    insight(
-      "Value traded by stock",
-      "Sum of trade_filled.usd by stock.",
-      () =>
-        trends([event("trade_filled", { math: "sum", property: "usd" })], {
-          breakdown: { by: "symbol" },
-          display: "ActionsTable"
-        })
-    ),
-    insight(
-      "Traders per day",
-      "People with a filled trade each day.",
-      () => trends([event("trade_filled", { math: "dau" })])
-    ),
-    insight(
-      "Trades per trader",
-      "Filled trades over distinct traders, per day.",
-      () => trends([event("trade_filled"), event("trade_filled", { math: "dau" })], { formula: "A / B" })
-    ),
-    insight(
-      "Trade sizes",
-      "Filled trades by size range.",
-      () => trends([event("trade_filled")], { breakdown: { by: "usd_bucket" }, display: "ActionsPie" })
-    )
-  ]
-}
+/** Money: what people put in and take out. */
+export const money: ReadonlyArray<InsightSpec> = [
+  insight(
+    "First funded per week",
+    "People putting money in for the first time, weekly.",
+    (refs) => trends([action(refs.action(FUNDED), { math: "dau" })], { interval: "week", from: "-12w" })
+  ),
+  insight(
+    "Money in (USD)",
+    "Dollars in per day: deposits, or the faucet on paper.",
+    (refs) => trends([action(refs.action(MONEY_IN), { math: "sum", property: "usd" })], { display: "ActionsBar" })
+  ),
+  insight(
+    "Deposit sizes",
+    "Deposits by size range.",
+    () => trends([event("deposit_detected")], { breakdown: { by: "usd_bucket" }, display: "ActionsPie" })
+  ),
+  insight(
+    "Withdrawals",
+    "Withdrawals asked for, sent and failed, per day.",
+    () => trends([event("withdrawal_requested"), event("withdrawal_sent"), event("withdrawal_failed")])
+  )
+]
+
+/** Trading: value traded, traders, sizes, and the routes trades took. */
+export const trading: ReadonlyArray<InsightSpec> = [
+  insight(
+    "Value traded by source",
+    "Sum of trade_filled.usd per day by who asked.",
+    () =>
+      trends([event("trade_filled", { math: "sum", property: "usd" })], {
+        breakdown: { by: "source" },
+        display: "ActionsBar"
+      })
+  ),
+  insight(
+    "Value traded by side",
+    "Sum of trade_filled.usd per day, buys and sells.",
+    () => trends([event("trade_filled", { math: "sum", property: "usd" })], { breakdown: { by: "side" } })
+  ),
+  insight(
+    "Value traded by stock",
+    "Sum of trade_filled.usd by stock.",
+    () =>
+      trends([event("trade_filled", { math: "sum", property: "usd" })], {
+        breakdown: { by: "symbol" },
+        display: "ActionsTable"
+      })
+  ),
+  insight(
+    "Traders per day",
+    "People with a filled trade each day.",
+    () => trends([event("trade_filled", { math: "dau" })])
+  ),
+  insight(
+    "Trades per trader",
+    "Filled trades over distinct traders, per day.",
+    () => trends([event("trade_filled"), event("trade_filled", { math: "dau" })], { formula: "A / B" })
+  ),
+  insight(
+    "Trade sizes",
+    "Filled trades by size range.",
+    () => trends([event("trade_filled")], { breakdown: { by: "usd_bucket" }, display: "ActionsPie" })
+  ),
+  insight(
+    "Trades by venue",
+    "Filled trades by the venue their route took (split: across two).",
+    () => trends([event("trade_filled")], { breakdown: { by: "venue" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Why a route won",
+    "Filled trades by why their route was chosen.",
+    () => trends([event("trade_filled")], { breakdown: { by: "route_choice" }, display: "ActionsPie" })
+  ),
+  insight(
+    "Gas sponsored on trades",
+    "Filled trades whose gas was sponsored, %.",
+    () =>
+      trends([event("trade_filled", { where: [where("gas_sponsored", true)] }), event("trade_filled")], {
+        formula: "A / B * 100"
+      })
+  ),
+  insight(
+    "Quotes that failed",
+    "Quotes for your own trades that failed, by why.",
+    () => trends([event("quote_failed")], { breakdown: { by: "reason" } })
+  )
+]
 
 /** Agents: made, locked, templates, refusals and approvals. */
 export const agents: ReadonlyArray<InsightSpec> = [
@@ -114,14 +147,30 @@ export const agents: ReadonlyArray<InsightSpec> = [
     () => trends([event("agent_locked")], { breakdown: { by: "template" }, display: "ActionsPie" })
   ),
   insight(
+    "Agents by venues",
+    "Agents locked by the venues their rules allow.",
+    () => trends([event("agent_locked")], { breakdown: { by: "venues" }, display: "ActionsTable" })
+  ),
+  insight(
     "People with an active agent",
     "Weekly active people who have an agent active.",
     () => trends([event(null, { math: "weekly_active", where: [where("active_agents_count", 0, "gt", "person")] })])
   ),
   insight(
-    "Refused by policy",
-    "Intents a policy refused, by the policy.",
+    "Decisions",
+    "What was decided on agents' and automations' trades.",
+    () => trends([event("intent_decided")], { breakdown: { by: "decision" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Refused by rule",
+    "Intents a rule refused, by the rule.",
     () => trends([event("intent_decided", { where: [where("decision", "refused")] })], { breakdown: { by: "policy" } })
+  ),
+  insight(
+    "Waits by reason",
+    "Intents told to wait, by why.",
+    () =>
+      trends([event("intent_decided", { where: [where("decision", "waits")] })], { breakdown: { by: "wait_reason" } })
   ),
   insight(
     "Intents ended by outcome",
@@ -153,9 +202,9 @@ export const automations: ReadonlyArray<InsightSpec> = [
     () => trends([event("automation_fired")], { breakdown: { by: "outcome" } })
   ),
   insight(
-    "Automation skips by condition",
-    "Runs skipped, by the condition that failed.",
-    () => trends([event("automation_skipped")], { breakdown: { by: "condition" } })
+    "Automation skips by reason",
+    "Runs skipped: the condition that failed, nothing to trade, the plan's limit, a switch or a paused agent.",
+    () => trends([event("automation_skipped")], { breakdown: { by: "reason" } })
   )
 ]
 
@@ -243,6 +292,73 @@ export const engagement: ReadonlyArray<InsightSpec> = [
     "Paths after a passkey failure",
     "What people do after a passkey prompt fails.",
     () => paths({ from: "passkey_prompt_failed" })
+  )
+]
+
+/** Plans and settings: limits reached, the plan page, gas settings, exports and help. */
+export const plans: ReadonlyArray<InsightSpec> = [
+  insight(
+    "Limits reached",
+    "Refusals at the plan's limit, by entitlement.",
+    () => trends([event("limit_reached")], { breakdown: { by: "entitlement" }, display: "ActionsBar" })
+  ),
+  insight(
+    "People at a limit",
+    "People refused at a limit each week.",
+    () => trends([event("limit_reached", { math: "dau" })], { interval: "week", from: "-12w" })
+  ),
+  insight(
+    "Plan page views",
+    "The plan page opened, by the page before it.",
+    () => trends([event("plan_viewed")], { breakdown: { by: "from" }, display: "ActionsTable" })
+  ),
+  insight(
+    "Gas setting changes",
+    "Gas settings chosen.",
+    () => trends([event("gas_mode_changed")], { breakdown: { by: "to" }, display: "ActionsPie" })
+  ),
+  insight(
+    "Exports",
+    "Exports made, by what they hold.",
+    () => trends([event("export_created")], { breakdown: { by: "kind" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Help articles read",
+    "Help articles opened, by article.",
+    () => trends([event("help_article_viewed")], { breakdown: { by: "slug" }, display: "ActionsTable" })
+  )
+]
+
+/** The landing page: its calls to action, the brand page's downloads, and who goes on to the app. */
+export const landing: ReadonlyArray<InsightSpec> = [
+  insight(
+    "Landing visitors",
+    "Unique visitors to the landing page per day.",
+    () => trends([event("$pageview", { math: "dau", where: [where("$pathname", "/")] })])
+  ),
+  insight(
+    "Landing calls to action",
+    "Calls to action clicked, by which.",
+    () => trends([event("landing_cta_clicked")], { breakdown: { by: "cta" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Landing clicks by section",
+    "Calls to action clicked, by the section they're in.",
+    () => trends([event("landing_cta_clicked")], { breakdown: { by: "section" }, display: "ActionsPie" })
+  ),
+  insight(
+    "Brand files downloaded",
+    "Logo files saved from the brand page, by file.",
+    () => trends([event("brand_file_downloaded")], { breakdown: { by: "file" }, display: "ActionsTable" })
+  ),
+  insight(
+    "Visitors by source",
+    "Unique visitors by the UTM source they arrived with.",
+    () =>
+      trends([event("$pageview", { math: "dau" })], {
+        breakdown: { by: "$initial_utm_source", type: "person" },
+        display: "ActionsTable"
+      })
   )
 ]
 

@@ -1,24 +1,38 @@
 import { assert, describe, it } from "@effect/vitest"
-import { runResultText, standingOf } from "../../../src/lib/automationWords.ts"
+import { hasEnded, runResultText, standingOf } from "../../../src/lib/automationWords.ts"
 
 describe("standingOf", () => {
   it.each(
     [
+      { name: "active, its last run fine", status: "active", runs: [{ outcome: "proposed" }], expected: "active" },
+      { name: "active, never run", status: "active", runs: [], expected: "active" },
+      { name: "active, its last run failed", status: "active", runs: [{ outcome: "failed" }], expected: "failing" },
       {
-        name: "active, its last run proposed trades",
+        name: "active, an earlier run failed",
         status: "active",
-        runs: ["proposed", "failed"],
+        runs: [{ outcome: "proposed" }, { outcome: "failed" }],
         expected: "active"
       },
-      { name: "active, its last run failed", status: "active", runs: ["failed", "proposed"], expected: "failing" },
-      { name: "active, never run", status: "active", runs: [], expected: "active" },
-      { name: "paused, its last run failed", status: "paused", runs: ["failed"], expected: "paused" },
-      { name: "done", status: "done", runs: ["proposed"], expected: "ended" },
+      { name: "paused", status: "paused", runs: [{ outcome: "failed" }], expected: "paused" },
       { name: "expired", status: "expired", runs: [], expected: "expired" },
       { name: "deleted", status: "deleted", runs: [], expected: "ended" }
     ] as const
   )("$name", ({ expected, runs, status }) => {
-    assert.strictEqual(standingOf({ status }, runs.map((outcome) => ({ outcome }))), expected)
+    assert.strictEqual(standingOf({ status }, runs), expected)
+  })
+})
+
+describe("hasEnded", () => {
+  it.each(
+    [
+      { standing: "active", expected: false },
+      { standing: "failing", expected: false },
+      { standing: "paused", expected: false },
+      { standing: "expired", expected: true },
+      { standing: "ended", expected: true }
+    ] as const
+  )("$standing", ({ expected, standing }) => {
+    assert.strictEqual(hasEnded(standing), expected)
   })
 })
 
@@ -26,32 +40,28 @@ describe("runResultText", () => {
   it.each(
     [
       {
-        name: "blocked by one policy",
-        result: "blocked",
-        blockedBy: ["tradeSize"],
-        expected: "Its trades were blocked by Trade size, so nothing was traded."
-      },
-      {
-        name: "blocked by two policies",
-        result: "blocked",
-        blockedBy: ["tradeSize", "cashReserve"],
+        name: "blocked by two rules",
+        run: { result: "blocked", blockedBy: ["tradeSize", "cashReserve"] },
         expected: "Its trades were blocked by Trade size and Cash reserve, so nothing was traded."
       },
       {
-        name: "partly traded, the rest blocked",
-        result: "partlyTraded",
-        blockedBy: ["tradeSize"],
-        expected: "Some of its trades filled; the others didn't go through, blocked by Trade size."
+        name: "blocked, no rule named",
+        run: { result: "blocked", blockedBy: [] },
+        expected: "Its trades were blocked, so nothing was traded."
       },
       {
-        name: "partly traded, the rest failed onchain",
-        result: "partlyTraded",
-        blockedBy: [],
+        name: "partly traded, one rule blocking",
+        run: { result: "partlyTraded", blockedBy: ["cashReserve"] },
+        expected: "Some of its trades filled; the others didn't go through, blocked by Cash reserve."
+      },
+      {
+        name: "partly traded, no rule named",
+        run: { result: "partlyTraded", blockedBy: [] },
         expected: "Some of its trades filled; the others didn't go through."
       },
-      { name: "traded", result: "traded", blockedBy: [], expected: null }
+      { name: "traded", run: { result: "traded", blockedBy: [] }, expected: null }
     ] as const
-  )("$name", ({ blockedBy, expected, result }) => {
-    assert.strictEqual(runResultText({ result, blockedBy }), expected)
+  )("$name", ({ expected, run }) => {
+    assert.strictEqual(runResultText(run), expected)
   })
 })

@@ -1,6 +1,6 @@
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
-import { UsageBar } from "@bluechip/ui/bluechip/usage-meter"
+import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
 import { cn } from "@bluechip/ui/lib/cn"
 import { Link } from "@tanstack/react-router"
 import { AgentStatePill } from "../../../../components/AgentStatePill.tsx"
@@ -30,7 +30,8 @@ export function GlanceLine({ glance }: Readonly<{ glance: Glance }>) {
 
   return (
     <span className="flex items-center gap-2.5">
-      <UsageBar
+      <UsageMeter
+        compact
         used={toDollars(glance.used)}
         limit={toDollars(glance.limit)}
         label="Spent today"

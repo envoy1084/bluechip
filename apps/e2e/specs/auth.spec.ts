@@ -1,5 +1,6 @@
 import { addAuthenticator } from "../fixtures/authenticator.ts"
 import { expect, test } from "../fixtures/test.ts"
+import { clientAddress } from "../fixtures/users.ts"
 
 test.describe("landing and legal", () => {
   test("the landing page leads to the welcome page, to sign up or sign in", async ({ page }) => {
@@ -132,7 +133,7 @@ test.describe("sign in and out", () => {
   })
 
   test("a synced passkey signs in on another device", async ({ page, browser, authenticator, user: _user }) => {
-    const other = await browser.newContext()
+    const other = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": clientAddress() } })
     const otherPage = await other.newPage()
     await authenticator.copyTo(await addAuthenticator(otherPage))
 

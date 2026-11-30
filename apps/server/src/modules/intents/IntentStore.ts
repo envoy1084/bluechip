@@ -1,8 +1,10 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import type { TradeSource } from "@bluechip/domain/analytics/Properties"
+import type { Via } from "@bluechip/domain/audit/Audit"
 import { Conflict, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
+import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { AgentId, IntentId, TradeId, UserId } from "@bluechip/domain/Ids"
 import {
   Decision,
@@ -16,6 +18,7 @@ import {
 } from "@bluechip/domain/intents/Intent"
 import { journalOfIntent } from "@bluechip/domain/journal/Journal"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
+import { type RoutePlan, SentRoute } from "@bluechip/domain/trading/Route"
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -25,29 +28,52 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import {
   ApprovalsRequested,
   ApprovalsResolved,
   ApprovalsTimeToResolve,
   count,
-  IntentsBlocked,
   IntentsCreated,
+  IntentsDecided,
   IntentsDuration,
   IntentsEnded,
-  IntentsWaited,
   record,
   secondsSince,
   sourceOf
 } from "../../platform/telemetry/Metrics.ts"
+import { agents } from "../agents/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { AgentJournal } from "../journal/AgentJournal.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
+import type { PlannedRoute } from "../routing/RoutePlanner.ts"
+import { userOperations } from "../sending/tables.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
-import { intents } from "./tables.ts"
+import { intentRoutes, intents } from "./tables.ts"
 
 export type IntentRow = typeof intents.$inferSelect
+
+// A decision in analytics' words, and why: the refusing policy, the wait's reason or the plan's entitlement (never a
+// switch's reason, which an admin wrote).
+const decisionFacts = (decision: Decision) => {
+  switch (decision._tag) {
+    case "Passes":
+      return { decision: "passes", policy: null, wait_reason: null, entitlement: null } as const
+    case "OverLargestTrade":
+      return { decision: "over_largest_trade", policy: null, wait_reason: null, entitlement: null } as const
+    case "Ask":
+      return { decision: "asks_you", policy: null, wait_reason: null, entitlement: null } as const
+    case "Refused":
+      return { decision: "refused", policy: decision.policy, wait_reason: null, entitlement: null } as const
+    case "Wait":
+      return { decision: "waits", policy: null, wait_reason: decision.reason, entitlement: null } as const
+    case "Limited":
+      return { decision: "limited", policy: null, wait_reason: null, entitlement: decision.key } as const
+    case "Switched":
+      return { decision: "switched", policy: null, wait_reason: null, entitlement: null } as const
+  }
+}
 
 /** The ids and kind of an intent, as its spans carry them. */
 export const spanAttributesOf = (row: IntentRow) => ({
@@ -84,6 +110,8 @@ export const toIntent = (row: IntentRow): Intent =>
     executor: row.executor,
     leg: row.leg,
     reason: row.reason,
+    lane: row.lane,
+    route: row.route,
     status: row.status,
     decision: row.decision,
     batch: row.batchId === null || row.wave === null ? null : { id: row.batchId, wave: row.wave },
@@ -92,6 +120,29 @@ export const toIntent = (row: IntentRow): Intent =>
     createdAt: row.createdAt,
     updatedAt: row.updatedAt
   })
+
+// Where you moved it from, for the audit trail.
+const viaOf = (source: IntentSource): Via =>
+  source === "channel" ? "telegram" : source === "assistant" ? "assistant" : source === "mcp" ? "api" : "web"
+
+// The event-log event a step of an intent writes; sending and filling are written where their facts are known.
+const factOf = (row: IntentRow, event: IntentEvent): DomainEvent | undefined => {
+  const intentId = row.id as IntentId
+  switch (event._tag) {
+    case "Decided":
+      return { _tag: "IntentDecided", intentId, decision: event.decision }
+    case "Failed":
+      return { _tag: "IntentFailed", intentId, reason: row.decision?._tag ?? "failed" }
+    case "Declined":
+      return { _tag: "IntentEnded", intentId, how: "declined" }
+    case "Expired":
+      return { _tag: "IntentEnded", intentId, how: "expired" }
+    case "Cancelled":
+      return { _tag: "IntentEnded", intentId, how: "cancelled" }
+    default:
+      return undefined
+  }
+}
 
 // How long a waiting agent trade keeps trying.
 const OPEN_HOURS = 6
@@ -147,13 +198,19 @@ export class IntentStore extends Context.Service<IntentStore, {
    * Expires approvals, signatures and waiting trades left open past their time: everyone's (the cron), or one user's.
    */
   readonly expire: (options?: { readonly userId?: UserId | undefined }) => Effect.Effect<void>
+  /** Records the route the intent goes with: its plan and every candidate, once per plan (a retry plans again). */
+  readonly routed: (row: IntentRow, planned: PlannedRoute) => Effect.Effect<void>
+  /** The intent's latest plan, if it has been planned. */
+  readonly plan: (owner: Owner, id: string) => Effect.Effect<RoutePlan, NotFound>
+  /** The intent's latest plan, with what its gas cost and who paid once its operation is in a block. */
+  readonly sent: (owner: Owner, id: string) => Effect.Effect<SentRoute, NotFound>
 }>()("@bluechip/server/IntentStore") {
   static readonly layer = Layer.effect(
     IntentStore,
     Effect.gen(function*() {
       const db = yield* Database
+      const events = yield* EventLog
       const live = yield* LiveEvents
-      const outbox = yield* NotificationOutbox
       const audit = yield* AuditLog
       const journal = yield* AgentJournal
       const analytics = yield* Analytics
@@ -185,25 +242,42 @@ export class IntentStore extends Context.Service<IntentStore, {
         const now = yield* DateTime.now
         const dedupeKey = input.dedupeKey ?? `request:${input.requestId}`
         const ask = input.ask ?? false
-        const [created] = yield* db.insert(intents).values({
-          id: typeid("intent").toString() as `intent_${string}`,
-          userId: owner.id as `user_${string}`,
-          agentId: input.agentId as `agent_${string}` | null,
-          source: input.source ?? "owner",
-          sourceId: input.sourceId ?? null,
-          executor: input.agentId === null ? "owner" : "agent",
-          ask,
-          dedupeKey,
-          leg: input.leg,
-          batchId: input.batch?.id ?? null,
-          wave: input.batch?.wave ?? null,
-          reason: input.reason ?? (input.agentId === null ? "You traded." : "You asked this agent to trade."),
-          status: "proposed",
-          expiresAt: input.agentId === null && !ask ? null : DateTime.add(now, { hours: OPEN_HOURS }),
-          createdAt: now,
-          updatedAt: now
-        }).onConflictDoNothing().returning().pipe(Effect.orDie)
+        const [agent] = input.agentId === null ? [] : yield* db.select({ lane: agents.lane }).from(agents)
+          .where(eq(agents.id, input.agentId as `agent_${string}`)).pipe(Effect.orDie)
+        const created = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const [row] = yield* tx.insert(intents).values({
+              id: typeid("intent").toString() as `intent_${string}`,
+              userId: owner.id as `user_${string}`,
+              agentId: input.agentId as `agent_${string}` | null,
+              source: input.source ?? "owner",
+              sourceId: input.sourceId ?? null,
+              executor: input.agentId === null ? "owner" : "agent",
+              ask,
+              dedupeKey,
+              leg: input.leg,
+              batchId: input.batch?.id ?? null,
+              wave: input.batch?.wave ?? null,
+              lane: agent?.lane ?? null,
+              reason: input.reason ?? (input.agentId === null ? "You traded." : "You asked this agent to trade."),
+              status: "proposed",
+              expiresAt: input.agentId === null && !ask ? null : DateTime.add(now, { hours: OPEN_HOURS }),
+              createdAt: now,
+              updatedAt: now
+            }).onConflictDoNothing().returning()
+            if (row === undefined) return undefined
+            yield* events.append(tx, {
+              _tag: "IntentCreated",
+              intentId: row.id as IntentId,
+              agentId: row.agentId as AgentId | null,
+              source: row.source,
+              leg: row.leg
+            }, { userId: row.userId as UserId, account: null })
+            return row
+          })
+        ).pipe(Effect.orDie)
         if (created !== undefined) {
+          yield* events.wake
           yield* Effect.annotateCurrentSpan(spanAttributesOf(created))
           yield* count(IntentsCreated, {
             source: sourceOf(created.source, created.executor),
@@ -273,14 +347,16 @@ export class IntentStore extends Context.Service<IntentStore, {
         const approval = row.agentId !== null || row.source === "automation"
         const decision = row.decision
 
-        if (row.status === "waiting" && decision?._tag === "Wait") {
-          yield* count(IntentsWaited, { reason: decision.reason })
+        if (decided && decision !== null) {
+          const facts = decisionFacts(decision)
+          yield* count(IntentsDecided, {
+            decision: facts.decision,
+            reason: facts.policy ?? facts.wait_reason ?? facts.entitlement ?? "none",
+            source
+          })
         }
         if (row.status === "needsApproval" && decision !== null) {
           yield* count(ApprovalsRequested, { reason: decision._tag })
-        }
-        if (row.status === "blocked" && decision?._tag === "Refused") {
-          yield* count(IntentsBlocked, { policy: decision.policy, source })
         }
         const resolved = row.status === "sending" && from === "awaitingSignature" ? "approved" : row.status
         if (
@@ -307,20 +383,10 @@ export class IntentStore extends Context.Service<IntentStore, {
         const secondsOpen = Math.max(0, (DateTime.toEpochMillis(at) - DateTime.toEpochMillis(row.createdAt)) / 1000)
 
         if (decided && decision !== null) {
-          yield* analytics.capture(userId, {
-            _tag: "intent_decided",
-            decision: decision._tag === "Passes" ?
-              "passes" :
-              decision._tag === "OverLargestTrade" ?
-              "over_largest_trade" :
-              decision._tag === "Ask" ?
-              "asks_you" :
-              decision._tag === "Refused" ?
-              "refused" :
-              "waits",
-            policy: decision._tag === "Refused" ? decision.policy : null,
-            wait_reason: decision._tag === "Wait" ? decision.reason : null
-          }, { id: `${row.id}:decided:${DateTime.formatIso(at)}`, at })
+          yield* analytics.capture(userId, { _tag: "intent_decided", ...decisionFacts(decision) }, {
+            id: `${row.id}:decided:${DateTime.formatIso(at)}`,
+            at
+          })
         }
         if (row.status === "needsApproval" && decision !== null) {
           // A sale's dollars are known only once quoted: it counts in the smallest range.
@@ -371,18 +437,36 @@ export class IntentStore extends Context.Service<IntentStore, {
           // finds the status changed and loses.
           const decision = event._tag === "Decided" ? { decision: event.decision } : {}
           const now = yield* DateTime.now
-          // The change and its event in the notifications' outbox, in one transaction.
-          const updated = yield* db.transaction(() =>
+          // The change, its event (notifications are made from it) and its audit entry, in one transaction.
+          // Who moved it: you sign, decline and cancel (pausing or removing an agent cancels its intents); the agent's
+          // key sends; the rest is bluechip deciding and following.
+          const byOwner = event._tag === "Signed" || event._tag === "Declined" || event._tag === "Cancelled"
+          const byAgent = event._tag === "Accepted" && row.executor === "agent"
+          const updated = yield* db.transaction((tx) =>
             Effect.gen(function*() {
-              const [updated] = yield* db.update(intents)
+              const [updated] = yield* tx.update(intents)
                 .set({ ...changes, ...decision, status: next.success, updatedAt: now })
                 .where(and(eq(intents.id, row.id), eq(intents.status, row.status))).returning()
-              if (updated !== undefined) {
-                yield* outbox.write(
-                  LiveEvent.cases.IntentChanged.make({ intent: toIntent(updated) }),
-                  row.userId as UserId
-                )
+              if (updated === undefined) return undefined
+              const fact = factOf(updated, event)
+              if (fact !== undefined) {
+                yield* events.append(tx, fact, { userId: row.userId as UserId, account: null })
               }
+              yield* audit.record(tx, {
+                userId: row.userId as UserId,
+                actor: byOwner ? "user" : byAgent ? "agent" : "system",
+                actorId: byAgent ? row.agentId : null,
+                via: byOwner ? viaOf(row.source) : "schedule",
+                action: `intent.${next.success}`,
+                target: { type: "intent", id: row.id },
+                outcome: next.success === "blocked" ? "refused" : next.success === "failed" ? "failed" : "allowed",
+                summary: `${row.leg.side === "switch" ? "Switch" : row.leg.side === "buy" ? "Buy" : "Sale"} of ${
+                  nameOf(row.leg.symbol)
+                }: ${next.success}`,
+                changes: event._tag === "Decided"
+                  ? { decision: Schema.encodeSync(Schema.toCodecJson(Decision))(event.decision) }
+                  : null
+              })
               return updated
             })
           ).pipe(Effect.orDie)
@@ -402,23 +486,7 @@ export class IntentStore extends Context.Service<IntentStore, {
             })
           }
           yield* live.publish(LiveEvent.cases.IntentChanged.make({ intent }), row.userId as UserId)
-          // Who moved it: you sign, decline and cancel (pausing or removing an agent cancels its intents); the agent's
-          // key sends; the rest is bluechip deciding and following.
-          const byOwner = event._tag === "Signed" || event._tag === "Declined" || event._tag === "Cancelled"
-          const byAgent = event._tag === "Accepted" && row.executor === "agent"
-          yield* audit.record({
-            userId: row.userId as UserId,
-            actor: byOwner ? "owner" : byAgent ? "agent" : "system",
-            actorId: row.executor === "agent" ? row.agentId : null,
-            agentId: row.agentId,
-            action: `intent.${next.success}`,
-            subjectType: "intent",
-            subjectId: row.id,
-            data: event._tag === "Decided"
-              ? { decision: Schema.encodeSync(Schema.toCodecJson(Decision))(event.decision) }
-              : {}
-          })
-
+          yield* events.wake
           return updated
         }
       )
@@ -450,7 +518,59 @@ export class IntentStore extends Context.Service<IntentStore, {
         for (const row of unsent) yield* advance(row, { _tag: "Failed" }).pipe(Effect.ignore)
       })
 
+      const routed = Effect.fn("IntentStore.routed")(function*(row: IntentRow, planned: PlannedRoute) {
+        const now = yield* DateTime.now
+        const { route } = planned.plan
+        yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            yield* tx.insert(intentRoutes).values({
+              intentId: row.id,
+              plan: planned.plan,
+              built: planned.built,
+              plannedAt: now
+            })
+              .onConflictDoUpdate({
+                target: intentRoutes.intentId,
+                set: { plan: planned.plan, built: planned.built, plannedAt: now }
+              })
+            yield* tx.update(intents).set({ route, updatedAt: now }).where(eq(intents.id, row.id))
+            yield* events.append(tx, {
+              _tag: "IntentRouted",
+              intentId: row.id as IntentId,
+              choice: planned.plan.choice,
+              venues: route.legs.map((leg) => leg.venue),
+              quotedOut: route.quotedOut
+            }, { userId: row.userId as UserId, account: null })
+          })
+        ).pipe(Effect.orDie)
+        yield* events.wake
+      })
+
+      const plan = Effect.fn("IntentStore.plan")(function*(owner: Owner, id: string) {
+        const row = yield* owned(owner, id)
+        const [planned] = yield* db.select({ plan: intentRoutes.plan }).from(intentRoutes)
+          .where(eq(intentRoutes.intentId, row.id)).pipe(Effect.orDie)
+        if (planned === undefined) return yield* new NotFound({ resource: "route", id })
+        return planned.plan
+      })
+
+      const sent = Effect.fn("IntentStore.sent")(function*(owner: Owner, id: string) {
+        const row = yield* owned(owner, id)
+        const planned = yield* plan(owner, id)
+        if (row.userOpHash === null) return new SentRoute({ plan: planned, gas: null })
+
+        // Its receipt's cost and payer are written on the operation's row when it lands in a block.
+        const [paid] = yield* db.select({ usd: userOperations.costUsd, payer: userOperations.payer })
+          .from(userOperations)
+          .where(eq(userOperations.hash, row.userOpHash)).pipe(Effect.orDie)
+        const gas = paid === undefined || paid.usd === null ? null : { usd: paid.usd, payer: paid.payer }
+        return new SentRoute({ plan: planned, gas })
+      })
+
       return IntentStore.of({
+        routed,
+        plan,
+        sent,
         find,
         owned,
         byTrade,

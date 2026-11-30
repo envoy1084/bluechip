@@ -6,7 +6,10 @@
  */
 import * as Schema from "effect/Schema"
 import { AutomationProblem } from "./automations/Automation.ts"
+import { StockSymbol } from "./market/Market.ts"
 import { Usdc } from "./market/Units.ts"
+import { EntitlementKey } from "./plans/Entitlements.ts"
+import { SwitchName } from "./plans/Switches.ts"
 import { PolicyProblem } from "./policies/AgentSpec.ts"
 
 /**
@@ -92,7 +95,9 @@ export class Conflict extends Schema.TaggedError<Conflict>("@bluechip/domain/Err
       "noRecoveryKey",
       "recoveryPending",
       "noRecoveryRequest",
-      "recoveryNotDue"
+      "recoveryNotDue",
+      "recoveryExpired",
+      "samePlan"
     ])
   },
   { httpApiStatus: 409 }
@@ -275,3 +280,44 @@ export class InvalidAutomation
     { httpApiStatus: 422 }
   )
 {}
+
+/**
+ * The user's plan doesn't allow it: `key`'s limit is reached (`used` of `limit`), until `resetsAt` for a meter (a
+ * count, such as agents, frees up only when one is removed: `null`). One shape for every limit, so screens and the
+ * assistant explain each the same way (`limitSentence`).
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.0
+ */
+export class LimitReached extends Schema.TaggedError<LimitReached>("@bluechip/domain/Errors/LimitReached")(
+  "LimitReached",
+  { key: EntitlementKey, limit: Schema.Number, used: Schema.Number, resetsAt: Schema.NullOr(Schema.DateTimeUtc) },
+  { httpApiStatus: 429 }
+) {}
+
+/**
+ * bluechip has switched the feature off for everyone (for trading, maybe only for `stocks`), with the reason it gives.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.0
+ */
+export class Paused extends Schema.TaggedError<Paused>("@bluechip/domain/Errors/Paused")(
+  "Paused",
+  { switch: SwitchName, stocks: Schema.Array(StockSymbol), reason: Schema.String },
+  { httpApiStatus: 503 }
+) {}
+
+/**
+ * The user has as many live streams open as they may (one per tab or device); a new one waits until one closes.
+ *
+ * @stability unstable
+ * @category errors
+ * @since 0.0.0
+ */
+export class TooManyStreams extends Schema.TaggedError<TooManyStreams>("@bluechip/domain/Errors/TooManyStreams")(
+  "TooManyStreams",
+  { limit: Schema.Int },
+  { httpApiStatus: 429 }
+) {}

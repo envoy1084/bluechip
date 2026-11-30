@@ -1,11 +1,15 @@
 /**
  * The events the server sends to analytics, one per fact it is the source of truth for: sign-ups, money, trades,
- * agents, intents, automations, the assistant, notifications and the account's safety. Exact dollars appear only
+ * agents, intents, automations, gas, plans and limits, exports, the assistant, notifications and the account's safety. Exact dollars appear only
  * here, on money events (`usd`); every other amount is a {@link UsdBucket}.
  *
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
+import { ExportFormat, ExportKind } from "../exports/Export.ts"
+import { GasMode } from "../gas/Gas.ts"
+import { Venue } from "../policies/Venues.ts"
+import { Choice } from "../trading/Route.ts"
 import { UsdBucket } from "./Buckets.ts"
 import { Executor, Side, Surface, TradeSource } from "./Properties.ts"
 
@@ -71,6 +75,9 @@ export const SERVER_EVENTS = [
     batch_id: Schema.NullOr(Schema.String),
     slippage_bps: Schema.Finite,
     fee_usd: Usd,
+    /** The route it took: one venue, or `split` across two. */
+    venue: Schema.NullOr(Schema.Union([Venue, Schema.Literal("split")])),
+    route_choice: Schema.NullOr(Choice),
     gas_sponsored: Schema.Boolean,
     is_first: Schema.Boolean,
     seconds_to_fill: Seconds
@@ -86,6 +93,7 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("agent_created", {
     template: Schema.String,
     policies: Schema.Array(Schema.String),
+    venues: Schema.Array(Venue),
     max_per_trade_bucket: UsdBucket,
     daily_budget_bucket: UsdBucket,
     stocks_count: Count
@@ -93,6 +101,7 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("agent_locked", {
     template: Schema.String,
     policies: Schema.Array(Schema.String),
+    venues: Schema.Array(Venue),
     is_first: Schema.Boolean,
     seconds_from_created: Seconds
   }),
@@ -114,9 +123,10 @@ export const SERVER_EVENTS = [
     legs: Count
   }),
   Schema.TaggedStruct("intent_decided", {
-    decision: Schema.Literals(["passes", "over_largest_trade", "asks_you", "refused", "waits"]),
+    decision: Schema.Literals(["passes", "over_largest_trade", "asks_you", "refused", "waits", "limited", "switched"]),
     policy: Schema.NullOr(Schema.String),
-    wait_reason: Schema.NullOr(Schema.String)
+    wait_reason: Schema.NullOr(Schema.String),
+    entitlement: Schema.NullOr(Schema.String)
   }),
   Schema.TaggedStruct("intent_ended", {
     outcome: Schema.Literals(["filled", "blocked", "declined", "expired", "failed", "cancelled"]),
@@ -143,13 +153,23 @@ export const SERVER_EVENTS = [
     outcome: Schema.Literals(["proposed", "asked", "notified", "failed"]),
     legs: Count
   }),
-  Schema.TaggedStruct("automation_skipped", { trigger: Schema.String, condition: Schema.String }),
+  /** Why: the condition that failed, `nothing_to_trade`, `limited`, `switched` or `agent_paused`. */
+  Schema.TaggedStruct("automation_skipped", { trigger: Schema.String, reason: Schema.String }),
   Schema.TaggedStruct("automation_paused", { trigger: Schema.String, by: Schema.String }),
   Schema.TaggedStruct("automation_deleted", { trigger: Schema.String, by: Schema.String }),
   Schema.TaggedStruct("judgment_made", {
     preset: Schema.String,
     verdict: Schema.String,
     confidence_bucket: Schema.Literals(["low", "medium", "high"])
+  }),
+
+  // Gas, plans and exports
+  Schema.TaggedStruct("gas_mode_changed", { from: GasMode, to: GasMode }),
+  Schema.TaggedStruct("limit_reached", { entitlement: Schema.String, limit: Schema.Finite }),
+  Schema.TaggedStruct("export_created", {
+    kind: ExportKind,
+    format: ExportFormat,
+    outcome: Schema.Literals(["ready", "failed"])
   }),
 
   // Assistant

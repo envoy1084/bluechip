@@ -1,10 +1,7 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures/test.ts"
 import { createAgent } from "../utils/agents.ts"
 import { askToBuy, tradeCard } from "../utils/intents.ts"
 import { giveShares } from "../utils/trading.ts"
-
-const gettingStarted = (page: Page) => page.getByRole("region", { name: /^(Welcome to bluechip|Getting started)$/ })
 
 test.describe("home", () => {
   test("a new person is greeted, welcomed with the first steps and asked to add cash", async ({ page, user: _user }) => {
@@ -52,7 +49,7 @@ test.describe("home", () => {
   test("with cash in, getting started ticks it and offers a first agent", async ({ page, funded: _funded }) => {
     await page.reload()
 
-    const steps = gettingStarted(page)
+    const steps = page.getByRole("region", { name: /^(Welcome to bluechip|Getting started)$/ })
     await expect(steps.getByRole("heading", { name: "Getting started" })).toBeVisible()
     await expect(steps.getByRole("progressbar", { name: "Steps done" })).toHaveAttribute(
       "aria-valuetext",

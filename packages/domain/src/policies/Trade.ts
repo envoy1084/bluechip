@@ -1,6 +1,6 @@
 /**
- * The `trade` policy: what an agent may trade at all. Enforced on every operation by `AerodromeTradePolicy` (a swap
- * of the picked stocks on Aerodrome, in the agent's direction, within the daily budget) and, after it, by
+ * The `trade` policy: what an agent may trade at all. Enforced on every operation by `TradePolicy` (swaps of the
+ * picked stocks through the agent's venues, in its direction, within the daily budget) and, after it, by
  * `TradeGuard`'s check of what moved.
  *
  * @since 0.0.0
@@ -46,6 +46,16 @@ export const TradeConfig = Schema.Struct({
  * @since 0.0.0
  */
 export type TradeConfig = typeof TradeConfig.Type
+
+/**
+ * Whether an agent trading `direction` may switch one of its stocks for another in one operation (through USDC):
+ * only one that both buys and sells.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const allowsSwitch = (direction: Direction): boolean => direction === "both"
 
 /**
  * One UTC day, in seconds: the period of the daily budget and of the trade count.

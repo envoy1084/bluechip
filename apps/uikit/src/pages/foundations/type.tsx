@@ -1,0 +1,135 @@
+import {
+  formatChange,
+  formatDate,
+  formatMarketTime,
+  formatMoney,
+  formatPercent,
+  formatRelative,
+  formatShareCount,
+  formatTime
+} from "@bluechip/ui/lib/format"
+import type { ReactNode } from "react"
+import { KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
+
+const SCALE = [
+  ["display-1", "64 / 1, −4.5%", "text-display-1 font-semibold", "$12,480.36"],
+  ["display-2", "48 / 1.04, −4%", "text-display-2 font-semibold", "Agents that keep to your limits."],
+  ["display-3", "40 / 1.06, −4%", "text-display-3 font-semibold", "Your portfolio"],
+  ["title-1", "28 / 1.15, −3%", "text-title-1 font-semibold", "Tech picker"],
+  ["title-2", "22 / 1.2, −2.5%", "text-title-2 font-semibold", "Approve this trade?"],
+  ["title-3", "18 / 1.3, −2%", "text-title-3 font-semibold", "Bought $150.00 of Nvidia"],
+  ["body-lg", "16 / 1.55", "text-body-lg", "Base checks every trade against its limits before it happens."],
+  ["body", "15 / 1.55", "text-body", "It can never send money out of your account."],
+  ["body-sm", "14 / 1.5", "text-body-sm", "0.8268 shares at $181.42"],
+  ["label", "13 / 1.4", "text-label font-[550]", "Trade size"],
+  ["label-sm", "12.5 / 1.4", "text-label-sm text-g-500", "Only you see this."],
+  ["caption", "12 / 1.4", "text-caption text-g-500", "2 min ago"],
+  ["caption-sm", "11 / 1.35", "text-caption-sm text-g-500", "Prices from Chainlink"]
+] as const
+
+// A fixed moment, so the examples read the same on every load: Monday 1 December 2026, 14:30 UTC.
+const AT = Date.UTC(2026, 11, 1, 14, 30)
+
+const FORMATS: ReadonlyArray<readonly [name: string, example: string, rule: string]> = [
+  ["formatMoney", formatMoney(12480.36), "Dollars, commas, always two decimals."],
+  [
+    "formatMoney compact",
+    formatMoney(1_240_500, { compact: true }),
+    "Only in charts, tiles and tickers, from $10,000."
+  ],
+  ["formatChange", `${formatChange(224.1)}, ${formatChange(-3)}`, "Always signed, with a true minus."],
+  [
+    "formatPercent",
+    `${formatPercent(1.82)}, ${formatPercent(-0.6, { arrow: true })}`,
+    "Two decimals, signed or with an arrow."
+  ],
+  [
+    "formatShareCount",
+    `${formatShareCount(1)}, ${formatShareCount(0.8268)}`,
+    "Shares with their noun, up to 8 decimals."
+  ],
+  ["formatDate", formatDate(AT, { timeZone: "Europe/London" }), "Weekday, day, month, 24-hour time. No numeric dates."],
+  ["formatTime", formatTime(AT, { timeZone: "Europe/London" }), "24-hour."],
+  ["formatMarketTime", formatMarketTime(AT), "Market hours in New York time first."],
+  ["formatRelative", formatRelative(AT - 120_000, AT), "For the last day, then the date."]
+]
+
+function Token({ children }: { readonly children: ReactNode }) {
+  return (
+    <code className="w-fit rounded-[5px] bg-white px-1.5 py-px font-mono text-[11.5px] text-g-700 shadow-[inset_0_0_0_1px_var(--color-g-200)]">
+      {children}
+    </code>
+  )
+}
+
+export function TypePage() {
+  return (
+    <KitPage
+      title="Type"
+      intro="Inter, Doto on tickers, and one way to write numbers."
+    >
+      <KitSection
+        name="Type scale"
+        purpose="Thirteen steps, Inter throughout."
+        source="packages/ui/src/styles/theme.css"
+        usedIn={["every feature"]}
+      >
+        <div className="grid divide-y divide-g-100 rounded-lg bg-white px-5 shadow-e1">
+          {SCALE.map(([token, spec, className, sample]) => (
+            <div key={token} className="grid items-baseline gap-1 py-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-6">
+              <span className="grid gap-0.5">
+                <Token>text-{token}</Token>
+                <span className="text-caption text-g-400 tabular-nums">{spec}</span>
+              </span>
+              <p className={`min-w-0 truncate text-ink ${className}`}>{sample}</p>
+            </div>
+          ))}
+          <div className="grid items-baseline gap-1 py-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-6">
+            <Token>font-pixel</Token>
+            <p className="font-pixel text-title-2 font-extrabold tracking-[.05em] text-ink">NVDA AAPL TSLA</p>
+          </div>
+        </div>
+        <UsageNote
+          when="Screens start at title-1."
+          copy={[
+            "Sentence case everywhere, titles included.",
+            "Doto is for ticker symbols on their chip, nothing else."
+          ]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Numbers"
+        purpose="Money, changes, shares and times, one way."
+        source="@bluechip/ui/lib/format"
+        usedIn={["every feature"]}
+      >
+        <dl className="grid divide-y divide-g-100 rounded-lg bg-white px-5 shadow-e1">
+          {FORMATS.map(([name, example, rule]) => (
+            <div
+              key={name}
+              className="grid gap-1 py-3 sm:grid-cols-[190px_220px_minmax(0,1fr)] sm:items-center sm:gap-6"
+            >
+              <dt>
+                <Token>{name}</Token>
+              </dt>
+              <dd className="text-body-sm font-semibold tabular-nums">{example}</dd>
+              <dd className="text-label text-g-500">{rule}</dd>
+            </div>
+          ))}
+        </dl>
+        <UsageNote
+          when="Always through the formatters."
+          props={[
+            ["Price", "A price that rolls and flashes when it moves, with its change."],
+            ["PriceChange", "A change in percent (and dollars), coloured and signed."]
+          ]}
+          copy={[
+            "Times are the viewer's own zone, named when it matters (“09:30 New York”).",
+            "Negative is a true minus (−$3.00), never a hyphen or brackets."
+          ]}
+        />
+      </KitSection>
+    </KitPage>
+  )
+}

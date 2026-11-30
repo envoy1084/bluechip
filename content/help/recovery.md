@@ -14,7 +14,8 @@ removed; add another before you remove it.
 ## Devices
 
 Devices lists every browser signed in to your account. Sign out one you don't know, or Sign out everywhere else.
-Removing a passkey signs out the devices signed in with it.
+Removing a passkey signs out the devices signed in with it. The Security log, on the same page, lists every sign-in,
+passkey change, recovery, and agent locked or removed, with where it came from.
 
 ## A recovery key
 
@@ -26,11 +27,13 @@ onchain.
 
 On a new device, open the recovery page and use your recovery key. It makes a passkey on this device and asks for a
 recovery, which waits 48 hours onchain. Once the 48 hours pass, use your recovery key again: this device's new passkey
-replaces the old ones, every other device is signed out, and this device is signed in with its new passkey. The recovery
-page is Lost your passkey? Recover your account, on the welcome page.
+replaces the old ones, every other device is signed out, and this device is signed in with its new passkey. Finish it
+within 14 days of being due: after that the request lapses and you ask again. The recovery page is Lost your passkey?
+Recover your account, on the welcome page.
 
 ## Cancelling a recovery
 
-Every recovery is announced on every channel: Someone asked to recover your account. Until the 48 hours pass, any
-signed-in device or Telegram can cancel it without Face ID, with Cancel recovery or /cancel_recovery. Remove your
-recovery key too if you didn't ask for the recovery.
+Every recovery is announced on every channel: Someone asked to recover your account. A request sent straight to Base,
+without bluechip, is announced too. Until the 48 hours pass, any signed-in device or Telegram can cancel it without Face
+ID, with Cancel recovery or /cancel_recovery. Remove your recovery key too if you didn't ask for the recovery: removing
+it also cancels every request it made.

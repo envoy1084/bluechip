@@ -590,3 +590,79 @@ export const ChannelLinkId = typeId("channellink").pipe(
  * @since 0.0.0
  */
 export type ChannelLinkId = typeof ChannelLinkId.Type
+
+/**
+ * An event of the event log: a UUIDv7, unique and ordered by time.
+ *
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export const EventId = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("EventId"),
+  Schema.annotate({ identifier: "@bluechip/domain/Ids/EventId" })
+)
+
+/**
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export type EventId = typeof EventId.Type
+
+/**
+ * An export of your history (trades, transfers, realised profit by tax year).
+ *
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export const ExportId = typeId("export").pipe(
+  Schema.brand("ExportId"),
+  Schema.annotate({ identifier: "@bluechip/domain/Ids/ExportId" })
+)
+
+/**
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export type ExportId = typeof ExportId.Type
+
+/**
+ * One entitlement changed for one user by an admin.
+ *
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export const OverrideId = typeId("override").pipe(
+  Schema.brand("OverrideId"),
+  Schema.annotate({ identifier: "@bluechip/domain/Ids/OverrideId" })
+)
+
+/**
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export type OverrideId = typeof OverrideId.Type
+
+/**
+ * A bluechip admin or support person: an account of its own, never a user's.
+ *
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export const AdminId = typeId("admin").pipe(
+  Schema.brand("AdminId"),
+  Schema.annotate({ identifier: "@bluechip/domain/Ids/AdminId" })
+)
+
+/**
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export type AdminId = typeof AdminId.Type

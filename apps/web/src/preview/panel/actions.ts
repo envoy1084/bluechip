@@ -4,10 +4,12 @@ import { ACCOUNT_ACTIONS } from "./actions/account.ts"
 import { AGENTS_ACTIONS } from "./actions/agents.ts"
 import { ASSISTANT_ACTIONS } from "./actions/assistant.ts"
 import { MARKET_ACTIONS } from "./actions/market.ts"
+import { PLAN_ACTIONS } from "./actions/plan.ts"
 
 export const ACTIONS: ReadonlyArray<ActionDef> = [
   ...ACCOUNT_ACTIONS,
   ...MARKET_ACTIONS,
   ...AGENTS_ACTIONS,
-  ...ASSISTANT_ACTIONS
+  ...ASSISTANT_ACTIONS,
+  ...PLAN_ACTIONS
 ]

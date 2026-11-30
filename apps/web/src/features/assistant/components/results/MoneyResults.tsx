@@ -1,6 +1,7 @@
 import type { Quote, StockSymbol } from "@bluechip/domain/market/Market"
 import type { PortfolioPerformance } from "@bluechip/domain/performance/Performance"
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
+import { AllocationBar } from "@bluechip/ui/bluechip/allocation-bar"
 import {
   ChatResult,
   ChatResultHeadline,
@@ -10,7 +11,6 @@ import {
   ChatResultStat,
   ChatResultStats
 } from "@bluechip/ui/bluechip/chat-result"
-import { MixBar } from "@bluechip/ui/bluechip/mix-bar"
 import { allocationSegments } from "@bluechip/ui/bluechip/portfolio-summary"
 import { PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { Sparkline } from "@bluechip/ui/bluechip/sparkline"
@@ -74,7 +74,7 @@ export function PortfolioResult(
       />
       {mix.length === 0 ?
         null :
-        <MixBar parts={mix.map(({ id, label, percent }) => ({ id, label, percent }))} label="Your mix" />}
+        <AllocationBar parts={mix.map(({ id, label, percent }) => ({ id, label, percent }))} label="Your mix" />}
       {portfolio.holdings.length === 0 ?
         null :
         (

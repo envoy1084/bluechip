@@ -18,6 +18,7 @@ export const LANDING_SECTIONS = [
   { id: "limits", label: "Limits" },
   { id: "agents", label: "Agents" },
   { id: "automations", label: "Automations" },
+  { id: "routes", label: "Routes" },
   { id: "safety", label: "Safety" },
   { id: "faq", label: "FAQ" }
 ] as const
@@ -55,7 +56,7 @@ export function LandingNav() {
           {LANDING_SECTIONS.map((section) => (
             <a
               key={section.id}
-              href={`#${section.id}`}
+              href={`/#${section.id}`}
               className="rounded-sm px-3 py-1.5 text-label font-medium text-g-600 transition-colors duration-base hover:bg-g-100/70 hover:text-ink"
             >
               {section.label}

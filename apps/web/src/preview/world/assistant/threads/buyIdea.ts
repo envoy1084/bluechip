@@ -28,7 +28,7 @@ export const buyIdea = ({ mint, conversation }: ThreadContext): ReadonlyArray<Tu
     {
       you: `Buy $50 of it through ${agent.name}`,
       rounds: [[
-        say(`On it. ${agent.name}'s policies decide this one.`),
+        say(`On it. ${agent.name}'s rules decide this one.`),
         shows(mint, "proposeTrade", {
           agentId: agent.id,
           symbol: "NVDA",
@@ -85,7 +85,7 @@ export const buyIdea = ({ mint, conversation }: ThreadContext): ReadonlyArray<Tu
         }, tradeCard(mint, agent, "blocked", { symbol: "MSFT", dollars: 100, hoursAgo: at }))
       ], [
         say(
-          `${agent.name}'s Max in one stock policy refused it: Microsoft would be **34%** of your portfolio, and the agent may ` +
+          `${agent.name}'s Max in one stock rule refused it: Microsoft would be **34%** of your portfolio, and the agent may ` +
             "hold at most 30% of any one stock. Nothing was sent.\n\nYou could:\n\n" +
             "1. Buy less, about $40 fits under the cap.\n2. Raise the cap on the agent's page.\n" +
             "3. Buy it yourself, outside the agent's rules."

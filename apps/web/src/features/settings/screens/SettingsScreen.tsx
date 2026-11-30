@@ -2,17 +2,21 @@ import { AddressChip } from "@bluechip/ui/bluechip/address-chip"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Input } from "@bluechip/ui/components/input"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { SettingsRow as Row, SettingsSection as Section } from "@bluechip/ui/layout/settings-section"
 import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
+import { useForm } from "@tanstack/react-form"
 import { Link, useNavigate } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Schema from "effect/Schema"
 import { useState } from "react"
 import { meAtom } from "../../../atoms/account.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
-import { SettingsRow as Row, SettingsSection as Section } from "../../../components/layout/SettingsSection.tsx"
+import { useFieldErrors } from "../../../hooks/useFieldErrors.ts"
 import { usePauseAll } from "../../../hooks/usePauseAll.ts"
-import { resetAnalytics, track } from "../../../lib/analytics.ts"
+import { resetAnalytics } from "../../../lib/analytics.ts"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { setDisplayNameAtom, signOutAtom } from "../atoms/settings.ts"
+import { GasSection } from "../components/GasSection.tsx"
 import { RemoveAllAgents } from "../components/RemoveAllAgents.tsx"
 import { TestMoneyRow } from "../components/TestMoneyRow.tsx"
 import { TimeZoneRow } from "../components/TimeZoneRow.tsx"
@@ -44,7 +48,6 @@ export function SettingsScreen() {
             onClick={async () => {
               setSigningOut(true)
               await signOut({ reactivityKeys: [accountReactivityKey] }).finally(() => setSigningOut(false))
-              track({ _tag: "signed_out", scope: "this" })
               resetAnalytics()
               await navigate({ to: "/welcome" })
             }}
@@ -53,6 +56,17 @@ export function SettingsScreen() {
           </Button>
         </Row>
       </Section>
+      <GasSection />
+      <Section
+        title="Your plan"
+        description="What your plan includes, and what you've used of it today and this month."
+        illustration="tally"
+        action={
+          <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/plan" />}>
+            See your plan
+          </ButtonLink>
+        }
+      />
       <Section
         title="Security"
         description="Your passkeys, a recovery key for when you lose them all, and the devices signed in."
@@ -70,6 +84,16 @@ export function SettingsScreen() {
         action={
           <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/audit" />}>
             Open the audit log
+          </ButtonLink>
+        }
+      />
+      <Section
+        title="Exports"
+        description="Your trades, money in and out, realised profit for a tax year, or the audit log, as a file."
+        illustration="receipt"
+        action={
+          <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/exports" />}>
+            Exports
           </ButtonLink>
         }
       />
@@ -125,38 +149,67 @@ function AgentsSection() {
   )
 }
 
+// The name as `POST /account/display-name` takes it, checked on what was typed: trimmed, at most 64 characters.
+const TypedName = Schema.Trim.check(Schema.isMaxLength(64, { message: "Keep it to 64 characters." }))
+
+const NameForm = Schema.toStandardSchemaV1(Schema.Struct({ name: TypedName }))
+
 /** The optional name bluechip greets you by; saved when it changes. */
 function NameRow({ saved }: Readonly<{ saved: string | null }>) {
   const setDisplayName = useAtomSet(setDisplayNameAtom, { mode: "promise" })
-  const [name, setName] = useState(saved ?? "")
-  const [saving, setSaving] = useState(false)
-  const changed = name.trim() !== (saved ?? "")
-  const save = async () => {
-    setSaving(true)
-    await setDisplayName({
-      payload: { displayName: name.trim() === "" ? null : name.trim() },
-      reactivityKeys: [accountReactivityKey]
-    })
-      .finally(() => setSaving(false))
-  }
+  const [failed, setFailed] = useState(false)
+  const form = useForm({
+    defaultValues: { name: saved ?? "" },
+    validators: { onChange: NameForm },
+    onSubmit: async ({ value, formApi }) => {
+      const name = value.name.trim()
+      setFailed(false)
+      await setDisplayName({
+        payload: { displayName: name === "" ? null : name },
+        reactivityKeys: [accountReactivityKey]
+      }).then(() => formApi.reset({ name }), () => setFailed(true))
+    }
+  })
+  const errors = useFieldErrors(form)
+
   return (
-    <Row title="Your name" description="Optional. bluechip greets you by it.">
+    <Row
+      title="Your name"
+      description={errors["name"] ??
+        (failed ? "We couldn't save your name. Try again." : "Optional. bluechip greets you by it.")}
+    >
       <form
         className="flex items-center gap-2"
         onSubmit={(event) => {
           event.preventDefault()
-          if (changed) void save()
+          void form.handleSubmit()
         }}
       >
-        <Input
-          aria-label="Your name"
-          value={name}
-          maxLength={64}
-          placeholder="Add your name"
-          onChange={(event) => setName(event.target.value)}
-          className="w-48"
-        />
-        <Button type="submit" variant="secondary" disabled={!changed} loading={saving}>Save</Button>
+        <form.Field name="name">
+          {(field) => (
+            <Input
+              aria-label="Your name"
+              aria-invalid={errors["name"] === undefined ? undefined : true}
+              value={field.state.value}
+              maxLength={64}
+              placeholder="Add your name"
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+              className="w-48"
+            />
+          )}
+        </form.Field>
+        <form.Subscribe
+          selector={(state) => ({
+            changed: state.values.name.trim() !== (saved ?? ""),
+            submitting: state.isSubmitting,
+            valid: state.canSubmit
+          })}
+        >
+          {({ changed, submitting, valid }) => (
+            <Button type="submit" variant="secondary" disabled={!changed || !valid} loading={submitting}>Save</Button>
+          )}
+        </form.Subscribe>
       </form>
     </Row>
   )

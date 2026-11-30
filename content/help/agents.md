@@ -3,39 +3,46 @@
 ## What an agent is
 
 An agent trades for you within rules you lock onchain. It is a key on your bluechip account that carries rules: the
-stocks it may trade, how much it may spend, how large a trade it makes on its own and more. Base checks every trade it
-sends against those rules, so nothing bluechip runs can make it go past them. An agent can never send money out of your
-account or change its own rules.
+stocks it may trade, where it may trade them, how much it may spend, how large a trade it makes on its own and more.
+Base checks every trade it sends against those rules, so nothing bluechip runs can make it go past them. An agent can
+never send money out of your account or change its own rules.
 
 ## Starting from a template
 
-New agent starts with What should your agent do? Pick a template: Stock picker buys and sells a few stocks you pick,
-Weekly buyer buys them on a schedule, Rebalancer keeps your target mix, and Stop-loss guard only sells, to protect what
-you hold. Start from scratch begins with only the rules every agent has. Templates you saved with Save as template are
-offered there too.
+New agent has three steps: Start, Rules and Review. Start asks What should your agent do? and offers four templates:
+Stock picker buys and sells a few stocks you pick, Weekly buyer buys them on a schedule, Rebalancer keeps your target
+mix, and Stop-loss guard only sells, to protect what you hold. Start from scratch begins with only the rules every
+agent has. Templates you saved with Save as template are offered there too.
 
 ## Setting its rules
 
-From a built-in template, the Rules step starts with a preset: Conservative, Balanced or Active set the amounts in one
-tap. Under Fine-tuning you can change any rule and turn the optional ones on or off; the ones marked Every agent has
-this rule stay. Review shows its rules at a glance, what it can do and what it can never do, and asks for its name.
+The Rules step goes one decision at a time. What it trades picks its stocks. Its limits sets which way it trades and
+its daily budget, and, from a built-in template, Start from a preset fills the amounts in one tap: Conservative,
+Balanced or Active. Its other limits follow, such as Trade size, Max in one stock and Cash reserve. Fine-tuning, folded
+away because most people leave it, holds where it trades, the fair price check, weekly slippage, trades a day and gas a
+day. Rules marked Every agent has this rule stay; the others can be turned on or off.
 
 ## Locking it with Face ID
 
-An agent starts as a draft. When you choose Lock with Face ID, your passkey signs its rules onchain, and Base takes a
-couple of seconds. A lock lasts 90 days: bluechip tells you seven days and one day before it ends, and Renew keeps it
-trading for another 90 days, with a new key. Changing its rules or renewing it doesn't start its day again: what it
-spent today still counts against its daily budget. An agent whose lock ended trades no more until you renew it, and its
-automations are paused; resume them after you renew it.
+Review shows its rules at a glance, what it can do and what it can never do, and asks for its name. Lock these rules
+with Face ID signs them onchain with your passkey, and Base takes a couple of seconds. A lock lasts 90 days: bluechip
+tells you seven days and one day before it ends, and renewing keeps it trading for another 90 days, with a new key.
+Changing its rules or renewing it doesn't start its day again: what it spent today still counts against its daily
+budget. An agent whose lock ended trades no more until you renew it, and its automations are paused; resume them after
+you renew it.
 
 ## Pausing, changing and removing
 
-Pause stops an agent at once, and Pause all agents (in the sidebar and under Danger zone in Settings) stops every one. A
-paused agent sends nothing, its trades that weren't sent yet are cancelled, and nothing is sold; Resume starts it again.
-Edit rules and Remove agent take your Face ID, because they change what is locked onchain. A removed agent can never
-trade again and its automations are deleted with it; your stocks and cash stay in your account, and its history stays.
+Pause stops an agent at once, and Pause all agents, in the sidebar and under Danger zone in Settings, stops every one.
+A paused agent sends nothing, its trades that weren't sent yet are cancelled, and nothing is sold; Resume starts it
+again. Edit rules and Remove agent take your Face ID, because they change what is locked onchain. A removed agent can
+never trade again and its automations are deleted with it; your stocks and cash stay in your account, and its history
+stays. Remove all agents, under Danger zone, removes every agent with one Face ID.
 
 ## The agent's page
 
-Each agent's page shows its trades, how much of its limits it has used today, its results and its journal: what it did
-and why, written as it happened. Its automations are listed there too.
+Each agent's page has tabs. Overview shows its rules and, while it can trade, Trade with this agent; its rules decide
+before anything is sent. Automations lists the automations that trade through it. Results shows what it made or lost
+since it started, what it moved and what that cost. Usage shows how much of each limit it has used today, read from
+Base. History lists everything it did and why: each trade once, with what its rules decided and, once filled, the
+route it took, its automations' runs and each change to its rules.

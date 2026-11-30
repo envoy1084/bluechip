@@ -1,7 +1,8 @@
 import type { JudgmentAnswer, JudgmentPreset } from "@bluechip/domain/automations/conditions/Judgment"
-import type { ConditionRecord, RunOutcome, TriggerData } from "@bluechip/domain/automations/Run"
+import type { ConditionRecord, RunOutcome, RunSkip, TriggerData } from "@bluechip/domain/automations/Run"
 import { AutomationRun, Judgment, runResultOf } from "@bluechip/domain/automations/Run"
 import { LiveEvent } from "@bluechip/domain/Events"
+import type { SkipReason } from "@bluechip/domain/events/Automations"
 import {
   type AgentId,
   type AutomationId,
@@ -19,13 +20,29 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { intents } from "../intents/tables.ts"
 import { AgentJournal } from "../journal/AgentJournal.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
 import { automationRuns, automations, judgments } from "./tables.ts"
 
 type RunRow = typeof automationRuns.$inferSelect
+
+/** How a run ended. */
+export interface RunResult {
+  readonly outcome: RunOutcome
+  readonly reason: string
+  readonly conditions: ReadonlyArray<ConditionRecord>
+  readonly intentIds: ReadonlyArray<string>
+  readonly skip?: RunSkip | undefined
+}
+
+// The event's word for a skip: a run skipped without one was stopped by a condition, or had nothing to trade.
+const SKIP_REASONS: Record<RunSkip["_tag"], SkipReason> = {
+  Limited: "limit",
+  Switched: "switch",
+  AgentPaused: "agentPaused"
+}
 
 type ProposedTrade = Pick<typeof intents.$inferSelect, "sourceId" | "status" | "decision">
 
@@ -45,7 +62,8 @@ const toRun = (row: RunRow, trades: ReadonlyArray<ProposedTrade>): AutomationRun
     reason: row.reason,
     intentIds: row.intentIds.map((id) => IntentId.make(id)),
     result,
-    blockedBy
+    blockedBy,
+    skip: row.skip
   })
 }
 
@@ -77,13 +95,15 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
     readonly trigger: TriggerData
   }) => Effect.Effect<{ readonly row: RunRow; readonly created: boolean }>
   readonly get: (id: string) => Effect.Effect<RunRow | undefined>
-  /** Ends a run, and tells its owner (`AutomationRan`). */
-  readonly finish: (id: string, result: {
-    readonly outcome: RunOutcome
-    readonly reason: string
-    readonly conditions: ReadonlyArray<ConditionRecord>
-    readonly intentIds: ReadonlyArray<string>
-  }) => Effect.Effect<RunRow>
+  /** The run with this id as its owner reads it, with its automation's name. */
+  readonly run: (
+    id: string
+  ) => Effect.Effect<{ readonly run: AutomationRun; readonly automationName: string } | undefined>
+  /**
+   * Ends a run with its event (`AutomationRan`, or `AutomationSkipped` with why: `skip`, a condition without one), and
+   * tells its owner.
+   */
+  readonly finish: (id: string, result: RunResult) => Effect.Effect<RunRow>
   /** Logs a model's answer to a judgment of a run. */
   readonly judged: (input: {
     readonly runId: string
@@ -105,7 +125,7 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
       const db = yield* Database
       const journal = yield* AgentJournal
       const live = yield* LiveEvents
-      const outbox = yield* NotificationOutbox
+      const events = yield* EventLog
 
       // The agent's automation a run belongs to, when it trades for an agent.
       const agentAutomationOf = Effect.fnUntraced(function*(runId: string) {
@@ -160,20 +180,16 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
         return row
       })
 
-      const finish = Effect.fn("AutomationRuns.finish")(function*(id: string, result: {
-        readonly outcome: RunOutcome
-        readonly reason: string
-        readonly conditions: ReadonlyArray<ConditionRecord>
-        readonly intentIds: ReadonlyArray<string>
-      }) {
-        // The run's end and its event in the notifications' outbox, in one transaction.
-        const { event, row } = yield* db.transaction(() =>
+      const finish = Effect.fn("AutomationRuns.finish")(function*(id: string, result: RunResult) {
+        // The run's end and its event (its notification is made from it), in one transaction.
+        const { event, row } = yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            const [row] = yield* db.update(automationRuns).set({
+            const [row] = yield* tx.update(automationRuns).set({
               outcome: result.outcome,
               reason: result.reason,
               conditions: result.conditions,
-              intentIds: [...result.intentIds]
+              intentIds: [...result.intentIds],
+              skip: result.skip ?? null
             }).where(eq(automationRuns.id, id as `run_${string}`)).returning()
             const [owned] = yield* db.select({ name: automations.name }).from(automations)
               .where(eq(automations.id, row!.automationId))
@@ -181,10 +197,24 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
               run: toRun(row!, yield* tradesOf([row!.id])),
               automationName: owned?.name ?? "An automation"
             })
-            yield* outbox.write(event, row!.userId as UserId)
+            const automationId = row!.automationId as AutomationId
+            const runId = row!.id as AutomationRunId
+            yield* events.append(
+              tx,
+              result.outcome === "skipped" ?
+                {
+                  _tag: "AutomationSkipped",
+                  automationId,
+                  runId,
+                  reason: result.skip === undefined ? "condition" : SKIP_REASONS[result.skip._tag]
+                } :
+                { _tag: "AutomationRan", automationId, runId, intents: result.intentIds as Array<IntentId> },
+              { userId: row!.userId as UserId, account: null }
+            )
             return { event, row }
           })
         ).pipe(Effect.orDie)
+        yield* events.wake
 
         const automation = yield* agentAutomationOf(id)
         if (automation !== undefined) {
@@ -251,7 +281,15 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
         return { runs: rows.map((row) => toRun(row, trades)), judgments: answered.map(toJudgment) }
       })
 
-      return AutomationRuns.of({ start, get, finish, judged, ofAutomation })
+      const run = Effect.fn("AutomationRuns.run")(function*(id: string) {
+        const row = yield* get(id)
+        if (row === undefined) return undefined
+        const [owned] = yield* db.select({ name: automations.name }).from(automations)
+          .where(eq(automations.id, row.automationId)).pipe(Effect.orDie)
+        return { run: toRun(row, yield* tradesOf([row.id])), automationName: owned?.name ?? "An automation" }
+      })
+
+      return AutomationRuns.of({ start, get, run, finish, judged, ofAutomation })
     })
   )
 }

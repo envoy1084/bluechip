@@ -49,7 +49,9 @@ export class PriceWatcher extends Context.Service<PriceWatcher, {
         options: { readonly userId?: UserId | undefined } = {}
       ) {
         if (prices.length === 0) return
-        for (const row of yield* automations.watched("price", options.userId)) {
+        // Only the automations on the stocks that moved.
+        const moved = prices.map((price) => price.symbol)
+        for (const row of yield* automations.watched("price", options.userId, moved)) {
           const config = row.trigger.config as { readonly symbol: string }
           const price = prices.find((candidate) => candidate.symbol === config.symbol)
           if (price === undefined) continue
@@ -99,6 +101,7 @@ export class PriceWatcher extends Context.Service<PriceWatcher, {
         ),
         Effect.retry(Schedule.spaced("5 seconds"))
       )
-    })
+    }),
+    { shardGroup: "singletons" }
   )
 }

@@ -1,4 +1,5 @@
 import type { Stock, StockSymbol } from "@bluechip/domain/market/Market"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { companyLogos } from "@bluechip/ui/logos/company"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
@@ -6,7 +7,7 @@ import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useEffect } from "react"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
+import { MarketPill } from "../../../components/MarketPill.tsx"
 import { previousPage, track } from "../../../lib/analytics.ts"
 import { stockViewSource } from "../../../lib/pagePath.ts"
 import { stockAtom } from "../atoms/market.ts"
@@ -58,6 +59,8 @@ function StockContent({ stock }: Readonly<{ stock: Stock }>) {
         </>
       }
       width="wide"
+      // On a phone the title keeps its room: the pill is its dot alone, still read aloud and opening its details.
+      actions={<MarketPill className="max-sm:gap-0 max-sm:py-[9px] max-sm:pr-[9px] max-sm:text-[0px]" />}
     >
       <div className="grid gap-4">
         <PricesPausedBanner />

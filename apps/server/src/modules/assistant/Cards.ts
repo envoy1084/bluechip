@@ -1,7 +1,13 @@
 import type { ServerEvent } from "@bluechip/domain/analytics/ServerEvents"
 import { type Card, isPending } from "@bluechip/domain/assistant/Card"
 import type { Memory } from "@bluechip/domain/assistant/Memory"
-import { Conflict, type InvalidAutomation, type InvalidSpec, NotFound } from "@bluechip/domain/Errors"
+import {
+  Conflict,
+  type InvalidAutomation,
+  type InvalidSpec,
+  type LimitReached,
+  NotFound
+} from "@bluechip/domain/Errors"
 import { CardId, type ConversationId } from "@bluechip/domain/Ids"
 import { and, eq, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -36,7 +42,7 @@ export class Cards extends Context.Service<Cards, {
   readonly confirm: (
     owner: Owner,
     id: string
-  ) => Effect.Effect<Card, NotFound | Conflict | InvalidSpec | InvalidAutomation>
+  ) => Effect.Effect<Card, NotFound | Conflict | InvalidSpec | InvalidAutomation | LimitReached>
   /**
    * Confirms a memory from the memory page, and applies the cards still asking about it, so a conversation doesn't
    * ask again.
@@ -58,7 +64,10 @@ export class Cards extends Context.Service<Cards, {
    * Saves a draft agent card's kept automations for its agent, once the agent is live: each once (by its request id),
    * so asking again changes nothing. `Conflict` while the agent isn't live.
    */
-  readonly startAutomations: (owner: Owner, id: string) => Effect.Effect<Card, NotFound | Conflict | InvalidAutomation>
+  readonly startAutomations: (
+    owner: Owner,
+    id: string
+  ) => Effect.Effect<Card, NotFound | Conflict | InvalidAutomation | LimitReached>
 }>()("@bluechip/server/Cards") {
   static readonly layer = Layer.effect(
     Cards,

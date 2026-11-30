@@ -79,6 +79,8 @@ export const recoverProblem = (error: unknown): string => {
   if (error instanceof Conflict) {
     return error.reason === "recoveryNotDue" ?
       "It isn't time yet. Come back once the 48 hours have passed." :
+      error.reason === "recoveryExpired" ?
+      "This recovery waited more than 14 days after it was due. Sign in with your recovery key to start it again." :
       error.reason === "recoveryPending" ?
       "A recovery is already under way." :
       "This recovery can't go on. Sign in with your recovery key again."
@@ -86,3 +88,16 @@ export const recoverProblem = (error: unknown): string => {
   if (error instanceof Unavailable) return unavailableProblem(error)
   return passkeyProblem(error, "Nothing changed.").text
 }
+
+/**
+ * Why a look at the recovery while it's under way didn't come back, in words: the page keeps looking, so the
+ * recovery itself is unharmed.
+ */
+export const recoverCheckProblem = (error: unknown): string =>
+  error instanceof Unavailable ?
+    "We couldn't reach Base just now. Your recovery is unharmed, and we'll look again in a few seconds." :
+    "We couldn't check on your recovery just now. It's unharmed, and we'll look again in a few seconds."
+
+/** Why this device wasn't signed in once its recovery landed: the new passkey still signs in by hand. */
+export const RECOVERED_SIGN_IN_PROBLEM =
+  "Your account is recovered, but we couldn't sign this device in. Sign in with your new passkey below."

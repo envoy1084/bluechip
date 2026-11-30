@@ -2,11 +2,11 @@ import type { ActivityItem } from "@bluechip/domain/activity/Activity"
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Trade } from "@bluechip/domain/trading/Trade"
+import { IllustrationTile } from "@bluechip/ui/bluechip/illustration-tile"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney, formatShareCount, formatTime } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
-import { IllustrationTile } from "../../../components/IllustrationTile.tsx"
 import { TradeRow } from "../../../components/TradeRow.tsx"
 import { WhoChip } from "../../../components/WhoChip.tsx"
 import {
@@ -45,7 +45,7 @@ function Facts({ trade }: Readonly<{ trade: Trade }>) {
   return (
     <span className="mt-1 grid grid-cols-2 gap-3 rounded-[10px] px-3 py-2.5 surface-well sm:grid-cols-4">
       {facts.map((fact) => (
-        <span key={fact.label} className="grid gap-0.5">
+        <span key={fact.label} className="grid content-start gap-0.5">
           <span className="text-caption text-g-500">{fact.label}</span>
           <span className="text-[13.5px] font-semibold text-ink tabular-nums">{fact.value}</span>
         </span>

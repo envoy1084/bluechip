@@ -1,6 +1,5 @@
 {
-  "enable": "651667",
-  "postCheck": "221498",
-  "preCheck": "117775",
-  "stopLossPostCheck": "217343"
+  "enableStockPicker": "133421",
+  "stockPickerBuy": "116784",
+  "traderBuy": "89497"
 }

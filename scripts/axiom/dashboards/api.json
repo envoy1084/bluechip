@@ -1,6 +1,6 @@
 {
   "uid": "bluechip-api",
-  "name": "bluechip API health",
+  "name": "bluechip API",
   "description": "[bluechip] Requests, latency and errors by route, live streams and the chain-read proxy.",
   "owner": "X-AXIOM-EVERYONE",
   "refreshTime": 60,

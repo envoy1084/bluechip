@@ -3,6 +3,12 @@
 # Dokploy projects deploying this same file with their own environment, which Dokploy writes to `.env` beside it: the
 # server reads all of it, the web build takes its VITE_* values as build args. Set `COMPOSE_PROFILES=postgres` to run
 # the bundled Postgres (pgvector).
+#
+# The starting deployment: one or two copies of the server as `ROLE=all` (every shard group in one process), with
+# PgBouncer in front of the app's database, Valkey and object storage (an S3-compatible bucket: Cloudflare R2, set by
+# STORAGE_*) from the first release, so one process runs the code paths a split deployment will. Postgres holds two
+# databases, `bluechip` and `bluechip_engine` (the durable engine's). Splitting is this file, not code: the commented `server-*` services below replace
+# `server`, each with its role and replica count, all on the same engine database.
 services:
   web:
     build:
@@ -35,12 +41,27 @@ services:
     environment:
       NODE_ENV: production
       PORT: "8080"
+      ROLE: all
       # The server's own public origin (the Telegram webhook's), the one the web build calls.
       API_ORIGIN: ${VITE_API_URL:?set VITE_API_URL to the server's domain (https://paper-api.bluechip.markets)}
+      # The app's database through PgBouncer; the engine's directly (its shard locks are rows, but it keeps its own
+      # connections apart from the app's pool).
+      DATABASE_URL: ${DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@pgbouncer:6432/bluechip}
+      # The tables' owner, for the migrations only (the server's own user is a member of bluechip_app).
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-${DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@pgbouncer:6432/bluechip}}
+      ENGINE_DATABASE_URL: ${ENGINE_DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@postgres:5432/bluechip_engine}
+      VALKEY_URL: ${VALKEY_URL:-redis://valkey:6379}
+      # Runners reach each other at the container's address on the internal network (its host name in Compose).
+      RUNNER_HOST: server
+      RUNNER_PORT: "34431"
     depends_on:
       postgres:
         condition: service_healthy
         required: false
+      pgbouncer:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
     # SIGTERM, then 2 s for open requests and live streams, then the engine's shutdown.
     stop_grace_period: 20s
     # Attach the API's domain (api.bluechip.markets) to this service on port 8080 in Dokploy's Domains tab; no
@@ -51,6 +72,46 @@ services:
     networks:
       - internal
       - dokploy-network
+
+  # A split deployment, when measurements say (research/v1/08-offchain-architecture.md): `server` becomes one copy of
+  # itself per role, each with its ROLE, its replica count and RUNNER_HOST its own address (on Swarm, the task's):
+  #   server-api (ROLE=api, behind the API's domain, 3+), server-trading (2+), server-automations (2+),
+  #   server-assistant (2+), server-notify (1+) and server-control (2, one active per singleton).
+
+  pgbouncer:
+    # PgBouncer in transaction mode in front of the app's database, as `docker/pgbouncer.ini` sets it up locally.
+    image: edoburu/pgbouncer:v1.24.1-p1@sha256:3db3d7223e93af52b4116f642951a1a5fa44702a88c2a59cf7562cac19320c9e
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${PGBOUNCER_DB_HOST:-postgres}
+      DB_USER: bluechip
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POOL_MODE: transaction
+      MAX_PREPARED_STATEMENTS: "200"
+      MAX_CLIENT_CONN: "1000"
+      DEFAULT_POOL_SIZE: "20"
+      AUTH_TYPE: scram-sha-256
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -p 6432"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - internal
+      - dokploy-network
+
+  valkey:
+    image: valkey/valkey:8.1.4-alpine@sha256:e706d1213aaba6896c162bb6a3a9e1894e1a435f28f8f856d14fab2e10aa098b
+    restart: unless-stopped
+    # Everything in it can be rebuilt: no persistence.
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "1gb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks:
+      - internal
 
   postgres:
     profiles: [postgres]

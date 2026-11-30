@@ -8,7 +8,8 @@ import { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import { type CancelledFrom, RecoveryRequest } from "@bluechip/domain/recovery/Recovery"
 import * as DateTime from "effect/DateTime"
 import type { AccountSlice } from "../account.ts"
-import { type AuditEntry, auditOf, txHashOf } from "./history.ts"
+import type { AuditDraft } from "./audit.ts"
+import { txHashOf } from "./history.ts"
 import { notificationOf, stockName } from "./notifications.ts"
 
 /** The next number for a made-up id. */
@@ -22,11 +23,12 @@ export const notify = (account: AccountSlice, draft: NotificationDraft, read = f
   return LiveEvent.cases.NotificationAdded.make({ notification })
 }
 
-/** Writes `entry` to the audit log, now. */
-export const record = (account: AccountSlice, entry: Omit<AuditEntry, "at" | "actorId" | "agentId">) => {
-  account.audit.unshift(
-    auditOf({ actorId: null, agentId: null, ...entry, at: DateTime.nowUnsafe() }, nextNumber(account))
-  )
+/** Writes `entry` to the audit log, now: by you on the web from this browser unless it says otherwise. */
+export const record = (
+  account: AccountSlice,
+  entry: Pick<AuditDraft, "action" | "target" | "summary"> & Partial<Omit<AuditDraft, "at">>
+) => {
+  account.audit.push({ actor: "user", via: "web", browser: "Chrome", ...entry, at: DateTime.nowUnsafe() })
 }
 
 /** The passkeys, devices or recovery changed. */
@@ -45,11 +47,10 @@ export const cancelRecovery = (account: AccountSlice, from: CancelledFrom): Read
   })
   account.recovery = request
   record(account, {
-    actor: "owner",
-    action: "recovery.cancelled",
-    subjectType: "recovery",
-    subjectId: request.id,
-    data: { from }
+    via: from === "telegram" ? "telegram" : "web",
+    action: "recovery.cancel",
+    target: { type: "recovery", id: request.id },
+    summary: "A recovery was cancelled"
   })
   return [accountChanged(), notify(account, notificationOfRecovery(request, { _tag: "Cancelled", from }))]
 }

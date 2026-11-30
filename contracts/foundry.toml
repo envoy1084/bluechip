@@ -16,7 +16,18 @@ bytecode_hash = "none"
 cbor_metadata = false
 auto_detect_remappings = false
 ignored_warnings_from = ["dependencies"]
-fs_permissions = [{ access = "read", path = "./test/vectors.json" }]
+# Fork tests need an RPC and Base's hardfork: they run in their own profile (below).
+no_match_path = "test/fork/**"
+fs_permissions = [
+  { access = "read", path = "./test/vectors.json" },
+  # Written by `test/unit/Encodings.t.sol`, read by `packages/chain`'s encoders' tests.
+  { access = "read-write", path = "./test/encodings.json" },
+  { access = "read", path = "./test/fixtures" },
+  # Scripts read the build's artifacts and write what `Status.s.sol` records and predicts.
+  { access = "read", path = "./out" },
+  { access = "read-write", path = "./out/predicted" },
+  { access = "read-write", path = "./deployments" },
+]
 
 [fmt]
 line_length = 120
@@ -39,6 +50,29 @@ lint_on_build = false
 [fuzz]
 runs = 1000
 
+# Handlers keep every call meaningful, so a revert is a finding, not noise.
+[invariant]
+runs = 256
+depth = 64
+fail_on_revert = true
+
+# Fork tests pin their block (`test/fork/`), so Foundry's RPC cache serves repeat runs. Scripts take a chain by its
+# alias, so no URL (and its provider key) is on a command line.
+[rpc_endpoints]
+base = "${BASE_RPC_URL}"
+paper = "${PAPER_RPC_URL}"
+
+# `FOUNDRY_PROFILE=fork forge test`: only `test/fork/`, on Base's hardfork, which runs the B20 stock tokens'
+# precompiles, and a fixed fuzz seed so a fork's RPC reads repeat from the cache.
+[profile.fork]
+hardfork = "base:Denim"
+match_path = "test/fork/**"
+# Undoes the default profile's exclusion: a path nothing has (an empty pattern would exclude everything).
+no_match_path = "test/fork/.none"
+
+[profile.fork.fuzz]
+seed = "0xb1c0"
+
 [soldeer]
 remappings_generate = false
 remappings_regenerate = false
@@ -46,4 +80,4 @@ remappings_regenerate = false
 [dependencies]
 forge-std = "1.17.0"
 solady = "0.1.26"
-namera = { version = "2.0.0-rc.0", git = "https://github.com/thenamespace/namera-core.git", rev = "87d8a5f71c7b92d59c25892be8eb5a0fb2f65cc5" }
+namera = { version = "2.0.0-rc.1", git = "https://github.com/thenamespace/namera-core.git", rev = "cc4fd9e1c0300a96e3e6db18f68574c8f1ff43ed" }

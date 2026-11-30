@@ -21,19 +21,19 @@ export const WEB_EVENTS = [
     cta: Schema.Literals(["open_app", "get_started", "how_it_works"]),
     section: Schema.String
   }),
+  /** A logo file saved from the brand page, by its file (`bluechip-mark.svg`). */
+  Schema.TaggedStruct("brand_file_downloaded", { file: Schema.String }),
   Schema.TaggedStruct("signup_started", {}),
   Schema.TaggedStruct("passkey_prompt_failed", {
     step: Schema.Literals(["create", "get"]),
     reason: Schema.Literals(["cancelled", "not_allowed", "timeout", "unsupported"])
   }),
-  Schema.TaggedStruct("signed_out", { scope: Schema.Literals(["this", "others"]) }),
 
   // Onboarding and funding
   Schema.TaggedStruct("welcome_step_viewed", { step: Schema.String }),
   Schema.TaggedStruct("welcome_completed", { skipped_steps: Schema.Array(Schema.String) }),
   Schema.TaggedStruct("add_cash_opened", { entry: Schema.Literals(["home", "buy_box", "settings", "welcome"]) }),
   Schema.TaggedStruct("deposit_address_copied", {}),
-  Schema.TaggedStruct("faucet_requested", { usd: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)) }),
 
   // Market and trading
   Schema.TaggedStruct("stock_viewed", {
@@ -57,7 +57,9 @@ export const WEB_EVENTS = [
     from: Schema.Literals(["bell", "push_click", "telegram_link"])
   }),
 
-  // Settings, errors, help
+  // Plan, settings, errors, help
+  /** The plan page, by the page before it (its route, `direct` when none). */
+  Schema.TaggedStruct("plan_viewed", { from: Schema.String }),
   Schema.TaggedStruct("settings_changed", {
     setting: Schema.Literals(["time_zone", "quiet_hours", "notification_rule"])
   }),

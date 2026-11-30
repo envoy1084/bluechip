@@ -4,6 +4,7 @@
  * @since 0.0.0
  */
 import type { StockSymbol } from "../market/Market.ts"
+import { entitlementOf } from "../plans/Entitlements.ts"
 import { policyOf } from "../policies/Catalog.ts"
 import { formatDollars, formatShareCount } from "../policies/Format.ts"
 import type { Decision, Leg, WaitReason } from "./Intent.ts"
@@ -11,7 +12,7 @@ import type { Decision, Leg, WaitReason } from "./Intent.ts"
 const centsFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 
 /**
- * The trade: "Buy $50 of NVIDIA", "Sell 0.5 shares of Apple".
+ * The trade: "Buy $50 of NVIDIA", "Sell 0.5 shares of Apple", "Switch 2 shares of Apple to NVIDIA".
  *
  * **Example** (A buy)
  *
@@ -26,6 +27,11 @@ const centsFormat = new Intl.NumberFormat("en-US", { style: "currency", currency
  * @since 0.0.0
  */
 export const describeLeg = (leg: Leg, name: (symbol: StockSymbol) => string): string => {
+  if (leg.side === "switch") {
+    return `Switch ${formatShareCount(Number(leg.amount.shares) / 100_000_000)} of ${name(leg.symbol)} to ${
+      name(leg.to)
+    }`
+  }
   const verb = leg.side === "buy" ? "Buy" : "Sell"
   if ("usdc" in leg.amount) {
     return `${verb} ${centsFormat.format(Number(leg.amount.usdc) / 1_000_000)} of ${name(leg.symbol)}`
@@ -37,6 +43,14 @@ export const describeLeg = (leg: Leg, name: (symbol: StockSymbol) => string): st
 /**
  * What the pipeline decided, as a sentence.
  *
+ * **Example** (An agent's trade within its rules)
+ *
+ * ```ts import.meta.vitest
+ * import { describeDecision } from "@bluechip/domain/intents/Describe"
+ *
+ * describeDecision({ _tag: "Passes", callGasLimit: 300_000n }) // => "Within its rules, so it sends it itself."
+ * ```
+ *
  * @stability unstable
  * @category formatting
  * @since 0.0.0
@@ -44,13 +58,13 @@ export const describeLeg = (leg: Leg, name: (symbol: StockSymbol) => string): st
 export const describeDecision = (decision: Decision): string => {
   switch (decision._tag) {
     case "Passes":
-      return "Within its policies, so it sends it itself."
+      return "Within its rules, so it sends it itself."
     case "OverLargestTrade":
       return `Over its ${formatDollars(decision.maxPerTrade)} limit, so it needs your approval.`
     case "Ask":
       return "It asks you first on every trade."
     case "Refused":
-      return `Blocked by ${policyOf(decision.policy).title}: ${decision.message}`
+      return `Blocked by ${policyOf(decision.policy).title}. ${decision.message}`
     case "Wait": {
       const reasons: Readonly<Record<WaitReason, string>> = {
         pricesPaused: "prices are paused and this agent doesn't trade on them",
@@ -59,9 +73,16 @@ export const describeDecision = (decision: Decision): string => {
         gasPrice: "gas costs more right now than this agent's daily gas budget allows",
         gasSpent: "this agent has used today's gas budget",
         dayEnding: "the UTC day is about to end",
-        unavailable: "Base isn't answering"
+        unavailable: "Base isn't answering",
+        cash: "the money it needs is promised to another trade still on its way",
+        shares: "the shares it sells are promised to another trade still on its way",
+        sponsoredGas: "this month's sponsored gas is spent and your gas setting doesn't pay from your cash"
       }
       return `Waiting: ${reasons[decision.reason]}.`
     }
+    case "Limited":
+      return `Not sent: your plan's limit for ${entitlementOf(decision.key).noun} is reached.`
+    case "Switched":
+      return `Not sent: bluechip has paused trading (${decision.reason}).`
   }
 }

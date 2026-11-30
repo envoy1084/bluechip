@@ -1,5 +1,6 @@
 // "Every trade card, in each state": an agent's trades sent, on their way, failed, waiting for you, approved,
-// declined, run out, refused and waiting for prices; your own trade fresh, run out, and with a plan's other legs;
+// declined, run out, refused, waiting for prices, cash or sponsored gas, a switch between stocks, stopped by the
+// plan's limit or a switch; your own trade fresh, run out, and with a plan's other legs;
 // and a rebalance sent in waves.
 import type { Card } from "@bluechip/domain/assistant/Card"
 import { getPortfolio } from "../../accountReads.ts"
@@ -55,11 +56,34 @@ export const everyTrade = ({ mint, conversation }: ThreadContext): ReadonlyArray
     trade(
       "blocked",
       "Buy $100 of Microsoft",
-      "Its Max in one stock policy refused it: nothing was sent.",
+      "Its Max in one stock rule refused it: nothing was sent.",
       { symbol: "MSFT", dollars: 100 }
     ),
     trade("waiting", "Buy $30 of Apple tonight", "The market is closed, so it waits for prices.", {
       symbol: "AAPL",
+      dollars: 30
+    }),
+    trade("waiting", "Buy $80 of Amazon too", "The cash it needs is promised to the Apple trade, so it waits.", {
+      symbol: "AMZN",
+      dollars: 80,
+      waitReason: "cash"
+    }),
+    trade(
+      "waiting",
+      "Buy $20 of Tesla",
+      "This month's sponsored gas is spent, and your gas setting doesn't pay from your cash.",
+      { symbol: "TSLA", dollars: 20, waitReason: "sponsoredGas" }
+    ),
+    trade("sent", "Move 2 Nvidia shares into Microsoft", "Switched in one trade, within its rules.", {
+      symbol: "NVDA",
+      switchShares: { count: 2, to: "MSFT" }
+    }),
+    trade("limited", "Buy $30 of Apple again", "Your plan's agent trades for today are used up.", {
+      symbol: "AAPL",
+      dollars: 30
+    }),
+    trade("switched", "Buy $30 of Microsoft", "bluechip has paused trading for now, so nothing was sent.", {
+      symbol: "MSFT",
       dollars: 30
     }),
     {

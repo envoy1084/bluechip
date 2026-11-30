@@ -1,7 +1,7 @@
 // Your holdings as home shows them: what moved most today, and your money split into a mix of a few parts.
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Holding, Portfolio } from "@bluechip/domain/portfolio/Portfolio"
-import type { MixPart } from "@bluechip/ui/bluechip/mix-bar"
+import type { AllocationPart } from "@bluechip/ui/bluechip/allocation-bar"
 import { usdcDollars } from "../../../lib/amounts.ts"
 
 export interface Mover {
@@ -35,7 +35,7 @@ export const mixParts = (
     readonly holdings: ReadonlyArray<Pick<Holding, "symbol" | "value">>
   },
   nameOf: (symbol: StockSymbol) => string
-): ReadonlyArray<MixPart> => {
+): ReadonlyArray<AllocationPart> => {
   if (portfolio.value === BigInt(0)) return []
 
   const share = (usdc: bigint) => (usdcDollars(usdc) / usdcDollars(portfolio.value)) * 100
@@ -55,7 +55,7 @@ export const mixParts = (
  * The mix's shares as whole percents that add up to 100, for its legend: each rounded down, then the points left over
  * go to the parts that lost most in rounding (12.5 + 12.5 + 75 reads 13 + 12 + 75, not 101).
  */
-export const wholePercents = (parts: ReadonlyArray<Pick<MixPart, "percent">>): ReadonlyArray<number> => {
+export const wholePercents = (parts: ReadonlyArray<Pick<AllocationPart, "percent">>): ReadonlyArray<number> => {
   const floors = parts.map((part) => Math.floor(part.percent))
   const left = Math.round(parts.reduce((sum, part) => sum + part.percent, 0)) - floors.reduce((a, b) => a + b, 0)
   const byRemainder = parts.map((part, index) => ({ index, remainder: part.percent - floors[index]! }))

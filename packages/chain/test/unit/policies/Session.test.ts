@@ -1,66 +1,62 @@
-import { localDeployment } from "@bluechip/chain/deployments/Base"
-import { agentKey, compileSession, diffSessions, placements } from "@bluechip/chain/policies/Session"
-import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
+import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+import { agentKey, agentSession, compileSession } from "@bluechip/chain/policies/Session"
+import { draftSpec, TemplateId } from "@bluechip/domain/policies/Templates"
 import { assert, describe, it } from "@effect/vitest"
-import { changed, PICKER } from "../../fixtures/Specs.ts"
 
-describe("diffSessions", () => {
-  it.each<{ name: string; after: AgentSpec; expected: { remove: Array<string>; add: Array<string> } }>([
-    { name: "the same policies", after: PICKER, expected: { remove: [], add: [] } },
-    {
-      name: "a lower daily budget swaps only the trade policy",
-      after: changed(PICKER, { id: "trade", config: { dailyBudget: BigInt(100_000_000) } }),
-      expected: { remove: ["custom"], add: ["custom"] }
-    },
-    {
-      name: "a lower stock cap swaps only TradeGuard",
-      after: changed(PICKER, { id: "stockCap", config: { maxBps: 2000 } }),
-      expected: { remove: ["execution"], add: ["execution"] }
-    },
-    {
-      name: "a smaller largest trade swaps the trade policy and TradeGuard",
-      after: changed(PICKER, { id: "tradeSize", config: { maxPerTrade: BigInt(50_000_000) } }),
-      expected: { remove: ["custom", "execution"], add: ["custom", "execution"] }
-    },
-    {
-      name: "fewer trades a day swaps only the rate limit",
-      after: changed(PICKER, { id: "tradesPerDay", config: { count: 4 } }),
-      expected: { remove: ["rateLimit"], add: ["rateLimit"] }
-    }
-  ])("$name", ({ after, expected }) => {
-    const { add, remove } = diffSessions(localDeployment, agentKey("agent_01"), PICKER, after)
-
-    assert.deepStrictEqual(
-      { remove: remove.map((policy) => policy.type), add: add.map((policy) => policy.type) },
-      expected
-    )
-  })
-})
-
-describe("placements", () => {
-  it("a Stock picker's policies, where each is enforced", () => {
-    assert.deepStrictEqual(placements(localDeployment, PICKER).map(({ kind, policy }) => [policy, kind]), [
-      ["trade", "userOp"],
-      ["tradeSize", "rule"],
-      ["fairPrice", "rule"],
-      ["stockCap", "rule"],
-      ["cashReserve", "rule"],
-      ["slippageBudget", "rule"],
-      ["tradesPerDay", "userOp"],
-      ["gasBudget", "userOp"],
-      ["anyCall", "action"]
-    ])
-  })
-})
+const targets = [{ asset: "USDC", weight: 4000 }, { asset: "NVDA", weight: 6000 }] as const
 
 describe("compileSession", () => {
-  it("compiles every spec to the same five Namera policies", () => {
-    assert.deepStrictEqual(compileSession(localDeployment, PICKER, agentKey("agent_01")).map((policy) => policy.type), [
+  it.each(TemplateId.literals)("%s compiles on Base: the five policies and Circle's permit", (template) => {
+    const spec = draftSpec({ template, preset: "balanced", stocks: ["NVDA"], targets })
+
+    const policies = compileSession(deploymentOf("base"), spec, agentKey("agent_01"))
+
+    assert.deepStrictEqual(policies.map((policy) => policy.type), [
+      "anyCall",
+      "custom",
+      "execution",
+      "rateLimit",
+      "gas",
+      "signTypedData"
+    ])
+  })
+
+  it("paper has no Circle permit: its gas is sponsored", () => {
+    const spec = draftSpec({ template: "stockPicker", preset: "balanced", stocks: ["NVDA"], targets: [] })
+
+    const policies = compileSession(deploymentOf("sepolia"), spec, agentKey("agent_01"))
+
+    assert.deepStrictEqual(policies.map((policy) => policy.type), [
       "anyCall",
       "custom",
       "execution",
       "rateLimit",
       "gas"
     ])
+  })
+
+  it("a renewal of the same agent and spec compiles the same policies", () => {
+    const spec = draftSpec({ template: "rebalancer", preset: "active", stocks: ["NVDA"], targets })
+
+    assert.deepStrictEqual(
+      compileSession(deploymentOf("base"), spec, agentKey("agent_01")),
+      compileSession(deploymentOf("base"), spec, agentKey("agent_01"))
+    )
+  })
+})
+
+describe("agentSession", () => {
+  it("may pay its gas through a paymaster: Smart Sessions refuses one otherwise", () => {
+    const spec = draftSpec({ template: "stockPicker", preset: "balanced", stocks: ["NVDA"], targets: [] })
+
+    const session = agentSession({
+      deployment: deploymentOf("base"),
+      spec,
+      agent: agentKey("agent_01"),
+      signer: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      validUntil: 1_800_000_000
+    })
+
+    assert.strictEqual(session.sponsored, true)
   })
 })

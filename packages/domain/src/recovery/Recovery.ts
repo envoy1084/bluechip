@@ -20,6 +20,16 @@ import { CeremonyOptions } from "../WebAuthn.ts"
 export const RECOVERY_DELAY_HOURS = 48
 
 /**
+ * How long a recovery stays possible once due, in days. Past it the onchain policy refuses the owner change, so the
+ * recovery has to be asked for again.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const RECOVERY_WINDOW_DAYS = 14
+
+/**
  * The recovery passkey set up on the account: being locked onchain, ready, or being removed.
  *
  * @stability unstable
@@ -182,6 +192,34 @@ export const isDue = (
 ): boolean =>
   request.status === "waiting" && request.executableAt !== null &&
   DateTime.isLessThanOrEqualTo(request.executableAt, now)
+
+/**
+ * Whether a waiting recovery waited too long: due more than {@link RECOVERY_WINDOW_DAYS} days before `now`, so the
+ * onchain policy no longer lets it change the owners.
+ *
+ * **Example** (A recovery due 15 days ago)
+ *
+ * ```ts import.meta.vitest
+ * import * as DateTime from "effect/DateTime"
+ * import { isExpired } from "@bluechip/domain/recovery/Recovery"
+ *
+ * isExpired(
+ *   { status: "waiting", executableAt: DateTime.makeUnsafe("2026-11-01T10:00:00Z") },
+ *   DateTime.makeUnsafe("2026-11-16T10:00:00Z")
+ * )
+ * // => true
+ * ```
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.0
+ */
+export const isExpired = (
+  request: Pick<RecoveryRequest, "status" | "executableAt">,
+  now: DateTime.Utc
+): boolean =>
+  request.status === "waiting" && request.executableAt !== null &&
+  DateTime.isLessThan(DateTime.add(request.executableAt, { days: RECOVERY_WINDOW_DAYS }), now)
 
 /**
  * Whether a recovery is still going: asked for, waiting, or being made. Only one may go at a time.

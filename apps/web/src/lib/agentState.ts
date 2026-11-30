@@ -11,7 +11,7 @@ import { dailyResetText } from "./localTime.ts"
 export const hasSession = (agent: Agent): boolean =>
   agent.status === "active" || agent.status === "updating" || agent.status === "removing"
 
-// Any counted policy at its limit stops the agent for the day; a sell-only agent's daily budget of 0 never counts.
+// Any counted rule at its limit stops the agent for the day; a sell-only agent's daily budget of 0 never counts.
 const usedUp = (counted: AgentUsage["policies"][number]): boolean =>
   counted.limit !== null && counted.limit > BigInt(0) && counted.used >= counted.limit
 
@@ -39,6 +39,12 @@ export const limitLine = (usage: AgentUsage, now: Date): string | null => {
   const used = usage.policies.find(usedUp)
   if (used === undefined) return null
 
+  // The slippage budget counts a week that ages out as it goes, so it has no reset of its own.
+  if (used.policy === "slippageBudget") {
+    return `Lost this week's ${
+      formatDollars(used.limit!)
+    } slippage budget to prices. It frees up as those trades age out.`
+  }
   const what = used.policy === "trade" ?
     `Used today's ${formatDollars(used.limit!)} budget.` :
     used.policy === "tradesPerDay" ?

@@ -17,16 +17,15 @@ test.describe("audit log", () => {
     await page.getByRole("tablist", { name: "Kind" }).getByRole("tab", { name: "Agents" }).click()
 
     await expect(page.getByTestId("audit-event").first()).toContainText(
-      "Audited picker's policies are in force onchain"
+      "You locked Audited picker's rules with Face ID"
     )
-    await expect(page.getByText("You locked Audited picker's policies with Face ID")).toBeVisible()
     await expect(page.getByText("signed in")).toBeHidden()
   })
 
   test("a filter nothing matches shows an empty state", async ({ page, user: _user }) => {
     await page.goto("/settings/audit")
 
-    await page.getByRole("tablist", { name: "Kind" }).getByRole("tab", { name: "Recovery" }).click()
+    await page.getByRole("tablist", { name: "Kind" }).getByRole("tab", { name: "Recovery", exact: true }).click()
 
     await expect(page.getByText("Nothing your account did matches these filters.")).toBeVisible()
   })

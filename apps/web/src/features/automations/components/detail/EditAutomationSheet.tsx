@@ -1,5 +1,6 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
 import type { Automation } from "@bluechip/domain/automations/Automation"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button } from "@bluechip/ui/components/button"
 import {
   Sheet,
@@ -17,7 +18,6 @@ import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hoo
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { stocksAtom } from "../../../../atoms/market.ts"
-import { LoadProblem } from "../../../../components/LoadProblem.tsx"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { localTimeZone } from "../../../../lib/localTime.ts"
 import { changedKeys, updateAutomationAtom } from "../../atoms/automations.ts"

@@ -2,26 +2,27 @@ import { isSpent } from "@bluechip/domain/assistant/Budget"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { ChatComposer } from "@bluechip/ui/bluechip/chat-composer"
 import { ChatConversation, ChatConversationContent, ChatScrollButton } from "@bluechip/ui/bluechip/chat-conversation"
-import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useCallback } from "react"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
+import { AgentPicker } from "../../../components/AgentPicker.tsx"
+import { LimitSlot } from "../../../components/LimitSlot.tsx"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
-import { dailyResetText } from "../../../lib/localTime.ts"
+import { nextDailyReset, yourTime } from "../../../lib/localTime.ts"
 import { budgetAtom } from "../atoms/assistant.ts"
 import type { useAssistant } from "../hooks/useAssistant.ts"
-import { AgentPicker } from "./AgentPicker.tsx"
 import type { CardViews } from "./cards/CardViews.ts"
 import { ChatStartHeading, useStartIdeas } from "./ChatStart.tsx"
 import { Thread } from "./Thread.tsx"
 
 /** The column's width: one readable measure, centred. */
-const COLUMN = "mx-auto w-full max-w-[720px] px-4 md:px-6"
+const COLUMN = "mx-auto w-full max-w-[800px] px-4 md:px-6"
 
 /**
  * One conversation in the chat page's centre column: the thread, which follows a streaming answer to the bottom,
@@ -68,16 +69,14 @@ export function Conversation(
       />
     </div>
   )
+  // The day's budget read ahead, or a message the plan's limits refused: one notice either way.
   const budgetNotice = spent ?
     (
-      <Alert>
-        <AlertDescription>
-          You've used today's assistant budget. It resets at{" "}
-          {dailyResetText(now)}, and everything else in bluechip still works.
-        </AlertDescription>
-      </Alert>
+      <LimitNotice title="The assistant is done for today" resetsAt={yourTime(nextDailyReset(now))}>
+        You've used today's assistant budget. Everything else in bluechip still works.
+      </LimitNotice>
     ) :
-    null
+    <LimitSlot limits={["assistant.usdPerDay", "assistant.turnsPerDay"]} />
 
   // Before the first message the page is a start screen: the prompt in the middle, ideas under it. The first message
   // turns it into the thread, with the box at the bottom.
@@ -136,7 +135,13 @@ export function Conversation(
         <ChatScrollButton />
       </ChatConversation>
 
-      <div className={`${COLUMN} grid gap-2.5 pb-4`}>
+      {
+        /* Above the conversation, which is positioned for its scroll button, so cards never cover the composer's outline;
+          they fade out just above it instead of being cut. */
+      }
+      <div
+        className={`${COLUMN} relative z-10 grid gap-2.5 pb-4 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-5 before:bg-linear-to-t before:from-canvas before:to-transparent`}
+      >
         {budgetNotice}
         {composer}
       </div>

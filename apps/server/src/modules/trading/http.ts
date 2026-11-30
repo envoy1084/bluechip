@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { Intents } from "../intents/Intents.ts"
 import { TradeLedger } from "./TradeLedger.ts"
+import { Trades } from "./Trades.ts"
 
 // The trade screens' endpoints: your own trades are intents like any other, prepared for your passkey.
 export const TradesHandlers = HttpApiBuilder.group(
@@ -14,12 +15,16 @@ export const TradesHandlers = HttpApiBuilder.group(
   Effect.fn(function*(handlers) {
     const intents = yield* Intents
     const ledger = yield* TradeLedger
+    const trades = yield* Trades
 
     return handlers.handleAll({
       prepare: Effect.fn(function*({ payload }) {
         const user = yield* CurrentUser
         const { requestId, ...leg } = payload
-        const request = (yield* intents.create(user, { requestId, agentId: null, leg })) as IntentRequest
+        // Your own trades aren't metered: only agents' intents count against a plan.
+        const request = (yield* intents.create(user, { requestId, agentId: null, leg }).pipe(
+          Effect.catchTag("LimitReached", Effect.die)
+        )) as IntentRequest
         return new TradeRequest({
           id: request.id,
           options: request.options,
@@ -34,6 +39,7 @@ export const TradesHandlers = HttpApiBuilder.group(
         const intent = yield* intents.confirm(user, params.id, payload.credential)
         return yield* ledger.find(user, intent.tradeId!)
       }),
+      route: ({ payload }) => CurrentUser.use((user) => trades.route(user, payload)),
       trade: ({ params }) => CurrentUser.use((user) => ledger.find(user, params.id))
     })
   })

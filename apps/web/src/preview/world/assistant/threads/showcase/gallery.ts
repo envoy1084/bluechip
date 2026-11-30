@@ -46,7 +46,7 @@ const TRADES: ReadonlyArray<readonly [TradeOutcome, string]> = [
   ["declined", "declined"],
   ["expired", "run out"],
   ["cancelled", "cancelled"],
-  ["blocked", "refused by a policy"]
+  ["blocked", "refused by a rule"]
 ]
 
 const KIND_WORDS: Readonly<Record<string, string>> = {

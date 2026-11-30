@@ -1,17 +1,14 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures/test.ts"
 import { buy, giveShares } from "../utils/trading.ts"
-
-const tradeBox = (page: Page, name: string) => page.getByRole("region", { name: `Trade ${name}` })
 
 test.describe("buying on a stock's page", () => {
   test("a quote shows what the buy does and checks its price against Chainlink", async ({ page, funded: _ }) => {
     await page.goto("/stocks/MSTR")
-    const box = tradeBox(page, "Strategy")
+    const box = page.getByRole("form", { name: "Trade Strategy" })
+    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
 
     await box.getByRole("textbox", { name: "Buy Strategy" }).fill("10")
 
-    await expect(box.getByText(/^About \d+\.\d+ shares for \$10\.00\.$/)).toBeVisible()
     const rows = box.getByRole("definition")
     await expect(rows.nth(0)).toHaveText("MSTRStrategy")
     await expect(rows.nth(1)).toHaveText("$10.00")
@@ -25,7 +22,7 @@ test.describe("buying on a stock's page", () => {
 
   test("before an amount, the box says the smallest trade is $1", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/MSTR")
-    const box = tradeBox(page, "Strategy")
+    const box = page.getByRole("form", { name: "Trade Strategy" })
 
     await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
     await expect(box.getByText("Enter an amount. The smallest trade is $1.")).toBeVisible()
@@ -34,7 +31,8 @@ test.describe("buying on a stock's page", () => {
 
   test("a buy under $1 can't be sent", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/MSTR")
-    const box = tradeBox(page, "Strategy")
+    const box = page.getByRole("form", { name: "Trade Strategy" })
+    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
 
     await box.getByRole("textbox", { name: "Buy Strategy" }).fill("0.5")
 
@@ -44,7 +42,8 @@ test.describe("buying on a stock's page", () => {
 
   test("each quick amount fills the field", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/MSTR")
-    const box = tradeBox(page, "Strategy")
+    const box = page.getByRole("form", { name: "Trade Strategy" })
+    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
     const field = box.getByRole("textbox", { name: "Buy Strategy" })
 
     for (const amount of ["50", "100", "150"]) {
@@ -52,12 +51,13 @@ test.describe("buying on a stock's page", () => {
 
       await expect(field).toHaveValue(amount)
     }
-    await expect(box.getByText(/^About \d+\.\d+ shares for \$150\.00\.$/)).toBeVisible()
+    await expect(box.getByRole("definition").nth(1)).toHaveText("$150.00")
   })
 
   test("Max fills in all the cash", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/MSTR")
-    const box = tradeBox(page, "Strategy")
+    const box = page.getByRole("form", { name: "Trade Strategy" })
+    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
 
     await box.getByRole("button", { name: "Max" }).click()
 
@@ -66,7 +66,8 @@ test.describe("buying on a stock's page", () => {
 
   test("more than your cash is refused before any quote", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/MSTR")
-    const box = tradeBox(page, "Strategy")
+    const box = page.getByRole("form", { name: "Trade Strategy" })
+    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
     const quotes: Array<string> = []
     page.on("request", (request) => {
       if (request.url().endsWith("/api/market/quotes")) quotes.push(request.url())
@@ -82,7 +83,7 @@ test.describe("buying on a stock's page", () => {
 
   test("without cash, the box has no Max", async ({ page, user: _user }) => {
     await page.goto("/stocks/MSTR")
-    const box = tradeBox(page, "Strategy")
+    const box = page.getByRole("form", { name: "Trade Strategy" })
 
     await expect(box.getByText("$0.00 cash available")).toBeVisible()
     await expect(box.getByRole("button", { name: "Max" })).toBeHidden()
@@ -90,7 +91,8 @@ test.describe("buying on a stock's page", () => {
 
   test("the amount switches to shares and back, keeping its value", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/TSLA")
-    const box = tradeBox(page, "Tesla")
+    const box = page.getByRole("form", { name: "Trade Tesla" })
+    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
     await box.getByRole("textbox", { name: "Buy Tesla" }).fill("50")
 
     await box.getByRole("button", { name: "Amount in USDC. Switch to shares" }).click()
@@ -120,12 +122,14 @@ test.describe("buying on a stock's page", () => {
 
     await page.getByRole("button", { name: "Buy more SpaceX" }).click()
 
-    await expect(tradeBox(page, "SpaceX").getByRole("textbox", { name: "Buy SpaceX" })).toHaveValue("")
+    await expect(page.getByRole("form", { name: "Trade SpaceX" }).getByRole("textbox", { name: "Buy SpaceX" }))
+      .toHaveValue("")
   })
 
   test(`a cancelled Face ID sends nothing, and the page says so`, async ({ page, authenticator, funded: _funded }) => {
     await page.goto("/stocks/SPCX")
-    const box = tradeBox(page, "SpaceX")
+    const box = page.getByRole("form", { name: "Trade SpaceX" })
+    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
     await box.getByRole("textbox", { name: "Buy SpaceX" }).fill("10")
     await expect(box.getByText("Within 1%")).toBeVisible()
     await authenticator.setVerified(false)
@@ -146,7 +150,8 @@ test.describe("buying on a stock's page", () => {
 test.describe("selling on a stock's page", () => {
   test("with no shares, there is nothing to sell", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/MSTR")
-    const box = tradeBox(page, "Strategy")
+    const box = page.getByRole("form", { name: "Trade Strategy" })
+    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
 
     await box.getByRole("tab", { name: "Sell" }).click()
 
@@ -160,7 +165,7 @@ test.describe("selling on a stock's page", () => {
     await giveShares(user, { TSLA: 3 })
     await user.fund(page)
     await page.goto("/stocks/TSLA")
-    const box = tradeBox(page, "Tesla")
+    const box = page.getByRole("form", { name: "Trade Tesla" })
 
     await box.getByRole("tab", { name: "Sell" }).click()
 
@@ -173,13 +178,15 @@ test.describe("selling on a stock's page", () => {
     await giveShares(user, { TSLA: 3 })
     await user.fund(page)
     await page.goto("/stocks/TSLA")
-    const box = tradeBox(page, "Tesla")
+    const box = page.getByRole("form", { name: "Trade Tesla" })
     await box.getByRole("tab", { name: "Sell" }).click()
+    await expect(box.getByText(/^3 shares, worth \$/)).toBeVisible()
     await box.getByRole("button", { name: "Amount in USDC. Switch to shares" }).click()
 
     await box.getByRole("textbox", { name: "Sell Tesla" }).fill("1.5")
 
-    await expect(box.getByText(/^About \$[\d,]+\.\d{2} for 1\.5 shares\.$/)).toBeVisible()
+    // The quote is in: what the 1.5 shares bring, in dollars.
+    await expect(box.getByRole("definition").filter({ hasText: /^\$[\d,]+\.\d{2}$/ }).first()).toBeVisible()
     await expect(box.getByRole("definition").nth(0)).toHaveText("TSLATesla")
     await expect(box.getByRole("definition").nth(1)).toHaveText("1.5 shares")
     await expect(box.getByRole("button", { name: "Sell with Face ID" })).toBeEnabled()
@@ -189,8 +196,9 @@ test.describe("selling on a stock's page", () => {
     await giveShares(user, { TSLA: 3 })
     await user.fund(page)
     await page.goto("/stocks/TSLA")
-    const box = tradeBox(page, "Tesla")
+    const box = page.getByRole("form", { name: "Trade Tesla" })
     await box.getByRole("tab", { name: "Sell" }).click()
+    await expect(box.getByText(/^3 shares, worth \$/)).toBeVisible()
 
     await box.getByRole("button", { name: "Max" }).click()
 
@@ -203,8 +211,9 @@ test.describe("selling on a stock's page", () => {
     await giveShares(user, { TSLA: 3 })
     await user.fund(page)
     await page.goto("/stocks/TSLA")
-    const box = tradeBox(page, "Tesla")
+    const box = page.getByRole("form", { name: "Trade Tesla" })
     await box.getByRole("tab", { name: "Sell" }).click()
+    await expect(box.getByText(/^3 shares, worth \$/)).toBeVisible()
     await box.getByRole("button", { name: "Amount in USDC. Switch to shares" }).click()
 
     await box.getByRole("textbox", { name: "Sell Tesla" }).fill("3.1")
@@ -216,10 +225,11 @@ test.describe("selling on a stock's page", () => {
   test(`selling part of a holding with Face ID fills`, async ({ page, funded: _funded }) => {
     await buy(page, "SPCX", 20)
     await page.getByRole("button", { name: "Buy more SpaceX" }).click()
-    const box = tradeBox(page, "SpaceX")
+    const box = page.getByRole("form", { name: "Trade SpaceX" })
     await box.getByRole("tab", { name: "Sell" }).click()
+    await expect(box.getByText(/^\d+\.\d+ shares, worth \$/)).toBeVisible()
     await box.getByRole("textbox", { name: "Sell SpaceX" }).fill("5")
-    await expect(box.getByText(/^About \$5\.00 for \d+\.\d+ shares\.$/)).toBeVisible()
+    await expect(box.getByRole("definition").filter({ hasText: /^[\d.]+ shares$/ }).first()).toBeVisible()
 
     await box.getByRole("button", { name: "Sell with Face ID" }).click()
 

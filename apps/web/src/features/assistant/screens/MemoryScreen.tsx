@@ -1,17 +1,18 @@
 import type { Memory, MemoryKind } from "@bluechip/domain/assistant/Memory"
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { InputGroup, InputGroupButton, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
+import { useDebouncedValue } from "@tanstack/react-pacer/debouncer"
 import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { type ReactNode, useEffect, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
-import { FilterTabs } from "../../../components/FilterTabs.tsx"
-import { IllustratedEmpty } from "../../../components/IllustratedEmpty.tsx"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
-import { LoadProblem } from "../../../components/LoadProblem.tsx"
 import { memoriesAtom } from "../atoms/assistant.ts"
 import { ExportMemories } from "../components/memory/ExportMemories.tsx"
 import { ForgetEverything } from "../components/memory/ForgetEverything.tsx"
@@ -57,16 +58,11 @@ export function MemoryScreen() {
   const refresh = useAtomRefresh(memoriesAtom(""))
   const agents = useAtomValue(agentsAtom)
   const [query, setQuery] = useState("")
-  const [search, setSearch] = useState("")
   const [kind, setKind] = useState<MemoryKind | "all">("all")
   const [now] = useState(() => new Date())
   const typed = query.trim()
+  const [search] = useDebouncedValue(typed, { wait: SEARCH_SETTLE_MS })
   const recalled = useAtomValue(memoriesAtom(search))
-
-  useEffect(() => {
-    const settle = setTimeout(() => setSearch(query.trim()), SEARCH_SETTLE_MS)
-    return () => clearTimeout(settle)
-  }, [query])
 
   const agentName = (memory: Memory) =>
     memory.agentId === null || !AsyncResult.isSuccess(agents) ?

@@ -1,15 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete"
 import { Dialog as BaseDialog } from "@base-ui/react/dialog"
-import {
-  type ComponentProps,
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState
-} from "react"
+import { type HotkeyChord, useHotkey } from "@tanstack/react-hotkeys"
+import { type ComponentProps, createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react"
 import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 import { overlayBackdropClassName } from "./dialog.tsx"
@@ -161,14 +153,14 @@ export interface CommandDialogProps {
   readonly open?: boolean
   readonly defaultOpen?: boolean
   readonly onOpenChange?: (open: boolean) => void
-  /** The letter that opens and closes the palette with ⌘ or Ctrl, anywhere on the page. `false` turns it off. */
-  readonly hotkey?: string | false
+  /** The shortcut that opens and closes the palette anywhere on the page. `null` turns it off. */
+  readonly hotkey?: HotkeyChord | null
   readonly children?: ReactNode
 }
 
 /** The command palette as a modal. ⌘K (or Ctrl+K) toggles it; choosing an item closes it. */
 export function CommandDialog(
-  { open: openProp, defaultOpen = false, onOpenChange, hotkey = "k", children }: CommandDialogProps
+  { open: openProp, defaultOpen = false, onOpenChange, hotkey = "Mod+K", children }: CommandDialogProps
 ) {
   const [openState, setOpenState] = useState(defaultOpen)
   const open = openProp ?? openState
@@ -177,16 +169,7 @@ export function CommandDialog(
     onOpenChange?.(next)
   }, [onOpenChange])
 
-  useEffect(() => {
-    if (hotkey === false) return
-    const toggle = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== hotkey) return
-      event.preventDefault()
-      setOpen(!open)
-    }
-    window.addEventListener("keydown", toggle)
-    return () => window.removeEventListener("keydown", toggle)
-  }, [hotkey, open, setOpen])
+  useHotkey(hotkey, () => setOpen(!open), { meta: { name: "Search bluechip" } })
 
   const context = useMemo(() => ({ close: () => setOpen(false) }), [setOpen])
   return (

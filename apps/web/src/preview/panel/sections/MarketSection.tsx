@@ -7,6 +7,7 @@ import { policyOf } from "@bluechip/domain/policies/Catalog"
 import { useState } from "react"
 import type { ApartSetting, FeedSetting, SessionSetting } from "../../world/market/model.ts"
 import { type DayMove, LISTINGS } from "../../world/market/prices.ts"
+import { REFUSALS } from "../../world/market/refusals.ts"
 import { canTrade } from "../../world/market/trading.ts"
 import {
   advanceLatest,
@@ -16,7 +17,6 @@ import {
   expireApprovals,
   type IntentOutcome,
   ownFill,
-  REFUSALS,
   setApart,
   setCash,
   setFeeds,
@@ -36,7 +36,10 @@ const WAIT_LABELS: Readonly<Record<WaitReason, string>> = {
   gasPrice: "gas too pricey",
   gasSpent: "gas budget spent",
   dayEnding: "day ending",
-  unavailable: "Base down"
+  unavailable: "Base down",
+  cash: "cash promised elsewhere",
+  shares: "shares promised elsewhere",
+  sponsoredGas: "sponsored gas spent"
 }
 
 const OUTCOMES: ReadonlyArray<{ readonly value: IntentOutcome; readonly label: string }> = [
@@ -49,10 +52,12 @@ const OUTCOMES: ReadonlyArray<{ readonly value: IntentOutcome; readonly label: s
     value: `wait:${reason}` as const,
     label: `Waiting: ${WAIT_LABELS[reason]}`
   })),
-  ...(Object.keys(REFUSALS) as Array<keyof typeof REFUSALS>).map((policy) => ({
-    value: `blocked:${policy}` as const,
-    label: `Blocked by ${policyOf(policy).title}`
-  }))
+  ...REFUSALS.map(({ error, policy }, index) => ({
+    value: `blocked:${index}` as const,
+    label: `Blocked by ${policyOf(policy).title}${error === null ? "" : ` (${error})`}`
+  })),
+  { value: "limited", label: "Stopped by the plan's daily agent trades" },
+  { value: "switched", label: "Stopped by a switch" }
 ]
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })

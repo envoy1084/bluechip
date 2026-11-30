@@ -1,82 +1,93 @@
-import { AllocationBar, allocationText, capState } from "@bluechip/ui/bluechip/allocation-bar"
+import { AllocationBar, AllocationCompare, partsText } from "@bluechip/ui/bluechip/allocation-bar"
 import { describe, expect, it } from "@effect/vitest"
 import { render } from "vitest-browser-react"
 
-describe("capState", () => {
-  it("is under more than one point below the max", () => {
-    expect(capState(28.9, 30)).toBe("under")
-  })
-
-  it("is at the max from one point below it", () => {
-    expect(capState(29, 30)).toBe("at")
-  })
-
-  it("is at the max on it", () => {
-    expect(capState(30, 30)).toBe("at")
-  })
-
-  it("is still at the max a rounding error past it", () => {
-    expect(capState(30.04, 30)).toBe("at")
-  })
-
-  it("is over a tenth of a point past the max", () => {
-    expect(capState(30.1, 30)).toBe("over")
-  })
-})
-
-describe("allocationText", () => {
-  it("a stock under its max", () => {
-    expect(allocationText({ weight: 22, cap: 30, projected: undefined, cash: false })).toBe(
-      "22.0% of your money, max 30%"
-    )
-  })
-
-  it("a stock at its max", () => {
-    expect(allocationText({ weight: 29.6, cap: 30, projected: undefined, cash: false })).toBe(
-      "29.6% of your money, at your 30% max"
-    )
-  })
-
-  it("a stock over its max", () => {
-    expect(allocationText({ weight: 36, cap: 30, projected: undefined, cash: false })).toBe(
-      "36.0% of your money, 6.0% over your 30% max"
-    )
-  })
-
-  it("a blocked trade's would-be weight", () => {
-    expect(allocationText({ weight: 17.5, cap: 30, projected: 41, cash: false })).toBe(
-      "17.5% of your money now, would be 41.0%, your max is 30%"
-    )
-  })
-
-  it("cash against the reserve", () => {
-    expect(allocationText({ weight: 8, cap: 10, projected: undefined, cash: true })).toBe(
-      "8.0% in cash, keep at least 10%"
-    )
+describe("partsText", () => {
+  it.each([
+    {
+      name: "each part with its rounded share",
+      parts: [{ id: "AAPL", label: "Apple", percent: 41.6 }, { id: "cash", label: "Cash", percent: 58.4 }],
+      expected: "Apple 42%, Cash 58%"
+    },
+    {
+      name: "a part at 0% left out",
+      parts: [{ id: "AAPL", label: "Apple", percent: 100 }, { id: "cash", label: "Cash", percent: 0 }],
+      expected: "Apple 100%"
+    },
+    { name: "nothing", parts: [], expected: "" }
+  ])("$name", ({ expected, parts }) => {
+    expect(partsText(parts)).toBe(expected)
   })
 })
 
 describe("AllocationBar", () => {
-  it("is a meter named for the stock, reading its weight to one decimal", async () => {
-    const screen = await render(<AllocationBar weight={36.04} cap={30} label="Nvidia" />)
-    const meter = screen.getByRole("meter", { name: "Nvidia" })
-    await expect.element(meter).toHaveAttribute("aria-valuenow", "36")
-    await expect.element(meter).toHaveAttribute("aria-valuetext", "36.0% of your money, 6.0% over your 30% max")
-    await expect.element(meter).toHaveAttribute("data-state", "over")
+  it("a holding under its max says its weight and the max", async () => {
+    const screen = await render(<AllocationBar weight={12} cap={25} label="Nvidia" />)
+
+    await expect.element(screen.getByRole("meter", { name: "Nvidia" })).toHaveAttribute(
+      "aria-valuetext",
+      "12.0% of your money, max 25%"
+    )
   })
 
-  it("is named Share of your money without a label", async () => {
-    const screen = await render(<AllocationBar weight={22} cap={30} />)
-    await expect.element(screen.getByRole("meter", { name: "Share of your money" })).toBeInTheDocument()
+  it("a holding over its max says by how much", async () => {
+    const screen = await render(<AllocationBar weight={30} cap={25} label="Nvidia" />)
+
+    await expect.element(screen.getByRole("meter", { name: "Nvidia" })).toHaveAttribute(
+      "aria-valuetext",
+      "30.0% of your money, 5.0% over your 25% max"
+    )
   })
 
-  it("is over when a blocked trade would take it past the max", async () => {
-    const screen = await render(<AllocationBar weight={17.5} projected={41} cap={30} label="Tesla" />)
-    await expect.element(screen.getByRole("meter", { name: "Tesla" })).toHaveAttribute("data-state", "over")
+  it("a holding with a trade ahead says what it would be", async () => {
+    const screen = await render(<AllocationBar weight={20} cap={25} projected={28} label="Nvidia" />)
+
+    await expect.element(screen.getByRole("meter", { name: "Nvidia" })).toHaveAttribute(
+      "aria-valuetext",
+      "20.0% of your money now, would be 28.0%, your max is 25%"
+    )
   })
 
-  it("is in the cash state for cash, whatever its weight", async () => {
-    const screen = await render(<AllocationBar weight={8} cap={10} cash label="Cash" />)
-    await expect.element(screen.getByRole("meter", { name: "Cash" })).toHaveAttribute("data-state", "cash")
+  it("cash says the reserve kept", async () => {
+    const screen = await render(<AllocationBar weight={40} cap={10} cash label="Cash" />)
+
+    await expect.element(screen.getByRole("meter", { name: "Cash" })).toHaveAttribute(
+      "aria-valuetext",
+      "40.0% in cash, keep at least 10%"
+    )
+  })
+
+  it("a mix says its shares as its name, after its label", async () => {
+    const screen = await render(
+      <AllocationBar
+        label="Now"
+        parts={[{ id: "NVDA", label: "Nvidia", percent: 30 }, { id: "cash", label: "Cash", percent: 70 }]}
+      />
+    )
+
+    await expect.element(screen.getByRole("img", { name: "Now: Nvidia 30%, Cash 70%" })).toBeInTheDocument()
+  })
+
+  it("loading draws no meter", async () => {
+    const screen = await render(<AllocationBar state="loading" weight={12} cap={25} label="Nvidia" />)
+
+    expect(screen.container.querySelector("[role=meter]")).toBeNull()
+  })
+})
+
+describe("AllocationCompare", () => {
+  it("draws the mix now and after, and lists each part's shares", async () => {
+    const screen = await render(
+      <AllocationCompare
+        changes={[
+          { id: "NVDA", label: "Nvidia", before: 40, after: 30 },
+          { id: "cash", label: "Cash", before: 60, after: 70 }
+        ]}
+      />
+    )
+
+    await expect.element(screen.getByRole("img", { name: "Now: Nvidia 40%, Cash 60%" })).toBeInTheDocument()
+    await expect.element(screen.getByRole("img", { name: "After: Nvidia 30%, Cash 70%" })).toBeInTheDocument()
+    await expect.element(screen.getByRole("listitem").first()).toHaveTextContent("Nvidia40%→to30%")
   })
 })

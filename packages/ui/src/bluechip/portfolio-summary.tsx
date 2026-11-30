@@ -5,6 +5,7 @@ import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 import { formatMoney } from "../lib/format.ts"
 import { NumberRoll } from "../motion/number-roll.tsx"
+import { LoadProblem } from "./load-problem.tsx"
 import { PriceChange } from "./price-change.tsx"
 
 export interface PortfolioPosition {
@@ -61,7 +62,8 @@ export const allocationSegments = (
   ]
 }
 
-export interface PortfolioSummaryProps {
+export interface PortfolioSummaryReadyProps {
+  readonly state?: "ready"
   /** Everything you have, in dollars: holdings plus cash. */
   readonly value: number
   /** How much it moved today, in dollars. */
@@ -75,13 +77,31 @@ export interface PortfolioSummaryProps {
   readonly className?: string
 }
 
+/** The summary while it loads (the same shape, so nothing jumps when it arrives), or when it couldn't be read. */
+export interface PortfolioPendingProps {
+  readonly state: "loading" | "error"
+  /** The way to read it again, when it failed. */
+  readonly onRetry?: () => void
+  readonly className?: string
+}
+
+export type PortfolioSummaryProps = PortfolioSummaryReadyProps | PortfolioPendingProps
+
+const isPending = (props: { readonly state?: "ready" | "loading" | "error" }): props is PortfolioPendingProps =>
+  props.state === "loading" || props.state === "error"
+
 /**
  * Your money at a glance: what it's worth, how it moved today, and what it's in, as one strip with a legend.
- * Empty money says how to start instead.
+ * Empty money says how to start instead. `state` is `loading` while it's read and `error` when it couldn't be.
  */
-export function PortfolioSummary(
-  { value, dayChange, dayChangePercent, cash, positions, addCash, className }: PortfolioSummaryProps
-) {
+export function PortfolioSummary(props: PortfolioSummaryProps) {
+  if (isPending(props)) {
+    return props.state === "loading" ?
+      <PortfolioSummarySkeleton className={props.className} /> :
+      <PortfolioSummaryError onRetry={props.onRetry} className={props.className} />
+  }
+
+  const { value, dayChange, dayChangePercent, cash, positions, addCash, className } = props
   const segments = allocationSegments(positions, cash)
 
   return (
@@ -155,7 +175,8 @@ export function PortfolioSummary(
   )
 }
 
-export interface MoneyCardProps {
+export interface MoneyCardReadyProps {
+  readonly state?: "ready"
   /** Everything you have, in dollars: holdings plus cash. */
   readonly value: number
   /** How much it moved today, in dollars, and in percent. */
@@ -168,11 +189,31 @@ export interface MoneyCardProps {
   readonly className?: string
 }
 
+export type MoneyCardProps = MoneyCardReadyProps | PortfolioPendingProps
+
 /**
  * "Your money": one card wherever your money is the headline, home and the portfolio. Its value rolls to each new
- * price, with today's move under it, `aside` at its right and the page's own detail under it.
+ * price, with today's move under it, `aside` at its right and the page's own detail under it. `state` is `loading`
+ * while it's read (line for line as it lands, so nothing below it moves) and `error` when it couldn't be.
  */
-export function MoneyCard({ value, dayChange, dayChangePercent, aside, children, className }: MoneyCardProps) {
+export function MoneyCard(props: MoneyCardProps) {
+  if (isPending(props)) {
+    return props.state === "loading" ?
+      <MoneyCardSkeleton className={props.className} /> :
+      (
+        <LoadProblem
+          what="your money"
+          onRetry={props.onRetry ?? (() => undefined)}
+          safe
+          variant="card"
+          {...(props.className === undefined ? {} : { className: props.className })}
+        />
+      )
+  }
+  return <MoneyCardReady {...props} />
+}
+
+function MoneyCardReady({ value, dayChange, dayChangePercent, aside, children, className }: MoneyCardReadyProps) {
   const title = useId()
   return (
     <section
@@ -200,11 +241,8 @@ export function MoneyCard({ value, dayChange, dayChangePercent, aside, children,
   )
 }
 
-/**
- * `MoneyCard` while it loads, line for line as it lands on home (value, today, the mix strip and its legend, the cash
- * line with its button), so nothing below it moves when it arrives.
- */
-export function MoneyCardSkeleton({ className }: { readonly className?: string }) {
+// Line for line as it lands on home: value, today, the mix strip and its legend, the cash line with its button.
+function MoneyCardSkeleton({ className }: { readonly className?: string | undefined }) {
   return (
     <div
       aria-busy
@@ -228,8 +266,7 @@ export function MoneyCardSkeleton({ className }: { readonly className?: string }
   )
 }
 
-/** The summary while it loads: the same shape, so nothing jumps when it arrives. */
-export function PortfolioSummarySkeleton({ className }: { readonly className?: string }) {
+function PortfolioSummarySkeleton({ className }: { readonly className?: string | undefined }) {
   return (
     <div
       aria-busy
@@ -249,9 +286,9 @@ export function PortfolioSummarySkeleton({ className }: { readonly className?: s
   )
 }
 
-/** When the money couldn't be read: one line and the way to try again. Nothing about it changed. */
-export function PortfolioSummaryError(
-  { onRetry, className }: { readonly onRetry: () => void; readonly className?: string }
+// When the money couldn't be read: one line and the way to try again. Nothing about it changed.
+function PortfolioSummaryError(
+  { onRetry, className }: { readonly onRetry?: (() => void) | undefined; readonly className?: string | undefined }
 ) {
   return (
     <section
@@ -262,7 +299,7 @@ export function PortfolioSummaryError(
         <Icon name="error" size={16} className="text-loss" />
         We couldn't load your money. Check your connection and try again.
       </p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>
+      {onRetry === undefined ? null : <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>}
     </section>
   )
 }

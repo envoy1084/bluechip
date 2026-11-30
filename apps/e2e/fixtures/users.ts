@@ -7,7 +7,7 @@ export interface User {
   readonly id: string
   /** The account's address on Base. */
   readonly address: `0x${string}`
-  /** Adds $1,000 of test USDC and ETH for gas (`POST /api/dev/fund`, Settings' test money button). */
+  /** Adds $1,000 of test USDC and 0.05 ETH for gas (`POST /api/dev/fund`, on the local chain only). */
   readonly fund: (page: Page) => Promise<void>
   /**
    * Runs the agents' expiry cron for this person as if the server's clock read `at` (`POST /e2e/expire` on the suite's
@@ -19,6 +19,13 @@ export interface User {
 /** Headers the web app sends with every API call: its contract version and its origin. */
 export const apiHeaders = { [contractVersionHeader]: String(ContractVersion), origin: urls.web }
 
+/**
+ * A client address of the test's own (`x-forwarded-for`, which the server reads as the caller's address): every test
+ * is a different person on a different network, so the per-address limits (sign-in's 10 a minute) count each alone.
+ */
+export const clientAddress = (): string =>
+  `10.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${1 + Math.floor(Math.random() * 254)}`
+
 /** Signs up a new person with the page's passkey, answers eligibility and lands on home. */
 export const signUp = async (page: Page): Promise<User> => {
   await page.goto("/welcome")
@@ -26,7 +33,6 @@ export const signUp = async (page: Page): Promise<User> => {
   await expect(page.getByRole("heading", { name: "Your account is ready" })).toBeVisible()
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByRole("heading", { name: "Are you a US citizen or resident?" })).toBeVisible()
-  // The answer is read from the account first; Continue saves it only once the form shows it.
   await expect(page.getByText("You can use bluechip.")).toBeVisible()
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByRole("heading", { name: "Add cash", level: 1 })).toBeVisible()

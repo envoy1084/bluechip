@@ -11,6 +11,7 @@ import {
   InsufficientShares,
   NotFound,
   NotTradable,
+  Paused,
   PriceCheckFailed,
   QuoteUnavailable,
   SignatureRejected,
@@ -19,6 +20,8 @@ import {
 import { RequestId, SigningRequestId, TradeId } from "../Ids.ts"
 import { StockSymbol } from "../market/Market.ts"
 import { Shares, Usdc } from "../market/Units.ts"
+import { Asset } from "../policies/Rebalance.ts"
+import { RoutePlan } from "../trading/Route.ts"
 import { Trade, TradeRequest } from "../trading/Trade.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
 
@@ -49,8 +52,15 @@ export class TradesApi extends HttpApiGroup.make("trades").add(
       PriceCheckFailed,
       NotFound,
       Conflict,
+      Paused,
       Unavailable
     ]
+  }),
+  HttpApiEndpoint.post("route", "/trades/route", {
+    /** The route the planner would send a trade with now, across your account's venues, and why: nothing is sent. */
+    payload: Schema.Struct({ tokenIn: Asset, tokenOut: Asset, amountIn: Schema.BigInt }),
+    success: RoutePlan,
+    error: [NotTradable, QuoteUnavailable, Paused, Unavailable]
   }),
   HttpApiEndpoint.post("confirm", "/trades/:id/confirm", {
     params: { id: SigningRequestId },

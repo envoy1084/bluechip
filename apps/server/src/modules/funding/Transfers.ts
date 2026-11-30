@@ -30,6 +30,8 @@ export class Transfers extends Context.Service<Transfers, {
     userId: UserId,
     page: { readonly pageSize?: number; readonly pageToken?: string }
   ) => Effect.Effect<{ readonly items: ReadonlyArray<Transfer>; readonly nextPageToken: string | null }>
+  /** The transfer with this id. */
+  readonly get: (id: string) => Effect.Effect<Transfer | undefined>
 }>()("@bluechip/server/Transfers") {
   static readonly layer = Layer.effect(
     Transfers,
@@ -67,7 +69,13 @@ export class Transfers extends Context.Service<Transfers, {
         }
       )
 
-      return Transfers.of({ list })
+      const get = Effect.fn("Transfers.get")(function*(id: string) {
+        const [row] = yield* db.select().from(transfers).where(eq(transfers.id, id as `transfer_${string}`))
+          .pipe(Effect.orDie)
+        return row === undefined ? undefined : toTransfer(row)
+      })
+
+      return Transfers.of({ list, get })
     })
   )
 }

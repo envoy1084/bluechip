@@ -1,5 +1,6 @@
 import { addAuthenticator } from "../fixtures/authenticator.ts"
 import { expect, test } from "../fixtures/test.ts"
+import { clientAddress } from "../fixtures/users.ts"
 
 test.describe("recovery", () => {
   test("a recovery key on a hardware key is set up with Face ID", async ({ page, funded: _funded }) => {
@@ -25,7 +26,7 @@ test.describe("recovery", () => {
     await page.getByRole("button", { name: "Done" }).click()
 
     // A new device with none of the account's passkeys, and the hardware key plugged in.
-    const lost = await browser.newPage()
+    const lost = await browser.newPage({ extraHTTPHeaders: { "x-forwarded-for": clientAddress() } })
     await addAuthenticator(lost)
     await hardwareKey.copyTo(await addAuthenticator(lost, { transport: "usb" }))
     await lost.goto("/welcome")
@@ -50,7 +51,7 @@ test.describe("recovery", () => {
     await page.getByRole("button", { name: "Lock with Face ID" }).click()
     await expect(page.getByRole("heading", { name: "Your recovery key is ready" })).toBeVisible()
 
-    const lost = await browser.newPage()
+    const lost = await browser.newPage({ extraHTTPHeaders: { "x-forwarded-for": clientAddress() } })
     await hardwareKey.copyTo(await addAuthenticator(lost, { transport: "usb" }))
     await lost.goto("/welcome")
     await lost.getByRole("button", { name: "Sign in with passkey" }).click()

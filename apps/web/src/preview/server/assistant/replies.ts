@@ -120,9 +120,7 @@ const tradeReply = (mint: Mint, text: string, focus: CastAgent | null): Reply =>
         over ?
           `$${dollars} is more than ${agent.name}'s largest trade of $${largest}, so it's waiting for your approval ` +
           "with Face ID on the card." :
-          `${agent.name} sent it within its policies: about ${
-            (dollars / (Number(priceOf(symbol)) / 1e8)).toFixed(2)
-          } ` +
+          `${agent.name} sent it within its rules: about ${(dollars / (Number(priceOf(symbol)) / 1e8)).toFixed(2)} ` +
           `shares of [[${symbol}]]. Follow it on the card.`
       )
     ]],

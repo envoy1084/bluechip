@@ -12,7 +12,9 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: "intent",
     // A new page crossfades (styles.css), an agent's new tab only its content; a change of search params alone, like a
-    // filter, stays instant.
+    // filter, stays instant. The router runs the browser's view transition itself: React's `<ViewTransition>` only
+    // animates updates rendered in a transition, and the router's state reaches React through an external store,
+    // which always renders synchronously.
     defaultViewTransition: {
       types: ({ pathChanged, fromLocation, toLocation }) => {
         if (!pathChanged) return false

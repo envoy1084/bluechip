@@ -14,54 +14,6 @@ import { isReadTool, problemOf, type ReadOf, type ReadResult, readResult, type R
 import { planLegs } from "./rebalancePlan.ts"
 import type { BluechipTurn } from "./thread.ts"
 
-/** Which card a tool's result is drawn as. */
-type ResultKind =
-  | "portfolio"
-  | "performance"
-  | "stock"
-  | "prices"
-  | "quote"
-  | "agent"
-  | "agents"
-  | "usage"
-  | "agentResults"
-  | "activity"
-  | "decision"
-  | "automations"
-  | "automationResults"
-  | "templates"
-  | "policies"
-  | "memories"
-  | "help"
-  | "rebalance"
-  | "brief"
-
-const KIND: Readonly<Record<ReadTool, ResultKind>> = {
-  getPortfolio: "portfolio",
-  getPerformance: "performance",
-  getStock: "stock",
-  getStockFacts: "stock",
-  getStockPerformance: "stock",
-  getPrices: "prices",
-  getQuote: "quote",
-  getAgent: "agent",
-  listAgents: "agents",
-  getAgentUsage: "usage",
-  getAgentPerformance: "agentResults",
-  getActivity: "activity",
-  getAgentHistory: "activity",
-  getAgentJournal: "activity",
-  explainDecision: "decision",
-  listAutomations: "automations",
-  getAutomationPerformance: "automationResults",
-  listTemplates: "templates",
-  listPolicies: "policies",
-  listMemories: "memories",
-  searchMemory: "memories",
-  searchHelp: "help",
-  proposeRebalance: "rebalance"
-}
-
 /** A stock as the turn read it: its price, its facts onchain and your results in it, whichever were read. */
 export interface StockRead {
   readonly symbol: StockSymbol
@@ -93,24 +45,8 @@ export type ResultCard =
 /** Where a result card stands, as `ChatResult` draws it. */
 export type ResultState = "loading" | "ready" | "empty" | "error"
 
-export const resultKind = (card: ResultCard): ResultKind => {
-  switch (card._tag) {
-    case "Loading":
-    case "Failed":
-      return KIND[card.tool]
-    case "Read":
-      return KIND[card.read.tool]
-    case "Stock":
-      return "stock"
-    case "Rebalance":
-      return "rebalance"
-    case "Brief":
-      return "brief"
-  }
-}
-
 /** Whether a read found nothing to show: no agents, no trades, a search with no hits. */
-export const isEmptyRead = (read: ReadResult): boolean => {
+const isEmptyRead = (read: ReadResult): boolean => {
   switch (read.tool) {
     case "getPortfolio":
       return read.value.holdings.length === 0 && read.value.cash === BigInt(0)

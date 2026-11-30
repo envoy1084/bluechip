@@ -43,7 +43,7 @@
   "overrides": [
     {
       "files": [
-        "**/{test,test-fork,typetest,scripts}/**",
+        "**/{test,test-fork,test-load,typetest,scripts}/**",
         "**/vitest.*.ts"
       ],
       "rules": {
@@ -54,7 +54,7 @@
     },
     {
       "files": [
-        "**/{test,test-fork}/**"
+        "**/{test,test-fork,test-load}/**"
       ],
       "rules": {
         "no-restricted-imports": [

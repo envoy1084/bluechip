@@ -1,23 +1,30 @@
 import { Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
-import { NotFound } from "@bluechip/domain/Errors"
+import { LimitReached, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
+import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { AgentId, UserId } from "@bluechip/domain/Ids"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
+import { compareSpecs } from "@bluechip/domain/policies/Catalog"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { TEMPLATES } from "@bluechip/domain/policies/Templates"
-import { and, asc, count as countRows, eq, inArray, lt, ne, sql } from "drizzle-orm"
+import type { Venue } from "@bluechip/domain/policies/Venues"
+import * as Grant from "@namera-ai/sdk/Grant"
+import { and, asc, count as countRows, eq, inArray, lt, max, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { AgentsCreated, AgentsLifecycle, AgentsLocked, count } from "../../platform/telemetry/Metrics.ts"
+import { users } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { automations } from "../automations/tables.ts"
-import { NotificationOutbox } from "../notifications/Outbox.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { AgentSessions, type SessionRow } from "./AgentSessions.ts"
 import { agents, agentSessions } from "./tables.ts"
@@ -38,11 +45,24 @@ const toAgent = (row: AgentRow, sessions: ReadonlyArray<SessionRow>): Agent => {
     template: row.templateId,
     status: row.status,
     paused: row.paused,
+    lane: row.lane,
+    scope: scopeOf(inForce.spec.policies),
     spec: inForce.spec,
     pendingSpec: current !== undefined && pending !== undefined ? pending.spec : null,
     lockedUntil: current?.validUntil ?? null,
     createdAt: row.createdAt
   })
+}
+
+/** What made a saved change: the owner operation that landed it, and who paused an agent. */
+export interface SaveOptions {
+  readonly landed?: {
+    readonly userOpHash: string
+    /** The session that landed, and the one it replaced (`undefined` for a first lock). */
+    readonly session: SessionRow
+    readonly replaced: SessionRow | undefined
+  } | undefined
+  readonly by?: "owner" | "system" | undefined
 }
 
 /** The agents table: each agent's row, read as the API returns it, and saved with word to its owner. */
@@ -56,8 +76,10 @@ const specFacts = (spec: AgentSpec) => {
     spec.policies.find((entry) => entry.id === id)?.config as Readonly<Record<string, unknown>> | undefined
   const dollars = (value: unknown) => typeof value === "bigint" ? Number(value) / 1e6 : 0
   const stocks = config("trade")?.["stocks"]
+  const venues = config("venues")?.["venues"]
   return {
     policies: spec.policies.map((entry) => entry.id),
+    venues: Array.isArray(venues) ? venues as ReadonlyArray<Venue> : [],
     max_per_trade_bucket: usdBucket(dollars(config("tradeSize")?.["maxPerTrade"])),
     daily_budget_bucket: usdBucket(dollars(config("trade")?.["dailyBudget"])),
     stocks_count: Array.isArray(stocks) ? stocks.length : 0
@@ -70,7 +92,7 @@ export class AgentStore extends Context.Service<AgentStore, {
     readonly name: string
     readonly template: string | null
     readonly spec: AgentSpec
-  }) => Effect.Effect<AgentRow>
+  }) => Effect.Effect<AgentRow, LimitReached>
   /** The owner's agent with this id. */
   readonly owned: (owner: Owner, id: AgentId) => Effect.Effect<AgentRow, NotFound>
   readonly get: (id: AgentRow["id"]) => Effect.Effect<AgentRow | undefined>
@@ -89,19 +111,20 @@ export class AgentStore extends Context.Service<AgentStore, {
   /** Agents with an owner operation on its way, to follow after a restart. */
   readonly inFlight: Effect.Effect<ReadonlyArray<AgentRow>>
   readonly toAgent: (row: AgentRow) => Effect.Effect<Agent>
-  /** Saves changes to an agent and tells its owner (`AgentChanged`, with the `change` notifications tell). */
-  readonly save: (
-    row: AgentRow,
-    changes: Partial<AgentRow>,
-    change?: "paused" | "renewed" | undefined
-  ) => Effect.Effect<Agent>
+  /**
+   * Saves changes to an agent, with its audit entry and event in the same transaction, and tells its owner
+   * (`AgentChanged`). `landed` is the owner operation that made the change, when one did (a lock, a change, a renewal
+   * or a removal).
+   */
+  readonly save: (row: AgentRow, changes: Partial<AgentRow>, options?: SaveOptions) => Effect.Effect<Agent>
 }>()("@bluechip/server/AgentStore") {
   static readonly layer = Layer.effect(
     AgentStore,
     Effect.gen(function*() {
       const db = yield* Database
+      const events = yield* EventLog
+      const entitlements = yield* Entitlements
       const live = yield* LiveEvents
-      const outbox = yield* NotificationOutbox
       const audit = yield* AuditLog
       const sessions = yield* AgentSessions
       const analytics = yield* Analytics
@@ -115,9 +138,21 @@ export class AgentStore extends Context.Service<AgentStore, {
         const now = yield* DateTime.now
         return yield* db.transaction((tx) =>
           Effect.gen(function*() {
+            // The account's next lane, with its owner's row locked so two agents made at once get two lanes.
+            yield* tx.select({ id: users.id }).from(users).where(eq(users.id, owner.id as `user_${string}`))
+              .for("update")
+            const [last] = yield* tx.select({ lane: max(agents.lane) }).from(agents)
+              .where(eq(agents.userId, owner.id as `user_${string}`))
+            const lane = last?.lane === null || last?.lane === undefined ? 0 : last.lane + 1
+            const [live] = yield* tx.select({ count: countRows() }).from(agents)
+              .where(and(eq(agents.userId, owner.id as `user_${string}`), ne(agents.status, "removed")))
+            yield* entitlements.check(owner.id, "agents.max", live?.count ?? 0)
+            if (lane >= Grant.lanes) return yield* Effect.die(new Error(`account ${owner.id} has no lane left`))
+
             yield* tx.insert(agents).values({
               id,
               userId: owner.id as `user_${string}`,
+              lane,
               name: input.name,
               templateId: input.template,
               status: "draft",
@@ -135,10 +170,17 @@ export class AgentStore extends Context.Service<AgentStore, {
             })
             const [inserted] = yield* tx.update(agents).set({ pendingSessionId: session.id })
               .where(eq(agents.id, id)).returning()
+            yield* events.append(tx, {
+              _tag: "AgentCreated",
+              agentId: id as AgentId,
+              template: input.template,
+              lane
+            }, { userId: owner.id, account: null })
             return inserted!
           })
         ).pipe(
-          Effect.orDie,
+          // Past the plan's agents: refused, nothing made; anything else from the database is a defect.
+          Effect.catch((error) => error instanceof LimitReached ? Effect.fail(error) : Effect.die(error)),
           Effect.tap(count(AgentsCreated, { template: templateOf(input.template) })),
           Effect.tap((row) =>
             analytics.capture(owner.id, {
@@ -253,6 +295,7 @@ export class AgentStore extends Context.Service<AgentStore, {
             _tag: "agent_locked",
             template,
             policies: session.spec.policies.map((entry) => entry.id),
+            venues: specFacts(session.spec).venues,
             is_first: (counts?.everLocked ?? 0) <= 1,
             seconds_from_created: Math.max(
               0,
@@ -272,56 +315,99 @@ export class AgentStore extends Context.Service<AgentStore, {
         }
       })
 
+      // The event a move from `row` to `updated` tells, if any: a pause or resume, a lock, change, renewal or
+      // removal landing, or the session's end.
+      const factOf = (row: AgentRow, updated: AgentRow, options: SaveOptions): DomainEvent | undefined => {
+        const agentId = row.id as AgentId
+        if (updated.paused !== row.paused) {
+          return updated.paused ?
+            { _tag: "AgentPaused", agentId, by: options.by ?? "owner" } :
+            { _tag: "AgentResumed", agentId }
+        }
+        if (updated.status === row.status) return undefined
+        if (updated.status === "expired") return { _tag: "AgentExpired", agentId }
+        const { landed } = options
+        if (landed === undefined) return undefined
+        if (updated.status === "removed") return { _tag: "AgentRevoked", agentId, userOpHash: landed.userOpHash }
+        if (updated.status !== "active") return undefined
+        const lockedUntil = landed.session.validUntil!
+        if (landed.replaced === undefined) {
+          return {
+            _tag: "AgentLocked",
+            agentId,
+            userOpHash: landed.userOpHash,
+            scope: scopeOf(landed.session.spec.policies),
+            lockedUntil
+          }
+        }
+        // A renewal locks a new key; a change of policies keeps the current one.
+        return landed.replaced.sessionKey !== landed.session.sessionKey ?
+          { _tag: "AgentRenewed", agentId, userOpHash: landed.userOpHash, lockedUntil } :
+          {
+            _tag: "AgentChanged",
+            agentId,
+            userOpHash: landed.userOpHash,
+            looser: compareSpecs(landed.replaced.spec, landed.session.spec).overall === "looser"
+          }
+      }
+
+      const ACTIONS: Partial<Record<DomainEvent["_tag"], string>> = {
+        AgentPaused: "agent.pause",
+        AgentResumed: "agent.resume",
+        AgentLocked: "agent.lock",
+        AgentChanged: "agent.change",
+        AgentRenewed: "agent.renew",
+        AgentRevoked: "agent.revoke",
+        AgentExpired: "agent.expire"
+      }
+
       const save = Effect.fn("AgentStore.save")(function*(
         row: AgentRow,
         changes: Partial<AgentRow>,
-        change?: "paused" | "renewed" | undefined
+        options: SaveOptions = {}
       ) {
         const now = yield* DateTime.now
-        // A change notifications tell is written to their outbox in the change's transaction, as is what it does to
-        // the agent's automations: removed with it, or paused when it ends (a renewal leaves them for you to resume).
-        const { agent, updated } = yield* db.transaction(() =>
+        const userId = row.userId as UserId
+
+        // The change, what it does to the agent's automations (removed with it, or paused when it ends: a renewal
+        // leaves them for you to resume), its audit entry and its event, in one transaction.
+        const { agent, updated, fact } = yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            const [updated] = yield* db.update(agents).set({ ...changes, updatedAt: now })
+            const [updated] = yield* tx.update(agents).set({ ...changes, updatedAt: now })
               .where(eq(agents.id, row.id)).returning()
             if (changes.status !== row.status && (changes.status === "removed" || changes.status === "expired")) {
-              yield* db.update(automations)
+              yield* tx.update(automations)
                 .set({ status: changes.status === "removed" ? "deleted" : "paused", nextRunAt: null, updatedAt: now })
                 .where(and(
                   eq(automations.agentId, row.id),
                   inArray(automations.status, changes.status === "removed" ? ["active", "paused"] : ["active"])
                 ))
             }
-            const agent = yield* agentOf(updated!)
-            if (change !== undefined) {
-              yield* outbox.write(LiveEvent.cases.AgentChanged.make({ agent, change }), row.userId as UserId)
+
+            const fact = factOf(row, updated!, options)
+            if (fact !== undefined) {
+              const byBluechip = fact._tag === "AgentExpired" || (fact._tag === "AgentPaused" && fact.by === "system")
+              yield* audit.record(tx, {
+                userId,
+                actor: byBluechip ? "system" : "user",
+                via: byBluechip ? "schedule" : "web",
+                action: ACTIONS[fact._tag]!,
+                target: { type: "agent", id: row.id },
+                outcome: "allowed",
+                summary: `${updated!.name}: ${ACTIONS[fact._tag]!.slice("agent.".length)}`
+              })
+              yield* events.append(tx, fact, { userId, account: null })
             }
-            return { agent, updated }
+            return { agent: yield* agentOf(updated!), updated: updated!, fact }
           })
         ).pipe(Effect.orDie)
-        // Pauses, resumes and each step of a lock, change, renewal or removal. Landing (active, removed) and an end
-        // (expired) are bluechip following the chain; the rest is you.
-        const action = changes.paused !== undefined && changes.paused !== row.paused ?
-          (changes.paused ? "agent.paused" : "agent.resumed") :
-          changes.status !== undefined && changes.status !== row.status ?
-          `agent.${changes.status}` :
-          undefined
-        yield* measure(row, updated!, change)
-        if (action !== undefined) {
-          const byBluechip = action === "agent.active" || action === "agent.removed" || action === "agent.expired"
-          yield* audit.record({
-            userId: row.userId as UserId,
-            actor: byBluechip ? "system" : "owner",
-            action,
-            subjectType: "agent",
-            subjectId: row.id,
-            agentId: row.id,
-            data: { name: updated!.name }
-          })
-        }
+        if (fact !== undefined) yield* events.wake
+
+        const change = fact?._tag === "AgentPaused" ? "paused" : fact?._tag === "AgentRenewed" ? "renewed" : undefined
+        yield* measure(row, updated, change)
         yield* live.publish(
           LiveEvent.cases.AgentChanged.make(change === undefined ? { agent } : { agent, change }),
-          row.userId as UserId
+          userId
         )
         return agent
       })

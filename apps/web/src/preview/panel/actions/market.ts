@@ -4,7 +4,8 @@ import { LiveEvent } from "@bluechip/domain/Events"
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { Decision, IntentStatus, WaitReason } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import type { PolicyId } from "@bluechip/domain/policies/AgentSpec"
+import { ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
+import { resetsAt } from "@bluechip/domain/plans/Plan"
 import { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import * as Result from "effect/Result"
 import { defineAction } from "../../store.ts"
@@ -13,6 +14,7 @@ import { OWN_WALLET } from "../../world/market/history.ts"
 import type { ApartSetting, FeedSetting, SessionSetting } from "../../world/market/model.ts"
 import { changeOf, type DayMove, nameOf } from "../../world/market/prices.ts"
 import { nextNumber, transferIdOf, txHashOf, utc } from "../../world/market/records.ts"
+import { refusal, REFUSALS } from "../../world/market/refusals.ts"
 import { addApproval } from "../../world/market/signing.ts"
 import {
   addIntent,
@@ -28,25 +30,6 @@ import type { World } from "../../world/World.ts"
 
 const HOUR = 3_600_000
 
-/** What a policy says when it refuses a trade, as the chain's rule bindings word it. */
-export const REFUSALS: Readonly<
-  Record<Exclude<PolicyId, "anyCall">, { readonly error: string | null; readonly message: (stock: string) => string }>
-> = {
-  trade: { error: "NotAllowed", message: (stock) => `It doesn't trade ${stock}.` },
-  tradeSize: { error: "TooSmall", message: () => "Smaller than the smallest trade it makes." },
-  fairPrice: { error: "UnfairPrice", message: () => "Too far from Chainlink's price." },
-  stockCap: { error: "OverStockCap", message: (stock) => `Would put too much of your money in ${stock}.` },
-  cashReserve: { error: "UnderCashReserve", message: () => "Would leave too little in cash." },
-  rebalance: { error: "Overshoots", message: (stock) => `Would push ${stock} past its target.` },
-  stopLossFloor: { error: "AboveFloor", message: (stock) => `Would sell ${stock} above the floor you set.` },
-  slippageBudget: {
-    error: "OverSlippageBudget",
-    message: () => "Would lose more to prices than this week's budget allows."
-  },
-  tradesPerDay: { error: null, message: () => "It has made all of today's trades." },
-  gasBudget: { error: null, message: () => "Would spend more on gas than today's budget allows." }
-}
-
 /** The outcomes the panel can give an agent's next trade. */
 export type IntentOutcome =
   | "proposed"
@@ -55,7 +38,9 @@ export type IntentOutcome =
   | "filled"
   | "failed"
   | `wait:${WaitReason}`
-  | `blocked:${keyof typeof REFUSALS}`
+  | `blocked:${number}`
+  | "limited"
+  | "switched"
 
 const CASH: Readonly<Record<"none" | "some" | "lots", number>> = { none: 0, some: 2_480, lots: 1_248_350.75 }
 
@@ -182,22 +167,28 @@ export const expireApprovals = defineAction("market.expireApprovals", (world) =>
   })
 })
 
-const decisionOf = (outcome: IntentOutcome, stock: string, now: number): Decision | null => {
+const decisionOf = (outcome: IntentOutcome, symbol: StockSymbol, now: number): Decision | null => {
   if (outcome.startsWith("wait:")) {
     return { _tag: "Wait", reason: outcome.slice(5) as WaitReason, until: utc(now + HOUR) }
   }
   if (outcome.startsWith("blocked:")) {
-    const policy = outcome.slice(8) as keyof typeof REFUSALS
-    const refusal = REFUSALS[policy]
-    return { _tag: "Refused", policy, error: refusal.error, stock: null, message: refusal.message(stock) }
+    const { error, policy } = REFUSALS[Number(outcome.slice(8))]!
+    return refusal(policy, error, error === null ? null : symbol)
   }
+  if (outcome === "limited") {
+    const key = "intents.agentPerDay"
+    return { _tag: "Limited", key, limit: ENTITLEMENTS[key].free as number, resetsAt: resetsAt("day", utc(now)) }
+  }
+  if (outcome === "switched") return { _tag: "Switched", reason: "Prices are late from our data provider." }
   return outcome === "proposed" ? null : { _tag: "Passes", callGasLimit: BigInt(412_000) }
 }
 
-const STATUS_OF: Readonly<Record<"proposed" | "wait" | "blocked", IntentStatus>> = {
+const STATUS_OF: Readonly<Record<"proposed" | "wait" | "blocked" | "limited" | "switched", IntentStatus>> = {
   proposed: "proposed",
   wait: "waiting",
-  blocked: "blocked"
+  blocked: "blocked",
+  limited: "blocked",
+  switched: "blocked"
 }
 
 /** Adds a trade of the agent in `outcome`: waiting for a reason, blocked by a policy, sent, filled or failed. */
@@ -210,10 +201,10 @@ export const agentIntent = defineAction("market.agentIntent", (world, agentId, o
   const symbol = agent.stocks[0]!
   const result = outcome as IntentOutcome
   const kind = result.split(":")[0] as keyof typeof STATUS_OF | "sending" | "confirming" | "filled" | "failed"
-  const decision = decisionOf(result, nameOf(symbol), now)
+  const decision = decisionOf(result, symbol, now)
   const leg = legOf(market, symbol, "buy", Math.min(120, MAX_PER_TRADE[agent.preset] / 2))
 
-  if (kind === "proposed" || kind === "wait" || kind === "blocked") {
+  if (kind === "proposed" || kind === "wait" || kind === "blocked" || kind === "limited" || kind === "switched") {
     return addIntent(market, {
       agentId: agent.id,
       source: "assistant",

@@ -33,7 +33,7 @@ export interface HelpArticle {
 }
 
 /** Paragraphs and lists, split at blank lines; a line that continues a list item or paragraph joins it. */
-export const blocksOf = (text: string): ReadonlyArray<HelpBlock> =>
+const blocksOf = (text: string): ReadonlyArray<HelpBlock> =>
   text.split(/\n\s*\n/).map((chunk) => chunk.trim()).filter((chunk) => chunk.length > 0).map((chunk): HelpBlock => {
     const lines = chunk.split("\n").map((line) => line.trim())
     if (!lines[0]!.startsWith("- ")) return { _tag: "Paragraph", text: lines.join(" ") }
@@ -49,7 +49,7 @@ export const blocksOf = (text: string): ReadonlyArray<HelpBlock> =>
 const DESCRIPTION_LENGTH = 200
 
 /** Whole sentences of a paragraph up to a search result's length, and always at least the first. */
-export const descriptionOf = (paragraph: string): string => {
+const descriptionOf = (paragraph: string): string => {
   if (paragraph.length <= DESCRIPTION_LENGTH) return paragraph
 
   const sentences = paragraph.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [paragraph]
@@ -101,10 +101,14 @@ const GROUPS: ReadonlyArray<{ readonly title: string; readonly image: SocialImag
   {
     title: "Agents and trading",
     image: "agents",
-    slugs: ["agents", "policies", "approvals", "trading", "automations"]
+    slugs: ["agents", "policies", "approvals", "trading", "waiting", "automations"]
   },
   { title: "The assistant", image: "assistant", slugs: ["assistant", "memory", "telegram"] },
-  { title: "Your account", image: "safety", slugs: ["portfolio", "notifications", "recovery", "privacy"] }
+  {
+    title: "Your account",
+    image: "safety",
+    slugs: ["portfolio", "limits", "notifications", "switches", "recovery", "privacy"]
+  }
 ]
 
 /** The articles on their shelves; one no shelf names is under More, by title, so a new article is never left out. */

@@ -1,6 +1,6 @@
 /**
- * What an agent has counted onchain, policy by policy: USDC put into buys this UTC day (`AerodromeTradePolicy`) and
- * value lost to prices over the last seven days (`SlippageBudgetRule`'s ledger, decayed), in any of its sessions; and
+ * What an agent has counted onchain, policy by policy: USDC put into buys this UTC day (`TradePolicy`) and value lost
+ * to prices over the last seven days (`TradeGuard`'s slippage ledger, decayed), in any of its sessions; and
  * Namera's trade count and gas this UTC day, in its session in force.
  *
  * @since 0.0.0
@@ -14,9 +14,9 @@ import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import * as SmartSession from "@namera-ai/contracts/SmartSession"
 import * as Grant from "@namera-ai/sdk/Grant"
 import * as Effect from "effect/Effect"
-import { type Address, encodeAbiParameters, encodePacked, type Hex, keccak256 } from "viem"
+import { type Address, encodePacked, type Hex, keccak256 } from "viem"
 import { ChainClient } from "../ChainClient.ts"
-import { aerodromeTradePolicyAbi, slippageBudgetRuleAbi } from "./Deployed.ts"
+import { tradeGuardAbi, tradePolicyAbi } from "./Deployed.ts"
 import { required } from "./Rules.ts"
 
 /**
@@ -35,31 +35,27 @@ export const readUsage = Effect.fnUntraced(function*(options: {
   readonly now: number
 }) {
   const chain = yield* ChainClient
-  const { aerodromeTradePolicy, slippageBudgetRule, tradeGuard } = chain.deployment.policies
+  const { tradeGuard, tradePolicy } = chain.deployment.policies
 
   // Policies are configured under the account's id of the session's policies (Smart Sessions' `configId`); the trade
-  // policy finds the agent's day through it. TradeGuard keys its rules' state by the agent under SessionHook.
+  // policy finds the agent's day through it. TradeGuard keys the slippage ledger by the agent under SessionHook.
   const sessionConfigId = keccak256(encodePacked(["address", "bytes32"], [options.account, options.grant.id]))
-  const ruleKey = keccak256(encodeAbiParameters([{ type: "bytes32" }, { type: "address" }], [
-    options.agent,
-    SessionHook.addressV1
-  ]))
   const carries = (id: string) => options.spec.policies.some((entry) => entry.id === id)
 
   const [spent, ledger, status] = yield* chain.use("agent usage", (client) =>
     Promise.all([
       client.readContract({
-        address: aerodromeTradePolicy,
-        abi: aerodromeTradePolicyAbi,
+        address: tradePolicy,
+        abi: tradePolicyAbi,
         functionName: "spent",
         args: [sessionConfigId, SmartSession.addressV1, options.account, BigInt(options.now)]
       }),
       carries("slippageBudget") ?
         client.readContract({
-          address: slippageBudgetRule,
-          abi: slippageBudgetRuleAbi,
-          functionName: "ledger",
-          args: [tradeGuard, ruleKey, options.account]
+          address: tradeGuard,
+          abi: tradeGuardAbi,
+          functionName: "slippageLedger",
+          args: [options.agent, SessionHook.addressV1, options.account]
         }) :
         undefined,
       Grant.getStatus(client, { grant: options.grant })

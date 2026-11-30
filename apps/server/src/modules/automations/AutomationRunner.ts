@@ -2,13 +2,14 @@ import { actionOf, asksFirst, conditionOf, triggerOf } from "@bluechip/domain/au
 import type { Facts } from "@bluechip/domain/automations/Condition"
 import type { JudgmentConfig } from "@bluechip/domain/automations/conditions/Judgment"
 import { planLegs } from "@bluechip/domain/automations/Planner"
-import type { ConditionRecord, RunOutcome, TriggerData } from "@bluechip/domain/automations/Run"
+import { type ConditionRecord, type RunOutcome, RunSkip, type TriggerData } from "@bluechip/domain/automations/Run"
 import { gate, type SkipReason } from "@bluechip/domain/automations/Settings"
-import type { UserId } from "@bluechip/domain/Ids"
+import type { AgentId, UserId } from "@bluechip/domain/Ids"
 import { waves } from "@bluechip/domain/intents/Batch"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Price, Shares } from "@bluechip/domain/market/Units"
+import { limitSentence } from "@bluechip/domain/plans/Limits"
 import { complete } from "@bluechip/domain/policies/Catalog"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -16,6 +17,8 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type { Address } from "viem"
+import { type SlotKind, Slots } from "../../platform/slots/Slots.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import { AutomationsRuns, AutomationsSkipped, BatchesCreated, count } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
@@ -23,6 +26,7 @@ import { Analytics } from "../analytics/Analytics.ts"
 import { Intents } from "../intents/Intents.ts"
 import { marketStatus } from "../market/Calendar.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { valueHoldings } from "../portfolio/Valuation.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
@@ -30,6 +34,9 @@ import { AutomationRuns } from "./AutomationRuns.ts"
 import { type AutomationRow, Automations } from "./Automations.ts"
 import { Judgments } from "./Judgments.ts"
 import { NewsItems } from "./NewsItems.ts"
+
+/** At most two of a user's runs at once, across every runner: a third waits for one to end. */
+export const RUN_SLOTS: SlotKind = { name: "runs", max: 2, lasts: "5 minutes" }
 
 // A plan's size as the batch metrics group it: 1, 2–3, 4–6, 7+.
 const sizeBucket = (size: number) => size <= 1 ? "1" : size <= 3 ? "2-3" : size <= 6 ? "4-6" : "7+"
@@ -62,8 +69,11 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
     Effect.gen(function*() {
       const automations = yield* Automations
       const runs = yield* AutomationRuns
+      const entitlements = yield* Entitlements
+      const slots = yield* Slots
       const analytics = yield* Analytics
       const agentStore = yield* AgentStore
+      const switches = yield* Switches
       const accounts = yield* Accounts
       const balances = yield* AccountBalances
       const market = yield* MarketPrices
@@ -221,30 +231,68 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
         const started = yield* runs.start({ automationId, userId: row.userId, windowKey, trigger })
         if (started.row.outcome !== "running") return
 
+        // The run is the fact: a fire replayed after a restart finds it started and tells nothing again.
+        const userId = row.userId as UserId
+        const fact = { id: started.row.id, at: started.row.firedAt }
+        const measureSkip = Effect.fnUntraced(function*(reason: string) {
+          yield* count(AutomationsRuns, { trigger: row.trigger.type, action: row.action.type, outcome: "skipped" })
+          yield* count(AutomationsSkipped, { reason })
+          yield* analytics.capture(userId, { _tag: "automation_skipped", trigger: row.trigger.type, reason }, fact)
+        })
+
+        // Skipped before it counts against the day's runs: bluechip has automations switched off, or the agent it runs
+        // for is paused.
+        const switchedOff = yield* switches.require("automations").pipe(Effect.flip, Effect.option)
+        const agent = row.agentId === null ? undefined : yield* agentStore.get(row.agentId)
+        const held = switchedOff._tag === "Some" ?
+          {
+            skip: RunSkip.cases.Switched.make({ name: "automations", reason: switchedOff.value.reason }),
+            reason: "bluechip paused automations for now, so nothing was traded."
+          } :
+          agent?.paused === true ?
+          {
+            skip: RunSkip.cases.AgentPaused.make({ agentId: agent.id as AgentId }),
+            reason: `${agent.name} is paused, so nothing was traded.`
+          } :
+          undefined
+        if (held !== undefined) {
+          yield* runs.finish(started.row.id, { outcome: "skipped", conditions: [], intentIds: [], ...held })
+          return yield* measureSkip(held.skip._tag === "Switched" ? "switched" : "agent_paused")
+        }
+
+        // Past the day's runs, the run is recorded as skipped and nothing is traded.
+        const limited = yield* entitlements.consume(row.userId as UserId, "automations.runs", 1, {
+          fact: started.row.id
+        })
+          .pipe(Effect.flip, Effect.option)
+        if (limited._tag === "Some") {
+          const { key, limit, resetsAt, used } = limited.value
+          yield* runs.finish(started.row.id, {
+            outcome: "skipped",
+            reason: limitSentence(limited.value, null),
+            conditions: [],
+            intentIds: [],
+            skip: RunSkip.cases.Limited.make({ key, limit, used, resetsAt })
+          })
+          return yield* measureSkip("limited")
+        }
+
         // A failed run's reason is read after the fact, maybe once the automation has ended: it says what went
         // wrong, never that it will try again.
         const failed = (reason: string) => (cause: unknown) =>
           Effect.logWarning(`Automation ${automationId} failed to run`, cause).pipe(
             Effect.as({ outcome: "failed" as RunOutcome, reason, conditions: [], intentIds: [] })
           )
-        const result = yield* run(row, started.row.id, trigger).pipe(
+        // At most two of a user's runs at once: a third waits for one to end.
+        const result = yield* slots.within(RUN_SLOTS, row.userId, run(row, started.row.id, trigger)).pipe(
           Effect.catchTag("ChainError", failed("It couldn't read your balances just then, so nothing was traded.")),
           Effect.catchCause(failed("Something went wrong on bluechip's side, so nothing was traded."))
         )
         yield* runs.finish(started.row.id, result)
-        yield* count(AutomationsRuns, { trigger: row.trigger.type, action: row.action.type, outcome: result.outcome })
-        const stopped = result.conditions.find((condition) => !condition.pass)
-        if (stopped !== undefined) yield* count(AutomationsSkipped, { condition: stopped.type })
-        // The run is the fact: a fire replayed after a restart finds it started and tells nothing again.
-        const userId = row.userId as UserId
-        const fact = { id: started.row.id, at: started.row.firedAt }
         if (result.outcome === "skipped") {
-          yield* analytics.capture(userId, {
-            _tag: "automation_skipped",
-            trigger: row.trigger.type,
-            condition: stopped?.type ?? "nothing_to_trade"
-          }, fact)
+          yield* measureSkip(result.conditions.find((condition) => !condition.pass)?.type ?? "nothing_to_trade")
         } else {
+          yield* count(AutomationsRuns, { trigger: row.trigger.type, action: row.action.type, outcome: result.outcome })
           yield* analytics.capture(userId, {
             _tag: "automation_fired",
             trigger: row.trigger.type,

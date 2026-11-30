@@ -19,7 +19,7 @@ const withPostHog = (use: (posthog: PostHog) => void) => {
 }
 
 /** The properties every web event carries (PostHog's super properties). */
-export const commonProperties = (setup: AnalyticsSetup): CommonProperties => ({
+const commonProperties = (setup: AnalyticsSetup): CommonProperties => ({
   network: setup.network,
   environment: setup.environment,
   app_version: setup.appVersion

@@ -20,7 +20,7 @@ import { changeNow } from "./ceremonies.ts"
 import { pageOf } from "./pages.ts"
 
 /** Every kind's rule in force, and quiet hours. */
-export const settingsOf = (account: AccountSlice): NotificationSettings =>
+const settingsOf = (account: AccountSlice): NotificationSettings =>
   new NotificationSettings({
     rules: KINDS.map((info) => ruleFor(info.kind, account.rules.get(info.kind))),
     quietHours: account.quietHours
@@ -155,11 +155,10 @@ const ChannelsHandlers = HttpApiBuilder.group(
         changeNow(preview, (world) => {
           world.account.links = world.account.links.filter((candidate) => candidate.id !== link.id)
           record(world.account, {
-            actor: "owner",
-            action: "channel.unlinked",
-            subjectType: "channelLink",
-            subjectId: link.id,
-            data: { platform: link.platform }
+            action: "channel.unlink",
+            target: { type: "channelLink", id: link.id },
+            summary: "Telegram unlinked",
+            browser: null
           })
           return [notify(world.account, notificationOfChatLink(link, "unlinked"))]
         })

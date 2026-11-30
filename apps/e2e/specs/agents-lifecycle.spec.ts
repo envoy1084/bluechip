@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test.ts"
-import { createAgent, createDraft, dayFromNow, daysFromNow, statePill } from "../utils/agents.ts"
+import { createAgent, createDraft, dayFromNow, daysFromNow, rulesHistory, statePill } from "../utils/agents.ts"
 
 test.describe("pause and resume", () => {
   test("Pause stops it in place: paused pill, Resume where Pause was, no trading", async ({ page, funded: _ }) => {
@@ -89,11 +89,10 @@ test.describe("renew", () => {
     await page.getByRole("button", { name: "Renew", exact: true }).click()
 
     await expect(page.getByText(`Locked with Face ID until ${dayFromNow(90)}`)).toBeVisible()
-    await page.getByRole("link", { name: "History" }).click()
-    const history = page.getByRole("region", { name: "Its rules over time" }).locator("li")
+    const history = await rulesHistory(page)
     await expect(history).toHaveText([
-      new RegExp(`^Locked ${dayFromNow(0)} by you, until ${dayFromNow(90)}\\s*The same rules, renewed\\.\\s*In force`),
-      /Its first rules\.\s*Replaced/
+      new RegExp(`^Rules renewed[\\s\\S]*The same rules with a new key, until ${dayFromNow(90)}\\.`),
+      /^Rules locked with Face ID[\s\S]*Its first rules\./
     ])
     await expect(statePill(page)).toContainText("Active")
   })
@@ -107,8 +106,7 @@ test.describe("renew", () => {
     await expect(page.getByRole("alert")).toHaveText(
       "You cancelled Face ID. Nothing changed."
     )
-    await page.getByRole("link", { name: "History" }).click()
-    await expect(page.getByRole("region", { name: "Its rules over time" }).locator("li")).toHaveCount(1)
+    await expect(await rulesHistory(page)).toHaveCount(1)
   })
 })
 
@@ -208,9 +206,9 @@ test.describe("expired", () => {
     )
     await expect(page.getByText(`Ran out on ${ended}. Renew it to keep these rules`)).toBeVisible()
     await expect(page.getByRole("button", { name: "Edit rules" })).toBeHidden()
-    await page.getByRole("link", { name: "History" }).click()
-    await expect(page.getByRole("region", { name: "Its rules over time" }).locator("li")).toHaveText([
-      /Its first rules\.\s*Ran out/
+    await expect(await rulesHistory(page)).toHaveText([
+      /^Its rules ran out[\s\S]*It can't trade until you renew them\./,
+      /^Rules locked with Face ID[\s\S]*Its first rules\./
     ])
   })
 

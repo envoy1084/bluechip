@@ -6,6 +6,7 @@ import { Spinner } from "@bluechip/ui/components/spinner"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
+import { LimitSlot } from "../../../../components/LimitSlot.tsx"
 import { problemText } from "../../model/automationText.ts"
 
 /** Whether bluechip has read the draft yet, and what it found. */
@@ -56,6 +57,7 @@ export function SaveProblems(
           </AlertDescription>
         </Alert>
       )}
+      <LimitSlot limits={["automations.maxActive", "automations.minInterval"]} />
       {saveProblem !== null && (
         <Alert variant="destructive">
           <AlertDescription>{saveProblem}</AlertDescription>
@@ -87,17 +89,14 @@ function ReadingLine({ reading, count }: Readonly<{ reading: Reading; count: num
         </>
       )
     case "ready":
-      return (
-        <>
-          <Icon name="check-circle" size={15} className="text-gain" />Ready to save
-        </>
-      )
+      // Save being enabled says it: only what holds it back is told.
+      return null
   }
 }
 
 /**
- * Save, always in reach: where the draft stands (checking, ready, or how many things to fix), the screen's own
- * actions (Cancel) and Save, which ⌘ or Ctrl with Enter presses too.
+ * Save, always in reach: what holds the draft back (checking it, or how many things to fix), the screen's own
+ * actions (Cancel) and Save, which its shortcut presses too.
  */
 export function SaveBar(
   { reading, count, ready, saving, saveLabel, footer, shortcut, stacked, className, onSave }: Readonly<{
@@ -107,7 +106,7 @@ export function SaveBar(
     saving: boolean
     saveLabel: string
     footer?: ReactNode
-    /** The key held with Enter to save: "⌘" or "Ctrl". */
+    /** The shortcut that saves, for this keyboard: "⌘↵" or "Ctrl+Enter". */
     shortcut: string
     /** Save over Cancel, full width, from the large width up: in a page's side column. */
     stacked: boolean
@@ -141,7 +140,6 @@ export function SaveBar(
           {saveLabel}
           <KbdGroup aria-hidden className="ml-1 hidden sm:inline-flex">
             <Kbd variant="inverse">{shortcut}</Kbd>
-            <Kbd variant="inverse">↵</Kbd>
           </KbdGroup>
         </Button>
       </div>

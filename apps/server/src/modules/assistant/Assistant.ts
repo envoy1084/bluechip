@@ -9,7 +9,7 @@ import {
 } from "@bluechip/domain/assistant/Conversation"
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
-import { NotFound } from "@bluechip/domain/Errors"
+import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
 import type { AgentId, ConversationId } from "@bluechip/domain/Ids"
 import { Caller } from "@bluechip/domain/tools/Caller"
 import { riskOf } from "@bluechip/domain/tools/Risk"
@@ -29,9 +29,12 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { type SlotKind, Slots } from "../../platform/slots/Slots.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import {
   AssistantToolCalls,
   AssistantTurns,
@@ -46,6 +49,7 @@ import { Analytics } from "../analytics/Analytics.ts"
 import { ConversationMemory } from "../memory/ConversationMemory.ts"
 import { Memories } from "../memory/Memories.ts"
 import { MemoryExtractor } from "../memory/MemoryExtractor.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { AssistantModels } from "./AssistantModels.ts"
 import { AssistantToolkit } from "./AssistantTools.ts"
@@ -54,6 +58,12 @@ import { type CardInput, Cards } from "./Cards.ts"
 import { Conversations } from "./Conversations.ts"
 import { Titles } from "./Titles.ts"
 import { promptOf, research, storedParts, toolCards, usageOf } from "./Transcript.ts"
+
+/** A user's turns at once, across every runner. */
+const TURN_SLOTS: SlotKind = { name: "turns", max: 1, lasts: "10 minutes" }
+
+/** How long a second turn waits for the first. */
+const TURN_WAIT = "5 seconds"
 
 /** The most model rounds one turn runs: each round may call tools, and the next reads their results. */
 export const MAX_ROUNDS = 8
@@ -90,13 +100,14 @@ interface Run {
 export class Assistant extends Context.Service<Assistant, {
   /**
    * Starts a turn: checks the thread is the user's and not busy, applies `resume` answers to cards, stores the user's
-   * message and returns the run's events. `BadRequest` before anything is stored when the input can't run. A run
-   * still storing a turn that was stopped (cancelled, or its client gone) is waited for, not refused.
+   * message and returns the run's events. `BadRequest` before anything is stored when the input can't run; a message
+   * while bluechip has switched the assistant off is `Paused`, and one past the plan's turns for today `LimitReached`
+   * (a run counts once, by its id), neither stored. A run still storing a turn that was stopped (cancelled, or its client gone) is waited for, not refused.
    */
   readonly run: (
     owner: Owner,
     input: AgUiSchema.RunAgentInput
-  ) => Effect.Effect<Stream.Stream<AgUiSchema.Event>, HttpApiError.BadRequest>
+  ) => Effect.Effect<Stream.Stream<AgUiSchema.Event>, HttpApiError.BadRequest | LimitReached | Paused>
   /** Stops a run of the user's: the round in progress is stored as far as it got. */
   readonly cancel: (owner: Owner, runId: string) => Effect.Effect<void, NotFound>
   /**
@@ -109,9 +120,12 @@ export class Assistant extends Context.Service<Assistant, {
     Assistant,
     Effect.gen(function*() {
       const conversations = yield* Conversations
+      const slots = yield* Slots
       const cards = yield* Cards
       const memories = yield* Memories
       const budgets = yield* Budgets
+      const entitlements = yield* Entitlements
+      const switches = yield* Switches
       const agents = yield* Agents
       const models = yield* AssistantModels
       const extractor = yield* MemoryExtractor
@@ -547,13 +561,33 @@ export class Assistant extends Context.Service<Assistant, {
           )
         }
         if (userText.length === 0) return Stream.empty
+        yield* switches.require("assistant")
+
+        // One turn of a user's at once, across every runner: a second waits briefly for the first, then is refused
+        // before anything is stored. The slot is held until the turn has stored everything.
+        const done = yield* Deferred.make<void>()
+        const holding = yield* Deferred.make<boolean>()
+        yield* slots.tryWithin(
+          TURN_SLOTS,
+          owner.id,
+          Effect.andThen(Deferred.succeed(holding, true), Deferred.await(done)),
+          TURN_WAIT
+        )
+          .pipe(
+            Effect.tap((held) => Option.isNone(held) ? Deferred.succeed(holding, false) : Effect.void),
+            Effect.forkIn(scope)
+          )
+        if (!(yield* Deferred.await(holding))) return yield* new HttpApiError.BadRequest({})
+        // A turn counts once, by its run, before its message is stored: past the plan's turns, nothing is.
+        yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: input.runId }).pipe(
+          Effect.onError(() => Deferred.succeed(done, undefined))
+        )
 
         const userMessage = yield* conversations.append(conversation.id, {
           role: "user",
           parts: [{ type: "text", text: userText }]
-        })
+        }).pipe(Effect.onError(() => Deferred.succeed(done, undefined)))
         const stopped = yield* Deferred.make<Stopped>()
-        const done = yield* Deferred.make<void>()
         runs.set(input.runId, { userId: owner.id, conversationId: conversation.id, stopped, done })
 
         // The turn feeds a queue the response reads, so a client that goes away stops the turn instead of

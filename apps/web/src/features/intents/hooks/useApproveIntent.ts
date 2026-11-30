@@ -3,6 +3,7 @@ import type { Intent } from "@bluechip/domain/intents/Intent"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
 import { passkeyProblem } from "../../../lib/passkeyProblem.ts"
+import { nothingDone } from "../../../lib/tradeOutcome.ts"
 import { approveIntentAtom, confirmIntentAtom, declineIntentAtom } from "../atoms/intents.ts"
 import { intentProblem } from "../model/intentText.ts"
 import { useLatestIntent } from "./useLatestIntent.ts"
@@ -40,7 +41,7 @@ export function useApproveIntent(intent: Intent, together: ReadonlyArray<Intent>
       setFlow({ status: "approved", intent: await confirm({ id: request.id, options: request.options }) })
     } catch (error) {
       // Closing Face ID is a choice, not a failure: the approval waits as it was, until its own deadline.
-      const passkey = passkeyProblem(error, intent.leg.side === "buy" ? "Nothing was bought." : "Nothing was sold.")
+      const passkey = passkeyProblem(error, nothingDone(intent.leg.side))
       setFlow(
         passkey.cancelled ?
           { status: "cancelled", message: passkey.text } :

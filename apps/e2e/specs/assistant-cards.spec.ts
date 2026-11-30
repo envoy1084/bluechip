@@ -3,7 +3,7 @@ import { createAgent } from "../utils/agents.ts"
 import { ask, lastTurn, unique } from "../utils/assistant.ts"
 
 test.describe("trade cards", () => {
-  test("a buy through an agent, within its policies, is filled on the card", async ({ page, funded: _funded, replies }) => {
+  test("a buy through an agent, within its rules, is filled on the card", async ({ page, funded: _funded, replies }) => {
     const agent = await createAgent(page, { name: "Chip buyer" })
     await page.goto("/chat")
     const to = unique("Buy $20 of Nvidia with Chip buyer")
@@ -45,7 +45,6 @@ test.describe("trade cards", () => {
     const card = page.getByRole("region", { name: "Your trade" })
     await expect(card.getByText("Waiting for Face ID")).toBeVisible()
     await expect(card.getByText("Fair price check")).toBeVisible()
-    await expect(card.getByText("Nothing happens unless you approve it.")).toBeVisible()
 
     await card.getByRole("button", { name: "Buy with Face ID" }).click()
 

@@ -1,7 +1,7 @@
 import type { ActivityKind, ActivityPeriod } from "@bluechip/domain/activity/Activity"
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
-import { FilterTabs } from "../../../components/FilterTabs.tsx"
 
 type Kind = typeof ActivityKind.Type
 type Period = typeof ActivityPeriod.Type

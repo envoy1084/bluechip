@@ -5,10 +5,10 @@
 The assistant keeps what you tell it to remember, and notes preferences, limits, goals and facts from what you say.
 What it only guesses waits for you to confirm before it is used; a guess you never confirm is dropped after 30 days.
 
-## Earlier conversations and journals
+## Earlier conversations and agents' history
 
-It also recalls what was said in earlier conversations, summaries of long ones, and your agents' journals: what each
-agent did and why, written by bluechip as it happened.
+It also recalls what was said in earlier conversations, summaries of long ones, and what each of your agents did and
+why, written by bluechip as it happened.
 
 ## Seeing, exporting and deleting
 

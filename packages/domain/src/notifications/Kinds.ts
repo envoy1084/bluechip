@@ -83,8 +83,8 @@ export const KINDS: ReadonlyArray<KindInfo> = [
   kind({
     kind: "intentBlocked",
     group: "trades",
-    label: "A policy stopped a trade",
-    description: "Which policy refused it, and why.",
+    label: "A rule stopped a trade",
+    description: "Which rule refused it, and why.",
     severity: "important",
     defaults: ["inApp", "telegram"]
   }),
@@ -124,7 +124,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "sessionRenewed",
     group: "agents",
     label: "An agent was renewed",
-    description: "Its policies hold for another 90 days.",
+    description: "Its rules hold for another 90 days.",
     severity: "info",
     defaults: ["inApp"]
   }),
@@ -177,6 +177,23 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     description: "Cash or a stock that arrived or left in a way no trade, deposit or withdrawal explains.",
     severity: "important",
     defaults: EVERYWHERE
+  }),
+  kind({
+    kind: "limitReached",
+    group: "money",
+    label: "A plan limit reached",
+    description:
+      "Something your plan allows so many of a day or a month ran out: agent trades, automation runs, exports.",
+    severity: "info",
+    defaults: ["inApp"]
+  }),
+  kind({
+    kind: "sponsorshipLow",
+    group: "money",
+    label: "Sponsored gas running low",
+    description: "Most of the month's sponsored gas is used: after it, trades pay their gas as your gas setting says.",
+    severity: "info",
+    defaults: ["inApp"]
   }),
   kind({
     kind: "passkeyAdded",

@@ -20,6 +20,7 @@ import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { count as countMetric, NotificationsCreated } from "../../platform/telemetry/Metrics.ts"
+import { users } from "../accounts/tables.ts"
 import { DeliverNotification } from "./DeliverNotification.ts"
 import { notificationDeliveries, notificationRules, notifications, notificationSettings } from "./tables.ts"
 
@@ -87,6 +88,11 @@ export class Notifications extends Context.Service<Notifications, {
       })
 
       const add = Effect.fn("Notifications.add")(function*(userId: UserId, draft: NotificationDraft) {
+        // Events outlive the accounts they're about: a notification for one that's gone is dropped.
+        const [user] = yield* db.select({ id: users.id }).from(users).where(eq(users.id, userId as `user_${string}`))
+          .pipe(Effect.orDie)
+        if (user === undefined) return undefined
+
         const now = yield* DateTime.now
         const [row] = yield* db.insert(notifications).values({
           id: typeid("notification").toString() as `notification_${string}`,

@@ -21,33 +21,13 @@ import * as Effect from "effect/Effect"
 import { type Address, encodeFunctionData, type Hex, keccak256, stringToHex } from "viem"
 import { ChainClient } from "../ChainClient.ts"
 import type { Deployment } from "../Deployment.ts"
-import { swapCallGas } from "../market/Swaps.ts"
-import { encodeGuardConfig, guardConfig } from "./Guard.ts"
+import { encodeGuardInit, guardInit } from "./GuardConfig.ts"
 import { required, RULES } from "./Rules.ts"
-import { tradePolicyInitData } from "./Trade.ts"
+import { encodeTradeInit, tradeInit } from "./TradeConfig.ts"
 
 /**
- * The least call gas an agent's operation of `swaps` swaps asks for: each swap's (`swapCallGas`, estimates of which
- * come in short) and TradeGuard's checks around them, made once per operation.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.0
- */
-export const guardedCallGas = (swaps: number): bigint => swapCallGas * BigInt(Math.max(1, swaps)) + BigInt(600_000)
-
-/**
- * The least call gas an agent's trade of one swap asks for.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.0
- */
-export const guardedTradeCallGas = guardedCallGas(1)
-
-/**
- * The agent as its sessions name it onchain: what `AerodromeTradePolicy` keys the day's spending by and `TradeGuard` its
- * rules' state by, the same in every session of the agent (its lock, each change and each renewal), so a new key
+ * The agent as its sessions name it onchain: what `TradePolicy` keys the day's spending by and `TradeGuard` its
+ * slippage ledger by, the same in every session of the agent (its lock, each change and each renewal), so a new key
  * starts from what the agent already spent. Another agent's differs, so each has its own budget.
  *
  * **Example** (An agent's key)
@@ -89,10 +69,11 @@ export interface Placement {
 export const placements = (deployment: Deployment, spec: AgentSpec): ReadonlyArray<Placement> =>
   spec.policies.map((entry): Placement => {
     const rule = RULES.find((candidate) => candidate.policy === entry.id)
-    if (rule !== undefined) return { policy: entry.id, kind: "rule", contract: deployment.policies[rule.contract] }
+    if (rule !== undefined) return { policy: entry.id, kind: "rule", contract: deployment.policies.tradeGuard }
     switch (entry.id) {
       case "trade":
-        return { policy: entry.id, kind: "userOp", contract: deployment.policies.aerodromeTradePolicy }
+      case "venues":
+        return { policy: entry.id, kind: "userOp", contract: deployment.policies.tradePolicy }
       case "tradesPerDay":
         return { policy: entry.id, kind: "userOp", contract: RateLimitPolicy.addressV1 }
       case "gasBudget":
@@ -103,29 +84,68 @@ export const placements = (deployment: Deployment, spec: AgentSpec): ReadonlyArr
   })
 
 /**
- * The Namera policies of a session for `spec`, for the agent `agent` (`agentKey`): calls pass Namera's `AllowPolicy`
- * (`Policy.anyCall`), since `AerodromeTradePolicy` checks every call of every operation more strictly than an
- * allowlist would; `TradeGuard` runs around each operation with the spec's rules; then the daily trade count and gas
- * budget. The trade policy's and the rules' counters are the agent's; Namera's trade count and gas are the session's,
- * so a renewal starts those again. Experimental, as Namera's policies are.
+ * The EIP-712 types of an EIP-2612 permit, which Circle's paymaster takes as payment in USDC.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const PERMIT_TYPES = {
+  Permit: [
+    { name: "owner", type: "address" },
+    { name: "spender", type: "address" },
+    { name: "value", type: "uint256" },
+    { name: "nonce", type: "uint256" },
+    { name: "deadline", type: "uint256" }
+  ]
+} as const
+
+/**
+ * The most an agent's key may permit Circle's paymaster to take for one operation's gas: $1.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const MAX_GAS_PERMIT = BigInt(1_000_000)
+
+/**
+ * The Namera policies of a session for `spec`, for the agent `agent` (`agentKey`):
+ * - calls pass Namera's `AllowPolicy` (`Policy.anyCall`): `TradePolicy` checks every call of every operation more
+ *   strictly than an allowlist would;
+ * - `TradePolicy` validates each operation with the agent's stocks, pools, venues and limits;
+ * - `TradeGuard` runs around each operation through `SessionHook`, with the agent's rules;
+ * - the daily trade count and gas budget (Namera's), counted under the agent's key (`usageKey`), so every session of
+ *   the agent shares them and a renewal keeps what it used today;
+ * - on a network with Circle's paymaster, the key may sign USDC's permit to it for at most `MAX_GAS_PERMIT`, so the
+ *   agent's trades can pay gas in USDC without the session changing when the user's gas setting does.
+ * Experimental, as Namera's policies are.
  *
  * @stability experimental
- * @category constructors
+ * @category compilation
  * @since 0.0.0
  */
 export const compileSession = (deployment: Deployment, spec: AgentSpec, agent: Hex): ReadonlyArray<Policy.Policy> => [
   Policy.anyCall({ unsafe: true }),
   Policy.custom({
     kind: "limit",
-    address: deployment.policies.aerodromeTradePolicy,
-    initData: tradePolicyInitData(deployment, spec, agent)
+    address: deployment.policies.tradePolicy,
+    initData: encodeTradeInit(tradeInit(deployment, spec, agent))
   }),
   Policy.execution({
     address: deployment.policies.tradeGuard,
-    initData: encodeGuardConfig(guardConfig(deployment, spec, agent))
+    initData: encodeGuardInit(guardInit(deployment, spec, agent))
   }),
-  Policy.rateLimit({ count: required(spec, tradesPerDay).count, period: "day" }),
-  Policy.gas({ maxCost: required(spec, gasBudget).weiPerDay, period: "day" })
+  Policy.rateLimit({ count: required(spec, tradesPerDay).count, period: "day", usageKey: agent }),
+  Policy.gas({ maxCost: required(spec, gasBudget).weiPerDay, period: "day", usageKey: agent }),
+  ...(deployment.gas.circlePaymaster === null ? [] : [
+    Policy.signTypedData({
+      domain: { name: "USD Coin", version: "2", chainId: deployment.chainId, verifyingContract: deployment.usdc },
+      types: PERMIT_TYPES,
+      primaryType: "Permit",
+      message: { spender: deployment.gas.circlePaymaster, value: { lte: MAX_GAS_PERMIT } }
+    })
+  ])
 ]
 
 const keyOf = (policy: Policy.Policy) =>
@@ -174,6 +194,9 @@ export const agentSession = (options: {
     signer: SessionKey.ecdsa(options.signer),
     validUntil: options.validUntil,
     policies: compileSession(options.deployment, options.spec, options.agent),
+    // Every agent's gas goes through a paymaster: Alchemy's sponsorship on paper and Base, or Circle's for USDC. Smart
+    // Sessions refuses a session's operation with one unless the session allows it.
+    sponsored: true,
     ...(options.salt === undefined ? {} : { salt: options.salt })
   })
 

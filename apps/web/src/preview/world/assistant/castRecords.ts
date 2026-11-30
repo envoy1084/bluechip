@@ -16,6 +16,7 @@ import { Quote, ReferencePrice, type StockSymbol } from "@bluechip/domain/market
 import { Price, Shares, sharesFor, Usdc } from "@bluechip/domain/market/Units"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { describeSpec, type SpecDescription } from "@bluechip/domain/policies/Catalog"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { draftSpec } from "@bluechip/domain/policies/Templates"
 import { TICKERS } from "@bluechip/ui/lib/tickers"
 import * as DateTime from "effect/DateTime"
@@ -79,6 +80,8 @@ export const agentOf = (mint: Mint, agent: CastAgent, status?: AgentStatus): Age
     status: status ?? standing.status,
     paused: standing.paused,
     spec: specOf(agent),
+    lane: 1,
+    scope: scopeOf(specOf(agent).policies),
     pendingSpec: (status ?? standing.status) === "updating" ?
       specOf({ ...agent, preset: agent.preset === "active" ? "balanced" : "active" }) :
       null,
@@ -100,6 +103,8 @@ export const draftedAgent = (
     status,
     paused: false,
     spec: specOf(draft),
+    lane: 1,
+    scope: scopeOf(specOf(draft).policies),
     pendingSpec: null,
     lockedUntil: status === "draft" ? null : DateTime.add(mint.at(0), { days: 90 }),
     createdAt: mint.at(0.1)
@@ -114,7 +119,7 @@ export const quoteOf = (mint: Mint, leg: Leg): Quote => {
   const got = "shares" in leg.amount ? leg.amount.shares : sharesFor(spent, price)
   return new Quote({
     symbol: leg.symbol,
-    side: leg.side,
+    side: leg.side === "switch" ? "sell" : leg.side,
     usdc: spent,
     shares: got,
     price: Price.make(price + price / BigInt(500)),
@@ -144,11 +149,13 @@ export const intentOf = (mint: Mint, options: {
     agentId: options.agentId,
     source: "assistant",
     executor: options.agentId === null ? "owner" : "agent",
+    lane: options.agentId === null ? null : 1,
     leg: options.leg,
     reason: options.reason,
     status: options.status,
     decision: options.decision,
     batch: options.batch ?? null,
+    route: null,
     tradeId: ["sending", "confirming", "filled", "failed"].includes(options.status) ?
       mint.id("trade") as TradeId :
       null,

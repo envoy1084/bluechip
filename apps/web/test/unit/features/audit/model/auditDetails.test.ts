@@ -1,105 +1,190 @@
-import { AuditEvent } from "@bluechip/domain/audit/Audit"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import {
-  auditData,
+  auditChanges,
   auditExactTime,
   auditIds,
   auditRecord,
+  auditSubject,
   auditWhen
 } from "../../../../../src/features/audit/model/auditDetails.ts"
-import { AUDIT_EVENT } from "../../../../fixtures/Audit.ts"
+import { AGENT_ID, auditEntry, ENTRY_ID } from "../../../../fixtures/auditEntries.ts"
+
+const agentNames = (id: string) => id === AGENT_ID ? "Momentum" : undefined
 
 describe("auditWhen", () => {
-  it.each([
-    { name: "seconds ago", at: "2026-11-27T11:59:40Z", expected: "Just now" },
-    { name: "minutes ago", at: "2026-11-27T11:48:00Z", expected: "12 min ago" },
-    { name: "hours ago", at: "2026-11-27T09:00:00Z", expected: "3 h ago" },
-    { name: "just under a day", at: "2026-11-26T12:00:01Z", expected: "23 h ago" },
-    { name: "a day or more: the time", at: "2026-11-26T08:05:00Z", expected: "08:05" }
-  ])("$name", ({ at, expected }) => {
-    assert.strictEqual(auditWhen(DateTime.makeUnsafe(at), new Date("2026-11-27T12:00:00Z"), "UTC"), expected)
-  })
-
-  it("the time in the viewer's zone", () => {
-    assert.strictEqual(
-      auditWhen(DateTime.makeUnsafe("2026-11-20T08:05:00Z"), new Date("2026-11-27T12:00:00Z"), "Asia/Tokyo"),
-      "17:05"
-    )
+  it.each(
+    [
+      { now: "2026-11-26T22:03:20Z", expected: "Just now" },
+      { now: "2026-11-27T22:03:16Z", expected: "22:03" }
+    ]
+  )("seen at $now: $expected", ({ expected, now }) => {
+    assert.strictEqual(auditWhen(DateTime.makeUnsafe("2026-11-26T22:03:15Z"), new Date(now), "UTC"), expected)
   })
 })
 
 describe("auditExactTime", () => {
-  it.each([
-    { timeZone: "UTC", expected: "Fri 27 Nov 2026, 10:00:00" },
-    { timeZone: "Asia/Tokyo", expected: "Fri 27 Nov 2026, 19:00:00" }
-  ])("$timeZone", ({ expected, timeZone }) => {
-    assert.strictEqual(auditExactTime(AUDIT_EVENT.at, timeZone), expected)
+  it.each(
+    [
+      { timeZone: "UTC", expected: "Thu 26 Nov 2026, 22:03:15" },
+      { timeZone: "Asia/Kolkata", expected: "Fri 27 Nov 2026, 03:33:15" }
+    ]
+  )("in $timeZone", ({ expected, timeZone }) => {
+    assert.strictEqual(auditExactTime(DateTime.makeUnsafe("2026-11-26T22:03:15Z"), timeZone), expected)
   })
 })
 
 describe("auditRecord", () => {
-  it("your own entry: when, in words", () => {
-    assert.deepStrictEqual(auditRecord(AUDIT_EVENT, "UTC"), [{ label: "When", value: "Fri 27 Nov 2026, 10:00:00" }])
-  })
-
-  it("an agent's entry names the agent", () => {
-    const event = new AuditEvent({ ...AUDIT_EVENT, actor: "agent", actorId: "agent_01", agentId: "agent_01" })
-
-    assert.deepStrictEqual(auditRecord(event, "UTC", (id) => id === "agent_01" ? "Tech picker" : undefined), [
-      { label: "When", value: "Fri 27 Nov 2026, 10:00:00" },
-      { label: "Agent", value: "Tech picker" }
+  it("allowed in the app: when and through what", () => {
+    assert.deepStrictEqual(auditRecord(auditEntry({ action: "agent.lock", summary: "" }), "UTC"), [
+      { label: "When", value: "Thu 26 Nov 2026, 22:03:15" },
+      { label: "Through", value: "The app" }
     ])
   })
 
-  it("an agent no longer listed: the name the entry carries", () => {
-    const event = new AuditEvent({ ...AUDIT_EVENT, agentId: "agent_01", data: { name: "Index keeper" } })
+  it("refused on a schedule, with a reason and a browser", () => {
+    assert.deepStrictEqual(
+      auditRecord(
+        auditEntry({
+          action: "intent.blocked",
+          summary: "",
+          via: "schedule",
+          outcome: "refused",
+          reason: "Over its daily budget",
+          client: { ipHash: "abc", userAgent: "Safari" }
+        }),
+        "UTC"
+      ),
+      [
+        { label: "When", value: "Thu 26 Nov 2026, 22:03:15" },
+        { label: "Through", value: "bluechip, on its own" },
+        { label: "Outcome", value: "Refused" },
+        { label: "Reason", value: "Over its daily budget" },
+        { label: "Browser", value: "Safari" }
+      ]
+    )
+  })
 
-    assert.deepStrictEqual(auditRecord(event, "UTC")[1], { label: "Agent", value: "Index keeper" })
+  it.each(
+    [
+      { via: "telegram", expected: "Telegram" },
+      { via: "assistant", expected: "The assistant" },
+      { via: "api", expected: "The API" },
+      { via: "admin", expected: "bluechip's admin console" }
+    ] as const
+  )("through $via", ({ expected, via }) => {
+    assert.deepStrictEqual(auditRecord(auditEntry({ action: "a.b", summary: "", via }), "UTC")[1], {
+      label: "Through",
+      value: expected
+    })
+  })
+
+  it("failed", () => {
+    assert.deepStrictEqual(auditRecord(auditEntry({ action: "a.b", summary: "", outcome: "failed" }), "UTC")[2], {
+      label: "Outcome",
+      value: "Failed"
+    })
   })
 })
 
 describe("auditIds", () => {
-  it("the entry's and its subject's, named", () => {
-    assert.deepStrictEqual(auditIds(AUDIT_EVENT), [
-      { label: "Entry", id: "audit_01jdzm3q8gfr9ab6t7c5h2kxyz" },
-      { label: "Device", id: "session_01" }
+  it("no target: the entry's own", () => {
+    assert.deepStrictEqual(auditIds(auditEntry({ action: "account.create", summary: "" })), [
+      { label: "Entry", id: ENTRY_ID }
     ])
   })
 
-  it("a trade by an agent: the agent's too", () => {
-    const event = new AuditEvent({
-      ...AUDIT_EVENT,
-      action: "intent.filled",
-      subjectType: "intent",
-      subjectId: "intent_01",
-      agentId: "agent_01"
-    })
-
-    assert.deepStrictEqual(auditIds(event).map((each) => each.label), ["Entry", "Trade", "Agent"])
+  it("an agent's trade: the entry, the trade and the agent", () => {
+    assert.deepStrictEqual(
+      auditIds(
+        auditEntry({
+          action: "intent.sending",
+          summary: "",
+          actor: "agent",
+          actorId: AGENT_ID,
+          target: { type: "intent", id: "intent_1" }
+        })
+      ),
+      [{ label: "Entry", id: ENTRY_ID }, { label: "Trade", id: "intent_1" }, { label: "Agent", id: AGENT_ID }]
+    )
   })
 
-  it("an entry about the agent itself: its id once", () => {
-    const event = new AuditEvent({
-      ...AUDIT_EVENT,
-      action: "agent.paused",
-      subjectType: "agent",
-      subjectId: "agent_01",
-      agentId: "agent_01"
-    })
-
-    assert.deepStrictEqual(auditIds(event).map((each) => each.label), ["Entry", "Agent"])
+  it("a target the app doesn't name: a subject", () => {
+    assert.deepStrictEqual(
+      auditIds(auditEntry({ action: "a.b", summary: "", target: { type: "thing", id: "t" } }))[1],
+      {
+        label: "Subject",
+        id: "t"
+      }
+    )
   })
 })
 
-describe("auditData", () => {
-  it.each([
-    { name: "fields", data: { device: "Chrome on Mac" }, expected: "{\n  \"device\": \"Chrome on Mac\"\n}" },
-    { name: "no fields", data: {}, expected: null },
-    { name: "an empty list", data: [], expected: null },
-    { name: "null", data: null, expected: null },
-    { name: "a plain value", data: "note", expected: "\"note\"" }
-  ])("$name", ({ data, expected }) => {
-    assert.strictEqual(auditData(new AuditEvent({ ...AUDIT_EVENT, data })), expected)
+describe("auditChanges", () => {
+  it.each(
+    [
+      { changes: null, expected: null },
+      { changes: {}, expected: null },
+      { changes: { key: "agents.max", value: 10 }, expected: "{\n  \"key\": \"agents.max\",\n  \"value\": 10\n}" }
+    ]
+  )("$changes", ({ changes, expected }) => {
+    assert.strictEqual(auditChanges(auditEntry({ action: "a.b", summary: "", changes })), expected)
+  })
+})
+
+describe("auditSubject", () => {
+  it.each(
+    [
+      { type: "intent", actor: "user", summary: "", expected: { _tag: "Trade", agentId: null, label: "Trade" } },
+      {
+        type: "intent",
+        actor: "agent",
+        summary: "",
+        expected: { _tag: "Trade", agentId: AGENT_ID, label: "Momentum's trade" }
+      },
+      {
+        type: "agent",
+        actor: "user",
+        summary: "Old name: lock",
+        expected: { _tag: "Agent", agentId: "id_1", label: "Old name" }
+      },
+      {
+        type: "automation",
+        actor: "user",
+        summary: "Buy the dip: created",
+        expected: { _tag: "Automation", automationId: "id_1", label: "Buy the dip" }
+      },
+      { type: "passkey", actor: "user", summary: "", expected: { _tag: "Security", label: "Passkeys" } },
+      { type: "recoveryKey", actor: "user", summary: "", expected: { _tag: "Security", label: "Recovery" } },
+      { type: "recovery", actor: "user", summary: "", expected: { _tag: "Security", label: "Recovery" } },
+      { type: "session", actor: "user", summary: "", expected: { _tag: "Security", label: "Devices" } },
+      { type: "channelLink", actor: "user", summary: "", expected: { _tag: "Chats", label: "Telegram" } },
+      { type: "transfer", actor: "user", summary: "", expected: { _tag: "Portfolio", label: "Portfolio" } },
+      { type: "entitlement", actor: "admin", summary: "", expected: { _tag: "Settings", label: "Your plan" } },
+      { type: "plan", actor: "admin", summary: "", expected: { _tag: "Settings", label: "Your plan" } },
+      { type: "user", actor: "support", summary: "", expected: undefined }
+    ] as const
+  )("a $type", ({ actor, expected, summary, type }) => {
+    assert.deepStrictEqual(
+      auditSubject(
+        auditEntry({ action: "a.b", summary, actor, actorId: AGENT_ID, target: { type, id: "id_1" } }),
+        agentNames
+      ),
+      expected
+    )
+  })
+
+  it("an agent by its current name", () => {
+    assert.deepStrictEqual(
+      auditSubject(
+        auditEntry({ action: "agent.lock", summary: "Old name: lock", target: { type: "agent", id: AGENT_ID } }),
+        agentNames
+      ),
+      { _tag: "Agent", agentId: AGENT_ID, label: "Momentum" }
+    )
+  })
+
+  it("no target: nothing to link", () => {
+    assert.strictEqual(auditSubject(auditEntry({ action: "account.create", summary: "" })), undefined)
   })
 })

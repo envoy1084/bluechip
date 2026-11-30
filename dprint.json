@@ -29,7 +29,9 @@
     "**/.output",
     "**/routeTree.gen.ts",
     "apps/server/drizzle",
-    "contracts/snapshots"
+    "contracts/snapshots",
+    // Written by Foundry (`contracts/test/unit/Encodings.t.sol`).
+    "contracts/test/encodings.json"
   ],
   "plugins": [
     "https://plugins.dprint.dev/typescript-0.93.4.wasm",
