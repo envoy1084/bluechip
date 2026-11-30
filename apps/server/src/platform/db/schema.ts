@@ -1,6 +1,7 @@
 // Every table, for drizzle-kit and the relations builder. The one module of platform/ that imports modules/.
 export { accounts, passkeys, users } from "../../modules/accounts/tables.ts"
 export { activityItems } from "../../modules/activity/tables.ts"
+export { admins, adminSessions } from "../../modules/admin/tables.ts"
 export { agents, agentSessions, sessionKeys, sessionPolicies } from "../../modules/agents/tables.ts"
 export { assistantCards, conversations, messages, usageBudgets } from "../../modules/assistant/tables.ts"
 export { auditHeads } from "../../modules/audit/tables.ts"
@@ -8,6 +9,7 @@ export { authChallenges, sessions } from "../../modules/auth/tables.ts"
 export { automationRuns, automations, automationState, judgments, newsItems } from "../../modules/automations/tables.ts"
 export { chainWatchCursors } from "../../modules/chainwatch/tables.ts"
 export { channelLinkCodes, channelLinks } from "../../modules/channels/tables.ts"
+export { exports } from "../../modules/exports/tables.ts"
 export { faucetGrants } from "../../modules/faucet/tables.ts"
 export { transfers } from "../../modules/funding/tables.ts"
 export { gasDays, gasMonths, gasReservations, gasSettings } from "../../modules/gas/tables.ts"
@@ -31,6 +33,7 @@ export {
   notificationSettings
 } from "../../modules/notifications/tables.ts"
 export { driftHistory } from "../../modules/performance/tables.ts"
+export { entitlementOverrides, usageCounters, userPlans } from "../../modules/plans/tables.ts"
 export { agentTemplates } from "../../modules/policies/tables.ts"
 export { portfolioSnapshots } from "../../modules/portfolio/tables.ts"
 export { pushSubscriptions } from "../../modules/push/tables.ts"

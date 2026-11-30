@@ -95,7 +95,8 @@ export class Conflict extends Schema.TaggedError<Conflict>("@bluechip/domain/Err
       "noRecoveryKey",
       "recoveryPending",
       "noRecoveryRequest",
-      "recoveryNotDue"
+      "recoveryNotDue",
+      "samePlan"
     ])
   },
   { httpApiStatus: 409 }

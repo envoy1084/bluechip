@@ -6,6 +6,8 @@ import * as Layer from "effect/Layer"
 import { Accounts } from "./modules/accounts/Accounts.ts"
 import { Passkeys } from "./modules/accounts/Passkeys.ts"
 import { Activity } from "./modules/activity/Activity.ts"
+import { AdminActions } from "./modules/admin/AdminActions.ts"
+import { AdminAuth } from "./modules/admin/AdminAuth.ts"
 import { AgentRequests } from "./modules/agents/AgentRequests.ts"
 import { Agents } from "./modules/agents/Agents.ts"
 import { AgentSessions } from "./modules/agents/AgentSessions.ts"
@@ -18,6 +20,7 @@ import { Cards } from "./modules/assistant/Cards.ts"
 import { Conversations } from "./modules/assistant/Conversations.ts"
 import { Titles } from "./modules/assistant/Titles.ts"
 import { AuditLog } from "./modules/audit/AuditLog.ts"
+import { SupportAccess } from "./modules/audit/SupportAccess.ts"
 import { Challenges } from "./modules/auth/Challenges.ts"
 import { Sessions } from "./modules/auth/Sessions.ts"
 import { WebAuthn } from "./modules/auth/WebAuthn.ts"
@@ -38,6 +41,7 @@ import { ChannelLinks } from "./modules/channels/ChannelLinks.ts"
 import { ChatBot } from "./modules/channels/ChatBot.ts"
 import { ChatNotifier } from "./modules/channels/ChatNotifier.ts"
 import { TelegramConfig } from "./modules/channels/telegram/TelegramConfig.ts"
+import { Exports } from "./modules/exports/Exports.ts"
 import { Faucet } from "./modules/faucet/Faucet.ts"
 import { Transfers } from "./modules/funding/Transfers.ts"
 import { Withdrawals } from "./modules/funding/Withdrawals.ts"
@@ -81,6 +85,7 @@ import { PaperFeeds } from "./modules/paper/PaperFeeds.ts"
 import { Drift } from "./modules/performance/Drift.ts"
 import { DriftCron } from "./modules/performance/DriftCron.ts"
 import { Performance } from "./modules/performance/Performance.ts"
+import { Entitlements } from "./modules/plans/Entitlements.ts"
 import { SavedTemplates } from "./modules/policies/SavedTemplates.ts"
 import { AccountBalances } from "./modules/portfolio/AccountBalances.ts"
 import { PortfolioSnapshots } from "./modules/portfolio/PortfolioSnapshots.ts"
@@ -248,7 +253,16 @@ export const ServicesLive = Layer.mergeAll(
     )
   ),
   Layer.provideMerge(
-    Layer.mergeAll(AgentJournal.layer, Notifications.layer, Receipts.layer, Bundlers.layer, GasPolicy.layer)
+    Layer.mergeAll(
+      AgentJournal.layer,
+      Notifications.layer,
+      Receipts.layer,
+      Bundlers.layer,
+      GasPolicy.layer,
+      AdminActions.layer,
+      Exports.layer,
+      SupportAccess.layer
+    )
   ),
   Layer.provideMerge(
     Layer.mergeAll(
@@ -262,6 +276,8 @@ export const ServicesLive = Layer.mergeAll(
       NotificationOutbox.layer,
       RpcProxy.layer,
       ChainFacts.layer,
+      Entitlements.layer,
+      AdminAuth.layer,
       NetworkLive
     )
   )

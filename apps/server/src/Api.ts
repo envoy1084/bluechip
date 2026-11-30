@@ -4,6 +4,8 @@ import * as HttpApiScalar from "effect/http-api/HttpApiScalar"
 import * as Layer from "effect/Layer"
 import { AccountHandlers } from "./modules/accounts/http.ts"
 import { ActivityHandlers } from "./modules/activity/http.ts"
+import { AdminAuthenticationLive } from "./modules/admin/AdminAuth.ts"
+import { AdminHandlers } from "./modules/admin/http.ts"
 import { AgentsHandlers } from "./modules/agents/http.ts"
 import { AssistantHandlers } from "./modules/assistant/http.ts"
 import { AuditHandlers } from "./modules/audit/http.ts"
@@ -13,6 +15,7 @@ import { AutomationsHandlers } from "./modules/automations/http.ts"
 import { ChannelsHandlers } from "./modules/channels/http.ts"
 import { DevHandlers } from "./modules/dev/http.ts"
 import { EventsHandlers } from "./modules/events/http.ts"
+import { ExportsHandlers } from "./modules/exports/http.ts"
 import { FaucetHandlers } from "./modules/faucet/http.ts"
 import { TransfersHandlers } from "./modules/funding/http.ts"
 import { GasHandlers } from "./modules/gas/http.ts"
@@ -20,6 +23,7 @@ import { IntentsHandlers } from "./modules/intents/http.ts"
 import { MarketHandlers } from "./modules/market/http.ts"
 import { NotificationsHandlers } from "./modules/notifications/http.ts"
 import { PerformanceHandlers } from "./modules/performance/http.ts"
+import { PlansHandlers } from "./modules/plans/http.ts"
 import { PoliciesHandlers } from "./modules/policies/http.ts"
 import { PortfolioHandlers } from "./modules/portfolio/http.ts"
 import { PushHandlers } from "./modules/push/http.ts"
@@ -54,7 +58,10 @@ export const ApiHandlers = Layer.mergeAll(
   ChannelsHandlers,
   FaucetHandlers,
   DevHandlers,
-  RpcHandlers
+  RpcHandlers,
+  PlansHandlers,
+  ExportsHandlers,
+  AdminHandlers
 )
   .pipe(
     Layer.provideMerge(
@@ -64,7 +71,8 @@ export const ApiHandlers = Layer.mergeAll(
         MalformedIdsLive,
         RpcBodyLimitLive,
         AuthenticationLive,
-        RecoveryAuthenticationLive
+        RecoveryAuthenticationLive,
+        AdminAuthenticationLive
       )
     )
   )

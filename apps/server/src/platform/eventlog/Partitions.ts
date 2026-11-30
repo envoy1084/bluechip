@@ -11,7 +11,7 @@ import * as Layer from "effect/Layer"
 import { Database } from "../db/Database.ts"
 
 /** The tables partitioned by month. */
-export const PARTITIONED = ["events", "audit_log", "chain_events"] as const
+export const PARTITIONED = ["events", "audit_log", "chain_events", "usage_events"] as const
 
 /** How many months ahead are made. */
 export const MONTHS_AHEAD = 2
