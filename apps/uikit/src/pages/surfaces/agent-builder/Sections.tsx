@@ -3,6 +3,7 @@
 import { AllocationEditor, type AllocationTarget } from "@bluechip/ui/bluechip/allocation-editor"
 import { PolicyGroup } from "@bluechip/ui/bluechip/policy-row"
 import { PresetPicker } from "@bluechip/ui/bluechip/preset-picker"
+import { CheckListField } from "@bluechip/ui/components/fields/check-list-field"
 import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { NumberField } from "@bluechip/ui/components/fields/number-field"
 import { RadioGroup } from "@bluechip/ui/components/radio-group"
@@ -11,7 +12,7 @@ import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { TargetMix } from "../agents/TargetMix.tsx"
-import { DIRECTIONS, FINE_TUNING, LIMIT_POLICIES, ORIGINS } from "./examples.ts"
+import { DIRECTIONS, FINE_TUNING, LIMIT_POLICIES, ORIGINS, VENUES } from "./examples.ts"
 import { type Landing, LockStep } from "./LockOutcome.tsx"
 import { Facts, TemplateAutomations, WorstCase } from "./Review.tsx"
 import { RuleRow } from "./RuleRow.tsx"
@@ -121,6 +122,7 @@ function FieldsDemo() {
   const [preset, setPreset] = useState<LimitPresetName | null>("balanced")
   const [budget, setBudget] = useState(250)
   const [askAbove, setAskAbove] = useState(300)
+  const [venues, setVenues] = useState<ReadonlyArray<(typeof VENUES)[number]["value"]>>(["single", "paths"])
 
   return (
     <InContext className="grid max-w-[560px] gap-5">
@@ -163,6 +165,19 @@ function FieldsDemo() {
         unit="dollars"
         problem={askAbove > budget ? `Can't be more than the daily budget ($${budget}).` : undefined}
       />
+      <CheckListField
+        label="Where it trades"
+        value={venues}
+        options={VENUES.map((venue) => ({
+          ...venue,
+          note: venue.value === "kyber" && !venues.includes("kyber") ?
+            "Adds fair price, weekly slippage and trade size too." :
+            undefined,
+          disabled: venues.length === 1 && venues.includes(venue.value)
+        }))}
+        onChange={(venue, checked) =>
+          setVenues((current) => checked ? [...current, venue] : current.filter((each) => each !== venue))}
+      />
     </InContext>
   )
 }
@@ -171,7 +186,7 @@ export function PolicyFieldsSection() {
   return (
     <KitSection
       name="Policy fields"
-      purpose="Stocks, a choice, a preset and amounts."
+      purpose="Stocks, a choice, a preset, amounts and venues."
       source="@bluechip/ui/components/fields"
       usedIn={["agents", "automations"]}
     >
@@ -180,6 +195,7 @@ export function PolicyFieldsSection() {
         when="Props"
         props={[
           ["NumberField unit", "dollars, percent, count or ether."],
+          ["CheckListField", "Several of a few choices, each with a line and what picking it adds."],
           ["ceiling", "Above the slider's max: Custom amount types it."],
           ["problem", "Shown under the field, never behind the (i)."]
         ]}

@@ -210,3 +210,14 @@ export const CAN_NOW = [
   "Spend up to $250 a day on buys",
   "Trade up to $100 at a time, and ask you before anything bigger"
 ] as const
+
+/** Where an agent may trade, as its venues field offers them. */
+export const VENUES = [
+  {
+    value: "single",
+    label: "Aerodrome pool",
+    description: "Straight from cash to the stock, in the exchange's own pool."
+  },
+  { value: "paths", label: "Aerodrome path", description: "Through another token on the same exchange." },
+  { value: "kyber", label: "KyberSwap", description: "An aggregator that looks across exchanges for the best price." }
+] as const
