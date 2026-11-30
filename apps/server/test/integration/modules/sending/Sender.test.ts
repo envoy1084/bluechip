@@ -99,6 +99,42 @@ layer(
           [true, true]
         )
       }))
+
+    it.effect("an agent's buy paid in USDC through Circle: included, costing what the account paid", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const chain = yield* ChainClient
+        yield* devnet.alignPools
+        const agent = yield* (yield* TestAgents).make({ spec: nvdaAgent, funds: { USDC: 100_000_000n } })
+        yield* (yield* TestAccounts).make(agent.account)
+        const quoted = yield* quoteExactIn(chain, {
+          pool: localDeployment.stocks.find((stock) => stock.symbol === "NVDA")!.pool!.address,
+          tokenIn: localDeployment.usdc,
+          amountIn: 10_000_000n
+        })
+        const sent = yield* agent.send(
+          singleCalls(localDeployment, {
+            tokenIn: "USDC",
+            tokenOut: "NVDA",
+            amountIn: 10_000_000n,
+            minOut: (quoted * 99n) / 100n,
+            recipient: agent.account,
+            deadline: 2n ** 40n
+          }),
+          { callGasLimit: guardedCallGas(["single"], "traded"), gas: "circle" }
+        )
+
+        const followed = yield* (yield* Sender).follow(sent.userOpHash)
+
+        assert.deepStrictEqual(
+          followed._tag === "Included" && [
+            followed.included.success,
+            followed.included.actualGasCost > 0n,
+            followed.receipt.gas.wei === followed.included.actualGasCost
+          ],
+          [true, true, true]
+        )
+      }))
   })
 })
 
