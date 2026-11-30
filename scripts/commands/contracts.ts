@@ -392,10 +392,19 @@ const verify = Command.make("verify", { network: remoteNetwork }).pipe(
       // before. BaseScan's queue can take minutes.
       const unverified: Array<string> = []
       for (const [label, entry] of Object.entries(deployed.contracts)) {
+        // The record names an artifact as `File.sol:Name`; forge verifies by source path (`src/paper/File.sol:Name`),
+        // which the build's metadata gives.
+        const [file, name] = entry.artifact.split(":")
+        const built = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Struct({
+          metadata: Schema.Struct({
+            settings: Schema.Struct({ compilationTarget: Schema.Record(Schema.String, Schema.String) })
+          })
+        })))(yield* fs.readFileString(path.join(contracts, "out", file!, `${name}.json`)))
+        const target = Object.entries(built.metadata.settings.compilationTarget)[0]!
         const verified = yield* (yield* Tools).run("forge", [
           "verify-contract",
           entry.address,
-          entry.artifact,
+          `${target[0]}:${target[1]}`,
           "--chain",
           String(chainId),
           "--verifier",
