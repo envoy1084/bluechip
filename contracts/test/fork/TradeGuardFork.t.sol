@@ -77,7 +77,7 @@ contract TradeGuardForkTest is Test {
     address internal constant USDC_HOLDER = 0x4A7af46bC8aBc00048c6c7920a1488DAF568366c;
 
     /// @dev Ceilings: the trader's is v1's target; the stock picker's and enabling's are what v1 measured, above
-    /// their targets of 190,000 and 200,000 (`research/progress/v1/03-trade-guard-and-recovery.md`).
+    /// their targets of 190,000 and 200,000.
     uint256 internal constant TRADE_RULES_GAS = 110_000;
     uint256 internal constant PORTFOLIO_GAS = 195_000;
     uint256 internal constant ENABLE_GAS = 215_000;
