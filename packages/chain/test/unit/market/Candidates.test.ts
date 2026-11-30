@@ -50,7 +50,10 @@ describe("poolRoutes", () => {
       { name: "aggregators only", tokenIn: "USDC", tokenOut: "NVDA", venues: ["kyber", "zeroEx"], expected: [] }
     ] as const
   )("$name", ({ expected, tokenIn, tokenOut, venues }) => {
-    assert.deepStrictEqual(poolRoutes(baseDeployment, tokenIn, tokenOut, venues).map((route) => route.path), expected)
+    assert.deepStrictEqual<ReadonlyArray<ReadonlyArray<string>>>(
+      poolRoutes(baseDeployment, tokenIn, tokenOut, venues).map((route) => route.path),
+      expected
+    )
   })
 })
 

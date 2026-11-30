@@ -12,7 +12,8 @@
     "./packages/*/test/**/*.ts",
     "./packages/*/test/**/*.tsx",
     "./packages/*/test-fork/**/*.ts",
-    "./packages/*/typetest/**/*.ts"
+    "./packages/*/typetest/**/*.ts",
+    "./contracts/test/**/*.json"
   ],
   "exclude": [
     "**/node_modules/**",

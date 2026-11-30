@@ -2,11 +2,13 @@
 // pools, so quotes, the fair-price check and the reference line behave as they would on Base, with no RPC.
 import { localDeployment } from "@bluechip/chain/deployments/Base"
 import type { Anvil } from "@bluechip/devnet/Anvil"
+import type { DevnetError } from "@bluechip/devnet/DevnetError"
 import { setFeed } from "@bluechip/devnet/Feeds"
 import { movePool, poolsOf, sqrtPriceAt } from "@bluechip/devnet/Pools"
 import type { RouteToken } from "@bluechip/domain/trading/Route"
 import { Effect, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
+import type * as HttpClientError from "effect/http/HttpClientError"
 
 /** A stock as `GET /api/market/stocks` answers it: its symbol and the market's token price, if there is one. */
 const ListedStock = Schema.Struct({
@@ -41,7 +43,14 @@ export const feedUpdates = (
  * Copies the server at `apiUrl`'s market prices into the devnet behind `anvil`: each stock's feed, then every pool
  * with a stock in it, to its tokens' feeds.
  */
-export const syncPrices = Effect.fnUntraced(function*(apiUrl: string, anvil: Anvil["Service"]) {
+export const syncPrices: (
+  apiUrl: string,
+  anvil: Anvil["Service"]
+) => Effect.Effect<
+  void,
+  DevnetError | HttpClientError.HttpClientError | Schema.SchemaError,
+  HttpClient.HttpClient
+> = Effect.fnUntraced(function*(apiUrl: string, anvil: Anvil["Service"]) {
   const client = yield* HttpClient.HttpClient
   const status = yield* client.get(`${apiUrl}/api/market/status`).pipe(
     Effect.flatMap(HttpClientResponse.schemaBodyJson(Schema.Struct({ session: Schema.String })))

@@ -40,7 +40,10 @@ export const contractStatus = (node: Anvil["Service"], contracts: ReadonlyArray<
   )
 
 /** Deploys each contract not yet at its address, from Anvil's first unlocked account, and checks it landed there. */
-export const deployContracts = Effect.fnUntraced(
+export const deployContracts: (
+  node: Anvil["Service"],
+  contracts: ReadonlyArray<Deployable>
+) => Effect.Effect<Array<Deployment>, DevnetError> = Effect.fnUntraced(
   function*(node: Anvil["Service"], contracts: ReadonlyArray<Deployable>) {
     // Anvil answers `anvil_nodeInfo`; a public node doesn't.
     const anvil = yield* node.request("anvil_nodeInfo").pipe(Effect.as(true), Effect.catch(() => Effect.succeed(false)))
