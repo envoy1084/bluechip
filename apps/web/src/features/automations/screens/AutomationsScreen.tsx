@@ -16,10 +16,18 @@ import { useListedAutomations } from "../hooks/useListedAutomations.ts"
 import { type Filter, FILTERS_FROM, shows, sortListed, type TraderFilter, tradesThrough } from "../model/standing.ts"
 import { specOf, takesAutomations } from "../model/traders.ts"
 
-function NewAutomationButton({ size = "sm" }: Readonly<{ size?: "sm" | "md" }>) {
+function NewAutomationButton({ size = "sm", compact = false }: Readonly<{ size?: "sm" | "md"; compact?: boolean }>) {
   return (
     <ButtonLink size={size} render={<Link to="/automations/new" />}>
-      <Icon name="plus" size={14} />New automation
+      <Icon name="plus" size={14} />
+      {/* In the top bar on a phone, the page's title keeps its room: the button says only New. */}
+      {compact
+        ? (
+          <span>
+            New<span className="max-sm:sr-only">automation</span>
+          </span>
+        )
+        : "New automation"}
     </ButtonLink>
   )
 }
@@ -95,7 +103,7 @@ export function AutomationsScreen() {
   }
 
   return (
-    <AppPage title="Automations" actions={<NewAutomationButton />} width="wide">
+    <AppPage title="Automations" actions={<NewAutomationButton compact />} width="wide">
       {body()}
     </AppPage>
   )
