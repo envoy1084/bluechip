@@ -158,7 +158,7 @@ const roundTrips = (cast: Cast, now: number): Array<PlannedFill> => {
   if (cast.scenario === "typical") return [...trip("NVDA", 2, 20, 8, 4), ...trip("AAPL", 0.8, 16, 3, 3, "MSFT")]
   if (cast.scenario !== "heavy") return []
   return [
-    ...trip("NVDA", 3, 50, 2, 5, "MSFT"),
+    ...trip("NVDA", 3, 15, 2, 5, "MSFT"),
     ...trip("INTC", 400, 160, 96, 6),
     ...trip("NVDA", 20, 190, 130, 3),
     ...trip("TSLA", 6, 182, 120, 9),
