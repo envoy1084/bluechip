@@ -1,6 +1,5 @@
 import type { Agent, PolicyUsage } from "@bluechip/domain/agents/Agent"
 import { policyOf } from "@bluechip/domain/policies/Catalog"
-import { formatPercent } from "@bluechip/domain/policies/Format"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { slippageBudget } from "@bluechip/domain/policies/SlippageBudget"
 import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
@@ -44,11 +43,11 @@ export function LimitCard(
   const { illustration, title } = LIMIT[counted.policy] ??
     { title: policyOf(counted.policy).title, illustration: "shield" as const }
   const weekly = counted.policy === "slippageBudget"
-  const weeklyBps = configOf(agent.spec.policies, slippageBudget)?.weeklyBps
+  const weeklyBudget = configOf(agent.spec.policies, slippageBudget)?.budgetUsdc
 
   const footer = weekly ?
     `What it lost to prices over the last 7 days${
-      weeklyBps === undefined ? "" : `; it stops at ${formatPercent(weeklyBps)} of your money`
+      weeklyBudget === undefined ? "" : `; it stops at ${show(toDollars(weeklyBudget))}`
     }.` :
     limit === null ?
     (counted.policy === "tradesPerDay" ? "No limit of its own: its budget stops it first." : "No limit.") :

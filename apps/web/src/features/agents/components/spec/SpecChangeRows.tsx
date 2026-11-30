@@ -4,7 +4,7 @@ import { policyOf, type SpecChanges } from "@bluechip/domain/policies/Catalog"
 import { configOf, type Field } from "@bluechip/domain/policies/Policy"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { Icon } from "@bluechip/ui/icons/icon"
-import { fieldText } from "../../model/fieldText.ts"
+import { fieldValueText } from "../../../../lib/ruleChanges.ts"
 import { type ChangeKind, ChangeMark } from "./ChangeMark.tsx"
 
 type Values = ReadonlyArray<{ readonly label: string; readonly text: string }>
@@ -13,7 +13,7 @@ const valuesOf = (spec: AgentSpec, id: PolicyId, nameOf: (symbol: StockSymbol) =
   const config = spec.policies.find((entry) => entry.id === id)?.config as Record<string, unknown> | undefined
   if (config === undefined) return []
   return Object.entries(policyOf(id).fields as Record<string, Field>)
-    .map(([name, field]) => ({ label: field.label, text: fieldText(field, config[name], nameOf) }))
+    .map(([name, field]) => ({ label: field.label, text: fieldValueText(field, config[name], nameOf) }))
 }
 
 type Moved = ReadonlyArray<{ readonly label: string; readonly from: string | null; readonly to: string | null }>

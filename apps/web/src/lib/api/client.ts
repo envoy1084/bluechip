@@ -96,3 +96,9 @@ export const channelsReactivityKey = "channels"
 
 /** Passkeys, devices and the recovery refetch when this key is invalidated (live `AccountChanged` events). */
 export const securityReactivityKey = "security"
+
+/** The plan, its usage and limits refetch when this key is invalidated (live `plan` area changes). */
+export const planReactivityKey = "plan"
+
+/** What bluechip has switched off refetches when this key is invalidated (a reconnect, or its own interval). */
+export const systemReactivityKey = "system"

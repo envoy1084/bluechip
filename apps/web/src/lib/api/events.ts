@@ -1,5 +1,7 @@
 import { ClientOutdated, Unauthenticated } from "@bluechip/domain/Errors"
 import { heartbeatInterval, type LiveEvent } from "@bluechip/domain/Events"
+import type { Area } from "@bluechip/domain/events/Areas"
+import type { EventId } from "@bluechip/domain/Ids"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { MarketPrice, StockSymbol } from "@bluechip/domain/market/Market"
 import type { Trade } from "@bluechip/domain/trading/Trade"
@@ -20,6 +22,7 @@ import {
   intentsReactivityKey,
   liveReactivityKey,
   notificationsReactivityKey,
+  planReactivityKey,
   portfolioReactivityKey,
   securityReactivityKey,
   usageReactivityKey
@@ -45,20 +48,37 @@ export const liveIntentsAtom = Atom.make<ReadonlyMap<string, Intent>>(new Map())
 /** The stream ended or went silent (a deploy, a restart, a dead proxy); treated like a dropped connection. */
 class StreamClosed extends Data.TaggedError("StreamClosed") {}
 
+// What each area of the event log's `Changed` and `Resync` reads again.
+const AREA_KEYS: Readonly<Record<Area, ReadonlyArray<string>>> = {
+  portfolio: [portfolioReactivityKey],
+  intents: [intentsReactivityKey, usageReactivityKey],
+  agents: [agentsReactivityKey, automationsReactivityKey],
+  automations: [automationsReactivityKey],
+  account: [securityReactivityKey, channelsReactivityKey],
+  plan: [planReactivityKey]
+}
+
+const keysOf = (areas: ReadonlyArray<Area>) => [...new Set(areas.flatMap((area) => AREA_KEYS[area]))]
+
 const reconnectSchedule = Schedule.min([Schedule.exponential("1 second"), Schedule.spaced("30 seconds")])
 
 /**
- * The latest live event. Mounted while a component reads it; reconnects with backoff, and after a reconnect refetches
- * every query tagged with {@link liveReactivityKey}.
+ * The latest live event. Mounted while a component reads it; reconnects with backoff, after the last `Changed` it saw
+ * (the server starts with a `Resync` of what was missed), and after a reconnect refetches every query tagged with
+ * {@link liveReactivityKey}.
  */
 export const liveEventAtom = BluechipApiClient.runtime.atom((get) => {
   let reconnecting = false
+  let after: EventId | undefined
   const setConnection = (connection: Connection) =>
     Effect.sync(() => {
       reconnecting = connection === "reconnecting"
       get.set(connectionAtom, connection)
     })
-  return Stream.unwrap(BluechipApiClient.use((client) => client.events.watch())).pipe(
+  const watch = Effect.suspend(() =>
+    BluechipApiClient.use((client) => client.events.watch({ query: after === undefined ? {} : { after } }))
+  )
+  return Stream.unwrap(watch).pipe(
     Stream.tap((event) =>
       Effect.andThen(
         reconnecting
@@ -67,6 +87,11 @@ export const liveEventAtom = BluechipApiClient.runtime.atom((get) => {
         Effect.suspend(() => {
           // `get.once` reads without depending: a dependency would rebuild this atom (and reconnect the stream) on
           // every write below, dropping the events that follow.
+          if (event._tag === "Changed") {
+            after = event.eventId
+            return Reactivity.invalidate(keysOf(event.areas))
+          }
+          if (event._tag === "Resync") return Reactivity.invalidate(keysOf(event.areas))
           if (event._tag === "TradeUpdated") {
             get.set(liveTradesAtom, new Map(get.once(liveTradesAtom)).set(event.trade.id, event.trade))
             return Reactivity.invalidate([portfolioReactivityKey])

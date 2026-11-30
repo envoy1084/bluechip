@@ -6,12 +6,12 @@ import { intentProblem, sentLeg } from "../../../../../src/features/intents/mode
 import { nameOf } from "../../../../fixtures/stockNames.ts"
 
 describe("sentLeg", () => {
-  it.each<{ name: string; leg: Leg; expected: ReturnType<typeof sentLeg> }>(
+  it.each<{ name: string; leg: Leg; expected: { side: Leg["side"]; usdc: bigint | null; name: string } }>(
     [
       {
         name: "a buy of dollars",
         leg: { symbol: "AAPL", side: "buy", amount: { usdc: Usdc.make(BigInt(50_000_000)) } },
-        expected: { side: "buy", usdc: BigInt(50_000_000), name: "Apple" }
+        expected: { side: "buy", usdc: Usdc.make(BigInt(50_000_000)), name: "Apple" }
       },
       {
         name: "a sell of shares",

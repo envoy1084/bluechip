@@ -20,8 +20,8 @@ export interface WorstCase {
   readonly dayMoved: bigint | null
   /** The most prices could cost a day's trades against Chainlink (its fair-price limit); `null` without one. */
   readonly dayLoss: bigint | null
-  /** The most its weekly slippage limit lets it lose, in basis points of your money; `null` without one. */
-  readonly weeklyLossBps: number | null
+  /** The most its weekly slippage budget lets it lose to prices (USDC units); `null` without one. */
+  readonly weeklyLoss: bigint | null
 }
 
 const WEEK = BigInt(7)
@@ -49,13 +49,11 @@ export const worstCaseOf = (spec: AgentSpec): WorstCase => {
     perTrade,
     dayMoved,
     dayLoss: dayMoved === null || price === undefined ? null : dayMoved * BigInt(price.collarBps) / BigInt(10_000),
-    weeklyLossBps: slippage?.weeklyBps ?? null
+    weeklyLoss: slippage?.budgetUsdc ?? null
   }
 }
 
 const dollars = (units: bigint) => formatMoney(usdcDollars(units)).replace(/\.00$/u, "")
-
-const percent = (bps: number) => `${(bps / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`
 
 /** The worst case in sentences, for the draft's card. */
 export const worstCaseLines = (worst: WorstCase): ReadonlyArray<string> => {
@@ -81,9 +79,9 @@ export const worstCaseLines = (worst: WorstCase): ReadonlyArray<string> => {
       `Each trade stays close to Chainlink's price, so prices could cost it at most ${dollars(worst.dayLoss)} a day, ` +
       `${dollars(worst.dayLoss * WEEK)} a week.`
     ]
-  const slippage = worst.weeklyLossBps === null ?
+  const slippage = worst.weeklyLoss === null ?
     [] :
-    [`It stops once it has lost ${percent(worst.weeklyLossBps)} of your money to prices in a week.`]
+    [`It stops once it has lost ${dollars(worst.weeklyLoss)} to prices in a week.`]
 
   return [spending, ...prices, ...slippage, "It can never send money out of your account."]
 }

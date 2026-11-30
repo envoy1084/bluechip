@@ -8,6 +8,8 @@ import type { Field } from "@bluechip/domain/policies/Policy"
 import type { Target } from "@bluechip/domain/policies/Rebalance"
 import type { Floor } from "@bluechip/domain/policies/StopLossFloor"
 import type { Direction } from "@bluechip/domain/policies/Trade"
+import type { Venue } from "@bluechip/domain/policies/Venues"
+import { venueList } from "./venueWords.ts"
 
 const DIRECTION: Readonly<Record<Direction, string>> = {
   both: "Buy and sell",
@@ -45,6 +47,8 @@ export const fieldValueText = (field: Field, value: unknown, nameOf: NameOf): st
       )
     case "wei":
       return formatEther(value as bigint)
+    case "venues":
+      return venueList(value as ReadonlyArray<Venue>)
   }
 }
 
