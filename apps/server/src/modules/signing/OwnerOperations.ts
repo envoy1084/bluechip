@@ -23,6 +23,7 @@ import {
   getUserOperationHash,
   InsufficientPrefundError,
   type RpcUserOperation,
+  type SmartAccount,
   toWebAuthnAccount,
   type UserOperation,
   type UserOperationReceipt
@@ -128,6 +129,20 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
     assertion: typeof AuthenticationCredential.Type,
     operation: { readonly userId: UserId; readonly kind: OperationKind; readonly priority: Priority }
   ) => Effect.Effect<Hex, Unavailable>
+  /**
+   * Sends an operation `account` signed (an owner's, or a session's of the account's: a recovery key's or its guard's)
+   * through the sender, sponsored (its gas held against the month), as `operation` says it is; returns its hash.
+   */
+  readonly submit: (
+    account: SmartAccount,
+    signed: UserOperation<"0.7">,
+    operation: {
+      readonly userId: UserId
+      readonly account: Hex
+      readonly kind: OperationKind
+      readonly priority: Priority
+    }
+  ) => Effect.Effect<Hex, Unavailable>
   /** Waits for the operation to land; `kind` says what it was for, in the user operations' metrics. */
   readonly wait: (passkey: OwnerPasskey, hash: Hex, kind: UserOpKind) => Effect.Effect<Receipt, Unavailable>
 }>()("@bluechip/server/OwnerOperations") {
@@ -214,7 +229,6 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
         operation: { readonly userId: UserId; readonly kind: OperationKind; readonly priority: Priority }
       ) {
         const account = yield* kernelAccount(passkey, assertion)
-        const bundler = namera.bundlerClient(account)
         const userOperation = formatUserOperation(prepared as unknown as RpcUserOperation<"0.7">) as UserOperation<
           "0.7"
         >
@@ -222,7 +236,23 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
           try: () => account.signUserOperation(userOperation),
           catch: (cause) => new ChainError({ operation: "sign the owner's operation", cause })
         }).pipe(Effect.catch(unavailable))
-        const signed = { ...userOperation, signature }
+        return yield* submit(account, { ...userOperation, signature }, {
+          ...operation,
+          account: passkey.account as Hex
+        })
+      })
+
+      const submit = Effect.fn("OwnerOperations.submit")(function*(
+        account: SmartAccount,
+        signed: UserOperation<"0.7">,
+        operation: {
+          readonly userId: UserId
+          readonly account: Hex
+          readonly kind: OperationKind
+          readonly priority: Priority
+        }
+      ) {
+        const bundler = namera.bundlerClient(account)
         const hash = getUserOperationHash({
           chainId: chain.deployment.chainId,
           entryPointAddress: account.entryPoint.address,
@@ -231,7 +261,7 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
         })
         yield* Effect.annotateCurrentSpan("user_op.hash", hash)
 
-        // Owner operations are sponsored whatever the gas mode: their hold counts against the month.
+        // Owner and safety operations are sponsored whatever the gas mode: their hold counts against the month.
         const now = yield* DateTime.now
         const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
         const gasLimits = signed.callGasLimit + signed.verificationGasLimit + signed.preVerificationGas +
@@ -249,7 +279,7 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
         })
         yield* sender.submit({
           userId: operation.userId,
-          account: passkey.account as Hex,
+          account: operation.account,
           lane: null,
           nonce: signed.nonce,
           hash,
@@ -300,7 +330,7 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
         return followed.receipt
       })
 
-      return OwnerOperations.of({ account: (passkey) => kernelAccount(passkey), prepare, send, wait })
+      return OwnerOperations.of({ account: (passkey) => kernelAccount(passkey), prepare, send, submit, wait })
     })
   )
 }

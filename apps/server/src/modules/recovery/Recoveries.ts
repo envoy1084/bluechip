@@ -428,7 +428,7 @@ export class Recoveries extends Context.Service<Recoveries, {
         yield* store.saveRequest(row.id, { signing: null, userOperation: null, hash: null, signingExpiresAt: null })
 
         const { recovery } = yield* grantsOf(stored)
-        const userOpHash = yield* operations.send(recovery, stored.passkey, row.userOperation, credential)
+        const userOpHash = yield* operations.send(user.id, recovery, stored.passkey, row.userOperation, credential)
         const saved = yield* store.saveRequest(
           row.id,
           row.signing === "request" ?
@@ -450,7 +450,7 @@ export class Recoveries extends Context.Service<Recoveries, {
         const { guard } = yield* grantsOf(stored)
         const key = privateKeyToAccount(decryptKey(config.agentKeyEncryptionKey, stored.key.id, stored.key.guardKey))
 
-        const hash = yield* operations.sendAsGuard(guard, key, [
+        const hash = yield* operations.sendAsGuard(userId, guard, key, [
           cancelCall(deployment, row.calls as ReadonlyArray<Call>)
         ])
         const receipt = yield* owners.wait(yield* accounts.ownerPasskey(userId), hash, "recovery")

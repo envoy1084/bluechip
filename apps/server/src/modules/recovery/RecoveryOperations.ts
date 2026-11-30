@@ -4,6 +4,7 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { lockedGrant } from "@bluechip/chain/policies/Session"
 import { Unavailable } from "@bluechip/domain/Errors"
+import type { UserId } from "@bluechip/domain/Ids"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import * as Grant from "@namera-ai/sdk/Grant"
 import * as Session from "@namera-ai/sdk/Session"
@@ -56,6 +57,7 @@ export class RecoveryOperations extends Context.Service<RecoveryOperations, {
   ) => Effect.Effect<{ readonly userOperation: Record<string, unknown>; readonly challenge: Hex }, Unavailable>
   /** Sends a prepared operation with the recovery passkey's assertion; returns its hash. */
   readonly send: (
+    userId: UserId,
     grant: Grant.Grant,
     passkey: RecoveryPasskey,
     prepared: Record<string, unknown>,
@@ -63,6 +65,7 @@ export class RecoveryOperations extends Context.Service<RecoveryOperations, {
   ) => Effect.Effect<Hex, Unavailable>
   /** Sends `calls` as the guard, signed with its key; returns the operation's hash. */
   readonly sendAsGuard: (
+    userId: UserId,
     grant: Grant.Grant,
     key: LocalAccount,
     calls: ReadonlyArray<Call>
@@ -114,14 +117,23 @@ export class RecoveryOperations extends Context.Service<RecoveryOperations, {
         ).pipe(Effect.catch(unavailable))
 
       // Straight to the bundler: viem's `sendUserOperation` would prepare (and re-estimate) the operation again.
-      const sendSigned = (account: SmartAccount, userOperation: UserOperation<"0.7">) =>
-        Effect.tryPromise(async () => {
-          const signature = await account.signUserOperation(userOperation)
-          return await namera.bundlerClient(account).request({
-            method: "eth_sendUserOperation",
-            params: [formatUserOperationRequest({ ...userOperation, signature }), account.entryPoint.address]
-          })
-        }).pipe(Effect.catch(unavailable))
+      // Signed by the session's key, then through the sender as safety: a recovery and its cancel go out even while
+      // the bundler struggles, written down first like every operation.
+      const sendSigned = Effect.fnUntraced(function*(
+        account: SmartAccount,
+        userOperation: UserOperation<"0.7">,
+        userId: UserId
+      ) {
+        const signature = yield* Effect.tryPromise(() => account.signUserOperation(userOperation)).pipe(
+          Effect.catch(unavailable)
+        )
+        return yield* owners.submit(account, { ...userOperation, signature }, {
+          userId,
+          account: account.address,
+          kind: "safety",
+          priority: "safety"
+        })
+      })
 
       const prepare = Effect.fn("RecoveryOperations.prepare")(
         function*(grant: Grant.Grant, passkey: RecoveryPasskey, calls: ReadonlyArray<Call>) {
@@ -147,6 +159,7 @@ export class RecoveryOperations extends Context.Service<RecoveryOperations, {
       )
 
       const send = Effect.fn("RecoveryOperations.send")(function*(
+        userId: UserId,
         grant: Grant.Grant,
         passkey: RecoveryPasskey,
         prepared: Record<string, unknown>,
@@ -156,17 +169,18 @@ export class RecoveryOperations extends Context.Service<RecoveryOperations, {
         const userOperation = formatUserOperation(prepared as unknown as RpcUserOperation<"0.7">) as UserOperation<
           "0.7"
         >
-        return yield* sendSigned(account, userOperation)
+        return yield* sendSigned(account, userOperation, userId)
       })
 
       const sendAsGuard = Effect.fn("RecoveryOperations.sendAsGuard")(
-        function*(grant: Grant.Grant, key: LocalAccount, calls: ReadonlyArray<Call>) {
+        function*(userId: UserId, grant: Grant.Grant, key: LocalAccount, calls: ReadonlyArray<Call>) {
           const account = yield* Effect.tryPromise(() =>
             Grant.toAccount(chain.client, { grant, signer: key, check: false })
           ).pipe(Effect.catch(unavailable))
-          return yield* Effect.tryPromise(() =>
-            namera.bundlerClient(account).sendUserOperation({ account, calls: [...calls] })
+          const prepared = yield* Effect.tryPromise(() =>
+            namera.bundlerClient(account).prepareUserOperation({ account, calls: [...calls] })
           ).pipe(Effect.catch(unavailable))
+          return yield* sendSigned(account, { ...prepared, signature: "0x" } as UserOperation<"0.7">, userId)
         }
       )
 
