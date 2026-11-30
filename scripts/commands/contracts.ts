@@ -210,7 +210,9 @@ const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDept
       const script = network === "base"
         ? ["script", "script/Deploy.s.sol"]
         : ["script", "script/PaperDeploy.s.sol", "--sig", "run(bool)", String(measuredDepth)]
-      yield* forge([...script, "--rpc-url", alias(network), ...(broadcast ? ["--broadcast"] : [])], env)
+      // `--slow` sends each transaction once the last one landed: paper's deploy is about a hundred of them, and a
+      // load-balanced RPC answering a stale pending nonce fails a burst with "nonce too low".
+      yield* forge([...script, "--rpc-url", alias(network), ...(broadcast ? ["--broadcast", "--slow"] : [])], env)
       if (broadcast) yield* Console.log(`contracts: deployed; run contracts record --network ${network}`)
     })
   )
