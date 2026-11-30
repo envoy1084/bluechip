@@ -24,9 +24,9 @@ describe("describeDecision", () => {
         policy: "cashReserve",
         error: null,
         stock: null,
-        message: "it would leave less than $100 in cash."
+        message: "It would leave less than $100 in cash."
       },
-      expected: "Blocked by Cash reserve: it would leave less than $100 in cash."
+      expected: "Blocked by Cash reserve. It would leave less than $100 in cash."
     },
     {
       name: "waiting for sponsored gas",

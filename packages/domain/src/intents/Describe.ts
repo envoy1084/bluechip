@@ -64,7 +64,7 @@ export const describeDecision = (decision: Decision): string => {
     case "Ask":
       return "It asks you first on every trade."
     case "Refused":
-      return `Blocked by ${policyOf(decision.policy).title}: ${decision.message}`
+      return `Blocked by ${policyOf(decision.policy).title}. ${decision.message}`
     case "Wait": {
       const reasons: Readonly<Record<WaitReason, string>> = {
         pricesPaused: "prices are paused and this agent doesn't trade on them",

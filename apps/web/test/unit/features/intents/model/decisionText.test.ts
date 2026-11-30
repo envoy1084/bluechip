@@ -37,7 +37,7 @@ describe("decisionText", () => {
           message: "Its largest trade is $100."
         },
         besideStatus: false,
-        expected: "Blocked by Trade size: Its largest trade is $100."
+        expected: "Blocked by Trade size. Its largest trade is $100."
       },
       {
         name: "refused, beside a Blocked status",

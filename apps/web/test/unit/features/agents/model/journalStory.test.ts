@@ -42,6 +42,32 @@ describe("storyOf", () => {
     )
   })
 
+  it.each(
+    [
+      {
+        name: "blocked by a rule",
+        entry:
+          "Buy $500.00 of Apple, blocked by Cash reserve. It would leave less than $100 in cash. Why: Apple dipped 3%."
+      },
+      {
+        name: "blocked, written before with a colon",
+        entry:
+          "Buy $500.00 of Apple, blocked by Cash reserve: It would leave less than $100 in cash. Why: Apple dipped 3%."
+      }
+    ]
+  )("a trade $name", ({ entry }) => {
+    assert.deepStrictEqual(storyOf({ kind: "intent", entry }, nameOf), {
+      _tag: "Trade",
+      trade: "Buy $500.00 of Apple",
+      side: "buy",
+      symbol: "AAPL" as StockSymbol,
+      moment: "blocked",
+      policy: "Cash reserve",
+      decision: "It would leave less than $100 in cash.",
+      why: "Apple dipped 3%."
+    })
+  })
+
   it("a sentence that doesn't read as a trade stays a note", () => {
     assert.deepStrictEqual(storyOf({ kind: "intent", entry: "Something else happened." }, nameOf), {
       _tag: "Note",

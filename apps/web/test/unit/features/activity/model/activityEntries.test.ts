@@ -120,11 +120,11 @@ describe("unsentText", () => {
       name: "blocked by a rule",
       intent: intent({
         status: "blocked",
-        decision: { _tag: "Refused", policy: "cashReserve", error: null, stock: null, message: "too little cash." }
+        decision: { _tag: "Refused", policy: "cashReserve", error: null, stock: null, message: "Too little cash." }
       }),
       expected: {
         title: "Buy $50.00 of Nvidia",
-        detail: "Blocked by Cash reserve: too little cash. Nothing was bought."
+        detail: "Blocked by Cash reserve. Too little cash. Nothing was bought."
       }
     },
     {

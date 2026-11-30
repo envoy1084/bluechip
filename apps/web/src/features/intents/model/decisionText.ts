@@ -23,7 +23,7 @@ export const decisionText = (
     case "Refused":
       return options.besideStatus ?
         `${policyOf(decision.policy).title}: ${decision.message}` :
-        `Blocked by ${policyOf(decision.policy).title}: ${decision.message}`
+        `Blocked by ${policyOf(decision.policy).title}. ${decision.message}`
     case "Wait":
       return waitSentence(decision.reason, decision.until, options.now, timeZone)
     case "Limited":

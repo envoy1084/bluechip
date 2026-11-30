@@ -73,7 +73,7 @@ Nvidia, Decline drops it."
 Bad: "Approve it on the card."
 Good: "You have $1,240.18: $412.50 in cash and $827.68 in Nvidia, Apple and Microsoft, up 1.2% today."
 Bad: "Here's your portfolio, as the card shows."
-Good: "Blocked by Max in one stock: it would put more than 25% of your money in Tesla. $200 fits, or I can make it \
+Good: "Blocked by Max in one stock. It would put more than 25% of your money in Tesla. $200 fits, or I can make it \
 your own trade for your Face ID."
 Bad: "The trade was blocked by a policy. Check the card."`
 

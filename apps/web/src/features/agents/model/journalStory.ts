@@ -107,7 +107,10 @@ const tradeOf = (sentence: string, nameOf: (symbol: StockSymbol) => string): Jou
   }
 
   if (refusal !== undefined) {
-    const policy = POLICIES.map((entry) => entry.title).find((title) => refusal.startsWith(`${title}: `))
+    // "Cash reserve. It would…", or "Cash reserve: it would…" in lines written before.
+    const policy = POLICIES.map((entry) => entry.title).find((title) =>
+      refusal.startsWith(`${title}. `) || refusal.startsWith(`${title}: `)
+    )
     return {
       _tag: "Trade",
       trade,
