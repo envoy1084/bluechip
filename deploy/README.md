@@ -137,6 +137,8 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
   backstop.
 - Admins: `ADMIN_SESSION_MINUTES` (30). Add one on the server's host with `node apps/server/src/bin/admin.ts add <name>
   <admin|support>`, then `… session <id>` for a cookie (`bluechip_admin`); admins are never added through the API.
+- Automations and channels: `AUTOMATION_JITTER_SECONDS` (120), `TELEGRAM_SEND_RATE` (25); the planner's
+  `AGGREGATORS_ENABLED` (on).
 - Schedules: `RECONCILE_ENABLED`, `SCHEDULES_ENABLED`, `CHAIN_WATCH_ENABLED` (all on by default).
 
 **Compose** (only with the bundled Postgres): `COMPOSE_PROFILES=postgres`, `POSTGRES_PASSWORD`, and optionally

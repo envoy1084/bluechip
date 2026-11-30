@@ -471,12 +471,17 @@ To add a trigger, condition or action:
    catalog's `make` (`Trigger.make`, `Condition.make`, `Action.make`, on top of `Entry.make`): type, copy (title,
    summary, aliases and examples for the assistant), a config Schema, a `Field` hint per config field (units in
    `Entry.ts`), defaults, `check` against the agent it runs for, and `describe`. A trigger also says its `watcher`,
-   `marketHours` and `asks`; a condition its pure `evaluate` over `Facts` (`null` for one that needs a model, as
+   `marketHours` and `asks` (and, if it watches stocks, its case in `triggerSymbols`, which indexes
+   `automations.trigger_symbols` so a tick or a story reads only its stocks' automations); a condition its pure
+   `evaluate` over `Facts` (`null` for one that needs a model, as
    `judgment`); an action its `plan` of legs (`null` when it trades nothing). Register it in `TRIGGERS`, `CONDITIONS`
    or `ACTIONS` (`Automation.ts`); the stored unions and the API's catalog follow.
 2. **Runtime.** A trigger needs its watcher to produce it: schedule, price, portfolio or news in
    `apps/server/src/modules/automations/watchers/`, keeping its memory in `WatchState`; a new kind of watcher is wired
-   in `Services.ts`. Conditions run in `AutomationRunner`, trades are planned by `Planner.ts` (`planLegs`); nothing
+   in `Services.ts`. Schedules are claimed with `SKIP LOCKED` on every runner (`claimDue`), portfolio automations are
+   re-checked when the account's money moves (`PortfolioTriggers`, from the event log) and swept every 5 minutes, a run
+   waits out its jitter (`jitterSeconds`, `AUTOMATION_JITTER_SECONDS`) and at most 2 of a user's run at once
+   (`RunSlots`). Conditions run in `AutomationRunner`, trades are planned by `Planner.ts` (`planLegs`); nothing
    else changes for a new condition or action.
 3. **Tests.** The conformance tests (`packages/domain/test/unit/automations/Conformance.test.ts`) check every
    registered entry; add the entry's own table in `test/unit/automations/{triggers,conditions}/` (or
