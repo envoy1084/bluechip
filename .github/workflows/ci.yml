@@ -84,21 +84,8 @@ jobs:
     needs: static
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The server's tests use their own database, as `docker/postgres-init.sql` creates it locally.
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.1-pg18-trixie@sha256:2fd905ba95f99a51be207d0ff0b8d5b8538cbce7e9083b3ccfa65b93bb28b938
-        env:
-          POSTGRES_USER: bluechip
-          POSTGRES_PASSWORD: bluechip
-          POSTGRES_DB: bluechip_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U bluechip -d bluechip_test"
-          --health-interval 2s
-          --health-timeout 2s
-          --health-retries 30
+    # The server's tests start Docker Compose's Postgres (with the test databases `docker/postgres-init.sql` makes),
+    # PgBouncer, Valkey and storage themselves (`apps/server/test/setup/stores.ts`), as they do locally.
     steps:
       - uses: actions/checkout@v7
         with:
