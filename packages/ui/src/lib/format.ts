@@ -63,9 +63,20 @@ export const formatShares = (value: number): string => {
   return value < 0 && text !== "0" ? MINUS + text : text
 }
 
-/** Shares with their noun, singular only for exactly one: "1 share", "0.5 shares", "12 shares". */
+// A person reads up to 4 decimals, or 4 significant digits of a fraction under one: whichever says more.
+const shareCountFormat = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 4,
+  maximumSignificantDigits: 4,
+  roundingPriority: "morePrecision"
+})
+
+/**
+ * Shares with their noun, as a person reads them: up to 4 decimals ("12.3457 shares"), a fraction under one to 4
+ * significant digits ("0.004123 shares"), singular only for exactly one: "1 share", "0.5 shares".
+ */
 export const formatShareCount = (value: number): string => {
-  const text = formatShares(value)
+  const digits = shareCountFormat.format(Math.abs(value))
+  const text = value < 0 && digits !== "0" ? MINUS + digits : digits
   return `${text} ${text === "1" ? "share" : "shares"}`
 }
 

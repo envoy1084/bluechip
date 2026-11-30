@@ -44,16 +44,32 @@ const shareFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 })
  */
 export const formatShares = (shares: number): string => shareFormat.format(shares)
 
+// A person reads up to 4 decimals, or 4 significant digits of a fraction under one: whichever says more.
+const shareCountFormat = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 4,
+  maximumSignificantDigits: 4,
+  roundingPriority: "morePrecision"
+})
+
 /**
- * A number of shares with its noun, singular only for exactly one: `1 share`, `0.5 shares`; the same rule the web
- * app shows them by.
+ * A number of shares with its noun, as a person reads it: up to 4 decimals, a fraction under one to 4 significant
+ * digits, singular only for exactly one: `1 share`, `0.5 shares`, `12.3457 shares`, `0.004123 shares`; the same rule
+ * the web app shows them by.
+ *
+ * **Example** (A fraction of a share)
+ *
+ * ```ts import.meta.vitest
+ * import { formatShareCount } from "@bluechip/domain/policies/Format"
+ *
+ * formatShareCount(0.12345678) // => "0.1235 shares"
+ * ```
  *
  * @stability unstable
  * @category formatting
  * @since 0.0.0
  */
 export const formatShareCount = (shares: number): string => {
-  const text = formatShares(shares)
+  const text = shareCountFormat.format(shares)
   return `${text} ${text === "1" ? "share" : "shares"}`
 }
 
