@@ -5,14 +5,21 @@ describe("systemPrompt", () => {
   const base = { money: "paper", today: "2026-11-30", agents: [], memories: [], focus: null } as const
 
   it("in Telegram, only the answer after the tools is written", () => {
-    const { instructions } = systemPrompt({ ...base, surface: "telegram" })
+    const { surface } = systemPrompt({ ...base, surface: "telegram" })
 
-    assert.isTrue(instructions.includes("Write nothing before or between tool calls"))
+    assert.isTrue(surface.includes("Write nothing before or between tool calls"))
   })
 
   it("in the web app, the chat's rule doesn't apply", () => {
-    const { instructions } = systemPrompt({ ...base, surface: "web" })
+    const { surface } = systemPrompt({ ...base, surface: "web" })
 
-    assert.isFalse(instructions.includes("Write nothing before or between tool calls"))
+    assert.isFalse(surface.includes("Write nothing before or between tool calls"))
+  })
+
+  it("the instructions are the same on the web and in Telegram, so both share their cache", () => {
+    const web = systemPrompt({ ...base, surface: "web" })
+    const telegram = systemPrompt({ ...base, surface: "telegram" })
+
+    assert.strictEqual(web.instructions, telegram.instructions)
   })
 })
