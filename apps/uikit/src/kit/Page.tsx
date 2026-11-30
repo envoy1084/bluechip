@@ -44,7 +44,7 @@ export function KitPage({ title, intro, children }: {
         {names.length < 2 ? null : (
           <nav
             aria-label="On this page"
-            className="sticky top-14 z-10 -mx-4 mb-2 flex gap-1 overflow-x-auto bg-white/85 px-4 py-2 backdrop-blur [scrollbar-width:none] md:-mx-10 md:px-10"
+            className="sticky top-0 z-10 -mx-4 mb-2 flex gap-1 overflow-x-auto bg-white/85 px-4 py-2 backdrop-blur [scrollbar-width:none] md:-mx-10 md:px-10"
           >
             {names.map((name) => (
               <a
@@ -81,7 +81,7 @@ export function KitSection({ name, purpose, source, usedIn, children }: {
   const [copied, setCopied] = useState(false)
 
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="grid min-w-0 scroll-mt-28 gap-4 pt-10">
+    <section id={id} aria-labelledby={`${id}-title`} className="grid min-w-0 scroll-mt-16 gap-4 pt-10">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id={`${id}-title`} className="text-[19px] leading-tight font-semibold tracking-[-0.02em]">{name}</h2>
