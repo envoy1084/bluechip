@@ -1,4 +1,3 @@
-import type { AuditType } from "@bluechip/domain/audit/Audit"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
@@ -6,17 +5,17 @@ import { Input } from "@bluechip/ui/components/input"
 import { InputGroup, InputGroupButton, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { AUDIT_KINDS } from "../model/auditKinds.ts"
 import { AUDIT_RANGES, type AuditDays, type AuditRangePreset } from "../model/auditRange.ts"
-import { AUDIT_TYPES } from "../model/auditText.ts"
 
 // The value of "everything" in the tabs and the agent menu: Base UI's items need one.
 const ALL = "all"
 
-/** The log's filters: the kind of thing in tabs, then a search, the agent and the days. */
+/** The log's filters: the kind of thing in tabs, then a search, the agent that acted and the days. */
 export function AuditToolbar(
-  { type, onType, agentId, onAgent, agents, range, onRange, custom, onCustom, search, onSearch }: Readonly<{
-    type: AuditType | null
-    onType: (type: AuditType | null) => void
+  { subject, onSubject, agentId, onAgent, agents, range, onRange, custom, onCustom, search, onSearch }: Readonly<{
+    subject: string | null
+    onSubject: (subject: string | null) => void
     agentId: AgentId | null
     onAgent: (agentId: AgentId | null) => void
     agents: ReadonlyArray<{ readonly id: AgentId; readonly name: string }>
@@ -37,9 +36,9 @@ export function AuditToolbar(
     <div className="grid gap-3">
       <FilterTabs<string>
         label="Kind"
-        value={type ?? ALL}
-        onChange={(value) => onType(value === ALL ? null : value as AuditType)}
-        options={[{ value: ALL, label: "Everything", icon: "layers" }, ...AUDIT_TYPES]}
+        value={subject ?? ALL}
+        onChange={(value) => onSubject(value === ALL ? null : value)}
+        options={[{ value: ALL, label: "Everything", icon: "layers" }, ...AUDIT_KINDS]}
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -65,7 +64,7 @@ export function AuditToolbar(
           value={agentId ?? ALL}
           onValueChange={(value) => value !== null && onAgent(value === ALL ? null : value as AgentId)}
         >
-          <SelectTrigger size="sm" aria-label="Agent" className="w-[180px] bg-white">
+          <SelectTrigger size="sm" aria-label="Done by" className="w-[180px] bg-white">
             <Icon name="agent" size={14} className="shrink-0 text-g-500" />
             <SelectValue />
           </SelectTrigger>

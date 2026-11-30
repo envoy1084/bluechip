@@ -1,4 +1,4 @@
-import { AuditEvent, type AuditType } from "@bluechip/domain/audit/Audit"
+import { AuditEntry } from "@bluechip/domain/audit/Audit"
 import type { AgentId } from "@bluechip/domain/Ids"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -6,9 +6,12 @@ import * as Atom from "effect/reactivity/Atom"
 import * as Schema from "effect/Schema"
 import { BluechipApiClient, liveReactivityKey, securityReactivityKey } from "../../../lib/api/client.ts"
 
-/** What the log shows: a kind of thing, an agent, and the days (`from` and `to`, `YYYY-MM-DD` in local time). */
+/**
+ * What the log shows: a kind of thing (an action's subject), what one agent did, and the days (`from` and `to`,
+ * `YYYY-MM-DD` in local time).
+ */
 export interface AuditFilter {
-  readonly type: AuditType | null
+  readonly subject: string | null
   readonly agentId: AgentId | null
   readonly from: string | null
   readonly to: string | null
@@ -22,8 +25,8 @@ const startOf = (day: string, plusDays = 0) => {
 }
 
 const queryOf = (filter: AuditFilter) => ({
-  ...(filter.type === null ? {} : { type: filter.type }),
-  ...(filter.agentId === null ? {} : { agentId: filter.agentId }),
+  ...(filter.subject === null ? {} : { subject: filter.subject }),
+  ...(filter.agentId === null ? {} : { actor: "agent" as const, actorId: filter.agentId }),
   ...(filter.from === null ? {} : { from: startOf(filter.from) }),
   ...(filter.to === null ? {} : { to: startOf(filter.to, 1) })
 })
@@ -53,8 +56,8 @@ export const auditPagesAtom = Atom.family((key: string) => {
 export const exportAuditAtom = BluechipApiClient.runtime.fn(
   Effect.fnUntraced(function*(filter: AuditFilter) {
     const client = yield* BluechipApiClient
-    const events = yield* client.audit.export({ query: queryOf(filter) })
-    const encoded = yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(AuditEvent)))(events)
+    const entries = yield* client.audit.export({ query: queryOf(filter) })
+    const encoded = yield* Schema.encodeEffect(Schema.toCodecJson(Schema.Array(AuditEntry)))(entries)
     return JSON.stringify(encoded, null, 2)
   })
 )

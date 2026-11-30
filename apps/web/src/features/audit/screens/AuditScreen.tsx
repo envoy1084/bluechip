@@ -1,4 +1,3 @@
-import type { AuditType } from "@bluechip/domain/audit/Audit"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
@@ -13,8 +12,9 @@ import { localTimeZone } from "../../../lib/localTime.ts"
 import { type AuditFilter, auditPageAtom, auditPagesAtom, exportAuditAtom } from "../atoms/audit.ts"
 import { AuditProblem, AuditSkeleton, AuditTable } from "../components/AuditTable.tsx"
 import { AuditToolbar } from "../components/AuditToolbar.tsx"
+import { auditSubject } from "../model/auditDetails.ts"
 import { type AuditDays, auditDays, type AuditRangePreset, localDay } from "../model/auditRange.ts"
-import { actorLabel, auditSubject, describeAudit, matchesAuditSearch } from "../model/auditText.ts"
+import { actorLabel, describeAudit, matchesAuditSearch } from "../model/auditText.ts"
 
 /** A page that didn't load, asked for again on its own. */
 function PageProblem({ filter, pageToken, what }: Readonly<{
@@ -51,7 +51,7 @@ function AuditEmpty(
  * searched in what's loaded, and saved as JSON.
  */
 export function AuditScreen() {
-  const [type, setType] = useState<AuditType | null>(null)
+  const [subject, setSubject] = useState<string | null>(null)
   const [agentId, setAgentId] = useState<AgentId | null>(null)
   const [range, setRange] = useState<AuditRangePreset>("any")
   const [custom, setCustom] = useState<AuditDays>({ from: null, to: null })
@@ -65,7 +65,7 @@ export function AuditScreen() {
   const [exporting, setExporting] = useState(false)
   const [problem, setProblem] = useState<string | undefined>(undefined)
 
-  const filter: AuditFilter = { type, agentId, ...auditDays(range, localDay(now, timeZone), custom) }
+  const filter: AuditFilter = { subject, agentId, ...auditDays(range, localDay(now, timeZone), custom) }
   const pages = useAtomValue(auditPagesAtom(JSON.stringify({ filter, pageTokens })))
 
   const agentList = AsyncResult.isSuccess(agents) ? agents.value : []
@@ -78,15 +78,20 @@ export function AuditScreen() {
   )
   const pending = loadedCount === -1 ? undefined : pages[loadedCount]
   const nextPageToken = pending === undefined ? (loaded.at(-1)?.nextPageToken ?? null) : null
-  const events = loaded.flatMap((page) => page.items)
-  const shown = search.trim() === "" ? events : events.filter((event) =>
+  const entries = loaded.flatMap((page) => page.items)
+  const shown = search.trim() === "" ? entries : entries.filter((entry) =>
     matchesAuditSearch(
-      [describeAudit(event), actorLabel(event, agentName), auditSubject(event, agentName)?.label ?? ""],
+      [
+        describeAudit(entry, agentName),
+        actorLabel(entry, agentName),
+        auditSubject(entry, agentName)?.label ?? "",
+        entry.reason ?? ""
+      ],
       search
     )
   )
 
-  const filtered = type !== null || agentId !== null || range !== "any"
+  const filtered = subject !== null || agentId !== null || range !== "any"
 
   // A new filter starts again from its first page; a search only narrows what's loaded.
   const refilter = (change: () => void) => {
@@ -95,7 +100,7 @@ export function AuditScreen() {
   }
   const clearFilters = () =>
     refilter(() => {
-      setType(null)
+      setSubject(null)
       setAgentId(null)
       setRange("any")
     })
@@ -130,8 +135,10 @@ export function AuditScreen() {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-lg px-4 py-2.5 text-label-sm text-g-500">
         <span className="tabular-nums">
           {search.trim() === "" ?
-            `${events.length} ${events.length === 1 ? "entry" : "entries"}${nextPageToken === null ? "" : " so far"}` :
-            `${shown.length} of ${events.length} loaded ${events.length === 1 ? "entry" : "entries"} match`}
+            `${entries.length} ${entries.length === 1 ? "entry" : "entries"}${
+              nextPageToken === null ? "" : " so far"
+            }` :
+            `${shown.length} of ${entries.length} loaded ${entries.length === 1 ? "entry" : "entries"} match`}
         </span>
         {nextPageToken === null ?
           <span>That's the start of your log.</span> :
@@ -160,7 +167,7 @@ export function AuditScreen() {
         </div>
       )
     }
-    if (events.length === 0) {
+    if (entries.length === 0) {
       return (
         <AuditEmpty
           title={filtered ? "Nothing matches" : "Nothing here yet"}
@@ -191,7 +198,7 @@ export function AuditScreen() {
         />
       )
     }
-    return <AuditTable events={shown} agentName={agentName} now={now} timeZone={timeZone} footer={footer()} />
+    return <AuditTable entries={shown} agentName={agentName} now={now} timeZone={timeZone} footer={footer()} />
   }
 
   return (
@@ -207,8 +214,8 @@ export function AuditScreen() {
       }
     >
       <AuditToolbar
-        type={type}
-        onType={(next) => refilter(() => setType(next))}
+        subject={subject}
+        onSubject={(next) => refilter(() => setSubject(next))}
         agentId={agentId}
         onAgent={(next) => refilter(() => setAgentId(next))}
         agents={agentList}

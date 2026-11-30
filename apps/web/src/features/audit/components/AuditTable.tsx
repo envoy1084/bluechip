@@ -1,9 +1,10 @@
-import type { AuditEvent } from "@bluechip/domain/audit/Audit"
+import type { AuditEntry } from "@bluechip/domain/audit/Audit"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import * as Array from "effect/Array"
 import type { ReactNode } from "react"
 import { dayHeading } from "../../../lib/localTime.ts"
+import type { AgentNames } from "../model/auditText.ts"
 import { AuditRow } from "./AuditRow.tsx"
 
 const headClassName =
@@ -41,15 +42,15 @@ export function AuditProblem({ what, onRetry }: Readonly<{ what: string; onRetry
  * follows them (the next page loading, or the way to load it).
  */
 export function AuditTable(
-  { events, agentName, now, timeZone, footer }: Readonly<{
-    events: ReadonlyArray<AuditEvent>
-    agentName: (id: string) => string | undefined
+  { entries, agentName, now, timeZone, footer }: Readonly<{
+    entries: ReadonlyArray<AuditEntry>
+    agentName: AgentNames
     now: Date
     timeZone: string
     footer: ReactNode
   }>
 ) {
-  const days = Object.entries(Array.groupBy(events, (event) => dayHeading(event.at, now, timeZone)))
+  const days = Object.entries(Array.groupBy(entries, (entry) => dayHeading(entry.at, now, timeZone)))
 
   return (
     <div className="rounded-lg bg-white shadow-e2">
@@ -66,7 +67,7 @@ export function AuditTable(
             </th>
           </tr>
         </thead>
-        {days.map(([day, dayEvents]) => (
+        {days.map(([day, dayEntries]) => (
           <tbody key={day} aria-label={day}>
             <tr>
               <th
@@ -77,13 +78,13 @@ export function AuditTable(
                 <span className="flex items-baseline justify-between gap-3">
                   {day}
                   <span className="font-medium tracking-normal normal-case text-g-400 tabular-nums">
-                    {dayEvents.length} {dayEvents.length === 1 ? "entry" : "entries"}
+                    {dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}
                   </span>
                 </span>
               </th>
             </tr>
-            {dayEvents.map((event) => (
-              <AuditRow key={event.id} event={event} agentName={agentName} now={now} timeZone={timeZone} />
+            {dayEntries.map((entry) => (
+              <AuditRow key={entry.id} entry={entry} agentName={agentName} now={now} timeZone={timeZone} />
             ))}
           </tbody>
         ))}

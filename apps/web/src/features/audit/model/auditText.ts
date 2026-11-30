@@ -1,169 +1,192 @@
-import type { AuditEvent, AuditType } from "@bluechip/domain/audit/Audit"
-import type { IconName } from "@bluechip/ui/icons/icon"
+// An audit entry in words: what happened, and who did it. Names come from the entry's own summary, which the server
+// writes with the agent, stock, passkey or device's name at the time; an agent's current name wins when it's known.
+import type { AuditEntry } from "@bluechip/domain/audit/Audit"
+import { type EntitlementKey, ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
+import { formatMoney } from "@bluechip/ui/lib/format"
+import * as Predicate from "effect/Predicate"
 
-/** The kinds of thing the log filters by, in its tabs' order and words, each with its icon. */
-export const AUDIT_TYPES: ReadonlyArray<
-  { readonly value: AuditType; readonly label: string; readonly icon: IconName }
-> = [
-  { value: "intent", label: "Trades", icon: "chart-line" },
-  { value: "agent", label: "Agents", icon: "agent" },
-  { value: "automation", label: "Automations", icon: "zap" },
-  { value: "passkey", label: "Passkeys", icon: "key" },
-  { value: "recovery", label: "Recovery", icon: "shield" },
-  { value: "device", label: "Devices", icon: "desktop" },
-  { value: "channel", label: "Chats", icon: "chat" }
-]
+/** An agent's current name by its id, when the viewer's agents are loaded. */
+export type AgentNames = (id: string) => string | undefined
 
-const INTENT: Readonly<Record<string, string>> = {
-  proposed: "A trade was proposed",
-  deciding: "A trade was checked against its policies",
-  waiting: "A trade is waiting",
-  needsApproval: "A trade needs your approval",
-  awaitingSignature: "A trade is waiting for your Face ID",
-  sending: "A trade was sent",
-  confirming: "A trade is confirming",
-  filled: "A trade filled",
-  failed: "A trade failed",
-  blocked: "A policy stopped a trade",
-  declined: "You declined a trade",
-  expired: "A trade expired",
-  cancelled: "A trade was cancelled"
+const noNames: AgentNames = () => undefined
+
+// The first group of `pattern` in the entry's summary, when it matches.
+const named = (entry: Pick<AuditEntry, "summary">, pattern: RegExp): string | undefined =>
+  pattern.exec(entry.summary)?.[1]
+
+// "Buy of Nvidia: filled", as the server writes it.
+const TRADE_SUMMARY = /^(Switch|Buy|Sale) of (.+): [a-zA-Z]+$/
+
+const TRADE_NOUNS: Readonly<Record<string, (stock: string) => string>> = {
+  Buy: (stock) => `a buy of ${stock}`,
+  Sale: (stock) => `a sale of ${stock}`,
+  Switch: (stock) => `a switch out of ${stock}`
 }
 
-const ACTIONS: Readonly<Record<string, (name: string) => string>> = {
-  "agent.locking": (name) => `You locked ${name}'s policies with Face ID`,
-  "agent.active": (name) => `${name}'s policies are in force onchain`,
-  "agent.updating": (name) => `You changed ${name}'s policies with Face ID`,
-  "agent.removing": (name) => `You removed ${name} with Face ID`,
-  "agent.removed": (name) => `${name} was removed onchain`,
-  "agent.expired": (name) => `${name}'s session ended`,
-  "agent.paused": (name) => `${name} was paused`,
-  "agent.resumed": (name) => `${name} was resumed`,
-  "automation.created": () => "You made an automation",
-  "automation.deleted": () => "You deleted an automation",
-  "passkey.added": (label) => `${label} became one of your passkeys`,
-  "passkey.removed": (label) => `${label} was removed from your passkeys`,
-  "recovery.keySet": (label) => `${label} became your recovery key`,
-  "recovery.keyRemoved": (label) => `${label} stopped being your recovery key`,
-  "recovery.signedIn": () => "Someone signed in with your recovery key",
-  "recovery.requested": () => "Your recovery key asked to recover your account",
-  "recovery.cancelled": () => "A recovery was cancelled",
-  "recovery.completed": () => "Your account was recovered with your recovery key",
-  "device.signedIn": (device) => `${device} signed in`,
-  "device.signedOut": (device) => `${device} was signed out`,
-  "channel.linked": () => "A chat was linked",
-  "channel.unlinked": () => "A chat was unlinked"
+const tradeOf = (entry: Pick<AuditEntry, "summary">): string => {
+  const match = TRADE_SUMMARY.exec(entry.summary)
+  return match === null ? "a trade" : TRADE_NOUNS[match[1]!]!(match[2]!)
 }
 
-/** A string field of the event's `data`, when it has one. */
-export const auditField = (event: AuditEvent, key: string): string | undefined => {
-  const data = event.data
-  if (data === null || typeof data !== "object" || Array.isArray(data)) return undefined
-  const value = (data as Record<string, unknown>)[key]
-  return typeof value === "string" ? value : undefined
+const capitalized = (text: string) => text[0]!.toUpperCase() + text.slice(1)
+
+const INTENT: Readonly<Record<string, (trade: string) => string>> = {
+  proposed: (trade) => `${capitalized(trade)} was proposed`,
+  deciding: (trade) => `${capitalized(trade)} was checked against its rules`,
+  waiting: (trade) => `${capitalized(trade)} is waiting`,
+  needsApproval: (trade) => `${capitalized(trade)} needs your approval`,
+  awaitingSignature: (trade) => `${capitalized(trade)} is waiting for your Face ID`,
+  sending: (trade) => `${capitalized(trade)} was sent`,
+  confirming: (trade) => `${capitalized(trade)} is confirming`,
+  filled: (trade) => `${capitalized(trade)} filled`,
+  failed: (trade) => `${capitalized(trade)} failed`,
+  blocked: (trade) => `A rule stopped ${trade}`,
+  declined: (trade) => `You declined ${trade}`,
+  expired: (trade) => `${capitalized(trade)} expired`,
+  cancelled: (trade) => `${capitalized(trade)} was cancelled`
 }
 
-/** One entry of the log in words: what happened, naming the agent, passkey or device it was about. */
-export const describeAudit = (event: AuditEvent): string => {
-  if (event.action.startsWith("intent.")) {
-    return INTENT[event.action.slice("intent.".length)] ?? "A trade changed"
+const agentNameOf = (entry: AuditEntry, agentName: AgentNames): string => {
+  const id = entry.target?.type === "agent" ? entry.target.id : null
+  return (id === null ? undefined : agentName(id)) ?? named(entry, /^(.+): [a-z]+$/) ?? "An agent"
+}
+
+const AGENT: Readonly<Record<string, (name: string, byBluechip: boolean) => string>> = {
+  lock: (name) => `You locked ${name}'s rules with Face ID`,
+  change: (name) => `You changed ${name}'s rules with Face ID`,
+  renew: (name) => `You renewed ${name}'s key with Face ID`,
+  revoke: (name) => `You removed ${name}`,
+  pause: (name, byBluechip) => byBluechip ? `bluechip paused ${name}` : `You paused ${name}`,
+  resume: (name) => `You resumed ${name}`,
+  expire: (name) => `${name}'s key expired`
+}
+
+/** An entitlement's value as people read it: "on", "$5.00", "30 minutes", "10". */
+const valueText = (key: EntitlementKey, value: unknown): string => {
+  if (typeof value === "boolean") return value ? "on" : "off"
+  if (Array.isArray(value)) return value.join(", ")
+  if (typeof value !== "number") return String(value)
+  switch (ENTITLEMENTS[key].unit) {
+    case "usd":
+      return formatMoney(value)
+    case "seconds":
+      return value % 60 === 0 ? `${value / 60} minutes` : `${value} seconds`
+    case "days":
+      return `${value} days`
+    default:
+      return String(value)
   }
-  const named = auditField(event, "name") ?? auditField(event, "label") ?? auditField(event, "device")
-  if (event.action === "device.signedOut" && auditField(event, "device") === undefined) {
-    return "Every other device was signed out"
+}
+
+const isEntitlementKey = (key: unknown): key is EntitlementKey => typeof key === "string" && key in ENTITLEMENTS
+
+const overrideSet = (entry: AuditEntry): string => {
+  const changes = entry.changes
+  const fields: Readonly<Record<string, unknown>> = Predicate.isObject(changes) && !Array.isArray(changes) ?
+    changes as Readonly<Record<string, unknown>> :
+    {}
+  const key = fields["key"]
+  if (!isEntitlementKey(key)) return "bluechip changed your plan's limits"
+  const value = fields["value"]
+  return typeof value === "boolean" ?
+    `bluechip turned ${ENTITLEMENTS[key].noun} ${value ? "on" : "off"} for you` :
+    `bluechip set your ${ENTITLEMENTS[key].noun} to ${valueText(key, value)}`
+}
+
+const overrideRemoved = (entry: AuditEntry): string => {
+  const key = entry.target?.id
+  return isEntitlementKey(key) ?
+    `Your ${ENTITLEMENTS[key].noun} went back to your plan's` :
+    "A limit went back to your plan's"
+}
+
+const planName = (entry: AuditEntry): string => {
+  const name = entry.target?.id.split("@")[0] ?? ""
+  return name === "" ? "another plan" : `the ${capitalized(name)} plan`
+}
+
+/** One entry in words: what happened, naming the agent, stock, passkey or device it was about. */
+export const describeAudit = (entry: AuditEntry, agentName: AgentNames = noNames): string => {
+  const [subject, verb] = entry.action.split(".") as [string, string]
+
+  switch (subject) {
+    case "intent":
+      return INTENT[verb]?.(tradeOf(entry)) ?? `${capitalized(tradeOf(entry))} changed`
+    case "agent":
+      return AGENT[verb]?.(agentNameOf(entry, agentName), entry.actor === "system") ?? entry.summary
   }
-  const describe = ACTIONS[event.action]
-  return describe === undefined ? event.action : describe(named ?? "A passkey")
+
+  switch (entry.action) {
+    case "account.create":
+      return "You opened your account"
+    case "auth.signIn": {
+      const device = named(entry, / on (.+)$/) ?? "a device"
+      return entry.summary.includes("recovery key") ?
+        `Someone signed in with your recovery key on ${device}` :
+        `You signed in on ${device}`
+    }
+    case "auth.signOut":
+      return `${named(entry, /^(.+) signed out$/) ?? "A device"} was signed out`
+    case "owner.add":
+      return `${named(entry, /^(.+) added as an owner$/) ?? "A passkey"} became one of your passkeys`
+    case "owner.remove":
+      return `${named(entry, /^(.+) removed as an owner$/) ?? "A passkey"} was removed from your passkeys`
+    case "recoveryKey.add":
+      return `${named(entry, /^(.+) set up for recovery$/) ?? "A passkey"} became your recovery key`
+    case "recoveryKey.remove":
+      return `${named(entry, /^(.+) removed$/) ?? "A passkey"} stopped being your recovery key`
+    case "recovery.request":
+      return "Your recovery key asked to recover your account"
+    case "recovery.complete":
+      return "Your account was recovered with your recovery key"
+    case "recovery.cancel":
+      return "A recovery was cancelled"
+    case "automation.created":
+      return `You made the automation ${named(entry, /^(.+): created$/) ?? ""}`.trimEnd()
+    case "automation.deleted":
+      return `You deleted the automation ${named(entry, /^(.+): deleted$/) ?? ""}`.trimEnd()
+    case "withdrawal.send":
+      return `You withdrew ${named(entry, /^Withdrew (.+) of USDC$/) ?? "money"} to another wallet`
+    case "channel.link":
+      return "You linked Telegram"
+    case "channel.unlink":
+      return entry.reason === "blocked" ? "Telegram was unlinked when the bot was blocked" : "You unlinked Telegram"
+    case "override.set":
+      return overrideSet(entry)
+    case "override.removed":
+      return overrideRemoved(entry)
+    case "plan.assigned":
+      return `bluechip moved you to ${planName(entry)}`
+    case "support.view":
+      return "bluechip support looked at your history"
+    default:
+      return entry.summary
+  }
 }
 
 // What your recovery key did is told as its own, not yours: someone else may hold it.
-const BY_RECOVERY_KEY = new Set(["recovery.signedIn", "recovery.requested", "recovery.completed"])
+const BY_RECOVERY_KEY = new Set(["recovery.request", "recovery.complete"])
 
-/**
- * Who acted, in words: an agent by its name when `agentName` knows it (or the entry carries it); your recovery key
- * for what it did.
- */
-export const actorLabel = (event: AuditEvent, agentName: (id: string) => string | undefined = () => undefined) => {
-  switch (event.actor) {
-    case "owner":
-      return BY_RECOVERY_KEY.has(event.action) ? "Your recovery key" : "You"
-    case "agent": {
-      const id = event.actorId ?? event.agentId
-      return (id === null ? undefined : agentName(id)) ?? auditField(event, "name") ?? "An agent"
-    }
-    case "assistant":
-      return "The assistant"
+const byRecoveryKey = (entry: AuditEntry) =>
+  BY_RECOVERY_KEY.has(entry.action) || (entry.action === "auth.signIn" && entry.summary.includes("recovery key"))
+
+/** Who acted, in words: you, an agent by its name, your recovery key for what it did, or bluechip. */
+export const actorLabel = (entry: AuditEntry, agentName: AgentNames = noNames): string => {
+  switch (entry.actor) {
+    case "user":
+      return byRecoveryKey(entry) ? "Your recovery key" : "You"
+    case "agent":
+      return (entry.actorId === null ? undefined : agentName(entry.actorId)) ?? "An agent"
     case "automation":
       return "An automation"
+    case "assistant":
+      return "The assistant"
     case "system":
       return "bluechip"
-  }
-}
-
-/** The kind of thing an entry is about, by its action's subject (`intent.filled` is an `intent`). */
-export const auditTypeOf = (event: AuditEvent): AuditType | undefined =>
-  AUDIT_TYPES.find((type) => event.action.startsWith(`${type.value}.`))?.value
-
-/** How an entry reads at a glance: went well, went wrong, waits on you, or plain. */
-export type AuditTone = "gain" | "loss" | "warn" | "plain"
-
-const TONES: Readonly<Record<string, AuditTone>> = {
-  "intent.filled": "gain",
-  "intent.failed": "loss",
-  "intent.blocked": "loss",
-  "intent.needsApproval": "warn",
-  "intent.awaitingSignature": "warn",
-  "agent.active": "gain",
-  "agent.removed": "loss",
-  "passkey.added": "gain",
-  "passkey.removed": "loss",
-  "recovery.keySet": "gain",
-  "recovery.signedIn": "warn",
-  "recovery.requested": "warn",
-  "recovery.completed": "warn",
-  "channel.linked": "gain"
-}
-
-export const auditTone = (event: AuditEvent): AuditTone => TONES[event.action] ?? "plain"
-
-/** Where an entry's subject lives in the app, and its name there. */
-export type AuditSubject =
-  | { readonly _tag: "Agent"; readonly agentId: string; readonly label: string }
-  | { readonly _tag: "Trade"; readonly agentId: string | null; readonly label: string }
-  | { readonly _tag: "Automation"; readonly automationId: string; readonly label: string }
-  | { readonly _tag: "Security"; readonly label: string }
-  | { readonly _tag: "Chats"; readonly label: string }
-
-const PLATFORMS: Readonly<Record<string, string>> = { telegram: "Telegram" }
-
-/** The thing an entry is about, to link to: its agent, trade, automation, security setting or chat. */
-export const auditSubject = (
-  event: AuditEvent,
-  agentName: (id: string) => string | undefined = () => undefined
-): AuditSubject | undefined => {
-  const agentLabel = (id: string) => agentName(id) ?? auditField(event, "name") ?? "An agent"
-
-  switch (auditTypeOf(event)) {
-    case "intent": {
-      const label = event.agentId === null ? "Your trade" : `${agentLabel(event.agentId)}'s trade`
-      return { _tag: "Trade", agentId: event.agentId, label }
-    }
-    case "agent":
-      return { _tag: "Agent", agentId: event.subjectId, label: agentLabel(event.subjectId) }
-    case "automation":
-      return { _tag: "Automation", automationId: event.subjectId, label: "Automation" }
-    case "passkey":
-      return { _tag: "Security", label: auditField(event, "label") ?? "Passkeys" }
-    case "recovery":
-      return { _tag: "Security", label: auditField(event, "label") ?? "Recovery" }
-    case "device":
-      return { _tag: "Security", label: auditField(event, "device") ?? "Devices" }
-    case "channel": {
-      const platform = auditField(event, "platform")
-      return { _tag: "Chats", label: (platform === undefined ? undefined : PLATFORMS[platform]) ?? "Chats" }
-    }
-    case undefined:
-      return undefined
+    case "admin":
+      return "bluechip's team"
+    case "support":
+      return "bluechip support"
   }
 }
 
