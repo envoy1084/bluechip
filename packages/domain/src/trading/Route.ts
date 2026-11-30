@@ -11,6 +11,7 @@
  */
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { Payer } from "../gas/Gas.ts"
 import { Asset } from "../policies/Rebalance.ts"
 import { Venue } from "../policies/Venues.ts"
 
@@ -125,6 +126,19 @@ export class RoutePlan extends Schema.Class<RoutePlan>("@bluechip/domain/trading
   candidates: Schema.Array(Candidate),
   chosen: Schema.Int,
   choice: Choice
+}) {}
+
+/**
+ * A sent trade's route plan, with what its gas cost in dollars and who paid it (bluechip's sponsored gas, or your
+ * cash) once its operation is in a block; `null` until then.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class SentRoute extends Schema.Class<SentRoute>("@bluechip/domain/trading/Route/SentRoute")({
+  plan: RoutePlan,
+  gas: Schema.NullOr(Schema.Struct({ usd: Schema.Number, payer: Payer }))
 }) {}
 
 /**

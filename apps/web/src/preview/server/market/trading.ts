@@ -3,6 +3,8 @@
 import { BluechipApi } from "@bluechip/domain/Api"
 import { Conflict, NotFound } from "@bluechip/domain/Errors"
 import type { Intent, IntentStatus } from "@bluechip/domain/intents/Intent"
+import { Shares, valueOf } from "@bluechip/domain/market/Units"
+import { SentRoute } from "@bluechip/domain/trading/Route"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Layer from "effect/Layer"
@@ -82,7 +84,16 @@ const IntentsHandlers = HttpApiBuilder.group(
             tokenOut: buy ? trade.symbol : "USDC",
             amountIn: buy ? trade.usdc : trade.shares
           })
-          return Effect.fromResult(Result.mapError(plan, () => new NotFound({ resource: "route", id: params.id })))
+          // Filled, its gas was paid: the chosen route's, sponsored, in dollars.
+          const sent = Result.map(plan, (plan) => {
+            const gasCost = plan.candidates[plan.chosen]?.gasCost ?? BigInt(0)
+            const usdc = buy ? valueOf(Shares.make(gasCost), trade.price) : gasCost
+            const gas = trade.status === "filled"
+              ? { usd: Number(usdc) / 1_000_000, payer: "sponsored" as const }
+              : null
+            return new SentRoute({ plan, gas })
+          })
+          return Effect.fromResult(Result.mapError(sent, () => new NotFound({ resource: "route", id: params.id })))
         }),
       preview: ({ payload }) =>
         inWorld(preview, (world, now) =>

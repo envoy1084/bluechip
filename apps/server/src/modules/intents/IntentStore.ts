@@ -18,7 +18,7 @@ import {
 } from "@bluechip/domain/intents/Intent"
 import { journalOfIntent } from "@bluechip/domain/journal/Journal"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import type { RoutePlan } from "@bluechip/domain/trading/Route"
+import { type RoutePlan, SentRoute } from "@bluechip/domain/trading/Route"
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -48,6 +48,7 @@ import { agents } from "../agents/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { AgentJournal } from "../journal/AgentJournal.ts"
+import { usageEvents } from "../plans/tables.ts"
 import type { PlannedRoute } from "../routing/RoutePlanner.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { intentRoutes, intents } from "./tables.ts"
@@ -181,6 +182,8 @@ export class IntentStore extends Context.Service<IntentStore, {
   readonly routed: (row: IntentRow, planned: PlannedRoute) => Effect.Effect<void>
   /** The intent's latest plan, if it has been planned. */
   readonly plan: (owner: Owner, id: string) => Effect.Effect<RoutePlan, NotFound>
+  /** The intent's latest plan, with what its gas cost and who paid once its operation is in a block. */
+  readonly sent: (owner: Owner, id: string) => Effect.Effect<SentRoute, NotFound>
 }>()("@bluechip/server/IntentStore") {
   static readonly layer = Layer.effect(
     IntentStore,
@@ -539,9 +542,29 @@ export class IntentStore extends Context.Service<IntentStore, {
         return planned.plan
       })
 
+      const sent = Effect.fn("IntentStore.sent")(function*(owner: Owner, id: string) {
+        const row = yield* owned(owner, id)
+        const planned = yield* plan(owner, id)
+        if (row.userOpHash === null) return new SentRoute({ plan: planned, gas: null })
+
+        // What its receipt cost is metered against its payer's budget, the operation's hash its fact.
+        const [paid] = yield* db.select({ meter: usageEvents.meter, usd: usageEvents.quantity }).from(usageEvents)
+          .where(and(
+            eq(usageEvents.userId, owner.id),
+            eq(usageEvents.fact, row.userOpHash),
+            inArray(usageEvents.meter, ["gas.sponsoredUsd", "gas.usdcUsd"])
+          ))
+          .pipe(Effect.orDie)
+        const gas = paid === undefined ?
+          null :
+          { usd: paid.usd, payer: paid.meter === "gas.sponsoredUsd" ? "sponsored" as const : "usdc" as const }
+        return new SentRoute({ plan: planned, gas })
+      })
+
       return IntentStore.of({
         routed,
         plan,
+        sent,
         find,
         owned,
         byTrade,

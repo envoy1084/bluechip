@@ -21,7 +21,7 @@ import {
 import { AgentId, IntentId, RequestId, SigningRequestId } from "../Ids.ts"
 import { Decision, Intent, IntentRequest, IntentSource, IntentStatus, Leg } from "../intents/Intent.ts"
 import { Page, PageQuery } from "../Page.ts"
-import { RoutePlan } from "../trading/Route.ts"
+import { SentRoute } from "../trading/Route.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
 
 const TradeErrors = [
@@ -81,8 +81,8 @@ export class IntentsApi extends HttpApiGroup.make("intents").add(
   }),
   HttpApiEndpoint.get("route", "/intents/:id/route", {
     params: { id: IntentId },
-    /** The route it was sent with, every candidate compared and why it won. */
-    success: RoutePlan,
+    /** The route it was sent with, every candidate compared and why it won, and its gas once paid. */
+    success: SentRoute,
     error: NotFound
   }),
   HttpApiEndpoint.get("approvals", "/approvals", {

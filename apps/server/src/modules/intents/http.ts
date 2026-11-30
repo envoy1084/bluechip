@@ -17,7 +17,7 @@ export const IntentsHandlers = HttpApiBuilder.group(
       create: ({ payload }) => CurrentUser.use((user) => intents.create(user, payload)),
       list: ({ query }) => CurrentUser.use((user) => intents.list(user, query)),
       intent: ({ params }) => CurrentUser.use((user) => intents.find(user, params.id)),
-      route: ({ params }) => CurrentUser.use((user) => store.plan(user, params.id)),
+      route: ({ params }) => CurrentUser.use((user) => store.sent(user, params.id)),
       approvals: () => CurrentUser.use((user) => intents.approvals(user)),
       approve: ({ params, payload }) => CurrentUser.use((user) => intents.approve(user, params.id, payload.requestId)),
       confirm: ({ params, payload }) => CurrentUser.use((user) => intents.confirm(user, params.id, payload.credential)),

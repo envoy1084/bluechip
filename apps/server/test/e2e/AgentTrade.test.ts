@@ -58,5 +58,55 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
           ["active", "filled", 0, ["single"]]
         )
       }))
+
+    it.effect("GET /api/intents/:id/route: the filled trade's plan, and the gas it paid", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        yield* devnet.fund(user.account, "USDC", 200_000_000n)
+
+        const lock = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Buyer" as never, template: null, spec: nvdaAgent }
+        })
+        yield* user.client.agents.confirm({
+          params: { id: lock.id },
+          payload: { credential: user.passkey.assert(lock.options["challenge"] as string) }
+        })
+        yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
+          Effect.repeat({
+            until: (current) => current.status !== "locking" && current.status !== "draft",
+            schedule: Schedule.spaced("250 millis"),
+            times: 20
+          })
+        )
+        const created = yield* user.client.intents.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            agentId: lock.agent.id,
+            leg: { symbol: "NVDA", side: "buy", amount: { usdc: Usdc.make(20_000_000n) } }
+          }
+        })
+        const id = (created as { readonly id: IntentId }).id
+        yield* user.client.intents.intent({ params: { id } }).pipe(
+          Effect.repeat({
+            until: (intent) => ["filled", "failed", "blocked", "expired", "cancelled"].includes(intent.status),
+            schedule: Schedule.spaced("250 millis"),
+            times: 30
+          })
+        )
+
+        const sent = yield* user.client.intents.route({ params: { id } })
+
+        assert.deepStrictEqual(
+          [
+            sent.plan.route.legs.map((leg) => leg.venue),
+            sent.plan.route.amountIn,
+            sent.gas?.payer,
+            (sent.gas?.usd ?? 0) > 0
+          ],
+          [["single"], 20_000_000n, "usdc", true]
+        )
+      }))
   })
 })
