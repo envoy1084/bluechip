@@ -6,6 +6,7 @@
  * @since 0.0.0
  */
 import * as Toolkit from "effect/ai/Toolkit"
+import { AccountToolkit } from "./AccountTools.ts"
 import {
   ChangeAgentPolicies,
   DraftAgent,
@@ -77,7 +78,7 @@ export const CoreToolkit = Toolkit.make(
  * @category toolkits
  * @since 0.0.0
  */
-export const BluechipToolkit = Toolkit.merge(CoreToolkit, PerformanceToolkit)
+export const BluechipToolkit = Toolkit.merge(CoreToolkit, PerformanceToolkit, AccountToolkit)
 
 /**
  * The name the server gives Anthropic's web search tool in the toolkit it runs (`AnthropicTool.WebSearch_20250305`):
