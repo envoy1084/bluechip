@@ -1,6 +1,5 @@
 import { Budget, costMicros, type TokenUsage } from "@bluechip/domain/assistant/Budget"
 import { and, eq, sql } from "drizzle-orm"
-import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -16,6 +15,7 @@ import {
 } from "../../platform/telemetry/Metrics.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import type { AiGeneration } from "../analytics/LlmEvents.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { usageBudgets } from "./tables.ts"
 
@@ -67,10 +67,14 @@ export class Budgets extends Context.Service<Budgets, {
     Effect.gen(function*() {
       const db = yield* Database
       const analytics = yield* Analytics
-      const dollars = yield* Config.Number("ASSISTANT_DAILY_BUDGET").pipe(Config.withDefault(1))
-      const limitMicros = Math.round(dollars * 1_000_000)
+      const entitlements = yield* Entitlements
+      // The day's budget is the user's plan's (`assistant.usdPerDay`).
+      const limitOf = (owner: Owner) =>
+        entitlements.limitOf(owner.id, "assistant.usdPerDay").pipe(
+          Effect.map((dollars) => Math.round(dollars * 1_000_000))
+        )
 
-      const budgetOf = (day: string, row: typeof usageBudgets.$inferSelect | undefined) =>
+      const budgetOf = (day: string, row: typeof usageBudgets.$inferSelect | undefined, limitMicros: number) =>
         new Budget({
           day,
           inputTokens: row?.inputTokens ?? 0,
@@ -85,7 +89,7 @@ export class Budgets extends Context.Service<Budgets, {
           eq(usageBudgets.userId, owner.id as `user_${string}`),
           eq(usageBudgets.day, day)
         )).pipe(Effect.orDie)
-        return budgetOf(day, row)
+        return budgetOf(day, row, yield* limitOf(owner))
       })
 
       const record = Effect.fn("Budgets.record")(function*(
@@ -98,6 +102,7 @@ export class Budgets extends Context.Service<Budgets, {
         const day = DateTime.formatIsoDateUtc(yield* DateTime.now)
         const input = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
         const cost = costMicros(model, usage)
+        const limitMicros = yield* limitOf(owner)
 
         const [row] = yield* db.insert(usageBudgets).values({
           userId: owner.id as `user_${string}`,
@@ -148,7 +153,10 @@ export class Budgets extends Context.Service<Budgets, {
           $ai_span_id: spanId,
           ...(analytics.capturesText ? { $ai_input, $ai_output_choices } : {})
         }, { id: spanId })
-        return budgetOf(day, row)
+        // The meter the usage page reads; the day's budget above is what stops the assistant.
+        yield* entitlements.consume(owner.id, "assistant.usd", cost / 1_000_000, { fact: spanId, limited: false })
+          .pipe(Effect.orDie)
+        return budgetOf(day, row, limitMicros)
       })
 
       return Budgets.of({ today, record })

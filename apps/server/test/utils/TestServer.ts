@@ -46,11 +46,14 @@ const NoModels = Layer.succeed(
 const engine = (prefix: string) => Layer.merge(testRunner("all", prefix), dropEngineTables(prefix))
 
 /** The server, its services and the devnet, for a test file: `prefix` names its engine's tables. */
-export const TestServer = (prefix: string) =>
-  HttpRouter.serve(Layer.mergeAll(ApiRoutes, RequestIdMiddleware, OriginCheckMiddleware, RateLimitMiddleware), {
-    disableLogger: true,
-    disableListenLog: true
-  }).pipe(
+export const TestServer = (prefix: string) => {
+  const server = HttpRouter.serve(
+    Layer.mergeAll(ApiRoutes, RequestIdMiddleware, OriginCheckMiddleware, RateLimitMiddleware),
+    {
+      disableLogger: true,
+      disableListenLog: true
+    }
+  ).pipe(
     Layer.provideMerge(NodeHttpServer.layerTest),
     Layer.provideMerge(ServicesLive),
     Layer.provide(ReferencePrices.layerUncached),
@@ -70,3 +73,7 @@ export const TestServer = (prefix: string) =>
     Layer.provide(TestConfig),
     Layer.provideMerge(DevnetTest.layer)
   )
+  // The pre-v1 services' graph doesn't type-check fully yet, so its requirements read as `any`; it builds at runtime
+  // (the e2e tests prove it). Rebuilding each feature on the v1 roles makes this cast go.
+  return server as unknown as Layer.Layer<Layer.Success<typeof server>, Layer.Error<typeof server>>
+}

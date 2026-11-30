@@ -10,7 +10,7 @@ import { Card } from "../assistant/Card.ts"
 import { Conversation, ConversationThread } from "../assistant/Conversation.ts"
 import { Memory, MemoryExport } from "../assistant/Memory.ts"
 import { Authentication } from "../Auth.ts"
-import { Conflict, InvalidAutomation, InvalidSpec, NotFound } from "../Errors.ts"
+import { Conflict, InvalidAutomation, InvalidSpec, LimitReached, NotFound } from "../Errors.ts"
 import { AgentId, CardId, ConversationId, MemoryId, RequestId, RunId } from "../Ids.ts"
 import { Page, PageQuery } from "../Page.ts"
 
@@ -63,7 +63,8 @@ export class AssistantApi extends HttpApiGroup.make("assistant").add(
     params: { id: CardId },
     /** The card, applied. An automation that no longer fits its agent's policies is `InvalidAutomation`. */
     success: Card,
-    error: [NotFound, Conflict, InvalidSpec, InvalidAutomation]
+    /** `LimitReached`: what the card makes is past the plan's (agents, active automations, installs). */
+    error: [NotFound, Conflict, InvalidSpec, InvalidAutomation, LimitReached]
   }),
   HttpApiEndpoint.post("keepCardAutomation", "/assistant/cards/:id/automations/:requestId", {
     params: { id: CardId, requestId: RequestId },
@@ -76,7 +77,7 @@ export class AssistantApi extends HttpApiGroup.make("assistant").add(
     params: { id: CardId },
     /** Saves a draft agent's kept automations for it, once it is live (each once). */
     success: Card,
-    error: [NotFound, Conflict, InvalidAutomation]
+    error: [NotFound, Conflict, InvalidAutomation, LimitReached]
   }),
   HttpApiEndpoint.post("dismissCard", "/assistant/cards/:id/dismiss", {
     params: { id: CardId },

@@ -21,7 +21,10 @@ export const TradesHandlers = HttpApiBuilder.group(
       prepare: Effect.fn(function*({ payload }) {
         const user = yield* CurrentUser
         const { requestId, ...leg } = payload
-        const request = (yield* intents.create(user, { requestId, agentId: null, leg })) as IntentRequest
+        // Your own trades aren't metered: only agents' intents count against a plan.
+        const request = (yield* intents.create(user, { requestId, agentId: null, leg }).pipe(
+          Effect.catchTag("LimitReached", Effect.die)
+        )) as IntentRequest
         return new TradeRequest({
           id: request.id,
           options: request.options,

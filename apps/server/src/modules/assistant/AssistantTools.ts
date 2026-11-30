@@ -3,12 +3,14 @@ import { AgentRequest } from "@bluechip/domain/agents/Agent"
 import type { Card } from "@bluechip/domain/assistant/Card"
 import { AutomationDraft, describeAutomation } from "@bluechip/domain/automations/Automation"
 import { defaultAutomations } from "@bluechip/domain/automations/Templates"
+import type { LimitReached } from "@bluechip/domain/Errors"
 import { type Address, type AgentId, RequestId, SavedTemplateId } from "@bluechip/domain/Ids"
 import { describeDecision } from "@bluechip/domain/intents/Describe"
 import { type Intent, IntentRequest, type Leg } from "@bluechip/domain/intents/Intent"
 import { rebalanceLegs } from "@bluechip/domain/intents/RebalanceLegs"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, Usdc } from "@bluechip/domain/market/Units"
+import { limitSentence } from "@bluechip/domain/plans/Limits"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { catalogInfo, compareSpecs, complete, describeSpec, SpecCheck } from "@bluechip/domain/policies/Catalog"
 import { formatDollars } from "@bluechip/domain/policies/Format"
@@ -65,12 +67,15 @@ type Failure =
   | { readonly _tag: "QuoteUnavailable"; readonly symbol: string; readonly reason: string }
   | { readonly _tag: "PriceCheckFailed"; readonly symbol: string }
   | { readonly _tag: "Unavailable" | "ChainError" | "AlpacaError" }
+  | LimitReached
 
 // What a service's failure means to the model, in words it can pass on.
 const problemOf = (failure: Failure): ToolProblem => {
   switch (failure._tag) {
     case "ToolProblem":
       return failure
+    case "LimitReached":
+      return new ToolProblem({ problem: limitSentence(failure, null) })
     case "NotFound":
       return new ToolProblem({ problem: `There is no ${failure.resource} ${failure.id} for this user.` })
     case "Conflict":
