@@ -6,6 +6,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
+import { EventLog } from "../../src/platform/eventlog/EventLog.ts"
 import { nvdaAgent } from "../fixtures/Specs.ts"
 import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
@@ -15,7 +16,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_sess
   timeout: "60 seconds"
 })("an agent's sessions", (it) => {
   describe("POST /api/agents/:id/sessions and /renew", () => {
-    it.effect("locked, then changed to a $100 largest trade, then renewed: each lands, the agent active throughout", () =>
+    it.effect("locked, then changed to a $100 largest trade, then renewed: each lands once, the agent active throughout", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const lock = yield* user.client.agents.create({
@@ -66,10 +67,20 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_sess
           payload: { credential: user.passkey.assert(renewal.options["challenge"] as string) }
         })
         const renewed = yield* settled
+        const told = yield* (yield* EventLog).read({
+          userId: user.id,
+          types: ["AgentLocked", "AgentChanged", "AgentRenewed"],
+          limit: 10
+        })
 
         assert.deepStrictEqual(
           [locked.status, configOf(changed.spec.policies, tradeSize)?.maxPerTrade, renewed.status],
           ["active", 100_000_000n, "active"]
+        )
+        // Each landed once, with the change tighter than the lock.
+        assert.deepStrictEqual(
+          told.map(({ event }) => event._tag === "AgentChanged" ? [event._tag, event.looser] : [event._tag]),
+          [["AgentLocked"], ["AgentChanged", false], ["AgentRenewed"]]
         )
       }))
   })
