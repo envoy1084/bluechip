@@ -1,6 +1,6 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs"
 import { useRender } from "@base-ui/react/use-render"
-import type { ComponentProps, ReactNode } from "react"
+import { type ComponentProps, type ReactNode, useLayoutEffect, useRef } from "react"
 import { cn } from "../lib/cn.ts"
 
 export interface TabsProps extends BaseTabs.Root.Props {
@@ -98,10 +98,24 @@ export function TabsPanel({ className, ...props }: BaseTabs.Panel.Props) {
  * (`data-status="active"` or `aria-current="page"`).
  */
 export function TabsNav(
-  { className, children, ...props }: ComponentProps<"nav"> & { readonly children: ReactNode }
+  { className, children, ...props }: Omit<ComponentProps<"nav">, "ref"> & { readonly children: ReactNode }
 ) {
+  const nav = useRef<HTMLElement>(null)
+
+  // On a phone the tabs scroll sideways: the current page's tab stays in sight after every navigation.
+  useLayoutEffect(() => {
+    const bar = nav.current
+    const current = bar?.querySelector<HTMLElement>("[aria-current=page], [data-status=active]")
+    if (bar === null || current === null || current === undefined) return
+    const start = current.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft
+    const end = start + current.offsetWidth
+    if (start < bar.scrollLeft) bar.scrollLeft = start - 8
+    else if (end > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = end - bar.clientWidth + 8
+  })
+
   return (
     <nav
+      ref={nav}
       data-slot="tabs-nav"
       className={cn("-mx-1 max-w-full overflow-x-auto px-1 [scrollbar-width:none]", className)}
       {...props}
