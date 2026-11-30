@@ -25,7 +25,8 @@ import {
   rulesMoments
 } from "../../../model/journalTimeline.ts"
 import { useAgentPage } from "../AgentPageContext.ts"
-import { type AutomationTrigger, JournalLineRow } from "./JournalLines.tsx"
+import { JournalLineRow } from "./JournalLines.tsx"
+import type { AutomationTrigger } from "./lines/RunLine.tsx"
 
 function Loading() {
   return (
