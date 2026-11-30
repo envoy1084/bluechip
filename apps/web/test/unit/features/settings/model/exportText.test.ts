@@ -59,8 +59,7 @@ describe("exportRow", () => {
           kind: "audit",
           format: "csv",
           status: "ready",
-          requestedAt: "on Mon 23 Nov",
-          expiresOn: "Mon 30 Nov"
+          requestedAt: "on Mon 23 Nov"
         }
       },
       {

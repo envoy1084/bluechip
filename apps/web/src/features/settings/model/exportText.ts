@@ -21,8 +21,8 @@ const askedAt = (at: DateTime.Utc, now: Date, timeZone: string): string => {
 }
 
 /**
- * An export's row at `now`: a ready one links to its file until its link runs out, then says so; the day it runs out
- * in the viewer's zone.
+ * An export's row at `now`: a ready one links to its file until the day its link runs out (in the viewer's zone), then
+ * only says it ran out.
  */
 export const exportRow = (exported: Export, now: Date, timeZone: string): ExportRowWords => {
   const lasts = exported.expiresAt !== null && DateTime.toEpochMillis(exported.expiresAt) > now.getTime()
@@ -32,9 +32,11 @@ export const exportRow = (exported: Export, now: Date, timeZone: string): Export
     ...(exported.taxYear === null ? {} : { taxYear: exported.taxYear }),
     status: exported.status,
     requestedAt: askedAt(exported.createdAt, now, timeZone),
-    ...(exported.status === "ready" && lasts && exported.url !== null ? { href: exported.url } : {}),
-    ...(exported.status === "ready" && exported.expiresAt !== null ?
-      { expiresOn: formatDate(DateTime.toDateUtc(exported.expiresAt), { timeZone, time: false }) } :
+    ...(exported.status === "ready" && lasts && exported.url !== null ?
+      {
+        href: exported.url,
+        expiresOn: formatDate(DateTime.toDateUtc(exported.expiresAt!), { timeZone, time: false })
+      } :
       {})
   }
 }

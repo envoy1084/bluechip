@@ -18,7 +18,7 @@ import * as Layer from "effect/Layer"
 import { ACCOUNT_ADDRESS, USER_ID } from "../../world/cast.ts"
 import { previewId } from "../../world/ids.ts"
 import { pageOf } from "../account/pages.ts"
-import { freePlanUsage } from "../account/plan.ts"
+import { scenarioPlanUsage } from "../account/plan.ts"
 import { Preview } from "../Preview.ts"
 
 const ROLE_KEY = "bluechip.preview.adminRole"
@@ -91,7 +91,7 @@ const AdminHandlers = HttpApiBuilder.group(
       usage: ({ params }) =>
         Effect.gen(function*() {
           yield* userExists(params.id)
-          const base = yield* freePlanUsage
+          const base = yield* scenarioPlanUsage
           const now = yield* DateTime.now
           const entitlements = resolve(FREE_PLAN, overrides, now)
           return new PlanUsage({

@@ -1,0 +1,38 @@
+import { PlanCard } from "@bluechip/ui/bluechip/plan-card"
+import { UsageList } from "@bluechip/ui/bluechip/usage-list"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import { AppPage } from "../../../components/layout/AppPage.tsx"
+import { localTimeZone } from "../../../lib/localTime.ts"
+import { planLabel, usageItems } from "../../../lib/usageWords.ts"
+import { planAtom } from "../atoms/settings.ts"
+import { overridesNote, planIncludes } from "../model/planText.ts"
+
+/** Your plan: what it includes as resolved for you, anything bluechip changed for you alone, and what you've used. */
+export function PlanScreen() {
+  const plan = useAtomValue(planAtom)
+  const refresh = useAtomRefresh(planAtom)
+  const timeZone = localTimeZone()
+
+  if (!AsyncResult.isSuccess(plan)) {
+    const state = AsyncResult.isFailure(plan) ? "error" : "loading"
+    return (
+      <AppPage title="Your plan">
+        <PlanCard state={state} name="" includes={[]} onRetry={refresh} />
+        <UsageList state={state} items={[]} onRetry={refresh} />
+      </AppPage>
+    )
+  }
+
+  const note = overridesNote(plan.value, timeZone)
+  return (
+    <AppPage title="Your plan">
+      <PlanCard
+        name={planLabel(plan.value.plan)}
+        includes={planIncludes(plan.value)}
+        {...(note === undefined ? {} : { note })}
+      />
+      <UsageList items={usageItems(plan.value, timeZone)} />
+    </AppPage>
+  )
+}

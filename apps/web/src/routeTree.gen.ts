@@ -41,7 +41,9 @@ import { Route as AppAutomationsNewRouteImport } from './routes/_app/automations
 import { Route as AppChatChar123ConversationIdChar125RouteImport } from './routes/_app/chat/{-$conversationId}'
 import { Route as AppPortfolioIndexRouteImport } from './routes/_app/portfolio/index'
 import { Route as AppSettingsAuditRouteImport } from './routes/_app/settings_.audit'
+import { Route as AppSettingsExportsRouteImport } from './routes/_app/settings_.exports'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings_.notifications'
+import { Route as AppSettingsPlanRouteImport } from './routes/_app/settings_.plan'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings_.security'
 import { Route as AppStocksIndexRouteImport } from './routes/_app/stocks/index'
 import { Route as AppStocksSymbolRouteImport } from './routes/_app/stocks/$symbol'
@@ -217,12 +219,22 @@ const AppSettingsAuditRoute = AppSettingsAuditRouteImport.update({
   path: '/settings/audit',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsExportsRoute = AppSettingsExportsRouteImport.update({
+  id: '/settings_/exports',
+  path: '/settings/exports',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsNotificationsRoute =
   AppSettingsNotificationsRouteImport.update({
     id: '/settings_/notifications',
     path: '/settings/notifications',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsPlanRoute = AppSettingsPlanRouteImport.update({
+  id: '/settings_/plan',
+  path: '/settings/plan',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsSecurityRoute = AppSettingsSecurityRouteImport.update({
   id: '/settings_/security',
   path: '/settings/security',
@@ -318,7 +330,9 @@ export interface FileRoutesByFullPath {
   '/automations/new': typeof AppAutomationsNewRoute
   '/chat/{-$conversationId}': typeof AppChatChar123ConversationIdChar125Route
   '/settings/audit': typeof AppSettingsAuditRoute
+  '/settings/exports': typeof AppSettingsExportsRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/settings/plan': typeof AppSettingsPlanRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/stocks/$symbol': typeof AppStocksSymbolRoute
   '/admin/switches': typeof AdminConsoleSwitchesRoute
@@ -363,7 +377,9 @@ export interface FileRoutesByTo {
   '/automations/new': typeof AppAutomationsNewRoute
   '/chat/{-$conversationId}': typeof AppChatChar123ConversationIdChar125Route
   '/settings/audit': typeof AppSettingsAuditRoute
+  '/settings/exports': typeof AppSettingsExportsRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
+  '/settings/plan': typeof AppSettingsPlanRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/stocks/$symbol': typeof AppStocksSymbolRoute
   '/admin/switches': typeof AdminConsoleSwitchesRoute
@@ -412,7 +428,9 @@ export interface FileRoutesById {
   '/_app/automations/new': typeof AppAutomationsNewRoute
   '/_app/chat/{-$conversationId}': typeof AppChatChar123ConversationIdChar125Route
   '/_app/settings_/audit': typeof AppSettingsAuditRoute
+  '/_app/settings_/exports': typeof AppSettingsExportsRoute
   '/_app/settings_/notifications': typeof AppSettingsNotificationsRoute
+  '/_app/settings_/plan': typeof AppSettingsPlanRoute
   '/_app/settings_/security': typeof AppSettingsSecurityRoute
   '/_app/stocks/$symbol': typeof AppStocksSymbolRoute
   '/admin/_console/switches': typeof AdminConsoleSwitchesRoute
@@ -461,7 +479,9 @@ export interface FileRouteTypes {
     | '/automations/new'
     | '/chat/{-$conversationId}'
     | '/settings/audit'
+    | '/settings/exports'
     | '/settings/notifications'
+    | '/settings/plan'
     | '/settings/security'
     | '/stocks/$symbol'
     | '/admin/switches'
@@ -506,7 +526,9 @@ export interface FileRouteTypes {
     | '/automations/new'
     | '/chat/{-$conversationId}'
     | '/settings/audit'
+    | '/settings/exports'
     | '/settings/notifications'
+    | '/settings/plan'
     | '/settings/security'
     | '/stocks/$symbol'
     | '/admin/switches'
@@ -554,7 +576,9 @@ export interface FileRouteTypes {
     | '/_app/automations/new'
     | '/_app/chat/{-$conversationId}'
     | '/_app/settings_/audit'
+    | '/_app/settings_/exports'
     | '/_app/settings_/notifications'
+    | '/_app/settings_/plan'
     | '/_app/settings_/security'
     | '/_app/stocks/$symbol'
     | '/admin/_console/switches'
@@ -821,11 +845,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAuditRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings_/exports': {
+      id: '/_app/settings_/exports'
+      path: '/settings/exports'
+      fullPath: '/settings/exports'
+      preLoaderRoute: typeof AppSettingsExportsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings_/notifications': {
       id: '/_app/settings_/notifications'
       path: '/settings/notifications'
       fullPath: '/settings/notifications'
       preLoaderRoute: typeof AppSettingsNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings_/plan': {
+      id: '/_app/settings_/plan'
+      path: '/settings/plan'
+      fullPath: '/settings/plan'
+      preLoaderRoute: typeof AppSettingsPlanRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings_/security': {
@@ -954,7 +992,9 @@ interface AppRouteChildren {
   AppAutomationsNewRoute: typeof AppAutomationsNewRoute
   AppChatChar123ConversationIdChar125Route: typeof AppChatChar123ConversationIdChar125Route
   AppSettingsAuditRoute: typeof AppSettingsAuditRoute
+  AppSettingsExportsRoute: typeof AppSettingsExportsRoute
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
+  AppSettingsPlanRoute: typeof AppSettingsPlanRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
   AppStocksSymbolRoute: typeof AppStocksSymbolRoute
   AppActivityIndexRoute: typeof AppActivityIndexRoute
@@ -977,7 +1017,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppChatChar123ConversationIdChar125Route:
     AppChatChar123ConversationIdChar125Route,
   AppSettingsAuditRoute: AppSettingsAuditRoute,
+  AppSettingsExportsRoute: AppSettingsExportsRoute,
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
+  AppSettingsPlanRoute: AppSettingsPlanRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,
   AppStocksSymbolRoute: AppStocksSymbolRoute,
   AppActivityIndexRoute: AppActivityIndexRoute,

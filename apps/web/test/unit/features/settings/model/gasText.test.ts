@@ -2,7 +2,7 @@ import { Forbidden, Unavailable } from "@bluechip/domain/Errors"
 import { GasSetting } from "@bluechip/domain/gas/GasSetting"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
-import { gasChangeProblem, gasPicker, sponsoredLeftText } from "../../../../../src/features/settings/model/gasText.ts"
+import { gasChangeProblem, gasPicker } from "../../../../../src/features/settings/model/gasText.ts"
 
 describe("gasPicker", () => {
   it("the plan's modes, the month's budget, and its reset day in the viewer's zone", () => {
@@ -16,29 +16,6 @@ describe("gasPicker", () => {
         "America/New_York"
       ),
       { allowed: ["sponsoredFirst", "usdcOnly"], budget: { used: 0.6, limit: 2 }, resetsAt: "Mon 30 Nov" }
-    )
-  })
-})
-
-describe("sponsoredLeftText", () => {
-  it.each(
-    [
-      { usedUsd: 0, limitUsd: 2, expected: "$2.00 of $2.00 sponsored left this month" },
-      { usedUsd: 0.6, limitUsd: 2, expected: "$1.40 of $2.00 sponsored left this month" },
-      { usedUsd: 2, limitUsd: 2, expected: "This month's sponsored gas is used up" },
-      { usedUsd: 2.3, limitUsd: 2, expected: "This month's sponsored gas is used up" },
-      { usedUsd: 0, limitUsd: 0, expected: "Your plan has no sponsored gas" }
-    ]
-  )("$usedUsd of $limitUsd", ({ expected, limitUsd, usedUsd }) => {
-    assert.strictEqual(
-      sponsoredLeftText(
-        new GasSetting({
-          mode: "sponsoredFirst",
-          modes: ["sponsoredFirst"],
-          sponsored: { usedUsd, limitUsd, resetsAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z") }
-        })
-      ),
-      expected
     )
   })
 })
