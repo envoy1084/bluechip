@@ -172,16 +172,15 @@ const usageOf = (state: PlanState, now: DateTime.Utc) => {
 }
 
 /** The tab's plan and usage now, as `GET /plan` and the admin console's user page read it. */
-export const scenarioPlanUsage = Effect.gen(function*() {
-  const preview = yield* Preview
-  return usageOf(stateOf(preview), yield* DateTime.now)
-})
+export const scenarioPlanUsage = (preview: Preview["Service"]) =>
+  Effect.map(DateTime.now, (now) => usageOf(stateOf(preview), now))
 
 const PlansHandlers = HttpApiBuilder.group(
   BluechipApi,
   "plans",
   Effect.fn(function*(handlers) {
-    return handlers.handleAll({ mine: () => scenarioPlanUsage })
+    const preview = yield* Preview
+    return handlers.handleAll({ mine: () => scenarioPlanUsage(preview) })
   })
 )
 

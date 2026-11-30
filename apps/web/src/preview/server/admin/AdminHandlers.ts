@@ -91,7 +91,7 @@ const AdminHandlers = HttpApiBuilder.group(
       usage: ({ params }) =>
         Effect.gen(function*() {
           yield* userExists(params.id)
-          const base = yield* scenarioPlanUsage
+          const base = yield* scenarioPlanUsage(preview)
           const now = yield* DateTime.now
           const entitlements = resolve(FREE_PLAN, overrides, now)
           return new PlanUsage({
