@@ -25,6 +25,8 @@ export type TradeOutcome =
   | "cancelled"
   | "blocked"
   | "waiting"
+  | "limited"
+  | "switched"
 
 const buy = (symbol: StockSymbol, dollars: number): Leg => ({ symbol, side: "buy", amount: { usdc: usdc(dollars) } })
 
@@ -50,6 +52,8 @@ export const tradeCard = (
     readonly yours?: boolean
     /** Why a waiting trade waits; prices paused unless said. */
     readonly waitReason?: WaitReason
+    /** Switch this many shares into another stock instead of buying. */
+    readonly switchShares?: { readonly count: number; readonly to: StockSymbol }
   } = {}
 ): Card => {
   const symbol = options.symbol ?? agent.stocks[0] ?? "NVDA"
@@ -87,18 +91,42 @@ export const tradeCard = (
       waiting: {
         status: "waiting",
         decision: { _tag: "Wait", reason: options.waitReason ?? "pricesPaused", until: DateTime.add(at, { hours: 14 }) }
+      },
+      limited: {
+        status: "blocked",
+        decision: {
+          _tag: "Limited",
+          key: "intents.agentPerDay",
+          limit: 100,
+          resetsAt: DateTime.add(DateTime.startOf(at, "day"), { days: 1 })
+        }
+      },
+      switched: {
+        status: "blocked",
+        decision: { _tag: "Switched", reason: "Trading is paused while Base is slow to confirm." }
       }
     }
+
+  const leg: Leg = options.switchShares !== undefined ?
+    { symbol, side: "switch", to: options.switchShares.to, amount: { shares: shares(options.switchShares.count) } } :
+    options.sellShares === undefined ?
+    buy(symbol, dollars) :
+    sell(symbol, options.sellShares)
+  const reason = options.switchShares !== undefined ?
+    `You asked to move ${options.switchShares.count} shares of ${nameOf(symbol)} into ${
+      nameOf(options.switchShares.to)
+    }.` :
+    options.sellShares === undefined ?
+    `You asked for $${dollars} of ${nameOf(symbol)}.` :
+    `You asked to sell ${options.sellShares} shares of ${nameOf(symbol)}.`
 
   return {
     _tag: "Trade",
     id: mint.id("card") as CardId,
     intent: intentOf(mint, {
       agentId: options.yours === true ? null : agent.id,
-      leg: options.sellShares === undefined ? buy(symbol, dollars) : sell(symbol, options.sellShares),
-      reason: options.sellShares === undefined ?
-        `You asked for $${dollars} of ${nameOf(symbol)}.` :
-        `You asked to sell ${options.sellShares} shares of ${nameOf(symbol)}.`,
+      leg,
+      reason,
       ...decided[outcome],
       hoursAgo: options.hoursAgo ?? 0,
       batch: options.batch ?? null
