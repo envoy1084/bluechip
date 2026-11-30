@@ -20,7 +20,7 @@ import {
   requestRecoveryAtom,
   signInRecoveredAtom
 } from "../atoms/recover.ts"
-import { recoverProblem, recoverStep } from "../model/recoverText.ts"
+import { recoverCheckProblem, RECOVERED_SIGN_IN_PROBLEM, recoverProblem, recoverStep } from "../model/recoverText.ts"
 
 /**
  * Recovering an account with its recovery passkey, from a device with none of its passkeys: sign in with the recovery
@@ -41,7 +41,14 @@ export function RecoverScreen() {
   const step = recovering === undefined ? undefined : recoverStep(recovering, DateTime.nowUnsafe(), localTimeZone())
 
   // While Base takes a step there's no live stream for a recovery session: look again every few seconds.
-  useInterval(() => void reload().then(setRecovering, () => undefined), step?.tone === "pending" ? 3000 : null)
+  useInterval(
+    () =>
+      void reload().then((next) => {
+        setRecovering(next)
+        setProblem(undefined)
+      }, (error) => setProblem(recoverCheckProblem(error))),
+    step?.tone === "pending" ? 3000 : null
+  )
 
   // The recovery this device made landed: it is signed in with its new passkey, and goes home. Another device (or a
   // recovery sign-in that ended) signs in with the new passkey by hand.
@@ -50,7 +57,7 @@ export function RecoverScreen() {
     if (!completed) return
     void signInRecovered({ reactivityKeys: [accountReactivityKey] }).then(
       () => navigate({ to: "/home" }),
-      () => undefined
+      () => setProblem(RECOVERED_SIGN_IN_PROBLEM)
     )
   }, [completed, signInRecovered, navigate])
 
