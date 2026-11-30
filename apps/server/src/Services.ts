@@ -86,6 +86,7 @@ import { Drift } from "./modules/performance/Drift.ts"
 import { DriftCron } from "./modules/performance/DriftCron.ts"
 import { Performance } from "./modules/performance/Performance.ts"
 import { Entitlements } from "./modules/plans/Entitlements.ts"
+import { UsageCheck } from "./modules/plans/UsageCheck.ts"
 import { SavedTemplates } from "./modules/policies/SavedTemplates.ts"
 import { AccountBalances } from "./modules/portfolio/AccountBalances.ts"
 import { PortfolioSnapshots } from "./modules/portfolio/PortfolioSnapshots.ts"
@@ -128,6 +129,7 @@ const Schedules = Layer.unwrap(Effect.gen(function*() {
     LedgerCron,
     ReconcileSweep,
     ReconcileOnEvents.live,
+    UsageCheck,
     DriftCron,
     Ledger.repairOnStart,
     RecallEmbedCron,
