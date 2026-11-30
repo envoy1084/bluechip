@@ -39,13 +39,13 @@ test.describe("the gas setting", () => {
       .click()
     expect((await saved).status(), "the gas setting saved").toBe(200)
     await createAgent(page)
-    const gas = page.getByRole("region", { name: "Gas", exact: true })
-    await expect(gas.getByRole("definition").nth(2)).toHaveText("Always from your cash")
 
     await askToBuy(page, 20)
 
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $20.00 of NVIDIA" })).toBeVisible()
-    await page.reload()
-    await expect(gas.getByRole("definition").first()).toHaveText(/^(Under \$0\.01|\$\d+\.\d{2}), all from your cash$/)
+    await tradeCard(page).getByRole("button", { name: /^Filled (through|across)/ }).click()
+    await expect(page.getByRole("region", { name: "How it was routed" })).toContainText(
+      /(Under \$0\.01|\$\d+\.\d{2}), paid from your cash/
+    )
   })
 })

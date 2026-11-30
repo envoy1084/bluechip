@@ -193,3 +193,11 @@ export const saveTemplate = async (page: Page, name: string) => {
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByText(`Saved as ${name}. It's with your templates for the next agent.`)).toBeVisible()
 }
+
+/** Each time its rules were locked, changed, renewed or ran out, newest first: its History tab narrowed to Rules. */
+export const rulesHistory = async (page: Page): Promise<Locator> => {
+  await page.getByRole("link", { name: "History" }).click()
+  const history = page.getByRole("region", { name: "History" })
+  await history.getByRole("tablist", { name: "Show" }).getByRole("tab", { name: /^Rules/ }).click()
+  return history.getByRole("listitem")
+}

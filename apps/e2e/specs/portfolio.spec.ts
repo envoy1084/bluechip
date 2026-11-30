@@ -31,7 +31,8 @@ test.describe("portfolio", () => {
 
     const money = page.getByRole("region", { name: "Your money" })
     await expect(money).toContainText("$1,000.00")
-    await expect(money.getByRole("img")).toHaveCount(0)
+    // The mix has a card of its own: your money shows no allocation bar.
+    await expect(money.getByRole("img", { name: /Cash/ })).toHaveCount(0)
     await expect(money.getByRole("button", { name: "Add cash" })).toHaveCount(0)
   })
 

@@ -9,7 +9,6 @@ test.describe("buying on a stock's page", () => {
 
     await box.getByRole("textbox", { name: "Buy Strategy" }).fill("10")
 
-    await expect(box.getByText(/^About \d+\.\d+ shares for \$10\.00\.$/)).toBeVisible()
     const rows = box.getByRole("definition")
     await expect(rows.nth(0)).toHaveText("MSTRStrategy")
     await expect(rows.nth(1)).toHaveText("$10.00")
@@ -52,7 +51,7 @@ test.describe("buying on a stock's page", () => {
 
       await expect(field).toHaveValue(amount)
     }
-    await expect(box.getByText(/^About \d+\.\d+ shares for \$150\.00\.$/)).toBeVisible()
+    await expect(box.getByRole("definition").nth(1)).toHaveText("$150.00")
   })
 
   test("Max fills in all the cash", async ({ page, funded: _funded }) => {

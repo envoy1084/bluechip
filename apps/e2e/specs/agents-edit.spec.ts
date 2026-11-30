@@ -1,5 +1,14 @@
 import { expect, test } from "../fixtures/test.ts"
-import { aDay, changeRows, createDraft, dayFromNow, editAgent, openFineTuning, openRule } from "../utils/agents.ts"
+import {
+  aDay,
+  changeRows,
+  createDraft,
+  dayFromNow,
+  editAgent,
+  openFineTuning,
+  openRule,
+  rulesHistory
+} from "../utils/agents.ts"
 
 test.describe("edit rules: the rules step", () => {
   test("it opens on the rules in force, with nothing to review yet", async ({ page, funded: _funded }) => {
@@ -139,22 +148,13 @@ test.describe("edit rules: lock with Face ID", () => {
     await page.getByRole("button", { name: "Lock new rules with Face ID" }).click()
 
     await expect(page.getByRole("heading", { name: "Edited one", level: 2 })).toBeVisible()
-    await page.getByRole("link", { name: "History" }).click()
-    const history = page.getByRole("region", { name: "Its rules over time" })
-    await expect(history.locator("li")).toHaveText([
-      new RegExp(
-        `^Locked \\w{3} ${dayFromNow(0)}, \\d{2}:\\d{2} by you, until ${
-          dayFromNow(90)
-        }\\s*Stocks and direction tighter\\.\\s*In force`
-      ),
-      new RegExp(
-        `^Locked \\w{3} ${dayFromNow(0)}, \\d{2}:\\d{2} by you, ended ${
-          dayFromNow(0)
-        }\\s*Its first rules\\.\\s*Replaced`
-      )
+    const history = await rulesHistory(page)
+    await expect(history).toHaveText([
+      new RegExp(`^Rules changed[\\s\\S]*Stocks and direction tightened, until ${dayFromNow(90)}\\.`),
+      /^Rules locked with Face ID[\s\S]*Its first rules\./
     ])
-    await history.getByRole("button", { name: "What changed" }).click()
-    await expect(history.getByText("Daily budget")).toBeVisible()
+    await history.first().getByRole("link", { name: /What changed/ }).click()
+    await expect(page.getByText("Daily budget").first()).toBeVisible()
   })
 
   test("a cancelled Face ID changes nothing and says so", async ({ page, authenticator, funded: _ }) => {

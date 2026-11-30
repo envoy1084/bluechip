@@ -58,7 +58,7 @@ test.describe("automation editor", () => {
     await page.goto("/automations/new")
 
     await expect(sentence(page)).toHaveText(WEEKLY)
-    await expect(page.getByRole("combobox", { name: "Trades through" })).toHaveText("You, with Face ID for each trade")
+    await expect(page.getByRole("combobox", { name: /^Trades go through/ })).toHaveText("My account")
     await expect(page.getByRole("button", { name: "Save automation" })).toBeEnabled()
   })
 
@@ -204,7 +204,7 @@ test.describe("an agent's automations", () => {
     await expect(section.getByRole("heading", { name: "No automations yet" })).toBeVisible()
     await section.getByRole("link", { name: "New automation" }).first().click()
 
-    await expect(page.getByRole("combobox", { name: "Trades through" })).toHaveText("Auto picker")
+    await expect(page.getByRole("combobox", { name: /^Trades go through/ })).toHaveText("Auto picker")
     await expect(sentence(page)).toHaveText(/^Every Monday at 10:00 New York time, buy \$50 of NVIDIA\.$/)
   })
 

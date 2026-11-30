@@ -32,17 +32,17 @@ test.describe("asking an agent for a trade", () => {
     await expect(tradeCard(page).getByRole("button", { name: "Trade again" })).toBeVisible()
   })
 
-  test("the journal tells a filled trade by day, newest first, after its rules were locked", async ({ page, funded: _funded }) => {
+  test("its history tells a filled trade by day, newest first, after its rules were locked", async ({ page, funded: _funded }) => {
     await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
     await askToBuy(page, 50)
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $50.00 of NVIDIA" })).toBeVisible()
 
-    await page.getByRole("link", { name: "Journal" }).click()
-    const today = page.getByRole("region", { name: "Journal" }).getByRole("region", { name: "Today" })
+    await page.getByRole("link", { name: "History" }).click()
+    const today = page.getByRole("region", { name: "History" }).getByRole("region", { name: "Today" })
     const lines = today.getByRole("listitem")
     await expect(lines.first()).toContainText("Buy $50.00 of NVIDIA")
     await expect(lines.first().getByText("Filled", { exact: true })).toBeVisible()
-    await expect(lines.filter({ hasText: "Within its rules, so it sends it itself." })).toContainText("Sent")
+    await expect(lines.first()).toContainText("Within its rules, so it sends it itself.")
     await expect(lines.last()).toContainText("Rules locked with Face ID")
 
     await page.getByRole("tablist", { name: "Show" }).getByRole("tab", { name: "Rules" }).click()

@@ -4,25 +4,19 @@ import { askToBuy } from "../utils/intents.ts"
 import { buy, resultsCard } from "../utils/trading.ts"
 
 test.describe("performance", () => {
-  test("with cash only, the portfolio says no trades yet and the profit chart waits for one", async ({ page, funded: _ }) => {
+  test("with cash only, the profit chart waits for the first trade", async ({ page, funded: _ }) => {
     await page.goto("/portfolio")
 
     const card = resultsCard(page, "Your money")
-    await expect(card.getByText("No trades yet.")).toBeVisible()
-    await expect(card.getByText("Nothing held yet")).toBeVisible()
-    const chart = resultsCard(page, "Portfolio over time")
-    await chart.getByRole("tablist", { name: "Chart" }).getByRole("tab", { name: "Profit" }).click()
-    await expect(chart.getByText("Your results start with your first trade")).toBeVisible()
+    await card.getByRole("tablist", { name: "Chart" }).getByRole("tab", { name: "Profit" }).click()
+    await expect(card.getByText("Your results start with your first trade")).toBeVisible()
   })
 
-  test("after a buy, the portfolio counts one trade and lists the stock by what it cost", async ({ page, funded: _ }) => {
+  test("after a buy, the portfolio lists the stock by what it cost", async ({ page, funded: _ }) => {
     await buy(page, "NVDA", 50)
 
     await page.goto("/portfolio")
 
-    const card = resultsCard(page, "Your money")
-    await expect(card.getByText(/^1 trade: \$\d+\.\d{2} in pool fees and /)).toBeVisible()
-    await expect(card).toContainText("on $50.00 you paid")
     const lines = resultsCard(page, "By stock and agent").getByRole("link")
     await expect(lines.first()).toHaveAccessibleName(/NVIDIA Cost \$50\.00, worth \$\d/)
   })

@@ -1,7 +1,7 @@
 import { addAuthenticator } from "../fixtures/authenticator.ts"
 import { expect, test } from "../fixtures/test.ts"
 import { clientAddress, signUp } from "../fixtures/users.ts"
-import { canRules, createAgent, createDraft, dayFromNow, neverRules, statePill } from "../utils/agents.ts"
+import { canRules, createAgent, createDraft, dayFromNow, neverRules, rulesHistory, statePill } from "../utils/agents.ts"
 
 test.describe("agents list", () => {
   test("with no agents it says so and offers a new one", async ({ page, user: _user }) => {
@@ -193,15 +193,9 @@ test.describe("agent page", () => {
   test("its history starts with its first rules, in force", async ({ page, funded: _funded }) => {
     await createAgent(page)
 
-    await page.getByRole("link", { name: "History" }).click()
-
-    const history = page.getByRole("region", { name: "Its rules over time" }).locator("li")
+    const history = await rulesHistory(page)
     await expect(history).toHaveText([
-      new RegExp(
-        `^Locked \\w{3} ${dayFromNow(0)}, \\d{2}:\\d{2} by you, until ${
-          dayFromNow(90)
-        }\\s*Its first rules\\.\\s*In force`
-      )
+      new RegExp(`^Rules locked with Face ID[\\s\\S]*Its first rules, until ${dayFromNow(90)}\\.`)
     ])
   })
 

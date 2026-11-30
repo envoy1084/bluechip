@@ -5,8 +5,8 @@ import { createAgent, openRule, startAgent } from "./agents.ts"
 /** The agent page's "Trade with this agent" card. */
 export const tradeCard = (page: Page) => page.getByRole("region", { name: "Trade with this agent" })
 
-/** The agent's trades, on its History tab (`/agents/:id/history`). */
-export const agentActivity = (page: Page) => page.getByRole("region", { name: "Trades" })
+/** The agent's history, its trades among its runs and rule changes, on its History tab (`/agents/:id/history`). */
+export const agentActivity = (page: Page) => page.getByRole("region", { name: "History" })
 
 /** Types an amount to spend on the agent page's trade card; its rules' answer follows below it. */
 export const typeBuy = async (page: Page, dollars: number) => {
