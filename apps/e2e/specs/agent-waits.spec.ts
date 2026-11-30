@@ -96,8 +96,9 @@ test.describe("an agent's trade that waits", () => {
     )
     await expect(page.getByRole("button", { name: /^Bought \$600\.00 of (NVIDIA|Alphabet)/ })).toHaveCount(1)
     await funded.fund(page)
-    await expect(page.getByRole("button", { name: /^Bought \$600\.00 of (NVIDIA|Alphabet)/ })).toHaveCount(2)
+    // It tries again 30 seconds after it was told to wait, then is sent and fills.
     await expect(waiting).toBeHidden()
+    await expect(page.getByRole("button", { name: /^Bought \$600\.00 of (NVIDIA|Alphabet)/ })).toHaveCount(2)
   })
 
   // The agent offers twice the base fee per gas, and its gas policy charges an operation's most it could cost against
