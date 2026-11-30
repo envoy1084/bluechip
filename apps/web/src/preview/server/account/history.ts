@@ -2,7 +2,7 @@
 // and the deposits and withdrawals, a withdrawal prepared, signed, then landing on Base a few seconds later.
 import { BluechipApi } from "@bluechip/domain/Api"
 import type { AuditFilter } from "@bluechip/domain/api/AuditApi"
-import { type AuditEntry, SECURITY_ACTIONS } from "@bluechip/domain/audit/Audit"
+import type { AuditEntry } from "@bluechip/domain/audit/Audit"
 import { InsufficientCash, InvalidRequest, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { SigningRequestId } from "@bluechip/domain/Ids"
@@ -20,6 +20,7 @@ import { previewId } from "../../world/ids.ts"
 import { Preview } from "../Preview.ts"
 import { authenticationOptions, changeNow, expiresSoon, landLater } from "./ceremonies.ts"
 import { pageOf } from "./pages.ts"
+import { securityLog } from "./securityLog.ts"
 
 type Filter = Schema.Struct.Type<typeof AuditFilter>
 
@@ -50,10 +51,7 @@ const AuditHandlers = HttpApiBuilder.group(
       export: ({ query }) => Effect.sync(() => matching(preview.world.account.audit, query).slice(0, 10_000)),
       security: ({ query }) =>
         Effect.sync(() =>
-          pageOf(preview.world.account.audit.filter((event) => SECURITY_ACTIONS.includes(event.action)), {
-            pageSize: query.pageSize ?? 25,
-            pageToken: query.pageToken
-          })
+          pageOf(securityLog(preview.world, new Date()), { pageSize: query.pageSize ?? 25, pageToken: query.pageToken })
         )
     })
   })
