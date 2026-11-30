@@ -5,8 +5,9 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {DeterministicDeployer} from "../lib/DeterministicDeployer.sol";
 
-/// @param label Versioned name; the CREATE2 salt is `keccak256(label)`. A new version gets a new label and so a new
-/// address: never reuse a label for changed code.
+/// @param label Versioned name; the CREATE2 salt is `keccak256(label)`. The address also follows the bytecode and
+/// arguments, so changed code always lands at a new address. Labels stay `v1` until Base mainnet; after it, a change
+/// gets a new label, so a version names one deployed code for good.
 /// @param artifact Foundry artifact identifier, e.g. "TradeGuard.sol:TradeGuard".
 /// @param args The ABI-encoded constructor arguments, which differ by network.
 struct ContractSpec {
