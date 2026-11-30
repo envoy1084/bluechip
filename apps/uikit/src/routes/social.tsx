@@ -36,11 +36,11 @@ function KitSocial() {
   return (
     <KitPage
       title="Social images"
-      intro="What a shared bluechip link shows, at 1200 × 630, the profile images on X, and the icons the web app installs with. Run node scripts/bin.ts og to render them into the web app, and commit the PNGs."
+      intro="Link previews and icons, rendered by node scripts/bin.ts og."
     >
       <KitSection
         name="Link previews"
-        purpose="The Open Graph image each kind of page shares with: the landing's by default, a section's own where it has one."
+        purpose="The image each page shares with."
         source="apps/uikit/src/pages/social/cards.tsx, sectionCards.tsx"
         usedIn={["apps/web/public/og (pageHead's social image)"]}
       >
@@ -68,7 +68,7 @@ function KitSocial() {
       </KitSection>
       <KitSection
         name="X profile"
-        purpose="The header and the picture of bluechip's profile on X, with other headers to choose from."
+        purpose="bluechip's header and picture on X."
         source="apps/uikit/src/pages/social/xHeaders.tsx, xProfile.tsx"
         usedIn={["apps/web/public/brand"]}
       >
@@ -99,7 +99,7 @@ function KitSocial() {
       </KitSection>
       <KitSection
         name="App icons"
-        purpose="The manifest's icons, Apple's touch icon and the favicon's sizes, at their real pixel sizes."
+        purpose="The icons the web app installs with."
         source="apps/uikit/src/pages/social/appIcons.tsx"
         usedIn={["apps/web/public"]}
       >

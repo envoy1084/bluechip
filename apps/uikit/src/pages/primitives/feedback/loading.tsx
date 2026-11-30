@@ -54,7 +54,7 @@ export function SkeletonSection() {
   return (
     <KitSection
       name="Skeleton"
-      purpose="The shape of what's loading, measured from the real content, so nothing moves when it lands."
+      purpose="What's loading, measured from the real content."
       source="@bluechip/ui/components/skeleton"
       usedIn={["activity", "agents", "assistant", "audit", "automations", "home", "intents", "portfolio", "stocks"]}
     >
@@ -76,7 +76,7 @@ export function SkeletonSection() {
         ]}
       />
       <UsageNote
-        when="Every first load. Wrap what you'd render with a sample of the same shape; a SkeletonBlock only for a shape no content stands for (a line of text still on its way)."
+        when="Every first load."
         props={[
           ["data, sample, children", "Loads while data is null, drawn from sample, then renders children(data)."],
           ["loading", "Toggles it over plain children instead."],
@@ -91,7 +91,7 @@ export function SpinnerSection() {
   return (
     <KitSection
       name="Spinner"
-      purpose="Something is working and will be done in a moment: inside the button you pressed, or beside a line that says what's happening."
+      purpose="Working, done in a moment."
       source="@bluechip/ui/components/spinner"
       usedIn={["agents", "assistant", "automations", "intents", "stocks"]}
     >
@@ -104,7 +104,7 @@ export function SpinnerSection() {
         </Button>
       </InContext>
       <UsageNote
-        when="Waits of a few seconds where the shape of the result isn't known. A Button with loading draws its own. A first load is a Skeleton."
+        when="Short waits; first loads are a Skeleton."
         props={[["size", "14 beside text, 16 in buttons."], ["label", "Its name, when no text says what's happening."]]}
         copy={[
           "The line beside it says what's happening, with an ellipsis: “Checking it against the agent's limits…”."
@@ -120,7 +120,7 @@ export function ProgressSection() {
   return (
     <KitSection
       name="Progress"
-      purpose="How far along something is, as a bar or a ring. Not used in the web app yet: an agent's usage has its own meters."
+      purpose="How far along, as a bar or a ring. Not in the web app yet."
       source="@bluechip/ui/components/progress"
       usedIn={[]}
     >
@@ -147,7 +147,7 @@ export function ProgressSection() {
         }))}
       />
       <UsageNote
-        when="A known amount done out of a total. Null value is indeterminate, for a wait with no end you can show."
+        when="A known amount of a total."
         props={[["value", "0 to 100, or null."], ["variant", "default, warning near a limit, success when done."]]}
       />
     </KitSection>
@@ -158,7 +158,7 @@ export function EmptySection() {
   return (
     <KitSection
       name="Empty"
-      purpose="Nothing here, why, and the one thing to do next. The web app's IllustratedEmpty puts an illustration in it; LoadProblem uses it to say a view didn't load."
+      purpose="Nothing here, and what to do next."
       source="@bluechip/ui/components/empty"
       usedIn={["shared IllustratedEmpty and LoadProblem: activity, agents, assistant, automations"]}
     >
@@ -212,7 +212,7 @@ export function EmptySection() {
         ]}
       />
       <UsageNote
-        when="A list or a view with nothing in it yet, or one that didn't load. The illustrated ones are on the States page."
+        when="Empty or failed views."
         props={[
           ["variant", "default (a card), outline (a slot waiting to fill), plain (inside another surface)."],
           ["size", "sm in lists and popovers, md for a page."],

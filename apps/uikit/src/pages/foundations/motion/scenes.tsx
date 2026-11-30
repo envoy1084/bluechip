@@ -102,8 +102,8 @@ function Scene({ entry }: { readonly entry: SceneEntry }) {
 export function HalftoneSection() {
   return (
     <KitSection
-      name="Halftone scenes"
-      purpose="bluechip's art in motion: line halftone, each cell a capsule of four thicknesses and four inks drawn from a greyscale scene. Calm loops for ambient moments; they pause off screen and answer the pointer."
+      name="Halftone"
+      purpose="bluechip's art, in line halftone."
       source="@bluechip/ui/motion/halftone"
       usedIn={["auth", "landing", "stocks"]}
     >
@@ -112,7 +112,7 @@ export function HalftoneSection() {
         states={SCENES.map((entry) => ({ label: entry.label, render: () => <Scene entry={entry} /> }))}
       />
       <UsageNote
-        when="One per screen, as its art: a hero, a banner, a welcome. Never behind text you must read without a solid card in front."
+        when="One per screen, as its art."
         props={[
           ["scene", "warp, logo, clouds, butterflies, coin, market, garden, blocked, or a scene of your own."],
           ["cell", "Cell size in px; smaller is finer (the hero's 10, a banner's default)."],
@@ -131,7 +131,7 @@ export function DotGridSection() {
   return (
     <KitSection
       name="Dot grid"
-      purpose="A field of dots that ripples under the pointer and springs back. Not used in the web app yet."
+      purpose="Dots that ripple under the pointer. Not in the web app yet."
       source="@bluechip/ui/motion/dot-grid"
       usedIn={[]}
     >
@@ -142,7 +142,7 @@ export function DotGridSection() {
         </span>
       </InContext>
       <UsageNote
-        when="A quiet ground for an empty page or an onboarding step. Under reduced motion it's a still noise field."
+        when="A quiet ground for an empty page."
         props={[["cell, gap", "Dot size and spacing."], [
           "accent, threshold",
           "The colour dots take near the pointer, and how near."

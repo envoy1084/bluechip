@@ -6,7 +6,7 @@ export function ActionsPage() {
   return (
     <KitPage
       title="Actions"
-      intro="What you press: buttons for doing, toggles for choosing in place. Every screen has one primary action, and every button says what it does."
+      intro="Buttons and toggles."
     >
       <ButtonSection />
       <ButtonGroupSection />

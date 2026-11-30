@@ -29,7 +29,7 @@ export function TableSection() {
   return (
     <KitSection
       name="Table"
-      purpose="Rows you compare across: the audit log, a list of holdings. Numbers align right in tabular figures."
+      purpose="Rows you compare across."
       source="@bluechip/ui/components/table"
       usedIn={["audit"]}
     >
@@ -75,7 +75,7 @@ export function TableSection() {
         </Table>
       </InContext>
       <UsageNote
-        when="Data you read across columns. A list you tap into (holdings, activity) is rows of its own component."
+        when="Data read across columns."
         props={[
           ["TableHead numeric, TableCell numeric", "Right-aligned, tabular figures."],
           ["TableCaption", "Names the table for screen readers, shown above it."]
@@ -151,7 +151,7 @@ export function DataTableSection() {
   return (
     <KitSection
       name="Data table"
-      purpose="A table you work with: sort, search, pick rows, choose columns, page through. Not used in the web app yet."
+      purpose="Sort, search, pick and page rows. Not in the web app yet."
       source="@bluechip/ui/components/data-table"
       usedIn={[]}
     >
@@ -216,7 +216,7 @@ export function DataTableSection() {
         ]}
       />
       <UsageNote
-        when="An admin's or a power view of many rows. People's own lists stay simple rows."
+        when="Admin and power views."
         props={[
           ["columns", "id, header, cell, and sortValue to sort; numeric aligns right; hideable false keeps it shown."],
           ["rows, getRowId", "Keep rows a stable array per filter so the page and the picked rows stay."],

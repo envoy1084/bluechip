@@ -55,11 +55,11 @@ export function SpacePage() {
   return (
     <KitPage
       title="Space and depth"
-      intro="A 4 px step for every gap, corners that grow with their surface, and soft layered shadows instead of borders."
+      intro="Spacing, corners and shadows."
     >
       <KitSection
         name="Spacing"
-        purpose="Tailwind's 4 px scale, used in a few recurring steps so screens share a rhythm."
+        purpose="A 4 px step."
         source="tailwindcss (spacing 0.25rem)"
         usedIn={["every feature"]}
       >
@@ -74,12 +74,12 @@ export function SpacePage() {
             </li>
           ))}
         </ul>
-        <UsageNote when="Gaps on the parent (gap-*), not margins on children. Blocks read in paragraphs: tighter inside a group, wider between groups." />
+        <UsageNote when="Gaps on the parent, not margins." />
       </KitSection>
 
       <KitSection
         name="Radius"
-        purpose="Rounder as surfaces grow; a corner inside another steps down one size."
+        purpose="Rounder as surfaces grow."
         source="packages/ui/src/styles/theme.css"
         usedIn={["every feature"]}
       >
@@ -97,12 +97,12 @@ export function SpacePage() {
             </li>
           ))}
         </ul>
-        <UsageNote when="The component's own radius stays; set one only on a surface you make." />
+        <UsageNote when="A nested corner steps down one size." />
       </KitSection>
 
       <KitSection
         name="Elevation"
-        purpose="Five shadows, each a hairline edge and a soft drop. Higher levels float over lower ones."
+        purpose="Five soft shadows instead of borders."
         source="packages/ui/src/styles/theme.css"
         usedIn={["every feature"]}
       >
@@ -114,12 +114,12 @@ export function SpacePage() {
             </span>
           ))}
         </InContext>
-        <UsageNote when="A card on the page is e2, rows and tables e1, anything that opens over the page e3 or e4. No borders for depth." />
+        <UsageNote when="e1 rows, e2 cards, e3 and e4 overlays." />
       </KitSection>
 
       <KitSection
         name="Surfaces"
-        purpose="The depth language as utilities: a gradient, a lit top edge and a soft drop, shared by buttons, fields and chips."
+        purpose="Gradients and lit edges as utilities."
         source="packages/ui/src/styles/surfaces.css"
         usedIn={["@bluechip/ui components"]}
       >
@@ -156,12 +156,12 @@ export function SpacePage() {
             </li>
           ))}
         </ul>
-        <UsageNote when="Components already wear these. Reach for one only when you build a surface the components don't cover." />
+        <UsageNote when="Only for surfaces you make yourself." />
       </KitSection>
 
       <KitSection
         name="Focus ring"
-        purpose="Every control shows where the keyboard is: an outline for buttons and toggles, a soft ring for fields."
+        purpose="Where the keyboard is."
         source="packages/ui/src/styles/surfaces.css"
         usedIn={["@bluechip/ui components"]}
       >
@@ -188,7 +188,7 @@ export function SpacePage() {
             <Token>ring-focus</Token>
           </span>
         </InContext>
-        <UsageNote when="Only on :focus-visible. A control you make yourself uses ring-focus or the outline; never remove one." />
+        <UsageNote when="On :focus-visible; never remove it." />
       </KitSection>
     </KitPage>
   )

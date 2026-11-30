@@ -10,7 +10,7 @@ export function InputsPage() {
   return (
     <KitPage
       title="Inputs"
-      intro="Everything you type, pick or flip. Every control has a label you can see or hear, and every problem is said under it in a sentence."
+      intro="Everything you type, pick or flip."
     >
       <InputSection />
       <InputGroupSection />

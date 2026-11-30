@@ -37,11 +37,11 @@ export function ColourPage() {
   return (
     <KitPage
       title="Colour"
-      intro="Base Blue leads and neutrals carry the interface; four colours carry meaning and every stock keeps its company's own. Use the names as Tailwind classes (bg-blue, text-loss); there is no other palette, and no dark theme."
+      intro="The theme's colours and every stock's own."
     >
       <KitSection
         name="Brand"
-        purpose="Base Blue for the one action that matters, links and the logo; the brights only in art, charts and illustrations."
+        purpose="Base Blue and the brights."
         source="packages/ui/src/styles/theme.css"
         usedIn={["every feature"]}
       >
@@ -54,14 +54,14 @@ export function ColourPage() {
         </InContext>
         <Swatches swatches={BRAND} />
         <UsageNote
-          when="Blue says “you can press this” or “this is bluechip”. Don't use it for a state: that's info, which happens to share its hex."
+          when="Blue says you can press it."
           copy={["Never pair blue and loss red as equals; red is only for what went wrong or can't be undone."]}
         />
       </KitSection>
 
       <KitSection
         name="Neutrals"
-        purpose="The canvas, cards and the greys of text, from the page up to ink. Depth comes from shadows, not borders."
+        purpose="The canvas, cards and the greys of text."
         source="packages/ui/src/styles/theme.css"
         usedIn={["every feature"]}
       >
@@ -71,12 +71,12 @@ export function ColourPage() {
           <p className="text-body-sm text-g-600">The US market opens at 14:30 your time.</p>
         </InContext>
         <Swatches swatches={NEUTRALS} />
-        <UsageNote when="ink for titles and numbers, g-600 for body, g-500 for the line under a title, g-400 only for placeholders and quiet icons. Pages sit on canvas, cards on white." />
+        <UsageNote when="Ink for values, g-600 for body." />
       </KitSection>
 
       <KitSection
         name="Meaning"
-        purpose="Gain, loss, warn and info, each as text, a wash and a line. Every pair passes AA on white and on its own wash."
+        purpose="Gain, loss, warn and info."
         source="packages/ui/src/styles/theme.css"
         usedIn={["lib/intentStatus", "lib/agentState", "lib/automationWords", "every StatusPill"]}
       >
@@ -109,7 +109,7 @@ export function ColourPage() {
           ))}
         </ul>
         <UsageNote
-          when="Only for what something is or how it went. A price going up is gain, a trade that filled is gain, a limit that held is loss with a shield icon, never a celebration."
+          when="Never colour alone: a word or a sign too."
           copy={[
             "Colour never carries meaning alone: a pill has its word, a change has its sign (+ or a true minus).",
             "Screens take a status's tone and words from one map per concept in lib/, never their own."
@@ -119,7 +119,7 @@ export function ColourPage() {
 
       <KitSection
         name="Chart series"
-        purpose="The order charts and mix editors colour their parts in. Cash is always grey and always last."
+        purpose="The order charts colour their parts."
         source="packages/ui/src/styles/theme.css"
         usedIn={["portfolio", "agents"]}
       >
@@ -127,12 +127,12 @@ export function ColourPage() {
           {SERIES.map((swatch) => <span key={swatch.token} className={cn("flex-1", swatch.className)} />)}
         </InContext>
         <Swatches swatches={SERIES} />
-        <UsageNote when="Series without a stock of their own: a chart's lines, a target mix's parts. A stock's slice uses its ticker colour." />
+        <UsageNote when="Cash is grey and last." />
       </KitSection>
 
       <KitSection
         name="Tickers"
-        purpose="Every stock in its company's own colours, the same everywhere so people learn them: the chip's gradient, its text, and the solid used in charts. Each pair keeps the text at AA."
+        purpose="Every stock in its company's colours."
         source="@bluechip/ui/lib/tickers"
         usedIn={["activity", "agents", "assistant", "automations", "intents", "landing", "portfolio", "stocks"]}
       >
@@ -171,7 +171,7 @@ export function ColourPage() {
           ))}
         </ul>
         <UsageNote
-          when="Every mention of a stock: a TickerChip, never a hand-made pill. Charts and allocation slices take tickerColors(symbol).bottom."
+          when="Every stock is a TickerChip."
           props={[
             [
               "TICKERS, findTicker, tickerColors",

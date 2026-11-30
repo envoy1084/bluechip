@@ -103,7 +103,7 @@ export function CommandSection() {
   return (
     <KitSection
       name="Command"
-      purpose="Search everything and jump, from anywhere with ⌘K. Not used in the web app yet."
+      purpose="Search everything and jump with ⌘K. Not in the web app yet."
       source="@bluechip/ui/components/command"
       usedIn={[]}
     >
@@ -123,7 +123,7 @@ export function CommandSection() {
         </CommandDialog>
       </InContext>
       <UsageNote
-        when="A way to jump to any page, stock or agent, and to the few actions everyone needs. It never replaces the visible way in."
+        when="Never the only way in."
         props={[
           ["Command items", "Groups of entries; each group renders its own collection."],
           ["CommandDialog", "The palette in a dialog, opened by its trigger or ⌘K."],
@@ -138,7 +138,7 @@ export function ToastSection() {
   return (
     <KitSection
       name="Toast"
-      purpose="A brief note after an action: it stacks in the corner, expands on hover and pauses while you read it."
+      purpose="A brief note after an action."
       source="@bluechip/ui/components/toast"
       usedIn={["assistant", "portfolio", "security", "shared hooks"]}
     >
@@ -169,7 +169,7 @@ export function ToastSection() {
         </Button>
       </InContext>
       <UsageNote
-        when="Confirming something you just did that has no place of its own on the screen, or saying it didn't work. Trade results never go here: their outcome stays in place."
+        when="Not for trade results: those stay in place."
         props={[
           ["toast, toast.success, toast.error", "The kind sets the icon; mount one Toaster per app."],
           ["description", "One line more: what follows, or what to do."],

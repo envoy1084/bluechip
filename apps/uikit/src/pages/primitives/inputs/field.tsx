@@ -23,8 +23,8 @@ export function FieldSection() {
 
   return (
     <KitSection
-      name="Field and label"
-      purpose="A label, its control, a line under it and the error, as one unit checked when you submit and again as you fix it. Not used in the web app yet: its forms lay out their own labels."
+      name="Field"
+      purpose="Label, control, line and error as one. Not in the web app yet."
       source="@bluechip/ui/components/field"
       usedIn={[]}
     >
@@ -86,7 +86,7 @@ export function FieldSection() {
         </Form>
       </InContext>
       <UsageNote
-        when="A form of several fields checked together. Submit with a field empty to see its error; it clears as you fix it."
+        when="Forms checked on submit."
         props={[
           [
             "Field name, validate",

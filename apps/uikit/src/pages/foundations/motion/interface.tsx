@@ -7,9 +7,8 @@ import { formatMoney } from "@bluechip/ui/lib/format"
 import { ButtonCheck } from "@bluechip/ui/motion/button-check"
 import { NumberRoll } from "@bluechip/ui/motion/number-roll"
 import { Scramble } from "@bluechip/ui/motion/scramble"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
-import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 
 const EASINGS = [
   ["ease-brand", "cubic-bezier(.19, 1, .22, 1)", "Everything that enters or moves: quick out, long settle."],
@@ -29,8 +28,8 @@ export function EasingSection() {
 
   return (
     <KitSection
-      name="Easing and duration"
-      purpose="Quick and calm: things arrive fast and settle slowly, and leave faster than they came. Four curves, three durations."
+      name="Easing"
+      purpose="Four curves and three durations."
       source="packages/ui/src/styles/theme.css"
       usedIn={["every feature"]}
     >
@@ -70,7 +69,7 @@ export function EasingSection() {
         ))}
       </dl>
       <UsageNote
-        when="Every transition, through the classes (ease-brand duration-base), never a curve of its own. Animate transform and opacity; colour on hovers only."
+        when="Through the classes; transform and opacity."
         copy={["Anything that moves stops under prefers-reduced-motion (motion-reduce:), keeping its end state."]}
       />
     </KitSection>
@@ -83,7 +82,7 @@ export function NumberRollSection() {
   return (
     <KitSection
       name="Number roll"
-      purpose="Numbers that change in place roll digit by digit, and a price flashes gain or loss for a moment as it moves (NumberFlow)."
+      purpose="Numbers that roll as they change."
       source="@bluechip/ui/motion/number-roll"
       usedIn={["agents", "automations", "stocks (Price)"]}
     >
@@ -116,7 +115,7 @@ export function NumberRollSection() {
         </span>
       </InContext>
       <UsageNote
-        when="Balances, prices and counters that update while you look. Lists and receipts don't roll: their numbers are already settled."
+        when="Live balances, prices and counters."
         props={[
           ["value, format", "The number and how it reads (formatMoney, or Intl options)."],
           ["flash", "Tints it in the direction it moved for 900 ms; Price does it for you."]
@@ -129,29 +128,36 @@ export function NumberRollSection() {
 
 const BUY_STEPS = ["Buy with Face ID", "Checking the price…", "Waiting for Face ID…", "Signed with Face ID"]
 
+// Press it to run the buy's steps; each label morphs into the next.
+function MorphingBuy() {
+  const [step, setStep] = useState(0)
+  useEffect(() => {
+    if (step === 0) return
+    const timer = setTimeout(() => setStep((current) => (current + 1) % BUY_STEPS.length), step === 3 ? 1800 : 1000)
+    return () => clearTimeout(timer)
+  }, [step])
+
+  return (
+    <Button size="lg" aria-busy={step === 1 || step === 2 || undefined} onClick={() => step === 0 && setStep(1)}>
+      {step === 3 ? <ButtonCheck /> : <Icon name="face-id" size={18} />}
+      <TextMorph>{BUY_STEPS[step] ?? ""}</TextMorph>
+    </Button>
+  )
+}
+
 export function TextMorphSection() {
   return (
     <KitSection
       name="Text morph"
-      purpose="A label that changes in place morphs letter by letter, so a button's step reads as one control (torph). The check that ends it draws itself."
+      purpose="Labels that morph through a flow."
       source="@bluechip/ui/components/text-morph"
       usedIn={["agents", "intents", "stocks"]}
     >
-      <StateSwitch
-        states={BUY_STEPS.map((step, index) => ({
-          label: ["Ready", "Preparing", "Signing", "Signed"][index] ?? step,
-          render: () => (
-            <InContext frame="sheet" className="grid">
-              <Button size="lg" aria-busy={index === 1 || index === 2 || undefined}>
-                {index === 3 ? <ButtonCheck /> : <Icon name="face-id" size={18} />}
-                <TextMorph>{step}</TextMorph>
-              </Button>
-            </InContext>
-          )
-        }))}
-      />
+      <InContext frame="sheet" className="grid">
+        <MorphingBuy />
+      </InContext>
       <UsageNote
-        when="A button or a pill whose words follow a flow: preparing, signing, signed. ButtonCheck is the check that replaces its icon at the end."
+        when="Buttons and pills with steps."
         props={[["children", "The text; a change morphs into the new words in 320 ms."], [
           "as",
           "The element to render."
@@ -170,7 +176,7 @@ export function ScrambleSection() {
   return (
     <KitSection
       name="Scramble"
-      purpose="A heading that resolves from scrambled glyphs, left to right, once it scrolls into view. The landing's last call uses it."
+      purpose="A heading that resolves from glyphs."
       source="@bluechip/ui/motion/scramble"
       usedIn={["landing"]}
     >
@@ -183,7 +189,7 @@ export function ScrambleSection() {
         </Button>
       </InContext>
       <UsageNote
-        when="One heading per page, on the landing. Never on text people need to read quickly or in the app."
+        when="One per page, on the landing."
         props={[["text, duration", "The words and how long they take (900 ms on the landing)."]]}
         copy={["Under reduced motion the text is there from the start."]}
       />

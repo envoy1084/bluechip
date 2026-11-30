@@ -68,11 +68,11 @@ export function TypePage() {
   return (
     <KitPage
       title="Type"
-      intro="Inter for everything, Doto only on ticker chips. Tight titles, short lines, and numbers in tabular figures written by one set of formatters."
+      intro="Inter, Doto on tickers, and one way to write numbers."
     >
       <KitSection
         name="Type scale"
-        purpose="Thirteen steps from the landing's display to the smallest caption. Each class sets size, line height and tracking together."
+        purpose="Thirteen steps, Inter throughout."
         source="packages/ui/src/styles/theme.css"
         usedIn={["every feature"]}
       >
@@ -104,7 +104,7 @@ export function TypePage() {
           </div>
         </div>
         <UsageNote
-          when="Display sizes only on the landing and big moments; screens start at title-1. Body copy stays under about 68 characters a line."
+          when="Screens start at title-1."
           copy={[
             "Sentence case everywhere, titles included.",
             "Doto is for ticker symbols on their chip, nothing else."
@@ -114,7 +114,7 @@ export function TypePage() {
 
       <KitSection
         name="Numbers"
-        purpose="Money, changes, shares and times, written by @bluechip/ui/lib/format so the same value reads the same everywhere, in tabular figures so columns line up."
+        purpose="Money, changes, shares and times, one way."
         source="@bluechip/ui/lib/format"
         usedIn={["every feature"]}
       >
@@ -145,7 +145,7 @@ export function TypePage() {
           ))}
         </dl>
         <UsageNote
-          when="Every number a person reads. Never toFixed or toLocaleString in a screen; a price with its change is Price or PriceChange."
+          when="Always through the formatters."
           props={[
             ["Price", "A price that rolls and flashes when it moves, with its change."],
             ["PriceChange", "A change in percent (and dollars), coloured and signed."]

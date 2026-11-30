@@ -45,7 +45,7 @@ export function DropdownMenuSection() {
   return (
     <KitSection
       name="Dropdown menu"
-      purpose="Actions or choices behind a button: a chat's More menu, the conditions an automation can check."
+      purpose="Actions or choices behind a button."
       source="@bluechip/ui/components/dropdown-menu"
       usedIn={["assistant", "automations"]}
     >
@@ -117,7 +117,7 @@ export function DropdownMenuSection() {
         ]}
       />
       <UsageNote
-        when="Two or more actions on one thing that would crowd the row, or a pick where each choice needs its line."
+        when="Destructive items last, after a separator."
         props={[
           ["DropdownMenuItem variant", "destructive for Delete, last and after a separator."],
           ["DropdownMenuGroup, DropdownMenuLabel", "Groups with a heading."],
@@ -135,7 +135,7 @@ export function ContextMenuSection() {
   return (
     <KitSection
       name="Context menu"
-      purpose="Actions for the thing under the pointer, on right-click or a long press. Not used in the web app yet."
+      purpose="Actions on right-click or long press. Not in the web app yet."
       source="@bluechip/ui/components/context-menu"
       usedIn={[]}
     >
@@ -169,7 +169,7 @@ export function ContextMenuSection() {
         </ContextMenu>
       </InContext>
       <UsageNote
-        when="Shortcuts to actions that also have a visible way in. Never the only way to do something."
+        when="Shortcuts with a visible way in too."
         props={[["ContextMenuTrigger", "The area that opens it."]]}
       />
     </KitSection>
@@ -180,7 +180,7 @@ export function MenubarSection() {
   return (
     <KitSection
       name="Menubar"
-      purpose="A row of menus, desktop-app style; Left and Right move across menus while one is open. Not used in the web app yet."
+      purpose="A row of desktop-style menus. Not in the web app yet."
       source="@bluechip/ui/components/menubar"
       usedIn={[]}
     >
@@ -220,7 +220,7 @@ export function MenubarSection() {
         </Menubar>
       </InContext>
       <UsageNote
-        when="Only a desktop tool with many commands. The web app's navigation is the sidebar."
+        when="Desktop tools only; the app has a sidebar."
         props={[["MenubarMenu, MenubarTrigger, MenubarContent", "One menu of the row."]]}
       />
     </KitSection>

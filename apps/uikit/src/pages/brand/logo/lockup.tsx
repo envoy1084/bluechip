@@ -4,6 +4,7 @@ import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
+import { Asset } from "../../../kit/AssetActions.tsx"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 
@@ -11,7 +12,7 @@ export function LogoSection() {
   return (
     <KitSection
       name="Logo"
-      purpose="The lockup: the rising chip, a disc with a rising line cut through it, beside the lowercase wordmark bluechip. The wordmark scales with the mark."
+      purpose="The rising chip and the wordmark."
       source="@bluechip/ui/bluechip/logo"
       usedIn={["shell", "landing", "help", "onboarding", "assistant", "audit"]}
     >
@@ -61,16 +62,16 @@ export function LogoSection() {
           }
         ]}
       />
-      <InContext className="flex flex-wrap items-end gap-x-10 gap-y-6">
-        {[18, 22, 24, 40].map((size) => (
-          <span key={size} className="grid justify-items-start gap-2">
-            <Logo size={size} />
-            <span className="text-caption text-g-500 tabular-nums">size {size}</span>
-          </span>
-        ))}
-      </InContext>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Asset name="bluechip-logo" label="Lockup">
+          <LockupSvg size={40} />
+        </Asset>
+        <Asset name="bluechip-logo-small" label="Lockup, 22">
+          <LockupSvg size={22} />
+        </Asset>
+      </div>
       <UsageNote
-        when="Once per frame: the sidebar's header (22, the default), the onboarding and help frames (22), the landing's bar and footer (24), a link preview (40). On phones, where the title takes the row, the mark alone."
+        when="Once per frame; the mark alone on phones."
         props={[
           ["size", "The mark's height in px; the wordmark is 0.82 of it, weight 650, tracking −4.5%."],
           ["className", "Spacing only. Its colours are fixed: blue mark, ink wordmark."]
@@ -85,7 +86,7 @@ export function LogoMarkSection() {
   return (
     <KitSection
       name="Logo mark"
-      purpose="The rising chip alone. It takes currentColor, blue by default, and is decorative: pair it with the wordmark or a name."
+      purpose="The rising chip alone."
       source="@bluechip/ui/bluechip/logo"
       usedIn={["assistant", "audit", "landing", "shared AppPage"]}
     >
@@ -96,13 +97,25 @@ export function LogoMarkSection() {
         <span className="flex items-center gap-2.5 rounded-[16px] bg-white px-3 py-2.5 text-body-sm shadow-e1">
           <LogoMark size={15} />I bought $50.00 of Apple, as you asked.
         </span>
-        {[16, 22, 32, 48].map((size) => <LogoMark key={size} size={size} />)}
-        <span className="grid size-12 place-items-center rounded-[14px] bg-blue">
-          <LogoMark size={26} className="text-white" />
-        </span>
       </InContext>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Asset name="bluechip-mark" label="Mark, blue">
+          <LogoMark size={48} />
+        </Asset>
+        <Asset name="bluechip-mark-ink" label="Mark, ink">
+          <LogoMark size={48} className="text-ink" />
+        </Asset>
+        <Asset name="bluechip-mark-white" label="Mark, white">
+          <span className="grid size-16 place-items-center rounded-[14px] bg-blue">
+            <LogoMark size={36} className="text-white" />
+          </span>
+        </Asset>
+        <Asset name="bluechip-mark-16" label="Mark, 16">
+          <LogoMark size={16} />
+        </Asset>
+      </div>
       <UsageNote
-        when="Where the name is already said or there's no room: the assistant's replies (15), the audit log's bluechip rows (12), a phone's page header (22), the favicon."
+        when="Where the name is already said."
         props={[["size", "Width and height in px."], ["className", "text-white on blue; nothing else."]]}
       />
     </KitSection>
@@ -124,7 +137,7 @@ export function ClearSpaceSection() {
   return (
     <KitSection
       name="Clear space"
-      purpose="Keep a mark's height of room on every side, and set it only on light grounds or on Base Blue in white. bluechip has no dark theme."
+      purpose="A mark's height of room, on light grounds."
       source="@bluechip/ui/bluechip/logo"
       usedIn={[]}
     >
@@ -152,7 +165,7 @@ export function ClearSpaceSection() {
           <LogoMark size={32} className="text-white" />
         </Ground>
       </div>
-      <UsageNote when="Inside a frame, the frame's own padding is its clear space; don't crowd it with a badge closer than the Paper badge sits." />
+      <UsageNote when="No dark theme; white on Base Blue only." />
     </KitSection>
   )
 }
@@ -179,7 +192,7 @@ export function DoDontSection() {
   return (
     <KitSection
       name="Do and don't"
-      purpose="The lockup is drawn once, in code; use it as it is."
+      purpose="Use the lockup as it is."
       source="@bluechip/ui/bluechip/logo"
       usedIn={[]}
     >
@@ -209,11 +222,43 @@ export function DoDontSection() {
         </div>
       </div>
       <UsageNote
-        when="Never redraw it as an image or an SVG of its own: the mark is a mask, so it stays crisp at any size."
+        when="Never redraw it."
         copy={[
           "Never pair it with Base's or Coinbase's marks as if they were ours; theirs appear only to say where something runs."
         ]}
       />
     </KitSection>
+  )
+}
+
+/**
+ * The lockup as one SVG, for copying and downloading: the mark beside the wordmark set in Inter at the component's
+ * proportions (0.82 of the mark, weight 650, tracking −4.5%). The app draws it with `Logo`; this exists to export it.
+ */
+function LockupSvg({ size }: { readonly size: number }) {
+  const font = size * 0.82
+  const width = Math.round(size + size * 0.36 + font * 4.35)
+  return (
+    <svg
+      width={width}
+      height={size}
+      viewBox={`0 0 ${width} ${size}`}
+      role="img"
+      aria-label="bluechip"
+      className="text-blue"
+    >
+      <LogoMark size={size} />
+      <text
+        x={size + size * 0.36}
+        y={size * 0.78}
+        fill="#0a0b0d"
+        fontFamily="Inter Variable, Inter, sans-serif"
+        fontSize={font}
+        fontWeight={650}
+        letterSpacing={`${-0.045 * font}px`}
+      >
+        bluechip
+      </text>
+    </svg>
   )
 }

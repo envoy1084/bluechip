@@ -1,8 +1,10 @@
 import { Button } from "@bluechip/ui/components/button"
 import { ButtonGroup, ButtonGroupText } from "@bluechip/ui/components/button-group"
+import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney } from "@bluechip/ui/lib/format"
-import { useState } from "react"
+import { ButtonCheck } from "@bluechip/ui/motion/button-check"
+import { useEffect, useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 
@@ -16,11 +18,35 @@ const VARIANTS = [
   ["Link", "link", "See all activity"]
 ] as const
 
+const STEPS = ["Withdraw with Face ID", "Waiting for Face ID…", "Sending…", "Sent"] as const
+
+// Press it: Face ID, then sending, then done, then back to the start, as the withdrawal's button does.
+function WithdrawButton() {
+  const [step, setStep] = useState(0)
+  useEffect(() => {
+    if (step === 0) return
+    const timer = setTimeout(() => setStep((current) => (current + 1) % STEPS.length), step === 3 ? 1800 : 900)
+    return () => clearTimeout(timer)
+  }, [step])
+
+  return (
+    <Button
+      size="lg"
+      haptic="success"
+      aria-busy={step === 1 || step === 2 || undefined}
+      onClick={() => step === 0 && setStep(1)}
+    >
+      {step === 3 ? <ButtonCheck /> : <Icon name="face-id" size={18} />}
+      <TextMorph>{STEPS[step]}</TextMorph>
+    </Button>
+  )
+}
+
 export function ButtonSection() {
   return (
     <KitSection
       name="Button"
-      purpose="Does something when pressed. One primary per screen, for the action that matters; secondary and ghost for the rest."
+      purpose="Does something when pressed."
       source="@bluechip/ui/components/button"
       usedIn={["every feature"]}
     >
@@ -29,9 +55,7 @@ export function ButtonSection() {
           <b className="text-title-3 font-semibold">Withdraw $150.00</b>
           <p className="text-body-sm text-g-600">To 0x12ab…9f3e on Base. You confirm it with Face ID.</p>
           <div className="grid gap-2 pt-2">
-            <Button size="lg" haptic="success">
-              <Icon name="face-id" size={18} />Withdraw with Face ID
-            </Button>
+            <WithdrawButton />
             <Button variant="ghost">Change amount or address</Button>
           </div>
         </div>
@@ -83,7 +107,7 @@ export function ButtonSection() {
         ]}
       />
       <UsageNote
-        when="For anything that acts: send, save, open a dialog. A link that only goes somewhere is ButtonLink (it stays a link to screen readers), with the router's Link as its render."
+        when="One primary per screen; links are ButtonLink."
         props={[
           [
             "variant",
@@ -95,8 +119,7 @@ export function ButtonSection() {
         ]}
         copy={[
           "A verb and its object: “Withdraw with Face ID”, “Pause all agents”, “Show older trades”.",
-          "Say Face ID on the button that asks for it.",
-          "No “OK” or “Submit”; Cancel and Done only beside the action they leave."
+          "Say Face ID on the button that asks for it."
         ]}
       />
     </KitSection>
@@ -110,7 +133,7 @@ export function ButtonGroupSection() {
   return (
     <KitSection
       name="Button group"
-      purpose="Joins related buttons into one control so they read as a set. Not used in the web app yet."
+      purpose="Related buttons joined as one control. Not in the web app yet."
       source="@bluechip/ui/components/button-group"
       usedIn={[]}
     >
@@ -144,7 +167,7 @@ export function ButtonGroupSection() {
         </ButtonGroup>
       </InContext>
       <UsageNote
-        when="Two to four actions on one thing, or a stepper around a value. Choices that stay picked are a toggle group, not this."
+        when="Two to four actions on one thing."
         props={[
           ["orientation", "horizontal (default) or vertical."],
           ["ButtonGroupText", "A value or a label inside the group, like a stepper's amount."]

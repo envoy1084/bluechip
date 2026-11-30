@@ -43,7 +43,7 @@ export function SelectSection() {
   return (
     <KitSection
       name="Select"
-      purpose="One value from a list that opens on press. Type a letter to jump to it."
+      purpose="One value from a list that opens."
       source="@bluechip/ui/components/select"
       usedIn={["activity", "agents", "assistant", "audit", "automations", "shared fields"]}
     >
@@ -138,7 +138,7 @@ export function SelectSection() {
         ]}
       />
       <UsageNote
-        when="Picking one of more options than fit side by side: a period, a sort, an agent, a time zone of a short list. Up to seven short ones read better as a toggle group."
+        when="More options than fit side by side."
         props={[
           ["items", "The options with their labels, so the trigger shows the label of the value."],
           ["SelectTrigger size", "sm in toolbars (with a leading icon), md in forms."],
@@ -183,7 +183,7 @@ export function ComboboxSection() {
   return (
     <KitSection
       name="Combobox"
-      purpose="Search a long list as you type, then pick: the time zone of every city. Arrows, Enter and Esc work as you'd expect."
+      purpose="Search a long list, then pick."
       source="@bluechip/ui/components/combobox"
       usedIn={["shared fields"]}
     >
@@ -212,7 +212,7 @@ export function ComboboxSection() {
         </div>
       </InContext>
       <UsageNote
-        when="A list too long to scan, where you know what you're looking for. Short lists are a Select."
+        when="Lists too long to scan, like time zones."
         props={[
           ["items, itemToStringLabel", "The options and how each reads in the input."],
           ["ComboboxEmpty", "What shows when nothing matches."]

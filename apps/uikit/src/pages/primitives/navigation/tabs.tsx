@@ -30,7 +30,7 @@ export function TabsSection() {
   return (
     <KitSection
       name="Tabs"
-      purpose="Switches between views of one thing. The segmented look picks a chart or a sort in place; TabsNav keeps the look for links, as an agent's pages."
+      purpose="Views of one thing, or links styled as tabs."
       source="@bluechip/ui/components/tabs"
       usedIn={["agents", "intents", "portfolio", "stocks", "shared FilterTabs"]}
     >
@@ -107,7 +107,7 @@ export function TabsSection() {
         ]}
       />
       <UsageNote
-        when="Views of the same thing, one at a time. Separate pages with their own URL are TabsNav with the router's links."
+        when="Separate pages use TabsNav with links."
         props={[
           ["variant", "segmented (a pill track) or the default underline."],
           ["TabsCount", "A number after the label."],
@@ -123,7 +123,7 @@ export function BreadcrumbSection() {
   return (
     <KitSection
       name="Breadcrumb"
-      purpose="Where you are and how you got there. Not used in the web app yet: its pages have a back link instead."
+      purpose="Where you are and how you got there. Not in the web app yet."
       source="@bluechip/ui/components/breadcrumb"
       usedIn={[]}
     >
@@ -151,7 +151,7 @@ export function BreadcrumbSection() {
         </Breadcrumb>
       </InContext>
       <UsageNote
-        when="Pages three or more levels deep, like help articles. BreadcrumbEllipsis folds the middle steps into a menu when space is short."
+        when="Pages three levels deep or more."
         props={[["BreadcrumbPage", "The page you're on, not a link."]]}
       />
     </KitSection>
@@ -165,7 +165,7 @@ export function PaginationSection() {
   return (
     <KitSection
       name="Pagination"
-      purpose="Moves through a long list a page at a time. Not used in the web app yet: its lists load older items with a Show older button."
+      purpose="A long list, a page at a time. Not in the web app yet."
       source="@bluechip/ui/components/pagination"
       usedIn={[]}
     >
@@ -198,7 +198,7 @@ export function PaginationSection() {
         </Pagination>
       </InContext>
       <UsageNote
-        when="A table you jump around in by page, like an admin's list. Feeds read better with Show older."
+        when="Tables you jump around in."
         props={[
           ["paginationRange(page, total)", "The pages to show, with ellipses."],
           ["PaginationLink isActive", "Marks the current page, for screen readers too."]

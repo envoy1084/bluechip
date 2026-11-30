@@ -17,7 +17,7 @@ export function CheckboxSection() {
   return (
     <KitSection
       name="Checkbox"
-      purpose="Turns an option on or off in a list you save together; a parent shows a dash when only some are on. Not used in the web app yet: its lists pick stocks with ticker toggles."
+      purpose="Options saved together, with a mixed parent. Not in the web app yet."
       source="@bluechip/ui/components/checkbox"
       usedIn={[]}
     >
@@ -61,7 +61,7 @@ export function CheckboxSection() {
         ]}
       />
       <UsageNote
-        when="Several independent options saved with the form, or agreeing to something before you go on."
+        when="Several options saved with a form."
         props={[["checked / indeterminate", "On, off, or some of its children on."], ["aria-invalid", "Red edge."]]}
       />
     </KitSection>
@@ -99,7 +99,7 @@ export function SliderSection() {
   return (
     <KitSection
       name="Slider"
-      purpose="Sets a number by dragging, with the arrow keys stepping it. The web app's number fields put one under their value."
+      purpose="A number set by dragging."
       source="@bluechip/ui/components/slider"
       usedIn={["shared fields"]}
     >
@@ -169,7 +169,7 @@ export function SliderSection() {
         ]}
       />
       <UsageNote
-        when="A number in a known range where roughly is fine. Exact money is typed: the number fields pair it with a custom amount toggle."
+        when="Rough values in a range; exact money is typed."
         props={[
           ["thumbLabels", "A name per thumb, for screen readers. Required."],
           ["format", "Intl options for the values and scale."],

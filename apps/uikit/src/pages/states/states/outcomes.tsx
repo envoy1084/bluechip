@@ -5,7 +5,7 @@ import { Button } from "@bluechip/ui/components/button"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { ButterflyAssemble } from "@bluechip/ui/motion/butterfly-assemble"
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 
@@ -19,16 +19,51 @@ function Card({ children }: { readonly children: ReactNode }) {
   )
 }
 
+// Press Buy: the wait, then the fill, as the trade screen shows it.
+function LiveOutcome() {
+  const [stage, setStage] = useState<"ready" | "pending" | "filled">("ready")
+  useEffect(() => {
+    if (stage !== "pending") return
+    const timer = setTimeout(() => setStage("filled"), 1600)
+    return () => clearTimeout(timer)
+  }, [stage])
+
+  return (
+    <Card>
+      {stage === "ready" ?
+        (
+          <div className="grid gap-3">
+            <b className="text-title-3 font-semibold">Buy $50.00 of Apple</b>
+            <Button size="lg" onClick={() => setStage("pending")}>
+              <Icon name="face-id" size={18} />Buy with Face ID
+            </Button>
+          </div>
+        ) :
+        (
+          <Outcome
+            tone={stage === "pending" ? "pending" : "success"}
+            title={stage === "pending" ? "Buying $50.00 of Apple" : "Bought $50.00 of Apple"}
+            description={stage === "pending" ? "Base confirms it in a couple of seconds." : "It's in your portfolio."}
+            actions={stage === "filled" ?
+              <Button variant="secondary" className="w-full" onClick={() => setStage("ready")}>Buy more Apple</Button> :
+              undefined}
+          />
+        )}
+    </Card>
+  )
+}
+
 export function OutcomeSection() {
   return (
     <KitSection
       name="Outcome"
-      purpose="One place that turns from the wait into how it ended: a spinner while Base takes it (a couple of seconds, so no step tracker), then a check that draws itself, a cross, or a dash for something left as it was."
+      purpose="The wait, then how it ended."
       source="@bluechip/ui/bluechip/outcome"
       usedIn={["stocks", "intents", "agents", "funding", "recover", "assistant", "shared SignedChangeDialog"]}
     >
       <StateSwitch
         states={[
+          { label: "Try it", render: () => <LiveOutcome /> },
           {
             label: "Buying",
             render: () => (
@@ -139,7 +174,7 @@ export function OutcomeSection() {
         ))}
       </InContext>
       <UsageNote
-        when="Every trade, withdrawal and Face ID change once it's sent, in the place you sent it from. Not for a change that hasn't been sent: that's its button's own wait."
+        when="Once sent, in the place it was sent from."
         props={[
           ["tone", "pending, success, failure, neutral."],
           ["size", "card (a 40 px mark) or page (56 px, with media like the agent's butterfly)."],
@@ -204,8 +239,8 @@ const AGENT_TRADES: ReadonlyArray<AgentTrade> = [
 export function AgentTradeSection() {
   return (
     <KitSection
-      name="An agent's trade"
-      purpose="A trade an agent asked for, before anything moves: checked against its limits, then sent, blocked with the limit that said no, left waiting with when it tries again, or waiting for you."
+      name="Agent trade"
+      purpose="Blocked, waiting or asking you."
       source="@bluechip/ui/bluechip/status-pill"
       usedIn={["intents", "assistant", "approvals"]}
     >
@@ -253,7 +288,7 @@ export function AgentTradeSection() {
         }))}
       />
       <UsageNote
-        when="An agent's or an automation's trade, followed live in the assistant, an approval and Activity. Once sent it becomes an Outcome."
+        when="Before it's sent; then it's an Outcome."
         props={[
           ["StatusPill", "The trade's status in the words and tone of INTENT_STATUS."],
           [

@@ -40,7 +40,7 @@ export function SidebarSection() {
   return (
     <KitSection
       name="Sidebar"
-      purpose="The app's main navigation. Its trigger, its rail and ⌘B fold it to icons with tooltips; on phones it opens as a sheet."
+      purpose="The app's main navigation."
       source="@bluechip/ui/components/sidebar"
       usedIn={["shell", "assistant", "agents"]}
     >
@@ -103,7 +103,7 @@ export function SidebarSection() {
         </SidebarProvider>
       </InContext>
       <UsageNote
-        when="Once, in the app's frame. The assistant's list of chats is a second sidebar of the same parts."
+        when="Once, in the app frame."
         props={[
           [
             "SidebarProvider storageKey, defaultOpen",

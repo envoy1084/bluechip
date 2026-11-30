@@ -6,7 +6,7 @@ export function FeedbackPage() {
   return (
     <KitPage
       title="Feedback"
-      intro="How the app says what's going on: alerts that stay until they're resolved, the shape of what's loading, and empty views that say what comes next."
+      intro="Alerts, loading and empty views."
     >
       <AlertSection />
       <SkeletonSection />

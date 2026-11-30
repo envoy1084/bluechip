@@ -3,6 +3,8 @@ import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { BaseLogo } from "@bluechip/ui/logos/base"
 import { companyLogos } from "@bluechip/ui/logos/company"
 import { UsdcLogo } from "@bluechip/ui/logos/usdc"
+import { useId } from "react"
+import { Asset } from "../../../kit/AssetActions.tsx"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { AppIconTile } from "../../social/appIcons.tsx"
 
@@ -18,7 +20,7 @@ export function AppIconSection() {
   return (
     <KitSection
       name="App icon"
-      purpose="The rising chip in white on a blue tile, lit from the top left, for the home screen and the browser. The favicon is the blue chip alone."
+      purpose="The chip in white on a blue tile."
       source="apps/uikit/src/pages/social/appIcons.tsx"
       usedIn={["apps/web/public (manifest, apple-touch-icon, favicon)"]}
     >
@@ -36,28 +38,18 @@ export function AppIconSection() {
           </span>
         ))}
       </InContext>
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         {APP_ICONS.map(([file, use, size, bleed, mark]) => (
-          <li key={file} className="grid gap-2 rounded-lg bg-white p-3 shadow-e1">
-            <span className="grid aspect-square place-items-center rounded-md bg-[conic-gradient(#f4f5f7_25%,#fff_0_50%,#f4f5f7_0_75%,#fff_0)] bg-size-[16px_16px]">
-              <span className="grid size-24 place-items-center">
-                <AppIconTile size={96} bleed={bleed} mark={mark} />
-              </span>
-            </span>
-            <code className="truncate font-mono text-[11px] text-g-600">{file}</code>
-            <span className="text-caption text-g-500">{use}, {size} px</span>
-          </li>
+          <Asset key={file} name={file.replace(".png", "")} label={`${use}, ${size} px`}>
+            <AppIconSvg size={size} bleed={bleed} mark={mark} />
+          </Asset>
         ))}
-        <li className="grid gap-2 rounded-lg bg-white p-3 shadow-e1">
-          <span className="flex aspect-square items-end justify-center gap-3 rounded-md bg-[conic-gradient(#f4f5f7_25%,#fff_0_50%,#f4f5f7_0_75%,#fff_0)] bg-size-[16px_16px] pb-5">
-            {[48, 32, 16].map((size) => <LogoMark key={size} size={size} />)}
-          </span>
-          <code className="truncate font-mono text-[11px] text-g-600">favicon.ico</code>
-          <span className="text-caption text-g-500">The tab, at 16, 32 and 48 px</span>
-        </li>
-      </ul>
+        <Asset name="favicon" label="The tab, 32 px">
+          <LogoMark size={32} />
+        </Asset>
+      </div>
       <UsageNote
-        when="The files are made, not drawn: change the tile in the Social images page's appIcons.tsx, then run node scripts/bin.ts og and commit the PNGs."
+        when="Made by node scripts/bin.ts og."
         props={[
           [
             "bleed",
@@ -73,8 +65,8 @@ export function AppIconSection() {
 export function PartnerLogosSection() {
   return (
     <KitSection
-      name="Partner and company logos"
-      purpose="Others' marks, vendored as they publish them: USDC on cash, Base where something runs, each company on its stock's page."
+      name="Partner logos"
+      purpose="USDC, Base and each company's mark."
       source="@bluechip/ui/logos/*"
       usedIn={["stocks", "assistant", "shared fields"]}
     >
@@ -100,12 +92,47 @@ export function PartnerLogosSection() {
         </ul>
       </InContext>
       <UsageNote
-        when="Only to say whose thing it is: a stock page's title, cash. They never stand in for a ticker chip, and never sit beside our logo as a partnership."
+        when="Only to say whose thing it is."
         props={[
           ["size", "Height in px; the width follows the mark."],
           ["label", "Its name for screen readers; without one it's decorative."]
         ]}
       />
     </KitSection>
+  )
+}
+
+/**
+ * An app icon as one SVG, for copying and downloading at its real size: the Social images page's tile (a radial blue
+ * gradient lit from the top left, rounded unless it bleeds, without its lit top edge) with the white chip. The committed PNGs come from og.
+ */
+function AppIconSvg(
+  { size, bleed, mark }: { readonly size: number; readonly bleed: boolean; readonly mark: number }
+) {
+  const id = useId()
+  const tile = bleed ? size : size * 0.86
+  const inset = (size - tile) / 2
+  const chip = Math.round(size * mark)
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      className="size-24 text-white"
+      role="img"
+      aria-label="bluechip"
+    >
+      <defs>
+        <radialGradient id={id} cx="30%" cy="15%" r="120%">
+          <stop offset="0" stopColor="#4c76ff" />
+          <stop offset="0.48" stopColor="#2a5bff" />
+          <stop offset="1" stopColor="#1a3bc2" />
+        </radialGradient>
+      </defs>
+      <rect x={inset} y={inset} width={tile} height={tile} rx={bleed ? 0 : size * 0.2} fill={`url(#${id})`} />
+      <svg x={(size - chip) / 2} y={(size - chip) / 2} width={chip} height={chip} viewBox={`0 0 ${chip} ${chip}`}>
+        <LogoMark size={chip} className="text-white" />
+      </svg>
+    </svg>
   )
 }

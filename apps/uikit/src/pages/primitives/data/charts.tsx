@@ -44,7 +44,7 @@ export function ChartSection() {
   return (
     <KitSection
       name="Chart"
-      purpose="Line, area and bar charts in the series colours. Hover, or focus one and use the arrow keys, to read each value. The portfolio's own chart is PortfolioChart."
+      purpose="Line, area and bar charts."
       source="@bluechip/ui/components/chart"
       usedIn={["agents"]}
     >
@@ -105,7 +105,7 @@ export function ChartSection() {
         ]}
       />
       <UsageNote
-        when="A number over time or across a few groups. One series hides the legend; a signed series draws red under a dashed zero."
+        when="A number over time or across a few groups."
         props={[
           ["title", "What it shows, for screen readers and the keyboard. Required."],
           ["labels, series", "One label per point; each series has a key, a label, values and an optional colour."],
@@ -122,7 +122,7 @@ export function CardSection() {
   return (
     <KitSection
       name="Card"
-      purpose="Groups one thing's content and actions on a soft edge. Most of the web app's panels are their own components; the dev screens use Card as is."
+      purpose="One thing's content on a soft edge."
       source="@bluechip/ui/components/card"
       usedIn={["dev"]}
     >
@@ -179,7 +179,7 @@ export function CardSection() {
         }))}
       />
       <UsageNote
-        when="A box for one thing when no product component fits. A card that's a link is variant interactive with render as the link."
+        when="When no product component fits."
         props={[
           ["variant", "default (e2), flat (e1), raised (e3), interactive (lifts on hover), well (recessed)."],
           [

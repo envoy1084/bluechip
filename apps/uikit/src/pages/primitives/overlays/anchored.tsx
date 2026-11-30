@@ -60,7 +60,7 @@ export function PopoverSection() {
   return (
     <KitSection
       name="Popover"
-      purpose="Content anchored to its trigger and dismissed by a press outside: the notification bell's list. Not modal."
+      purpose="A small panel tied to its trigger."
       source="@bluechip/ui/components/popover"
       usedIn={["notifications"]}
     >
@@ -87,7 +87,7 @@ export function PopoverSection() {
         ]}
       />
       <UsageNote
-        when="A small panel of related things tied to one control. A task that needs your focus is a Dialog."
+        when="Related things behind one control."
         props={[
           ["align, side", "Where it sits against the trigger (end, under it, for the bell)."],
           ["PopoverTitle", "Names the panel for screen readers; give it focus on open when the content is a list."]
@@ -102,7 +102,7 @@ export function TooltipSection() {
   return (
     <KitSection
       name="Tooltip"
-      purpose="A short line for something that needs it: an icon button's name, a field's help behind its (i), a time's exact moment."
+      purpose="A short line for an icon or a time."
       source="@bluechip/ui/components/tooltip"
       usedIn={["audit", "shared fields"]}
     >
@@ -142,7 +142,7 @@ export function TooltipSection() {
         </div>
       </InContext>
       <UsageNote
-        when="Help you can do without. Never a problem or anything you must read: those go under the field."
+        when="Help you can do without; never a problem."
         props={[["side, shortcut", "Where it opens, and a key shown after the text."]]}
         copy={["A phrase or one sentence. The trigger's aria-label carries the same words."]}
       />
@@ -154,7 +154,7 @@ export function HoverCardSection() {
   return (
     <KitSection
       name="Hover card"
-      purpose="A preview on hover or focus, for a peek before you go. Not used in the web app yet."
+      purpose="A peek at a link's target. Not in the web app yet."
       source="@bluechip/ui/components/hover-card"
       usedIn={[]}
     >
@@ -184,7 +184,7 @@ export function HoverCardSection() {
         </p>
       </InContext>
       <UsageNote
-        when="A link whose target is worth a glance first. Nothing in it should be the only way to do something."
+        when="Never the only way to something."
         props={[["HoverCardTrigger", "A link (href): it opens on hover after a beat, and on focus."]]}
       />
     </KitSection>

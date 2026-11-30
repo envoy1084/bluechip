@@ -4,6 +4,7 @@ import { InputGroup, InputGroupInput } from "@bluechip/ui/components/input-group
 import { CopyIcon } from "@bluechip/ui/icons/copy-icon"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
+import { Asset } from "../../kit/AssetActions.tsx"
 import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { ICON_GROUPS, ICONS } from "./icons/catalog.ts"
@@ -12,6 +13,7 @@ const NAMES = Object.keys(ICONS) as ReadonlyArray<IconName>
 
 function IconFinder() {
   const [query, setQuery] = useState("")
+  const [picked, setPicked] = useState<IconName>("face-id")
   const needle = query.trim().toLowerCase()
   const found = NAMES.filter((name) =>
     needle === "" || name.includes(needle) || ICONS[name].toLowerCase().includes(needle)
@@ -19,6 +21,9 @@ function IconFinder() {
 
   return (
     <div className="grid gap-4">
+      <Asset name={`icon-${picked}`} label={`${picked}, 24 px`} className="max-w-[320px]">
+        <Icon name={picked} size={24} className="size-12" />
+      </Asset>
       <InputGroup className="max-w-[320px] bg-white">
         <Icon name="search" size={16} />
         <InputGroupInput
@@ -45,12 +50,16 @@ function IconFinder() {
               <h3 className="text-caption font-semibold tracking-[.06em] text-g-500 uppercase">{group}</h3>
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">
                 {names.map((name) => (
-                  <li
-                    key={name}
-                    className="grid justify-items-center gap-2 rounded-md bg-white px-2 pt-4 pb-2.5 text-ink shadow-e1"
-                  >
-                    <Icon name={name} />
-                    <code className="max-w-full truncate font-mono text-[11px] text-g-500">{name}</code>
+                  <li key={name}>
+                    <button
+                      type="button"
+                      aria-pressed={name === picked}
+                      onClick={() => setPicked(name)}
+                      className="grid w-full cursor-pointer justify-items-center gap-2 rounded-md bg-white px-2 pt-4 pb-2.5 text-ink shadow-e1 transition-shadow duration-fast ease-brand hover:shadow-e3 aria-pressed:shadow-[0_0_0_1.5px_var(--color-blue),var(--shadow-e1)]"
+                    >
+                      <Icon name={name} />
+                      <code className="max-w-full truncate font-mono text-[11px] text-g-500">{name}</code>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -67,11 +76,11 @@ export function IconsPage() {
   return (
     <KitPage
       title="Icons"
-      intro="Hugeicons' free set, stroke rounded, under bluechip's own names. The colour follows the text; the size is 16 in dense rows, 20 by default, 24 for emphasis."
+      intro="Hugeicons under bluechip's names."
     >
       <KitSection
         name="Icon"
-        purpose="One glyph by name. Decorative unless it carries a label, so the words beside it do the talking."
+        purpose="One glyph by name."
         source="@bluechip/ui/icons/icon"
         usedIn={["every feature"]}
       >
@@ -104,7 +113,7 @@ export function IconsPage() {
         />
         <IconFinder />
         <UsageNote
-          when="Beside words that say the same thing, to help a scan: in buttons, decision lines, menu items. An icon alone is a button with an aria-label and a tooltip."
+          when="Beside words; alone it needs a label."
           props={[
             ["name", "One of the names below; the type checks it."],
             ["size", "14 in captions, 16 in dense rows and small buttons, 20 by default, 24 for emphasis."],

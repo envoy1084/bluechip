@@ -16,7 +16,7 @@ export function SealSection() {
   return (
     <KitSection
       name="Seal"
-      purpose="Pixels that land with weight into a seal with a check: the moment your passkey is saved."
+      purpose="A pixel seal for a saved passkey."
       source="@bluechip/ui/motion/seal"
       usedIn={["auth"]}
     >
@@ -29,7 +29,7 @@ export function SealSection() {
         </Button>
       </InContext>
       <UsageNote
-        when="Once, when Face ID makes something yours: the passkey on the welcome screen. Not for every approval."
+        when="Once, on the welcome screen."
         props={[["playing", "Plays when it mounts."], ["ref.play()", "Plays it again."], [
           "label",
           "What screen readers hear."
@@ -47,7 +47,7 @@ export function ButterflySection() {
   return (
     <KitSection
       name="Avatar reveal"
-      purpose="A new agent's butterfly lands pixel by pixel and beats its wings twice, on the screen that says it's live. Every agent's butterfly is made from its id."
+      purpose="A new agent's butterfly lands."
       source="@bluechip/ui/motion/butterfly-assemble"
       usedIn={["agents"]}
     >
@@ -78,7 +78,7 @@ export function ButterflySection() {
         </span>
       </InContext>
       <UsageNote
-        when="Only on the new agent's done screen. Everywhere else the agent is its still AgentAvatar."
+        when="Only on the agent's done screen."
         props={[["agentId", "The same id draws the same butterfly everywhere."], ["ref.play()", "Lands it again."]]}
       />
     </KitSection>
@@ -99,7 +99,7 @@ export function SweepSection() {
   return (
     <KitSection
       name="Moment sweep"
-      purpose="A band of brand light passes over one card when its news is worth a beat: limits locked, a trade filled, cash arrived (glimm). Not used in the web app yet."
+      purpose="A band of light over big news. Not in the web app yet."
       source="@bluechip/ui/motion/sweep"
       usedIn={[]}
     >
@@ -128,7 +128,7 @@ export function SweepSection() {
         </span>
       </InContext>
       <UsageNote
-        when="Those three moments, once each, never for routine updates. Under reduced motion, or without WebGL, the change happens at once."
+        when="Rules locked, trade filled, cash arrived."
         props={[
           ["useMoment()", "A ref for the card's MomentScope and play(change), which makes the change under the band."],
           ["MomentScope", "Last inside a card that's position: relative; it never takes space or a press."]
@@ -144,7 +144,7 @@ export function ConfettiSection() {
   return (
     <KitSection
       name="Confetti"
-      purpose="A burst of chips with drag and gravity, once per account for a first. Not used in the web app yet."
+      purpose="A burst of chips for a first. Not in the web app yet."
       source="@bluechip/ui/motion/confetti"
       usedIn={[]}
     >
@@ -169,7 +169,7 @@ export function ConfettiSection() {
         </Button>
       </InContext>
       <UsageNote
-        when="A first deposit or a first fill, once per account. Under reduced motion it isn't drawn: the words carry it."
+        when="Once per account."
         props={[["x, y", "Where it bursts, as a share of the area."], [
           "count, colors",
           "How many chips, in which colours."
@@ -198,7 +198,7 @@ export function HapticsSection() {
   return (
     <KitSection
       name="Haptics"
-      purpose="A tap back on phones for presses that matter (web-haptics), through Button's haptic prop or haptic(kind). Not used in the web app yet."
+      purpose="A tap back on phones. Not in the web app yet."
       source="@bluechip/ui/lib/haptics"
       usedIn={[]}
     >
@@ -213,7 +213,7 @@ export function HapticsSection() {
         </span>
       </InContext>
       <UsageNote
-        when="success for the press that finishes something (Face ID done), nudge before a weighty one, error when a limit said no. Desktops have none."
+        when="Presses that finish something."
         props={[["haptic(kind)", "Plays one and fires HAPTIC_EVENT, which this page shows."]]}
       />
     </KitSection>

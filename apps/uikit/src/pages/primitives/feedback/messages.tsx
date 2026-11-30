@@ -10,7 +10,7 @@ export function AlertSection() {
   return (
     <KitSection
       name="Alert"
-      purpose="A message in the page that stays until it's resolved: what happened, then what to do, with the action beside it."
+      purpose="A message that stays until it's resolved."
       source="@bluechip/ui/components/alert"
       usedIn={["agents", "assistant", "auth", "automations", "funding", "recover", "security", "stocks"]}
     >
@@ -88,7 +88,7 @@ export function AlertSection() {
         ]}
       />
       <UsageNote
-        when="Something about this page you should know or act on, kept until it's resolved or dismissed. After a press with no place on the page, use a toast."
+        when="About this page; after a press, use a toast."
         props={[
           ["variant", "info (default), success, warning, destructive."],
           ["icon", "Replaces the variant's icon with one that says what it's about (hand, unlock, hourglass, clock)."],
@@ -107,7 +107,7 @@ export function BadgeSection() {
   return (
     <KitSection
       name="Badge"
-      purpose="A small label for a kind or a count, like the Paper badge beside the logo on paper money. A state with a dot is a StatusPill."
+      purpose="A small label for a kind or a count."
       source="@bluechip/ui/components/badge"
       usedIn={["shared PaperBadge", "dev"]}
     >
@@ -131,7 +131,7 @@ export function BadgeSection() {
         }))}
       />
       <UsageNote
-        when="A tag that doesn't change while you look. Where a trade, an agent or an automation stands is a StatusPill, with the words from the web app's maps."
+        when="Fixed tags; states are a StatusPill."
         props={[["variant", "default, secondary, outline, success, warning, destructive, count."]]}
         copy={["One or two words. A count carries an aria-label in words."]}
       />
@@ -143,7 +143,7 @@ export function KbdSection() {
   return (
     <KitSection
       name="Kbd"
-      purpose="A key or a shortcut as it looks on the keyboard, like ⌘ ↵ on an automation's Save button."
+      purpose="A key or a shortcut."
       source="@bluechip/ui/components/kbd"
       usedIn={["automations"]}
     >
@@ -168,7 +168,7 @@ export function KbdSection() {
         </span>
       </InContext>
       <UsageNote
-        when="Shortcuts shown where they help, hidden on phones. Inside a button it's aria-hidden: the button's name is enough."
+        when="Hidden on phones; aria-hidden inside buttons."
         props={[["variant", "default on the page, inset on a secondary button, inverse on a primary one."]]}
       />
     </KitSection>

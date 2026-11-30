@@ -17,7 +17,7 @@ export function AvatarSection() {
   return (
     <KitSection
       name="Avatar"
-      purpose="A face or initials in a circle, with a fallback. Not used in the web app yet: agents are AgentAvatar (their butterfly) and you are AccountAvatar."
+      purpose="Initials or a picture in a circle. Not in the web app yet."
       source="@bluechip/ui/components/avatar"
       usedIn={[]}
     >
@@ -40,7 +40,7 @@ export function AvatarSection() {
         <AccountAvatar size="lg" label="Alex Rivera" />
       </InContext>
       <UsageNote
-        when="A person who isn't you or an agent, such as an admin in the audit log. Agents always get their butterfly."
+        when="People other than you; agents get butterflies."
         props={[["size", "sm, md, lg."], ["AvatarFallback", "Initials or an icon when there's no picture."]]}
       />
     </KitSection>
@@ -51,7 +51,7 @@ export function SeparatorSection() {
   return (
     <KitSection
       name="Separator"
-      purpose="A hairline between groups. Decorative unless it separates real sections. Not used in the web app yet: its rows draw their own borders."
+      purpose="A hairline between groups. Not in the web app yet."
       source="@bluechip/ui/components/separator"
       usedIn={[]}
     >
@@ -74,7 +74,7 @@ export function SeparatorSection() {
         </Button>
       </InContext>
       <UsageNote
-        when="Between groups that don't have a card of their own."
+        when="Groups without a card of their own."
         props={[["orientation", "horizontal or vertical."]]}
       />
     </KitSection>
@@ -85,7 +85,7 @@ export function ScrollAreaSection() {
   return (
     <KitSection
       name="Scroll area"
-      purpose="A region that scrolls with a slim, quiet scrollbar and still works with the keyboard and wheel. Not used in the web app yet."
+      purpose="A region with a quiet scrollbar. Not in the web app yet."
       source="@bluechip/ui/components/scroll-area"
       usedIn={[]}
     >
@@ -122,7 +122,7 @@ export function ScrollAreaSection() {
         </ScrollArea>
       </InContext>
       <UsageNote
-        when="A fixed-height list inside a panel. The page itself scrolls natively."
+        when="Fixed-height lists inside a panel."
         props={[["orientation", "vertical (default), horizontal or both."], ["aria-label", "Names the region."]]}
       />
     </KitSection>
@@ -133,7 +133,7 @@ export function CarouselSection() {
   return (
     <KitSection
       name="Carousel"
-      purpose="A row of cards you page through with arrows, dots, the arrow keys, or a swipe. Not used in the web app yet."
+      purpose="Cards you page through or swipe. Not in the web app yet."
       source="@bluechip/ui/components/carousel"
       usedIn={[]}
     >
@@ -155,7 +155,7 @@ export function CarouselSection() {
         </Carousel>
       </InContext>
       <UsageNote
-        when="A few alternatives of equal weight where space is short. Never for something people must see."
+        when="Never for something people must see."
         props={[["opts", "Embla's options (loop, align)."], ["CarouselControls", "Arrows and dots together."]]}
       />
     </KitSection>
@@ -166,7 +166,7 @@ export function AspectRatioSection() {
   return (
     <KitSection
       name="Aspect ratio"
-      purpose="Keeps art at a fixed shape at any width. Not used in the web app yet: its halftone banners set their own heights."
+      purpose="Art kept at a fixed shape. Not in the web app yet."
       source="@bluechip/ui/components/aspect-ratio"
       usedIn={[]}
     >
@@ -184,7 +184,7 @@ export function AspectRatioSection() {
           <figcaption className="text-label-sm text-g-500">Square</figcaption>
         </figure>
       </InContext>
-      <UsageNote when="Art and media that must not stretch." props={[["ratio", "Width over height, like 16 / 9."]]} />
+      <UsageNote when="Media that must not stretch." props={[["ratio", "Width over height, like 16 / 9."]]} />
     </KitSection>
   )
 }
@@ -193,7 +193,7 @@ export function ResizableSection() {
   return (
     <KitSection
       name="Resizable"
-      purpose="Panels you resize by dragging the handle, or with the arrow keys once it's focused. Not used in the web app yet."
+      purpose="Panels you resize by dragging. Not in the web app yet."
       source="@bluechip/ui/components/resizable"
       usedIn={[]}
     >
@@ -218,7 +218,7 @@ export function ResizableSection() {
         </ResizablePanelGroup>
       </InContext>
       <UsageNote
-        when="A desktop workspace where people choose how much room each part gets."
+        when="Desktop workspaces."
         props={[["defaultSize, minSize, maxSize", "Percent strings."], [
           "ResizableHandle",
           "A grip people drag; withHandle false for a line only."

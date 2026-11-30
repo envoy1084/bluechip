@@ -11,7 +11,7 @@ export function DatePickerSection() {
   return (
     <KitSection
       name="Date picker"
-      purpose="A calendar day, said in words on its trigger and picked from a month. Days before the first allowed can't be picked."
+      purpose="A calendar day, said in words."
       source="@bluechip/ui/components/date-picker"
       usedIn={["automations"]}
     >
@@ -29,7 +29,7 @@ export function DatePickerSection() {
         </div>
       </InContext>
       <UsageNote
-        when="An automation's last day, a date range's ends. Arrow keys move a day or a week, Page Up and Down a month."
+        when="An automation's last day."
         props={[
           ["value / onValueChange", "The day as YYYY-MM-DD."],
           ["min", "The first day that can be picked (today, for an end date)."],
@@ -47,7 +47,7 @@ export function TimePickerSection() {
   return (
     <KitSection
       name="Time picker"
-      purpose="A time of day, 24-hour: typed (930 reads as 09:30) or picked from hour and minute columns."
+      purpose="A 24-hour time, typed or picked."
       source="@bluechip/ui/components/time-picker"
       usedIn={["shared fields"]}
     >
@@ -88,7 +88,7 @@ export function TimePickerSection() {
         ]}
       />
       <UsageNote
-        when="When a schedule runs, quiet hours. Times are the viewer's own zone, and the field says which."
+        when="Schedules and quiet hours, in your zone."
         props={[
           ["value / onValueChange", "HH:MM."],
           ["step", "Minutes between the column's choices (30 for quiet hours)."],

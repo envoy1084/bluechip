@@ -35,7 +35,7 @@ export function AccordionSection() {
   return (
     <KitSection
       name="Accordion"
-      purpose="Stacked questions that open in place: the landing's questions and answers."
+      purpose="Questions that open in place."
       source="@bluechip/ui/components/accordion"
       usedIn={["landing"]}
     >
@@ -50,7 +50,7 @@ export function AccordionSection() {
         </Accordion>
       </InContext>
       <UsageNote
-        when="Questions and long reference text that most people skim. Settings people change belong on the page."
+        when="Reference text people skim."
         props={[
           ["defaultValue", "The items open at first, by value."],
           ["multiple", "Lets several stay open."]
@@ -65,7 +65,7 @@ export function CollapsibleSection() {
   return (
     <KitSection
       name="Collapsible"
-      purpose="Shows or hides one block: an agent's fine-tuning limits, what changed in a renewal."
+      purpose="Shows or hides one block."
       source="@bluechip/ui/components/collapsible"
       usedIn={["agents", "automations"]}
     >
@@ -99,7 +99,7 @@ export function CollapsibleSection() {
         }))}
       />
       <UsageNote
-        when="Detail most people leave alone, under a title that says what's inside. Opens on its own when it holds a problem."
+        when="Detail most people leave alone."
         props={[
           ["open / onOpenChange", "Controlled, to open it when a field inside it has a problem."],
           ["CollapsibleTrigger", "The whole header; a chevron turns with group-data-panel-open."]
@@ -113,7 +113,7 @@ export function NavigationMenuSection() {
   return (
     <KitSection
       name="Navigation menu"
-      purpose="Site navigation with panels that open on hover or press; Esc closes and returns focus. Not used in the web app yet: the landing's bar is plain links."
+      purpose="Site navigation with panels. Not in the web app yet."
       source="@bluechip/ui/components/navigation-menu"
       usedIn={[]}
     >
@@ -151,7 +151,7 @@ export function NavigationMenuSection() {
         <p className="p-8 text-body-sm text-g-600">Hover Agents, or Tab to it and press Enter.</p>
       </InContext>
       <UsageNote
-        when="A public site with sections worth a preview. The app uses the sidebar."
+        when="Public sites; the app uses the sidebar."
         props={[["navigationMenuTriggerClassName", "Makes a plain link look like a trigger beside the others."]]}
       />
     </KitSection>

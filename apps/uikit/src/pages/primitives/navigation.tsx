@@ -7,7 +7,7 @@ export function NavigationPage() {
   return (
     <KitPage
       title="Navigation"
-      intro="How you move around: the sidebar between pages, tabs between views of one thing, and what opens in place."
+      intro="How you move around the app."
     >
       <SidebarSection />
       <TabsSection />

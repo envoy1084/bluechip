@@ -56,7 +56,7 @@ export function DialogSection() {
   return (
     <KitSection
       name="Dialog"
-      purpose="A focused task over the page: withdrawing cash, renaming. It traps focus, closes on Esc or a press outside, and gives focus back."
+      purpose="A focused task over the page."
       source="@bluechip/ui/components/dialog"
       usedIn={["funding"]}
     >
@@ -106,7 +106,7 @@ export function DialogSection() {
         </Dialog>
       </InContext>
       <UsageNote
-        when="A task of a step or two that needs your attention. Something that can't be undone is an Alert dialog; detail you read beside the page is a Sheet."
+        when="A step or two; detail beside the page is a Sheet."
         props={[
           [
             "DialogHeader, DialogBody, DialogFooter",
@@ -124,7 +124,7 @@ export function AlertDialogSection() {
   return (
     <KitSection
       name="Alert dialog"
-      purpose="Asks before something that can't be undone. A press outside doesn't close it, and focus starts on the way to keep things as they are."
+      purpose="Asks before something that can't be undone."
       source="@bluechip/ui/components/alert-dialog"
       usedIn={["shared ConfirmDialog: assistant, automations, security"]}
     >
@@ -166,7 +166,7 @@ export function AlertDialogSection() {
         </AlertDialog>
       </InContext>
       <UsageNote
-        when="Deleting, removing, signing out a device. The web app wraps it as ConfirmDialog, whose action is a red button or Face ID."
+        when="Deleting or removing; the safe choice takes focus."
         props={[
           ["AlertDialogIcon", "The action's icon in its tile (trash, key, lock)."],
           ["AlertDialogCancel", "First, so it takes focus: “Keep it”, “Keep them”, “Keep agent”."],
@@ -185,7 +185,7 @@ export function SheetSection() {
   return (
     <KitSection
       name="Sheet"
-      purpose="A panel from the edge for detail you read without leaving the page: a trade in Activity, your approvals, an automation's settings."
+      purpose="A panel from the edge for detail."
       source="@bluechip/ui/components/sheet"
       usedIn={["activity", "automations", "intents"]}
     >
@@ -227,7 +227,7 @@ export function SheetSection() {
         }))}
       />
       <UsageNote
-        when="Detail or a short edit that keeps the page behind it in view. The web app opens sheets from the right on desktop and the bottom on phones."
+        when="Detail or a short edit, page still in view."
         props={[
           ["side", "right (default), left, top, bottom."],
           ["SheetHeader, SheetBody, SheetFooter", "Title and line, scrolling content, actions."]
@@ -242,7 +242,7 @@ export function DrawerSection() {
   return (
     <KitSection
       name="Drawer"
-      purpose="A bottom sheet you swipe down to dismiss, made for phones. Not used in the web app yet: its phone sheets are Sheet from the bottom."
+      purpose="A bottom sheet you swipe away. Not in the web app yet."
       source="@bluechip/ui/components/drawer"
       usedIn={[]}
     >
@@ -269,7 +269,7 @@ export function DrawerSection() {
         </Drawer>
       </InContext>
       <UsageNote
-        when="A phone-only decision you can swipe away. Prefer Sheet, which the web app uses on every size."
+        when="Prefer Sheet, which works on every size."
         props={[["DrawerHeader, DrawerFooter", "Title and line, then the actions stacked full width."]]}
       />
     </KitSection>

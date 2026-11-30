@@ -8,7 +8,7 @@ export function OverlaysPage() {
   return (
     <KitPage
       title="Overlays"
-      intro="What opens over the page: dialogs for a task, sheets for detail, menus and popovers tied to their trigger, toasts after an action. Each closes on Esc and gives focus back."
+      intro="What opens over the page."
     >
       <DialogSection />
       <AlertDialogSection />

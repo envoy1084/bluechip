@@ -16,7 +16,7 @@ export function ToggleSection() {
   return (
     <KitSection
       name="Toggle"
-      purpose="A button that stays pressed: a mode you switch into and out of, like typing a custom amount instead of the slider."
+      purpose="A button that stays pressed for a mode."
       source="@bluechip/ui/components/toggle"
       usedIn={["shared fields"]}
     >
@@ -46,7 +46,7 @@ export function ToggleSection() {
         ]}
       />
       <UsageNote
-        when="A mode on one control. A setting that saves is a Switch; one choice of several is a toggle group."
+        when="A mode on one control; settings are a Switch."
         props={[
           ["variant", "default (fills when pressed) or outline (an edge at rest, as the web app's fields use it)."],
           ["size", "sm, md (default), lg."],
@@ -77,7 +77,7 @@ export function ToggleGroupSection() {
   return (
     <KitSection
       name="Toggle group"
-      purpose="Picks one, or several, of a short set in place. Arrow keys move between the options."
+      purpose="One or several of a short set, in place."
       source="@bluechip/ui/components/toggle-group"
       usedIn={["automations", "shared fields"]}
     >
@@ -153,7 +153,7 @@ export function ToggleGroupSection() {
         ]}
       />
       <UsageNote
-        when="Two to seven short options seen at once: a field's choice, the weekdays of a schedule, a chart's range. Longer lists are a Select."
+        when="Up to seven short options; longer lists are a Select."
         props={[
           ["multiple", "Lets several be on (the weekdays); without it, one is."],
           ["value / onValueChange", "Always an array, even for one choice."],

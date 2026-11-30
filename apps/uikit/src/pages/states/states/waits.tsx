@@ -16,7 +16,7 @@ export function MarketClosedSection() {
   return (
     <KitSection
       name="Market closed"
-      purpose="While prices are paused (weekends, holidays) the stocks page says so over night clouds, with when they move again and that the tokens still trade, so a still price doesn't read as a broken one."
+      purpose="The market's pill and the paused banner."
       source="@bluechip/ui/bluechip/market-status"
       usedIn={["stocks", "home", "shared MarketPill"]}
     >
@@ -46,7 +46,7 @@ export function MarketClosedSection() {
         ]}
       />
       <UsageNote
-        when="The pill sits in the page header of the stocks and trade screens; press it for when the state changes, in New York time and yours. The banner shows only while prices are paused."
+        when="The banner only while prices are paused."
         props={[
           ["state", "open, extended, paused, closed, weekend, halted."],
           ["closesAt, opensAt, resumesAt, lastClose", "The moment its popover counts to."],
@@ -128,8 +128,8 @@ const RUNS: ReadonlyArray<Run> = [
 export function AutomationRunSection() {
   return (
     <KitSection
-      name="An automation's run"
-      purpose="Each time an automation fires, its journal says how it ended: traded, blocked by a limit, skipped, nothing to do, or failed, with the reason in a sentence."
+      name="Automation run"
+      purpose="How each run ended, and why."
       source="@bluechip/ui/bluechip/status-pill"
       usedIn={["automations", "agents"]}
     >
@@ -161,7 +161,7 @@ export function AutomationRunSection() {
         }))}
       />
       <UsageNote
-        when="An automation's journal and the agent's runs. The pill's words are RUN_RESULT's; the mark's colour follows them."
+        when="The journal's words are RUN_RESULT's."
         copy={["A skip before it counts against the day says why: switched off, or its agent paused."]}
       />
     </KitSection>

@@ -81,7 +81,7 @@ export function NothingYetSection() {
   return (
     <KitSection
       name="Nothing yet"
-      purpose="An empty list says what will appear and the way to start, over one of bluechip's illustrations in moving halftone."
+      purpose="Empty lists, illustrated."
       source="@bluechip/ui/components/empty"
       usedIn={["activity", "agents", "assistant", "automations", "home"]}
     >
@@ -129,7 +129,7 @@ export function NothingYetSection() {
         ]}
       />
       <UsageNote
-        when="A list or a view with nothing in it yet, nothing matching, or that didn't load. The web app's IllustratedEmpty and LoadProblem are these, built from Empty and Illustration."
+        when="What will appear, and how to start."
         props={[
           ["Illustration", "Halftone, 110 to 160 px, animated (still under reduced motion)."],
           ["Empty size", "md on a page, sm in a panel or a popover."]

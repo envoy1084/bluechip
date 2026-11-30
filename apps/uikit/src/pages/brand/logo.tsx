@@ -6,7 +6,7 @@ export function LogoPage() {
   return (
     <KitPage
       title="Logo"
-      intro="The rising chip and the lowercase wordmark: a disc for a blue-chip stock, a line that rises through it. Drawn in code, in Base Blue and ink, on light grounds."
+      intro="The rising chip and the lowercase wordmark."
     >
       <LogoSection />
       <LogoMarkSection />

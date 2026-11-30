@@ -33,7 +33,7 @@ export function SwitchSection() {
   return (
     <KitSection
       name="Switch"
-      purpose="Turns a setting on or off the moment you flip it, with no Save button."
+      purpose="A setting that applies as it flips."
       source="@bluechip/ui/components/switch"
       usedIn={["notifications", "agents", "automations", "assistant"]}
     >
@@ -56,7 +56,7 @@ export function SwitchSection() {
         ]}
       />
       <UsageNote
-        when="A setting that applies as soon as it flips: a channel for a notification, a rule of an agent's draft. Choices kept for a Save button are checkboxes."
+        when="No Save button; disable it while it saves."
         props={[
           ["checked / onCheckedChange", "Controlled; disable it while the change saves."],
           ["size", "sm in dense tables (the notification channels), md by default."]
@@ -92,7 +92,7 @@ export function RadioGroupSection() {
   return (
     <KitSection
       name="Radio group"
-      purpose="Exactly one of a few. Radio cards give each choice room for a line; arrow keys move and pick."
+      purpose="Exactly one of a few, as cards or dots."
       source="@bluechip/ui/components/radio-group"
       usedIn={["auth", "agents", "automations"]}
     >
@@ -132,7 +132,7 @@ export function RadioGroupSection() {
         ]}
       />
       <UsageNote
-        when="Two to five choices that need a word each, seen together: where you live, a template, an automation's trigger. More, or short ones, are a Select or a toggle group."
+        when="Two to five choices that each need a line."
         props={[
           ["RadioCard, RadioCardIcon, RadioCardContent", "A choice as a card, a bold first line, then a sentence."],
           ["RadioGroupItem", "The plain dot, inside a Label."],

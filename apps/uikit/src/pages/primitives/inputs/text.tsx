@@ -17,7 +17,7 @@ export function InputSection() {
   return (
     <KitSection
       name="Input"
-      purpose="One line of text: a name, an address on Base. Always under a label you can see."
+      purpose="One line of text under a visible label."
       source="@bluechip/ui/components/input"
       usedIn={["agents", "audit", "automations", "funding", "settings"]}
     >
@@ -52,7 +52,7 @@ export function InputSection() {
         }))}
       />
       <UsageNote
-        when="Free text that isn't money. Amounts are a MoneyInput, a number with a unit an InputGroup, a choice a Select."
+        when="Free text; money is a MoneyInput."
         props={[
           ["size", "sm (32 px, toolbars), md (38 px, default), lg (46 px)."],
           ["aria-invalid", "Turns the edge red; say why under it in a sentence."]
@@ -86,7 +86,7 @@ export function InputGroupSection() {
   return (
     <KitSection
       name="Input group"
-      purpose="An input with what sits around it: a search icon, a $ before a price, a shortcut. The whole group takes the focus ring."
+      purpose="An input with an icon, unit or prefix."
       source="@bluechip/ui/components/input-group"
       usedIn={["agents", "assistant", "audit", "shared fields"]}
     >
@@ -117,7 +117,7 @@ export function InputGroupSection() {
         </div>
       </InContext>
       <UsageNote
-        when="Search fields and numbers with a unit. A money amount with a balance, Max and checks is a MoneyInput."
+        when="Search fields and numbers with a unit."
         props={[
           ["size", "sm or md, like Input."],
           ["InputGroupText", "A unit or a prefix ($, %, per day)."],
@@ -133,7 +133,7 @@ export function MoneyInputSection() {
   return (
     <KitSection
       name="Money input"
-      purpose="An amount of money, checked as you type against your cash, the smallest trade and an agent's limits."
+      purpose="An amount, checked against your cash and limits."
       source="@bluechip/ui/bluechip/money-input"
       usedIn={["funding"]}
     >
@@ -196,7 +196,7 @@ export function MoneyInputSection() {
         ]}
       />
       <UsageNote
-        when="Every amount of dollars or USDC you type: a buy, a withdrawal, an agent's budget."
+        when="Every amount of dollars or USDC."
         props={[
           ["currency", "usd puts $ before the amount; usdc puts the USDC token after it."],
           [
@@ -218,7 +218,7 @@ export function TextareaSection() {
   return (
     <KitSection
       name="Textarea"
-      purpose="Several lines of text that grow as you type, with a count when there's a limit. Not used in the web app yet: the assistant's composer is its own."
+      purpose="Several lines that grow as you type. Not in the web app yet."
       source="@bluechip/ui/components/textarea"
       usedIn={[]}
     >
@@ -235,7 +235,7 @@ export function TextareaSection() {
         </div>
       </InContext>
       <UsageNote
-        when="Notes and reasons longer than a line. Chat with the assistant uses its composer."
+        when="Notes longer than a line."
         props={[["limit", "Shows a live count and turns red past it."], ["hint", "A line under the field."]]}
       />
     </KitSection>
@@ -248,7 +248,7 @@ export function InputOTPSection() {
   return (
     <KitSection
       name="Input OTP"
-      purpose="A one-time code, a digit per slot; pasting fills every slot. Not used in the web app yet: sign-in is a passkey."
+      purpose="A one-time code, a digit per slot. Not in the web app yet."
       source="@bluechip/ui/components/input-otp"
       usedIn={[]}
     >
@@ -267,7 +267,7 @@ export function InputOTPSection() {
         </span>
       </InContext>
       <UsageNote
-        when="Only for a short code sent somewhere else. Never for passwords: bluechip has none."
+        when="Short codes only; bluechip has no passwords."
         props={[["length", "How many slots."], ["value / onValueChange", "The code as a string."]]}
       />
     </KitSection>

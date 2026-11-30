@@ -14,7 +14,7 @@ export function DataPage() {
   return (
     <KitPage
       title="Data"
-      intro="How numbers and lists are laid out: tables and charts in tabular figures, cards around one thing, and the containers that hold them."
+      intro="Tables, charts and their containers."
     >
       <TableSection />
       <DataTableSection />

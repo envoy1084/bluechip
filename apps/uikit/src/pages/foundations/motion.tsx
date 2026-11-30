@@ -17,7 +17,7 @@ export function MotionPage() {
   return (
     <KitPage
       title="Motion"
-      intro="Calm by default, so the moments that matter, a passkey saved or an agent going live, are the ones you notice. Numbers roll, labels morph, and bluechip's art moves in line halftone."
+      intro="Calm by default; a few moments that matter."
     >
       <EasingSection />
       <NumberRollSection />
@@ -32,7 +32,7 @@ export function MotionPage() {
       <HapticsSection />
       <KitSection
         name="Reduced motion"
-        purpose="When a device asks for reduced motion, every animation keeps its meaning without the movement."
+        purpose="Every animation, still."
         source="@bluechip/ui/motion/use-reduced-motion"
         usedIn={["every animation"]}
       >
@@ -54,7 +54,7 @@ export function MotionPage() {
             </tbody>
           </table>
         </InContext>
-        <UsageNote when="Anything new that moves gets a still state here before it ships. Read it with prefersReducedMotion or useReducedMotion." />
+        <UsageNote when="New motion needs a still state." />
       </KitSection>
     </KitPage>
   )
