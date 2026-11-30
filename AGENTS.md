@@ -10,8 +10,9 @@ file before changing anything, then load the [skills](#skills) that match the ta
    software passkey
 3. [Validation](#validation)
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
-5. [Domain guides](#domain-guides): trades and intents, the chain watch, owners and recovery, ledger and
-   performance, agents and policies, automations, notifications, telemetry, product analytics
+5. [Domain guides](#domain-guides): trades and intents, venues and routes, gas and sending, lanes, the chain watch,
+   the event log and the audit log, owners and recovery, ledger and performance, agents and rules, automations, plans,
+   limits and switches, notifications, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -27,10 +28,10 @@ Dependencies point inward: apps depend on packages, packages never depend on app
 | `packages/domain` | `@bluechip/domain` | Ids, errors, live events, the HTTP API contract     |
 | `packages/chain`  | `@bluechip/chain`  | Base from Effect: client, deployments, ABIs, owners |
 | `packages/devnet` | `@bluechip/devnet` | A local Base for tests, per Vitest worker           |
-| `packages/ui`     | `@bluechip/ui`     | The design system, presentational only              |
+| `packages/ui`     | `@bluechip/ui`     | The design system and the app's shared visuals      |
 | `apps/web`        | `@bluechip/web`    | The TanStack Start web app                          |
 | `apps/server`     | `@bluechip/server` | The Effect v4 HTTP server and background work       |
-| `apps/uikit`      | `@bluechip/uikit`  | Every `@bluechip/ui` component, link previews       |
+| `apps/uikit`      | `@bluechip/uikit`  | Every `@bluechip/ui` component with its states      |
 | `apps/e2e`        | `@bluechip/e2e`    | The browser end-to-end suite (Playwright)           |
 | `contracts/`      | –                  | Onchain policies in Solidity (Foundry, Soldeer)     |
 | `content/help/`   | –                  | The help center's articles                          |
@@ -40,12 +41,17 @@ Dependencies point inward: apps depend on packages, packages never depend on app
 Every package and app is private; packages keep a publishable shape, each with its own public boundary. In
 more detail:
 
-- **`packages/domain`**: the server implements `BluechipApi` (Effect `HttpApi`), the web app calls it. Depends only on
-  `effect`.
+- **`packages/domain`**: the server implements `BluechipApi` (Effect `HttpApi`, one group per `api/*Api.ts`), the web
+  app calls it. Depends only on `effect`. It holds the pure decisions too: intents and their `WaitReason`s
+  (`intents/`), routes and how one is chosen (`trading/Route.ts`), who pays gas (`gas/`), plans, entitlements and
+  switches (`plans/`), the rules (`policies/`), automations, events, notifications and the wording the assistant and
+  the app share.
 - **`packages/chain`**: `ChainClient` (viem); each network's `Deployment` (`deployments/`: USDC, EntryPoint, the
   exchange, every stock with its feed and pool, bluechip's policies, the explorer; `local` is Base's, `sepolia`
   paper's), read through `ChainDeployment` (from `NETWORK`), never module constants; shared ABIs; the account's owners
-  and recovery sessions (`account/`); `DevChain` cheatcodes for the local fork.
+  and recovery sessions (`account/`); the exchange's candidate routes, the aggregators' calldata checks, route gas
+  shapes and fills (`market/`); the rules' bindings, sessions, simulation and usage (`policies/`); Circle's
+  paymaster (`gas/`); `DevChain` cheatcodes for the local fork.
 - **`packages/devnet`**: Effect services over Anvil (`Anvil`, failing `DevnetError`). It starts from a state captured
   once from a fork (`state/devnet.state.gz`, built by `capture/` through `pnpm devnet:capture`) and keeps its clock at
   the real one (`Clock.keep`: on Base's hardfork Anvil dates each block 200 ms after the last). It holds:
@@ -57,8 +63,10 @@ more detail:
   - software passkeys (`Passkeys`);
   - calls simulated at a later block time (`simulateAt`, `handleOpsCall`);
   - a devnet of a test file's own whose clocks can move ahead (`DevnetTest.layerIsolated`, `DevnetClock`).
-- **`packages/ui`**: Tailwind v4 theme, base components on Base UI, bluechip's product components, motion and
-  illustrations.
+- **`packages/ui`**: Tailwind v4 theme, base components on Base UI, bluechip's product components (`bluechip/`: the
+  pieces a screen is built from, such as `route-breakdown`, `waiting-note`, `limit-notice`, `gas-mode-picker`,
+  `switch-banner`, `plan-card`, `usage-meter`, `security-log-row`), motion and illustrations. A visual two screens
+  share lives here, presentational and taking a `state` (`ready`, `loading`, `error`) where it can be in one.
 - **`apps/server`**: one image in roles (`ROLE`: `all`, or `api`, `trading`, `automations`, `assistant`, `notify`,
   `control`; `src/roles/`). Postgres through Drizzle ORM (1.0 RC, Effect driver), reached through PgBouncer in
   transaction mode (no session state in app code); SQL migrations in `apps/server/drizzle/` generated by
@@ -67,14 +75,19 @@ more detail:
   created by Effect's own migrations), 2,048 shards a group, each entity and workflow in a shard group
   (`ShardGroups.ts`). Valkey holds rate limits, prices, idempotent replies, switches' cache and live events.
 - **`apps/uikit`**: a TanStack Router single-page app (`pnpm --filter @bluechip/uikit dev`, port 4000): the kit of the
-  web app, by surface (`src/kit/registry.ts`). Its `/social`
-  page holds the web app's link previews and icons, which `node scripts/bin.ts og` renders into `apps/web/public/`
-  (rerun it after changing them; the PNGs are committed).
+  web app, in the web app's own frame, by product surface (`src/kit/registry.ts`: brand, foundations, primitives,
+  money, agents, account, states, social). Each page shows the components its feature's screens are built from, each
+  switched between its states in place (`StateSwitch`), never a whole screen. Its `/social` page holds the web app's
+  link previews and icons, which `node scripts/bin.ts og` renders into `apps/web/public/` (rerun it after changing
+  them; the PNGs are committed).
 - **`apps/e2e`**: the web app in Chromium against the real server and its own devnet, with a virtual passkey
   authenticator (`pnpm test:e2e`, see its README and [below](#chain-and-browser-suites)).
-- **`contracts/`**: `AerodromeTradePolicy` (validation), `TradeGuard` (execution: measures what moved, values the
-  portfolio, then runs the session's rule contracts, `src/rules/*Rule.sol`), `RecoveryDelayPolicy` (a recovery key's
-  owner changes wait 48 hours), Namera v2 policies, deployed by CREATE2 at the same address everywhere.
+- **`contracts/`**: `TradePolicy` (validation: which venues, pairs and amounts a session may call, read from a
+  content-addressed configuration contract written when the session is installed), `TradeGuard` (execution: measures
+  what moved, values the portfolio, then runs the session's rules, libraries in `src/rules/*.sol` compiled into the
+  guard and configured by `GuardConfig`), `RecoveryDelayPolicy`
+  (a recovery key's owner changes wait 48 hours), Namera v2 policies, deployed by CREATE2 at the same address
+  everywhere. Paper money's exchange, feeds and tokens are in `src/paper/`.
   `contracts build` writes their addresses and ABIs to `packages/chain/src/policies/Deployed.ts`. `test/vectors.json`
   is a frozen fixture of the rules' behaviour. A change to their bytecode moves their addresses: rebuild, then
   `pnpm devnet:capture`, and update the gas snapshot (`node scripts/bin.ts contracts snapshot`). A new contract alone
@@ -98,6 +111,7 @@ more detail:
 | `pnpm test:fast`       | The tests with no devnet or browser; with lint and typecheck, pre-push |
 | `pnpm test:e2e`        | The browser end-to-end suite on its own stack (slow, not in `check`)   |
 | `pnpm test:fork`       | Deploy the policies to a running fork, then check real-Base facts      |
+| `pnpm test:load`       | The server's queries at scale (hundreds of thousands of automations)   |
 | `pnpm contracts:test`  | Format check, lints and Foundry tests of `contracts/`                  |
 | `pnpm contracts:build` | Build `contracts/` and regenerate `Deployed.ts`                        |
 | `pnpm devnet:capture`  | Rebuild the devnet's state from a fork (`devnet:deploy` adds to it)    |
@@ -266,6 +280,17 @@ Code is organized so a maintainer can find and review any change quickly.
   (`layout/`), `ConfirmDialog`, `WhoChip`, `FilterTabs` and `fields/`; `passkeyProblem` for a Face ID that didn't
   finish; times in the viewer's zone, named (`yourTime`, `dailyResetText` in `lib/localTime.ts`).
 
+The web app builds on `@bluechip/ui` and is the source of truth for every screen: a piece two screens share moves
+into `packages/ui` (and the kit), not into a second copy here. Its libraries, each for one job:
+
+| Library                   | Used for                                                                                                                                                                                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@tanstack/react-form`    | Every form, validated by the domain's Effect schemas (no hand-written checks beside them)                                                                                                                                                                 |
+| `@tanstack/react-hotkeys` | Shortcuts: ⌘K opens the command palette, G then A, P or S goes to agents, portfolio or stocks, A and D approve or decline the newest approval, ⌘Enter saves the automation editor; each is named in `meta` so the palette lists it                        |
+| `@tanstack/react-pacer`   | Debouncing and throttling: a live check or a preview that waits for typing to settle                                                                                                                                                                      |
+| `usehooks-ts`             | Small browser hooks: `useInterval`, `useTimeout`, `useIntersectionObserver`                                                                                                                                                                               |
+| `@tanstack/react-virtual` | A long list renders only the rows near the screen (the audit log, activity, the security log, a long chat, an automation's runs); `hooks/usePageTop.ts` gives the window virtualizer its `scrollMargin` and measures it again when content above it loads |
+
 Imports flow one way: shared → `features` → `routes`. Features never import each other or routes, and shared code
 never imports features. When a screen shows another feature's piece, its route composes them, passing the piece in as
 a prop (the agent page's trade and activity sections, the home page's approvals bell, the app frame's sidebar).
@@ -302,17 +327,18 @@ Paper's site can add `header X-Robots-Tag "noindex, nofollow"` for crawlers that
 `node_modules/effect/ai-docs/src/51_http-server/fixtures/server/`, Cockburn's hexagonal architecture and package by
 feature): a `Context.Service` is a port, a `Layer` its adapter.
 
-- `modules/<feature>/`: one folder per feature (`accounts`, `activity`, `agents`, `analytics`, `assistant`, `audit`,
-  `auth`, `automations`, `channels`, `dev`, `events`, `faucet`, `funding`, `history`, `intents`, `journal`, `knowledge`,
-  `ledger`, `market`, `memory`, `notifications`, `paper`, `performance`, `policies`, `portfolio`, `push`, `recovery`,
-  `rpc`, `signing`, `system`, `telemetry`, `trading`): its services (`Agents.ts`, `AgentSessions.ts`), its HTTP
-  handlers (`http.ts`), its Drizzle tables (`tables.ts`) and its crons.
+- `modules/<feature>/`: one folder per feature: `accounts`, `activity`, `admin`, `agents`, `analytics`, `assistant`,
+  `audit`, `auth`, `automations`, `chainwatch`, `channels`, `dev`, `events`, `exports`, `faucet`, `funding`, `gas`,
+  `history`, `intents`, `journal`, `knowledge`, `ledger`, `market`, `memory`, `notifications`, `paper`, `performance`,
+  `plans`, `policies` (saved templates), `portfolio`, `push`, `recovery`, `routing`, `rpc`, `sending`, `signing`,
+  `system`, `telemetry`, `trading`. Each holds its services (`Agents.ts`, `AgentSessions.ts`), its HTTP handlers
+  (`http.ts`), its Drizzle tables (`tables.ts`) and its crons.
 - `platform/`: infrastructure the features share: `db/` (`Database`, columns, `schema.ts` gathering every table for
   drizzle-kit), `embeddings/`, `engine/` (runners, shard groups), `eventlog/` (`EventLog`, `EventConsumers`,
   `EventContext`, the monthly partitions), `http/` (middleware, health, `Idempotency`),
   `keys/` (`Keys`, the one port private keys go through), `live/` (`LiveEvents`, over Valkey), `namera/`,
   `ratelimit/` (`RateLimits`), `slots/` (`Slots`: how many of a key's go at once, across runners), `storage/`
-  (`ObjectStorage`), `switches/` (`Switches`), `telemetry/` (exporters,
+  (`ObjectStorage`: exports and archived history), `switches/` (`Switches`), `telemetry/` (exporters,
   tracer, metrics, the web app's telemetry proxy), `valkey/`. `config/` holds `AppConfig`, `Role`, logging and the
   release.
 - `Platform.ts`, `roles/` and `main.ts` (the process for `ROLE`) are the composition root, the only place production
@@ -328,13 +354,14 @@ imports `modules/` (except `platform/db/schema.ts`).
 
 ### Screens and copy
 
-The web app is the source of truth for every screen, and the component kit (`apps/uikit`) shows it: each surface's
-screens whole, then each `@bluechip/ui` component in the screen it lives in, its states switched in place
-(`StateSwitch`), with when to use it (`apps/uikit/src/kit/`, pages listed in `kit/registry.ts`). A new component or
-state goes in the kit with the screen that uses it. The kit's examples are marked as examples; the web app never shows
+The web app is the source of truth for every screen, and the component kit (`apps/uikit`) shows its parts: each
+`@bluechip/ui` component the screens are built from, on the page of the surface it lives in, its states switched in
+place (`StateSwitch`), with when to use it (`apps/uikit/src/kit/`, pages listed in `kit/registry.ts`); never a whole
+screen. A new component or state goes in the kit with the screen that uses it. The kit's examples are marked as examples; the web app never shows
 example data: real data or an honest empty state.
 
-Copy never uses a middle dot (`·`) as a separator. Write it as people speak: a sentence, commas or joining words
+Copy says **rules**, never policies ("A rule stopped a trade"), and sponsored gas, never free gas. Copy never uses a
+middle dot (`·`) as a separator. Write it as people speak: a sentence, commas or joining words
 ("Chainlink $152.04, 0.3% apart", "Locked with Face ID until 21 Feb", "$50 of Nvidia").
 
 ## Domain guides
@@ -345,25 +372,90 @@ Every trade, yours or an agent's, is an **intent** (`packages/domain/src/intents
 `apps/server/src/modules/intents/`): who asked, who signs (the agent's key or your passkey), the trade, why, what was
 decided and how it ended.
 
-- An agent's intent runs as an `ExecuteIntent` workflow whose steps go through the account's `AccountDesk` (one at a
-  time per account): over the agent's largest trade it waits for your approval; otherwise it is simulated as the
-  agent, then sent by the agent's key, or blocked with the refusing policy in words, or left waiting (prices, gas, the
-  day's last minute).
+- An agent's intent runs as an `ExecuteIntent` workflow whose steps go through the account's `AccountDesk`, one at a
+  time per lane ([Lanes](#lanes)): over the agent's largest trade it waits for your approval; otherwise it is planned
+  ([Venues and routes](#venues-and-routes)), simulated as the agent, then sent by the agent's key, or blocked with the
+  refusing rule in words, or left waiting. A decision is one of `Passes`, `OverLargestTrade`, `Ask`, `Refused`, `Wait`
+  (with a `WaitReason` and the time it tries again), `Limited` (the plan's limit, [below](#plans-limits-and-switches))
+  or `Switched`.
+- A wait is never a failure. The `WaitReason`s (`packages/domain/src/intents/Intent.ts`, worded in
+  `apps/web/src/lib/waitWords.ts`): `pricesPaused`, `pricesStale`, `noGas`, `gasPrice` and `gasSpent` (the agent's gas
+  budget), `dayEnding` (the last minute of a UTC day, when an operation's daily limits would roll over), `unavailable`
+  (Base isn't answering), `cash` and `shares` (what it needs is held for another of the account's trades in flight,
+  `Reservations`) and `sponsoredGas` (the month's sponsored gas is spent and the gas setting doesn't pay from cash).
 - A plan of several trades (an automation's run) is one batch (`batch_id`) in waves (`waves` in
   `packages/domain/src/intents/Batch.ts`, one leg per stock, since `TradeGuard` judges each stock's net move): the
   desk sends a wave's legs in one operation, after the plan's earlier waves, and decides them one by one when the
   batch as a whole doesn't pass; approving one of a batch prepares its other waiting legs for the same signature.
-- Your own trades and approvals are prepared for your passkey and sent by `Trades`.
-
-Every operation, an agent's or the owner's, is paid as `GasPolicy` decides (`apps/server/src/modules/gas/`): safety
-and owner operations sponsored, trades by the user's gas mode (`payerFor`), sponsored within the month's budget
-(holding the most each can cost in `gas_reservations`) or in USDC through Circle's paymaster. It goes out through
-`Sender` (`modules/sending/`): written to `user_operations` first, at most 4 of an account's in flight, agents and
-automations at `SEND_RATE`, only safety while the bundler is unhealthy; `Sender.follow` reads its receipt
-(`Receipts`), and its true cost becomes `GasPaid`.
+- Your own trades and approvals are prepared for your passkey and sent by `Trades` (`POST /api/trades/route` previews
+  the route and gas before Face ID).
+- Before an operation is signed, the cash or shares it needs are held in `Reservations` (read on chain, less every
+  other live hold of the account, each until a time); a hold is released at the receipt or a refusal.
 
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
+
+### Venues and routes
+
+A trade is routed, and the route is recorded with its intent (`intents.route`, `intent_routes`; the web app's
+`RouteBreakdown`). An agent's `venues` rule says where it may trade: `single` (the exchange's own pool), `paths`
+(through WETH, cbBTC or USDC, up to three hops, where the deployment lists every pool along the way), `kyber` and
+`zeroEx` (aggregators, whose routes `TradePolicy` reads only at their outer layer, so an aggregator needs the fair
+price, weekly slippage and trade size rules: `AGGREGATOR_RULES`).
+
+- **Candidates** (`packages/chain/src/market/Candidates.ts`, `poolRoutes`): the pool routes the agent's venues allow,
+  each leg with the gas shape of its calls (`shapeOf`, `SHAPE_GAS`).
+- **`RoutePlanner.plan`** (`apps/server/src/modules/routing/`): candidates are the pool routes at the whole amount, a
+  split of the two best in tenths (one leg per venue), and each aggregator's route. `PoolQuotes` reads every hop in one
+  Multicall (cached per block in Valkey for 30 seconds). `AggregatorQuotes` asks KyberSwap (`/routes`, then
+  `/route/build` for the account) and 0x (AllowanceHolder, only with `ZEROEX_API_KEY`): each gets 800 ms behind a
+  circuit breaker, its calldata is checked (`checkKyberRoute`, `checkZeroExQuote`), and neither runs on paper money
+  (`AGGREGATORS_ENABLED=false` turns them off elsewhere). A candidate an aggregator couldn't give is rejected with a
+  `Rejection` (`noSlippageTerms`, `otherSettler`, `quoteFailed`, `timedOut`, `notAllowed`).
+- **Choosing** is the domain's `choose` (`packages/domain/src/trading/Route.ts`): the most after gas, except that the
+  exchange's single pool wins when it is within 0.01% of the best (`Choice`: `mostAfterGas`, `singlePoolWithinBp`,
+  `onlyCandidate`). Gas is each shape's measured gas at the base fee plus the L1 fee, in the output token, whoever pays
+  it. `minOutOf` sets the minimum out from the agent's price collar, and the deadline is the latest block plus 180
+  seconds.
+- Never choose or price a route anywhere else; the web app only words what the plan says (`routeWords.ts`,
+  `venueWords.ts`).
+
+### Gas and sending
+
+Every operation, an agent's or the owner's, is paid as `GasPolicy` decides (`apps/server/src/modules/gas/`).
+Operations are of a `kind` (`packages/domain/src/gas/Gas.ts`): `safety` (pausing, removing, cancelling a recovery) and
+`owner` (passkeys, recovery keys, an agent's lock) are always sponsored; a `trade` follows your gas setting
+(`payerFor`):
+
+| Gas setting (`GasMode`)        | Pays                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| `sponsoredFirst` (the default) | Sponsored while the month's budget lasts, then USDC through Circle's paymaster |
+| `usdcOnly`                     | USDC through Circle's paymaster, always                                        |
+| `sponsoredOnly`                | Sponsored only: once the budget is spent, trades wait as `sponsoredGas`        |
+
+- **Sponsored** means bluechip's bundler sponsorship (`GAS_SPONSORSHIP`, Alchemy's Gas Manager) within the plan's
+  month (`gas.sponsoredUsdPerMonth`, $2 on free) and everyone's day (`SPONSORED_GAS_USD_DAY`), and only while the
+  `sponsorship` switch is on. `decide` locks the user's row, adds the live holds (`gas_reservations`, the most an
+  operation can cost) and holds the operation's; `record(tx, paid)` books the true cost on the `gas.sponsoredUsd` or
+  `gas.usdcUsd` meter and writes `GasPaid`. The modes a plan offers are `gas.modes`; `GET`/`PUT /api/gas` read and
+  change the setting (`Forbidden` for a mode the plan or deployment doesn't offer: Circle's paymaster is Base only,
+  `CIRCLE_PAYMASTER`, so paper money offers sponsored only).
+- **Costs** are pure (`packages/domain/src/gas/Costs.ts`): `maxCostWei` (limits times max fee, the L1 fee and 8% when
+  sponsored), `costWei` from the receipt (a sponsored receipt's `actualGasCost` is 0, so it is priced from the bundle)
+  and `usdOfWei`. An agent's own gas budget (the `gasBudget` rule, ETH a day) is a separate, onchain cap.
+- **`Sender`** (`modules/sending/`) is the only way an operation leaves: the `user_operations` row is written first (a
+  hash already there is never sent again); while the bundler is unhealthy (`Bundlers.healthy`) only `safety` goes
+  out; agents' and automations' operations wait their turn at `SEND_RATE`; at most 4 of an account are in flight
+  (`IN_FLIGHT_PER_ACCOUNT`, waiting up to `SEND_SLOT_WAIT` before failing as `noSlot`); a dropped operation is sent
+  again once with fresh fees. `Sender.follow` reads the receipt (`Receipts.await`) and its true cost becomes `GasPaid`.
+
+### Lanes
+
+Every agent has a **lane**: a number given at creation (`max + 1` in its account, never given again), which is the
+nonce key of its operations (the agent's signer runs on it), so two agents of one account send at once without colliding on a
+nonce. The desk is per `account:lane` (`deskOf`; `owner` for your own trades); the chain watch, sessions and
+`agentKey` (the usage key every session of one agent shares) stay per agent. Alchemy's bundler holds at most 4
+operations of an unstaked sender, which `Sender` enforces per account.
 
 ### The chain watch
 
@@ -436,9 +528,11 @@ move (`ReconcileOnEvents`), and every account's once a day (`ReconcileSweep`): U
 `balanceUnexplained` alert (`RECONCILE_ENABLED=false` turns the sweep off; tests call `check` and `runDue` per user). `Performance` reads it all for the
 API, the pages and the assistant's read tools. Never compute profit, cost basis or costs anywhere else.
 
-### Agents and policies
+### Agents and rules
 
-An agent is a session key carrying onchain policies; nothing offchain limits it. Its definition is an `AgentSpec`
+An agent is a session key carrying onchain policies; nothing offchain limits it. People read them as **rules**: the
+code says policy (`packages/domain/src/policies/`, `PolicyId`), every word shown to a person says rule ("A rule stopped
+a trade"), never policy. Its definition is an `AgentSpec`
 (`packages/domain/src/policies/`): the catalog's policies with their configurations. bluechip decides on an operation
 by simulating it as the agent (`simulateAsAgent` in `packages/chain/src/policies/`) and reading the chain's answer;
 never write a TypeScript copy of a contract's rule.
@@ -452,17 +546,17 @@ an agent deletes its automations and its expiry pauses them, in the transaction 
 
 To add a policy:
 
-1. **Contract.** An outcome rule is a contract implementing `IOutcomeRule` in `contracts/src/rules/` (stateless rules
-   are `pure`; state is keyed by `(guard, key, account)`), with Foundry tests and a gas check; add it to `RULES` in
-   `scripts/contracts/artifacts.ts`. Another kind of policy is its own contract, or one of Namera's.
+1. **Contract.** A rule is a library in `contracts/src/rules/` with a `Config` struct, a `check` over the portfolio's
+   `Valuation`, and its own errors; it gets a kind in `contracts/src/lib/GuardConfig.sol` and a case in
+   `TradeGuard`, with Foundry tests and a gas check. Another kind of policy is its own contract, or one of Namera's.
    `pnpm contracts:build`, then `pnpm devnet:capture`.
 2. **Domain.** A module in `packages/domain/src/policies/` made with `Policy.make`: id, kind, copy (title, summary,
    aliases and examples for the assistant), a config Schema, a `Field` hint per config field (the web's generic editor
    and the range check use them), defaults, cross-policy `validate`, `describe` and `compare`. Register it in
    `POLICIES` (`AgentSpec.ts`), in the order `TradeGuard` runs rules. Add it to templates where it belongs.
-3. **Chain.** A rule's binding in `packages/chain/src/policies/Rules.ts` (address, ABI, config encoding, a sentence
-   per error); another kind is compiled in `Session.ts` (`compileSession`, `placements`), with its usage in `Usage.ts`
-   if it counts something.
+3. **Chain.** A rule's binding in `packages/chain/src/policies/Rules.ts` (its kind and `Config` fields in
+   `RULE_CONFIGS`, how the spec compiles to it, a sentence per error); another kind is compiled in `Session.ts`
+   (`compileSession`, `placements`), with its usage in `Usage.ts` if it counts something.
 4. **Tests.** The conformance tests (`packages/domain/test/unit/policies/Conformance.test.ts`,
    `packages/chain/test/{unit,integration}/policies/Conformance.test.ts`) check it once registered; add its refusal to
    `packages/chain/test/integration/policies/Policies.test.ts` and its rules to
@@ -501,7 +595,7 @@ To add a trigger, condition or action:
    built from the catalog. Add a dedicated editor only when a field's unit can't (as the `stopLossFloor` policy's price
    per stock).
 
-### Plans, limits and usage
+### Plans, limits and switches
 
 A user's entitlements are their plan version's (`FREE_PLAN`, versioned data in `packages/domain/src/plans/`) with
 their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
@@ -515,6 +609,41 @@ recovery, pausing or removing an agent, signing in, reading your own money) is n
 24 hours) and sign in with it, never a user's (`AdminPasskeys`; the command line's `session` stays for emergencies).
 They change overrides, plans and switches with a reason, each in the user's audit log as `actor: admin`; support may
 only look.
+
+Where each limit is checked (`ENTITLEMENTS` in `packages/domain/src/plans/Entitlements.ts` lists them all, with the free
+plan's values):
+
+| Limit                       | Checked in                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `agents.max`                | `AgentStore.create`, in its transaction                                                  |
+| `automations.maxActive`     | `Automations.create` and `resume`                                                        |
+| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip |
+| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                    |
+| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals, never removals                             |
+| `exports.perMonth`          | `Exports.create`                                                                         |
+| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                        |
+| `assistant.usdPerDay`       | `Budgets`                                                                                |
+| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                           |
+| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                      |
+| `history.chatRetentionDays` | `History`: older chats are deleted                                                       |
+
+Your own trades are never metered. A refusal reaches the person as one notice wherever it was refused
+(`LimitNotice`, worded in `apps/web/src/lib/limitWords.ts`), and a trade it stops is a `Limited` decision, never a
+failure. `GET /api/plan` serves the plan page: what the plan includes, the usage of each meter and the overrides in
+force.
+
+**Exports** (`modules/exports/`): `Exports.create` is idempotent by request id, counts `exports.perMonth`, builds trades,
+transfers, realised profit for a tax year or the audit log as CSV or JSON, writes it to object storage and links it
+signed for 7 days. **History** (`modules/history/`) keeps each log to its retention (`RETENTION_MONTHS`) and archives
+the months it drops to object storage.
+
+**Switches** (`platform/switches/Switches.ts`, `plans/Switches.ts` in the domain): an admin turns off `trading` (all
+stocks, or some), `sponsorship`, `automations`, `assistant` or `telegram`, with a reason, audited as `actor: admin`.
+Work calls `Switches.require(name, stocks?)` where it begins and fails with `Paused`; the state is in Postgres, read
+through Valkey for 5 seconds. Today `require` guards sponsored gas (`GasPolicy`: trades fall back to your gas setting),
+automation runs (skipped with `Switched`) and linking Telegram; the trading and assistant switches are shown but not yet
+checked by the desk or the assistant. `GET /api/system/status` serves every banner: what is off, with its reason, and
+whether the bundler is healthy (`Bundlers.healthy`); the app frame shows them on every signed-in page (`switchWords.ts`).
 
 To add a limit: its entitlement in `ENTITLEMENTS` (and a meter in `METERS` if it counts), then `check` or `consume` at
 the one place its thing begins, and its case in `test/e2e/` or the service's integration tests.
@@ -638,9 +767,15 @@ Every package's `test/` folder is split by tier; each tier mirrors `src/`:
 | `test/utils/`       | Test layers, harness (`TestServer`, `TestUsers`) | –                                   |
 | `test/setup/`       | Vitest `globalSetup` files                       | –                                   |
 
+Two folders sit beside the tiers where a project needs them: `test-fork/` (`packages/chain`: real-Base facts, only
+with `pnpm test:fork`) and `test-load/` (`apps/server`: queries at scale, only with `pnpm test:load`). `apps/uikit` has
+no tests of its own: a component's behaviour is tested in `packages/ui`.
+
 The e2e tier's test server is `TestServer` (`test/utils/`): the whole API on `NodeHttpServer.layerTest`, over the
 test stores, the worker's devnet and an engine runner of the file's own, with `TestUsers` for signed-in users and
-admins, each with a typed client.
+admins, each with a typed client. The edges of the platform are tested with in-process layers (`TestHttp`, an
+`HttpClient` answering recorded fixtures: `TestAggregators` for Kyber and 0x, `TestAlpaca`, `RecordedModel` for the
+assistant), never the network.
 
 `apps/web` (project `web`) has a unit tier: `test/unit/` mirrors `src/` (`features/<feature>/model/`, `lib/`) and runs
 in Node with the viewer's time zone set to UTC; its fixtures (agents, intents, messages) are in `test/fixtures/`. Hooks
@@ -715,8 +850,9 @@ its own domain, on Postgres with pgvector:
 | `server` | `apps/server/Dockerfile`: Node       | `api.bluechip.markets` | `paper-api.bluechip.markets` |
 
 `web` is the static build behind Caddy (`VITE_*` are build args); `server` is Node running the sources in the
-workspace's layout, migrations then the server: one or two copies of `ROLE=all` to start, beside PgBouncer and
-Valkey, splitting into roles by configuration later (`deploy/compose.yaml`).
+workspace's layout, migrations then the server: one or two copies of `ROLE=all` to start, beside PgBouncer, Valkey and
+an S3-compatible bucket (Cloudflare R2; SeaweedFS locally), splitting into roles by configuration later (a service per
+`ROLE`, each with its replica count and `RUNNER_HOST`; `deploy/compose.yaml` and the deploy guide).
 
 - **Settings.** Each deployment's are one git-ignored file, server runtime variables and web build args together, as
   Dokploy's Environment tab takes them: `deploy/.env.paper`, `deploy/.env.production`, `deploy/.env.landing`
