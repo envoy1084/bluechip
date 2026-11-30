@@ -19,7 +19,7 @@ describe("planIncludes", () => {
         "Agents: 10",
         "Active automations: 10",
         "Time between runs: 15 minutes",
-        "Gas settings: sponsored, usdc",
+        "Gas settings: sponsored, your cash",
         "Memories: 500",
         "Telegram: On",
         "Chat history: 90 days",

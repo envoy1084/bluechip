@@ -20,7 +20,7 @@ describe("entitlementValueText", () => {
       { key: "channels.telegram", value: true, expected: "On" },
       { key: "channels.telegram", value: false, expected: "Off" },
       { key: "rate.class", value: "standard", expected: "standard" },
-      { key: "gas.modes", value: ["sponsored", "usdc"], expected: "sponsored, usdc" },
+      { key: "gas.modes", value: ["sponsored", "usdc"], expected: "sponsored, your cash" },
       { key: "gas.sponsoredUsdPerMonth", value: 2, expected: "$2.00" },
       { key: "automations.minInterval", value: 900, expected: "15 minutes" },
       { key: "automations.minInterval", value: 90, expected: "90 seconds" },

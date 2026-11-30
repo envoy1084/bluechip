@@ -12,11 +12,14 @@ export const entitlementLabel = (key: EntitlementKey): string => {
   return period === null ? name : `${name} a ${period}`
 }
 
-/** A value as people read it: "On", "$5.00", "15 minutes", "90 days", "sponsored, usdc", "10". */
+// The members of a set in words: the gas settings' payers say who pays.
+const MEMBER_WORDS: Readonly<Record<string, string>> = { sponsored: "sponsored", usdc: "your cash" }
+
+/** A value as people read it: "On", "$5.00", "15 minutes", "90 days", "sponsored, your cash", "10". */
 export const entitlementValueText = (key: EntitlementKey, value: EntitlementValue): string => {
   if (typeof value === "boolean") return value ? "On" : "Off"
   if (typeof value === "string") return value
-  if (typeof value !== "number") return value.join(", ")
+  if (typeof value !== "number") return value.map((member) => MEMBER_WORDS[member] ?? member).join(", ")
   switch (ENTITLEMENTS[key].unit) {
     case "usd":
       return formatMoney(value)

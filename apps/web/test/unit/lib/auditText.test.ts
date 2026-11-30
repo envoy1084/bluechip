@@ -295,7 +295,7 @@ describe("describeAudit", () => {
       { key: "automations.minInterval", value: 300, expected: "bluechip set your time between runs to 5 minutes" },
       { key: "automations.minInterval", value: 90, expected: "bluechip set your time between runs to 90 seconds" },
       { key: "history.chatRetentionDays", value: 30, expected: "bluechip set your chat history to 30 days" },
-      { key: "gas.modes", value: ["usdc"], expected: "bluechip set your gas settings to usdc" },
+      { key: "gas.modes", value: ["usdc"], expected: "bluechip set your gas settings to your cash" },
       { key: "rate.class", value: "high", expected: "bluechip set your request rate to high" },
       { key: "channels.telegram", value: false, expected: "bluechip turned Telegram off for you" },
       { key: "channels.telegram", value: true, expected: "bluechip turned Telegram on for you" },
