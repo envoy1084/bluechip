@@ -82,6 +82,17 @@ contract TradeGuardRulesTest is TradeGuardTest {
         assertEq(updatedAt, NOW);
     }
 
+    function test_aTradeThatLostNothingLeavesTheLedgerAlone() public {
+        configure(SESSION, tradeRules());
+        bytes memory context = begin();
+        buy(0, 100e6, 1e8);
+        finish(context);
+
+        (uint256 used, uint256 updatedAt) = guard.slippageLedger(AGENT, multiplexer, account);
+        assertEq(used, 0);
+        assertEq(updatedAt, 0);
+    }
+
     function test_aRenewedSessionOfTheSameAgentSharesItsLedger() public {
         configure(SESSION, tradeRules());
         bytes memory context = begin();
@@ -128,11 +139,22 @@ contract TradeGuardRulesTest is TradeGuardTest {
     }
 
     /// @dev An agent with one rule, no aggregator.
+    /// @dev The rule under test, with the two every agent carries set wide open (a 100% collar, any size) unless it is
+    /// one of them.
     function only(uint8 kind, bytes memory config, uint8 scope) internal view returns (GuardConfig.Init memory init) {
         init = tradeRules();
         init.scope = scope;
-        init.rules = new GuardConfig.Rule[](1);
+        bool required = kind == GuardConfig.FAIR_PRICE || kind == GuardConfig.TRADE_SIZE;
+        init.rules = new GuardConfig.Rule[](required ? 2 : 3);
         init.rules[0] = GuardConfig.Rule(kind, config);
+        uint256 next = 1;
+        if (kind != GuardConfig.FAIR_PRICE) {
+            init.rules[next++] = GuardConfig.Rule(GuardConfig.FAIR_PRICE, abi.encode(FairPrice.Config(10_000, 10_000)));
+        }
+        if (kind != GuardConfig.TRADE_SIZE) {
+            init.rules[next] =
+                GuardConfig.Rule(GuardConfig.TRADE_SIZE, abi.encode(TradeSize.Config(0, type(uint64).max)));
+        }
         init.opaqueSpenders = new address[](0);
     }
 }

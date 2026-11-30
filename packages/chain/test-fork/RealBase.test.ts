@@ -82,6 +82,23 @@ layer(Layer.succeed(ChainClient, ChainClient.make("local", "http://localhost:854
         assert.deepStrictEqual(read, ["ETH / USD", 8, "cbBTC / USD", 8])
       }))
 
+    // `TradeGuard` values every market as an 8-decimal token at an 8-decimal price (`TradeMath.SHARE_PRICE_TO_USDC`)
+    // and doesn't read decimals itself: a stock listed with others would be mispriced by every rule.
+    it.effect.each(baseDeployment.stocks.map((stock) => [stock.symbol, stock] as const))(
+      "%s's token and feed both have 8 decimals",
+      ([, stock]) =>
+        Effect.gen(function*() {
+          const chain = yield* ChainClient
+          const read = yield* chain.use("read the stock's decimals", (client) =>
+            Promise.all([
+              client.readContract({ address: stock.token, abi: erc20Abi, functionName: "decimals" }),
+              client.readContract({ address: stock.feed, abi: aggregatorAbi, functionName: "decimals" })
+            ]))
+
+          assert.deepStrictEqual(read, [8, 8])
+        })
+    )
+
     it.effect("WETH has 18 decimals and cbBTC 8", () =>
       Effect.gen(function*() {
         const chain = yield* ChainClient

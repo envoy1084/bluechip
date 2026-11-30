@@ -35,8 +35,8 @@ export const sepoliaAddresses = {
   },
   policies: {
     tradePolicy: "0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D",
-    tradeGuard: "0xbB92825286DB302f4d8a388F360B8E0cF1d62B79",
-    recoveryDelayPolicy: "0x55436DD2fD485536CC93C0FdB4A4B51b3F8a6160"
+    tradeGuard: "0x7571E09910049B31ECa59145B30f16925Ece70b4",
+    recoveryDelayPolicy: "0x467E956467174D15Cd44CdB078bfDC1E49e8Db8c"
   },
   stocks: [
     {

@@ -150,8 +150,15 @@ export const sepoliaModule = (
   const paper = file.paper
   if (paper === undefined) throw new Error("contracts: the record has no paper exchange")
   const pool = (address: string) => isAddressEqual(address as Address, zeroAddress) ? null : getAddress(address)
-  const policy = (label: string): Address | undefined => {
-    const record = file.contracts[label]
+  // A contract by its name in the label, at its newest version: a changed contract gets a new label (`.v2`).
+  const policy = (name: string): Address | undefined => {
+    const versions = Object.keys(file.contracts)
+      .flatMap((label) => {
+        const match = new RegExp(`^bluechip\\.${name}\\.v(\\d+)$`).exec(label)
+        return match === null ? [] : [{ label, version: Number(match[1]) }]
+      })
+      .sort((a, b) => b.version - a.version)
+    const record = versions[0] === undefined ? undefined : file.contracts[versions[0].label]
     return record === undefined ? undefined : getAddress(record.address)
   }
   const addresses = {
@@ -175,9 +182,9 @@ export const sepoliaModule = (
       settler: getAddress(paper.settler)
     },
     policies: {
-      tradePolicy: policy("bluechip.trade-policy.v1"),
-      tradeGuard: policy("bluechip.trade-guard.v1"),
-      recoveryDelayPolicy: policy("bluechip.recovery-delay-policy.v1")
+      tradePolicy: policy("trade-policy"),
+      tradeGuard: policy("trade-guard"),
+      recoveryDelayPolicy: policy("recovery-delay-policy")
     },
     stocks: Object.entries(paper.stocks)
       .sort(([a], [b]) => a.localeCompare(b))

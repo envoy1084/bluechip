@@ -87,6 +87,30 @@ contract TradeGuardChecksTest is TradeGuardTest {
         finish(context);
     }
 
+    function test_aSequencerRoundNeverFilledReverts() public {
+        sequencer.set(0, 0, NOW - 2 hours);
+        bytes memory context = begin();
+        buy(0, 100e6, 1e8);
+
+        vm.expectRevert(TradeGuard.SequencerDown.selector);
+        finish(context);
+    }
+
+    function test_aFreshPriceOnAWeekendIsPausedForAnAgentThatDoesntTradeThen() public {
+        // Saturday 28 November 2026, 12:00 UTC: the US market is closed, whatever the feed's age.
+        uint256 saturday = NOW - 2 days;
+        vm.warp(saturday);
+        sequencer.set(0, saturday - 2 hours, saturday - 2 hours);
+        for (uint256 i; i < STOCKS; ++i) {
+            feeds[i].set(PRICE, saturday - 60, saturday - 60);
+        }
+        bytes memory context = begin();
+        buy(0, 100e6, 1e8);
+
+        vm.expectRevert(abi.encodeWithSelector(Outcome.PausedTradingOff.selector, address(stocks[0])));
+        finish(context);
+    }
+
     function test_aSequencerBackJustPastTheGraceHourPasses() public {
         sequencer.set(0, NOW - 1 hours - 1, NOW - 1 hours - 1);
         bytes memory context = begin();

@@ -6,7 +6,9 @@ import {Test} from "forge-std/Test.sol";
 import {TradeGuard} from "../../src/TradeGuard.sol";
 import {GuardConfig} from "../../src/lib/GuardConfig.sol";
 import {Outcome} from "../../src/lib/Outcome.sol";
+import {FairPrice} from "../../src/rules/FairPrice.sol";
 import {SlippageBudget} from "../../src/rules/SlippageBudget.sol";
+import {TradeSize} from "../../src/rules/TradeSize.sol";
 import {TestFeed, TestToken} from "../utils/StandIns.sol";
 import {GuardHandler} from "./handlers/GuardHandler.sol";
 
@@ -35,8 +37,11 @@ contract TradeGuardInvariantTest is Test {
         init.prices = Outcome.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
         init.markets = new GuardConfig.Market[](1);
         init.markets[0] = GuardConfig.Market(address(stock), address(feed), true);
-        init.rules = new GuardConfig.Rule[](1);
-        init.rules[0] = GuardConfig.Rule(
+        // The budget under test; the fair price and trade size every agent carries, set wide open.
+        init.rules = new GuardConfig.Rule[](3);
+        init.rules[0] = GuardConfig.Rule(GuardConfig.TRADE_SIZE, abi.encode(TradeSize.Config(0, type(uint64).max)));
+        init.rules[1] = GuardConfig.Rule(GuardConfig.FAIR_PRICE, abi.encode(FairPrice.Config(10_000, 10_000)));
+        init.rules[2] = GuardConfig.Rule(
             GuardConfig.SLIPPAGE_BUDGET, abi.encode(SlippageBudget.Config(uint64(BUDGET), uint32(WINDOW)))
         );
         init.agent = keccak256("agent");

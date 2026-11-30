@@ -11,15 +11,27 @@ import {PolicyBase, VALIDATION_FAILED} from "namera/policies/lib/PolicyBase.sol"
 /// @dev An action policy (empty init data: the delay is the same for every account) on each owner change the recovery
 /// session may make.
 /// Validation can't read the clock (ERC-7562), so `checkAction` returns the request's due time as ERC-4337
-/// `validAfter` and the EntryPoint refuses the operation before it. Each request is consumed when an operation uses
-/// it, so a recovery can't be replayed later. Requests are keyed `callHash => account`, associated with the account.
+/// `validAfter`, and the end of its window as `validUntil`: the EntryPoint refuses the operation outside them. Each
+/// request is consumed when an operation uses it, so a recovery can't be replayed later. Requests are keyed
+/// `callHash => account`, associated with the account, and only `MULTIPLEXER` (Smart Sessions, validating the
+/// account's own operation) may consume one: anyone can configure a policy under their own name, so a configuration
+/// alone proves nothing about who is asking.
 // slither-disable-next-line missing-inheritance
 contract RecoveryDelayPolicy is PolicyBase, IActionPolicy {
     /// @notice How long a recovery waits between its request and its owner changes.
     uint256 public constant DELAY = 48 hours;
 
-    /// @dev ERC-4337 validation data keeps `validAfter` in its top 48 bits.
+    /// @notice How long a due request stays usable: a request older than this can't change the owners, so one left
+    /// behind (by a key since removed, or a recovery abandoned) doesn't wait in place for a later key.
+    uint256 public constant WINDOW = 14 days;
+
+    /// @dev ERC-4337 validation data keeps `validAfter` in its top 48 bits and `validUntil` in the 48 below them.
     uint256 private constant VALID_AFTER_SHIFT = 208;
+    uint256 private constant VALID_UNTIL_SHIFT = 160;
+
+    /// @notice The only caller that may consume a request: Smart Sessions, which calls `checkAction` while it validates
+    /// the account's operation.
+    address public immutable MULTIPLEXER;
 
     mapping(bytes32 callHash => mapping(address account => uint256 requestedAt)) internal $requests;
 
@@ -29,6 +41,14 @@ contract RecoveryDelayPolicy is PolicyBase, IActionPolicy {
 
     /// @notice The session configured the policy with data it doesn't take: the delay isn't configurable.
     error UnexpectedConfiguration();
+
+    /// @notice The policy was built with no multiplexer: no request could ever be used.
+    error NoMultiplexer();
+
+    constructor(address multiplexer) {
+        if (multiplexer == address(0)) revert NoMultiplexer();
+        MULTIPLEXER = multiplexer;
+    }
 
     /// @notice Asks for the calls `callHashes` (`callHash(target, data)`) on behalf of the calling account; each may be
     /// made once its delay has passed. Asking again starts the wait again.
@@ -66,6 +86,8 @@ contract RecoveryDelayPolicy is PolicyBase, IActionPolicy {
         external
         returns (uint256)
     {
+        // Another caller's configuration names it, not the account: it may not spend the account's requests.
+        if (msg.sender != MULTIPLEXER) return VALIDATION_FAILED;
         // Reverts for a session that never configured the policy.
         _config(id, account);
         if (value != 0) return VALIDATION_FAILED;
@@ -78,7 +100,8 @@ contract RecoveryDelayPolicy is PolicyBase, IActionPolicy {
         // No external call precedes this: the lint reads the internal `callHash` call as one.
         // forge-lint: disable-next-line(reentrancy-events)
         emit RecoveryUsed(account, hash);
-        return (requestedTime + DELAY) << VALID_AFTER_SHIFT;
+        uint256 dueAt = requestedTime + DELAY;
+        return (dueAt << VALID_AFTER_SHIFT) | ((dueAt + WINDOW) << VALID_UNTIL_SHIFT);
     }
 
     function _supportsKind(bytes4 interfaceId) internal pure override returns (bool) {

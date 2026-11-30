@@ -96,11 +96,11 @@ library GuardConfig {
         _checkMarkets(init.markets, usdc);
 
         bytes memory rules = _packRules(init.rules, init.scope, init.markets.length);
-        if (init.opaqueSpenders.length != 0) {
-            _require(init.rules, FAIR_PRICE);
-            _require(init.rules, SLIPPAGE_BUDGET);
-            _require(init.rules, TRADE_SIZE);
-        }
+        // Every venue accepts a minimum out of 1 wei, so the fair price and the trade size bound every agent's trades;
+        // an opaque route can also pay its input elsewhere within them, so it needs a budget across trades too.
+        _require(init.rules, FAIR_PRICE);
+        _require(init.rules, TRADE_SIZE);
+        if (init.opaqueSpenders.length != 0) _require(init.rules, SLIPPAGE_BUDGET);
 
         // A layout, never hashed, so packing dynamic values side by side can't collide; the counts fit a byte (at most
         // 32 markets, and 7 rules, one of each kind).
@@ -332,10 +332,14 @@ library GuardConfig {
             && c.collarBps <= BPS;
         if (!inRange || c.targetBps.length != markets) revert InvalidRule(REBALANCE);
         body = abi.encodePacked(c.cashTargetBps, c.bandBps, c.overshootBps, c.progressBps, c.collarBps);
+        // The targets and cash make up the whole portfolio: a mix that sums to less never reaches zero drift.
+        uint256 total = c.cashTargetBps;
         for (uint256 i = 0; i < markets; ++i) {
             if (c.targetBps[i] > BPS) revert InvalidRule(REBALANCE);
+            total += c.targetBps[i];
             body = abi.encodePacked(body, c.targetBps[i]);
         }
+        if (total != BPS) revert InvalidRule(REBALANCE);
     }
 
     function _require(Rule[] memory rules, uint8 kind) private pure {

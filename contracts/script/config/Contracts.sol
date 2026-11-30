@@ -37,6 +37,9 @@ library Contracts {
     address internal constant BASE_SEQUENCER_FEED = 0xBCF85224fc0756B9Fa45aA7892530B47e10b6433;
     /// @notice Chainlink's recommendation: prices aren't trusted for an hour after the sequencer comes back.
     uint256 internal constant SEQUENCER_GRACE = 1 hours;
+    /// @notice Namera's Smart Sessions, at the same address on every network: the only caller `RecoveryDelayPolicy`
+    /// lets consume a recovery request.
+    address internal constant SMART_SESSION = 0x32651a86C9da0C494f6DE9F0A681c5f083f999f4;
 
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
@@ -48,11 +51,15 @@ library Contracts {
         specs = new ContractSpec[](3);
         specs[0] = ContractSpec("bluechip.trade-policy.v1", "TradePolicy.sol:TradePolicy", abi.encode(network.usdc));
         specs[1] = ContractSpec(
-            "bluechip.trade-guard.v1",
+            "bluechip.trade-guard.v2",
             "TradeGuard.sol:TradeGuard",
             abi.encode(network.usdc, network.sequencerFeed, network.sequencerGrace)
         );
-        specs[2] = ContractSpec("bluechip.recovery-delay-policy.v1", "RecoveryDelayPolicy.sol:RecoveryDelayPolicy", "");
+        specs[2] = ContractSpec(
+            "bluechip.recovery-delay-policy.v2",
+            "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
+            abi.encode(SMART_SESSION)
+        );
     }
 
     function salt(ContractSpec memory spec) internal pure returns (bytes32) {

@@ -28,7 +28,8 @@ library Outcome {
     error PausedTradingOff(address token);
 
     /// @notice How old a price may be: live, and paused (weekends and holidays), and whether the agent trades on a
-    /// paused price.
+    /// paused price. A price also counts as paused while the US market is closed for the weekend, whatever its age:
+    /// Chainlink holds its last price then while the pools keep trading.
     struct Prices {
         bool tradeWhilePaused;
         uint32 liveAge;
@@ -68,8 +69,10 @@ library Outcome {
         valuation.totalBefore = input.cashBefore;
         valuation.totalAfter = input.cashAfter;
         valuation.time = input.time;
-        uint256 stocksTraded = 0;
+        uint256 stocksIn = 0;
+        uint256 stocksOut = 0;
         uint256 held = 0;
+        bool closed = marketClosed(input.time);
 
         for (uint256 i; i < input.stocks.length; ++i) {
             Stock memory stock = input.stocks[i];
@@ -88,19 +91,30 @@ library Outcome {
             valuation.totalAfter += stock.afterward.valueOf(holding.price);
             if (stock.afterward == stock.before) continue;
 
-            if (age > input.prices.liveAge) {
+            if (closed || age > input.prices.liveAge) {
                 if (!input.prices.tradeWhilePaused) revert PausedTradingOff(stock.token);
                 valuation.paused = true;
             }
-            stocksTraded += amountMoved(holding).valueOf(holding.price);
+            uint256 movedValue = amountMoved(holding).valueOf(holding.price);
+            if (stock.afterward > stock.before) stocksIn += movedValue;
+            else stocksOut += movedValue;
         }
 
         valuation.lost = valuation.totalBefore > valuation.totalAfter ? valuation.totalBefore - valuation.totalAfter : 0;
-        uint256 cashMoved = input.cashAfter > input.cashBefore
-            ? input.cashAfter - input.cashBefore
-            : input.cashBefore - input.cashAfter;
-        valuation.traded = cashMoved > stocksTraded ? cashMoved : stocksTraded;
+        // One trade's size, whichever way it went: what came in (cash and stocks) or what went out, the larger. Adding
+        // both legs of a switch would double it, and with it the loss the fair-price collar allows.
+        uint256 valueIn = (input.cashAfter > input.cashBefore ? input.cashAfter - input.cashBefore : 0) + stocksIn;
+        uint256 valueOut = (input.cashBefore > input.cashAfter ? input.cashBefore - input.cashAfter : 0) + stocksOut;
+        valuation.traded = valueIn > valueOut ? valueIn : valueOut;
         return (true, valuation);
+    }
+
+    /// @notice Whether `time` falls in the US market's weekend, Saturday 00:00 to Monday 00:00 UTC: the hours it is
+    /// closed in both EST and EDT. Holidays aren't known onchain; their prices are paused once older than `liveAge`.
+    function marketClosed(uint256 time) internal pure returns (bool) {
+        // 1 January 1970 was a Thursday: day 0 is weekday 4, counting from Sunday as 0.
+        uint256 weekday = (time / 1 days + 4) % 7;
+        return weekday == 0 || weekday == 6;
     }
 
     /// @notice How much of a holding moved, either way.

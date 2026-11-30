@@ -14,8 +14,8 @@ contract RecoveryDelayPolicyTest is Test {
     uint256 internal constant NOW = 1_796_040_000;
     bytes32 internal constant SESSION = keccak256("recovery session");
 
-    RecoveryDelayPolicy internal policy = new RecoveryDelayPolicy();
     address internal multiplexer = makeAddr("smart sessions");
+    RecoveryDelayPolicy internal policy = new RecoveryDelayPolicy(multiplexer);
     address internal account = makeAddr("account");
     address internal validator = makeAddr("webauthn validator");
     bytes internal addOwner = abi.encodeWithSignature("addOwner(bytes32)", keccak256("new passkey"));
@@ -30,7 +30,19 @@ contract RecoveryDelayPolicyTest is Test {
         requestAddOwner();
         vm.warp(NOW + 1 hours);
 
-        assertEq(check(0), (NOW + 48 hours) << 208);
+        assertEq(check(0), ((NOW + 48 hours) << 208) | ((NOW + 48 hours + 14 days) << 160));
+    }
+
+    function test_aStrangerWithItsOwnConfigurationCantSpendTheRequest() public {
+        requestAddOwner();
+        address stranger = makeAddr("stranger");
+        vm.startPrank(stranger);
+        policy.initializeWithMultiplexer(account, SESSION, "");
+        uint256 result = policy.checkAction(SESSION, account, validator, 0, addOwner);
+        vm.stopPrank();
+
+        assertEq(result, VALIDATION_FAILED);
+        assertEq(policy.requestedAt(account, policy.callHash(validator, addOwner)), NOW);
     }
 
     function test_aCallNeverRequestedFails() public {
@@ -63,7 +75,7 @@ contract RecoveryDelayPolicyTest is Test {
         vm.warp(NOW + 47 hours);
         requestAddOwner();
 
-        assertEq(check(0), (NOW + 47 hours + 48 hours) << 208);
+        assertEq(check(0), ((NOW + 95 hours) << 208) | ((NOW + 95 hours + 14 days) << 160));
     }
 
     function test_aCancelledRequestFails() public {

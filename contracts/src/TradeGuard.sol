@@ -215,7 +215,9 @@ contract TradeGuard is ExecutionPolicyBase {
                 StopLossFloor.check(valuation, GuardConfig.stopLossFloor(config, offset));
             } else if (kind == GuardConfig.REBALANCE) {
                 Rebalance.check(valuation, GuardConfig.rebalance(config, offset));
-            } else {
+            } else if (valuation.lost != 0) {
+                // Written only when the operation lost something: each write decays the whole ledger and rounds up,
+                // so rewriting it on every lossless trade would compound the decay and slow it past the window.
                 uint256 ledger = $ledgers[key][account];
                 uint256 used = SlippageBudget.charge(
                     ledger & type(uint128).max, ledger >> 128, valuation, GuardConfig.slippageBudget(config, offset)
@@ -226,9 +228,11 @@ contract TradeGuard is ExecutionPolicyBase {
         }
     }
 
-    /// @dev The tokens and spenders of every `approve` the operation makes: an account's allowances change only by its
-    /// own `approve` (B20's `permit` takes only ECDSA signatures, which a smart account can't give), so these are every
-    /// allowance it could leave.
+    /// @dev The tokens and spenders of every `approve` the operation makes. B20's `permit` takes only ECDSA signatures,
+    /// which a smart account can't give, so a stock's allowances change only by the account's own `approve`. USDC's
+    /// `permit` also takes ERC-1271 signatures: the agent's session may sign one only for Circle's paymaster, capped
+    /// at a dollar (`Session.ts`), so those allowances stay outside this check by design. Widening what the session
+    /// may sign widens this guard's trust boundary.
     function _approvals(bytes calldata execData, address account)
         private
         pure
@@ -275,8 +279,9 @@ contract TradeGuard is ExecutionPolicyBase {
 
     function _checkSequencer() private view {
         (int256 answer, uint256 startedAt,) = TokenReads.latestRound(SEQUENCER_FEED);
+        // A `startedAt` of 0 is a round the feed never filled: nothing says how long the sequencer has been up.
         // The grace is an hour: a sequencer's few seconds of timestamp leeway don't matter.
         // forge-lint: disable-next-line(block-timestamp)
-        if (answer != 0 || block.timestamp - startedAt <= SEQUENCER_GRACE) revert SequencerDown();
+        if (answer != 0 || startedAt == 0 || block.timestamp - startedAt <= SEQUENCER_GRACE) revert SequencerDown();
     }
 }

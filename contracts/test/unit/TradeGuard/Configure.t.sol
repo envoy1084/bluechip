@@ -187,11 +187,25 @@ contract TradeGuardConfigureTest is TradeGuardTest {
         );
     }
 
-    function test_noAggregatorNeedsNoRule() public {
-        GuardConfig.Init memory init = without(GuardConfig.FAIR_PRICE);
+    function test_noAggregatorNeedsNoSlippageBudget() public {
+        GuardConfig.Init memory init = without(GuardConfig.SLIPPAGE_BUDGET);
         init.opaqueSpenders = new address[](0);
 
         configure(SESSION, init);
+    }
+
+    function test_withoutAnAggregatorTheFairPriceRuleIsStillRequired() public {
+        GuardConfig.Init memory init = without(GuardConfig.FAIR_PRICE);
+        init.opaqueSpenders = new address[](0);
+
+        expectRefused(init, abi.encodeWithSelector(GuardConfig.MissingRule.selector, GuardConfig.FAIR_PRICE));
+    }
+
+    function test_withoutAnAggregatorTheTradeSizeRuleIsStillRequired() public {
+        GuardConfig.Init memory init = without(GuardConfig.TRADE_SIZE);
+        init.opaqueSpenders = new address[](0);
+
+        expectRefused(init, abi.encodeWithSelector(GuardConfig.MissingRule.selector, GuardConfig.TRADE_SIZE));
     }
 
     // Storing configurations.

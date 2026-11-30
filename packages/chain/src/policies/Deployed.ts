@@ -7,13 +7,13 @@
 import type { Address } from "viem"
 
 /**
- * `RecoveryDelayPolicy` (`bluechip.recovery-delay-policy.v1`): its address on Base and the devnet.
+ * `RecoveryDelayPolicy` (`bluechip.recovery-delay-policy.v2`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const recoveryDelayPolicy: Address = "0x55436DD2fD485536CC93C0FdB4A4B51b3F8a6160"
+export const recoveryDelayPolicy: Address = "0x467E956467174D15Cd44CdB078bfDC1E49e8Db8c"
 
 /**
  * `RecoveryDelayPolicy`'s ABI.
@@ -22,130 +22,165 @@ export const recoveryDelayPolicy: Address = "0x55436DD2fD485536CC93C0FdB4A4B51b3
  * @category abis
  * @since 0.0.0
  */
-export const recoveryDelayPolicyAbi = [{
-  "type": "function",
-  "name": "DELAY",
-  "inputs": [],
-  "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
-  "stateMutability": "view"
-}, {
-  "type": "function",
-  "name": "callHash",
-  "inputs": [{ "name": "target", "type": "address", "internalType": "address" }, {
-    "name": "data",
-    "type": "bytes",
-    "internalType": "bytes"
-  }],
-  "outputs": [{ "name": "", "type": "bytes32", "internalType": "bytes32" }],
-  "stateMutability": "pure"
-}, {
-  "type": "function",
-  "name": "cancel",
-  "inputs": [{ "name": "callHashes", "type": "bytes32[]", "internalType": "bytes32[]" }],
-  "outputs": [],
-  "stateMutability": "nonpayable"
-}, {
-  "type": "function",
-  "name": "checkAction",
-  "inputs": [
-    { "name": "id", "type": "bytes32", "internalType": "bytes32" },
-    { "name": "account", "type": "address", "internalType": "address" },
-    { "name": "target", "type": "address", "internalType": "address" },
-    { "name": "value", "type": "uint256", "internalType": "uint256" },
-    { "name": "data", "type": "bytes", "internalType": "bytes" }
-  ],
-  "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
-  "stateMutability": "nonpayable"
-}, {
-  "type": "function",
-  "name": "initializeWithMultiplexer",
-  "inputs": [{ "name": "account", "type": "address", "internalType": "address" }, {
-    "name": "configId",
-    "type": "bytes32",
-    "internalType": "bytes32"
-  }, { "name": "initData", "type": "bytes", "internalType": "bytes" }],
-  "outputs": [],
-  "stateMutability": "nonpayable"
-}, {
-  "type": "function",
-  "name": "request",
-  "inputs": [{ "name": "callHashes", "type": "bytes32[]", "internalType": "bytes32[]" }],
-  "outputs": [],
-  "stateMutability": "nonpayable"
-}, {
-  "type": "function",
-  "name": "requestedAt",
-  "inputs": [{ "name": "account", "type": "address", "internalType": "address" }, {
-    "name": "hash",
-    "type": "bytes32",
-    "internalType": "bytes32"
-  }],
-  "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
-  "stateMutability": "view"
-}, {
-  "type": "function",
-  "name": "supportsInterface",
-  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
-  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
-  "stateMutability": "pure"
-}, {
-  "type": "event",
-  "name": "PolicySet",
-  "inputs": [{ "name": "id", "type": "bytes32", "indexed": false, "internalType": "bytes32" }, {
-    "name": "multiplexer",
-    "type": "address",
-    "indexed": false,
-    "internalType": "address"
-  }, { "name": "account", "type": "address", "indexed": false, "internalType": "address" }],
-  "anonymous": false
-}, {
-  "type": "event",
-  "name": "RecoveryCancelled",
-  "inputs": [{ "name": "account", "type": "address", "indexed": true, "internalType": "address" }, {
+export const recoveryDelayPolicyAbi = [
+  {
+    "type": "constructor",
+    "inputs": [{ "name": "multiplexer", "type": "address", "internalType": "address" }],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "DELAY",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MULTIPLEXER",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "WINDOW",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "callHash",
-    "type": "bytes32",
-    "indexed": true,
-    "internalType": "bytes32"
-  }],
-  "anonymous": false
-}, {
-  "type": "event",
-  "name": "RecoveryRequested",
-  "inputs": [{ "name": "account", "type": "address", "indexed": true, "internalType": "address" }, {
-    "name": "callHash",
-    "type": "bytes32",
-    "indexed": true,
-    "internalType": "bytes32"
-  }],
-  "anonymous": false
-}, {
-  "type": "event",
-  "name": "RecoveryUsed",
-  "inputs": [{ "name": "account", "type": "address", "indexed": true, "internalType": "address" }, {
-    "name": "callHash",
-    "type": "bytes32",
-    "indexed": true,
-    "internalType": "bytes32"
-  }],
-  "anonymous": false
-}, {
-  "type": "error",
-  "name": "PolicyNotInitialized",
-  "inputs": [{ "name": "id", "type": "bytes32", "internalType": "bytes32" }, {
-    "name": "multiplexer",
-    "type": "address",
-    "internalType": "address"
-  }, { "name": "account", "type": "address", "internalType": "address" }]
-}, { "type": "error", "name": "UnexpectedConfiguration", "inputs": [] }] as const
+    "inputs": [{ "name": "target", "type": "address", "internalType": "address" }, {
+      "name": "data",
+      "type": "bytes",
+      "internalType": "bytes"
+    }],
+    "outputs": [{ "name": "", "type": "bytes32", "internalType": "bytes32" }],
+    "stateMutability": "pure"
+  },
+  {
+    "type": "function",
+    "name": "cancel",
+    "inputs": [{ "name": "callHashes", "type": "bytes32[]", "internalType": "bytes32[]" }],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "checkAction",
+    "inputs": [
+      { "name": "id", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "account", "type": "address", "internalType": "address" },
+      { "name": "target", "type": "address", "internalType": "address" },
+      { "name": "value", "type": "uint256", "internalType": "uint256" },
+      { "name": "data", "type": "bytes", "internalType": "bytes" }
+    ],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "initializeWithMultiplexer",
+    "inputs": [{ "name": "account", "type": "address", "internalType": "address" }, {
+      "name": "configId",
+      "type": "bytes32",
+      "internalType": "bytes32"
+    }, { "name": "initData", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "request",
+    "inputs": [{ "name": "callHashes", "type": "bytes32[]", "internalType": "bytes32[]" }],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "requestedAt",
+    "inputs": [{ "name": "account", "type": "address", "internalType": "address" }, {
+      "name": "hash",
+      "type": "bytes32",
+      "internalType": "bytes32"
+    }],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "supportsInterface",
+    "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+    "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+    "stateMutability": "pure"
+  },
+  {
+    "type": "event",
+    "name": "PolicySet",
+    "inputs": [{ "name": "id", "type": "bytes32", "indexed": false, "internalType": "bytes32" }, {
+      "name": "multiplexer",
+      "type": "address",
+      "indexed": false,
+      "internalType": "address"
+    }, { "name": "account", "type": "address", "indexed": false, "internalType": "address" }],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RecoveryCancelled",
+    "inputs": [{ "name": "account", "type": "address", "indexed": true, "internalType": "address" }, {
+      "name": "callHash",
+      "type": "bytes32",
+      "indexed": true,
+      "internalType": "bytes32"
+    }],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RecoveryRequested",
+    "inputs": [{ "name": "account", "type": "address", "indexed": true, "internalType": "address" }, {
+      "name": "callHash",
+      "type": "bytes32",
+      "indexed": true,
+      "internalType": "bytes32"
+    }],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RecoveryUsed",
+    "inputs": [{ "name": "account", "type": "address", "indexed": true, "internalType": "address" }, {
+      "name": "callHash",
+      "type": "bytes32",
+      "indexed": true,
+      "internalType": "bytes32"
+    }],
+    "anonymous": false
+  },
+  { "type": "error", "name": "NoMultiplexer", "inputs": [] },
+  {
+    "type": "error",
+    "name": "PolicyNotInitialized",
+    "inputs": [{ "name": "id", "type": "bytes32", "internalType": "bytes32" }, {
+      "name": "multiplexer",
+      "type": "address",
+      "internalType": "address"
+    }, { "name": "account", "type": "address", "internalType": "address" }]
+  },
+  { "type": "error", "name": "UnexpectedConfiguration", "inputs": [] }
+] as const
 
 /**
- * `TradeGuard` (`bluechip.trade-guard.v1`): its address on Base and the devnet.
+ * `TradeGuard` (`bluechip.trade-guard.v2`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0x8D78FA2e59eF67208033d6Ff1c7C61EFdf62819d"
+export const tradeGuard: Address = "0xe20B093c8304c58a69975F2357Ee815f905eD6CF"
 
 /**
  * `TradeGuard`'s ABI.
