@@ -8,9 +8,11 @@ import { Form } from "@bluechip/ui/components/field"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatDate } from "@bluechip/ui/lib/format"
 import { useAtomSet } from "@effect/atom-react/Hooks"
+import { useForm } from "@tanstack/react-form"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import * as DateTime from "effect/DateTime"
 import { useRef, useState } from "react"
+import { useFieldErrors } from "../../../hooks/useFieldErrors.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { adminAuditAtom } from "../atoms/admin.ts"
 import { reasonProblem } from "../model/adminReason.ts"
@@ -47,8 +49,6 @@ function TrailRow({ entry, timeZone }: Readonly<{ entry: AuditEntry; timeZone: s
  */
 export function AuditTrail({ userId }: Readonly<{ userId: UserId }>) {
   const open = useAtomSet(adminAuditAtom, { mode: "promise" })
-  const [reason, setReason] = useState("")
-  const [errors, setErrors] = useState<Record<string, string>>({})
   const [entries, setEntries] = useState<ReadonlyArray<AuditEntry> | null>(null)
   const [nextPageToken, setNextPageToken] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -65,12 +65,13 @@ export function AuditTrail({ userId }: Readonly<{ userId: UserId }>) {
     overscan: 8
   })
 
+  // Each page is a look, written with the reason given for the first.
   const load = (pageToken: string | null) => {
     setLoading(true)
     setFailed(false)
-    open({
+    return open({
       params: { id: userId },
-      query: { reason: reason.trim(), pageSize: 50, ...(pageToken === null ? {} : { pageToken }) }
+      query: { reason: form.state.values.reason.trim(), pageSize: 50, ...(pageToken === null ? {} : { pageToken }) }
     }).then(
       (page) => {
         setEntries([...(pageToken === null ? [] : entries ?? []), ...page.items])
@@ -84,11 +85,11 @@ export function AuditTrail({ userId }: Readonly<{ userId: UserId }>) {
     )
   }
 
-  const submit = () => {
-    const problem = reasonProblem(reason, "look")
-    if (problem !== null) return setErrors({ reason: problem })
-    load(null)
-  }
+  const form = useForm({
+    defaultValues: { reason: "" },
+    onSubmit: () => load(null)
+  })
+  const errors = useFieldErrors(form)
 
   if (entries === null) {
     return (
@@ -96,19 +97,23 @@ export function AuditTrail({ userId }: Readonly<{ userId: UserId }>) {
         aria-label="Their audit log"
         className="gap-4 rounded-lg bg-white p-5 shadow-e2"
         errors={errors}
-        onFormSubmit={submit}
+        onFormSubmit={() => void form.handleSubmit()}
       >
         <div className="grid gap-1">
           <h2 className="text-[15px] font-semibold">Their audit log</h2>
           <p className="text-label-sm text-g-500">Everything done for them. Opening it is written to their log.</p>
         </div>
-        <AdminReasonField
-          label="Why are you looking?"
-          value={reason}
-          onValueChange={setReason}
-          placeholder="Checking a refused trade for support #4127"
-          description="Written to their audit log as your look."
-        />
+        <form.Field name="reason" validators={{ onSubmit: ({ value }) => reasonProblem(value, "look") ?? undefined }}>
+          {(field) => (
+            <AdminReasonField
+              label="Why are you looking?"
+              value={field.state.value}
+              onValueChange={field.handleChange}
+              placeholder="Checking a refused trade for support #4127"
+              description="Written to their audit log as your look."
+            />
+          )}
+        </form.Field>
         {failed ?
           (
             <Alert variant="destructive">
@@ -159,7 +164,7 @@ export function AuditTrail({ userId }: Readonly<{ userId: UserId }>) {
         {nextPageToken === null ?
           <span>That's the start of their log.</span> :
           (
-            <Button variant="ghost" size="sm" loading={loading} onClick={() => load(nextPageToken)}>
+            <Button variant="ghost" size="sm" loading={loading} onClick={() => void load(nextPageToken)}>
               Show older<Icon name="chevron-down" size={14} />
             </Button>
           )}

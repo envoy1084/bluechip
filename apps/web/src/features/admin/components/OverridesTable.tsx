@@ -1,3 +1,4 @@
+import { RequestId } from "@bluechip/domain/Ids"
 import type { Override } from "@bluechip/domain/plans/Plan"
 import { AdminReasonField } from "@bluechip/ui/bluechip/admin-reason-field"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
@@ -6,8 +7,10 @@ import { Form } from "@bluechip/ui/components/field"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bluechip/ui/components/table"
 import { formatDate } from "@bluechip/ui/lib/format"
 import { useAtomSet } from "@effect/atom-react/Hooks"
+import { useForm } from "@tanstack/react-form"
 import * as DateTime from "effect/DateTime"
 import { useState } from "react"
+import { useFieldErrors } from "../../../hooks/useFieldErrors.ts"
 import { entitlementLabel, entitlementValueText } from "../../../lib/entitlementWords.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { removeOverrideAtom, usageChanged } from "../atoms/admin.ts"
@@ -20,34 +23,32 @@ function RemoveForm(
   { override, onDone }: Readonly<{ override: Override; onDone: () => void }>
 ) {
   const remove = useAtomSet(removeOverrideAtom, { mode: "promise" })
-  const [reason, setReason] = useState("")
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [removing, setRemoving] = useState(false)
   const [failed, setFailed] = useState(false)
-
-  const submit = () => {
-    const problem = reasonProblem(reason, "change")
-    if (problem !== null) return setErrors({ reason: problem })
-    setRemoving(true)
-    setFailed(false)
-    remove({
-      params: { id: override.id },
-      payload: { requestId: crypto.randomUUID() as never, reason: reason.trim() },
-      reactivityKeys: usageChanged
-    }).then(onDone, () => {
-      setFailed(true)
-      setRemoving(false)
-    })
-  }
+  const form = useForm({
+    defaultValues: { reason: "" },
+    onSubmit: ({ value }) => {
+      setFailed(false)
+      return remove({
+        params: { id: override.id },
+        payload: { requestId: RequestId.make(crypto.randomUUID()), reason: value.reason.trim() },
+        reactivityKeys: usageChanged
+      }).then(onDone, () => setFailed(true))
+    }
+  })
+  const errors = useFieldErrors(form)
 
   return (
-    <Form className="gap-3 rounded-md bg-g-50 p-3.5" errors={errors} onFormSubmit={submit}>
-      <AdminReasonField
-        label={`Why remove ${entitlementLabel(override.key).toLowerCase()}?`}
-        value={reason}
-        onValueChange={setReason}
-        placeholder="The beta ended"
-      />
+    <Form className="gap-3 rounded-md bg-g-50 p-3.5" errors={errors} onFormSubmit={() => void form.handleSubmit()}>
+      <form.Field name="reason" validators={{ onSubmit: ({ value }) => reasonProblem(value, "change") ?? undefined }}>
+        {(field) => (
+          <AdminReasonField
+            label={`Why remove ${entitlementLabel(override.key).toLowerCase()}?`}
+            value={field.state.value}
+            onValueChange={field.handleChange}
+            placeholder="The beta ended"
+          />
+        )}
+      </form.Field>
       {failed ?
         (
           <Alert variant="destructive">
@@ -56,7 +57,9 @@ function RemoveForm(
         ) :
         null}
       <div className="flex gap-2">
-        <Button type="submit" variant="danger" size="sm" loading={removing}>Remove override</Button>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(removing) => <Button type="submit" variant="danger" size="sm" loading={removing}>Remove override</Button>}
+        </form.Subscribe>
         <Button type="button" variant="ghost" size="sm" onClick={onDone}>Keep it</Button>
       </div>
     </Form>

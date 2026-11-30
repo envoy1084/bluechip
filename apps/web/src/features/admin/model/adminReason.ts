@@ -1,10 +1,17 @@
-// The reason an admin gives for a change or a look: required, as `AdminReason` takes it (3 to 500 characters, trimmed).
+// The reason an admin gives for a change or a look: required, and checked by the domain's `AdminReason` on what was
+// typed, trimmed, so the console and the server agree on what will do.
+import { AdminReason } from "@bluechip/domain/api/AdminApi"
+import * as Schema from "effect/Schema"
+
+const TypedReason = Schema.toStandardSchemaV1(Schema.Trim.pipe(Schema.decodeTo(AdminReason)))
+
+const MISSING = { change: "Say why you're making this change.", look: "Say why you're looking." } as const
 
 /** What's wrong with the reason for a change or a look, or `null` when it will do. */
 export const reasonProblem = (reason: string, what: "change" | "look"): string | null => {
-  const trimmed = reason.trim()
-  if (trimmed === "") return what === "change" ? "Say why you're making this change." : "Say why you're looking."
-  if (trimmed.length < 3) return "Say a little more: at least 3 characters."
-  if (trimmed.length > 500) return "Keep it under 500 characters."
-  return null
+  if (reason.trim() === "") return MISSING[what]
+  const checked = TypedReason["~standard"].validate(reason)
+  // A schema with no asynchronous checks answers at once.
+  if (checked instanceof Promise) return null
+  return checked.issues?.[0]?.message ?? null
 }

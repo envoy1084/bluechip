@@ -20,13 +20,17 @@ import { Switch, SwitchName } from "../plans/Switches.ts"
 import { PlanUsage } from "../plans/Usage.ts"
 
 /**
- * Why an admin acts: required on every change, kept in the audit entry.
+ * Why an admin acts: required on every change, kept in the audit entry. Its checks say what's wrong in the console's
+ * words.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const AdminReason = Schema.Trimmed.check(Schema.isMinLength(3), Schema.isMaxLength(500))
+export const AdminReason = Schema.Trimmed.check(
+  Schema.isMinLength(3, { message: "Say a little more: at least 3 characters." }),
+  Schema.isMaxLength(500, { message: "Keep it under 500 characters." })
+)
 
 /**
  * A user as the console finds them: their id, the name they gave, their account's address (`null` before it's made)

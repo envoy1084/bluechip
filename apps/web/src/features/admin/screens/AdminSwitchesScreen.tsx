@@ -1,20 +1,22 @@
-import type { StockSymbol } from "@bluechip/domain/market/Market"
+import { RequestId } from "@bluechip/domain/Ids"
 import type { Switch as SwitchState, SwitchName } from "@bluechip/domain/plans/Switches"
 import { AdminReasonField } from "@bluechip/ui/bluechip/admin-reason-field"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
-import { Field, FieldDescription, FieldLabel, Form } from "@bluechip/ui/components/field"
+import { Field, FieldDescription, FieldError, FieldLabel, Form } from "@bluechip/ui/components/field"
 import { Input } from "@bluechip/ui/components/input"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Switch } from "@bluechip/ui/components/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bluechip/ui/components/table"
 import { formatDate } from "@bluechip/ui/lib/format"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
+import { useForm } from "@tanstack/react-form"
 import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
+import { useFieldErrors } from "../../../hooks/useFieldErrors.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { adminSwitchesAtom, setSwitchAtom, switchesChanged } from "../atoms/admin.ts"
 import { AdminPageTitle } from "../components/AdminFrame.tsx"
@@ -22,65 +24,77 @@ import { SupportNote } from "../components/SupportNote.tsx"
 import { useAdminRole } from "../hooks/useAdminRole.ts"
 import { changeBlocked } from "../model/adminAccess.ts"
 import { reasonProblem } from "../model/adminReason.ts"
-import { SWITCH_LABELS, switchScope } from "../model/switchText.ts"
+import { SWITCH_LABELS, switchScope, typedStocks } from "../model/switchText.ts"
 
 /** Turning one switch on or off: why, and for trading, which stocks it stops (none named: every stock). */
 function TurnForm({ current, onDone }: Readonly<{ current: SwitchState; onDone: () => void }>) {
   const setSwitch = useAtomSet(setSwitchAtom, { mode: "promise" })
-  const [reason, setReason] = useState("")
-  const [stocks, setStocks] = useState("")
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const turningOff = current.on
   const label = SWITCH_LABELS.find((each) => each.name === current.name)?.label ?? current.name
-
-  const submit = () => {
-    const problem = reasonProblem(reason, "change")
-    if (problem !== null) return setErrors({ reason: problem })
-    setSaving(true)
-    setFailed(false)
-    setSwitch({
-      params: { name: current.name },
-      payload: {
-        requestId: crypto.randomUUID() as never,
-        on: !turningOff,
-        stocks: turningOff ?
-          stocks.split(",").map((stock) => stock.trim().toUpperCase()).filter((stock) => stock !== "") as Array<
-            StockSymbol
-          > :
-          [],
-        reason: reason.trim()
-      },
-      reactivityKeys: switchesChanged
-    }).then(onDone, () => {
-      setFailed(true)
-      setSaving(false)
-    })
-  }
+  const form = useForm({
+    defaultValues: { stocks: "", reason: "" },
+    onSubmit: ({ value }) => {
+      setFailed(false)
+      const typed = typedStocks(value.stocks)
+      const stocks = turningOff && typed._tag === "Stocks" ? typed.stocks : []
+      return setSwitch({
+        params: { name: current.name },
+        payload: {
+          requestId: RequestId.make(crypto.randomUUID()),
+          on: !turningOff,
+          stocks,
+          reason: value.reason.trim()
+        },
+        reactivityKeys: switchesChanged
+      }).then(onDone, () => setFailed(true))
+    }
+  })
+  const errors = useFieldErrors(form)
 
   return (
-    <Form className="gap-4 rounded-lg bg-white p-5 shadow-e2" errors={errors} onFormSubmit={submit}>
+    <Form
+      className="gap-4 rounded-lg bg-white p-5 shadow-e2"
+      errors={errors}
+      onFormSubmit={() => void form.handleSubmit()}
+    >
       {turningOff && current.name === "trading" ?
         (
-          <Field>
-            <FieldLabel>Stocks</FieldLabel>
-            <Input
-              value={stocks}
-              onChange={(event) => setStocks(event.currentTarget.value)}
-              placeholder="NVDA, TSLA"
-              className="sm:max-w-[320px]"
-            />
-            <FieldDescription>Empty: every stock stops.</FieldDescription>
-          </Field>
+          <form.Field
+            name="stocks"
+            validators={{
+              onSubmit: ({ value }) => {
+                const typed = typedStocks(value)
+                return typed._tag === "Problem" ? typed.problem : undefined
+              }
+            }}
+          >
+            {(field) => (
+              <Field name="stocks">
+                <FieldLabel>Stocks</FieldLabel>
+                <Input
+                  value={field.state.value}
+                  onChange={(event) => field.handleChange(event.currentTarget.value)}
+                  placeholder="NVDA, TSLA"
+                  className="sm:max-w-[320px]"
+                />
+                <FieldDescription>Empty: every stock stops.</FieldDescription>
+                <FieldError />
+              </Field>
+            )}
+          </form.Field>
         ) :
         null}
-      <AdminReasonField
-        label={turningOff ? `Why turn off ${label.toLowerCase()}?` : `Why turn ${label.toLowerCase()} back on?`}
-        value={reason}
-        onValueChange={setReason}
-        description="Kept with the switch, and shown with it here."
-      />
+      <form.Field name="reason" validators={{ onSubmit: ({ value }) => reasonProblem(value, "change") ?? undefined }}>
+        {(field) => (
+          <AdminReasonField
+            label={turningOff ? `Why turn off ${label.toLowerCase()}?` : `Why turn ${label.toLowerCase()} back on?`}
+            value={field.state.value}
+            onValueChange={field.handleChange}
+            description="Kept with the switch, and shown with it here."
+          />
+        )}
+      </form.Field>
       {failed ?
         (
           <Alert variant="destructive">
@@ -89,9 +103,13 @@ function TurnForm({ current, onDone }: Readonly<{ current: SwitchState; onDone: 
         ) :
         null}
       <div className="flex gap-2">
-        <Button type="submit" variant={turningOff ? "danger" : "primary"} loading={saving}>
-          {turningOff ? "Turn off" : "Turn on"}
-        </Button>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(saving) => (
+            <Button type="submit" variant={turningOff ? "danger" : "primary"} loading={saving}>
+              {turningOff ? "Turn off" : "Turn on"}
+            </Button>
+          )}
+        </form.Subscribe>
         <Button type="button" variant="ghost" onClick={onDone}>{turningOff ? "Keep it on" : "Keep it off"}</Button>
       </div>
     </Form>
