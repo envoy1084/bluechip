@@ -118,9 +118,15 @@ const draftOf = Effect.fnUntraced(function*(
       const agent = intent.agentId === null
         ? undefined
         : yield* (yield* AgentStore).get(intent.agentId as `agent_${string}`)
+      const fill = event._tag !== "IntentSettled" || intent.leg.side === "switch" ?
+        undefined :
+        intent.leg.side === "buy" ?
+        { usdc: event.amountIn, shares: event.amountOut } :
+        { usdc: event.amountOut, shares: event.amountIn }
       return notificationOfIntent(
         new Intent({ ...intent, status, decision: event._tag === "IntentDecided" ? event.decision : intent.decision }),
-        { agent: agent?.name ?? null, stock }
+        { agent: agent?.name ?? null, stock },
+        fill
       )
     }
     case "AgentPaused":

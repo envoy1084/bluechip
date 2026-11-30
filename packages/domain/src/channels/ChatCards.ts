@@ -1,8 +1,8 @@
 /**
  * The assistant's cards and bluechip's notifications as chat messages: Markdown and the actions under it. Tools keep
  * their risk levels in a chat: a configure card asks for Confirm or Cancel, and a card that needs your passkey (a
- * trade for your Face ID, a draft agent, a change of policies) only links into the app, because nothing is signed in
- * a chat.
+ * trade for your Face ID, a draft agent, a change of rules) only links into the app, because nothing is signed in a
+ * chat. Names and sentences people or the model wrote are escaped, so they read as written.
  *
  * @since 0.0.0
  */
@@ -42,13 +42,33 @@ export interface ChatReply {
 
 const reply = (markdown: string, ...actions: ReadonlyArray<ChatAction>): ChatReply => ({ markdown, actions })
 
+/**
+ * Text as Markdown that reads exactly as written: the characters that would start emphasis, code, a link, a table
+ * or raw HTML are escaped. (Telegram's adapter escapes math and marks itself.)
+ *
+ * **Example** (An agent's name with underscores)
+ *
+ * ```ts import.meta.vitest
+ * import { escapeMarkdown } from "@bluechip/domain/channels/ChatCards"
+ *
+ * escapeMarkdown("dip_buyer *2*") // => "dip\\_buyer \\*2\\*"
+ * ```
+ *
+ * @stability unstable
+ * @category rendering
+ * @since 0.0.0
+ */
+export const escapeMarkdown = (text: string): string => text.replace(/[\\`*_~[\]<>|]/g, "\\$&")
+
 const open = (label: string, path: string): ChatAction => ({ _tag: "Open", label, path })
 
-const quoted = (text: string) => `"${text}"`
+const quoted = (text: string) => `"${escapeMarkdown(text)}"`
 
 /**
- * A card as a chat message, `undefined` for cards a chat doesn't show. `conversationPath` is the conversation in the
- * app, where a card that needs your passkey waits with its Face ID button.
+ * A card as a chat message, `undefined` for cards a chat doesn't show: a trade that needs nothing from you (the
+ * assistant's answer says how it went, so the chat doesn't say it twice) and research without sources.
+ * `conversationPath` is the conversation in the app, where a card that needs your passkey waits with its Face ID
+ * button.
  *
  * **Example** (A pause that waits for you)
  *
@@ -59,7 +79,7 @@ const quoted = (text: string) => `"${text}"`
  *   { _tag: "AgentControl", id: "card_01", action: "pause", agentId: "agent_01", agentName: "Tech picker", status: "pending", agents: [] } as never,
  *   { stock: () => "", conversationPath: "/chat/conversation_01" }
  * )
- * // => { markdown: "Pause Tech picker? It stops trading until you resume it.", actions: [{ _tag: "Answer", cardId: "card_01" }] }
+ * // => { markdown: "Pause **Tech picker**? It stops trading until you resume it.", actions: [{ _tag: "Answer", cardId: "card_01" }] }
  * ```
  *
  * @stability unstable
@@ -76,81 +96,69 @@ export const chatCard = (
   switch (card._tag) {
     case "Trade": {
       const { intent } = card
-      const trade = `**${describeLeg(intent.leg, context.stock)}**`
-      switch (intent.status) {
-        case "sending":
-        case "confirming":
-          return reply(`${trade}: sent within the agent's policies.`)
-        case "filled":
-          return reply(`${trade}: filled.`)
-        case "needsApproval":
-          return reply(
-            `${trade}. ${intent.decision === null ? "" : describeDecision(intent.decision)} ` +
-              "Approve it in bluechip.",
-            open("Approve in bluechip", APPROVALS_LINK)
-          )
-        case "blocked":
-        case "waiting":
-          return reply(`${trade}. ${intent.decision === null ? "" : describeDecision(intent.decision)}`.trim())
-        default:
-          return reply(`${trade}: ${intent.status}.`)
-      }
+      if (intent.status !== "needsApproval") return undefined
+      const decided = intent.decision === null ? "It needs your approval." : describeDecision(intent.decision)
+      return reply(
+        `**${describeLeg(intent.leg, context.stock)}**\n${decided} Nothing is sent until you approve it with Face ID.`,
+        open("Approve in bluechip", APPROVALS_LINK)
+      )
     }
     case "Approval":
       return reply(
-        `**${describeLeg(card.intent.leg, context.stock)}** is ready for your Face ID. Nothing happens until you ` +
+        `**${describeLeg(card.intent.leg, context.stock)}**\nReady for your Face ID. Nothing is sent until you ` +
           "approve it in bluechip.",
         inApp
       )
     case "DraftAgent": {
+      const name = escapeMarkdown(card.agent.name)
       const automations = card.automations ?? []
       const comes = automations.length === 0 ?
         "" :
         `\n\nIt comes with ${automations.length === 1 ? "an automation" : `${automations.length} automations`}, ` +
         `kept or left out in bluechip before you lock it:\n${
-          automations.map((automation) => `- ${automation.sentence}`).join("\n")
+          automations.map((automation) => `- ${escapeMarkdown(automation.sentence)}`).join("\n")
         }`
-      return reply(
-        `**${card.agent.name}** is drafted. It runs only once you lock it with Face ID in bluechip.${comes}`,
-        inApp
-      )
+      return reply(`**${name}** is drafted. It trades only once you lock it with Face ID in bluechip.${comes}`, inApp)
     }
-    case "PolicyChange":
+    case "PolicyChange": {
+      const name = escapeMarkdown(card.agent.name)
       return card.request === null ?
-        reply(`The draft **${card.agent.name}** was removed.`) :
-        reply(
-          `Ready to ${card.action} **${card.agent.name}**. It happens once you approve it with Face ID in bluechip.`,
-          inApp
-        )
+        reply(`The draft **${name}** was removed.`) :
+        reply(`Ready to ${card.action} **${name}**. It happens once you approve it with Face ID in bluechip.`, inApp)
+    }
     case "AgentControl": {
       if (card.status !== "pending") return reply(controlResult(card))
+      const name = escapeMarkdown(card.agentName ?? "the agent")
       const asked = card.action === "pauseAll" ?
         "Pause every agent? They stop trading until you resume them." :
         card.action === "pause" ?
-        `Pause ${card.agentName}? It stops trading until you resume it.` :
-        `Resume ${card.agentName}? It trades again inside its policies.`
+        `Pause **${name}**? It stops trading until you resume it.` :
+        `Resume **${name}**? It trades again inside its rules.`
       return reply(asked, answer)
     }
     case "SaveTemplate":
       return card.status === "pending" ?
         reply(`Save ${quoted(card.name)} as a template?`, answer) :
         reply(card.status === "applied" ? `Saved the template ${quoted(card.name)}.` : "Not saved.")
-    case "Automation":
+    case "Automation": {
+      const sentence = escapeMarkdown(card.description.sentence)
       return card.status === "pending" ?
         reply(
-          `${card.action === "create" ? "Create this automation" : "Change the automation"}? ` +
-            card.description.sentence,
+          `**${card.action === "create" ? "Create this automation?" : "Change the automation?"}**\n${sentence}`,
           answer
         ) :
-        reply(card.status === "applied" ? `Saved: ${card.description.sentence}` : "Not saved.")
-    case "AutomationControl":
+        reply(card.status === "applied" ? `Saved: ${sentence}` : "Not saved.")
+    }
+    case "AutomationControl": {
+      const name = escapeMarkdown(card.automationName)
       return card.status === "pending" ?
-        reply(`${card.action === "pause" ? "Pause" : "Resume"} ${card.automationName}?`, answer) :
+        reply(`${card.action === "pause" ? "Pause" : "Resume"} **${name}**?`, answer) :
         reply(
           card.status === "applied" ?
-            `${card.automationName} is ${card.action === "pause" ? "paused" : "running again"}.` :
+            `${name} is ${card.action === "pause" ? "paused" : "running again"}.` :
             "Nothing changed."
         )
+    }
     case "Memory":
       if (card.action === "confirm") {
         return card.status === "pending" ?
@@ -161,7 +169,12 @@ export const chatCard = (
     case "Research":
       return card.citations.length === 0 ?
         undefined :
-        reply(["Sources:", ...card.citations.map((citation) => `- [${citation.title}](${citation.url})`)].join("\n"))
+        reply(
+          [
+            "**Sources**",
+            ...card.citations.map((citation) => `- [${escapeMarkdown(citation.title)}](${citation.url})`)
+          ].join("\n")
+        )
     case "Error":
       return reply(card.message)
   }
@@ -170,11 +183,13 @@ export const chatCard = (
 const controlResult = (card: Extract<Card, { readonly _tag: "AgentControl" }>): string => {
   if (card.status === "dismissed") return "Nothing changed."
   if (card.action === "pauseAll") return "Every agent is paused."
-  return `${card.agentName} is ${card.action === "pause" ? "paused" : "running again"}.`
+  return `${escapeMarkdown(card.agentName ?? "The agent")} is ${card.action === "pause" ? "paused" : "running again"}.`
 }
 
 /**
- * A notification as a chat message: its title in bold, its sentence, and a link to its page.
+ * A notification as a chat message: its title in bold, then its sentence, or one line per item for a notification of
+ * several (the daily digest); a button to the exact page it is about (Approve in bluechip for an approval), and its
+ * own actions (Pause all agents, Cancel recovery).
  *
  * **Example** (A trade waiting for your approval)
  *
@@ -192,14 +207,16 @@ const controlResult = (card: Extract<Card, { readonly _tag: "AgentControl" }>): 
 export const chatNotification = (
   notification: Pick<Notification, "kind" | "title" | "body" | "link">
 ): ChatReply => {
-  const markdown = `**${notification.title}**\n${notification.body}`
+  const lines = notification.body.split("\n").map(escapeMarkdown)
+  const markdown = [
+    `**${escapeMarkdown(notification.title)}**`,
+    ...(lines.length === 1 ? lines : lines.map((line) => `- ${line}`))
+  ].join("\n")
   // Review is the link itself ("Approve in bluechip"): a chat never signs.
   const own = actionsOf(notification.kind).flatMap((action): Array<ChatAction> =>
     action === "pauseAll" ? [{ _tag: "PauseAll" }] : action === "cancelRecovery" ? [{ _tag: "CancelRecovery" }] : []
   )
   if (notification.link === null) return reply(markdown, ...own)
-  const label = notification.kind === "approvalNeeded" || notification.kind === "approvalExpiring" ?
-    "Approve in bluechip" :
-    "Open in bluechip"
+  const label = notification.link === APPROVALS_LINK ? "Approve in bluechip" : "Open in bluechip"
   return reply(markdown, open(label, notification.link), ...own)
 }

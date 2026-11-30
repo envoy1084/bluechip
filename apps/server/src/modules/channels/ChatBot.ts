@@ -9,6 +9,7 @@ import {
   CODE_REFUSED,
   LINKED,
   NOT_LINKED,
+  PAPER_MONEY,
   PRIVATE_ONLY
 } from "@bluechip/domain/channels/ChatReplies"
 import type { ConversationId, UserId } from "@bluechip/domain/Ids"
@@ -68,7 +69,7 @@ export interface ChatOwner {
 export class ChatBot extends Context.Service<ChatBot, {
   /** Answers a message: links the chat, or runs the assistant, or tells a stranger how to link. */
   readonly answer: (message: ChatMessageIn) => Effect.Effect<void>
-  /** Links a private chat with a code; the reply to send. */
+  /** Links a private chat with a code; the reply to send, with the paper money note once it links on paper. */
   readonly link: (
     message: Pick<ChatMessageIn, "platform" | "threadId" | "kind" | "authorId" | "authorName">,
     code: string
@@ -89,7 +90,7 @@ export class ChatBot extends Context.Service<ChatBot, {
       const conversations = yield* Conversations
       const agents = yield* Agents
       const balances = yield* AccountBalances
-      const { stocks } = yield* ChainDeployment
+      const { paper, stocks } = yield* ChainDeployment
       const stockName = (symbol: StockSymbol) => stocks.find((stock) => stock.symbol === symbol)?.name ?? symbol
       const market = yield* MarketPrices
       const { publicOrigin } = yield* AppConfig
@@ -121,7 +122,8 @@ export class ChatBot extends Context.Service<ChatBot, {
           externalUserId: message.authorId,
           name: message.authorName
         })
-        return linked === undefined ? CODE_REFUSED : LINKED
+        if (linked === undefined) return CODE_REFUSED
+        return paper === null ? LINKED : `${LINKED}\n\n${PAPER_MONEY}`
       })
 
       const conversationOf = Effect.fnUntraced(function*({ link, owner }: ChatOwner) {
@@ -131,7 +133,9 @@ export class ChatBot extends Context.Service<ChatBot, {
         return started.id
       })
 
-      // One turn of the assistant, its text and cards posted in the order they came.
+      // One turn of the assistant as a chat reads it: the answer, then a message for each card that needs the user.
+      // Text written before a tool call is the model thinking aloud, so only the text after the last one is sent (or,
+      // when a turn ends on a tool with nothing after it and no card, the last text it wrote).
       const converse = Effect.fnUntraced(function*(
         thread: ChatThread.ChatThread,
         who: ChatOwner,
@@ -158,34 +162,44 @@ export class ChatBot extends Context.Service<ChatBot, {
         }
 
         const conversationPath = `/chat/${conversationId}`
-        let pending = ""
-        const flush = Effect.suspend(() => {
-          const said = pending.trim()
-          pending = ""
-          return said.length === 0 ? Effect.void : say(thread, said)
-        })
-        yield* events.success.pipe(Stream.runForEach((event) => {
-          switch (event.type) {
-            case "TEXT_MESSAGE_CONTENT":
-              pending += event.delta
-              return Effect.void
-            case "TEXT_MESSAGE_END":
-              pending += "\n\n"
-              return Effect.void
-            case "RUN_ERROR":
-              pending += `\n\n${event.message}`
-              return Effect.void
-            case "CUSTOM": {
-              if (event.name !== CARD_EVENT) return Effect.void
-              const { card } = Schema.decodeUnknownSync(Schema.toCodecJson(CardEvent.fields.value))(event.value)
-              const reply = chatCard(card, { stock: stockName, conversationPath })
-              return Effect.andThen(flush, reply === undefined ? Effect.void : post(thread, reply))
+        let written = ""
+        let before = ""
+        let error: string | undefined
+        const replies: Array<ChatReply> = []
+        yield* events.success.pipe(Stream.runForEach((event) =>
+          Effect.sync(() => {
+            switch (event.type) {
+              case "TEXT_MESSAGE_CONTENT":
+                written += event.delta
+                return
+              case "TEXT_MESSAGE_END":
+                written += "\n\n"
+                return
+              case "TOOL_CALL_START":
+                if (written.trim().length > 0) before = written
+                written = ""
+                return
+              case "RUN_ERROR":
+                error = event.message
+                return
+              case "CUSTOM": {
+                if (event.name !== CARD_EVENT) return
+                const { card } = Schema.decodeUnknownSync(Schema.toCodecJson(CardEvent.fields.value))(event.value)
+                const reply = chatCard(card, { stock: stockName, conversationPath })
+                if (reply !== undefined) replies.push(reply)
+                return
+              }
             }
-            default:
-              return Effect.void
-          }
-        }))
-        yield* flush
+          })
+        ))
+
+        // A failed run's error also comes as an Error card: it is said once.
+        const final = written.trim().length > 0 || replies.length > 0 ? written.trim() : before.trim()
+        const said = error === undefined || replies.some((reply) => reply.markdown === error) ?
+          final :
+          `${final}\n\n${error}`.trim()
+        if (said.length > 0) yield* say(thread, said)
+        yield* Effect.forEach(replies, (reply) => post(thread, reply), { discard: true })
       })
 
       const answer = Effect.fn("ChatBot.answer")(function*(message: ChatMessageIn) {

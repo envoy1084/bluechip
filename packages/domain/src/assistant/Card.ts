@@ -216,7 +216,7 @@ const tradeOutcome = (intent: Intent): string => {
   switch (intent.status) {
     case "proposed":
     case "deciding":
-      return "Its policies are still deciding it; nothing has been sent yet."
+      return "Its rules are still deciding it; nothing has been sent yet."
     case "needsApproval":
       return `${decided}It waits for the user to approve it with Face ID; nothing is sent until they do.`
     case "awaitingSignature":
@@ -227,7 +227,8 @@ const tradeOutcome = (intent: Intent): string => {
       return `${decided}Nothing was sent.`
     case "sending":
     case "confirming":
-      return "Within its rules, so it is being sent now; it isn't filled yet."
+      return "Within its rules, so it is on its way now. It usually fills within seconds and the user is told when " +
+        "it does: say it's on its way, not that it filled or that it hasn't."
     case "filled":
       return "It is filled (getActivity has the fill)."
     case "failed":

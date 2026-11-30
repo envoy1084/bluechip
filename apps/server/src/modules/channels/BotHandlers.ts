@@ -1,7 +1,7 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import type { Platform } from "@bluechip/domain/channels/Channel"
-import { chatCard } from "@bluechip/domain/channels/ChatCards"
-import { HELP, NOT_LINKED, PAPER_MONEY, UNLINKED } from "@bluechip/domain/channels/ChatReplies"
+import { chatCard, escapeMarkdown } from "@bluechip/domain/channels/ChatCards"
+import { HELP, NOT_LINKED, UNLINKED } from "@bluechip/domain/channels/ChatReplies"
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { limitSentence } from "@bluechip/domain/plans/Limits"
@@ -73,7 +73,7 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
   const cards = yield* Cards
   const agents = yield* Agents
   const links = yield* ChannelLinks
-  const { paper, stocks } = yield* ChainDeployment
+  const { stocks } = yield* ChainDeployment
   const stockName = (symbol: StockSymbol) => stocks.find((stock) => stock.symbol === symbol)?.name ?? symbol
   const recoveries = yield* Recoveries
   const { publicOrigin } = yield* AppConfig
@@ -96,9 +96,6 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
 
   const respond = (markdown: string, actions?: ReadonlyArray<ChatUi.Action>) =>
     ChatInteraction.respond({ markdown, visibility: "public", ...(actions === undefined ? {} : { actions }) })
-
-  // On paper money, /start says so first.
-  const started = (markdown: string) => respond(paper === null ? markdown : `${PAPER_MONEY}\n\n${markdown}`)
 
   const edit = (thread: ChatThread.ChatThread, messageId: string, markdown: string) =>
     chat.edit(thread, messageId, chatContent({ markdown, actions: [] }, publicOrigin)).pipe(
@@ -168,7 +165,9 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
       if (who === undefined) return ChatInteraction.ack
       yield* clicked(who, click)
       const said = yield* agents.pause(who.owner, click.value as AgentId).pipe(
-        Effect.map((agent) => `${agent.name} is paused. It can't trade until you resume it in bluechip.`),
+        Effect.map((agent) =>
+          `${escapeMarkdown(agent.name)} is paused. It can't trade until you resume it in bluechip.`
+        ),
         Effect.catchTags({
           NotFound: () => Effect.succeed("That agent is no longer here."),
           Conflict: () => Effect.succeed("That agent can't be paused now: it isn't running.")
@@ -204,7 +203,7 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
           Effect.map((info) => info.kind),
           Effect.orElseSucceed(() => "channel" as const)
         )
-        return started(
+        return respond(
           yield* bot.link({
             platform: event.thread.platform,
             threadId: event.thread.id,
@@ -215,7 +214,7 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
         )
       }
       const who = yield* bot.ownerOf(event.thread, event.userId)
-      return started(who === undefined ? NOT_LINKED : HELP)
+      return respond(who === undefined ? NOT_LINKED : HELP)
     }),
     portfolio: (event) =>
       linked("portfolio", event, (who) => Effect.map(bot.portfolio(who.owner), (text) => respond(text))),

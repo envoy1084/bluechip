@@ -52,9 +52,26 @@ const intentDraft = (
 })
 
 /**
+ * What a filled trade moved: its USDC and shares (6 and 8 decimals), read from the receipt.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface Fill {
+  readonly usdc: bigint
+  readonly shares: bigint
+}
+
+const filledAt = (fill: Fill): string =>
+  `Filled at ${centsFormat.format(Number(fill.usdc) / 1e6 / (Number(fill.shares) / 1e8))} a share: ` +
+  `${formatShareCount(Number(fill.shares) / 1e8)} for ${centsFormat.format(Number(fill.usdc) / 1e6)}.`
+
+/**
  * The notification an intent's new status makes, or `undefined` for steps that say nothing new (proposed, deciding,
  * sending, confirming, waiting, a decline or a cancel you made). Your own trades in the app tell you on the page;
- * only trades someone else started (an agent, the assistant, Telegram, an automation) notify.
+ * only trades someone else started (an agent, the assistant, Telegram, an automation) notify. A fill says its price
+ * and shares when `fill` is known. An agent's trade links to the agent's history, where it is listed.
  *
  * **Example** (An agent's buy filled)
  *
@@ -67,28 +84,33 @@ const intentDraft = (
  *   source: "automation",
  *   status: "filled",
  *   leg: { symbol: "NVDA", side: "buy", amount: { usdc: 50_000_000n } }
- * } as never, { agent: "Tech picker", stock: () => "NVIDIA" })
+ * } as never, { agent: "Tech picker", stock: () => "NVIDIA" }, { usdc: 50_000_000n, shares: 25_000_000n })
  * draft?.title // => "Tech picker bought $50.00 of NVIDIA"
+ * draft?.body // => "Filled at $200.00 a share: 0.25 shares for $50.00."
  * ```
  *
  * @stability unstable
  * @category drafts
  * @since 0.0.0
  */
-export const notificationOfIntent = (intent: Intent, names: Names): NotificationDraft | undefined => {
+export const notificationOfIntent = (
+  intent: Intent,
+  names: Names,
+  fill?: Fill | undefined
+): NotificationDraft | undefined => {
   if (intent.agentId === null && intent.source === "owner") return undefined
   const trade = describeLeg(intent.leg, names.stock)
   const who = names.agent ?? "Your trade"
-  const agentLink = intent.agentId === null ? "/activity" : `/agents/${intent.agentId}`
+  const tradeLink = intent.agentId === null ? "/activity" : `/agents/${intent.agentId}/history`
 
   switch (intent.status) {
     case "filled": {
-      const done = trade.replace(/^Buy/, "bought").replace(/^Sell/, "sold")
+      const done = trade.replace(/^Buy/, "bought").replace(/^Sell/, "sold").replace(/^Switch/, "switched")
       return intentDraft(intent, {
         kind: "intentFilled",
         title: names.agent === null ? `You ${done}` : `${names.agent} ${done}`,
-        body: "It filled. The receipt is in Activity.",
-        link: "/activity"
+        body: fill === undefined || fill.shares === BigInt(0) ? "It filled." : filledAt(fill),
+        link: tradeLink
       })
     }
     case "failed":
@@ -96,20 +118,22 @@ export const notificationOfIntent = (intent: Intent, names: Names): Notification
         kind: "intentFilled",
         title: `${who}: ${lower(trade)} failed`,
         body: "It failed onchain, so nothing was traded.",
-        link: agentLink
+        link: tradeLink
       })
     case "blocked":
       return intentDraft(intent, {
         kind: "intentBlocked",
         title: `A rule stopped ${names.agent ?? "a trade"}`,
         body: `${trade}. ${intent.decision === null ? "" : describeDecision(intent.decision)}`.trim(),
-        link: agentLink
+        link: tradeLink
       })
     case "needsApproval":
       return intentDraft(intent, {
         kind: "approvalNeeded",
         title: `${names.agent ?? "A trade"} needs your approval`,
-        body: `${trade}. Approve or decline it with Face ID.`,
+        body: `${trade}. ${
+          intent.decision === null ? "" : `${describeDecision(intent.decision)} `
+        }Approve or decline it with Face ID.`,
         link: APPROVALS_LINK
       })
     case "expired":
@@ -117,7 +141,7 @@ export const notificationOfIntent = (intent: Intent, names: Names): Notification
         kind: "intentBlocked",
         title: `${who}: ${lower(trade)} expired`,
         body: "It wasn't answered in time, so nothing was traded.",
-        link: agentLink
+        link: tradeLink
       })
     default:
       return undefined
@@ -296,10 +320,16 @@ export const notificationOfRun = (run: AutomationRun, automationName: string): N
   const summary = run.trigger.summary.replace(/\.$/, "")
   const said = {
     proposed: `${summary}. It proposed trades to its agent.`,
-    asked: `${summary}. It asks you first: approve it in bluechip.`,
+    asked: `${summary}. It waits for your approval with Face ID.`,
     failed: `It failed: ${run.reason}`
   } as const
-  return { ...base, kind: "automationFired", title: `${automationName} ran`, body: said[run.outcome] }
+  return {
+    ...base,
+    kind: "automationFired",
+    title: `${automationName} ran`,
+    body: said[run.outcome],
+    link: run.outcome === "asked" ? APPROVALS_LINK : base.link
+  }
 }
 
 /**
@@ -347,16 +377,20 @@ export const notificationOfChatLink = (
 }
 
 /**
- * The daily digest of `day` (`2026-11-26`): how many notifications the day held, by title, or `undefined` when it
- * held none.
+ * The daily digest of `day` (`2026-11-26`), or `undefined` when the day held no notifications: how many updates,
+ * then one line per title in the order they first came, repeats counted on their line, up to 8 lines.
  *
- * **Example** (Two held back)
+ * **Example** (A judgment that held back the same automation twice)
  *
  * ```ts import.meta.vitest
  * import { digestOf } from "@bluechip/domain/notifications/Drafts"
  *
- * digestOf("2026-11-26", [{ title: "A judgment held back Dip buyer" }, { title: "Tech picker bought $50.00 of NVIDIA" }])?.body
- * // => "A judgment held back Dip buyer.\nTech picker bought $50.00 of NVIDIA."
+ * digestOf("2026-11-26", [
+ *   { title: "A judgment held back Dip buyer" },
+ *   { title: "Tech picker bought $50.00 of NVIDIA" },
+ *   { title: "A judgment held back Dip buyer" }
+ * ])?.body
+ * // => "A judgment held back Dip buyer, 2 times.\nTech picker bought $50.00 of NVIDIA."
  * ```
  *
  * @stability unstable
@@ -368,8 +402,11 @@ export const digestOf = (
   notifications: ReadonlyArray<{ readonly title: string }>
 ): NotificationDraft | undefined => {
   if (notifications.length === 0) return undefined
-  const shown = notifications.slice(0, 12).map((notification) => `${notification.title}.`)
-  const more = notifications.length - shown.length
+  const counts = new Map<string, number>()
+  for (const { title } of notifications) counts.set(title, (counts.get(title) ?? 0) + 1)
+  const lines = [...counts].map(([title, times]) => times === 1 ? `${title}.` : `${title}, ${times} times.`)
+  const shown = lines.slice(0, 8)
+  const more = lines.length - shown.length
   return {
     kind: "dailyDigest",
     title: notifications.length === 1 ? "Your day: 1 update" : `Your day: ${notifications.length} updates`,
