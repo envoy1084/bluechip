@@ -1,8 +1,11 @@
 import type { Card } from "@bluechip/domain/assistant/Card"
+import { useChatScrollElement } from "@bluechip/ui/bluechip/chat-conversation"
 import type { ChatInternalLink } from "@bluechip/ui/bluechip/chat-markdown"
 import { ChatMessage } from "@bluechip/ui/bluechip/chat-message"
 import { ToolCallRow } from "@bluechip/ui/bluechip/tool-call-row"
 import { useNavigate } from "@tanstack/react-router"
+import { useVirtualizer } from "@tanstack/react-virtual"
+import { useLayoutEffect, useRef, useState } from "react"
 import { type ResultCard, resultCardsOf } from "../model/resultCards.ts"
 import { type BluechipTurn, type Entry, shownCards } from "../model/thread.ts"
 import { toolLabel } from "../model/toolLabel.ts"
@@ -44,7 +47,8 @@ const routerLink: ChatInternalLink = (link) => <RouterLink {...link} />
 
 /**
  * The conversation: your messages on the right; bluechip's turns on the left with what it checked (tool rows), what
- * the reads found (result cards) and the cards that came with it, then its answer as it streams in under them.
+ * the reads found (result cards) and the cards that came with it, then its answer as it streams in under them. A long
+ * conversation renders only the messages near the screen; the log still follows a streaming answer to the bottom.
  */
 export function Thread(
   { entries, onCard, onRetry, Trade, nameOf }: Readonly<
@@ -57,46 +61,107 @@ export function Thread(
   >
 ) {
   const last = entries.at(-1)
+  const scrollElement = useChatScrollElement()
+
+  // Where the thread starts in the log: the virtualizer counts the log's scroll from there.
+  const listRef = useRef<HTMLDivElement>(null)
+  const [listTop, setListTop] = useState(0)
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const log = scrollElement()
+    if (list === null || log === null) return
+    setListTop(list.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop)
+  }, [scrollElement])
+
+  // No React Compiler here, so the virtualizer's unmemoizable functions are fine.
+  // oxlint-disable-next-line react/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: entries.length,
+    getScrollElement: scrollElement,
+    estimateSize: (index) => entries[index]?._tag === "You" ? 64 : 280,
+    overscan: 4,
+    scrollMargin: listTop,
+    getItemKey: (index) => entries[index]!.id
+  })
+  const shown = virtualizer.getVirtualItems()
+  const before = (shown[0]?.start ?? listTop) - listTop
+  const after = virtualizer.getTotalSize() - ((shown.at(-1)?.end ?? listTop) - listTop)
 
   return (
-    <div className="grid gap-5">
-      {entries.map((entry) => {
-        if (entry._tag === "You") return <ChatMessage key={entry.id} from="you" text={entry.text} />
-        const results = resultsOf(entry)
-        const cards = shownCards(entry)
-
+    <div ref={listRef}>
+      {before > 0 ? <div aria-hidden style={{ height: before }} /> : null}
+      {shown.map((item) => {
+        const entry = entries[item.index]!
         return (
-          <ChatMessage
-            key={entry.id}
-            from="bluechip"
-            text={entry.text}
-            status={entry.status}
-            internalLink={routerLink}
-            {...(entry.error === null ? {} : { error: entry.error })}
-            {...(entry === last && entry.status === "error" ? { onRetry } : {})}
-            toolCalls={entry.tools.length === 0 ? undefined : (
-              <div className="flex flex-wrap gap-1.5">
-                {entry.tools.map((row) => (
-                  <ToolCallRow
-                    key={row.id}
-                    state={row.state}
-                    label={toolLabel(row)}
-                    {...(row.summary === null ? {} : { result: row.summary })}
-                  />
-                ))}
-              </div>
-            )}
-            attachments={results.length === 0 && cards.length === 0 ? undefined : (
-              <div className="grid gap-3">
-                {results.map((result) => <ResultCardView key={result.id} card={result} nameOf={nameOf} />)}
-                {cards.map(({ card }) => (
-                  <CardView key={card.id} card={card} onCard={onCard} Trade={Trade} nameOf={nameOf} />
-                ))}
-              </div>
-            )}
-          />
+          <div
+            key={item.key}
+            data-index={item.index}
+            ref={virtualizer.measureElement}
+            className={item.index === entries.length - 1 ? undefined : "pb-5"}
+          >
+            {entry._tag === "You" ?
+              <ChatMessage from="you" text={entry.text} /> :
+              (
+                <BluechipEntry
+                  turn={entry}
+                  last={entry === last}
+                  onCard={onCard}
+                  onRetry={onRetry}
+                  Trade={Trade}
+                  nameOf={nameOf}
+                />
+              )}
+          </div>
         )
       })}
+      {after > 0 ? <div aria-hidden style={{ height: after }} /> : null}
     </div>
+  )
+}
+
+/** One of bluechip's turns: its tool rows, result cards and cards, then its answer. */
+function BluechipEntry(
+  { turn, last, onCard, onRetry, Trade, nameOf }: Readonly<
+    { turn: BluechipTurn; last: boolean; onCard: (card: Card) => void; onRetry: () => void } & CardViews
+  >
+) {
+  const results = resultsOf(turn)
+  const cards = shownCards(turn)
+
+  return (
+    <ChatMessage
+      from="bluechip"
+      text={turn.text}
+      status={turn.status}
+      internalLink={routerLink}
+      {...(turn.error === null ? {} : { error: turn.error })}
+      {...(last && turn.status === "error" ? { onRetry } : {})}
+      toolCalls={turn.tools.length === 0 ? undefined : (
+        <div className="flex flex-wrap gap-1.5">
+          {turn.tools.map((row) => (
+            <ToolCallRow
+              key={row.id}
+              state={row.state}
+              label={toolLabel(row)}
+              {...(row.summary === null ? {} : { result: row.summary })}
+            />
+          ))}
+        </div>
+      )}
+      attachments={results.length === 0 && cards.length === 0 ? undefined : (
+        <div className="grid gap-3">
+          {results.map((result) => <ResultCardView key={result.id} card={result} nameOf={nameOf} />)}
+          {cards.map(({ card }) => (
+            <CardView
+              key={card.id}
+              card={card}
+              onCard={onCard}
+              Trade={Trade}
+              nameOf={nameOf}
+            />
+          ))}
+        </div>
+      )}
+    />
   )
 }
