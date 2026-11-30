@@ -10,6 +10,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { useInterval } from "usehooks-ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
+import { BackToSettings } from "../../../components/layout/BackToSettings.tsx"
 import { LimitSlot } from "../../../components/LimitSlot.tsx"
 import { useNow } from "../../../hooks/useNow.ts"
 import { planReactivityKey } from "../../../lib/api/client.ts"
@@ -43,7 +44,7 @@ export function ExportsScreen() {
   }
 
   return (
-    <AppPage title="Exports">
+    <AppPage title="Exports" actions={<BackToSettings />}>
       <SettingsSection
         title="Ask for an export"
         description={`Your history as a file. It's built in a moment and can be downloaded for ${EXPORT_DAYS} days.`}

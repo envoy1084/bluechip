@@ -1,4 +1,5 @@
 import { AppPage } from "../../../components/layout/AppPage.tsx"
+import { BackToSettings } from "../../../components/layout/BackToSettings.tsx"
 import { DevicesCard } from "../components/DevicesCard.tsx"
 import { PasskeysCard } from "../components/PasskeysCard.tsx"
 import { RecoveryCard } from "../components/RecoveryCard.tsx"
@@ -10,7 +11,7 @@ import { SecurityLogCard } from "../components/SecurityLogCard.tsx"
  */
 export function SecurityScreen() {
   return (
-    <AppPage title="Security">
+    <AppPage title="Security" actions={<BackToSettings />}>
       <PasskeysCard />
       <RecoveryCard />
       <DevicesCard />

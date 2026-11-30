@@ -8,6 +8,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ReactNode, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
+import { BackToSettings } from "../../../components/layout/BackToSettings.tsx"
 import { actorLabel, describeAudit, matchesAuditSearch } from "../../../lib/auditText.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { type AuditFilter, auditPageAtom, auditPagesAtom, exportAuditAtom } from "../atoms/audit.ts"
@@ -207,10 +208,13 @@ export function AuditScreen() {
       sub="Everything you, your agents and bluechip did"
       width="wide"
       actions={
-        <Button variant="secondary" size="sm" loading={exporting} onClick={() => void download()}>
-          <Icon name="download" size={14} />
-          <span className="max-sm:sr-only">Export</span>
-        </Button>
+        <>
+          <BackToSettings />
+          <Button variant="secondary" size="sm" loading={exporting} onClick={() => void download()}>
+            <Icon name="download" size={14} />
+            <span className="max-sm:sr-only">Export</span>
+          </Button>
+        </>
       }
     >
       <AuditToolbar

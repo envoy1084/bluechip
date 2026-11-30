@@ -3,6 +3,7 @@ import { UsageList } from "@bluechip/ui/bluechip/usage-list"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
+import { BackToSettings } from "../../../components/layout/BackToSettings.tsx"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { planLabel, usageItems } from "../../../lib/usageWords.ts"
 import { planAtom } from "../atoms/settings.ts"
@@ -17,7 +18,7 @@ export function PlanScreen() {
   if (!AsyncResult.isSuccess(plan)) {
     const state = AsyncResult.isFailure(plan) ? "error" : "loading"
     return (
-      <AppPage title="Your plan">
+      <AppPage title="Your plan" actions={<BackToSettings />}>
         <PlanCard state={state} name="" includes={[]} onRetry={refresh} />
         <UsageList state={state} items={[]} onRetry={refresh} />
       </AppPage>
@@ -26,7 +27,7 @@ export function PlanScreen() {
 
   const note = overridesNote(plan.value, timeZone)
   return (
-    <AppPage title="Your plan">
+    <AppPage title="Your plan" actions={<BackToSettings />}>
       <PlanCard
         name={planLabel(plan.value.plan)}
         includes={planIncludes(plan.value)}
