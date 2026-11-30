@@ -36,7 +36,10 @@ const WAIT_LABELS: Readonly<Record<WaitReason, string>> = {
   gasPrice: "gas too pricey",
   gasSpent: "gas budget spent",
   dayEnding: "day ending",
-  unavailable: "Base down"
+  unavailable: "Base down",
+  cash: "cash promised elsewhere",
+  shares: "shares promised elsewhere",
+  sponsoredGas: "free gas used"
 }
 
 const OUTCOMES: ReadonlyArray<{ readonly value: IntentOutcome; readonly label: string }> = [

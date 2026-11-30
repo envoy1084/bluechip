@@ -136,7 +136,7 @@ export const chatTrade = (slice: AssistantSlice, id: TradeId): Trade | undefined
           id,
           agentId: intent.agentId,
           symbol: intent.leg.symbol,
-          side: intent.leg.side,
+          side: intent.leg.side === "switch" ? "sell" : intent.leg.side,
           status: "filled",
           usdc: Usdc.make(usdc),
           shares: "shares" in intent.leg.amount ? intent.leg.amount.shares : sharesFor(usdc, price),

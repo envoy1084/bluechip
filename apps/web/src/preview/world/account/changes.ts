@@ -8,7 +8,7 @@ import { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import { type CancelledFrom, RecoveryRequest } from "@bluechip/domain/recovery/Recovery"
 import * as DateTime from "effect/DateTime"
 import type { AccountSlice } from "../account.ts"
-import { type AuditEntry, auditOf, txHashOf } from "./history.ts"
+import { type AuditDraft, auditOf, txHashOf } from "./history.ts"
 import { notificationOf, stockName } from "./notifications.ts"
 
 /** The next number for a made-up id. */
@@ -23,7 +23,7 @@ export const notify = (account: AccountSlice, draft: NotificationDraft, read = f
 }
 
 /** Writes `entry` to the audit log, now. */
-export const record = (account: AccountSlice, entry: Omit<AuditEntry, "at" | "actorId" | "agentId">) => {
+export const record = (account: AccountSlice, entry: Omit<AuditDraft, "at" | "actorId" | "agentId">) => {
   account.audit.unshift(
     auditOf({ actorId: null, agentId: null, ...entry, at: DateTime.nowUnsafe() }, nextNumber(account))
   )

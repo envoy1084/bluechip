@@ -68,7 +68,8 @@ export const quoteOf = (
   return Result.succeed(
     new Quote({
       symbol: leg.symbol,
-      side: leg.side,
+      // A switch sells its first stock; the preview never makes one.
+      side: leg.side === "switch" ? "sell" : leg.side,
       usdc,
       shares,
       price: filled,
@@ -231,7 +232,7 @@ export const sendTrade = (
     trade: pricedTrade({
       n,
       symbol: leg.symbol,
-      side: leg.side,
+      side: leg.side === "switch" ? "sell" : leg.side,
       amount: leg.amount,
       reference: reference === null ? 0 : Number(reference.price) / 1e8,
       referenceStatus: reference?.status ?? "live",
@@ -312,7 +313,7 @@ export const sendIntent = (
 }
 
 /** A leg of `amount` dollars (a buy) or shares worth about that much (a sale) of `symbol`. */
-export const legOf = (market: MarketSlice, symbol: StockSymbol, side: Leg["side"], amount: number): Leg => {
+export const legOf = (market: MarketSlice, symbol: StockSymbol, side: "buy" | "sell", amount: number): Leg => {
   if (side === "buy") return { symbol, side, amount: { usdc: dollars(amount) } }
   const price = market.prices.get(symbol)?.price ?? 100
   const wanted = BigInt(Math.round((amount / price) * 1e8))

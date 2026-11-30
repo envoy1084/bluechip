@@ -43,6 +43,7 @@ export const REFUSALS: Readonly<
     error: "OverSlippageBudget",
     message: () => "Would lose more to prices than this week's budget allows."
   },
+  venues: { error: null, message: () => "Would trade through a venue it may not use." },
   tradesPerDay: { error: null, message: () => "It has made all of today's trades." },
   gasBudget: { error: null, message: () => "Would spend more on gas than today's budget allows." }
 }

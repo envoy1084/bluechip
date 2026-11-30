@@ -6,6 +6,7 @@ import type { AgentSessionId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { AgentSpec, type PolicyEntry } from "@bluechip/domain/policies/AgentSpec"
 import { complete } from "@bluechip/domain/policies/Catalog"
+import { dollars } from "@bluechip/domain/policies/Format"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { trade } from "@bluechip/domain/policies/Trade"
 import * as DateTime from "effect/DateTime"
@@ -57,7 +58,10 @@ export const changedSpec = (spec: AgentSpec): AgentSpec => {
               { ...entry, config: { ...entry.config, maxPerTrade: half } } :
               entry
           case "slippageBudget":
-            return { ...entry, config: { weeklyBps: entry.config.weeklyBps === 100 ? 50 : 100 } }
+            return {
+              ...entry,
+              config: { budgetUsdc: Usdc.make(entry.config.budgetUsdc === dollars(20) ? dollars(10) : dollars(20)) }
+            }
           default:
             return entry
         }

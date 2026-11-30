@@ -6,6 +6,7 @@ import * as HttpServer from "effect/http/HttpServer"
 import * as Layer from "effect/Layer"
 import type { PreviewStore } from "../store.ts"
 import { AccountGroupsLive } from "./account.ts"
+import { PlanGroupsLive } from "./account/plan.ts"
 import { AgentsGroupsLive } from "./agents.ts"
 import { AssistantGroupsLive } from "./assistant.ts"
 import { EventsHandlers, MiddlewareLive, SystemHandlers } from "./core.ts"
@@ -18,6 +19,7 @@ export const mockApi = (store: PreviewStore) => {
     SystemHandlers,
     EventsHandlers,
     AccountGroupsLive,
+    PlanGroupsLive,
     MarketGroupsLive,
     AgentsGroupsLive,
     AssistantGroupsLive

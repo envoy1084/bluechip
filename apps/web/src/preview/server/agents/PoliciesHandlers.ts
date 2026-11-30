@@ -3,14 +3,7 @@
 import { BluechipApi } from "@bluechip/domain/Api"
 import { InvalidSpec, NotFound } from "@bluechip/domain/Errors"
 import type { SavedTemplateId } from "@bluechip/domain/Ids"
-import {
-  catalogInfo,
-  checkSpec,
-  compareSpecs,
-  complete,
-  describeSpec,
-  SpecCheck
-} from "@bluechip/domain/policies/Catalog"
+import { catalogInfo, checkSpec, complete, specCheck } from "@bluechip/domain/policies/Catalog"
 import { SavedTemplate, templateInfos } from "@bluechip/domain/policies/Templates"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -64,14 +57,7 @@ export const PoliciesHandlers = HttpApiBuilder.group(
           })
         }),
       check: ({ payload }) => {
-        const spec = complete(payload.spec)
-        return Effect.succeed(
-          new SpecCheck({
-            problems: checkSpec(spec),
-            description: describeSpec(spec, stockName),
-            changes: payload.before === null ? null : compareSpecs(complete(payload.before), spec)
-          })
-        )
+        return Effect.succeed(specCheck(payload.spec, payload.before, stockName))
       }
     })
   })

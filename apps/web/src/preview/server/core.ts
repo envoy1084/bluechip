@@ -2,12 +2,19 @@
 // marks this build outdated), the live event stream, and the server's version.
 import { BluechipApi } from "@bluechip/domain/Api"
 import { RpcBodyLimit } from "@bluechip/domain/api/RpcApi"
-import { ServerVersion } from "@bluechip/domain/api/SystemApi"
-import { Authentication, CurrentUser, RecoveringUser, RecoveryAuthentication } from "@bluechip/domain/Auth"
+import { ServerVersion, SystemStatus } from "@bluechip/domain/api/SystemApi"
+import {
+  AdminAuthentication,
+  Authentication,
+  CurrentAdmin,
+  CurrentUser,
+  RecoveringUser,
+  RecoveryAuthentication
+} from "@bluechip/domain/Auth"
 import { ContractCheck, ContractVersion, DefectReporting, MalformedIds } from "@bluechip/domain/Contract"
 import { ClientOutdated, Unauthenticated } from "@bluechip/domain/Errors"
 import { heartbeatInterval, LiveEvent } from "@bluechip/domain/Events"
-import type { Address, PasskeyId, SessionId } from "@bluechip/domain/Ids"
+import type { Address, AdminId, PasskeyId, SessionId } from "@bluechip/domain/Ids"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -53,6 +60,14 @@ export const MiddlewareLive = Layer.mergeAll(
       })
     })
   ),
+  // An admin who only looks, so the console previews read-only.
+  Layer.succeed(
+    AdminAuthentication,
+    AdminAuthentication.of({
+      admin: (httpEffect) =>
+        Effect.provideService(httpEffect, CurrentAdmin, { id: previewId("admin", 1) as AdminId, role: "support" })
+    })
+  ),
   Layer.succeed(
     RecoveryAuthentication,
     RecoveryAuthentication.of({ recovery: (httpEffect) => Effect.provideService(httpEffect, RecoveringUser, signedIn) })
@@ -68,7 +83,8 @@ export const SystemHandlers = HttpApiBuilder.group(
         Effect.map(
           DateTime.now,
           (serverTime) => new ServerVersion({ version: "preview", contract: ContractVersion, network, serverTime })
-        )
+        ),
+      status: () => Effect.succeed(new SystemStatus({ off: [], bundlerHealthy: true }))
     })
   })
 )

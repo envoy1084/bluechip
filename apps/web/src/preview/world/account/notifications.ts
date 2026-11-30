@@ -32,12 +32,14 @@ import {
   type NotificationDraft,
   type NotificationKind
 } from "@bluechip/domain/notifications/Notification"
+import { notificationOfLimit, notificationOfSponsorship } from "@bluechip/domain/notifications/PlanDrafts"
 import {
   notificationOfDevice,
   notificationOfPasskey,
   notificationOfRecovery,
   notificationOfRecoveryKey
 } from "@bluechip/domain/notifications/SecurityDrafts"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { draftSpec } from "@bluechip/domain/policies/Templates"
 import { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import * as DateTime from "effect/DateTime"
@@ -75,29 +77,41 @@ const intentOf = (
     agentId: agent.id,
     source: "automation",
     executor: "agent",
+    lane: 1,
     leg,
     reason: "Its plan for today.",
     status,
     decision,
     batch: null,
+    route: null,
     tradeId: null,
     expiresAt: DateTime.add(at, { hours: 1 }),
     createdAt: at,
     updatedAt: at
   })
 
-const agentRecord = (agent: CastAgent, now: Date) =>
-  new Agent({
+const agentRecord = (agent: CastAgent, now: Date) => {
+  const spec = draftSpec({
+    template: agent.template,
+    preset: agent.preset,
+    stocks: agent.stocks,
+    targets: agent.targets
+  })
+
+  return new Agent({
     id: agent.id,
     name: agent.name,
     template: agent.template,
     status: "active",
     paused: agent.state === "paused",
-    spec: draftSpec({ template: agent.template, preset: agent.preset, stocks: agent.stocks, targets: agent.targets }),
+    spec,
+    lane: 1,
+    scope: scopeOf(spec.policies),
     pendingSpec: null,
     lockedUntil: minutesAgo(now, -(90 - agent.ageDays) * 24 * 60),
     createdAt: minutesAgo(now, agent.ageDays * 24 * 60)
   })
+}
 
 const runOf = (
   n: number,
@@ -292,6 +306,12 @@ export const sampleDraft = (kind: NotificationKind, cast: Cast, when: Date, n: n
           },
         stockName("MSFT")
       )!
+    case "limitReached":
+      return variant === 0 ?
+        notificationOfLimit({ key: "intents.agentPerDay", limit: 100 }, `day-${n}`) :
+        notificationOfLimit({ key: "gas.sponsoredUsdPerMonth", limit: 2 }, `day-${n}`)
+    case "sponsorshipLow":
+      return notificationOfSponsorship({ usedUsd: 1.7, limitUsd: 2 }, `month-${n}`)!
     case "dailyDigest": {
       const agent = agentOf(cast, ["active"])
       const automation = automationOf(cast, ["newsSell", "stopLoss"])

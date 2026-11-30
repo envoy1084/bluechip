@@ -27,14 +27,6 @@ export const findAgent = (slice: AgentsSlice, id: AgentId): AgentRecord | undefi
 export const findAutomation = (slice: AgentsSlice, id: AutomationId): AutomationRecord | undefined =>
   slice.automations.find((record) => record.automation.id === id && record.automation.status !== "deleted")
 
-/** What the cast's account is worth, in USDC units: its cash and its stocks at what they cost. */
-export const portfolioUsdc = (cast: Cast): bigint =>
-  BigInt(
-    Math.round(
-      (cast.cash + cast.holdings.reduce((sum, holding) => sum + holding.shares * holding.costPerShare, 0)) * 1_000_000
-    )
-  )
-
 const CREATED_BY: Readonly<Record<CastAutomation["kind"], AutomationRecord["automation"]["createdBy"]>> = {
   weeklyBuy: "template",
   stopLoss: "owner",

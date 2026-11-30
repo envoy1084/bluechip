@@ -12,6 +12,7 @@ import type { AgentId, AgentSessionId, SigningRequestId } from "@bluechip/domain
 import type { JournalEntry } from "@bluechip/domain/journal/Journal"
 import { gasBudget } from "@bluechip/domain/policies/GasBudget"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { slippageBudget } from "@bluechip/domain/policies/SlippageBudget"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradesPerDay } from "@bluechip/domain/policies/TradesPerDay"
@@ -27,6 +28,8 @@ export interface AgentRecord {
   template: string | null
   status: AgentStatus
   paused: boolean
+  /** Its nonce lane. */
+  readonly lane: number
   readonly createdAt: DateTime.Utc
   /** Oldest first. */
   sessions: Array<AgentSession>
@@ -92,6 +95,8 @@ export const toAgent = (record: AgentRecord): Agent => {
     status: record.status,
     paused: record.paused,
     spec: inForce.spec,
+    lane: record.lane,
+    scope: scopeOf(inForce.spec.policies),
     pendingSpec: current !== undefined && pending !== undefined ? pending.spec : null,
     lockedUntil: current?.validUntil ?? null,
     createdAt: record.createdAt
@@ -102,9 +107,9 @@ const share = (limit: bigint, used: number): bigint => BigInt(Math.round(Number(
 
 /**
  * What it has used, read from its session as the server reads it from Base: nothing without a session; else its
- * daily budget, trades and gas, and what it lost to prices this week (`portfolioUsdc` sets the weekly budget's size).
+ * daily budget, trades and gas, and what it lost to prices this week.
  */
-export const usageOf = (record: AgentRecord, portfolioUsdc: bigint): AgentUsage => {
+export const usageOf = (record: AgentRecord): AgentUsage => {
   const current = sessionOf(record, record.currentSessionId)
   if (current === undefined || record.status === "removed") return new AgentUsage({ policies: [] })
 
@@ -121,7 +126,7 @@ export const usageOf = (record: AgentRecord, portfolioUsdc: bigint): AgentUsage 
         new PolicyUsage({
           policy: "slippageBudget",
           unit: "usd",
-          used: share(portfolioUsdc * BigInt(weekly.weeklyBps) / BigInt(10_000), record.usage.slippageBudget),
+          used: share(weekly.budgetUsdc, record.usage.slippageBudget),
           limit: null
         })
       ]),

@@ -1,7 +1,7 @@
 // The mock API's trades and intents groups: your own trades prepared for Face ID and sent, agents' trades decided in
 // the background, approvals prepared with the rest of their plan, and the intents list, all on the market slice.
 import { BluechipApi } from "@bluechip/domain/Api"
-import { Conflict, NotFound } from "@bluechip/domain/Errors"
+import { Conflict, NotFound, Unavailable } from "@bluechip/domain/Errors"
 import type { Intent, IntentStatus } from "@bluechip/domain/intents/Intent"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -30,6 +30,8 @@ const TradesHandlers = HttpApiBuilder.group(
     const preview = yield* Preview
 
     return handlers.handleAll({
+      // Routes aren't previewed yet (phase 19): no venue to compare.
+      route: () => Effect.fail(new Unavailable({ dependency: "quotes", retryAfterSeconds: null })),
       prepare: ({ payload }) =>
         inWorld(preview, (world, now) =>
           Result.gen(function*() {
@@ -67,6 +69,7 @@ const IntentsHandlers = HttpApiBuilder.group(
     const preview = yield* Preview
 
     return handlers.handleAll({
+      route: ({ params }) => Effect.fail(new NotFound({ resource: "route", id: params.id })),
       preview: ({ payload }) =>
         inWorld(preview, (world, now) =>
           Result.gen(function*() {

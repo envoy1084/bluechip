@@ -2,7 +2,7 @@
 // the devices and chats that reach you, your notifications and where they go, the audit log, and your deposits and
 // withdrawals. The mock API and the panel change it in place.
 import type { Device, Passkey, User } from "@bluechip/domain/Account"
-import type { AuditEvent } from "@bluechip/domain/audit/Audit"
+import type { AuditEntry } from "@bluechip/domain/audit/Audit"
 import type { ChannelLink } from "@bluechip/domain/channels/Channel"
 import type { Address, PasskeyId, RecoveryRequestId } from "@bluechip/domain/Ids"
 import type { Usdc } from "@bluechip/domain/market/Units"
@@ -46,7 +46,7 @@ export interface AccountSlice {
   /** Newest first. */
   notifications: Array<Notification>
   /** Newest first. */
-  audit: Array<AuditEvent>
+  audit: Array<AuditEntry>
   /** Newest first. */
   transfers: Array<Transfer>
   /** Changes prepared for a passkey to sign, by their signing request's id. */

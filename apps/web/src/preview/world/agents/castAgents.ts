@@ -101,6 +101,7 @@ export const castAgent = (
     template: cast.template,
     status: "active",
     paused: false,
+    lane: ids.next,
     createdAt,
     sessions: [],
     currentSessionId: null,

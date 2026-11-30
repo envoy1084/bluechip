@@ -9,9 +9,12 @@ import type { Intent } from "@bluechip/domain/intents/Intent"
 import { JournalEntry } from "@bluechip/domain/journal/Journal"
 import { Citation, Passage } from "@bluechip/domain/knowledge/Knowledge"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
+import { Usdc } from "@bluechip/domain/market/Units"
 import type { AgentSpec, PolicyProblem } from "@bluechip/domain/policies/AgentSpec"
 import { catalogInfo, SpecCheck } from "@bluechip/domain/policies/Catalog"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
+import { proposedBudget, weeklyVolume } from "@bluechip/domain/policies/SlippageBudget"
 import { templateInfos } from "@bluechip/domain/policies/Templates"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradesPerDay } from "@bluechip/domain/policies/TradesPerDay"
@@ -162,7 +165,13 @@ export const checkSpec = (
     "checkAgentSpec",
     params,
     CheckAgentSpec.successSchema,
-    new SpecCheck({ problems, description: describe(spec), changes: null })
+    new SpecCheck({
+      problems,
+      description: describe(spec),
+      changes: null,
+      scope: scopeOf(spec.policies),
+      slippage: { proposed: proposedBudget(spec.policies), most: Usdc.make(weeklyVolume(spec.policies)) }
+    })
   )
 
 /** What a search of memory and past conversations recalled. */

@@ -20,7 +20,7 @@ import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { type AgentsSlice, findAgent, portfolioUsdc } from "../../world/agents.ts"
+import { type AgentsSlice, findAgent } from "../../world/agents.ts"
 import {
   type AgentRecord,
   nextId,
@@ -173,8 +173,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
             .map(toAgent)
         ),
       agent: ({ params }) => Effect.map(owned(params.id), toAgent),
-      usage: ({ params }) =>
-        Effect.map(owned(params.id), (record) => usageOf(record, portfolioUsdc(preview.world.cast))),
+      usage: ({ params }) => Effect.map(owned(params.id), (record) => usageOf(record)),
       journal: ({ params, query }) =>
         Effect.map(owned(params.id), (record) => {
           const size = query.pageSize ?? 25
@@ -213,6 +212,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
               template: payload.template,
               status: "draft",
               paused: false,
+              lane: slice.ids.next,
               createdAt: now,
               sessions: [],
               currentSessionId: null,

@@ -1,44 +1,80 @@
 // The account's made-up history: the audit log (what you, your agents and bluechip did, from the cast's agents,
 // automations and security records) and the deposits and withdrawals, newest first.
-import { AuditEvent } from "@bluechip/domain/audit/Audit"
+import { AuditEntry } from "@bluechip/domain/audit/Audit"
 import type { AuditEventId, TransferId, TxHash } from "@bluechip/domain/Ids"
 import { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import * as DateTime from "effect/DateTime"
-import { ACCOUNT_ADDRESS, type Cast } from "../cast.ts"
+import { ACCOUNT_ADDRESS, type Cast, USER_ID } from "../cast.ts"
 import { previewId } from "../ids.ts"
 import { OWN_WALLET } from "./notifications.ts"
 import { accountAgeDays, minutesAgo, type Security } from "./security.ts"
 
 const DAY = 24 * 60
 
-/** An audit entry before it has an id: who did what to what, and when. */
-export type AuditEntry = Omit<AuditEvent, "id">
+/** An audit entry as the world tells it: who did what to what, and when. */
+export interface AuditDraft {
+  readonly actor: "owner" | "agent" | "system"
+  readonly actorId: string | null
+  readonly agentId: string | null
+  readonly action: string
+  readonly subjectType: string
+  readonly subjectId: string
+  readonly data: Readonly<Record<string, string | null>>
+  readonly at: DateTime.Utc
+}
 
-/** The audit entry of `entry`, the `n`th of the account. */
-export const auditOf = (entry: AuditEntry, n: number): AuditEvent =>
-  new AuditEvent({ ...entry, id: previewId("audit", n) as AuditEventId })
+// A made-up chain: each entry's hash is its number in hex, and the next one's `prevHash`.
+const hashOf = (n: number) => n.toString(16).padStart(64, "0")
+
+// "intent.needsApproval" reads "Intent needs approval".
+const summaryOf = (action: string) => {
+  const words = action.replace(/([A-Z])/g, " $1").replace(".", " ").toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** The audit entry of `draft`, the `n`th of the account. */
+export const auditOf = (draft: AuditDraft, n: number): AuditEntry =>
+  new AuditEntry({
+    id: previewId("audit", n) as AuditEventId,
+    at: draft.at,
+    userId: USER_ID,
+    actor: draft.actor === "owner" ? "user" : draft.actor,
+    actorId: draft.actorId,
+    via: draft.actor === "system" ? "schedule" : "web",
+    action: draft.action,
+    target: { type: draft.subjectType, id: draft.subjectId },
+    outcome: draft.action === "intent.blocked" ? "refused" : "allowed",
+    reason: null,
+    requestId: null,
+    traceId: null,
+    client: null,
+    summary: summaryOf(draft.action),
+    changes: Object.keys(draft.data).length === 0 ? null : draft.data,
+    prevHash: hashOf(n - 1),
+    hash: hashOf(n)
+  })
 
 const owner = (
   action: string,
   subjectType: string,
   subjectId: string,
-  data: AuditEntry["data"],
+  data: AuditDraft["data"],
   at: DateTime.Utc,
   agentId: string | null = null
-): AuditEntry => ({ actor: "owner", actorId: null, action, subjectType, subjectId, agentId, data, at })
+): AuditDraft => ({ actor: "owner", actorId: null, action, subjectType, subjectId, agentId, data, at })
 
 const system = (
   action: string,
   subjectType: string,
   subjectId: string,
-  data: AuditEntry["data"],
+  data: AuditDraft["data"],
   at: DateTime.Utc,
   agentId: string | null
 ) => ({ ...owner(action, subjectType, subjectId, data, at, agentId), actor: "system" as const })
 
 /** The audit log a scenario starts with, newest first. */
-export const makeAudit = (cast: Cast, now: Date, security: Security): Array<AuditEvent> => {
-  const entries: Array<AuditEntry> = []
+export const makeAudit = (cast: Cast, now: Date, security: Security): Array<AuditEntry> => {
+  const entries: Array<AuditDraft> = []
   const age = accountAgeDays(cast)
 
   for (const device of security.devices) {
@@ -93,7 +129,7 @@ export const makeAudit = (cast: Cast, now: Date, security: Security): Array<Audi
     for (let day = 0; day < days; day++) {
       const at = minutesAgo(now, day * DAY + 3 * 60 + agent.ageDays)
       const intentId = previewId("intent", 80_000 + agent.ageDays * 100 + day)
-      const step = (status: string, seconds: number, actor: AuditEntry["actor"]) =>
+      const step = (status: string, seconds: number, actor: AuditDraft["actor"]) =>
         entries.push({
           actor,
           actorId: actor === "agent" ? agent.id : null,

@@ -2,7 +2,7 @@
 // and the deposits and withdrawals, a withdrawal prepared, signed, then landing on Base a few seconds later.
 import { BluechipApi } from "@bluechip/domain/Api"
 import type { AuditFilter } from "@bluechip/domain/api/AuditApi"
-import type { AuditEvent } from "@bluechip/domain/audit/Audit"
+import { type AuditEntry, SECURITY_ACTIONS } from "@bluechip/domain/audit/Audit"
 import { InsufficientCash, InvalidRequest, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { SigningRequestId } from "@bluechip/domain/Ids"
@@ -24,10 +24,11 @@ import { pageOf } from "./pages.ts"
 type Filter = Schema.Struct.Type<typeof AuditFilter>
 
 // Actions are `subject.verb`, so a kind of thing is the actions starting with its name.
-const matching = (events: ReadonlyArray<AuditEvent>, filter: Filter) =>
+const matching = (events: ReadonlyArray<AuditEntry>, filter: Filter) =>
   events.filter((event) =>
-    (filter.type === undefined || event.action.startsWith(`${filter.type}.`)) &&
-    (filter.agentId === undefined || event.agentId === filter.agentId) &&
+    (filter.actor === undefined || event.actor === filter.actor) &&
+    (filter.actorId === undefined || event.actorId === filter.actorId) &&
+    (filter.subject === undefined || event.action.startsWith(`${filter.subject}.`)) &&
     (filter.from === undefined || DateTime.isGreaterThanOrEqualTo(event.at, filter.from)) &&
     (filter.to === undefined || DateTime.isLessThan(event.at, filter.to))
   )
@@ -46,7 +47,14 @@ const AuditHandlers = HttpApiBuilder.group(
             pageToken: query.pageToken
           })
         ),
-      export: ({ query }) => Effect.sync(() => matching(preview.world.account.audit, query).slice(0, 10_000))
+      export: ({ query }) => Effect.sync(() => matching(preview.world.account.audit, query).slice(0, 10_000)),
+      security: ({ query }) =>
+        Effect.sync(() =>
+          pageOf(preview.world.account.audit.filter((event) => SECURITY_ACTIONS.includes(event.action)), {
+            pageSize: query.pageSize ?? 25,
+            pageToken: query.pageToken
+          })
+        )
     })
   })
 )
