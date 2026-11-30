@@ -7,27 +7,43 @@ import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import type { ExampleStock } from "../money/examples.ts"
-import { QUOTE } from "./examples.ts"
+import { QUOTE, quotedPrice } from "./examples.ts"
 
 /** The quote's fair-price check: within 1% of Chainlink (0.5% while prices are paused), or how far worse. */
 export type FairPrice = "within" | "withinPaused" | "worse"
 
-export function QuoteSummary({ stock, fair = "within" }: { readonly stock: ExampleStock; readonly fair?: FairPrice }) {
+/** A buy or a sale of `dollars` of the stock, quoted a touch over its price. */
+export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = QUOTE.usdc }: {
+  readonly stock: ExampleStock
+  readonly fair?: FairPrice
+  readonly side?: "buy" | "sell"
+  readonly dollars?: number
+}) {
+  const price = quotedPrice(stock.price)
+  const shares = dollars / price
+  const buying = side === "buy"
+
   return (
     <OrderPreview>
-      <OrderPreviewRow label="Buy">
+      <OrderPreviewRow label={buying ? "Buy" : "Sell"}>
         <TickerChip symbol={stock.symbol} size="sm" />
         {stock.name}
       </OrderPreviewRow>
-      <OrderPreviewRow label="You pay">{formatMoney(QUOTE.usdc)}</OrderPreviewRow>
-      <OrderPreviewRow label="Price">{formatMoney(QUOTE.price)} a share</OrderPreviewRow>
-      <OrderPreviewRow label="You get about">{formatShareCount(QUOTE.shares)}</OrderPreviewRow>
+      <OrderPreviewRow label={buying ? "You pay" : "You sell about"}>
+        {buying ? formatMoney(dollars) : formatShareCount(shares)}
+      </OrderPreviewRow>
+      <OrderPreviewRow label="Price">{formatMoney(price)} a share</OrderPreviewRow>
+      <OrderPreviewRow label={buying ? "You get about" : "You get"}>
+        {buying ? formatShareCount(shares) : formatMoney(dollars)}
+      </OrderPreviewRow>
       <OrderPreviewRow label="Fair price check">
         {fair === "worse" ?
           <FairPriceCheck passed={false}>1.34% worse than Chainlink's price</FairPriceCheck> :
           <FairPriceCheck>{fair === "withinPaused" ? "Within 0.5%" : "Within 1%"}</FairPriceCheck>}
       </OrderPreviewRow>
-      <OrderPreviewRow label="At least, after 0.5% slippage">{formatShareCount(QUOTE.minimumOut)}</OrderPreviewRow>
+      <OrderPreviewRow label="At least, after 0.5% slippage">
+        {buying ? formatShareCount(shares * 0.995) : formatMoney(dollars * 0.995)}
+      </OrderPreviewRow>
     </OrderPreview>
   )
 }
@@ -59,36 +75,49 @@ export function QuoteSummarySkeleton({ stock }: { readonly stock: ExampleStock }
 /** Where a sent trade is: Base taking it, filled, or not gone through. */
 export type TradeEnd = "sending" | "filled" | "failed"
 
-export function TradeProgress({ stock, end }: { readonly stock: ExampleStock; readonly end: TradeEnd }) {
-  const money = formatMoney(QUOTE.usdc)
+export function TradeProgress({ stock, end, side = "buy", dollars = QUOTE.usdc, onNext }: {
+  readonly stock: ExampleStock
+  readonly end: TradeEnd
+  readonly side?: "buy" | "sell"
+  readonly dollars?: number
+  /** Buy more, or Try again. */
+  readonly onNext?: () => void
+}) {
+  const money = formatMoney(dollars)
+  const price = quotedPrice(stock.price)
+  const buying = side === "buy"
 
   return (
     <Outcome
       tone={end === "filled" ? "success" : end === "failed" ? "failure" : "pending"}
       title={end === "filled" ?
-        `Bought ${money} of ${stock.name}` :
+        `${buying ? "Bought" : "Sold"} ${money} of ${stock.name}` :
         end === "failed" ?
-        "Your buy didn't go through" :
-        `Buying ${money} of ${stock.name}`}
+        `Your ${buying ? "buy" : "sale"} didn't go through` :
+        `${buying ? "Buying" : "Selling"} ${money} of ${stock.name}`}
       description={end === "filled" ?
-        "It's in your portfolio." :
+        buying ? "It's in your portfolio." : "The cash is in your account." :
         end === "failed" ?
-        "Base didn't take it. Nothing was bought. Your cash is where it was." :
+        `Base didn't take it. Nothing was ${buying ? "bought" : "sold"}. Your ${
+          buying ? "cash is" : "shares are"
+        } where it was.` :
         "Base confirms it in a couple of seconds."}
       actions={end === "sending" ?
         undefined :
         (
-          <Button variant={end === "failed" ? "primary" : "secondary"} className="w-full">
-            {end === "failed" ? "Try again" : `Buy more ${stock.name}`}
+          <Button variant={end === "failed" ? "primary" : "secondary"} className="w-full" onClick={onNext}>
+            {end === "failed" ? "Try again" : `${buying ? "Buy" : "Sell"} more ${stock.name}`}
           </Button>
         )}
     >
       {end === "filled" ?
         (
           <OrderPreview>
-            <OrderPreviewRow label="Shares bought">{formatShareCount(0.82141)}</OrderPreviewRow>
-            <OrderPreviewRow label="Price">{formatMoney(182.61)} a share</OrderPreviewRow>
-            <OrderPreviewRow label="You paid">{money}</OrderPreviewRow>
+            <OrderPreviewRow label={buying ? "Shares bought" : "Shares sold"}>
+              {formatShareCount(dollars / price)}
+            </OrderPreviewRow>
+            <OrderPreviewRow label="Price">{formatMoney(price)} a share</OrderPreviewRow>
+            <OrderPreviewRow label={buying ? "You paid" : "You got"}>{money}</OrderPreviewRow>
           </OrderPreview>
         ) :
         undefined}

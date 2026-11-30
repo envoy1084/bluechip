@@ -1,13 +1,13 @@
 // Home's top: the headline (`features/home/components/Headline.tsx`) and your money on the shared money card
-// (`MoneyCard.tsx`), as the web app lays them out.
+// (`MoneyCard.tsx`): its value, the week's shape, what it's in as one strip, and your cash.
+import { AllocationBar, allocationColor } from "@bluechip/ui/bluechip/allocation-bar"
 import { MoneyCard } from "@bluechip/ui/bluechip/portfolio-summary"
 import { Sparkline, sparklineTone } from "@bluechip/ui/bluechip/sparkline"
-import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
-import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney } from "@bluechip/ui/lib/format"
-import { CASH, DAY_CHANGE, DAY_CHANGE_PERCENT, TOTAL } from "../money/examples.ts"
-import { HEADLINE, WEEK } from "./examples.ts"
+import { AddCashButton } from "../funding/AddCash.tsx"
+import { CASH, DAY_CHANGE, TOTAL } from "../money/examples.ts"
+import { HEADLINE, MIX, WEEK } from "./examples.ts"
 
 const TREND = { up: "up", down: "down", flat: "flat", brand: "flat" } as const
 
@@ -24,40 +24,45 @@ export function Headline({ marketLoading = false }: { readonly marketLoading?: b
   )
 }
 
-/** The last 7 days of your money, on the money card's right; hidden on a phone. */
-function WeekSpark({ phone }: { readonly phone: boolean }) {
-  if (phone) return null
-  return (
-    <div className="grid justify-items-end gap-1">
-      <Sparkline
-        values={WEEK}
-        width={148}
-        height={44}
-        area
-        label={`Your money over 7 days, ${TREND[sparklineTone(WEEK)]}`}
-      />
-      <span className="text-label-sm text-g-500">Last 7 days</span>
-    </div>
-  )
-}
+/** Your money on home; `moved` shifts it by that many dollars, as a new price would. */
+export function HomeMoneyCard({ moved = 0 }: { readonly moved?: number }) {
+  const value = TOTAL + moved
+  const dayChange = DAY_CHANGE + moved
 
-/**
- * Your money on home: its value with today's move and the week's shape, then your cash with Add cash. The web app's
- * mix strip and its legend sit between them; the mix bar is shown on its own page, so it's left out here.
- */
-export function HomeMoneyCard({ phone = false }: { readonly phone?: boolean }) {
   return (
     <MoneyCard
-      value={TOTAL}
-      dayChange={DAY_CHANGE}
-      dayChangePercent={DAY_CHANGE_PERCENT}
-      aside={<WeekSpark phone={phone} />}
+      value={value}
+      dayChange={dayChange}
+      dayChangePercent={(dayChange / (value - dayChange)) * 100}
+      aside={
+        <div className="grid justify-items-end gap-1 max-sm:hidden">
+          <Sparkline
+            values={[...WEEK.slice(0, -1), value]}
+            width={148}
+            height={44}
+            area
+            label={`Your money over 7 days, ${TREND[sparklineTone(WEEK)]}`}
+          />
+          <span className="text-label-sm text-g-500">Last 7 days</span>
+        </div>
+      }
     >
+      <div className="grid gap-2">
+        <AllocationBar parts={MIX} />
+        <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label-sm" aria-hidden>
+          {MIX.map((part) => (
+            <li key={part.id} className="flex items-center gap-1.5">
+              <i className="size-2 rounded-full" style={{ background: allocationColor(part.id) }} />
+              <span className="text-g-700">{part.label}</span>
+              <span className="text-g-500 tabular-nums">{Math.round(part.percent)}%</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-g-100 pt-3 text-label text-g-500">
         <span>{formatMoney(CASH)} in cash to invest</span>
-        <Button variant="secondary" size="sm">
-          <Icon name="plus" size={14} />Add cash
-        </Button>
+        <AddCashButton />
       </div>
     </MoneyCard>
   )

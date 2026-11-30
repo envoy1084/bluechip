@@ -5,9 +5,9 @@ import { AllocationDonut } from "@bluechip/ui/bluechip/allocation-donut"
 import { CashHoldingRow, HoldingRow } from "@bluechip/ui/bluechip/holding-row"
 import { StockRow } from "@bluechip/ui/bluechip/stock-row"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
+import { ListCardHeader } from "@bluechip/ui/layout/list-card-header"
 import { formatChange } from "@bluechip/ui/lib/format"
 import { useState } from "react"
-import { ListCardHeader } from "../money/AppScreen.tsx"
 import { CASH, HOLDINGS, TOTAL } from "../money/examples.ts"
 import { AGENT_LINES, STOCK_LINES } from "./examples.ts"
 
@@ -85,14 +85,14 @@ export function ContributionsCard() {
               name={line.name}
               detail={line.detail}
               trailing={<Profit amount={line.profit} />}
-              href="#screen"
+              href="#by-stock-and-agent"
             />
           </li>
         ))}
         {AGENT_LINES.map((line) => (
           <li key={line.id} className="border-b border-g-100 last:border-b-0">
             <a
-              href="#screen"
+              href="#by-stock-and-agent"
               className="flex items-center gap-3 px-4 py-3 transition-colors duration-fast ease-brand hover:bg-g-50 focus-visible:shadow-[inset_0_0_0_2px_var(--color-blue)] focus-visible:outline-none"
             >
               <AgentAvatar agentId={line.id} size="sm" />

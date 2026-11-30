@@ -1,6 +1,7 @@
 // Example data for the Home page, in the words the web app's home models write (`features/home/model/`). Made up.
+import type { AllocationPart } from "@bluechip/ui/bluechip/allocation-bar"
 import type { IconName } from "@bluechip/ui/icons/icon"
-import { HOLDINGS, TOTAL, walk } from "../money/examples.ts"
+import { CASH, HOLDINGS, TOTAL, walk } from "../money/examples.ts"
 
 /** How pressing a need is: urgent first, then a warning, then a note. */
 export type Tone = "urgent" | "warn" | "info"
@@ -13,6 +14,8 @@ export interface Need {
   readonly title: string
   readonly detail: string
   readonly actionLabel: string
+  /** Where its button goes in the app. */
+  readonly opens: string
 }
 
 export const NEEDS: ReadonlyArray<Need> = [
@@ -22,7 +25,8 @@ export const NEEDS: ReadonlyArray<Need> = [
     tone: "urgent",
     title: "Your account is being recovered",
     detail: "If it isn't you, cancel it. It can take over on Wed 2 Dec at 09:14.",
-    actionLabel: "Review"
+    actionLabel: "Review",
+    opens: "the recovery"
   },
   {
     key: "approvals",
@@ -30,7 +34,8 @@ export const NEEDS: ReadonlyArray<Need> = [
     tone: "warn",
     title: "2 trades wait for your approval",
     detail: "From Steady Growth. The first expires in 3 h.",
-    actionLabel: "Review"
+    actionLabel: "Review",
+    opens: "Approvals"
   },
   {
     key: "endingSoon",
@@ -38,7 +43,8 @@ export const NEEDS: ReadonlyArray<Need> = [
     tone: "warn",
     title: "Dip Buyer's rules end in 2 days",
     detail: "Renew them with Face ID for another 30 days of trading.",
-    actionLabel: "Renew"
+    actionLabel: "Renew",
+    opens: "Dip Buyer"
   },
   {
     key: "recoveryKey",
@@ -46,7 +52,8 @@ export const NEEDS: ReadonlyArray<Need> = [
     tone: "info",
     title: "Add a recovery key",
     detail: "If you lose this device, a second passkey gets you back in.",
-    actionLabel: "Add key"
+    actionLabel: "Add key",
+    opens: "Security"
   }
 ]
 
@@ -57,7 +64,8 @@ export const IDLE_CASH: Need = {
   tone: "info",
   title: "$1,497.64 is sitting in cash",
   detail: "None of your agents can trade right now. Resume one, or start a new one.",
-  actionLabel: "Agents"
+  actionLabel: "Agents",
+  opens: "Agents"
 }
 
 /** One of the five first steps. */
@@ -128,15 +136,6 @@ export const STARTING_STEPS: ReadonlyArray<Step> = [
   step("recovery", false)
 ]
 
-/** One step left. */
-export const LAST_STEP: ReadonlyArray<Step> = [
-  step("cash", true),
-  step("agent", true),
-  step("trade", true),
-  step("automation", true),
-  step("recovery", false)
-]
-
 /** What's coming up this week: automations' next runs and agents' rules ending. */
 export interface Upcoming {
   readonly key: string
@@ -188,3 +187,13 @@ export const HEADLINE = {
   greeting: "Good afternoon, Maya",
   market: "The US market is open and closes at 21:00 your time."
 } as const
+
+/** What your money is in, as home's strip shows it: each holding, biggest first, then cash. */
+export const MIX: ReadonlyArray<AllocationPart> = [
+  ...HOLDINGS.toSorted((a, b) => b.value - a.value).map((holding) => ({
+    id: holding.stock.symbol,
+    label: holding.stock.name,
+    percent: holding.weight
+  })),
+  { id: "cash", label: "Cash", percent: (CASH / TOTAL) * 100 }
+]

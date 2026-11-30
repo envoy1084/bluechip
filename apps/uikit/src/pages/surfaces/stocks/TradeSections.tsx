@@ -1,33 +1,65 @@
-// Trading one by one: the trade box, the quote's order preview, a sent trade's outcome and a filled trade's receipt.
+// Trading: the trade box, the quote's order preview, a sent trade's outcome and a filled trade's receipt.
+import { RouteBreakdown } from "@bluechip/ui/bluechip/route-breakdown"
 import { TradeReceipt } from "@bluechip/ui/bluechip/trade-receipt"
+import { toast } from "@bluechip/ui/components/toast"
+import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
+import { NVIDIA_ROUTE } from "../money/examples.ts"
 import { NVIDIA } from "./examples.ts"
 import { TradeBox, type TradeScenario } from "./TradeBox.tsx"
-import { QuoteSummary, QuoteSummarySkeleton, TradeProgress } from "./TradeFacts.tsx"
+import { QuoteSummary, QuoteSummarySkeleton, type TradeEnd, TradeProgress } from "./TradeFacts.tsx"
 
 // Example: Nvidia with Chainlink's price 1.4% under the market's, so the box warns before signing.
 const apart = { ...NVIDIA, chainlink: 179.88 }
 
 const SCENARIOS: ReadonlyArray<readonly [label: string, scenario: TradeScenario]> = [
-  ["Empty", "empty"],
-  ["Getting a price", "quoting"],
   ["Quoted", "quoted"],
-  ["More than your cash", "overCash"],
+  ["Empty", "empty"],
+  ["Over your cash", "overCash"],
   ["No cash", "noCash"],
   ["Quote failed", "quoteFailed"],
-  ["Prices disagree", "apart"],
-  ["Prices paused", "paused"],
-  ["Can't trade", "notTradable"],
-  ["Waiting for Face ID", "signing"]
+  ["Prices apart", "apart"],
+  ["Paused", "paused"],
+  ["Can't trade", "notTradable"]
 ]
+
+/** A sent trade at `start`; Try again sends it once more, and it fills. */
+function Progress({ start }: { readonly start: TradeEnd }) {
+  const [end, setEnd] = useState(start)
+  return (
+    <InContext frame="sheet">
+      <TradeProgress
+        stock={NVIDIA}
+        end={end}
+        onNext={() => {
+          if (end !== "failed") return toast("Opens the trade box")
+          setEnd("sending")
+          setTimeout(() => setEnd("filled"), 1600)
+        }}
+      />
+    </InContext>
+  )
+}
+
+const receipt = {
+  side: "buy",
+  symbol: "NVDA",
+  name: "Nvidia",
+  shares: 0.82141,
+  price: 182.61,
+  total: 150,
+  by: "You",
+  when: "Today at 15:42",
+  txUrl: "#trade-receipt"
+} as const
 
 export function TradeSections() {
   return (
     <>
       <KitSection
         name="Trade box"
-        purpose="Buy with cash or sell shares of one stock, typed in dollars or shares (the unit pill switches): the amount, the quote, the price checks, then Face ID."
+        purpose="Buy or sell one stock with Face ID."
         source="apps/web features/stocks/components/QuoteBox.tsx"
         usedIn={["stocks"]}
       >
@@ -42,19 +74,14 @@ export function TradeSections() {
           }))}
         />
         <UsageNote
-          when="The right column of a stock's page (under the chart on a phone). Buys spend an exact USDC amount and sells sell exact shares; the other unit converts at the current price. Quick amounts show only for a buy with cash; Max fills all your cash or every share."
-          copy={[
-            "\"Enter an amount. The smallest trade is $1.\"",
-            "\"About 0.82183 shares for $150.00.\"",
-            "\"That's more than your cash.\" with Add cash beside it.",
-            "Buy with Face ID, then Waiting for Face ID…"
-          ]}
+          when="Copy"
+          copy={["\"Enter an amount. The smallest trade is $1.\"", "\"About 0.82183 shares for $150.00.\""]}
         />
       </KitSection>
 
       <KitSection
         name="Order preview"
-        purpose="What a trade does, in its side's words and in dollars, as the receipt will say it: the stock, what you pay, at what price, what you get about, the fair-price check against Chainlink and the least you get after slippage."
+        purpose="What a trade does, before you sign it."
         source="@bluechip/ui/bluechip/order-preview"
         usedIn={["stocks", "activity", "funding", "agents"]}
       >
@@ -65,14 +92,6 @@ export function TradeSections() {
               render: () => (
                 <InContext frame="sheet">
                   <QuoteSummary stock={NVIDIA} />
-                </InContext>
-              )
-            },
-            {
-              label: "Prices paused",
-              render: () => (
-                <InContext frame="sheet">
-                  <QuoteSummary stock={NVIDIA} fair="withinPaused" />
                 </InContext>
               )
             },
@@ -95,91 +114,55 @@ export function TradeSections() {
           ]}
         />
         <UsageNote
-          when="OrderPreview with an OrderPreviewRow per fact, in a grey well: a trade's quote, its details in activity, a withdrawal's review. FairPriceCheck says the check's answer with its mark."
-          props={[["label", "The row's words: You pay, Price, You get about."], [
-            "passed",
-            "FairPriceCheck: false when the price is too far from Chainlink's."
-          ]]}
-          copy={[
-            "\"$182.52 a share\".",
-            "\"Within 1%\", \"Within 0.5%\" while prices are paused, \"1.34% worse than Chainlink's price\"."
+          when="Props"
+          props={[
+            ["label", "OrderPreviewRow's words: You pay, Price, You get about."],
+            ["passed", "FairPriceCheck: false when too far from Chainlink's."]
           ]}
         />
       </KitSection>
 
       <KitSection
         name="Trade progress"
-        purpose="A sent trade in one place from the send to its end: a short wait while Base takes it, then the fill (shares, price, total) and the way to the next one, or that nothing moved and Try again."
+        purpose="A sent trade, from the send to its end."
         source="@bluechip/ui/bluechip/outcome"
         usedIn={["stocks", "intents", "funding", "agents", "assistant"]}
       >
         <StateSwitch
           states={[
-            {
-              label: "Sending",
-              render: () => (
-                <InContext frame="sheet">
-                  <TradeProgress stock={NVIDIA} end="sending" />
-                </InContext>
-              )
-            },
-            {
-              label: "Filled",
-              render: () => (
-                <InContext frame="sheet">
-                  <TradeProgress stock={NVIDIA} end="filled" />
-                </InContext>
-              )
-            },
-            {
-              label: "Didn't go through",
-              render: () => (
-                <InContext frame="sheet">
-                  <TradeProgress stock={NVIDIA} end="failed" />
-                </InContext>
-              )
-            }
+            { label: "Sending", render: () => <Progress start="sending" /> },
+            { label: "Filled", render: () => <Progress start="filled" /> },
+            { label: "Didn't go through", render: () => <Progress start="failed" /> }
           ]}
         />
         <UsageNote
-          when="In place of the trade box once a trade is sent. One primary action and a quiet one at most; the BaseScan link once the transaction is known."
+          when="Props"
           props={[
             ["tone", "pending, success or failure."],
-            ["title", "What happened as a sentence: Buying, Bought, Your buy didn't go through."],
-            ["children", "The fill's OrderPreview, then an OutcomeLink."]
+            ["title", "What happened: Buying, Bought, Your buy didn't go through."]
           ]}
-          copy={["\"Base didn't take it. Nothing was bought. Your cash is where it was.\""]}
         />
       </KitSection>
 
       <KitSection
         name="Trade receipt"
-        purpose="A filled trade's receipt: what moved, who sent it and when, the shares, the price a share and the total, with its transaction on BaseScan."
+        purpose="A filled trade, and how it was routed."
         source="@bluechip/ui/bluechip/trade-receipt"
-        usedIn={["intents"]}
+        usedIn={["intents", "activity"]}
       >
         <StateSwitch
           states={[
             {
               label: "Yours",
               render: () => (
-                <InContext frame="sheet">
-                  <TradeReceipt
-                    side="buy"
-                    symbol="NVDA"
-                    name="Nvidia"
-                    shares={0.82141}
-                    price={182.61}
-                    total={150}
-                    by="You"
-                    when="Today at 15:42"
-                    txUrl="#trade-receipt"
-                  />
+                <InContext frame="sheet" className="grid gap-3">
+                  <TradeReceipt {...receipt} />
+                  <RouteBreakdown {...NVIDIA_ROUTE} />
                 </InContext>
               )
             },
             {
-              label: "An agent's sale",
+              label: "Agent's sale",
               render: () => (
                 <InContext frame="sheet">
                   <TradeReceipt
@@ -197,28 +180,31 @@ export function TradeSections() {
               )
             },
             {
-              label: "Without its heading",
+              label: "Route loading",
               render: () => (
-                <InContext frame="sheet">
-                  <TradeReceipt
-                    side="buy"
-                    symbol="NVDA"
-                    name="Nvidia"
-                    shares={0.82141}
-                    price={182.61}
-                    total={150}
-                    by="You"
-                    when="Today at 15:42"
-                    header={false}
-                  />
+                <InContext frame="sheet" className="grid gap-3">
+                  <TradeReceipt {...receipt} />
+                  <RouteBreakdown state="loading" />
+                </InContext>
+              )
+            },
+            {
+              label: "Route failed",
+              render: () => (
+                <InContext frame="sheet" className="grid gap-3">
+                  <TradeReceipt {...receipt} />
+                  <RouteBreakdown state="error" onRetry={() => toast("Trying again")} />
                 </InContext>
               )
             }
           ]}
         />
         <UsageNote
-          when="Where a filled trade is looked back on (an approval's or an agent's trade, once filled). Turn its heading off where the sheet's title already says what moved, who and when."
-          copy={["\"Today at 09:41\", \"Yesterday at 16:02\", \"On 21 Nov at 10:00\"."]}
+          when="Props"
+          props={[
+            ["header", "false where the sheet's title already says it."],
+            ["venues, reason", "RouteBreakdown: each venue's share, and why this route."]
+          ]}
         />
       </KitSection>
     </>

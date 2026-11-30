@@ -1,16 +1,18 @@
 // Cash on the portfolio (`features/portfolio/components/CashCard.tsx`): cash ready to invest, the ways to add or take
 // it out, and your latest withdrawals (`WithdrawalList.tsx`), each with where it stands.
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
+import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
-import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
-import { CopyIcon } from "@bluechip/ui/icons/copy-icon"
+import { toast } from "@bluechip/ui/components/toast"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { formatMoney } from "@bluechip/ui/lib/format"
 import { useState } from "react"
-import { LoadProblem } from "../money/AppScreen.tsx"
+import { AddCashButton } from "../funding/AddCash.tsx"
+import { WithdrawButton } from "../funding/WithdrawFlow.tsx"
 import { CASH } from "../money/examples.ts"
 import { type Withdrawal, WITHDRAWALS } from "./examples.ts"
 
@@ -20,7 +22,6 @@ export type WithdrawalsState = "some" | "none" | "loading" | "failed"
 const SHOWN = 3
 
 function WithdrawalRow({ withdrawal }: { readonly withdrawal: Withdrawal }) {
-  const [copied, setCopied] = useState(false)
   const failed = withdrawal.status.tone === "negative"
 
   return (
@@ -40,14 +41,7 @@ function WithdrawalRow({ withdrawal }: { readonly withdrawal: Withdrawal }) {
           <span>{withdrawal.date},</span>
           <span className="inline-flex items-center gap-1">
             to <span title={withdrawal.to} className="font-mono tracking-[-0.01em]">{shortAddress(withdrawal.to)}</span>
-            <button
-              type="button"
-              aria-label={copied ? "Address copied" : "Copy address"}
-              onClick={() => setCopied(true)}
-              className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-g-400 hover:bg-g-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-blue"
-            >
-              <CopyIcon copied={copied} size={12} />
-            </button>
+            <CopyButton text={withdrawal.to} what="the address" className="size-5" />
           </span>
         </span>
       </span>
@@ -55,7 +49,7 @@ function WithdrawalRow({ withdrawal }: { readonly withdrawal: Withdrawal }) {
       {withdrawal.onBase ?
         (
           <a
-            href="#screen"
+            href="#cash-card"
             aria-label="View on BaseScan"
             title="View on BaseScan"
             className="grid size-7 shrink-0 place-items-center rounded-full text-g-400 transition-colors duration-fast ease-brand hover:bg-g-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue"
@@ -95,7 +89,7 @@ function WithdrawalList({ state }: { readonly state: WithdrawalsState }) {
           <SkeletonBlock className="h-9 w-full" />
         </div>
       )}
-      {state === "failed" && <LoadProblem what="your withdrawals" size="sm" />}
+      {state === "failed" && <LoadProblem what="your withdrawals" size="sm" onRetry={() => toast("Trying again")} />}
       {state === "none" && (
         <div className="mx-5 mt-1 mb-2 flex items-center gap-3 rounded-[12px] px-3.5 py-3 surface-well">
           <Icon name="upload" size={16} className="shrink-0 text-g-400" />
@@ -127,12 +121,8 @@ export function CashCard({ withdrawals = "some", cash = CASH }: {
         <b className="text-[26px] font-semibold tracking-[-0.035em] tabular-nums">{formatMoney(cash)}</b>
         <p className="text-label text-g-600">USDC on Base, ready to invest or withdraw.</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm">
-            <Icon name="plus" size={14} />Add cash
-          </Button>
-          <Button variant="ghost" size="sm" disabled={cash === 0}>
-            <Icon name="face-id" size={14} />Withdraw
-          </Button>
+          <AddCashButton />
+          <WithdrawButton variant="ghost" disabled={cash === 0} />
         </div>
       </div>
       <WithdrawalList state={withdrawals} />

@@ -14,7 +14,7 @@ import { dayOf, type ExampleStock, gapOf } from "../money/examples.ts"
 import { MARKET_TIMES } from "./examples.ts"
 
 /** Where the market is, for the examples: open, an extended session, or prices paused. */
-export type Session = "open" | "extended" | "paused"
+type Session = "open" | "extended" | "paused"
 
 /** The market pill as the web app's `MarketPill` sets it for each session (`marketPillProps`). */
 export function MarketPill({ session = "open" }: { readonly session?: Session }) {
@@ -49,7 +49,7 @@ export function StockListRow({ stock, noPrice = false }: { readonly stock: Examp
         <span className="text-label-sm text-g-500">No price</span> :
         <Price price={stock.price} change={stock.change} size="sm" layout="stacked" />}
       className="py-[11px]"
-      href="#screen"
+      href="#stock-row"
     />
   )
 }
@@ -66,7 +66,7 @@ export function StockRowSkeleton() {
 }
 
 /** Chainlink's price: live, paused for the weekend, or not updating. */
-export type ReferenceStatus = "live" | "paused" | "stale"
+type ReferenceStatus = "live" | "paused" | "stale"
 
 const REFERENCE_PILL: Readonly<Record<ReferenceStatus, { label: string; icon: IconName; tone: StatusTone }>> = {
   live: { label: "Live", icon: "check-circle", tone: "positive" },
@@ -75,12 +75,10 @@ const REFERENCE_PILL: Readonly<Record<ReferenceStatus, { label: string; icon: Ic
 }
 
 /** Who the stock is, its market price and daily move, and the Chainlink price quotes are checked against. */
-export function StockHeader({ stock, session = "open", reference = "live", quiet = false }: {
+export function StockHeader({ stock, session = "open", reference = "live" }: {
   readonly stock: ExampleStock
   readonly session?: Session
   readonly reference?: ReferenceStatus
-  /** The last trade was a while ago: the free feed goes quiet overnight. */
-  readonly quiet?: boolean
 }) {
   const gap = gapOf(stock)
   const pill = REFERENCE_PILL[reference]
@@ -92,13 +90,6 @@ export function StockHeader({ stock, session = "open", reference = "live", quiet
         <div className="grid min-w-0 gap-0.5">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
             {stock.name} on Base
-            {quiet ?
-              (
-                <span className="inline-flex items-center gap-[5px] text-caption text-g-500">
-                  <Icon name="moon" size={12} />Last trade 19:58
-                </span>
-              ) :
-              null}
             <MarketPill session={session} />
           </span>
           <Price price={stock.price} change={stock.change} size="xl" />

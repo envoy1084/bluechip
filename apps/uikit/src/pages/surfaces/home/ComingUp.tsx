@@ -4,10 +4,11 @@ import { PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { StockRow } from "@bluechip/ui/bluechip/stock-row"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
 import { formatMoney } from "@bluechip/ui/lib/format"
-import { PageSection } from "../money/AppScreen.tsx"
 import type { ExampleHolding } from "../money/examples.ts"
+import { opens } from "../money/opens.ts"
 import type { Upcoming } from "./examples.ts"
 
 /** The coming week as a short timeline, then what live automations watch; nothing when nothing is coming. */
@@ -39,7 +40,7 @@ export function ComingUpCard({ upcoming, watching }: {
                 <i aria-hidden className="absolute top-[19px] bottom-0.5 left-[5px] w-px bg-g-200" />
                 <span className="grid min-w-0 gap-0.5">
                   <span className="text-label-sm text-g-500 tabular-nums">{each.when}</span>
-                  <a href="#screen" className="text-body-sm font-semibold hover:underline focus-visible:underline">
+                  <a href="#coming-up" className="text-body-sm font-semibold hover:underline focus-visible:underline">
                     {each.title}
                   </a>
                   <span className="text-label-sm text-g-600">{each.detail}</span>
@@ -72,7 +73,10 @@ export function MoversCard({ movers }: { readonly movers: ReadonlyArray<ExampleH
   if (movers.length === 0) return null
 
   return (
-    <PageSection title="Moving today" actions={<Button variant="ghost" size="sm">All holdings</Button>}>
+    <PageSection
+      title="Moving today"
+      actions={<Button variant="ghost" size="sm" onClick={opens("the portfolio")}>All holdings</Button>}
+    >
       <ul className="overflow-hidden rounded-lg bg-white shadow-e2">
         {movers.map((mover) => (
           <li key={mover.stock.symbol} className="border-b border-g-100 last:border-b-0 [&>*]:border-b-0">
@@ -81,7 +85,7 @@ export function MoversCard({ movers }: { readonly movers: ReadonlyArray<ExampleH
               name={mover.stock.name}
               detail={`${formatMoney(mover.value)} held`}
               trailing={<PriceChange value={mover.stock.change} amount={mover.dayChange} className="text-label-sm" />}
-              href="#screen"
+              href="#moving-today"
             />
           </li>
         ))}

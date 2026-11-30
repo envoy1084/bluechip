@@ -1,22 +1,21 @@
 // The box to buy or sell one stock on its page (`features/stocks/components/QuoteBox.tsx`): amount in dollars or
 // shares, the quote, the price checks, then Face ID and where the trade stands. Each scenario starts it in one state;
-// typing, the unit pill, Max and Buy or Sell work from there.
+// typing gets a new quote, and Buy or Sell goes through Face ID to the fill.
 import { Alert, AlertDescription, AlertTitle } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { type ExampleStock, gapOf } from "../money/examples.ts"
 import { AmountField, type AmountUnit } from "./AmountField.tsx"
-import { CASH_AVAILABLE, HELD_SHARES } from "./examples.ts"
+import { CASH_AVAILABLE, HELD_SHARES, QUOTE } from "./examples.ts"
 import { QuoteSummary, QuoteSummarySkeleton, TradeProgress } from "./TradeFacts.tsx"
 
 /** Where the box starts. */
 export type TradeScenario =
   | "empty"
-  | "quoting"
   | "quoted"
   | "overCash"
   | "noCash"
@@ -24,20 +23,19 @@ export type TradeScenario =
   | "apart"
   | "paused"
   | "notTradable"
-  | "signing"
-  | "sending"
-  | "filled"
-  | "failed"
 
 const STARTING_TEXT: Partial<Record<TradeScenario, string>> = {
-  quoting: "150",
   quoted: "150",
   overCash: "2000",
   quoteFailed: "150",
   apart: "150",
-  paused: "150",
-  signing: "150"
+  paused: "150"
 }
+
+/** How long a quote, Face ID and Base each take in the example. */
+const QUOTE_MS = 700
+const FACE_ID_MS = 1300
+const BASE_MS = 1600
 
 const CARD = "grid content-start gap-3.5 rounded-lg bg-white px-5 py-[18px] shadow-e2"
 
@@ -47,23 +45,52 @@ export function TradeBox(
   const [side, setSide] = useState<"buy" | "sell">("buy")
   const [unit, setUnit] = useState<AmountUnit>("usd")
   const [text, setText] = useState(STARTING_TEXT[scenario] ?? "")
+  const [answered, setAnswered] = useState("")
+  const [phase, setPhase] = useState<"form" | "signing" | "sending" | "filled">("form")
 
-  if (scenario === "sending" || scenario === "filled" || scenario === "failed") {
-    return (
-      <section aria-label="Trade status" className={CARD}>
-        <TradeProgress stock={stock} end={scenario} />
-      </section>
+  // A new amount gets a new quote; Face ID, then Base, move a sent trade on.
+  const asked = `${side} ${unit} ${text}`
+  const quoting = text !== "" && answered !== asked
+  useEffect(() => {
+    if (answered === asked) return
+    const timer = setTimeout(() => setAnswered(asked), QUOTE_MS)
+    return () => clearTimeout(timer)
+  }, [asked, answered])
+  useEffect(() => {
+    if (phase !== "signing" && phase !== "sending") return
+    const timer = setTimeout(
+      () => setPhase(phase === "signing" ? "sending" : "filled"),
+      phase === "signing" ? FACE_ID_MS : BASE_MS
     )
-  }
+    return () => clearTimeout(timer)
+  }, [phase])
 
   const cash = scenario === "noCash" ? 0 : CASH_AVAILABLE
   const typed = text === "" ? null : Number(text)
   const dollars = typed === null ? null : unit === "usd" ? typed : typed * stock.price
+
+  if (phase === "sending" || phase === "filled") {
+    return (
+      <section aria-label="Trade status" className={CARD}>
+        <TradeProgress
+          stock={stock}
+          end={phase === "filled" ? "filled" : "sending"}
+          side={side}
+          dollars={dollars ?? QUOTE.usdc}
+          onNext={() => {
+            setPhase("form")
+            setText("")
+          }}
+        />
+      </section>
+    )
+  }
+
   const over = dollars !== null && dollars > (side === "buy" ? cash : HELD_SHARES * stock.price)
   const belowMinimum = side === "buy" && dollars !== null && dollars > 0 && dollars < 1
   const quote = dollars === null || dollars === 0 || over || belowMinimum ?
     "none" :
-    scenario === "quoting" ?
+    quoting ?
     "loading" :
     scenario === "quoteFailed" ?
     "failed" :
@@ -92,7 +119,7 @@ export function TradeBox(
     if (side === "buy") setText(unit === "usd" ? cash.toFixed(2) : (cash / stock.price).toFixed(5))
     else setText(unit === "shares" ? String(HELD_SHARES) : (HELD_SHARES * stock.price).toFixed(2))
   }
-  const signing = scenario === "signing"
+  const signing = phase === "signing"
   const tradable = scenario !== "notTradable"
   const gap = gapOf(stock)
   const paused = scenario === "paused" && quote === "ready"
@@ -160,7 +187,14 @@ export function TradeBox(
         null}
 
       {quote === "loading" && <QuoteSummarySkeleton stock={stock} />}
-      {quote === "ready" && <QuoteSummary stock={stock} fair={scenario === "paused" ? "withinPaused" : "within"} />}
+      {quote === "ready" && dollars !== null && (
+        <QuoteSummary
+          stock={stock}
+          side={side}
+          dollars={dollars}
+          fair={scenario === "paused" ? "withinPaused" : "within"}
+        />
+      )}
       {quote === "failed" && (
         <Alert variant="destructive">
           <AlertDescription>We couldn't get a quote. Check your connection and try again.</AlertDescription>
@@ -187,6 +221,7 @@ export function TradeBox(
         disabled={!tradable || quote !== "ready" || signing}
         aria-busy={signing || undefined}
         className="gap-2.5 disabled:opacity-100"
+        onClick={() => setPhase("signing")}
       >
         {signing ?
           (

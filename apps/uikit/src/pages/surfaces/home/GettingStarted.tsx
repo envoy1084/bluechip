@@ -1,12 +1,19 @@
 // Getting started on home (`features/home/components/GettingStarted.tsx`): five first steps, how many are done, and
-// the next one with its button. `welcome` greets someone who has nothing yet.
+// the next one with its button, which ticks it here. `welcome` greets someone who has nothing yet.
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
+import { useState } from "react"
+import { opens } from "../money/opens.ts"
 import type { Step } from "./examples.ts"
 
-function StepRow({ step, index, next }: { readonly step: Step; readonly index: number; readonly next: boolean }) {
+function StepRow({ step, index, next, onDone }: {
+  readonly step: Step
+  readonly index: number
+  readonly next: boolean
+  readonly onDone: () => void
+}) {
   return (
     <li
       className={cn("grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 px-4 py-3", next && "bg-g-50")}
@@ -34,7 +41,7 @@ function StepRow({ step, index, next }: { readonly step: Step; readonly index: n
       {next ?
         (
           <span className="col-start-2 justify-self-start">
-            <Button size="sm">
+            <Button size="sm" onClick={onDone}>
               {step.action.icon === undefined ? null : <Icon name={step.action.icon} size={14} />}
               {step.action.label}
             </Button>
@@ -45,11 +52,12 @@ function StepRow({ step, index, next }: { readonly step: Step; readonly index: n
   )
 }
 
-export function GettingStarted({ steps, welcome, phone = false }: {
+export function GettingStarted({ steps: start, welcome: greeting }: {
   readonly steps: ReadonlyArray<Step>
   readonly welcome: boolean
-  readonly phone?: boolean
 }) {
+  const [steps, setSteps] = useState(start)
+  const welcome = greeting && steps.every((step) => !step.done)
   const next = steps.find((step) => !step.done)
   const done = steps.filter((step) => step.done).length
   const left = steps.length - done
@@ -59,11 +67,11 @@ export function GettingStarted({ steps, welcome, phone = false }: {
       <div
         className={cn(
           "grid items-center gap-x-5 gap-y-3 border-b border-g-100 px-5 py-[18px]",
-          welcome && !phone ? "grid-cols-[auto_minmax(0,1fr)]" : welcome ? "" : "grid-cols-[auto_minmax(0,1fr)]"
+          welcome ? "sm:grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-[auto_minmax(0,1fr)]"
         )}
       >
         {welcome ?
-          phone ? null : <Illustration name="butterfly" variant="halftone" size={128} animate /> :
+          <Illustration name="butterfly" variant="halftone" size={128} animate className="max-sm:hidden" /> :
           <Illustration name="seedling" size={40} />}
         <div className="grid gap-2.5">
           <div className="grid gap-1">
@@ -95,14 +103,22 @@ export function GettingStarted({ steps, welcome, phone = false }: {
       </div>
 
       <ol className="grid divide-y divide-g-100">
-        {steps.map((step, index) => <StepRow key={step.id} step={step} index={index} next={step === next} />)}
+        {steps.map((step, index) => (
+          <StepRow
+            key={step.id}
+            step={step}
+            index={index}
+            next={step === next}
+            onDone={() => setSteps(steps.map((each) => each === step ? { ...each, done: true } : each))}
+          />
+        ))}
       </ol>
 
       {welcome ?
         (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-g-100 px-5 py-3 text-label-sm text-g-500">
             <span>Not sure where to start? The assistant can walk you through it.</span>
-            <Button variant="ghost" size="sm">
+            <Button variant="ghost" size="sm" onClick={opens("the assistant")}>
               <Icon name="chat" size={14} />Ask the assistant
             </Button>
           </div>

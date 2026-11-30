@@ -8,11 +8,11 @@ import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { cn } from "@bluechip/ui/lib/cn"
 import { formatChange, formatMoney } from "@bluechip/ui/lib/format"
 import { useState } from "react"
-import { DAY_CHANGE, DAY_CHANGE_PERCENT, profitRanges, TOTAL, valueRanges } from "../money/examples.ts"
+import { DAY_CHANGE, profitRanges, TOTAL, valueRanges } from "../money/examples.ts"
 import { PERFORMANCE, PROFIT } from "./examples.ts"
 
 /** Results: loaded, still loading beside a known value, or none yet (no trades). */
-export type ResultsState = "loaded" | "loading" | "noTrades"
+type ResultsState = "loaded" | "loading" | "noTrades"
 
 function ProfitInAll() {
   return (
@@ -63,12 +63,18 @@ function Breakdown({ noTrades }: { readonly noTrades: boolean }) {
 }
 
 /** Your money on the portfolio: value and today's move, the profit in all at its right, the breakdown under it. */
-export function SummaryCard({ state = "loaded" }: { readonly state?: ResultsState }) {
+export function SummaryCard({ state = "loaded", moved = 0 }: {
+  readonly state?: ResultsState
+  /** Dollars a new price moved it by. */
+  readonly moved?: number
+}) {
+  const value = TOTAL + moved
+  const dayChange = DAY_CHANGE + moved
   return (
     <MoneyCard
-      value={TOTAL}
-      dayChange={DAY_CHANGE}
-      dayChangePercent={DAY_CHANGE_PERCENT}
+      value={value}
+      dayChange={dayChange}
+      dayChangePercent={(dayChange / (value - dayChange)) * 100}
       aside={state === "loading" ?
         (
           <div aria-busy className="grid gap-2">
@@ -92,7 +98,7 @@ export function SummaryCard({ state = "loaded" }: { readonly state?: ResultsStat
 }
 
 /** The chart: building (fewer than two snapshots), loading, or drawn. */
-export type ChartState = "drawn" | "loading" | "building"
+type ChartState = "drawn" | "loading" | "building"
 
 /** Your portfolio over time, as its value or its profit and loss, one toggle apart. */
 export function HistoryChart({ state = "drawn" }: { readonly state?: ChartState }) {

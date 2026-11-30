@@ -1,23 +1,50 @@
-// The stocks surface's market pieces one by one: the stock row, its sparkline, prices and changes, the market pill,
-// the ticker chip and a stock's header.
+// The stocks surface's market pieces: the stock row, a price and its change, the market pill, a stock's header and
+// your holding of it.
+import { HoldingDetail, HoldingDetailSkeleton } from "@bluechip/ui/bluechip/holding-detail"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Price, PriceChange } from "@bluechip/ui/bluechip/price-change"
-import { Sparkline } from "@bluechip/ui/bluechip/sparkline"
-import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
+import { Button } from "@bluechip/ui/components/button"
+import { toast } from "@bluechip/ui/components/toast"
+import { Icon } from "@bluechip/ui/icons/icon"
+import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
-import { dayOf, stockOf, STOCKS } from "../money/examples.ts"
-import { NVIDIA } from "./examples.ts"
-import { MarketPill, StockHeader, StockListRow, StockRowSkeleton } from "./StockParts.tsx"
+import { stockOf, STOCKS } from "../money/examples.ts"
+import { HELD_SHARES, NVIDIA } from "./examples.ts"
+import { MarketPill, PricesPausedBanner, StockHeader, StockListRow, StockRowSkeleton } from "./StockParts.tsx"
 
 const tesla = stockOf("TSLA")
-const apart = stockOf("GOOGL")
+
+/** Nvidia's price, moved by a button, so it rolls and flashes the way it went. */
+function MovingPrice() {
+  const [price, setPrice] = useState(NVIDIA.price)
+  const opened = NVIDIA.price / (1 + NVIDIA.change / 100)
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <Price price={price} change={((price - opened) / opened) * 100} size="xl" />
+      <Button variant="secondary" size="sm" onClick={() => setPrice(price * (1 + (Math.random() - 0.5) * 0.02))}>
+        <Icon name="refresh" size={14} />New price
+      </Button>
+    </div>
+  )
+}
+
+const held = {
+  symbol: "NVDA",
+  name: NVIDIA.name,
+  shares: HELD_SHARES,
+  price: NVIDIA.price,
+  dayChangePercent: NVIDIA.change,
+  weight: 26.7,
+  className: "w-full max-w-none"
+} as const
 
 export function StockSections() {
   return (
     <>
       <KitSection
         name="Stock row"
-        purpose="One stock in a list: its chip and name, a line under it, a sparkline between from small screens up, and its price, value or change at the end, leading to its page."
+        purpose="One stock in a list, leading to its page."
         source="@bluechip/ui/bluechip/stock-row"
         usedIn={["stocks", "home", "portfolio"]}
       >
@@ -28,17 +55,7 @@ export function StockSections() {
               render: () => (
                 <InContext>
                   <div className="overflow-hidden rounded-lg bg-white shadow-e2">
-                    {STOCKS.slice(0, 3).map((stock) => <StockListRow key={stock.symbol} stock={stock} />)}
-                  </div>
-                </InContext>
-              )
-            },
-            {
-              label: "Apart from Chainlink",
-              render: () => (
-                <InContext>
-                  <div className="overflow-hidden rounded-lg bg-white shadow-e2">
-                    <StockListRow stock={apart} />
+                    {STOCKS.slice(0, 4).map((stock) => <StockListRow key={stock.symbol} stock={stock} />)}
                   </div>
                 </InContext>
               )
@@ -63,73 +80,46 @@ export function StockSections() {
                   </div>
                 </InContext>
               )
+            },
+            {
+              label: "Didn't load",
+              render: () => (
+                <InContext>
+                  <div className="overflow-hidden rounded-lg bg-white shadow-e2">
+                    <LoadProblem what="the stocks" size="sm" onRetry={() => toast("Trying again")} />
+                  </div>
+                </InContext>
+              )
             }
           ]}
         />
         <UsageNote
-          when="Every list of stocks: the stocks page (size md, with the day's sparkline), home's movers and the portfolio's lines (size sm). The session is said once, by the page's market pill, never per row."
+          when="Props"
           props={[
-            ["detail", "The line under the name: what you hold, or Chainlink's price when it's over 0.1% apart."],
-            ["aside", "A sparkline, shown from small screens up."],
+            ["detail", "Under the name: what you hold, or Chainlink's price when over 0.1% apart."],
+            ["aside", "A sparkline, from small screens up."],
             ["trailing", "A Price, a PriceChange or a profit."],
-            ["size", "sm in a card's list, md in a page's list."]
-          ]}
-          copy={["\"Chainlink $317.31, 0.3% apart\".", "\"No price\" when there's none."]}
-        />
-      </KitSection>
-
-      <KitSection
-        name="Sparkline"
-        purpose="A series in a few dozen pixels: a stock's past day in the list, your money's last 7 days on home. Green up, red down, grey flat; a dot on the latest value."
-        source="@bluechip/ui/bluechip/sparkline"
-        usedIn={["stocks", "home", "assistant"]}
-      >
-        <StateSwitch
-          states={[
-            {
-              label: "Up",
-              render: () => (
-                <InContext>
-                  <Sparkline values={dayOf(NVIDIA)} width={88} height={28} label="Past day" />
-                </InContext>
-              )
-            },
-            {
-              label: "Down",
-              render: () => (
-                <InContext>
-                  <Sparkline values={dayOf(tesla)} width={88} height={28} label="Past day" />
-                </InContext>
-              )
-            },
-            {
-              label: "With area",
-              render: () => (
-                <InContext>
-                  <Sparkline values={dayOf(NVIDIA)} width={148} height={44} area label="Your money over 7 days, up" />
-                </InContext>
-              )
-            }
-          ]}
-        />
-        <UsageNote
-          when="Beside a number it explains, never alone. With fewer than two points, keep an empty slot of the same size so the row doesn't move."
-          props={[
-            ["values", "The series, oldest first."],
-            ["area", "A soft fill under the line, for the money card."],
-            ["label", "What it is and its trend."]
+            ["size", "sm in a card, md in a page's list."]
           ]}
         />
       </KitSection>
 
       <KitSection
         name="Price change"
-        purpose="A move in percent, with its dollars first when known, coloured by direction; and Price, a price with its change that flashes the way it moved."
+        purpose="A price that rolls and flashes, and its move."
         source="@bluechip/ui/bluechip/price-change"
         usedIn={["stocks", "home", "portfolio", "assistant"]}
       >
         <StateSwitch
           states={[
+            {
+              label: "Price",
+              render: () => (
+                <InContext>
+                  <MovingPrice />
+                </InContext>
+              )
+            },
             {
               label: "Up",
               render: () => (
@@ -153,34 +143,18 @@ export function StockSections() {
                   <PriceChange value={0} />
                 </InContext>
               )
-            },
-            {
-              label: "Price, stacked",
-              render: () => (
-                <InContext>
-                  <Price price={NVIDIA.price} change={NVIDIA.change} size="sm" layout="stacked" />
-                </InContext>
-              )
-            },
-            {
-              label: "Price, large",
-              render: () => (
-                <InContext>
-                  <Price price={NVIDIA.price} change={NVIDIA.change} size="xl" />
-                </InContext>
-              )
             }
           ]}
         />
         <UsageNote
-          when="PriceChange for any move (today's, a return); Price for a stock's price with its change: stacked and small at a row's end, xl at the top of a stock's page."
-          copy={["\"+$88.12 (+2.31%)\", with a true minus sign: \"−3.12%\".", "Zero reads \"0.00%\"."]}
+          when="Copy"
+          copy={["\"+$88.12 (+2.31%)\", with a true minus: \"−3.12%\".", "Zero reads \"0.00%\"."]}
         />
       </KitSection>
 
       <KitSection
         name="Market status"
-        purpose="Whether US stocks trade right now, as a pill that opens its explainer: open until today's close, an extended session, or prices paused for a weekend or a holiday."
+        purpose="Whether US stocks trade now; press it for more."
         source="@bluechip/ui/bluechip/market-status"
         usedIn={["stocks"]}
       >
@@ -213,35 +187,18 @@ export function StockSections() {
           ]}
         />
         <UsageNote
-          when="Once per page, beside the list's title or under a stock's name; nothing until the status is known, so a page never shows a wrong state."
+          when="Props"
           props={[
-            ["state", "open, extended or paused, from the server's session."],
-            ["closesAt / opensAt / resumesAt", "The time the pill and its explainer say."],
-            ["session", "The extended session's name: Pre-market, After hours, Overnight."]
+            ["state", "open, extended or paused."],
+            ["closesAt / opensAt / resumesAt", "The time it says."],
+            ["session", "Pre-market, After hours, Overnight."]
           ]}
         />
       </KitSection>
 
       <KitSection
-        name="Ticker chip"
-        purpose="A stock's symbol in its brand's colours, or USDC for cash: the mark every stock is known by across the app."
-        source="@bluechip/ui/bluechip/ticker-chip"
-        usedIn={["stocks", "portfolio", "activity", "agents", "automations", "assistant"]}
-      >
-        <InContext>
-          <div className="flex flex-wrap items-center gap-3">
-            <TickerChip symbol="NVDA" size="sm" />
-            <TickerChip symbol="AAPL" size="md" />
-            <TickerChip symbol="TSLA" size="lg" />
-            <TickerChip symbol="USDC" size="sm" />
-          </div>
-        </InContext>
-        <UsageNote when="sm in a row or a summary, md leading an activity item, lg at the top of a stock's page. Decorative (aria-hidden) where the name is said beside it." />
-      </KitSection>
-
-      <KitSection
         name="Stock header"
-        purpose="Who the stock is, its market price and 24-hour move, the session, and the Chainlink price that quotes are checked against: how fresh it is and how far apart the two are."
+        purpose="The stock, its price and Chainlink's."
         source="apps/web features/stocks/components/StockHeader.tsx"
         usedIn={["stocks"]}
       >
@@ -256,17 +213,10 @@ export function StockSections() {
               )
             },
             {
-              label: "Quiet feed",
-              render: () => (
-                <InContext>
-                  <StockHeader stock={NVIDIA} session="extended" quiet />
-                </InContext>
-              )
-            },
-            {
               label: "Paused",
               render: () => (
-                <InContext>
+                <InContext className="grid gap-4">
+                  <PricesPausedBanner />
                   <StockHeader stock={NVIDIA} session="paused" reference="paused" />
                 </InContext>
               )
@@ -281,14 +231,49 @@ export function StockSections() {
             }
           ]}
         />
-        <UsageNote
-          when="At the top of a stock's page, under the paused-prices banner when there is one."
-          copy={[
-            "\"Chainlink $182.36, 0.0% apart, updated 1 min ago\".",
-            "Live, Paused, Not updating.",
-            "\"Last trade 19:58\" once the feed has gone quiet."
+        <UsageNote when="Copy" copy={["\"Chainlink $182.36, 0.0% apart, updated 1 min ago\"."]} />
+      </KitSection>
+
+      <KitSection
+        name="Holding detail"
+        purpose="What you hold of this stock."
+        source="@bluechip/ui/bluechip/holding-detail"
+        usedIn={["stocks"]}
+      >
+        <StateSwitch
+          states={[
+            {
+              label: "With return",
+              render: () => (
+                <InContext>
+                  <HoldingDetail
+                    {...held}
+                    cost={3412.8}
+                    cap={30}
+                    agents={[{ id: "agent-steady-growth", name: "Steady Growth" }]}
+                  />
+                </InContext>
+              )
+            },
+            {
+              label: "No cost yet",
+              render: () => (
+                <InContext>
+                  <HoldingDetail {...held} />
+                </InContext>
+              )
+            },
+            {
+              label: "Loading",
+              render: () => (
+                <InContext>
+                  <HoldingDetailSkeleton />
+                </InContext>
+              )
+            }
           ]}
         />
+        <UsageNote when="Copy" copy={["\"27% of your money, 30% at most\".", "\"+$490.77 on $3,412.80 paid\"."]} />
       </KitSection>
     </>
   )

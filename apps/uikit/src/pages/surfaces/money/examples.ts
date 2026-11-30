@@ -4,7 +4,7 @@ import type { PortfolioPoint, PortfolioRange } from "@bluechip/ui/bluechip/portf
 import { formatDate, formatTime } from "@bluechip/ui/lib/format"
 
 /** The example's "now": a Monday afternoon in New York, the market open. */
-export const NOW = new Date(Date.UTC(2026, 10, 30, 15, 42))
+const NOW = new Date(Date.UTC(2026, 10, 30, 15, 42))
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -78,44 +78,6 @@ const points = (values: ReadonlyArray<number>, step: number, timed: boolean): Ar
       { value, label: formatDate(at, { time: false }), tick: dayMonth(at) }
   })
 
-/** A stock's price chart, 1D to All, as its page draws it: the day ends at the price the page heads with. */
-export const priceRanges = (stock: ExampleStock): ReadonlyArray<PortfolioRange> => {
-  const opened = stock.price / (1 + stock.change / 100)
-  const day = points(walk(`1d-${stock.symbol}`, 40, opened, stock.price, stock.price * 0.004), 36 * 60_000, true)
-
-  return [
-    {
-      id: "1D",
-      description: "Past day",
-      points: day,
-      change: { percent: stock.change, amount: stock.price - opened }
-    },
-    {
-      id: "1W",
-      description: "Past week",
-      points: points(
-        walk(`1w-${stock.symbol}`, 28, stock.price * 0.97, stock.price, stock.price * 0.01),
-        6 * HOUR,
-        true
-      )
-    },
-    {
-      id: "1M",
-      description: "Past month",
-      points: points(walk(`1m-${stock.symbol}`, 30, stock.price * 0.91, stock.price, stock.price * 0.02), DAY, false)
-    },
-    {
-      id: "All",
-      description: "Since bluechip lists it",
-      points: points(
-        walk(`all-${stock.symbol}`, 60, stock.price * 0.74, stock.price, stock.price * 0.03),
-        3 * DAY,
-        false
-      )
-    }
-  ]
-}
-
 /** The portfolio's value: a snapshot every 4 hours, the past week then the past 30 days, ending at `value`. */
 export const valueRanges = (value: number): ReadonlyArray<PortfolioRange> => {
   const month = walk("portfolio-value", 180, value * 0.82, value, value * 0.012)
@@ -172,6 +134,18 @@ export const HOLDINGS: ReadonlyArray<ExampleHolding> = values.map((held) => ({
   dayChange: held.value - held.value / (1 + held.stock.change / 100)
 }))
 
-/** Example: today's move of the whole account, in dollars and in percent. */
+/** Example: today's move of the whole account, in dollars. */
 export const DAY_CHANGE = HOLDINGS.reduce((sum, held) => sum + held.dayChange, 0)
-export const DAY_CHANGE_PERCENT = (DAY_CHANGE / (TOTAL - DAY_CHANGE)) * 100
+
+/** Example: how $150 of Nvidia was routed, as a filled trade's receipt shows it. */
+export const NVIDIA_ROUTE = {
+  venues: [
+    { name: "Aerodrome pool", share: 72 },
+    { name: "Kyber", share: 28, path: ["USDC", "WETH", "NVDA"] }
+  ],
+  arrived: "0.82141 NVDA",
+  minimum: "0.81772 NVDA",
+  gas: "$0.02",
+  gasPaidBy: "sponsored",
+  reason: "Splitting it brought the most Nvidia after gas."
+} as const

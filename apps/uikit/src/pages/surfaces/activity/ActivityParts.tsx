@@ -1,9 +1,9 @@
-// The activity page's filters (`ActivityFilters.tsx`, on the web app's `FilterTabs`), the period's totals
+// The activity page's filters (`ActivityFilters.tsx`, on the shared `FilterTabs`), the period's totals
 // (`ActivitySummary.tsx`) and the list while it loads.
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
 import { StatGrid, StatTile } from "@bluechip/ui/bluechip/stat-tile"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
-import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { SUMMARY } from "./examples.ts"
 
@@ -31,24 +31,7 @@ export function ActivityFilters({ kind, period, onKind, onPeriod }: {
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5">
-      <Tabs
-        variant="segmented"
-        value={kind}
-        onValueChange={(next) => onKind(KINDS.find((each) => each.value === next)?.value ?? "all")}
-        className="w-auto"
-      >
-        <TabsList
-          aria-label="Filter by type"
-          className="max-w-full [&_[role=tab]]:h-[30px] [&_[role=tab]]:gap-1.5 [&_[role=tab]]:px-3 [&_[role=tab]]:text-label-sm"
-        >
-          {KINDS.map((option) => (
-            <TabsTab key={option.value} value={option.value}>
-              <Icon name={option.icon} size={14} />
-              {option.label}
-            </TabsTab>
-          ))}
-        </TabsList>
-      </Tabs>
+      <FilterTabs label="Filter by type" value={kind} options={KINDS} onChange={onKind} />
       <Select
         items={PERIODS}
         value={period}

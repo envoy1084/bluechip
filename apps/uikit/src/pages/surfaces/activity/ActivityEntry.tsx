@@ -1,18 +1,22 @@
 // One item of activity (`features/activity/components/ActivityEntry.tsx`) on the web app's shared trade row
-// (`components/TradeRow.tsx`), with who sent it (`WhoChip.tsx`) and a cash item's tile (`IllustrationTile.tsx`).
-import { AgentAvatar, agentAvatarVariants } from "@bluechip/ui/bluechip/agent-avatar"
+// (`components/TradeRow.tsx`), with who sent it (`WhoChip.tsx`), and why a trade waits or was stopped.
+import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { IllustrationTile } from "@bluechip/ui/bluechip/illustration-tile"
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
+import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
+import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
-import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
+import { opens } from "../money/opens.ts"
 import type { ExampleActivity, TradeFacts, Who } from "./examples.ts"
 
 const CHIP =
   "inline-flex h-[22px] w-fit shrink-0 items-center gap-1 rounded-full bg-g-100 px-2 text-caption font-medium whitespace-nowrap text-g-700"
 
 /** Who asked, as a small grey chip: an agent with its butterfly, you with an icon. */
-export function WhoChip({ who }: { readonly who: Who }) {
+function WhoChip({ who }: { readonly who: Who }) {
   if (who._tag === "agent") {
     return (
       <span className={cn(CHIP, "pl-0.5")}>
@@ -32,11 +36,7 @@ function Lead({ item }: { readonly item: ExampleActivity }) {
   if (item.lead._tag === "stock") {
     return <TickerChip aria-hidden symbol={item.lead.symbol} size="md" className="mt-0.5 self-start" />
   }
-  return (
-    <span aria-hidden className={cn(agentAvatarVariants({ size: "md" }), "mt-0.5 self-start")}>
-      <Illustration name={item.lead.kind === "deposit" ? "chip-stack" : "paper-plane"} size={22} label="" />
-    </span>
-  )
+  return <IllustrationTile name={item.lead.kind === "deposit" ? "chip-stack" : "paper-plane"} />
 }
 
 /** What a filled trade moved, and how its price compared with Chainlink's. */
@@ -64,7 +64,7 @@ const TONES = { plain: null, failed: "bg-[linear-gradient(180deg,#fff8f6,#fff3ef
 
 /** One item, opening its details when pressed (`onOpen`). */
 export function ActivityEntry({ item, onOpen }: { readonly item: ExampleActivity; readonly onOpen?: () => void }) {
-  const failed = item.status.tone === "negative"
+  const failed = item.problem !== undefined
   const body = (
     <>
       <Lead item={item} />
@@ -97,6 +97,9 @@ export function ActivityEntry({ item, onOpen }: { readonly item: ExampleActivity
         )}
 
         {item.trade?.filled === true ? <Facts fill={item.trade} /> : null}
+        {item.waiting === undefined ?
+          null :
+          <WaitingNote reason={item.waiting.reason} retryAt={item.waiting.retryAt} className="mt-1" />}
       </span>
     </>
   )
@@ -115,6 +118,16 @@ export function ActivityEntry({ item, onOpen }: { readonly item: ExampleActivity
         >
           {body}
         </button>
+      )}
+      {item.limit === undefined ? null : (
+        <LimitNotice
+          title={item.limit.title}
+          resetsAt={item.limit.resetsAt}
+          action={<Button variant="secondary" size="sm" onClick={opens("your plan")}>See your plan</Button>}
+          className="mr-5 mb-4 ml-[86px]"
+        >
+          {item.limit.sentence}
+        </LimitNotice>
       )}
     </li>
   )

@@ -1,8 +1,9 @@
 // "Needs you" on home (`features/home/components/NeedsYou.tsx`): one line each with its way to act.
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
-import { PageSection } from "../money/AppScreen.tsx"
+import { opens } from "../money/opens.ts"
 import type { Need, Tone } from "./examples.ts"
 
 const TONES: Readonly<Record<Tone, string>> = {
@@ -36,7 +37,13 @@ export function NeedsYou({ needs }: { readonly needs: ReadonlyArray<Need> }) {
               </span>
             </span>
             <span className="ml-auto shrink-0">
-              <Button variant={need.tone === "info" ? "ghost" : "secondary"} size="sm">{need.actionLabel}</Button>
+              <Button
+                variant={need.tone === "info" ? "ghost" : "secondary"}
+                size="sm"
+                onClick={opens(need.opens)}
+              >
+                {need.actionLabel}
+              </Button>
             </span>
           </li>
         ))}

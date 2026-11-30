@@ -1,7 +1,9 @@
 // Example activity for the Activity page, in the words the web app's activity text writes (`lib/activityText.ts`):
 // trades, deposits and withdrawals across three days. Made up.
+import type { RouteBreakdownReadyProps } from "@bluechip/ui/bluechip/route-breakdown"
 import type { StatusTone } from "@bluechip/ui/bluechip/status-pill"
-import { ACCOUNT_ADDRESS, OTHER_ADDRESS } from "../money/examples.ts"
+import type { WaitingReason } from "@bluechip/ui/bluechip/waiting-note"
+import { ACCOUNT_ADDRESS, NVIDIA_ROUTE, OTHER_ADDRESS } from "../money/examples.ts"
 
 /** Who sent a trade: you, or one of your agents. */
 export type Who = { readonly _tag: "you" } | { readonly _tag: "agent"; readonly id: string; readonly name: string }
@@ -16,6 +18,8 @@ export interface TradeFacts {
   readonly price: string
   readonly chainlink: string
   readonly fairPrice: string
+  /** How a filled trade was routed. */
+  readonly route?: Pick<RouteBreakdownReadyProps, "venues" | "arrived" | "minimum" | "gas" | "gasPaidBy" | "reason">
 }
 
 /** One item of activity, as the list shows it. */
@@ -44,6 +48,10 @@ export interface ExampleActivity {
     readonly txHash: string | null
   }
   readonly txHash?: string | null
+  /** Why a waiting trade waits, and when it tries again. */
+  readonly waiting?: { readonly reason: WaitingReason; readonly retryAt: string }
+  /** The plan limit that stopped it, as `limitSentence` says it. */
+  readonly limit?: { readonly title: string; readonly sentence: string; readonly resetsAt: string }
 }
 
 const at = (day: number, hours: number, minutes: number) => new Date(Date.UTC(2026, 10, day, hours, minutes))
@@ -69,7 +77,8 @@ export const ACTIVITY: ReadonlyArray<ExampleActivity> = [
       shares: "0.82141 shares",
       price: "$182.61 a share",
       chainlink: "$182.45",
-      fairPrice: "0.09% worse than Chainlink"
+      fairPrice: "0.09% worse than Chainlink",
+      route: NVIDIA_ROUTE
     },
     txHash: "0x4f1e9a0c2b7d4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f3a5b7c9d1e3f"
   },
@@ -92,6 +101,56 @@ export const ACTIVITY: ReadonlyArray<ExampleActivity> = [
       price: "$274.86 a share",
       chainlink: "$274.90",
       fairPrice: "0.01% better than Chainlink"
+    },
+    txHash: null
+  },
+  {
+    id: "t-msft-wait",
+    day: "Today",
+    lead: { _tag: "stock", symbol: "MSFT" },
+    title: "Buy $120.00 of Microsoft",
+    status: { label: "Waiting", tone: "attention" },
+    at: at(30, 13, 5),
+    time: "13:05",
+    who: STEADY,
+    detail: "About 0.24635 shares at $487.12",
+    waiting: { reason: "cash", retryAt: "15:50" },
+    trade: {
+      side: "buy",
+      name: "Microsoft",
+      filled: false,
+      paid: "$120.00",
+      shares: "0.24635 shares",
+      price: "$487.12 a share",
+      chainlink: "$487.02",
+      fairPrice: "0.02% worse than Chainlink"
+    },
+    txHash: null
+  },
+  {
+    id: "t-crcl-limit",
+    day: "Today",
+    lead: { _tag: "stock", symbol: "CRCL" },
+    title: "Buy $80.00 of Circle",
+    status: { label: "Blocked", tone: "neutral" },
+    at: at(30, 12, 41),
+    time: "12:41",
+    who: DIP,
+    detail: "Nothing was bought.",
+    limit: {
+      title: "No more agent trades today",
+      sentence: "You've used your 100 agent trades today.",
+      resetsAt: "01:00"
+    },
+    trade: {
+      side: "buy",
+      name: "Circle",
+      filled: false,
+      paid: "$80.00",
+      shares: "0.97395 shares",
+      price: "$82.14 a share",
+      chainlink: "$82.11",
+      fairPrice: "0.04% worse than Chainlink"
     },
     txHash: null
   },
@@ -163,7 +222,14 @@ export const ACTIVITY: ReadonlyArray<ExampleActivity> = [
       shares: "0.5 shares",
       price: "$487.12 a share",
       chainlink: "$487.30",
-      fairPrice: "0.04% worse than Chainlink"
+      fairPrice: "0.04% worse than Chainlink",
+      route: {
+        venues: [{ name: "Aerodrome pool", share: 100 }],
+        arrived: "$243.56",
+        gas: "$0.03",
+        gasPaidBy: "usdc",
+        reason: "One pool had the best price."
+      }
     },
     txHash: "0x1c3e5a7b9d0f2a4c6e8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c"
   },

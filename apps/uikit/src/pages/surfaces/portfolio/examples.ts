@@ -20,7 +20,7 @@ export const PERFORMANCE = {
 export const PROFIT = PERFORMANCE.realised + PERFORMANCE.unrealised
 
 /** What a stock added: its cost and worth while held, or what selling it all realised. */
-export interface StockLine {
+interface StockLine {
   readonly symbol: string
   readonly name: string
   readonly detail: string
@@ -37,7 +37,7 @@ export const STOCK_LINES: ReadonlyArray<StockLine> = [
 ]
 
 /** What an agent added: its trades and what they realised. */
-export interface AgentLine {
+interface AgentLine {
   readonly id: string
   readonly name: string
   readonly detail: string

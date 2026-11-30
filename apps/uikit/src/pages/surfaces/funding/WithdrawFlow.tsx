@@ -1,5 +1,5 @@
 // Taking USDC out (`features/funding/components/WithdrawDialog.tsx`): amount and address, a review of exactly what
-// Face ID approves, then a short wait and what it did (`model/withdrawalOutcome.ts`'s words).
+// Face ID approves, then a short wait and what it did (`model/withdrawalOutcome.ts`'s words). Every step moves on.
 import { MoneyInput } from "@bluechip/ui/bluechip/money-input"
 import { OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { Outcome, OutcomeLink } from "@bluechip/ui/bluechip/outcome"
@@ -15,8 +15,9 @@ import {
   DialogTitle
 } from "@bluechip/ui/components/dialog"
 import { Input } from "@bluechip/ui/components/input"
+import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney } from "@bluechip/ui/lib/format"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { CASH, OTHER_ADDRESS } from "../money/examples.ts"
 
 /** Where the withdrawal is. */
@@ -30,25 +31,37 @@ export type WithdrawStep =
   | "sent"
   | "failed"
 
+export const WITHDRAW_LEAD = "Send USDC from your account to an address on Base."
+
 const isAddress = (text: string) => /^0x[0-9a-fA-F]{40}$/.test(text)
 
-function WithdrawForm({ step }: { readonly step: WithdrawStep }) {
-  const [amount, setAmount] = useState<number | null>(step === "form" ? null : 250)
+function WithdrawForm({ step, amount, onReview }: {
+  readonly step: WithdrawStep
+  readonly amount: number | null
+  readonly onReview: (amount: number) => void
+}) {
+  const [typed, setTyped] = useState<number | null>(amount)
   const [to, setTo] = useState(step === "badAddress" ? "0x91c4E7d2A0b3f5" : step === "form" ? "" : OTHER_ADDRESS)
   const addressProblem = to !== "" && !isAddress(to.trim())
-  const ready = amount !== null && amount <= CASH && isAddress(to.trim())
+  const ready = typed !== null && typed > 0 && typed <= CASH && isAddress(to.trim())
 
   return (
-    <form className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (ready) onReview(typed)
+      }}
+    >
       <MoneyInput
         label="Amount"
         currency="usdc"
         available={CASH}
         showMax
-        {...(amount === null ? {} : { defaultValue: amount })}
+        {...(typed === null ? {} : { defaultValue: typed })}
         emptyHint={`You have ${formatMoney(CASH)} in cash.`}
         overAvailable="Lower the amount."
-        onValueChange={(value) => setAmount(value)}
+        onValueChange={setTyped}
       />
       <label className="grid gap-1.5">
         <span className="text-[13.5px] font-medium">To this address on Base</span>
@@ -77,11 +90,16 @@ function WithdrawForm({ step }: { readonly step: WithdrawStep }) {
   )
 }
 
-function WithdrawReview({ first }: { readonly first: boolean }) {
+function WithdrawReview({ amount, first, onSent, onChange }: {
+  readonly amount: number
+  readonly first: boolean
+  readonly onSent: () => void
+  readonly onChange: () => void
+}) {
   return (
     <div className="grid gap-4">
       <OrderPreview>
-        <OrderPreviewRow label="You send">{formatMoney(250)}</OrderPreviewRow>
+        <OrderPreviewRow label="You send">{formatMoney(amount)}</OrderPreviewRow>
         <OrderPreviewRow label="To" className="items-start">
           <span className="min-w-0 font-mono text-label break-all">{OTHER_ADDRESS}</span>
         </OrderPreviewRow>
@@ -96,18 +114,26 @@ function WithdrawReview({ first }: { readonly first: boolean }) {
       )}
       <PasskeyButton
         size="lg"
-        doneLabel="Sent"
-        onAuthenticate={() => new Promise((resolve) => setTimeout(resolve, 1200))}
+        doneLabel="Approved"
+        onAuthenticate={() =>
+          new Promise<void>((resolve) => setTimeout(resolve, 900)).then(() => {
+            setTimeout(onSent, 500)
+          })}
       >
         Withdraw with Face ID
       </PasskeyButton>
-      <Button variant="ghost">Change amount or address</Button>
+      <Button variant="ghost" onClick={onChange}>Change amount or address</Button>
     </div>
   )
 }
 
-function WithdrawProgress({ end }: { readonly end: "pending" | "sent" | "failed" }) {
-  const money = formatMoney(250)
+function WithdrawProgress({ amount, end, onDone, onRetry }: {
+  readonly amount: number
+  readonly end: "pending" | "sent" | "failed"
+  readonly onDone: () => void
+  readonly onRetry: () => void
+}) {
+  const money = formatMoney(amount)
 
   return (
     <Outcome
@@ -122,40 +148,85 @@ function WithdrawProgress({ end }: { readonly end: "pending" | "sent" | "failed"
         end === "failed" ?
         "Base didn't take it. Your cash is still in your account." :
         `To ${OTHER_ADDRESS}. Base confirms it in a couple of seconds. It carries on if you close this.`}
-      actions={
-        <Button variant={end === "pending" ? "ghost" : "secondary"} className="w-full">
-          {end === "pending" ? "Close" : "Done"}
-        </Button>
-      }
+      actions={end === "failed" ?
+        (
+          <Button className="w-full" onClick={onRetry}>
+            <Icon name="refresh" size={16} />Try again
+          </Button>
+        ) :
+        (
+          <Button variant={end === "pending" ? "ghost" : "secondary"} className="w-full" onClick={onDone}>
+            {end === "pending" ? "Close" : "Done"}
+          </Button>
+        )}
     >
       {end === "failed" ? undefined : <OutcomeLink href="#withdraw-flow">View on BaseScan</OutcomeLink>}
     </Outcome>
   )
 }
 
-/** The dialog's body at one step. */
-export function WithdrawBody({ step }: { readonly step: WithdrawStep }) {
-  if (step === "review" || step === "reviewFirst") return <WithdrawReview first={step === "reviewFirst"} />
-  if (step === "pending" || step === "sent" || step === "failed") return <WithdrawProgress end={step} />
-  return <WithdrawForm step={step} />
+/** The dialog's body, starting at `step` and moving on as each step is used. */
+export function WithdrawBody({ step: start, onDone }: { readonly step: WithdrawStep; readonly onDone?: () => void }) {
+  const [step, setStep] = useState(start)
+  const [amount, setAmount] = useState<number | null>(start === "form" ? null : 250)
+
+  // Base takes a sent withdrawal in a couple of seconds.
+  useEffect(() => {
+    if (step !== "pending") return
+    const timer = setTimeout(() => setStep("sent"), 1600)
+    return () => clearTimeout(timer)
+  }, [step])
+
+  const restart = () => {
+    setStep("form")
+    onDone?.()
+  }
+
+  if (amount !== null && (step === "review" || step === "reviewFirst")) {
+    return (
+      <WithdrawReview
+        amount={amount}
+        first={step === "reviewFirst"}
+        onSent={() => setStep("pending")}
+        onChange={() => setStep("form")}
+      />
+    )
+  }
+  if (step === "pending" || step === "sent" || step === "failed") {
+    return <WithdrawProgress amount={amount ?? 250} end={step} onDone={restart} onRetry={() => setStep("review")} />
+  }
+  return (
+    <WithdrawForm
+      key={step}
+      step={step}
+      amount={amount}
+      onReview={(typed) => {
+        setAmount(typed)
+        setStep("review")
+      }}
+    />
+  )
 }
 
-/** The same body in the real dialog, opened from a button. */
-export function WithdrawDialog({ step }: { readonly step: WithdrawStep }) {
+/** Withdraw, opening the real dialog. */
+export function WithdrawButton({ disabled = false, variant = "secondary" }: {
+  readonly disabled?: boolean
+  readonly variant?: "secondary" | "ghost"
+}) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="secondary" size="sm" className="justify-self-start" onClick={() => setOpen(true)}>
-        Open it as the dialog
+      <Button variant={variant} size="sm" disabled={disabled} onClick={() => setOpen(true)}>
+        <Icon name="face-id" size={14} />Withdraw
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Withdraw cash</DialogTitle>
-            <DialogDescription>Send USDC from your account to an address on Base.</DialogDescription>
+            <DialogDescription>{WITHDRAW_LEAD}</DialogDescription>
           </DialogHeader>
           <DialogBody className="grid content-start gap-4">
-            <WithdrawBody step={step} />
+            <WithdrawBody step="form" onDone={() => setOpen(false)} />
           </DialogBody>
         </DialogContent>
       </Dialog>
