@@ -9,13 +9,17 @@ export interface KitState {
   readonly render: () => ReactNode
 }
 
-/** `states` switched in place, the first shown first; each keeps its own frame (wrap them in `InContext`). */
+/**
+ * `states` switched in place, the first shown first; each keeps its own frame (wrap them in `InContext`). Every state
+ * is laid out in the same cell and only the chosen one is visible, so the section keeps the tallest state's height and
+ * nothing below it moves when the state changes.
+ */
 export function StateSwitch({ states, label = "State" }: {
   readonly states: ReadonlyArray<KitState>
   readonly label?: string | undefined
 }) {
   const [current, setCurrent] = useState(states[0]?.label ?? "")
-  const shown = states.find((state) => state.label === current) ?? states[0]
+  const shown = states.find((state) => state.label === current)?.label ?? states[0]?.label
 
   return (
     <div className="grid gap-3">
@@ -34,7 +38,21 @@ export function StateSwitch({ states, label = "State" }: {
           </ToggleGroupItem>)}
         </ToggleGroup>
       )}
-      <div key={shown?.label}>{shown?.render()}</div>
+      <div className="grid">
+        {states.map((state) => {
+          const visible = state.label === shown
+          return (
+            <div
+              key={state.label}
+              aria-hidden={!visible}
+              inert={!visible}
+              className={visible ? "[grid-area:1/1]" : "invisible [grid-area:1/1]"}
+            >
+              {state.render()}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

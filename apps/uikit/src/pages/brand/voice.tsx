@@ -144,8 +144,16 @@ function Rewrites() {
                   {shown ? "Show before" : "Show after"}
                 </Button>
               </span>
-              <p className={shown ? "text-body-sm text-ink" : "text-body-sm text-loss line-through decoration-loss/40"}>
-                {shown ? after : before}
+              {/* Both lines share one cell, so flipping never changes the card's height. */}
+              <p className="grid text-body-sm">
+                <span className={shown ? "text-ink [grid-area:1/1]" : "invisible [grid-area:1/1]"}>{after}</span>
+                <span
+                  className={shown ?
+                    "invisible [grid-area:1/1]" :
+                    "text-loss line-through decoration-loss/40 [grid-area:1/1]"}
+                >
+                  {before}
+                </span>
               </p>
             </li>
           )

@@ -61,9 +61,9 @@ export function Asset({ name, label, className, children }: {
   return (
     <figure className={cn("group grid gap-2", className)}>
       <div ref={holder} className="grid min-h-24 place-items-center rounded-lg bg-g-50 p-4">{children}</div>
-      <figcaption className="flex flex-wrap items-center justify-between gap-1">
-        <span className="text-caption text-g-600">{said ?? label ?? name}</span>
-        <span className="flex gap-1">
+      <figcaption className="flex items-center justify-between gap-1">
+        <span className="min-w-0 truncate text-caption text-g-600">{said ?? label ?? name}</span>
+        <span className="flex shrink-0 gap-1">
           <Button
             size="xs"
             variant="ghost"

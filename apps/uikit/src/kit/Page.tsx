@@ -11,7 +11,7 @@ export function KitPage({ title, intro, children }: {
   readonly children: ReactNode
 }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-24 md:px-10">
+    <div className="w-full px-4 pb-24 md:px-10 xl:px-14">
       <header className="grid gap-1 pt-10 pb-5">
         <h1 className="text-display-3 font-semibold tracking-[-0.035em]">{title}</h1>
         <p className="max-w-[60ch] text-body text-g-600">{intro}</p>

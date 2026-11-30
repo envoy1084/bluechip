@@ -110,7 +110,8 @@ export function NumberField(
         </span>
       </div>
 
-      {custom ? null : (
+      {/* Hidden, not removed, while a custom amount is typed: the field keeps its height either way. */}
+      <div aria-hidden={custom ? true : undefined} inert={custom} className={custom ? "invisible" : undefined}>
         <Slider
           min={sliderMin}
           max={max}
@@ -122,7 +123,7 @@ export function NumberField(
           showValues={false}
           showScale={false}
         />
-      )}
+      </div>
 
       {note === undefined ? null : (
         <p

@@ -31,7 +31,7 @@ function CopyColour(
         type="button"
         aria-label={`Copy ${label}, ${hex}`}
         onClick={() => void navigator.clipboard.writeText(hex).then(() => setCopied(true), () => undefined)}
-        className="grid w-full cursor-pointer content-start gap-2 rounded-lg bg-white p-2 pb-3 text-left shadow-e1 transition-shadow duration-fast ease-brand hover:shadow-e3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+        className="grid h-full w-full cursor-pointer content-start gap-2 rounded-lg bg-white p-2 pb-3 text-left shadow-e1 transition-shadow duration-fast ease-brand hover:shadow-e3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
       >
         <span className={cn("h-14 rounded-md shadow-[inset_0_0_0_1px_rgba(10,11,13,.06)]", className)} style={style} />
         <span className="grid gap-0.5 px-1">

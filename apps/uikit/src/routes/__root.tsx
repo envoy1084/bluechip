@@ -47,7 +47,7 @@ function KitLayout() {
           </Link>
         </SidebarHeader>
         <SidebarContent>
-          <div className="px-2 pb-1 group-data-[collapsible=icon]/sidebar-panel:hidden">
+          <div className="w-full px-2 pt-1 pb-1.5 group-data-[collapsible=icon]/sidebar-panel:hidden">
             <Input
               size="sm"
               type="search"
