@@ -1,19 +1,15 @@
-import type { AgentId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { IllustrationTile } from "@bluechip/ui/bluechip/illustration-tile"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
-import { Icon } from "@bluechip/ui/icons/icon"
-import { Link } from "@tanstack/react-router"
 import { WhoChip } from "../../../../../../components/WhoChip.tsx"
 import { RULES_AUTHOR, RULES_ILLUSTRATION, RULES_TITLE, rulesDetail } from "../../../../model/journalText.ts"
 import type { RulesMoment } from "../../../../model/journalTimeline.ts"
 import { Line } from "./LineFrame.tsx"
 
-/** Its rules locked, changed, renewed or run out: by whom, what, its stocks, and a link to what changed. */
+/** Its rules locked, changed, renewed or run out: by whom, what changed, and its stocks. */
 export function RulesLine(
-  { moment, agentId, nameOf }: Readonly<{
+  { moment, nameOf }: Readonly<{
     moment: RulesMoment
-    agentId: AgentId
     nameOf: (symbol: StockSymbol) => string
   }>
 ) {
@@ -40,17 +36,6 @@ export function RulesLine(
               </span>
             ))}
           </span>
-        ) :
-        null}
-      {moment.change === "changed" ?
-        (
-          <Link
-            to="/agents/$agentId/history"
-            params={{ agentId }}
-            className="inline-flex w-fit items-center gap-1 text-label-sm font-semibold text-blue"
-          >
-            What changed<Icon name="arrow-right" size={13} />
-          </Link>
         ) :
         null}
     </Line>

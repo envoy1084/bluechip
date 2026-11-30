@@ -1,4 +1,4 @@
-import type { AgentId, AutomationId, IntentId } from "@bluechip/domain/Ids"
+import type { AutomationId, IntentId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { IllustrationTile } from "@bluechip/ui/bluechip/illustration-tile"
 import type { ComponentType } from "react"
@@ -18,15 +18,14 @@ export type TradeById = ComponentType<{ intentId: IntentId; nameOf: (symbol: Sto
  * its rules, or a note as written.
  */
 export function JournalLineRow(
-  { line, agentId, nameOf, triggerOf, Trade }: Readonly<{
+  { line, nameOf, triggerOf, Trade }: Readonly<{
     line: JournalLine
-    agentId: AgentId
     nameOf: (symbol: StockSymbol) => string
     triggerOf: (id: AutomationId) => AutomationTrigger | undefined
     Trade?: TradeById | undefined
   }>
 ) {
-  if (line._tag === "Rules") return <RulesLine moment={line} agentId={agentId} nameOf={nameOf} />
+  if (line._tag === "Rules") return <RulesLine moment={line} nameOf={nameOf} />
 
   const { entry, story } = line
   // Any trade with its id is drawn whole, whatever its sentence (a switch's doesn't read as a buy or a sale).

@@ -114,12 +114,6 @@ function Lines({ agent, filter }: { readonly agent: ExampleAgent; readonly filte
                 <span className="flex flex-wrap items-center gap-1.5">
                   {agent.stocks.map((symbol) => <TickerChip key={symbol} symbol={symbol} size="sm" />)}
                 </span>
-                <a
-                  href="#rule-changes"
-                  className="inline-flex w-fit items-center gap-1 text-label-sm font-semibold text-blue"
-                >
-                  What changed<Icon name="arrow-right" size={13} />
-                </a>
               </TradeRow>
             ) :
             null}

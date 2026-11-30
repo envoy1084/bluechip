@@ -1,4 +1,4 @@
-import type { IntentId, SigningRequestId, TradeId } from "@bluechip/domain/Ids"
+import type { AgentId, IntentId, SigningRequestId, TradeId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
 import { BluechipApiClient, intentsReactivityKey, liveReactivityKey } from "../../../lib/api/client.ts"
@@ -9,6 +9,11 @@ const reactivityKeys = [intentsReactivityKey, liveReactivityKey]
 /** One intent. */
 export const intentAtom = Atom.family((id: IntentId) =>
   BluechipApiClient.query("intents", "intent", { params: { id }, reactivityKeys })
+)
+
+/** An agent's latest trades: what a batch's trade reads its others from. */
+export const agentIntentsAtom = Atom.family((agentId: AgentId) =>
+  BluechipApiClient.query("intents", "list", { query: { agentId }, reactivityKeys })
 )
 
 /** The route an intent was sent with, every candidate compared, and the gas it paid. */

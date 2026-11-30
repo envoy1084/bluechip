@@ -119,7 +119,6 @@ export function JournalSection({ agent, Trade }: Readonly<{ agent: Agent; Trade?
                 <JournalLineRow
                   key={line.id}
                   line={line}
-                  agentId={agent.id}
                   nameOf={nameOf}
                   triggerOf={(id) => triggers.get(id)}
                   Trade={Trade}
