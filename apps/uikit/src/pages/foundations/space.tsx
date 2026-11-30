@@ -1,5 +1,3 @@
-import { Button } from "@bluechip/ui/components/button"
-import { Input } from "@bluechip/ui/components/input"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
 import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
@@ -32,6 +30,12 @@ const ELEVATION = [
   ["e2", "shadow-e2", "Cards"],
   ["e3", "shadow-e3", "Menus, popovers, a card on hover"],
   ["e4", "shadow-e4", "Dialogs and sheets"]
+] as const
+
+const FOCUS = [
+  ["outline-2 outline-offset-2 outline-blue", "outline-2 outline-offset-2 outline-blue shadow-e1"],
+  ["fields: 1 px blue and a 4 px halo", "shadow-[0_0_0_1px_var(--color-blue),0_0_0_4px_rgba(42,91,255,.12)]"],
+  ["ring-focus", "ring-focus"]
 ] as const
 
 const SURFACES = [
@@ -165,29 +169,14 @@ export function SpacePage() {
         source="packages/ui/src/styles/surfaces.css"
         usedIn={["@bluechip/ui components"]}
       >
-        <InContext className="flex flex-wrap items-center gap-x-10 gap-y-6">
-          <span className="grid justify-items-start gap-2.5">
-            <Button variant="secondary" tabIndex={-1} className="outline-2 outline-offset-2 outline-blue">
-              Review withdrawal
-            </Button>
-            <Token>outline-2 outline-offset-2 outline-blue</Token>
-          </span>
-          <span className="grid w-60 justify-items-start gap-2.5">
-            <Input
-              aria-label="A focused field"
-              defaultValue="Alex Rivera"
-              tabIndex={-1}
-              className="shadow-[0_0_0_1px_var(--color-blue),0_0_0_4px_rgba(42,91,255,.12)]"
-            />
-            <Token>fields: 1 px blue and a 4 px halo</Token>
-          </span>
-          <span className="grid justify-items-start gap-2.5">
-            <span className="grid h-[38px] w-40 place-items-center rounded-md bg-white text-body-sm text-g-600 ring-focus">
-              Your own control
-            </span>
-            <Token>ring-focus</Token>
-          </span>
-        </InContext>
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3">
+          {FOCUS.map(([token, className]) => (
+            <li key={token} className="grid gap-3 rounded-lg bg-white p-4 shadow-e1">
+              <span className={cn("h-[38px] rounded-md bg-white", className)} />
+              <Token>{token}</Token>
+            </li>
+          ))}
+        </ul>
         <UsageNote when="On :focus-visible; never remove it." />
       </KitSection>
     </KitPage>

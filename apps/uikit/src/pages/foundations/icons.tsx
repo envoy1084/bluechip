@@ -1,7 +1,5 @@
-import { Button } from "@bluechip/ui/components/button"
 import { Empty, EmptyDescription, EmptyTitle } from "@bluechip/ui/components/empty"
 import { InputGroup, InputGroupInput } from "@bluechip/ui/components/input-group"
-import { CopyIcon } from "@bluechip/ui/icons/copy-icon"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
 import { Asset } from "../../kit/AssetActions.tsx"
@@ -71,8 +69,6 @@ function IconFinder() {
 }
 
 export function IconsPage() {
-  const [copied, setCopied] = useState(false)
-
   return (
     <KitPage
       title="Icons"
@@ -84,20 +80,6 @@ export function IconsPage() {
         source="@bluechip/ui/icons/icon"
         usedIn={["every feature"]}
       >
-        <InContext frame="sheet" className="grid gap-3">
-          <p className="inline-flex items-center gap-1.5 text-label-sm text-g-600">
-            <Icon name="shield" size={14} />Nothing was bought. Your cash is where it was.
-          </p>
-          <span className="flex items-start gap-1.5 text-label-sm font-[550] text-blue">
-            <Icon name="face-id" size={14} className="mt-px" />Over its $100 limit, so it needs your approval.
-          </span>
-          <span className="flex items-start gap-1.5 text-label-sm font-[550] text-warn">
-            <Icon name="clock" size={14} className="mt-px" />Waiting: prices are paused. It tries again at 14:30.
-          </span>
-          <Button variant="secondary" size="sm" className="justify-self-start" onClick={() => setCopied(true)}>
-            <CopyIcon copied={copied} />Copy address
-          </Button>
-        </InContext>
         <StateSwitch
           label="Size"
           states={[14, 16, 20, 24].map((size) => ({
@@ -117,8 +99,7 @@ export function IconsPage() {
           props={[
             ["name", "One of the names below; the type checks it."],
             ["size", "14 in captions, 16 in dense rows and small buttons, 20 by default, 24 for emphasis."],
-            ["label", "Makes it an image with a name; without one it's hidden from screen readers."],
-            ["CopyIcon copied", "Copy that turns into a check once copied."]
+            ["label", "Makes it an image with a name; without one it's hidden from screen readers."]
           ]}
           copy={[
             "Face ID's icon on whatever asks for Face ID; the shield beside what a limit did; stop-sign for blocked."

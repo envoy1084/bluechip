@@ -1,5 +1,3 @@
-import { Price, PriceChange } from "@bluechip/ui/bluechip/price-change"
-import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import {
   formatChange,
   formatDate,
@@ -11,7 +9,7 @@ import {
   formatTime
 } from "@bluechip/ui/lib/format"
 import type { ReactNode } from "react"
-import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
+import { KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 
 const SCALE = [
   ["display-1", "64 / 1, −4.5%", "text-display-1 font-semibold", "$12,480.36"],
@@ -76,14 +74,6 @@ export function TypePage() {
         source="packages/ui/src/styles/theme.css"
         usedIn={["every feature"]}
       >
-        <InContext frame="phone" className="grid gap-1.5">
-          <span className="text-label-sm font-medium text-g-500">Tech picker</span>
-          <b className="text-title-1 font-semibold">Approve this trade?</b>
-          <p className="text-body-sm text-g-600">
-            It wants to buy $150.00 of Nvidia. That's over its $100 limit, so it needs your approval.
-          </p>
-          <span className="text-caption text-g-500">2 min ago</span>
-        </InContext>
         <div className="grid divide-y divide-g-100 rounded-lg bg-white px-5 shadow-e1">
           {SCALE.map(([token, spec, className, sample]) => (
             <div key={token} className="grid items-baseline gap-1 py-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-6">
@@ -96,11 +86,7 @@ export function TypePage() {
           ))}
           <div className="grid items-baseline gap-1 py-4 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-6">
             <Token>font-pixel</Token>
-            <span className="flex flex-wrap gap-2">
-              <TickerChip symbol="NVDA" size="lg" />
-              <TickerChip symbol="AAPL" size="lg" />
-              <TickerChip symbol="TSLA" size="lg" />
-            </span>
+            <p className="font-pixel text-title-2 font-extrabold tracking-[.05em] text-ink">NVDA AAPL TSLA</p>
           </div>
         </div>
         <UsageNote
@@ -118,18 +104,6 @@ export function TypePage() {
         source="@bluechip/ui/lib/format"
         usedIn={["every feature"]}
       >
-        <InContext frame="phone" className="grid gap-3">
-          <span className="flex items-center gap-2">
-            <TickerChip symbol="NVDA" />
-            <span className="text-body-sm font-semibold">Nvidia</span>
-          </span>
-          <Price price={181.42} change={1.86} changeAmount={3.31} size="xl" flash={false} />
-          <span className="text-label text-g-500">
-            Your 12.4 shares are worth{" "}
-            <b className="font-semibold text-ink tabular-nums">{formatMoney(2249.61)}</b>, today{" "}
-            <PriceChange value={1.86} size="sm" />
-          </span>
-        </InContext>
         <dl className="grid divide-y divide-g-100 rounded-lg bg-white px-5 shadow-e1">
           {FORMATS.map(([name, example, rule]) => (
             <div

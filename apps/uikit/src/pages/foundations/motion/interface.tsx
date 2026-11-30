@@ -1,5 +1,3 @@
-import { Price } from "@bluechip/ui/bluechip/price-change"
-import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Button } from "@bluechip/ui/components/button"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -93,10 +91,6 @@ export function NumberRollSection() {
           format={formatMoney}
           className="text-[40px] leading-[1.2] font-semibold tracking-[-0.04em]"
         />
-        <span className="inline-flex items-center gap-2.5 rounded-[12px] bg-white py-1.5 pr-2.5 pl-1.5 shadow-e1">
-          <TickerChip symbol="NVDA" />
-          <Price price={price} change={((price - 178.1) / 178.1) * 100} />
-        </span>
         <span className="flex gap-2">
           <Button
             variant="secondary"

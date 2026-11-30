@@ -1,185 +1,128 @@
-import { AllocationDonut } from "@bluechip/ui/bluechip/allocation-donut"
-import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
-import { CASH_SYMBOL, TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
-import { Button } from "@bluechip/ui/components/button"
 import { cn } from "@bluechip/ui/lib/cn"
 import { TICKERS } from "@bluechip/ui/lib/tickers"
-import type { ReactNode } from "react"
-import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
+import { type CSSProperties, useEffect, useState } from "react"
+import { KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { BRAND, MEANINGS, NEUTRALS, SERIES, type Swatch } from "./colour/tokens.ts"
 
-function Token({ children }: { readonly children: ReactNode }) {
+// A token's value as the theme defines it, read from its custom property on the page.
+const tokenValue = (token: string): string =>
+  getComputedStyle(document.documentElement).getPropertyValue(`--color-${token}`).trim()
+
+/** A colour you can press to copy: its hex, or "Copied" for a moment. */
+function CopyColour(
+  { hex, label, use, className, style }: {
+    readonly hex: string
+    readonly label: string
+    readonly use?: string | undefined
+    readonly className?: string | undefined
+    readonly style?: CSSProperties | undefined
+  }
+) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1200)
+    return () => clearTimeout(timer)
+  }, [copied])
+
   return (
-    <code className="w-fit rounded-[5px] bg-white px-1.5 py-px font-mono text-[11.5px] text-g-700 shadow-[inset_0_0_0_1px_var(--color-g-200)]">
-      {children}
-    </code>
+    <li>
+      <button
+        type="button"
+        aria-label={`Copy ${label}, ${hex}`}
+        onClick={() => void navigator.clipboard.writeText(hex).then(() => setCopied(true), () => undefined)}
+        className="grid w-full cursor-pointer content-start gap-2 rounded-lg bg-white p-2 pb-3 text-left shadow-e1 transition-shadow duration-fast ease-brand hover:shadow-e3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+      >
+        <span className={cn("h-14 rounded-md shadow-[inset_0_0_0_1px_rgba(10,11,13,.06)]", className)} style={style} />
+        <span className="grid gap-0.5 px-1">
+          <span className="text-label font-semibold">{label}</span>
+          <span className="font-mono text-caption-sm text-g-500 uppercase">{copied ? "Copied" : hex}</span>
+          {use === undefined ? null : <span className="text-caption text-g-500">{use}</span>}
+        </span>
+      </button>
+    </li>
   )
+}
+
+function TokenSwatch({ swatch }: { readonly swatch: Swatch }) {
+  const [hex] = useState(() => tokenValue(swatch.token))
+  return <CopyColour hex={hex} label={swatch.token} use={swatch.use} className={swatch.className} />
 }
 
 function Swatches({ swatches }: { readonly swatches: ReadonlyArray<Swatch> }) {
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
-      {swatches.map((swatch) => (
-        <li key={swatch.token} className="grid content-start gap-2 rounded-lg bg-white p-2 pb-3 shadow-e1">
-          <span className={cn("h-14 rounded-md shadow-[inset_0_0_0_1px_rgba(10,11,13,.06)]", swatch.className)} />
-          <span className="grid gap-0.5 px-1">
-            <span className="text-label font-semibold">{swatch.token}</span>
-            <span className="font-mono text-caption-sm text-g-500 uppercase">{swatch.hex}</span>
-            {swatch.use === undefined ? null : <span className="text-caption text-g-500">{swatch.use}</span>}
-          </span>
-        </li>
-      ))}
+      {swatches.map((swatch) => <TokenSwatch key={swatch.token} swatch={swatch} />)}
     </ul>
   )
 }
 
 export function ColourPage() {
   return (
-    <KitPage
-      title="Colour"
-      intro="The theme's colours and every stock's own."
-    >
-      <KitSection
-        name="Brand"
-        purpose="Base Blue and the brights."
-        source="packages/ui/src/styles/theme.css"
-        usedIn={["every feature"]}
-      >
-        <InContext className="flex flex-wrap items-center gap-3">
-          <Button>Buy with Face ID</Button>
-          <a href="#brand" className="text-body-sm font-[550] text-blue">See all activity</a>
-          <span className="rounded-md bg-blue-50 px-3 py-2 text-label text-blue shadow-[inset_0_0_0_1px_var(--color-info-line)]">
-            Picked
-          </span>
-        </InContext>
+    <KitPage title="Colour" intro="The theme's colours and every stock's own. Press a swatch to copy it.">
+      <KitSection name="Brand" purpose="Base Blue and the brights." source="packages/ui/src/styles/theme.css">
         <Swatches swatches={BRAND} />
-        <UsageNote
-          when="Blue says you can press it."
-          copy={["Never pair blue and loss red as equals; red is only for what went wrong or can't be undone."]}
-        />
+        <UsageNote when="Blue says you can press it." />
       </KitSection>
 
       <KitSection
         name="Neutrals"
         purpose="The canvas, cards and the greys of text."
         source="packages/ui/src/styles/theme.css"
-        usedIn={["every feature"]}
       >
-        <InContext className="grid gap-1">
-          <span className="text-label-sm font-medium text-g-500">Sunday, 30 November</span>
-          <b className="text-title-2 font-semibold text-ink">Good morning, Alex</b>
-          <p className="text-body-sm text-g-600">The US market opens at 14:30 your time.</p>
-        </InContext>
         <Swatches swatches={NEUTRALS} />
         <UsageNote when="Ink for values, g-600 for body." />
       </KitSection>
 
       <KitSection
         name="Meaning"
-        purpose="Gain, loss, warn and info."
+        purpose="Gain, loss, warn and info: text, wash, line."
         source="packages/ui/src/styles/theme.css"
-        usedIn={["lib/intentStatus", "lib/agentState", "lib/automationWords", "every StatusPill"]}
       >
-        <InContext className="flex flex-wrap items-center gap-2">
-          <StatusPill tone="positive">Filled</StatusPill>
-          <StatusPill tone="negative">Blocked</StatusPill>
-          <StatusPill tone="attention">Waiting</StatusPill>
-          <StatusPill tone="pending">Needs your approval</StatusPill>
-          <StatusPill tone="neutral">Declined</StatusPill>
-        </InContext>
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
-          {MEANINGS.map((meaning) => (
-            <li key={meaning.name} className="grid gap-3 rounded-lg bg-white p-3 shadow-e1">
-              <span className="flex h-14 overflow-hidden rounded-md shadow-[inset_0_0_0_1px_rgba(10,11,13,.06)]">
-                {meaning.swatches.map((swatch) => (
-                  <span
-                    key={swatch.token}
-                    className={cn("flex-1", swatch.className)}
-                  />
-                ))}
-              </span>
-              <span className="grid gap-1">
-                <span className={cn("text-label font-semibold", meaning.text)}>{meaning.name}</span>
-                <span className="text-caption text-g-500">{meaning.use}</span>
-                <span className="flex flex-wrap gap-1">
-                  {meaning.swatches.map((swatch) => <Token key={swatch.token}>{swatch.token}</Token>)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <UsageNote
-          when="Never colour alone: a word or a sign too."
-          copy={[
-            "Colour never carries meaning alone: a pill has its word, a change has its sign (+ or a true minus).",
-            "Screens take a status's tone and words from one map per concept in lib/, never their own."
-          ]}
-        />
+        {MEANINGS.map((meaning) => (
+          <div key={meaning.name} className="grid gap-2">
+            <span className={cn("text-label font-semibold", meaning.text)}>
+              {meaning.name} <span className="font-normal text-g-500">{meaning.use}</span>
+            </span>
+            <Swatches swatches={meaning.swatches} />
+          </div>
+        ))}
+        <UsageNote when="Never colour alone." copy={["A word or a sign goes with every colour of meaning."]} />
       </KitSection>
 
       <KitSection
         name="Chart series"
         purpose="The order charts colour their parts."
         source="packages/ui/src/styles/theme.css"
-        usedIn={["portfolio", "agents"]}
       >
-        <InContext className="flex h-4 overflow-hidden rounded-full p-0">
-          {SERIES.map((swatch) => <span key={swatch.token} className={cn("flex-1", swatch.className)} />)}
-        </InContext>
         <Swatches swatches={SERIES} />
         <UsageNote when="Cash is grey and last." />
       </KitSection>
 
-      <KitSection
-        name="Tickers"
-        purpose="Every stock in its company's colours."
-        source="@bluechip/ui/lib/tickers"
-        usedIn={["activity", "agents", "assistant", "automations", "intents", "landing", "portfolio", "stocks"]}
-      >
-        <InContext className="grid items-center gap-6 sm:grid-cols-[180px_minmax(0,1fr)]">
-          <AllocationDonut
-            slices={[
-              { id: "NVDA", label: "Nvidia", current: 32 },
-              { id: "AAPL", label: "Apple", current: 24 },
-              { id: "MSFT", label: "Microsoft", current: 18 },
-              { id: "TSLA", label: "Tesla", current: 11 },
-              { id: "cash", label: "Cash", current: 15 }
-            ]}
-          />
-          <span className="flex flex-wrap gap-2">
-            {TICKERS.map((ticker) => <TickerChip key={ticker.symbol} symbol={ticker.symbol} size="lg" />)}
-            <TickerChip symbol={CASH_SYMBOL} size="lg" />
-            <TickerChip symbol="XYZ" size="lg" unavailable />
-          </span>
-        </InContext>
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
-          {TICKERS.map((ticker) => (
-            <li key={ticker.symbol} className="flex items-center gap-3 rounded-lg bg-white p-3 shadow-e1">
-              <TickerChip symbol={ticker.symbol} />
-              <span className="grid min-w-0 flex-1 gap-0.5">
-                <span className="text-label font-semibold">{ticker.name}</span>
-                <span className="font-mono text-caption-sm text-g-500 uppercase">
-                  {ticker.colors.top} {ticker.colors.bottom}
-                </span>
-              </span>
-              <span
-                aria-hidden
-                className="size-6 rounded-full shadow-[inset_0_0_0_1px_rgba(10,11,13,.08)]"
+      <KitSection name="Tickers" purpose="Every stock in its company's colours." source="@bluechip/ui/lib/tickers">
+        {TICKERS.map((ticker) => (
+          <div key={ticker.symbol} className="grid gap-2">
+            <span className="text-label font-semibold">
+              {ticker.name} <span className="font-normal text-g-500">{ticker.symbol}</span>
+            </span>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
+              <CopyColour
+                hex={ticker.colors.top}
+                label="Top"
+                style={{ background: ticker.colors.top }}
+              />
+              <CopyColour
+                hex={ticker.colors.bottom}
+                label="Bottom, and charts"
                 style={{ background: ticker.colors.bottom }}
               />
-            </li>
-          ))}
-        </ul>
+              <CopyColour hex={ticker.colors.text} label="Text" style={{ background: ticker.colors.text }} />
+            </ul>
+          </div>
+        ))}
         <UsageNote
-          when="Every stock is a TickerChip."
-          props={[
-            [
-              "TICKERS, findTicker, tickerColors",
-              "The stocks bluechip trades with their colours; any other symbol is Base Blue."
-            ],
-            ["TickerChip unavailable", "A stock bluechip doesn't trade, struck through and grey."]
-          ]}
-          copy={["Cash is USDC, the one neutral chip, with its coin."]}
+          when="A stock's chip and its slice."
+          props={[["tickerColors(symbol)", "Its top, bottom and text; any other symbol is Base Blue."]]}
         />
       </KitSection>
     </KitPage>

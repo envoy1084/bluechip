@@ -1,5 +1,4 @@
 import { LogoMark } from "@bluechip/ui/bluechip/logo"
-import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { BaseLogo } from "@bluechip/ui/logos/base"
 import { companyLogos } from "@bluechip/ui/logos/company"
 import { UsdcLogo } from "@bluechip/ui/logos/usdc"
@@ -38,7 +37,7 @@ export function AppIconSection() {
           </span>
         ))}
       </InContext>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {APP_ICONS.map(([file, use, size, bleed, mark]) => (
           <Asset key={file} name={file.replace(".png", "")} label={`${use}, ${size} px`}>
             <AppIconSvg size={size} bleed={bleed} mark={mark} />
@@ -78,7 +77,6 @@ export function PartnerLogosSection() {
           <span className="flex items-center gap-2 text-body-sm font-[550]">
             <BaseLogo size={18} />On Base
           </span>
-          <TickerChip symbol="USDC" />
         </span>
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
           {Object.entries(companyLogos).map(([symbol, CompanyLogo]) => (
@@ -86,7 +84,7 @@ export function PartnerLogosSection() {
               <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-white shadow-e1 [&_svg]:h-auto [&_svg]:max-h-5 [&_svg]:max-w-6">
                 <CompanyLogo />
               </span>
-              <TickerChip symbol={symbol} size="sm" />
+              <code className="font-mono text-[11px] text-g-500">{symbol}</code>
             </li>
           ))}
         </ul>

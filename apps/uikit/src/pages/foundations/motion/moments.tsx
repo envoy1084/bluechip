@@ -22,8 +22,6 @@ export function SealSection() {
     >
       <InContext frame="phone" className="grid justify-items-center gap-2 py-8 text-center">
         <Seal ref={seal} playing className="mb-1 size-[136px]" label="Passkey saved" />
-        <b className="text-title-2 font-semibold">Your account is ready</b>
-        <p className="text-label-sm text-gain">Passkey saved with Face ID</p>
         <Button variant="secondary" size="sm" onClick={() => seal.current?.play()}>
           <Icon name="refresh" size={14} />Again
         </Button>
@@ -58,8 +56,6 @@ export function ButterflySection() {
           label={`${agent.name}'s butterfly`}
           className="h-[132px] w-[180px]"
         />
-        <b className="text-title-2 font-semibold">{agent.name} is live</b>
-        <p className="text-body-sm text-g-600">Locked with Face ID until 24 Feb. Pause it any time.</p>
         <span className="flex flex-wrap justify-center gap-1.5">
           {AGENTS.map((candidate) => (
             <Button

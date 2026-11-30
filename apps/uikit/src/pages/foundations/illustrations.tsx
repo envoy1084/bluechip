@@ -1,5 +1,3 @@
-import { Button } from "@bluechip/ui/components/button"
-import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from "@bluechip/ui/components/empty"
 import { Illustration, ILLUSTRATION_NAMES, ILLUSTRATIONS } from "@bluechip/ui/illustrations/illustration"
 import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
@@ -41,19 +39,6 @@ export function IllustrationsPage() {
           "settings"
         ]}
       >
-        <InContext frame="phone">
-          <Empty size="md">
-            <Illustration name="butterfly" variant="halftone" size={160} animate className="-my-2" />
-            <EmptyTitle>No agents yet</EmptyTitle>
-            <EmptyDescription>
-              Start one from a template. You set its limits, and it trades only once they're locked.
-            </EmptyDescription>
-            <EmptyContent className="flex flex-wrap justify-center gap-2">
-              <Button>New agent</Button>
-              <Button variant="secondary">Ask the assistant</Button>
-            </EmptyContent>
-          </Empty>
-        </InContext>
         <StateSwitch
           label="Size"
           states={SIZES.map((size) => ({

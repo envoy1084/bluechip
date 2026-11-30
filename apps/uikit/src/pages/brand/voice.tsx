@@ -1,48 +1,33 @@
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
-import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from "@bluechip/ui/components/empty"
 import { InputGroup, InputGroupInput } from "@bluechip/ui/components/input-group"
-import { Toaster } from "@bluechip/ui/components/toast"
 import { ToggleGroup, ToggleGroupItem } from "@bluechip/ui/components/toggle-group"
 import { CopyIcon } from "@bluechip/ui/icons/copy-icon"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
-import { InContext, KitPage, KitSection } from "../../kit/Page.tsx"
+import { KitPage, KitSection } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { BANNED, LEGAL, type Moment, MOMENTS, PRINCIPLES, REWRITES, WORDS } from "./voice/content.ts"
 import { PatternsSection } from "./voice/patterns.tsx"
 
 function MomentCard({ moment }: { readonly moment: Moment }) {
-  const [first, ...rest] = moment.actions
-  const actions = (
-    <>
-      {rest.map((label) => <Button key={label} variant="ghost" size="sm">{label}</Button>)}
-      {first === undefined ?
-        null :
-        <Button size="sm" variant={moment.look === "destructive" ? "secondary" : "primary"}>{first}</Button>}
-    </>
-  )
-
   return (
-    <div className="grid gap-3">
-      <InContext frame="phone">
-        {moment.look === "empty" ?
-          (
-            <Empty size="sm">
-              <EmptyTitle>{moment.title}</EmptyTitle>
-              <EmptyDescription>{moment.body}</EmptyDescription>
-              <EmptyContent className="flex flex-wrap justify-center gap-2">{actions}</EmptyContent>
-            </Empty>
-          ) :
-          (
-            <Alert variant={moment.look} icon={moment.icon}>
-              <AlertTitle>{moment.title}</AlertTitle>
-              <AlertDescription>{moment.body}</AlertDescription>
-              {moment.actions.length === 0 ? null : <AlertAction>{actions}</AlertAction>}
-            </Alert>
-          )}
-      </InContext>
-      <p className="text-body-sm text-g-600">{moment.tone}</p>
+    <div className="grid gap-3 rounded-lg bg-white p-5 shadow-e1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] md:gap-8">
+      <div className="grid content-start gap-1.5">
+        <b className="text-title-3 font-semibold">{moment.title}</b>
+        <p className="text-body-sm text-g-700">{moment.body}</p>
+        {moment.actions.length === 0 ? null : (
+          <p className="flex flex-wrap gap-2 pt-1">
+            {moment.actions.map((action) => (
+              <span key={action} className="rounded-sm px-2.5 py-1 text-label font-[550] text-blue surface-well">
+                {action}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+      <p className="border-t border-g-100 pt-3 text-body-sm text-g-600 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+        {moment.tone}
+      </p>
     </div>
   )
 }
@@ -173,7 +158,6 @@ function Rewrites() {
 export function VoicePage() {
   return (
     <KitPage title="Voice" intro="Talk like a friend who knows markets.">
-      <Toaster />
       <KitSection name="Principles" purpose="Four, in this order." source="brand voice">
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PRINCIPLES.map(([name, rule, example], index) => (
