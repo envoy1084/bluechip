@@ -1,15 +1,12 @@
-// The audit log as `AuditScreen` lays it out: filters, then the log as a table by day, each entry opening its record.
+// The audit log: filters, then the log as a table by day, each entry opening its record.
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { Button } from "@bluechip/ui/components/button"
 import { InputGroup, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
-import { AppScreen } from "../account-frames/AppScreen.tsx"
-import { IllustratedEmpty } from "../account-frames/Empty.tsx"
-import { FilterTabs } from "../account-frames/FilterTabs.tsx"
 import { AuditRow, DAYS } from "./AuditRow.tsx"
-
-export type AuditState = "log" | "nothing" | "noMatch"
 
 const TYPES = [
   { value: "all", label: "Everything", icon: "layers" },
@@ -21,6 +18,8 @@ const TYPES = [
   { value: "device", label: "Devices", icon: "desktop" },
   { value: "channel", label: "Chats", icon: "chat" }
 ] as const satisfies ReadonlyArray<{ value: string; label: string; icon: IconName }>
+
+type AuditType = (typeof TYPES)[number]["value"]
 
 const RANGES = [
   { value: "any", label: "Any time" },
@@ -36,7 +35,14 @@ const head =
   "sticky top-0 z-2 border-y border-g-100 bg-g-50/95 py-2 text-left text-caption font-semibold text-g-500 backdrop-blur-sm"
 
 /** The log as a table under its header, entries under their day with the day's count, then Show older. */
-export function AuditTable() {
+function AuditTable({ type = "all" }: { readonly type?: AuditType }) {
+  const icon = TYPES.find((each) => each.value === type)?.icon
+  const days = DAYS.map(([day, entries]) =>
+    [day, entries.filter((entry) => type === "all" || entry.icon === icon)] as const
+  )
+    .filter(([, entries]) => entries.length > 0)
+  const count = days.reduce((sum, [, entries]) => sum + entries.length, 0)
+
   return (
     <div className="rounded-lg bg-white shadow-e2">
       <table className="w-full border-separate border-spacing-0 text-body-sm">
@@ -52,7 +58,7 @@ export function AuditTable() {
             </th>
           </tr>
         </thead>
-        {DAYS.map(([day, entries], index) => (
+        {days.map(([day, entries], index) => (
           <tbody key={day} aria-label={day}>
             <tr>
               <th
@@ -73,7 +79,7 @@ export function AuditTable() {
         ))}
       </table>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-lg px-4 py-2.5 text-label-sm text-g-500">
-        <span className="tabular-nums">5 entries so far</span>
+        <span className="tabular-nums">{count} {count === 1 ? "entry" : "entries"} so far</span>
         <Button variant="ghost" size="sm">
           Show older<Icon name="chevron-down" size={14} />
         </Button>
@@ -83,11 +89,13 @@ export function AuditTable() {
 }
 
 /** The log's filters: the kind in tabs, then a search, the agent and the days. */
-export function AuditToolbar() {
-  const [type, setType] = useState("all")
+function AuditToolbar({ type, onType }: {
+  readonly type: AuditType
+  readonly onType: (type: AuditType) => void
+}) {
   return (
     <div className="grid gap-3">
-      <FilterTabs label="Kind" value={type} onChange={setType} options={TYPES} />
+      <FilterTabs label="Kind" value={type} onChange={onType} options={TYPES} />
       <div className="flex flex-wrap items-center gap-2">
         <InputGroup size="sm" className="min-w-[200px] flex-1 bg-white">
           <Icon name="search" size={16} />
@@ -116,36 +124,29 @@ export function AuditToolbar() {
   )
 }
 
-export function AuditScreen({ state = "log" }: { readonly state?: AuditState }) {
+/** The log with its filters; a kind with nothing in it says so, with the way back to everything. */
+export function AuditLog() {
+  const [type, setType] = useState<AuditType>("all")
+  const icon = TYPES.find((each) => each.value === type)?.icon
+  const matches = DAYS.some(([, entries]) => entries.some((entry) => type === "all" || entry.icon === icon))
+
   return (
-    <AppScreen
-      title="Audit log"
-      sub="Everything you, your agents and bluechip did"
-      width="wide"
-      actions={
-        <Button variant="secondary" size="sm">
-          <Icon name="download" size={14} />
-          <span className="max-sm:sr-only">Export</span>
-        </Button>
-      }
-    >
-      <AuditToolbar />
-      {state === "log" ? <AuditTable /> : (
+    <div className="grid gap-[18px]">
+      <AuditToolbar type={type} onType={setType} />
+      {matches ? <AuditTable type={type} /> : (
         <div className="rounded-lg bg-white shadow-e2">
           <IllustratedEmpty
             illustration="notebook"
             size={110}
             variant="plain"
             compact
-            title={state === "nothing" ? "Nothing here yet" : "Nothing matches"}
-            action={state === "nothing" ? undefined : <Button variant="secondary" size="sm">Clear filters</Button>}
+            title="Nothing matches"
+            action={<Button variant="secondary" size="sm" onClick={() => setType("all")}>Clear filters</Button>}
           >
-            {state === "nothing" ?
-              "What you, your agents and bluechip do to your account shows here." :
-              "Nothing your account did matches these filters."}
+            Nothing your account did matches these filters.
           </IllustratedEmpty>
         </div>
       )}
-    </AppScreen>
+    </div>
   )
 }

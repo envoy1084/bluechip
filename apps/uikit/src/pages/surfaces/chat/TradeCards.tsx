@@ -37,7 +37,7 @@ function NvidiaQuote({ outside = false }: { readonly outside?: boolean }) {
 }
 
 /** A trade on its way, then filled or failed, as the trade view follows it on Base. */
-export function TradeProgress({ stage, onAgain }: {
+function TradeProgress({ stage, onAgain }: {
   readonly stage: "sending" | "filled" | "failed"
   readonly onAgain?: () => void
 }) {
@@ -65,8 +65,8 @@ export function TradeProgress({ stage, onAgain }: {
 }
 
 /** Your trade from chat: Face ID here sends it, and the card turns into the trade on its way. */
-export function ApprovalExample() {
-  const [stage, setStage] = useState<"asking" | "sending" | "filled">("asking")
+function ApprovalExample({ initial = "asking" }: { readonly initial?: "asking" | "failed" }) {
+  const [stage, setStage] = useState<"asking" | "sending" | "filled" | "failed">(initial)
   const approve = async () => {
     await faceId()
     setStage("sending")
@@ -88,87 +88,56 @@ export function ApprovalExample() {
 
 export function TradeCardSections() {
   return (
-    <>
-      <KitSection
-        name="Trade approval card"
-        purpose="Your own trade from chat, prepared for Face ID, with exactly what it does at the quoted price. Nothing happens unless you approve it here; a request that ran out is prepared again with a fresh quote when you approve."
-        source="@bluechip/ui/bluechip/trade-approval-card"
-        usedIn={["assistant"]}
-      >
-        <InContext frame="card" className="grid justify-items-center">
-          <StateSwitch
-            states={[
-              { label: "Waiting for Face ID", render: () => <ApprovalExample /> },
-              {
-                label: "Prices paused, first trade",
-                render: () => (
-                  <TradeApprovalCard
-                    title="Buy $50.00 of Nvidia"
-                    detail="At the pool's price now, checked against Chainlink's"
-                    preview={<NvidiaQuote />}
-                    warnings={[
-                      "The market is closed, so prices are paused. It trades at the pool's price.",
-                      "The pool's price is further from Chainlink's than usual."
-                    ]}
-                    setsUpAccount
-                    action={<PasskeyButton doneLabel="Sent" onAuthenticate={faceId}>Buy with Face ID</PasskeyButton>}
-                  />
-                )
-              },
-              {
-                label: "Face ID cancelled",
-                render: () => (
-                  <TradeApprovalCard
-                    title="Buy $50.00 of Nvidia"
-                    detail="At the pool's price now, checked against Chainlink's"
-                    preview={<NvidiaQuote outside />}
-                    problem="You cancelled Face ID, so nothing was bought. Approve it when you're ready."
-                    action={
-                      <PasskeyButton doneLabel="Sent" onAuthenticate={faceIdCancelled}>Buy with Face ID</PasskeyButton>
-                    }
-                  />
-                )
-              }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="Only for a trade you sign yourself. An agent's trade over its largest trade waits in approvals instead, and its card in chat follows it live."
-          props={[
-            ["title, detail", "The trade in words (Buy $50.00 of Nvidia), and the price it's at."],
-            ["preview", "The quote's rows: pay, price, get, the fair price check, the least out."],
-            ["warnings", "Prices paused, or the pool further from Chainlink's than usual."],
-            ["setsUpAccount", "This trade also sets up your account on Base."],
-            ["action", "A PasskeyButton: Buy with Face ID or Sell with Face ID, done as Sent."]
+    <KitSection
+      name="Trade approval card"
+      purpose="Your own trade from chat, sent with Face ID."
+      source="@bluechip/ui/bluechip/trade-approval-card"
+      usedIn={["assistant"]}
+    >
+      <InContext frame="card" className="grid justify-items-center">
+        <StateSwitch
+          states={[
+            { label: "Waiting for Face ID", render: () => <ApprovalExample /> },
+            {
+              label: "Prices paused",
+              render: () => (
+                <TradeApprovalCard
+                  title="Buy $50.00 of Nvidia"
+                  detail="At the pool's price now, checked against Chainlink's"
+                  preview={<NvidiaQuote />}
+                  warnings={["The market is closed, so prices are paused. It trades at the pool's price."]}
+                  setsUpAccount
+                  action={<PasskeyButton doneLabel="Sent" onAuthenticate={faceId}>Buy with Face ID</PasskeyButton>}
+                />
+              )
+            },
+            {
+              label: "Face ID cancelled",
+              render: () => (
+                <TradeApprovalCard
+                  title="Buy $50.00 of Nvidia"
+                  detail="At the pool's price now, checked against Chainlink's"
+                  preview={<NvidiaQuote outside />}
+                  problem="You cancelled Face ID, so nothing was bought. Approve it when you're ready."
+                  action={
+                    <PasskeyButton doneLabel="Sent" onAuthenticate={faceIdCancelled}>Buy with Face ID</PasskeyButton>
+                  }
+                />
+              )
+            },
+            { label: "Didn't go through", render: () => <ApprovalExample initial="failed" /> }
           ]}
-          copy={["The button says what it does and how: Buy with Face ID."]}
         />
-      </KitSection>
-
-      <KitSection
-        name="Trade in chat"
-        purpose="A trade once it's on its way, followed live: the wait, then what it bought with its receipt, or that it didn't go through. The intents feature draws it; the chat puts it in a quiet card."
-        source="@bluechip/ui/bluechip/trade-receipt"
-        usedIn={["assistant", "intents"]}
-      >
-        <InContext frame="card" className="grid justify-items-center">
-          <StateSwitch
-            states={[
-              { label: "Filled", render: () => <TradeProgress stage="filled" /> },
-              { label: "On its way", render: () => <TradeProgress stage="sending" /> },
-              { label: "Failed", render: () => <TradeProgress stage="failed" /> }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="In place of the approval card once you signed, and for every agent trade the assistant asked for (tagged Agent trade)."
-          props={[
-            ["Outcome tone", "pending while Base takes it, success once filled, failure when refused."],
-            ["TradeFill", "What filled: paid, shares and price, with the transaction on Base."]
-          ]}
-          copy={["A failure says what didn't happen: Nothing was bought."]}
-        />
-      </KitSection>
-    </>
+      </InContext>
+      <UsageNote
+        when="Only for a trade you sign"
+        props={[
+          ["preview", "The quote: pay, price, get, the fair price check."],
+          ["warnings", "Prices paused, or the pool far from Chainlink's."],
+          ["action", "A PasskeyButton; the card becomes the trade on its way."]
+        ]}
+        copy={["A failure says what didn't happen: Nothing was bought."]}
+      />
+    </KitSection>
   )
 }

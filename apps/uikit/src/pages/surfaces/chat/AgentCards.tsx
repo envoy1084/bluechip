@@ -1,11 +1,13 @@
 // The chat's agent cards: an agent drafted from your words, locked with Face ID (`DraftAgentCard` in the web), and a
 // change, renewal or removal signed in place (`PolicyChangeCard`).
+import { AgentCard } from "@bluechip/ui/bluechip/agent-card"
 import { AgentDraftCard } from "@bluechip/ui/bluechip/agent-draft-card"
+import type { ChatCardStatus } from "@bluechip/ui/bluechip/chat-card"
 import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { PolicyChangeCard, type PolicyRuleChange } from "@bluechip/ui/bluechip/policy-change-card"
 import { WorstCaseCard } from "@bluechip/ui/bluechip/worst-case-card"
-import { ButtonLink } from "@bluechip/ui/components/button"
+import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Switch } from "@bluechip/ui/components/switch"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
@@ -64,7 +66,26 @@ function DraftAutomations() {
   )
 }
 
-function DraftAgent({ landed = false }: { readonly landed?: boolean }) {
+const GLANCE = (
+  <AgentCard
+    layout="glance"
+    stocks={["NVDA", "AAPL"]}
+    direction="Buys and sells"
+    stats={[{ label: "A day", value: "$250" }, { label: "Per trade", value: "$100" }, {
+      label: "Trades a day",
+      value: "5"
+    }]}
+  />
+)
+
+/** A drafted agent; Lock with Face ID turns it into the live agent. */
+function DraftAgent() {
+  const [landed, setLanded] = useState(false)
+  const lock = async () => {
+    await faceId()
+    setLanded(true)
+  }
+
   return (
     <AgentDraftCard
       tag={landed ? "New agent" : "Draft agent"}
@@ -73,6 +94,7 @@ function DraftAgent({ landed = false }: { readonly landed?: boolean }) {
       detail="Runs for 90 days once locked. Pause it any time."
       can={PICKER_RULES.can}
       never={PICKER_RULES.never}
+      glance={GLANCE}
       worstCase={<WorstCaseCard tone="quiet">{WORST_CASE}</WorstCaseCard>}
       state={landed ? "Active" : "Draft"}
       tone={landed ? "done" : "waiting"}
@@ -80,7 +102,7 @@ function DraftAgent({ landed = false }: { readonly landed?: boolean }) {
       footer={landed ? OPEN_AGENT : (
         <>
           <ButtonLink variant="ghost" render={<ExampleLink />}>Customize</ButtonLink>
-          <PasskeyButton doneLabel="Sent" onAuthenticate={faceId}>Lock with Face ID</PasskeyButton>
+          <PasskeyButton doneLabel="Sent" onAuthenticate={lock}>Lock with Face ID</PasskeyButton>
         </>
       )}
     >
@@ -111,126 +133,105 @@ const CHANGES: ReadonlyArray<PolicyRuleChange> = [
   { title: "Cash reserve", change: "added", fields: [{ label: "Keep in cash", before: null, after: "$200" }] }
 ]
 
+/** A change to an agent's rules; approving it with Face ID puts the new rules in force. */
+function PolicyChange({ action }: { readonly action: "update" | "renew" | "remove" }) {
+  const [done, setDone] = useState(false)
+  const approve = async () => {
+    await faceId()
+    setDone(true)
+  }
+  const button = { update: "Approve with Face ID", renew: "Renew with Face ID", remove: "Remove with Face ID" }[action]
+  const outcome = {
+    update: ["Nimbus's new rules are in force", "It trades inside them from now on."],
+    renew: ["Nimbus runs for 90 more days", "Same rules, new key."],
+    remove: ["Nimbus is removed", "Your stocks and cash stay in your account."]
+  }[action]
+
+  return (
+    <PolicyChangeCard
+      action={action}
+      agentId={NIMBUS.id}
+      name={NIMBUS.name}
+      note={done ?
+        "Nothing to approve here now." :
+        action === "update" ?
+        "Its new rules are locked onchain once you approve." :
+        action === "renew" ?
+        "Nimbus ran out. Renewing locks the same rules with a new key for 90 more days." :
+        "It stops for good. Your stocks and cash stay in your account."}
+      {...(action === "update" ? { changes: CHANGES, looser: true } : {})}
+      {...(action === "remove" ? {} : { glance: GLANCE, can: PICKER_RULES.can, never: PICKER_RULES.never })}
+      state={done ? (action === "remove" ? "Removed" : "Active") : "Waiting for Face ID"}
+      tone={done ? "done" : "waiting"}
+      footer={done ? OPEN_AGENT : <PasskeyButton doneLabel="Sent" onAuthenticate={approve}>{button}</PasskeyButton>}
+    >
+      {done ? <Outcome tone="success" title={outcome[0]} description={outcome[1]} /> : undefined}
+    </PolicyChangeCard>
+  )
+}
+
+/** Pausing an agent from chat: confirm and it's paused in place. */
+function PauseAgent() {
+  const [status, setStatus] = useState<ChatCardStatus>("pending")
+  const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null)
+  const answer = (to: "confirm" | "dismiss") => {
+    setBusy(to)
+    setTimeout(() => {
+      setBusy(null)
+      setStatus(to === "confirm" ? "applied" : "dismissed")
+    }, 700)
+  }
+
+  return (
+    <div className="grid gap-3">
+      <AgentCard
+        layout="control"
+        action="pause"
+        agentName={NIMBUS.name}
+        status={status}
+        busy={busy}
+        onConfirm={() => answer("confirm")}
+        onDismiss={() => answer("dismiss")}
+      />
+      {status === "pending" ?
+        null :
+        (
+          <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setStatus("pending")}>
+            <Icon name="refresh" size={14} />Ask again
+          </Button>
+        )}
+    </div>
+  )
+}
+
 export function AgentCardSections() {
   return (
-    <>
-      <KitSection
-        name="Agent draft card"
-        purpose="An agent drafted from chat: what it can and never does, the most it could do on its worst day, the automations its template comes with, Customize to change it in the new-agent flow, and Face ID to lock it."
-        source="@bluechip/ui/bluechip/agent-draft-card"
-        usedIn={["assistant", "landing"]}
-      >
-        <InContext frame="card" className="grid justify-items-center">
-          <StateSwitch
-            states={[
-              { label: "Draft", render: () => <DraftAgent /> },
-              { label: "Locked", render: () => <DraftAgent landed /> }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="When the assistant drafts an agent. Nothing is onchain until Lock with Face ID; Customize opens the new-agent flow on the draft."
-          props={[
-            ["can, never", "Its rules in words, from its policies."],
-            ["worstCase", "A quiet WorstCaseCard: the most it could spend on its worst day."],
-            ["automations", "The template's automations, each kept or left out by its switch."],
-            ["state, tone", "Draft and waiting, then the agent's state once it's live."],
-            ["children", "An Outcome once it lands, in place of the rules."]
+    <KitSection
+      name="Agent cards"
+      purpose="Making, changing and pausing an agent from chat."
+      source="@bluechip/ui/bluechip/agent-card"
+      usedIn={["assistant", "landing"]}
+    >
+      <InContext frame="card" className="grid justify-items-center">
+        <StateSwitch
+          states={[
+            { label: "Draft", render: () => <DraftAgent /> },
+            { label: "Change", render: () => <PolicyChange action="update" /> },
+            { label: "Renew", render: () => <PolicyChange action="renew" /> },
+            { label: "Remove", render: () => <PolicyChange action="remove" /> },
+            { label: "Pause", render: () => <PauseAgent /> }
           ]}
-          copy={["Never lines start with what it never does: Never send money out of your account."]}
         />
-      </KitSection>
-
-      <KitSection
-        name="Policy change card"
-        purpose="A change, renewal or removal of an agent, signed with Face ID in the conversation: each rule's change (tighter, looser, added, removed), a warning when it gives the agent more room, and its rules as they'll be locked."
-        source="@bluechip/ui/bluechip/policy-change-card"
-        usedIn={["assistant"]}
-      >
-        <InContext frame="card" className="grid justify-items-center">
-          <StateSwitch
-            states={[
-              {
-                label: "Change",
-                render: () => (
-                  <PolicyChangeCard
-                    action="update"
-                    agentId={NIMBUS.id}
-                    name={NIMBUS.name}
-                    note="Its new rules are locked onchain once you approve."
-                    changes={CHANGES}
-                    looser
-                    can={["Buy and sell Nvidia", "Trade up to $150 at a time"]}
-                    never={["Send money out of your account"]}
-                    state="Waiting for Face ID"
-                    footer={
-                      <PasskeyButton doneLabel="Sent" onAuthenticate={faceId}>Approve with Face ID</PasskeyButton>
-                    }
-                  />
-                )
-              },
-              {
-                label: "Renew",
-                render: () => (
-                  <PolicyChangeCard
-                    action="renew"
-                    agentId={NIMBUS.id}
-                    name={NIMBUS.name}
-                    note="Nimbus ran out. Renewing locks the same rules with a new key for 90 more days."
-                    can={PICKER_RULES.can}
-                    never={PICKER_RULES.never}
-                    state="Waiting for Face ID"
-                    footer={<PasskeyButton doneLabel="Sent" onAuthenticate={faceId}>Renew with Face ID</PasskeyButton>}
-                  />
-                )
-              },
-              {
-                label: "Remove",
-                render: () => (
-                  <PolicyChangeCard
-                    action="remove"
-                    agentId={NIMBUS.id}
-                    name={NIMBUS.name}
-                    note="It stops for good. Your stocks and cash stay in your account."
-                    state="Waiting for Face ID"
-                    footer={<PasskeyButton doneLabel="Sent" onAuthenticate={faceId}>Remove with Face ID</PasskeyButton>}
-                  />
-                )
-              },
-              {
-                label: "Done",
-                render: () => (
-                  <PolicyChangeCard
-                    action="update"
-                    agentId={NIMBUS.id}
-                    name={NIMBUS.name}
-                    note="Nothing to approve here now."
-                    state="Active"
-                    tone="done"
-                    footer={OPEN_AGENT}
-                  >
-                    <Outcome
-                      tone="success"
-                      title="Nimbus's new rules are in force"
-                      description="Base took the change. It trades inside them from now on."
-                    />
-                  </PolicyChangeCard>
-                )
-              }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="For any change to an agent's onchain rules asked in chat. A draft's removal needs no Face ID, so its card only says it happened."
-          props={[
-            ["action", "update, renew or remove: the tag, icon and button follow it."],
-            ["changes", "Each rule that moved, with its fields before and after."],
-            ["looser", "Warns that the change gives the agent more room."],
-            ["footer", "The Face ID button while it waits, Open agent once it's done."]
-          ]}
-          copy={["The note says what approving does: Its new rules are locked onchain once you approve."]}
-        />
-      </KitSection>
-    </>
+      </InContext>
+      <UsageNote
+        when="When chat makes or changes an agent"
+        props={[
+          ["glance", "AgentCard layout=\"glance\": its stocks, direction and numbers."],
+          ["changes, looser", "Each rule that moved; looser warns it gets more room."],
+          ["layout=\"control\"", "Pause or resume, confirmed in place without Face ID."]
+        ]}
+        copy={["Never lines start with what it never does: Never send money out of your account."]}
+      />
+    </KitSection>
   )
 }

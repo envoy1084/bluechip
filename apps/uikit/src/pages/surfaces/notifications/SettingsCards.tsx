@@ -1,11 +1,12 @@
 // The notification settings page's cards: Telegram, push on each device, quiet hours, and every kind with a switch
 // per channel (`components/settings/` in the web's notifications feature).
+import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Switch } from "@bluechip/ui/components/switch"
 import { TimePicker } from "@bluechip/ui/components/time-picker"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useState } from "react"
-import { SettingsRow, SettingsSection } from "../account-frames/AppScreen.tsx"
 import { ExampleLink } from "../account-frames/ExampleLink.tsx"
 import { type Channel, CHANNEL_LABELS, type KindExample, SECTIONS } from "./examples.ts"
 
@@ -18,48 +19,50 @@ const COLUMNS: ReadonlyArray<Channel> = ["inApp", "push", "telegram"]
 // Each switch takes a 44 px tap around it, so the columns are easy to hit on a phone.
 const HIT_AREA = "after:absolute after:-inset-x-[3px] after:-inset-y-[11px] after:content-['']"
 
-/** The linked chats, and linking one with a one-time code sent to bluechip's bot. */
+/** The linked chats, and linking one with a one-time code sent to bluechip's bot: Link, the code, then linked. */
 export function TelegramCard({ state }: { readonly state: TelegramState }) {
+  const [step, setStep] = useState(state)
+
   return (
     <SettingsSection
       title="Telegram"
-      description="Talk to the same assistant in Telegram and get your notifications there. Nothing is signed there."
+      description="The same assistant and your notifications, in Telegram. Nothing is signed there."
       illustration="plane"
     >
-      {state === "linked" ?
+      {step === "linked" ?
         (
           <SettingsRow title="Telegram (Maya)" description="Linked on 21 Nov 2026.">
-            <Button variant="secondary" size="sm">Unlink</Button>
+            <Button variant="secondary" size="sm" onClick={() => setStep("unlinked")}>Unlink</Button>
           </SettingsRow>
         ) :
         null}
-      {state === "code" ?
+      {step === "code" ?
         (
           <div className="grid gap-3 py-4">
             <p className="text-[13.5px] text-g-600">
-              Open bluechip's bot and tap Start: this chat links itself. The link works once, for 10 minutes.
+              Open bluechip's bot and tap Start. The link works once, for 10 minutes.
             </p>
             <ButtonLink size="sm" className="justify-self-start" render={<ExampleLink />}>
               <Icon name="arrow-up-right" size={14} />Open Telegram
             </ButtonLink>
-            <p className="text-[13px] text-g-500">Telegram on another device? Send @bluechip_bot this message:</p>
+            <p className="text-[13px] text-g-500">On another device? Send @bluechip_bot this message:</p>
             <span className="flex items-center gap-2 justify-self-start">
               <span className="rounded-md bg-g-50 px-3 py-2 font-mono text-[15px] font-semibold tracking-[0.08em] shadow-[inset_0_0_0_1px_rgba(10,11,13,.06)]">
                 /start K7QX-2MPD
               </span>
-              <Button variant="secondary" size="icon-sm" aria-label="Copy the message">
-                <Icon name="copy" size={16} />
-              </Button>
+              <CopyButton text="/start K7QX-2MPD" what="the message" size="md" />
             </span>
-            <Button variant="ghost" size="sm" className="justify-self-start">Done</Button>
+            <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => setStep("linked")}>
+              Done
+            </Button>
           </div>
         ) :
         (
           <SettingsRow
-            title={state === "linked" ? "Link another chat" : "Link Telegram"}
+            title={step === "linked" ? "Link another chat" : "Link Telegram"}
             description="Open bluechip's bot in Telegram and tap Start."
           >
-            <Button variant="secondary" size="sm">
+            <Button variant="secondary" size="sm" onClick={() => setStep("code")}>
               <Icon name="link" size={14} />Link Telegram
             </Button>
           </SettingsRow>
@@ -69,15 +72,17 @@ export function TelegramCard({ state }: { readonly state: TelegramState }) {
 }
 
 const PUSH_SAID: Readonly<Record<PushState, string>> = {
-  unsupported: "This browser can't show push notifications. On iPhone, add bluechip to your Home Screen first.",
-  blocked: "Notifications are blocked for bluechip. Allow them in your browser's site settings, then come back.",
-  off: "Off on this device. Turn it on to get what you choose below as notifications here.",
-  on: "On: this device gets what you choose below, even with bluechip closed."
+  unsupported: "This browser can't show push. On iPhone, add bluechip to your Home Screen first.",
+  blocked: "Blocked for bluechip. Allow notifications in your browser's site settings.",
+  off: "Off on this device.",
+  on: "On, even with bluechip closed."
 }
 
 /** Push, device by device: this browser's opt-in, and the other devices that opted in. */
 export function PushCard({ state }: { readonly state: PushState }) {
   const [on, setOn] = useState(state === "on")
+  const [other, setOther] = useState(true)
+
   return (
     <SettingsSection title="Push notifications" description="Each device opts in on its own." illustration="phone">
       <SettingsRow
@@ -91,9 +96,13 @@ export function PushCard({ state }: { readonly state: PushState }) {
           onCheckedChange={setOn}
         />
       </SettingsRow>
-      <SettingsRow title="Safari on iPhone" description="Gets push notifications.">
-        <Button variant="ghost" size="sm">Remove</Button>
-      </SettingsRow>
+      {other ?
+        (
+          <SettingsRow title="Safari on iPhone" description="Gets push notifications.">
+            <Button variant="ghost" size="sm" onClick={() => setOther(false)}>Remove</Button>
+          </SettingsRow>
+        ) :
+        null}
     </SettingsSection>
   )
 }
@@ -112,20 +121,20 @@ export function QuietHoursCard({ initiallyOn = true }: { readonly initiallyOn?: 
     >
       <SettingsRow
         title="Quiet hours"
-        description={on ? "In London time, your time zone in Settings." : "Off: everything goes out when it happens."}
+        description={on ? "In London time." : "Off: everything goes out when it happens."}
       >
         <Switch checked={on} aria-label="Quiet hours" onCheckedChange={setOn} />
       </SettingsRow>
       {on ?
         (
-          <SettingsRow title="From and to" description="A window past midnight carries on into the next day.">
-            <div className="flex items-center gap-2">
+          <SettingsRow title="From and to">
+            <div className="flex flex-wrap items-center gap-2">
               <TimePicker
                 size="sm"
                 value={from}
                 onValueChange={setFrom}
                 aria-label="Quiet from"
-                className="w-full max-w-[160px]"
+                className="w-[132px]"
               />
               <span className="text-g-500">to</span>
               <TimePicker
@@ -133,7 +142,7 @@ export function QuietHoursCard({ initiallyOn = true }: { readonly initiallyOn?: 
                 value={to}
                 onValueChange={setTo}
                 aria-label="Quiet until"
-                className="w-full max-w-[160px]"
+                className="w-[132px]"
               />
             </div>
           </SettingsRow>

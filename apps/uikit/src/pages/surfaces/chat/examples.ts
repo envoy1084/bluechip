@@ -4,29 +4,8 @@ import type { ToolCallState } from "@bluechip/ui/bluechip/tool-call-row"
 import type { IconName } from "@bluechip/ui/icons/icon"
 
 export const NIMBUS = { id: "agt_01JDX4N7NIMBUS", name: "Nimbus" } as const
-export const ORBIT = { id: "agt_01JDX4P2ORBIT", name: "Orbit" } as const
+const ORBIT = { id: "agt_01JDX4P2ORBIT", name: "Orbit" } as const
 export const AGENTS = [NIMBUS, ORBIT] as const
-
-/** The chats in the sidebar, newest first, each with the agent it trades through. */
-export const CONVERSATIONS: ReadonlyArray<{
-  readonly id: string
-  readonly title: string
-  readonly agent: (typeof AGENTS)[number] | null
-  readonly when: string
-}> = [
-  { id: "c1", title: "Nvidia before earnings", agent: NIMBUS, when: "5 min ago" },
-  { id: "c2", title: "Rebalance to 60/40", agent: null, when: "Yesterday, 18:20" },
-  { id: "c3", title: "A stop-loss for Apple", agent: ORBIT, when: "Tue 24 Nov, 09:12" },
-  { id: "c4", title: "How gas works", agent: null, when: "Sat 21 Nov, 16:40" }
-]
-
-/** The start screen's ideas: the ask and its hint (`startIdeas` in the web). */
-export const IDEAS: ReadonlyArray<{ readonly icon: IconName; readonly ask: string; readonly hint: string }> = [
-  { icon: "portfolio", ask: "How is my portfolio doing?", hint: "Its value, today's move and your biggest holdings" },
-  { icon: "agent", ask: "Make me an agent for Nvidia and Apple", hint: "Drafted with its limits, locked with Face ID" },
-  { icon: "zap", ask: "Tell me when Tesla falls 5% in a day", hint: "An automation that only tells you" },
-  { icon: "chart-line", ask: "What did my agents do this week?", hint: "Their trades and what each one made" }
-]
 
 export const QUESTION = "How did Nvidia do today, and should Nimbus buy more before earnings?"
 

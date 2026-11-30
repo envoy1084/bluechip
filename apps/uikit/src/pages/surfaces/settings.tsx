@@ -1,96 +1,49 @@
+import { GasModePicker } from "@bluechip/ui/bluechip/gas-mode-picker"
+import { SecurityLogRow } from "@bluechip/ui/bluechip/security-log-row"
+import { SwitchBanner, type SwitchedPart } from "@bluechip/ui/bluechip/switch-banner"
 import { Button } from "@bluechip/ui/components/button"
+import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
+import { useState } from "react"
 import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
-import { SettingsRow, SettingsSection } from "./account-frames/AppScreen.tsx"
-import { AccountScreen, DangerZone } from "./settings/AccountScreen.tsx"
-import { AuditScreen, AuditTable, AuditToolbar } from "./settings/AuditScreen.tsx"
-import {
-  DevicesCard,
-  PasskeysCard,
-  RecoveryCard,
-  SecurityScreen,
-  SignedChangeDialog
-} from "./settings/SecurityScreen.tsx"
+import { DangerZone, ExportExample } from "./settings/AccountCards.tsx"
+import { AuditLog } from "./settings/AuditLog.tsx"
+import { PlanAndUsage } from "./settings/PlanUsage.tsx"
+import { DevicesCard, PasskeysCard, RecoveryCard } from "./settings/SecurityCards.tsx"
+
+const BANNERS: ReadonlyArray<readonly [label: string, part: SwitchedPart, reason?: string]> = [
+  ["One stock", "stocks", "Nvidia's price feed is late."],
+  ["Trading", "trading"],
+  ["Sponsored gas", "sponsorship"],
+  ["Assistant", "assistant"],
+  ["Slow to send", "bundler"]
+]
+
+/** The gas setting, saving for a moment after each change. */
+function GasExample({ allowed }: { readonly allowed?: ReadonlyArray<"sponsoredFirst" | "usdcOnly"> }) {
+  const [saving, setSaving] = useState(false)
+  return (
+    <GasModePicker
+      defaultValue="sponsoredFirst"
+      {...(allowed === undefined ? {} : { allowed })}
+      budget={{ used: 1.84, limit: 2 }}
+      resetsAt="1 December"
+      disabled={saving}
+      onValueChange={() => {
+        setSaving(true)
+        setTimeout(() => setSaving(false), 600)
+      }}
+    />
+  )
+}
 
 export function SettingsPage() {
   return (
-    <KitPage
-      title="Settings and security"
-      intro="The settings page, the security page and the audit log, as the web app's settings, security and audit features lay them out. Every name, address and time is an example, and Face ID is simulated."
-    >
+    <KitPage title="Settings and security" intro="Your account, its owners and everything that happened to it.">
       <KitSection
-        name="Screen"
-        purpose="Settings: your account (name, time zone, address, sign out), the cards that lead to security, the audit log, notifications and memory, then the danger zone over every agent. Security holds the passkeys, the recovery key and the devices; the audit log is everything that happened, by day."
-        source="@bluechip/ui/components/switch"
-        usedIn={["settings", "security", "audit"]}
-      >
-        <StateSwitch
-          label="Settings pages"
-          states={[
-            {
-              label: "Settings",
-              render: () => (
-                <InContext frame="page">
-                  <AccountScreen />
-                </InContext>
-              )
-            },
-            {
-              label: "No agents",
-              render: () => (
-                <InContext frame="page">
-                  <AccountScreen agents={false} />
-                </InContext>
-              )
-            },
-            {
-              label: "Security",
-              render: () => (
-                <InContext frame="page">
-                  <SecurityScreen />
-                </InContext>
-              )
-            },
-            {
-              label: "Recovery asked",
-              render: () => (
-                <InContext frame="page">
-                  <SecurityScreen recovery="asked" />
-                </InContext>
-              )
-            },
-            {
-              label: "Audit log",
-              render: () => (
-                <InContext frame="page">
-                  <AuditScreen />
-                </InContext>
-              )
-            },
-            {
-              label: "Audit log empty",
-              render: () => (
-                <InContext frame="page">
-                  <AuditScreen state="nothing" />
-                </InContext>
-              )
-            },
-            {
-              label: "Phone",
-              render: () => (
-                <InContext frame="phone" className="overflow-hidden p-0">
-                  <AccountScreen />
-                </InContext>
-              )
-            }
-          ]}
-        />
-      </KitSection>
-
-      <KitSection
-        name="Settings card"
-        purpose="A card of settings: its illustration, title and what it's for, an action beside them, then its rows; without rows, a card that leads to a page of its own."
-        source="@bluechip/ui/illustrations/illustration"
+        name="Settings section"
+        purpose="A card of settings, or one that leads to a page."
+        source="@bluechip/ui/layout/settings-section"
         usedIn={["settings", "security", "notifications"]}
       >
         <InContext frame="card">
@@ -99,15 +52,8 @@ export function SettingsPage() {
               {
                 label: "With rows",
                 render: () => (
-                  <SettingsSection
-                    title="Account"
-                    description="Your name, time zone and address on Base."
-                    illustration="wallet"
-                  >
-                    <SettingsRow
-                      title="Sign out"
-                      description="Signs this browser out. Your agents keep working inside their limits."
-                    >
+                  <SettingsSection title="Account" description="Your name and address on Base." illustration="wallet">
+                    <SettingsRow title="Sign out" description="Your agents keep working inside their limits.">
                       <Button variant="danger" size="sm">Sign out</Button>
                     </SettingsRow>
                   </SettingsSection>
@@ -118,7 +64,7 @@ export function SettingsPage() {
                 render: () => (
                   <SettingsSection
                     title="Audit log"
-                    description="Everything that happened to your account, yours to search and download."
+                    description="Everything that happened to your account."
                     illustration="magnifier"
                     action={<Button variant="secondary" size="sm">Open the audit log</Button>}
                   />
@@ -128,152 +74,225 @@ export function SettingsPage() {
           />
         </InContext>
         <UsageNote
-          when="Every settings page is a column of these. The web's SettingsSection and SettingsRow (components/layout/) draw them from the base components."
-          props={[[
-            "SettingsRow",
-            "Its icon, title and line, and what it offers on the right: a switch, a button, a field."
-          ]]}
+          when="Every settings page"
+          props={[["SettingsRow", "Icon, title and line, with a switch, button or field on the right."]]}
         />
       </KitSection>
 
       <KitSection
-        name="Passkeys card"
-        purpose="The passkeys that own the account: any one of them signs. Add one (this device, another by its code, or a hardware key) or remove one with Face ID, never the last."
-        source="@bluechip/ui/bluechip/status-pill"
-        usedIn={["security"]}
-      >
-        <InContext frame="card">
-          <StateSwitch
-            states={[
-              { label: "Two passkeys", render: () => <PasskeysCard /> },
-              { label: "Only one", render: () => <PasskeysCard single /> }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="First on the security page. The one this device signs in with says This device."
-          copy={["Each line says where it works and when: Synced to your other devices, added 12 Nov 2026."]}
-        />
-      </KitSection>
-
-      <KitSection
-        name="Recovery card"
-        purpose="The recovery key: set it up on another device or a hardware key, or remove it, with Face ID. A recovery asked for shows here in red with Cancel recovery, which needs no Face ID."
-        source="@bluechip/ui/components/alert"
-        usedIn={["security"]}
-      >
-        <InContext frame="card">
-          <StateSwitch
-            states={[
-              { label: "Ready", render: () => <RecoveryCard state="ready" /> },
-              { label: "None yet", render: () => <RecoveryCard state="none" /> },
-              { label: "Recovery asked", render: () => <RecoveryCard state="asked" /> },
-              { label: "Cancelled", render: () => <RecoveryCard state="cancelled" /> }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="The 48-hour delay is onchain: a compromised server can cancel a recovery, never start or speed one. Any signed-in device or Telegram can cancel."
-          copy={["Say when it can go through, in your time: on Wed 2 Dec, 09:40, in 34 h."]}
-        />
-      </KitSection>
-
-      <KitSection
-        name="Devices card"
-        purpose="Every browser signed in to the account: sign out one you don't know, or every one but this."
-        source="@bluechip/ui/components/button"
-        usedIn={["security"]}
-      >
-        <InContext frame="card">
-          <DevicesCard />
-        </InContext>
-        <UsageNote when="Last on the security page. Removing a passkey signs out the devices signed in with it." />
-      </KitSection>
-
-      <KitSection
-        name="Signed change dialog"
-        purpose="A change of the account's owners or recovery signed with Face ID: what it does, Keep and the Face ID button, then where it stands while Base takes it and once it did."
-        source="@bluechip/ui/components/alert-dialog"
-        usedIn={["security", "settings"]}
-      >
-        <InContext frame="card" className="flex flex-wrap gap-2">
-          <SignedChangeDialog
-            trigger={<Button variant="secondary" />}
-            triggerLabel="Add a passkey"
-            title="Add a passkey"
-            keep="Not now"
-            description="Make it on this device, your phone or a hardware key, then approve it with Face ID."
-            action="Add with Face ID"
-            pending="Adding the passkey"
-            done="The passkey is added"
-            doneDescription="It signs in and approves like your other passkeys."
-          />
-          <SignedChangeDialog
-            trigger={<Button variant="danger" />}
-            triggerLabel="Remove your recovery key"
-            danger
-            title="Remove your recovery key?"
-            description="Without it, losing every passkey means losing access to your account. A recovery under way ends too."
-            action="Remove with Face ID"
-            pending="Removing your recovery key"
-            done="Your recovery key is removed"
-            doneDescription="It can no longer recover your account."
-          />
-        </InContext>
-        <UsageNote
-          when="For adding or removing a passkey, setting up or removing the recovery key, and removing every agent. A cancelled Face ID isn't a problem: the dialog stays, saying nothing was sent."
-          props={[["danger", "It takes something away, so its icon and words are red."]]}
-          copy={[
-            "Pending reads Base takes it in a few seconds; refused reads Base didn't take it, and nothing changed."
-          ]}
-        />
-      </KitSection>
-
-      <KitSection
-        name="Danger zone"
-        purpose="The kill switch over every agent, once there is one: pause them all at once (no Face ID, it only takes power away), or remove them all with one Face ID."
-        source="@bluechip/ui/components/button"
+        name="Gas mode picker"
+        purpose="Who pays gas for your trades."
+        source="@bluechip/ui/bluechip/gas-mode-picker"
         usedIn={["settings"]}
       >
         <InContext frame="card">
           <StateSwitch
             states={[
-              { label: "Agents running", render: () => <DangerZone /> },
-              { label: "All paused", render: () => <DangerZone paused /> }
+              { label: "Ready", render: () => <GasExample /> },
+              { label: "Plan limits it", render: () => <GasExample allowed={["sponsoredFirst", "usdcOnly"]} /> },
+              {
+                label: "Loading",
+                render: () => <GasModePicker state="loading" budget={{ used: 0, limit: 2 }} resetsAt="1 December" />
+              },
+              {
+                label: "Didn't load",
+                render: () => (
+                  <GasModePicker
+                    state="error"
+                    budget={{ used: 0, limit: 2 }}
+                    resetsAt="1 December"
+                    onRetry={() => undefined}
+                  />
+                )
+              }
             ]}
           />
         </InContext>
         <UsageNote
-          when="Last on the settings page, only while you have an agent to pause."
-          copy={["Say what stays: Nothing is sold; Your stocks and cash stay in your account."]}
+          when="In settings, once"
+          props={[["allowed", "The modes the plan allows; others show, disabled."], [
+            "budget",
+            "This month's sponsored dollars used and the limit."
+          ]]}
         />
       </KitSection>
 
       <KitSection
-        name="Audit table"
-        purpose="Everything that happened to the account as a table by day: when, who (you, an agent, the assistant, an automation, bluechip), what happened with its kind's icon, and what it was about. A row opens its record: who, when exactly, its ids to copy, its data."
+        name="Plan and usage"
+        purpose="Your plan and what it counts."
+        source="@bluechip/ui/bluechip/plan-card"
+        usedIn={["settings"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              { label: "Ready", render: () => <PlanAndUsage state="ready" /> },
+              { label: "Raised for you", render: () => <PlanAndUsage state="raised" /> },
+              { label: "Loading", render: () => <PlanAndUsage state="loading" /> },
+              { label: "Didn't load", render: () => <PlanAndUsage state="error" /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="On the plan page"
+          props={[["note", "What support changed for you alone."], [
+            "items",
+            "Each limit used, with its period and reset."
+          ]]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Security cards"
+        purpose="Passkeys, the recovery key and devices, changed with Face ID."
+        source="@bluechip/ui/layout/settings-section"
+        usedIn={["security"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              { label: "Passkeys", render: () => <PasskeysCard /> },
+              { label: "One passkey", render: () => <PasskeysCard single /> },
+              { label: "Recovery key", render: () => <RecoveryCard state="ready" /> },
+              { label: "No recovery key", render: () => <RecoveryCard state="none" /> },
+              { label: "Recovery asked", render: () => <RecoveryCard state="asked" /> },
+              { label: "Devices", render: () => <DevicesCard /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="On the security page"
+          copy={[
+            "Cancel recovery needs no Face ID: it only takes power away.",
+            "Say when it can go through: on Wed 2 Dec, 09:40, in 34 h."
+          ]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Security log row"
+        purpose="One action on your account, and how it ended."
+        source="@bluechip/ui/bluechip/security-log-row"
+        usedIn={["security"]}
+      >
+        <InContext frame="card" className="rounded-lg bg-white px-5">
+          <StateSwitch
+            states={[
+              {
+                label: "Allowed",
+                render: () => (
+                  <SecurityLogRow
+                    summary="Added a recovery key"
+                    actor="You"
+                    via="on the web"
+                    device="Safari on Mac"
+                    at="Today at 09:41"
+                    outcome="allowed"
+                    icon="key"
+                  />
+                )
+              },
+              {
+                label: "Refused",
+                render: () => (
+                  <SecurityLogRow
+                    summary="Tried to buy $300 of Tesla"
+                    actor="Nimbus"
+                    at="Yesterday at 18:20"
+                    outcome="refused"
+                    reason="Over its daily budget"
+                    icon="agent"
+                  />
+                )
+              },
+              {
+                label: "Failed",
+                render: () => (
+                  <SecurityLogRow
+                    summary="Removed a passkey"
+                    actor="You"
+                    via="on the web"
+                    at="Sun 29 Nov at 21:40"
+                    outcome="failed"
+                    reason="Base didn't take it. Nothing changed."
+                    icon="key"
+                  />
+                )
+              },
+              { label: "Loading", render: () => <SecurityLogRow state="loading" /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="Recent activity on security"
+          props={[["device", "The browser, never an address."], ["reason", "Why it was refused or failed."]]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Audit log"
+        purpose="Everything that happened to your account, by day."
         source="@bluechip/ui/components/table"
         usedIn={["audit"]}
       >
         <InContext frame="card">
-          <AuditTable />
+          <AuditLog />
         </InContext>
         <UsageNote
-          when="Only on the audit log. Narrow screens keep the sentence and fold who and when under it."
+          when="On the audit log page"
           copy={["Entries read as what happened: You changed Nimbus's policies with Face ID."]}
         />
       </KitSection>
 
       <KitSection
-        name="Audit toolbar"
-        purpose="The log's filters: the kind of thing in tabs, then a search through what's loaded, the agent and the days."
-        source="@bluechip/ui/components/tabs"
-        usedIn={["audit"]}
+        name="Danger zone"
+        purpose="Pause or remove every agent at once."
+        source="@bluechip/ui/layout/settings-section"
+        usedIn={["settings"]}
       >
         <InContext frame="card">
-          <AuditToolbar />
+          <DangerZone />
         </InContext>
-        <UsageNote when="A new filter starts again from its first page; a search only narrows what's loaded. Custom range adds two date fields." />
+        <UsageNote
+          when="Last in settings, with agents"
+          copy={["Say what stays: Your stocks and cash stay in your account."]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Export row"
+        purpose="A file you asked for, building then ready."
+        source="@bluechip/ui/bluechip/export-row"
+        usedIn={["settings"]}
+      >
+        <InContext frame="card" className="rounded-lg bg-white px-5">
+          <StateSwitch
+            states={[
+              { label: "Building", render: () => <ExportExample initial="building" /> },
+              { label: "Ready", render: () => <ExportExample initial="ready" /> },
+              { label: "Didn't build", render: () => <ExportExample initial="failed" /> }
+            ]}
+          />
+        </InContext>
+      </KitSection>
+
+      <KitSection
+        name="Switch banner"
+        purpose="Something bluechip switched off, and what still works."
+        source="@bluechip/ui/bluechip/switch-banner"
+        usedIn={["shell"]}
+      >
+        <StateSwitch
+          states={BANNERS.map(([label, part, reason]) => ({
+            label,
+            render: () => (
+              <InContext frame="card">
+                <SwitchBanner part={part} stocks={["Nvidia"]} {...(reason === undefined ? {} : { reason })} />
+              </InContext>
+            )
+          }))}
+        />
+        <UsageNote when="Top of every page, while off" props={[["reason", "Why, when bluechip gave one."]]} />
       </KitSection>
     </KitPage>
   )

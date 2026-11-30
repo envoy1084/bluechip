@@ -1,12 +1,13 @@
 // The bell in every page's top bar and its panel, the notification center (`NotificationBell`, `NotificationRow` and
 // `NotificationActions` in the web's notifications feature).
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button } from "@bluechip/ui/components/button"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@bluechip/ui/components/popover"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { useState } from "react"
-import { IllustratedEmpty, LoadProblem } from "../account-frames/Empty.tsx"
 import { ACTION_LABELS, DAYS, type NotificationAction, type NotificationExample } from "./examples.ts"
 
 export type CenterState = "list" | "caughtUp" | "nothing" | "loading" | "failed"
@@ -39,11 +40,15 @@ function NotificationActions({ actions }: { readonly actions: ReadonlyArray<Noti
 }
 
 /** One notification: its icon, title, sentence and time, unread ones tinted with a dot, then what it lets you do. */
-export function NotificationRow({ notification }: { readonly notification: NotificationExample }) {
+function NotificationRow({ notification, onOpen }: {
+  readonly notification: NotificationExample
+  readonly onOpen: () => void
+}) {
   return (
     <li className={cn("relative rounded-md transition-colors duration-fast", notification.unread && "bg-blue-50/60")}>
       <button
         type="button"
+        onClick={onOpen}
         className="flex w-full items-start gap-3 rounded-md px-3 pt-2.5 pb-2.5 text-left transition-colors duration-fast hover:bg-g-50 focus-visible:bg-g-50 focus-visible:outline-none"
       >
         <span
@@ -81,8 +86,27 @@ export function NotificationRow({ notification }: { readonly notification: Notif
   )
 }
 
+/** Which notifications are unread: opening one reads it, Mark all read reads them all. */
+function useUnread(state: CenterState) {
+  const all = DAYS.flatMap((day) => day.notifications)
+  const [unread, setUnread] = useState<ReadonlyArray<string>>(
+    state === "list" ? all.filter((each) => each.unread).map((each) => each.id) : []
+  )
+  return {
+    unread,
+    read: (id: string) => setUnread(unread.filter((each) => each !== id)),
+    readAll: () => setUnread([])
+  }
+}
+
 /** The center's body: today's then earlier, or nothing yet, loading or failed. */
-function CenterList({ state }: { readonly state: CenterState }) {
+function CenterList({ state, unread, onOpen }: {
+  readonly state: CenterState
+  readonly unread: ReadonlyArray<string>
+  readonly onOpen: (id: string) => void
+}) {
+  const [retried, setRetried] = useState(false)
+
   if (state === "loading") {
     return (
       <div aria-busy className="grid gap-1.5 p-1.5">
@@ -91,11 +115,13 @@ function CenterList({ state }: { readonly state: CenterState }) {
       </div>
     )
   }
-  if (state === "failed") return <LoadProblem what="your notifications" size="sm" />
+  if (state === "failed" && !retried) {
+    return <LoadProblem what="your notifications" size="sm" onRetry={() => setRetried(true)} />
+  }
   if (state === "nothing") {
     return (
       <IllustratedEmpty illustration="bell" size={88} variant="plain" compact title="Nothing yet">
-        Trades, approvals, your agents' news and account safety show up here.
+        Trades, approvals and account safety show up here.
       </IllustratedEmpty>
     )
   }
@@ -107,7 +133,8 @@ function CenterList({ state }: { readonly state: CenterState }) {
         {day.notifications.map((notification) => (
           <NotificationRow
             key={notification.id}
-            notification={state === "caughtUp" ? { ...notification, unread: false } : notification}
+            notification={{ ...notification, unread: unread.includes(notification.id) }}
+            onOpen={() => onOpen(notification.id)}
           />
         ))}
       </ul>
@@ -115,12 +142,9 @@ function CenterList({ state }: { readonly state: CenterState }) {
   ))
 }
 
-const unreadOf = (state: CenterState) =>
-  state === "list" ? DAYS.flatMap((day) => day.notifications).filter((each) => each.unread).length : 0
-
-/** The center as the bell's panel holds it: its header, the list, then the way to notification settings. */
+/** The center: its header with Mark all read, the list, then the way to notification settings. */
 export function NotificationCenter({ state, title }: { readonly state: CenterState; readonly title?: "popover" }) {
-  const count = unreadOf(state)
+  const { unread, read, readAll } = useUnread(state)
 
   return (
     <>
@@ -129,16 +153,18 @@ export function NotificationCenter({ state, title }: { readonly state: CenterSta
           {title === "popover" ?
             <PopoverTitle>Notifications</PopoverTitle> :
             <h2 className="text-label font-semibold">Notifications</h2>}
-          <span className="text-caption text-g-500">{count === 0 ? "You're all caught up" : `${count} unread`}</span>
+          <span className="text-caption text-g-500">
+            {unread.length === 0 ? "You're all caught up" : `${unread.length} unread`}
+          </span>
         </div>
-        {count === 0 ? null : (
-          <Button variant="ghost" size="xs">
+        {unread.length === 0 ? null : (
+          <Button variant="ghost" size="xs" onClick={readAll}>
             <Icon name="check" size={12} />Mark all read
           </Button>
         )}
       </div>
       <div className="max-h-[min(480px,65vh)] overflow-y-auto p-1.5">
-        <CenterList state={state} />
+        <CenterList state={state} unread={unread} onOpen={read} />
       </div>
       <div className="border-t border-g-100 p-1.5">
         <Button variant="ghost" size="sm" className="w-full justify-center">
@@ -150,7 +176,10 @@ export function NotificationCenter({ state, title }: { readonly state: CenterSta
 }
 
 /** The bell with how many you haven't read; its panel opens under it. */
-export function NotificationBell({ count = 3 }: { readonly count?: number }) {
+export function NotificationBell({ count = 3, state = "list" }: {
+  readonly count?: number
+  readonly state?: CenterState
+}) {
   return (
     <Popover>
       <PopoverTrigger
@@ -172,8 +201,8 @@ export function NotificationBell({ count = 3 }: { readonly count?: number }) {
             </span>
           )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[400px] gap-0 overflow-hidden p-0">
-        <NotificationCenter state={count === 0 ? "caughtUp" : "list"} title="popover" />
+      <PopoverContent align="end" className="w-[min(400px,calc(100vw-32px))] gap-0 overflow-hidden p-0">
+        <NotificationCenter state={count === 0 && state === "list" ? "caughtUp" : state} title="popover" />
       </PopoverContent>
     </Popover>
   )

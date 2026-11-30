@@ -1,5 +1,5 @@
 // What the assistant's read tools found, as compact result cards (`components/results/` in the web's assistant).
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { AllocationBar, AllocationCompare } from "@bluechip/ui/bluechip/allocation-bar"
 import { ChatCardNote } from "@bluechip/ui/bluechip/chat-card"
 import {
   ChatResult,
@@ -11,22 +11,23 @@ import {
   ChatResultStats
 } from "@bluechip/ui/bluechip/chat-result"
 import { PriceChange } from "@bluechip/ui/bluechip/price-change"
+import { ResearchCard } from "@bluechip/ui/bluechip/research-card"
 import { Sparkline } from "@bluechip/ui/bluechip/sparkline"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
-import { ButtonLink } from "@bluechip/ui/components/button"
+import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
+import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { ExampleLink } from "../account-frames/ExampleLink.tsx"
-import { NIMBUS, ORBIT } from "./examples.ts"
+import { CITATIONS, RESEARCH_QUERY } from "./examples.ts"
 
 const NVIDIA_DAY = [176.1, 177.4, 176.8, 178.9, 179.6, 178.8, 180.2, 181.0, 180.6, 181.42]
 
-const PROFIT = [0, 12.4, 8.1, 21.6, 30.2, 26.9, 41.3, 52.8]
-
 /** The way from a result to its page: a quiet Open at the card's corner (`OpenLink` in the web). */
-export function OpenLink({ label = "Open" }: { readonly label?: string }) {
+function OpenLink({ label = "Open" }: { readonly label?: string }) {
   return (
     <ButtonLink variant="ghost" size="xs" className="gap-1 text-g-600" render={<ExampleLink />}>
       {label}
@@ -36,7 +37,7 @@ export function OpenLink({ label = "Open" }: { readonly label?: string }) {
 }
 
 /** One stock as a turn read it: price and day, Chainlink beside the market, and your holding. */
-export function StockResult({ state = "ready" }: { readonly state?: ChatResultState }) {
+function StockResult({ state = "ready" }: { readonly state?: ChatResultState }) {
   return (
     <ChatResult
       title="Nvidia"
@@ -72,93 +73,75 @@ export function StockResult({ state = "ready" }: { readonly state?: ChatResultSt
   )
 }
 
-/** How you're doing, from the ledger: profit with its shape, realised and unrealised, and the costs. */
-export function PerformanceResult() {
+/** Your portfolio as a turn read it: what it's worth, its mix, and the biggest holdings. */
+function PortfolioResult() {
   return (
-    <ChatResult title="How you're doing" icon="chart-line" action={<OpenLink />}>
-      <ChatResultHeadline
-        value={<span className="text-gain">+$52.80</span>}
-        detail="In all, over 14 trades. Stocks cost $1,204.50, worth $1,231.90 now."
-        aside={<Sparkline values={PROFIT} width={88} height={28} tone="up" area />}
-      />
-      <ChatResultStats>
-        <ChatResultStat label="Realised" value="+$25.40" />
-        <ChatResultStat label="Unrealised" value="+$27.40" />
-        <ChatResultStat label="Fees and slippage" value="$3.12" />
-      </ChatResultStats>
-    </ChatResult>
-  )
-}
-
-/** Prices: a few stocks with their day. */
-export function PricesResult() {
-  const rows = [
-    { symbol: "NVDA", name: "Nvidia", price: "$181.42", change: 2.4 },
-    { symbol: "AAPL", name: "Apple", price: "$190.62", change: -0.6 },
-    { symbol: "TSLA", name: "Tesla", price: "$244.18", change: -3.1 }
-  ] as const
-
-  return (
-    <ChatResult
-      title="Prices"
-      icon="chart-up"
-      action={<OpenLink label="See all" />}
-      footer={<span className="py-1.5 text-caption text-g-500">And 9 more</span>}
-    >
-      <ChatResultRows aria-label="Prices">
-        {rows.map((row) => (
-          <ChatResultRow
-            key={row.symbol}
-            media={<TickerChip symbol={row.symbol} size="sm" />}
-            title={row.name}
-            detail={row.symbol}
-            value={row.price}
-            valueDetail={<PriceChange size="sm" value={row.change} />}
-          />
-        ))}
-      </ChatResultRows>
-    </ChatResult>
-  )
-}
-
-/** The day in one card: what it's worth, who traded, and what waits for you. */
-export function BriefResult() {
-  return (
-    <ChatResult
-      title="Your day"
-      icon="sun"
-      action={<OpenLink label="Activity" />}
-      footer={<OpenLink label="Review approvals" />}
-    >
+    <ChatResult title="Your portfolio" icon="portfolio" action={<OpenLink />}>
       <ChatResultHeadline
         value="$4,212.40"
         change={<PriceChange size="sm" value={1.2} amount={49.9} />}
         detail="Since the previous close"
       />
-      <ChatResultRows aria-label="What happened">
+      <AllocationBar
+        label="Your mix"
+        parts={[
+          { id: "NVDA", label: "Nvidia", percent: 46 },
+          { id: "AAPL", label: "Apple", percent: 22 },
+          { id: "MSFT", label: "Microsoft", percent: 10 },
+          { id: "cash", label: "Cash", percent: 22 }
+        ]}
+      />
+      <ChatResultRows aria-label="Biggest holdings">
         <ChatResultRow
-          media={<AgentAvatar agentId={NIMBUS.id} size="sm" />}
-          title={NIMBUS.name}
-          detail="Bought Nvidia twice, $100 in all"
-        />
-        <ChatResultRow
-          media={<Icon name="cash" size={16} className="mx-[5px] text-g-500" />}
-          title="Cash"
-          detail="1 deposit or withdrawal"
+          media={<TickerChip symbol="NVDA" size="sm" />}
+          title="Nvidia"
+          detail="10.68 shares"
+          value="$1,937.70"
+          valueDetail={<PriceChange size="sm" value={2.4} />}
         />
         <ChatResultRow
           media={<TickerChip symbol="AAPL" size="sm" />}
-          title="Buy $150.00 of Apple"
-          detail={`${ORBIT.name} asked, waiting for your Face ID`}
-          valueDetail={<StatusPill tone="pending">Waiting for Face ID</StatusPill>}
+          title="Apple"
+          detail="4.86 shares"
+          value="$926.40"
+          valueDetail={<PriceChange size="sm" value={-0.6} />}
         />
       </ChatResultRows>
     </ChatResult>
   )
 }
 
-/** A rebalance as one plan: its trades, in steps, with where each stands. */
-export function RebalanceResult() {
+/** What an agent used of its limits today, as small rings; a trade moves them so the amounts roll. */
+function UsageResult() {
+  const [trades, setTrades] = useState(2)
+
+  return (
+    <ChatResult title="Nimbus today" icon="agent" action={<OpenLink />}>
+      <div className="flex flex-wrap justify-around gap-3">
+        <UsageMeter
+          variant="ring"
+          size="sm"
+          label="Spent today"
+          used={trades * 50}
+          limit={250}
+          format={(value) => `$${Math.round(value)}`}
+          detail="of $250"
+        />
+        <UsageMeter variant="ring" size="sm" label="Trades today" used={trades} limit={5} detail="of 5" />
+        <UsageMeter variant="ring" size="sm" label="Lost to prices" used={0.4} limit={null} detail="No limit" />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-label-sm text-g-500">They start again at 01:00, in 9 h.</p>
+        <Button variant="secondary" size="xs" onClick={() => setTrades(trades >= 5 ? 0 : trades + 1)}>
+          {trades >= 5 ? "Reset" : "Trade $50"}
+        </Button>
+      </div>
+    </ChatResult>
+  )
+}
+
+/** A rebalance as one plan: its trades, in steps, with where each stands, and the mix before and after. */
+function RebalanceResult() {
   const legs = [
     { symbol: "NVDA", title: "Sell $120.00 of Nvidia", step: "Sent in step 1", pill: ["positive", "Filled"] },
     { symbol: "AAPL", title: "Buy $80.00 of Apple", step: "Goes in step 2", pill: ["neutral", "Asked"] },
@@ -184,6 +167,14 @@ export function RebalanceResult() {
           />
         ))}
       </ChatResultRows>
+      <AllocationCompare
+        changes={[
+          { id: "NVDA", label: "Nvidia", before: 46, after: 38 },
+          { id: "AAPL", label: "Apple", before: 22, after: 27 },
+          { id: "MSFT", label: "Microsoft", before: 10, after: 13 },
+          { id: "cash", label: "Cash", before: 22, after: 22 }
+        ]}
+      />
       <ChatCardNote icon="shield">Each trade is decided by its policies, in its own card below.</ChatCardNote>
     </ChatResult>
   )
@@ -193,7 +184,7 @@ export function ResultSection() {
   return (
     <KitSection
       name="Chat result"
-      purpose="What a read tool found, compact under the tool rows: a quiet title with the way to its page, then the few numbers or rows that matter. It shimmers while it's read, and says so in a line when it's empty or failed."
+      purpose="What a read tool found, under its tool rows."
       source="@bluechip/ui/bluechip/chat-result"
       usedIn={["assistant"]}
     >
@@ -201,28 +192,23 @@ export function ResultSection() {
         <StateSwitch
           states={[
             { label: "A stock", render: () => <StockResult /> },
-            { label: "How you're doing", render: () => <PerformanceResult /> },
-            { label: "Prices", render: () => <PricesResult /> },
-            { label: "Your day", render: () => <BriefResult /> },
+            { label: "Portfolio", render: () => <PortfolioResult /> },
+            { label: "Agent usage", render: () => <UsageResult /> },
             { label: "Rebalance", render: () => <RebalanceResult /> },
+            { label: "Web pages", render: () => <ResearchCard query={RESEARCH_QUERY} citations={CITATIONS} /> },
             { label: "Reading", render: () => <StockResult state="loading" /> },
-            { label: "Empty", render: () => <StockResult state="empty" /> },
             { label: "Failed", render: () => <StockResult state="error" /> }
           ]}
         />
       </InContext>
       <UsageNote
-        when="For what the assistant read, never for something you act on (that's a chat card). One per read tool; a stock read and its facts and results share one card."
+        when="For what was read, not acted on"
         props={[
-          ["title, icon, media", "The tool's look: its title and icon, or a ticker chip for a stock."],
-          ["state", "ready, loading, empty or error; empty and error show message in a line."],
-          ["action", "Open or See all, to the page it read from."],
-          ["footer", "And 9 more, when it leaves rows out."]
+          ["title, icon, media", "The tool's look, or a ticker chip for a stock."],
+          ["state", "ready, loading, empty or error, with message."],
+          ["action", "Open or See all, to the page it read from."]
         ]}
-        copy={[
-          "Failed says what couldn't be read: Couldn't look up the stock.",
-          "Rows are a muted line under their title, with their number at the right."
-        ]}
+        copy={["Failed says what couldn't be read: Couldn't look up the stock."]}
       />
     </KitSection>
   )

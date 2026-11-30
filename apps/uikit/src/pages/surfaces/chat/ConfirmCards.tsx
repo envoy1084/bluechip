@@ -152,7 +152,7 @@ function Memory({ action }: { readonly action: "confirm" | "saved" | "forgotten"
       onConfirm={confirm}
       onDismiss={dismiss}
       link={
-        <ButtonLink variant="ghost" render={<ExampleLink href="#memory-screen" />}>
+        <ButtonLink variant="ghost" render={<ExampleLink />}>
           See what bluechip remembers
         </ButtonLink>
       }
@@ -162,76 +162,33 @@ function Memory({ action }: { readonly action: "confirm" | "saved" | "forgotten"
 
 export function ConfirmCardSections() {
   return (
-    <>
-      <KitSection
-        name="Automation card"
-        purpose="An automation read back in one sentence before it's saved, with its settings: nothing runs until you save it. Once saved, it says it's on and links to it. Pausing or resuming one is the same card, smaller."
-        source="@bluechip/ui/bluechip/chat-card"
-        usedIn={["assistant"]}
-      >
-        <InContext frame="card" className="grid justify-items-center">
-          <StateSwitch
-            states={[
-              { label: "Waiting for you", render: () => <AutomationCard initial="pending" /> },
-              { label: "Saved", render: () => <AutomationCard initial="applied" /> },
-              { label: "Dismissed", render: () => <AutomationCard initial="dismissed" /> },
-              { label: "Pause", render: () => <PauseAutomationCard /> }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="Any card you confirm without Face ID is a ChatCard with its pieces: a headline, a sentence in a well, notes, and ChatCardAnswer's Not now and action."
-          props={[
-            ["tag, icon", "What kind of card: New automation, Automation change, Pause, Resume."],
-            ["state, tone", "Waiting for you, Done or Dismissed."],
-            ["footer", "ChatCardAnswer while it waits; nothing once answered."]
-          ]}
-          copy={["The action names the thing: Save automation, Pause Buy the dip.", "Not now leaves it as it was."]}
-        />
-      </KitSection>
-
-      <KitSection
-        name="Save template card"
-        purpose="An agent's rules saved as a template of your own, from chat, with what it can and never does; once saved, the way to start an agent from it."
-        source="@bluechip/ui/bluechip/save-template-card"
-        usedIn={["assistant"]}
-      >
-        <InContext frame="card" className="grid justify-items-center">
-          <SaveTemplate />
-        </InContext>
-        <UsageNote
-          when="When you ask to keep an agent's rules for next time."
-          props={[
-            ["basedOn", "The built-in template it started from, by its title."],
-            ["next", "Start an agent, shown once it's saved."]
+    <KitSection
+      name="Confirm cards"
+      purpose="Changes bluechip makes once you confirm, no Face ID."
+      source="@bluechip/ui/bluechip/chat-card"
+      usedIn={["assistant"]}
+    >
+      <InContext frame="card" className="grid justify-items-center">
+        <StateSwitch
+          states={[
+            { label: "New automation", render: () => <AutomationCard initial="pending" /> },
+            { label: "Pause automation", render: () => <PauseAutomationCard /> },
+            { label: "Save template", render: () => <SaveTemplate /> },
+            { label: "Keep a memory?", render: () => <Memory action="confirm" /> },
+            { label: "Remembered", render: () => <Memory action="saved" /> },
+            { label: "Forgotten", render: () => <Memory action="forgotten" /> }
           ]}
         />
-      </KitSection>
-
-      <KitSection
-        name="Memory card"
-        purpose="Something the assistant remembers about you: saved when you said it, forgotten when you asked, or a guess it asks to keep before it does."
-        source="@bluechip/ui/bluechip/memory-card"
-        usedIn={["assistant"]}
-      >
-        <InContext frame="card" className="grid justify-items-center">
-          <StateSwitch
-            states={[
-              { label: "Keep this?", render: () => <Memory action="confirm" /> },
-              { label: "Remembered", render: () => <Memory action="saved" /> },
-              { label: "Forgotten", render: () => <Memory action="forgotten" /> }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="Whenever a turn saves or forgets a memory. A guess (inferred, not said) waits for Remember; until then the assistant doesn't use it."
-          props={[
-            ["kind", "Rule, Preference, Goal or Fact."],
-            ["action", "saved, forgotten, or confirm for a guess."],
-            ["link", "See what bluechip remembers, to the memory page."]
-          ]}
-        />
-      </KitSection>
-    </>
+      </InContext>
+      <UsageNote
+        when="For changes without Face ID"
+        props={[
+          ["tag, icon", "What kind of card: New automation, Pause, Resume."],
+          ["state, tone", "Waiting for you, Done or Dismissed."],
+          ["footer", "ChatCardAnswer while it waits, nothing once answered."]
+        ]}
+        copy={["The action names the thing: Save automation, Pause Buy the dip.", "Not now leaves it as it was."]}
+      />
+    </KitSection>
   )
 }
