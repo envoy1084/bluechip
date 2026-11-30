@@ -13,46 +13,22 @@ import {
   SidebarProvider,
   SidebarRail
 } from "@bluechip/ui/components/sidebar"
-import { Icon, type IconName } from "@bluechip/ui/icons/icon"
+import { Icon } from "@bluechip/ui/icons/icon"
 import { FrameActionsProvider } from "@bluechip/ui/layout/frame-actions"
 import { useAtomMount, useAtomValue } from "@effect/atom-react/Hooks"
-import { Link, Navigate, Outlet, useMatchRoute } from "@tanstack/react-router"
+import { useHotkeys } from "@tanstack/react-hotkeys"
+import { Link, Navigate, Outlet, useMatchRoute, useNavigate } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
 import { meAtom } from "../../../atoms/account.ts"
 import { PaperBadge, PaperBanner } from "../../../components/layout/PaperBadge.tsx"
 import { SignedIn } from "../../../components/SignedIn.tsx"
 import { liveEventAtom } from "../../../lib/api/events.ts"
-
-const NAV: ReadonlyArray<
-  {
-    readonly to:
-      | "/home"
-      | "/chat/{-$conversationId}"
-      | "/portfolio"
-      | "/stocks"
-      | "/agents"
-      | "/automations"
-      | "/activity"
-      | "/approvals"
-      | "/settings"
-    readonly label: string
-    readonly icon: IconName
-  }
-> = [
-  { to: "/home", label: "Home", icon: "home" },
-  { to: "/chat/{-$conversationId}", label: "Chat", icon: "chat" },
-  { to: "/portfolio", label: "Portfolio", icon: "portfolio" },
-  { to: "/stocks", label: "Stocks", icon: "stocks" },
-  { to: "/agents", label: "Agents", icon: "agents" },
-  { to: "/automations", label: "Automations", icon: "zap" },
-  { to: "/activity", label: "Activity", icon: "activity" },
-  { to: "/approvals", label: "Approvals", icon: "approvals" },
-  { to: "/settings", label: "Settings", icon: "settings" }
-]
+import { CommandPalette } from "../components/CommandPalette.tsx"
+import { PAGES } from "../model/navigation.ts"
 
 /**
- * The frame of every signed-in page: the sidebar's navigation, then the page. What other features show in it comes
+ * The frame of every signed-in page: the sidebar's navigation, ⌘K's palette and the go-to keys, then the page. What other features show in it comes
  * from the route: the approvals badge count, the sidebar's agents and kill switch, the cash dialogs, and what every
  * page's top bar ends with (approvals with their sheet, and the notifications panel).
  */
@@ -82,6 +58,8 @@ export function AppLayout(
               defaultOpen={!onChat}
             >
               <LiveUpdates />
+              <GoToShortcuts />
+              <CommandPalette />
               {dialogs}
               <Sidebar collapsible="icon" className="bg-g-50">
                 <SidebarHeader className="px-2 pt-0.5 pb-1 group-data-[collapsible=icon]/sidebar-panel:px-[7px] [&_[data-slot=logo]>span]:transition-opacity group-data-[collapsible=icon]/sidebar-panel:[&_[data-slot=logo]>span]:opacity-0">
@@ -93,7 +71,7 @@ export function AppLayout(
                 <SidebarContent>
                   <SidebarGroup>
                     <SidebarMenu>
-                      {NAV.map((item) => (
+                      {PAGES.map((item) => (
                         <SidebarMenuItem key={item.to}>
                           <SidebarMenuButton
                             // An agent's pages and New agent light their own rows under "Your agents", not Agents.
@@ -142,5 +120,18 @@ export function AppLayout(
 /** Keeps the live event stream open while signed-in pages are shown. */
 function LiveUpdates() {
   useAtomMount(liveEventAtom)
+  return null
+}
+
+/** G then A, P or S goes to agents, portfolio or stocks; ⌘K opens the palette for the rest. */
+function GoToShortcuts() {
+  const navigate = useNavigate()
+  useHotkeys(PAGES.flatMap((page) =>
+    page.hotkey === undefined ? [] : [{
+      hotkey: page.hotkey,
+      callback: () => void navigate({ to: page.to, params: { conversationId: undefined } }),
+      options: { meta: { name: `Go to ${page.label.toLowerCase()}` } }
+    }]
+  ))
   return null
 }

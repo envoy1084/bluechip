@@ -3,6 +3,7 @@ import { Button } from "@bluechip/ui/components/button"
 import { Spinner } from "@bluechip/ui/components/spinner"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { useHotkey } from "@tanstack/react-hotkeys"
 import { useEffect, useId, useRef } from "react"
 import type { AgentSigning } from "../../hooks/useAgentSigning.ts"
 
@@ -28,14 +29,7 @@ export function RemoveConfirm(
   const busy = signing.status === "preparing" || signing.status === "signing"
 
   // Escape keeps the agent, as it closes a dialog; not while Face ID is on its way.
-  useEffect(() => {
-    if (busy) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onKeep()
-    }
-    document.addEventListener("keydown", onKey)
-    return () => document.removeEventListener("keydown", onKey)
-  }, [busy, onKeep])
+  useHotkey("Escape", onKeep, { enabled: !busy, meta: { name: "Keep agent" } })
 
   return (
     <section

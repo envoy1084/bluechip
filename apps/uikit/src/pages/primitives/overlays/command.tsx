@@ -103,9 +103,9 @@ export function CommandSection() {
   return (
     <KitSection
       name="Command"
-      purpose="Search everything and jump with ⌘K. Not in the web app yet."
+      purpose="Jump to any page with ⌘K."
       source="@bluechip/ui/components/command"
-      usedIn={[]}
+      usedIn={["shell"]}
     >
       <InContext className="grid justify-items-center gap-4">
         <div className="w-full max-w-[420px] overflow-hidden rounded-lg shadow-e3">
