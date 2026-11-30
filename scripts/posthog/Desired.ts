@@ -200,7 +200,7 @@ export const desired = (): PostHogDesired => {
       ...webQuality
     ],
     dashboards: ENVIRONMENTS.flatMap((environment) =>
-      dashboards.map((dashboard) => ({ ...dashboard, name: `${dashboard.name} (${environment})`, environment }))
+      dashboards.map((dashboard) => ({ ...dashboard, key: `${dashboard.name} (${environment})`, environment }))
     ),
     manual: manualSteps
   }

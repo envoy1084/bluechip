@@ -10,7 +10,7 @@ export const APP_URLS: ReadonlyArray<string> = [
 /** The cohort every insight filters out by default (the project's test-account filter). */
 export const INTERNAL_COHORT = "Internal and test"
 
-/** The dashboard the project opens on: paper's growth, the deployment people use until mainnet. */
+/** The dashboard the project opens on (by its key): paper's growth, the deployment people use until mainnet. */
 export const HOME_DASHBOARD = "bluechip: Growth (paper)"
 
 /**
@@ -51,7 +51,7 @@ export const settings = (refs: Refs): Readonly<Record<string, unknown>> => ({
 export const manualSteps: ReadonlyArray<string> = [
   `Billing limits: Organization settings > Billing: set a $0 limit on Product analytics, Session replay and LLM analytics so the free tier never charges.`,
   `Mark yourself internal: People > open your person > add property $internal_or_test_user = true (or the toolbar's "Mark as internal"), so the "${INTERNAL_COHORT}" cohort and the test-account filter leave you out.`,
-  `Errored sessions playlist: Session replay > Playlists > New playlist "bluechip: errored sessions", filter Events: $exception or api_error, Save, then pin it to "bluechip: Web quality (paper)" and "bluechip: Web quality (production)".`,
+  `Errored sessions playlist: Session replay > Playlists > New playlist "bluechip: errored sessions", filter Events: $exception or api_error, Save, then pin it to both "bluechip: Web quality" dashboards (tagged paper and production).`,
   `LLM analytics: open LLM analytics once (left menu > LLM analytics) so it shows the server's $ai_generation events; no SDK setup is needed.`,
   "Region and retention are fixed by the plan: US cloud, 30-day replays; check Settings > Project > Data retention after an upgrade."
 ]

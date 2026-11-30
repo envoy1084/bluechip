@@ -742,7 +742,8 @@ The server tells PostHog the facts it owns through `Analytics` (`apps/server/src
 and production with `POSTHOG_PROJECT_API_KEY` (`layerNoop` elsewhere; tests read `AnalyticsTest`). Paper and production
 share one PostHog project, as they share Axiom's datasets: the same key and settings (replays mask all text on both),
 told apart by each event's `environment`; `node scripts/bin.ts posthog apply` makes its dashboards once per
-deployment, each filtered to its `environment`. Every event carries
+deployment, each filtered to its `environment` and tagged `paper` or `production` (titles stay plain; the project opens
+on paper's Growth). Every event carries
 `network`, `environment`, `app_version` and the `trace_id`. LLM analytics (`$ai_generation` from `Budgets.record`,
 `$ai_span` per tool call and `$ai_trace` per turn in `Assistant`, `$ai_embedding` in `RecallIndex`) carries no prompt
 or answer unless `LLM_ANALYTICS_CAPTURE_TEXT` is on.

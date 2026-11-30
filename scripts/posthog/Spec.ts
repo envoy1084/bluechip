@@ -34,6 +34,8 @@ export interface DashboardSpec {
   readonly description: string
   readonly insights: ReadonlyArray<string>
   readonly environment?: Environment
+  /** Its identity when its name is shared with another deployment's: the name and the deployment. */
+  readonly key?: string
 }
 
 /** Everything `posthog apply` makes a project say. */
