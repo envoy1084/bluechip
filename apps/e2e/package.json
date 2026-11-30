@@ -19,6 +19,6 @@
     "effect": "catalog:",
     "typescript": "catalog:",
     "viem": "catalog:",
-    "vite": "8.3.8"
+    "vite": "8.4.0"
   }
 }
