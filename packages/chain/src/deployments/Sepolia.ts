@@ -22,7 +22,7 @@ export const sepoliaAddresses = {
   ethFeed: "0x12a16B9b551fb387C1CCa13Dbeb1024891E9242c",
   cbBtcFeed: "0xe239c3fd747B58e5bC08723be348870FFeA3D103",
   operator: "0x4f4b3b6392cB7FD88F98733d6e8562C2E28554C0",
-  predicted: true,
+  predicted: false,
   usdcWethPool: "0xC1E04ae0a03Df28160a3BfaDF9FC07680e82153F",
   usdcCbBtcPool: "0x247a83F496340f3F99fD860a6e235bc6b67da157",
   exchange: {
