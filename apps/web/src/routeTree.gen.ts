@@ -17,6 +17,10 @@ import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
 import { Route as AppHomeRouteImport } from './routes/_app/home'
 import { Route as AppMemoryRouteImport } from './routes/_app/memory'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminConsoleRouteImport } from './routes/admin/_console'
+import { Route as AdminEnrollRouteImport } from './routes/admin/enroll'
+import { Route as AdminSigninRouteImport } from './routes/admin/signin'
 import { Route as DevChainRouteImport } from './routes/dev/chain'
 import { Route as DevConnectionRouteImport } from './routes/dev/connection'
 import { Route as HelpIndexRouteImport } from './routes/help/index'
@@ -41,6 +45,7 @@ import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/sett
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings_.security'
 import { Route as AppStocksIndexRouteImport } from './routes/_app/stocks/index'
 import { Route as AppStocksSymbolRouteImport } from './routes/_app/stocks/$symbol'
+import { Route as AdminConsoleSwitchesRouteImport } from './routes/admin/_console/switches'
 import { Route as AppAgentsAgentIdIndexRouteImport } from './routes/_app/agents/$agentId.index'
 import { Route as AppAgentsAgentIdAutomationsRouteImport } from './routes/_app/agents/$agentId.automations'
 import { Route as AppAgentsAgentIdHistoryRouteImport } from './routes/_app/agents/$agentId.history'
@@ -48,6 +53,8 @@ import { Route as AppAgentsAgentIdJournalRouteImport } from './routes/_app/agent
 import { Route as AppAgentsAgentIdResultsRouteImport } from './routes/_app/agents/$agentId.results'
 import { Route as AppAgentsAgentIdUsageRouteImport } from './routes/_app/agents/$agentId.usage'
 import { Route as AppAgentsAgentIdEditRouteImport } from './routes/_app/agents/$agentId_.edit'
+import { Route as AdminConsoleUsersIndexRouteImport } from './routes/admin/_console/users.index'
+import { Route as AdminConsoleUsersUserIdRouteImport } from './routes/admin/_console/users.$userId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -87,6 +94,26 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AppRoute,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminConsoleRoute = AdminConsoleRouteImport.update({
+  id: '/admin/_console',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminEnrollRoute = AdminEnrollRouteImport.update({
+  id: '/admin/enroll',
+  path: '/admin/enroll',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminSigninRoute = AdminSigninRouteImport.update({
+  id: '/admin/signin',
+  path: '/admin/signin',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DevChainRoute = DevChainRouteImport.update({
   id: '/dev/chain',
@@ -211,6 +238,11 @@ const AppStocksSymbolRoute = AppStocksSymbolRouteImport.update({
   path: '/stocks/$symbol',
   getParentRoute: () => AppRoute,
 } as any)
+const AdminConsoleSwitchesRoute = AdminConsoleSwitchesRouteImport.update({
+  id: '/switches',
+  path: '/switches',
+  getParentRoute: () => AdminConsoleRoute,
+} as any)
 const AppAgentsAgentIdIndexRoute = AppAgentsAgentIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -247,6 +279,16 @@ const AppAgentsAgentIdEditRoute = AppAgentsAgentIdEditRouteImport.update({
   path: '/agents/$agentId/edit',
   getParentRoute: () => AppRoute,
 } as any)
+const AdminConsoleUsersIndexRoute = AdminConsoleUsersIndexRouteImport.update({
+  id: '/users/',
+  path: '/users/',
+  getParentRoute: () => AdminConsoleRoute,
+} as any)
+const AdminConsoleUsersUserIdRoute = AdminConsoleUsersUserIdRouteImport.update({
+  id: '/users/$userId',
+  path: '/users/$userId',
+  getParentRoute: () => AdminConsoleRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -256,6 +298,9 @@ export interface FileRoutesByFullPath {
   '/home': typeof AppHomeRoute
   '/memory': typeof AppMemoryRoute
   '/settings': typeof AppSettingsRoute
+  '/admin': typeof AdminConsoleRouteWithChildren
+  '/admin/enroll': typeof AdminEnrollRoute
+  '/admin/signin': typeof AdminSigninRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
@@ -264,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/legal/terms': typeof LegalTermsRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
+  '/admin/': typeof AdminIndexRoute
   '/help/': typeof HelpIndexRoute
   '/welcome/': typeof WelcomeIndexRoute
   '/agents/$agentId': typeof AppAgentsAgentIdRouteWithChildren
@@ -275,6 +321,7 @@ export interface FileRoutesByFullPath {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/stocks/$symbol': typeof AppStocksSymbolRoute
+  '/admin/switches': typeof AdminConsoleSwitchesRoute
   '/activity/': typeof AppActivityIndexRoute
   '/agents/': typeof AppAgentsIndexRoute
   '/automations/': typeof AppAutomationsIndexRoute
@@ -286,7 +333,9 @@ export interface FileRoutesByFullPath {
   '/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
   '/agents/$agentId/edit': typeof AppAgentsAgentIdEditRoute
+  '/admin/users/$userId': typeof AdminConsoleUsersUserIdRoute
   '/agents/$agentId/': typeof AppAgentsAgentIdIndexRoute
+  '/admin/users/': typeof AdminConsoleUsersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -296,6 +345,9 @@ export interface FileRoutesByTo {
   '/home': typeof AppHomeRoute
   '/memory': typeof AppMemoryRoute
   '/settings': typeof AppSettingsRoute
+  '/admin': typeof AdminIndexRoute
+  '/admin/enroll': typeof AdminEnrollRoute
+  '/admin/signin': typeof AdminSigninRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
@@ -314,6 +366,7 @@ export interface FileRoutesByTo {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/stocks/$symbol': typeof AppStocksSymbolRoute
+  '/admin/switches': typeof AdminConsoleSwitchesRoute
   '/activity': typeof AppActivityIndexRoute
   '/agents': typeof AppAgentsIndexRoute
   '/automations': typeof AppAutomationsIndexRoute
@@ -325,7 +378,9 @@ export interface FileRoutesByTo {
   '/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
   '/agents/$agentId/edit': typeof AppAgentsAgentIdEditRoute
+  '/admin/users/$userId': typeof AdminConsoleUsersUserIdRoute
   '/agents/$agentId': typeof AppAgentsAgentIdIndexRoute
+  '/admin/users': typeof AdminConsoleUsersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -337,6 +392,9 @@ export interface FileRoutesById {
   '/_app/home': typeof AppHomeRoute
   '/_app/memory': typeof AppMemoryRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/admin/_console': typeof AdminConsoleRouteWithChildren
+  '/admin/enroll': typeof AdminEnrollRoute
+  '/admin/signin': typeof AdminSigninRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
@@ -345,6 +403,7 @@ export interface FileRoutesById {
   '/legal/terms': typeof LegalTermsRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
+  '/admin/': typeof AdminIndexRoute
   '/help/': typeof HelpIndexRoute
   '/welcome/': typeof WelcomeIndexRoute
   '/_app/agents/$agentId': typeof AppAgentsAgentIdRouteWithChildren
@@ -356,6 +415,7 @@ export interface FileRoutesById {
   '/_app/settings_/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings_/security': typeof AppSettingsSecurityRoute
   '/_app/stocks/$symbol': typeof AppStocksSymbolRoute
+  '/admin/_console/switches': typeof AdminConsoleSwitchesRoute
   '/_app/activity/': typeof AppActivityIndexRoute
   '/_app/agents/': typeof AppAgentsIndexRoute
   '/_app/automations/': typeof AppAutomationsIndexRoute
@@ -367,7 +427,9 @@ export interface FileRoutesById {
   '/_app/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/_app/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
   '/_app/agents/$agentId_/edit': typeof AppAgentsAgentIdEditRoute
+  '/admin/_console/users/$userId': typeof AdminConsoleUsersUserIdRoute
   '/_app/agents/$agentId/': typeof AppAgentsAgentIdIndexRoute
+  '/admin/_console/users/': typeof AdminConsoleUsersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -379,6 +441,9 @@ export interface FileRouteTypes {
     | '/home'
     | '/memory'
     | '/settings'
+    | '/admin'
+    | '/admin/enroll'
+    | '/admin/signin'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
@@ -387,6 +452,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/welcome/deposit'
     | '/welcome/eligibility'
+    | '/admin/'
     | '/help/'
     | '/welcome/'
     | '/agents/$agentId'
@@ -398,6 +464,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/security'
     | '/stocks/$symbol'
+    | '/admin/switches'
     | '/activity/'
     | '/agents/'
     | '/automations/'
@@ -409,7 +476,9 @@ export interface FileRouteTypes {
     | '/agents/$agentId/results'
     | '/agents/$agentId/usage'
     | '/agents/$agentId/edit'
+    | '/admin/users/$userId'
     | '/agents/$agentId/'
+    | '/admin/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -419,6 +488,9 @@ export interface FileRouteTypes {
     | '/home'
     | '/memory'
     | '/settings'
+    | '/admin'
+    | '/admin/enroll'
+    | '/admin/signin'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
@@ -437,6 +509,7 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/security'
     | '/stocks/$symbol'
+    | '/admin/switches'
     | '/activity'
     | '/agents'
     | '/automations'
@@ -448,7 +521,9 @@ export interface FileRouteTypes {
     | '/agents/$agentId/results'
     | '/agents/$agentId/usage'
     | '/agents/$agentId/edit'
+    | '/admin/users/$userId'
     | '/agents/$agentId'
+    | '/admin/users'
   id:
     | '__root__'
     | '/'
@@ -459,6 +534,9 @@ export interface FileRouteTypes {
     | '/_app/home'
     | '/_app/memory'
     | '/_app/settings'
+    | '/admin/_console'
+    | '/admin/enroll'
+    | '/admin/signin'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
@@ -467,6 +545,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/welcome/deposit'
     | '/welcome/eligibility'
+    | '/admin/'
     | '/help/'
     | '/welcome/'
     | '/_app/agents/$agentId'
@@ -478,6 +557,7 @@ export interface FileRouteTypes {
     | '/_app/settings_/notifications'
     | '/_app/settings_/security'
     | '/_app/stocks/$symbol'
+    | '/admin/_console/switches'
     | '/_app/activity/'
     | '/_app/agents/'
     | '/_app/automations/'
@@ -489,7 +569,9 @@ export interface FileRouteTypes {
     | '/_app/agents/$agentId/results'
     | '/_app/agents/$agentId/usage'
     | '/_app/agents/$agentId_/edit'
+    | '/admin/_console/users/$userId'
     | '/_app/agents/$agentId/'
+    | '/admin/_console/users/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -497,6 +579,9 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   RecoverRoute: typeof RecoverRoute
   SigninRoute: typeof SigninRoute
+  AdminConsoleRoute: typeof AdminConsoleRouteWithChildren
+  AdminEnrollRoute: typeof AdminEnrollRoute
+  AdminSigninRoute: typeof AdminSigninRoute
   DevChainRoute: typeof DevChainRoute
   DevConnectionRoute: typeof DevConnectionRoute
   HelpSlugRoute: typeof HelpSlugRoute
@@ -505,6 +590,7 @@ export interface RootRouteChildren {
   LegalTermsRoute: typeof LegalTermsRoute
   WelcomeDepositRoute: typeof WelcomeDepositRoute
   WelcomeEligibilityRoute: typeof WelcomeEligibilityRoute
+  AdminIndexRoute: typeof AdminIndexRoute
   HelpIndexRoute: typeof HelpIndexRoute
   WelcomeIndexRoute: typeof WelcomeIndexRoute
 }
@@ -566,6 +652,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/_console': {
+      id: '/admin/_console'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminConsoleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/enroll': {
+      id: '/admin/enroll'
+      path: '/admin/enroll'
+      fullPath: '/admin/enroll'
+      preLoaderRoute: typeof AdminEnrollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/signin': {
+      id: '/admin/signin'
+      path: '/admin/signin'
+      fullPath: '/admin/signin'
+      preLoaderRoute: typeof AdminSigninRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/dev/chain': {
       id: '/dev/chain'
@@ -735,6 +849,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStocksSymbolRouteImport
       parentRoute: typeof AppRoute
     }
+    '/admin/_console/switches': {
+      id: '/admin/_console/switches'
+      path: '/switches'
+      fullPath: '/admin/switches'
+      preLoaderRoute: typeof AdminConsoleSwitchesRouteImport
+      parentRoute: typeof AdminConsoleRoute
+    }
     '/_app/agents/$agentId/': {
       id: '/_app/agents/$agentId/'
       path: '/'
@@ -783,6 +904,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/agents/$agentId/edit'
       preLoaderRoute: typeof AppAgentsAgentIdEditRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/admin/_console/users/': {
+      id: '/admin/_console/users/'
+      path: '/users'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AdminConsoleUsersIndexRouteImport
+      parentRoute: typeof AdminConsoleRoute
+    }
+    '/admin/_console/users/$userId': {
+      id: '/admin/_console/users/$userId'
+      path: '/users/$userId'
+      fullPath: '/admin/users/$userId'
+      preLoaderRoute: typeof AdminConsoleUsersUserIdRouteImport
+      parentRoute: typeof AdminConsoleRoute
     }
   }
 }
@@ -855,11 +990,30 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface AdminConsoleRouteChildren {
+  AdminConsoleSwitchesRoute: typeof AdminConsoleSwitchesRoute
+  AdminConsoleUsersUserIdRoute: typeof AdminConsoleUsersUserIdRoute
+  AdminConsoleUsersIndexRoute: typeof AdminConsoleUsersIndexRoute
+}
+
+const AdminConsoleRouteChildren: AdminConsoleRouteChildren = {
+  AdminConsoleSwitchesRoute: AdminConsoleSwitchesRoute,
+  AdminConsoleUsersUserIdRoute: AdminConsoleUsersUserIdRoute,
+  AdminConsoleUsersIndexRoute: AdminConsoleUsersIndexRoute,
+}
+
+const AdminConsoleRouteWithChildren = AdminConsoleRoute._addFileChildren(
+  AdminConsoleRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   RecoverRoute: RecoverRoute,
   SigninRoute: SigninRoute,
+  AdminConsoleRoute: AdminConsoleRouteWithChildren,
+  AdminEnrollRoute: AdminEnrollRoute,
+  AdminSigninRoute: AdminSigninRoute,
   DevChainRoute: DevChainRoute,
   DevConnectionRoute: DevConnectionRoute,
   HelpSlugRoute: HelpSlugRoute,
@@ -868,6 +1022,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalTermsRoute: LegalTermsRoute,
   WelcomeDepositRoute: WelcomeDepositRoute,
   WelcomeEligibilityRoute: WelcomeEligibilityRoute,
+  AdminIndexRoute: AdminIndexRoute,
   HelpIndexRoute: HelpIndexRoute,
   WelcomeIndexRoute: WelcomeIndexRoute,
 }
