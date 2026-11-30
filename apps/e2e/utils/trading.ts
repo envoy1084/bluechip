@@ -21,6 +21,8 @@ export const stockName = (symbol: string) => stock(symbol).name
 export const buy = async (page: Page, symbol: string, dollars: number) => {
   const name = stockName(symbol)
   await page.goto(`/stocks/${symbol}`)
+  // An amount typed before your cash has loaded is checked against none.
+  await expect(page.getByText(/^\$[\d,]+\.\d{2} cash available$/)).not.toHaveText("$0.00 cash available")
   await page.getByRole("textbox", { name: `Buy ${name}` }).fill(String(dollars))
   await expect(page.getByText(/^About [\d.]+ shares for \$[\d,]+\.\d{2}\.$/)).toBeVisible()
 
@@ -40,6 +42,14 @@ export const giveShares = async (user: User, shares: Readonly<Record<string, num
       fund(anvil, localDeployment, user.address, stock(symbol).symbol as never, BigInt(count) * BigInt(100_000_000))
     )
   }
+}
+
+/**
+ * Gives `user` more cash (`dollars` of USDC), minted on the devnet. Call it before `user.fund(page)`, as `giveShares`.
+ */
+export const giveCash = async (user: User, dollars: number) => {
+  const anvil = Anvil.make(urls.anvil)
+  await Effect.runPromise(fund(anvil, localDeployment, user.address, "USDC", BigInt(dollars) * BigInt(1_000_000)))
 }
 
 /** Withdraws `dollars` of cash to `to` from Portfolio's Withdraw dialog with Face ID; resolves once Base confirms it. */

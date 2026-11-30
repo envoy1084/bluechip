@@ -8,7 +8,7 @@ export const tradeCard = (page: Page) => page.getByRole("region", { name: "Trade
 /** The agent's trades, on its History tab (`/agents/:id/history`). */
 export const agentActivity = (page: Page) => page.getByRole("region", { name: "Trades" })
 
-/** Types an amount to spend on the agent page's trade card; its policies' answer follows below it. */
+/** Types an amount to spend on the agent page's trade card; its rules' answer follows below it. */
 export const typeBuy = async (page: Page, dollars: number) => {
   await tradeCard(page).getByRole("textbox", { name: /^Buy / }).fill(String(dollars))
 }

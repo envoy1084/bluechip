@@ -10,7 +10,18 @@ interface NewAgent {
   readonly name?: string
   /** "Ask you above": the largest trade it makes without your approval, in dollars. */
   readonly askAbove?: number
+  /** The most it may spend on buys in a day, in dollars (the template's otherwise). */
+  readonly dailyBudget?: number
+  /** Where it may trade, as "Where it trades" names its venues ("Aerodrome pool", "KyberSwap"…); every one otherwise. */
+  readonly venues?: ReadonlyArray<Venue>
+  /** Turns off "Max in one stock" and "Cash reserve", the rules that value your whole portfolio. */
+  readonly anyMix?: boolean
 }
+
+/** The venues "Where it trades" offers. */
+export type Venue = "Aerodrome pool" | "Aerodrome path" | "KyberSwap" | "0x"
+
+const VENUES: ReadonlyArray<Venue> = ["Aerodrome pool", "Aerodrome path", "KyberSwap", "0x"]
 
 /** Opens the rules step of a new agent from `template`. */
 export const startAgent = async (page: Page, template = "Stock picker") => {
@@ -50,6 +61,20 @@ const reviewAgent = async (page: Page, agent: NewAgent) => {
   const stocks = agent.stocks ?? ["NVDA NVIDIA"]
   for (const stock of stocks) await page.getByRole("button", { name: stock }).click()
   if (agent.template === "Stop-loss guard") await setFloors(page, stocks)
+  if (agent.dailyBudget !== undefined) {
+    await page.getByRole("textbox", { name: "Daily budget" }).fill(String(agent.dailyBudget))
+  }
+  if (agent.venues !== undefined) {
+    await openRule(page, "Where it trades")
+    const venues = page.getByRole("group", { name: "Venues" })
+    for (const venue of VENUES) {
+      await venues.getByRole("checkbox", { name: new RegExp(`^${venue} `) }).setChecked(agent.venues.includes(venue))
+    }
+  }
+  if (agent.anyMix === true) {
+    await page.getByRole("switch", { name: "Max in one stock" }).setChecked(false)
+    await page.getByRole("switch", { name: "Cash reserve" }).setChecked(false)
+  }
   if (agent.askAbove !== undefined) {
     await openRule(page, "Trade size")
     await page.getByRole("textbox", { name: "Ask you above" }).fill(String(agent.askAbove))

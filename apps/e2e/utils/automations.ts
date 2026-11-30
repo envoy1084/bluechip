@@ -67,7 +67,7 @@ const saveBuy = async (page: Page, agent: AgentBuy, asks: boolean): Promise<stri
 /** Saves an automation for the agent `agentId` that asks you first about a buy (see `saveBuy`); resolves with its id. */
 export const saveAskingBuy = (page: Page, agent: AgentBuy): Promise<string> => saveBuy(page, agent, true)
 
-/** Saves an automation for the agent `agentId` that has it buy on its own, within its policies; resolves with its id. */
+/** Saves an automation for the agent `agentId` that has it buy on its own, within its rules; resolves with its id. */
 export const saveAgentBuy = (page: Page, agent: AgentBuy): Promise<string> => saveBuy(page, agent, false)
 
 /**
