@@ -33,7 +33,7 @@ describe("ExportRow", () => {
   it("ready without a link: says it ran out", async () => {
     const screen = await render(<ExportRow kind="audit" format="csv" status="ready" requestedAt="on 1 November" />)
 
-    expect(screen.container.textContent).toBe("Security log, CSVAsked for on 1 NovemberLink ran out")
+    expect(screen.container.textContent).toBe("Audit log, CSVAsked for on 1 NovemberLink ran out")
   })
 
   it("failed: tries again from the keyboard", async () => {

@@ -7,7 +7,7 @@ import { StatusPill } from "./status-pill.tsx"
 
 /**
  * What an export holds: your trades, your transfers in and out, your realised profit and loss for a tax year, or your
- * security log.
+ * audit log.
  *
  * @since 0.0.0
  * @category models
@@ -78,7 +78,7 @@ const KIND: Readonly<Record<ExportKind, string>> = {
   trades: "Trades",
   transfers: "Money in and out",
   realisedPnl: "Realised profit and loss",
-  audit: "Security log"
+  audit: "Audit log"
 }
 
 /**
