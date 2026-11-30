@@ -1,13 +1,18 @@
-import type { AutomationDetail } from "@bluechip/domain/automations/Run"
+import type { AutomationDetail, AutomationRun } from "@bluechip/domain/automations/Run"
 import type { IntentId } from "@bluechip/domain/Ids"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
+import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import * as Array from "effect/Array"
-import type { ComponentType } from "react"
+import { type ComponentType, useLayoutEffect, useRef, useState } from "react"
+import { useTimeout } from "usehooks-ts"
 import { dayHeading, localTimeZone } from "../../../../lib/localTime.ts"
 import { stocksIn } from "../../model/sentence.ts"
 import { nowLine } from "../../model/standing.ts"
 import { RunEntry } from "./RunEntry.tsx"
+
+// How long the runs first on screen take to slide in.
+const ENTERING_MS = 700
 
 /** What comes next, at the top of the timeline: its next time or what it watches, or that it's paused. */
 function Upcoming({ detail, now }: Readonly<{ detail: AutomationDetail; now: Date }>) {
@@ -38,9 +43,14 @@ function Upcoming({ detail, now }: Readonly<{ detail: AutomationDetail; now: Dat
   )
 }
 
+type Line =
+  | { readonly _tag: "Day"; readonly day: string }
+  | { readonly _tag: "Run"; readonly run: AutomationRun; readonly index: number }
+
 /**
  * Its runs as a timeline, newest first and grouped by day, under what comes next: each with what fired it, what it
- * checked, how it ended and the trades it proposed. `Intent` draws a trade; it comes from the intents feature.
+ * checked, how it ended and the trades it proposed. A long history renders only the runs near the screen. `Intent`
+ * draws a trade; it comes from the intents feature.
  */
 export function RunTimeline(
   { detail, now, Intent }: Readonly<{
@@ -52,7 +62,43 @@ export function RunTimeline(
   const { automation, runs, judgments } = detail
   const ended = automation.status !== "active" && automation.status !== "paused"
   const symbols = stocksIn(automation)
-  const days = Array.groupBy(runs, (run) => dayHeading(run.firedAt, now))
+  const lines = Object.entries(Array.groupBy(runs, (run) => dayHeading(run.firedAt, now))).flatMap((
+    [day, dayRuns]
+  ): Array<Line> => [{ _tag: "Day", day }, ...dayRuns.map((run, index): Line => ({ _tag: "Run", run, index }))])
+
+  // The runs on screen at first slide in; the ones scrolled to later just appear.
+  const [entering, setEntering] = useState(true)
+  useTimeout(() => setEntering(false), ENTERING_MS)
+
+  // Where the list starts on the page: the virtualizer counts the window's scroll from there. The results above it
+  // load after it, so it moves whenever the page's height does.
+  const listRef = useRef<HTMLDivElement>(null)
+  const [listTop, setListTop] = useState(0)
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (listRef.current !== null) setListTop(listRef.current.getBoundingClientRect().top + window.scrollY)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(document.body)
+    return () => observer.disconnect()
+  }, [runs.length])
+
+  // No React Compiler here, so the virtualizer's unmemoizable functions are fine.
+  // oxlint-disable-next-line react/incompatible-library
+  const virtualizer = useWindowVirtualizer({
+    count: lines.length,
+    estimateSize: (index) => lines[index]?._tag === "Day" ? 33 : 120,
+    overscan: 6,
+    scrollMargin: listTop,
+    getItemKey: (index) => {
+      const line = lines[index]!
+      return line._tag === "Day" ? `day-${line.day}` : line.run.id
+    }
+  })
+  const shown = virtualizer.getVirtualItems()
+  const before = (shown[0]?.start ?? listTop) - listTop
+  const after = virtualizer.getTotalSize() - ((shown.at(-1)?.end ?? listTop) - listTop)
 
   return (
     <section aria-labelledby="runs" className="grid gap-3">
@@ -71,26 +117,40 @@ export function RunTimeline(
               {ended ? "It ended without running." : "No runs yet."}
             </p>
           ) :
-          Object.entries(days).map(([day, dayRuns]) => (
-            <section key={day} aria-label={day}>
-              <h3 className="border-b border-g-100 bg-g-50/70 px-5 py-2 text-caption font-semibold tracking-[0.02em] text-g-500 uppercase">
-                {day}
-              </h3>
-              <ol className="border-b border-g-100 last:border-b-0">
-                {dayRuns.map((run, index) => (
-                  <RunEntry
-                    key={run.id}
-                    automation={automation}
-                    run={run}
-                    judgments={judgments.filter((judgment) => judgment.runId === run.id)}
-                    symbols={run.trigger.symbol === null ? symbols : [...symbols, run.trigger.symbol]}
-                    Intent={Intent}
-                    index={index}
-                  />
-                ))}
-              </ol>
-            </section>
-          ))}
+          (
+            <div ref={listRef}>
+              {before > 0 ? <div aria-hidden style={{ height: before }} /> : null}
+              {shown.map((item) => {
+                const line = lines[item.index]!
+                return (
+                  <div key={item.key} data-index={item.index} ref={virtualizer.measureElement}>
+                    {line._tag === "Day" ?
+                      (
+                        <h3 className="border-b border-g-100 bg-g-50/70 px-5 py-2 text-caption font-semibold tracking-[0.02em] text-g-500 uppercase">
+                          {line.day}
+                        </h3>
+                      ) :
+                      (
+                        <ol className="border-b border-g-100 last:border-b-0">
+                          <RunEntry
+                            automation={automation}
+                            run={line.run}
+                            judgments={judgments.filter((judgment) => judgment.runId === line.run.id)}
+                            symbols={line.run.trigger.symbol === null ?
+                              symbols :
+                              [...symbols, line.run.trigger.symbol]}
+                            Intent={Intent}
+                            index={line.index}
+                            entering={entering}
+                          />
+                        </ol>
+                      )}
+                  </div>
+                )
+              })}
+              {after > 0 ? <div aria-hidden style={{ height: after }} /> : null}
+            </div>
+          )}
       </div>
     </section>
   )

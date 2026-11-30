@@ -3,44 +3,46 @@ import { assert, describe, it } from "@effect/vitest"
 import { hasProblemIn, problemAt, schemaProblems } from "../../../../../src/features/automations/model/problems.ts"
 
 describe("schemaProblems", () => {
-  it.each([
-    {
-      name: "a setting",
-      path: "settings.cooldownMinutes",
-      expected: [{ part: "settings", index: null, field: "cooldownMinutes", message: "Pick another value." }]
-    },
-    {
-      name: "a trigger's field",
-      path: "trigger.config.bps",
-      expected: [{ part: "trigger", index: null, field: "bps", message: "Pick another value." }]
-    },
-    {
-      name: "an action as a whole",
-      path: "action",
-      expected: [{ part: "action", index: null, field: null, message: "Pick another value." }]
-    },
-    {
-      name: "the name",
-      path: "name",
-      expected: [{ part: "name", index: null, field: null, message: "Pick another value." }]
-    },
-    {
-      name: "the second condition's field",
-      path: "conditions[1].config.minConfidenceBps",
-      expected: [{ part: "conditions", index: 1, field: "minConfidenceBps", message: "Pick another value." }]
-    },
-    {
-      name: "a condition as a whole",
-      path: "conditions[0]",
-      expected: [{ part: "conditions", index: 0, field: null, message: "Pick another value." }]
-    },
-    { name: "a path outside the parts", path: "agentId", expected: [] }
-  ])("$name", ({ path, expected }) => {
+  it.each(
+    [
+      {
+        name: "a setting",
+        path: "settings.cooldownMinutes",
+        expected: [{ part: "settings", index: null, field: "cooldownMinutes", message: "Pick another value." }]
+      },
+      {
+        name: "a trigger's field",
+        path: "trigger.config.bps",
+        expected: [{ part: "trigger", index: null, field: "bps", message: "Pick another value." }]
+      },
+      {
+        name: "an action as a whole",
+        path: "action",
+        expected: [{ part: "action", index: null, field: null, message: "Pick another value." }]
+      },
+      {
+        name: "the name",
+        path: "name",
+        expected: [{ part: "name", index: null, field: null, message: "Pick another value." }]
+      },
+      {
+        name: "the second condition's field",
+        path: "conditions[1].config.minConfidenceBps",
+        expected: [{ part: "conditions", index: 1, field: "minConfidenceBps", message: "Pick another value." }]
+      },
+      {
+        name: "a condition as a whole",
+        path: "conditions[0]",
+        expected: [{ part: "conditions", index: 0, field: null, message: "Pick another value." }]
+      },
+      { name: "a path outside the parts", path: "agentId", expected: [] }
+    ] as const
+  )("$name", ({ path, expected }) => {
     assert.deepStrictEqual(
       schemaProblems({ [path]: [{ message: "Expected a value between 0 and 10080" }] }).map((problem) => ({
         ...problem
       })),
-      expected
+      [...expected]
     )
   })
 

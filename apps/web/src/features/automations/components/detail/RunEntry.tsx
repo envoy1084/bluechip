@@ -41,13 +41,16 @@ const neededFor = (automation: Automation, judgment: Judgment): number | null =>
  * trades it proposed.
  */
 export function RunEntry(
-  { automation, run, judgments, symbols, Intent, index }: Readonly<{
+  { automation, run, judgments, symbols, Intent, index, entering }: Readonly<{
     automation: Automation
     run: AutomationRun
     judgments: ReadonlyArray<Judgment>
     symbols: ReadonlyArray<StockSymbol>
     Intent: ComponentType<{ id: IntentId }>
+    /** Its place in its day, for its slide in. */
     index: number
+    /** Slides in, as the timeline first shows. */
+    entering: boolean
   }>
 ) {
   const node = NODE[run.result]
@@ -57,8 +60,11 @@ export function RunEntry(
 
   return (
     <li
-      className="relative grid grid-cols-[28px_minmax(0,1fr)] gap-3.5 px-5 py-4 motion-safe:animate-slide-up"
-      style={{ animationDelay: `${Math.min(index, 6) * 45}ms`, animationFillMode: "both" }}
+      className={cn(
+        "relative grid grid-cols-[28px_minmax(0,1fr)] gap-3.5 px-5 py-4",
+        entering && "motion-safe:animate-slide-up"
+      )}
+      style={entering ? { animationDelay: `${Math.min(index, 6) * 45}ms`, animationFillMode: "both" } : undefined}
     >
       <i aria-hidden className="absolute top-0 bottom-0 left-[33px] w-px bg-g-100" />
       <span
