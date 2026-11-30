@@ -1,71 +1,28 @@
-// How every kit page is laid out: a short header, the page's sections as chips to jump between (the one in view
-// marked), then one section per component: the component in its screen (`InContext`), its states switched in place
-// (`StateSwitch`), and its props behind a toggle (`UsageNote`).
+// How every kit page is laid out: a short header, then one section per component: the component in its screen
+// (`InContext`), its states switched in place (`StateSwitch`), and its props behind a toggle (`UsageNote`).
 import { cn } from "@bluechip/ui/lib/cn"
-import { createContext, type ReactNode, use, useCallback, useEffect, useState } from "react"
+import { type ReactNode, useState } from "react"
 import { anchorOf } from "./registry.ts"
 
-const Sections = createContext<(name: string) => () => void>(() => () => undefined)
-
-/** A kit page: its title, one line on what it covers, and its sections, with a bar to jump between them. */
+/** A kit page: its title, one line on what it covers, and its sections. */
 export function KitPage({ title, intro, children }: {
   readonly title: string
   readonly intro: ReactNode
   readonly children: ReactNode
 }) {
-  const [names, setNames] = useState<ReadonlyArray<string>>([])
-  const [inView, setInView] = useState<string | undefined>(undefined)
-  const register = useCallback((name: string) => {
-    setNames((known) => known.includes(name) ? known : [...known, name])
-    return () => setNames((known) => known.filter((other) => other !== name))
-  }, [])
-
-  // The section nearest the top is the one marked in the bar.
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries.filter((entry) => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
-      if (visible !== undefined) setInView(visible.target.id)
-    }, { rootMargin: "-80px 0px -60% 0px" })
-    for (const name of names) {
-      const element = document.getElementById(anchorOf(name))
-      if (element !== null) observer.observe(element)
-    }
-    return () => observer.disconnect()
-  }, [names])
-
   return (
-    <Sections value={register}>
-      <div className="mx-auto max-w-6xl px-4 pb-24 md:px-10">
-        <header className="grid gap-1 pt-10 pb-5">
-          <h1 className="text-display-3 font-semibold tracking-[-0.035em]">{title}</h1>
-          <p className="max-w-[60ch] text-body text-g-600">{intro}</p>
-        </header>
-        {names.length < 2 ? null : (
-          <nav
-            aria-label="On this page"
-            className="sticky top-0 z-10 -mx-4 mb-2 flex gap-1 overflow-x-auto bg-white/85 px-4 py-2 backdrop-blur [scrollbar-width:none] md:-mx-10 md:px-10"
-          >
-            {names.map((name) => (
-              <a
-                key={name}
-                href={`#${anchorOf(name)}`}
-                aria-current={inView === anchorOf(name) ? "location" : undefined}
-                className="shrink-0 rounded-full px-3 py-1 text-label-sm font-medium whitespace-nowrap text-g-600 hover:bg-g-100 hover:text-ink aria-[current=location]:bg-ink aria-[current=location]:text-white"
-              >
-                {name}
-              </a>
-            ))}
-          </nav>
-        )}
-        {children}
-      </div>
-    </Sections>
+    <div className="mx-auto max-w-6xl px-4 pb-24 md:px-10">
+      <header className="grid gap-1 pt-10 pb-5">
+        <h1 className="text-display-3 font-semibold tracking-[-0.035em]">{title}</h1>
+        <p className="max-w-[60ch] text-body text-g-600">{intro}</p>
+      </header>
+      {children}
+    </div>
   )
 }
 
 /**
- * One component's section: its name (its anchor, and its chip in the page's bar), one line on what it's for, and its
+ * One component's section: its name (its anchor, which the search links to), one line on what it's for, and its
  * `@bluechip/ui` module (`source`). `usedIn` names the web features that use it.
  */
 export function KitSection({ name, purpose, source, usedIn, children }: {
@@ -75,8 +32,6 @@ export function KitSection({ name, purpose, source, usedIn, children }: {
   readonly usedIn?: ReadonlyArray<string> | undefined
   readonly children: ReactNode
 }) {
-  const register = use(Sections)
-  useEffect(() => register(name), [name, register])
   const id = anchorOf(name)
   const [copied, setCopied] = useState(false)
 
