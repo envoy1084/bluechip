@@ -139,6 +139,26 @@ function MorphingBuy() {
   )
 }
 
+const SENTENCES = [
+  "Waiting: Base isn't answering right now. It tries again at 14:30.",
+  "Sent. Nvidia's shares are on their way to your account."
+]
+
+// A sentence longer than its box wraps between words, and still morphs.
+function MorphingSentence() {
+  const [sentence, setSentence] = useState(0)
+
+  return (
+    <button
+      type="button"
+      className="max-w-60 text-left text-body text-g-700"
+      onClick={() => setSentence((current) => (current + 1) % SENTENCES.length)}
+    >
+      <TextMorph>{SENTENCES[sentence] ?? ""}</TextMorph>
+    </button>
+  )
+}
+
 export function TextMorphSection() {
   return (
     <KitSection
@@ -150,13 +170,19 @@ export function TextMorphSection() {
       <InContext frame="sheet" className="grid">
         <MorphingBuy />
       </InContext>
+      <InContext frame="sheet" className="grid">
+        <MorphingSentence />
+      </InContext>
       <UsageNote
         when="Buttons and pills with steps."
         props={[["children", "The text; a change morphs into the new words in 320 ms."], [
           "as",
           "The element to render."
         ]]}
-        copy={["Each step says what's happening now, ending in what happened: “Signed with Face ID”."]}
+        copy={[
+          "Each step says what's happening now, ending in what happened: “Signed with Face ID”.",
+          "A sentence longer than its box wraps between words; press the second to see one morph."
+        ]}
       />
     </KitSection>
   )

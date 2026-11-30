@@ -186,14 +186,21 @@ export function TradeBox(
         ) :
         null}
 
-      {quote === "loading" && <QuoteSummarySkeleton stock={stock} />}
+      {quote === "loading" && <QuoteSummarySkeleton stock={stock} route />}
       {quote === "ready" && dollars !== null && (
-        <QuoteSummary
-          stock={stock}
-          side={side}
-          dollars={dollars}
-          fair={scenario === "paused" ? "withinPaused" : "within"}
-        />
+        <div className="grid gap-2">
+          <QuoteSummary
+            stock={stock}
+            side={side}
+            dollars={dollars}
+            fair={scenario === "paused" ? "withinPaused" : "within"}
+            route
+          />
+          <p className="flex items-start gap-1.5 px-1 text-label-sm text-g-500">
+            <Icon name="info" size={14} className="mt-[3px] shrink-0 text-g-400" />
+            It brought the most after gas.
+          </p>
+        </div>
       )}
       {quote === "failed" && (
         <Alert variant="destructive">
