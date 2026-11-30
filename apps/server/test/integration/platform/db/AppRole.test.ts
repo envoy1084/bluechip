@@ -24,6 +24,39 @@ layer(TestDatabase)("the server's database role", (it) => {
       }))
   })
 
+  describe("the migrations", () => {
+    it.effect("reads the latest one, as /health does", () =>
+      Effect.gen(function*() {
+        const db = yield* Database
+
+        const hash = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            yield* tx.execute(sql`set local role bluechip_app`)
+            const result = yield* tx.execute<{ readonly hash: string }>(
+              sql`select hash from drizzle.__drizzle_migrations order by created_at desc limit 1`
+            )
+            return result.rows[0]?.hash
+          })
+        )
+
+        assert.match(hash ?? "", /^[0-9a-f]{64}$/)
+      }))
+
+    it.effect("refuses `delete from drizzle.__drizzle_migrations` by permission", () =>
+      Effect.gen(function*() {
+        const db = yield* Database
+
+        const refused = yield* db.transaction((tx) =>
+          Effect.andThen(
+            tx.execute(sql`set local role bluechip_app`),
+            tx.execute(sql`delete from drizzle.__drizzle_migrations where false`)
+          )
+        ).pipe(Effect.flip)
+
+        assert.match(String(refused.cause), /permission denied for table __drizzle_migrations/)
+      }))
+  })
+
   describe("bluechip_drop_partition", () => {
     it.effect("this month of the events: refused, it's within its retention", () =>
       Effect.gen(function*() {
