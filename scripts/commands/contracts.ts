@@ -177,6 +177,13 @@ const measuredDepth = Flag.Boolean("measured-depth").pipe(
   Flag.withDescription("Give paper's stock pools the depth measured on Base (research/v1/01-liquidity.md)")
 )
 
+const startFresh = Flag.Boolean("start-fresh").pipe(
+  Flag.withDefault(false),
+  Flag.withDescription(
+    "After a broadcast that stopped part-way: archive its record and send only what is still missing (the script skips what's on chain)"
+  )
+)
+
 const onChain = <A>(name: string, run: (node: Anvil["Service"]) => Effect.Effect<A, DevnetError>) => (url: string) =>
   run(Anvil.make(url)).pipe(
     Effect.mapError((error) => ToolFailed.make({ tool: `contracts ${name}`, output: String(error) }))
@@ -187,11 +194,11 @@ const report = (deployments: ReadonlyArray<Deployment>) =>
     discard: true
   })
 
-const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDepth }).pipe(
+const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDepth, startFresh }).pipe(
   Command.withDescription(
     "Deploy bluechip's contracts with Foundry's scripts: to a local Anvil chain, Base (a dry run), or paper's to Base Sepolia"
   ),
-  Command.withHandler(({ broadcast, measuredDepth, network, rpcUrl }) =>
+  Command.withHandler(({ broadcast, measuredDepth, network, rpcUrl, startFresh }) =>
     Effect.gen(function*() {
       yield* installDependencies
       yield* forge(["build", "--quiet"])
@@ -212,7 +219,13 @@ const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDept
         : ["script", "script/PaperDeploy.s.sol", "--sig", "run(bool)", String(measuredDepth)]
       // `--slow` sends each transaction once the last one landed: paper's deploy is about a hundred of them, and a
       // load-balanced RPC answering a stale pending nonce fails a burst with "nonce too low".
-      yield* forge([...script, "--rpc-url", alias(network), ...(broadcast ? ["--broadcast", "--slow"] : [])], env)
+      yield* forge([
+        ...script,
+        "--rpc-url",
+        alias(network),
+        ...(broadcast ? ["--broadcast", "--slow"] : []),
+        ...(startFresh ? ["--start-fresh"] : [])
+      ], env)
       if (broadcast) yield* Console.log(`contracts: deployed; run contracts record --network ${network}`)
     })
   )
