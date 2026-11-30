@@ -8,7 +8,7 @@ import { reconcile } from "@bluechip/domain/ledger/Reconcile"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, valueOf } from "@bluechip/domain/market/Units"
 import { notificationOfAdjustment } from "@bluechip/domain/notifications/LedgerDrafts"
-import { and, eq, gt, gte, inArray, or, sql, sum } from "drizzle-orm"
+import { and, eq, gt, gte, inArray, min, or, sql, sum } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -28,6 +28,7 @@ import {
 } from "../../platform/telemetry/Metrics.ts"
 import { accounts, users } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
+import { chainWatchCursors } from "../chainwatch/tables.ts"
 import { transfers } from "../funding/tables.ts"
 import { toTransfer } from "../funding/Transfers.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
@@ -39,6 +40,10 @@ import { ledgerAdjustments, lots, reconciliationCursors } from "./tables.ts"
 
 const zero = BigInt(0)
 const one = BigInt(1)
+
+// How far behind the head the chain watch's cursors may be (its heartbeat moves them every 30 s): what settled in that
+// time is left for the next check.
+const SETTLED_WINDOW = { minutes: 5 }
 
 // A new account's first check isn't an opening: its deposits are in the event log from the start.
 const NEW_ACCOUNT = { hours: 1 }
@@ -130,25 +135,39 @@ export class Reconciliation extends Context.Service<Reconciliation, {
             .pipe(Effect.orDie)
           if (owners.length === 0) return { checked: 0, skipped: 0 }
 
-          // The chain first, then the ledger: a fill the chain shows is in the ledger by now, or still on its way.
-          const onchain = yield* readBalances(chain, owners.map((owner) => owner.address as Address)).pipe(Effect.orDie)
+          // The chain first, then the ledger: a fill the chain shows is in the ledger by now, or still on its way. The
+          // balances are read where the chain watch has seen everything (its cursors), so a deposit it hasn't written
+          // yet is never taken for money it can't explain.
+          const [watched] = yield* db.select({ blockNumber: min(chainWatchCursors.blockNumber) }).from(
+            chainWatchCursors
+          )
+            .pipe(Effect.orDie)
+          const head = yield* chain.use("read the head", (client) => client.getBlockNumber()).pipe(Effect.orDie)
+          const through = watched?.blockNumber ?? null
+          const onchain = yield* readBalances(
+            chain,
+            owners.map((owner) => owner.address as Address),
+            { blockNumber: through !== null && through <= head ? through : undefined }
+          ).pipe(Effect.orDie)
           const block = onchain.blockNumber
           const prices = yield* market.prices
           const ids = owners.map((owner) => owner.userId)
 
           const recent = DateTime.subtract(startedAt, { hours: 1 })
+          // Settled after the block read: the chain doesn't show it yet, the ledger does.
+          const settledSince = DateTime.subtract(startedAt, SETTLED_WINDOW)
           const moving = yield* db.selectDistinct({ userId: trades.userId }).from(trades).where(and(
             inArray(trades.userId, ids),
             or(
               and(inArray(trades.status, ["sending", "confirming"]), gt(trades.createdAt, recent)),
-              gte(trades.settledAt, startedAt)
+              gte(trades.settledAt, settledSince)
             )
           )).union(
             db.selectDistinct({ userId: transfers.userId }).from(transfers).where(and(
               inArray(transfers.userId, ids),
               or(
                 and(eq(transfers.status, "pending"), gt(transfers.createdAt, recent)),
-                gte(transfers.settledAt, startedAt)
+                gte(transfers.settledAt, settledSince)
               )
             ))
           ).pipe(Effect.orDie)
