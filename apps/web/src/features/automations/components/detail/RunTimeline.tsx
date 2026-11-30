@@ -79,9 +79,17 @@ export function RunTimeline(
       if (listRef.current !== null) setListTop(listRef.current.getBoundingClientRect().top + window.scrollY)
     }
     measure()
-    const observer = new ResizeObserver(measure)
+    // Measured on the next frame, so the move it makes isn't reported back to the same observation.
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    })
     observer.observe(document.body)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [runs.length])
 
   // No React Compiler here, so the virtualizer's unmemoizable functions are fine.

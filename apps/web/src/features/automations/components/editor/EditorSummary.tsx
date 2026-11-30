@@ -14,7 +14,7 @@ const MAX_NAME = 60
  * marked; its settings as chips; then its name and who trades.
  */
 export function EditorSummary(
-  { phrases, changed, draft, nameId, namePlaceholder, nameProblem, whoTrades, onName, onJump }: Readonly<{
+  { phrases, changed, draft, nameId, namePlaceholder, nameProblem, whoTrades, onName, targetOf, onJump }: Readonly<{
     phrases: ReadonlyArray<Phrase>
     /** The phrases an edit just changed. */
     changed: ReadonlyArray<Phrase>
@@ -24,6 +24,8 @@ export function EditorSummary(
     nameProblem: string | undefined
     whoTrades: ReactNode
     onName: (name: string) => void
+    /** The id of the part a phrase says. */
+    targetOf: (phrase: Phrase) => string
     onJump: (phrase: Phrase) => void
   }>
 ) {
@@ -50,18 +52,22 @@ export function EditorSummary(
         >
           {phrases.map((phrase, index) => (
             <Fragment key={`${phrase.part}-${phrase.index}`}>
-              <button
-                type="button"
-                onClick={() => onJump(phrase)}
+              {/* A link, not a button: it stays inline, so a long phrase wraps with the sentence. */}
+              <a
+                href={`#${targetOf(phrase)}`}
+                onClick={(event) => {
+                  event.preventDefault()
+                  onJump(phrase)
+                }}
                 className={cn(
-                  "-mx-0.5 cursor-pointer rounded-[5px] px-0.5 text-left underline decoration-g-300 decoration-dotted underline-offset-[5px] outline-none",
+                  "-mx-0.5 cursor-pointer rounded-[5px] px-0.5 underline box-decoration-clone decoration-g-300 decoration-dotted underline-offset-[5px] outline-none",
                   "transition-[background-color,color,text-decoration-color] duration-slow ease-brand",
                   "hover:text-blue hover:decoration-blue focus-visible:shadow-[0_0_0_2px_var(--color-blue)]",
                   changed.includes(phrase) && "bg-blue-100 text-blue-deep decoration-blue decoration-solid"
                 )}
               >
                 {phrase.text}
-              </button>
+              </a>
               {index === phrases.length - 1 ? "." : ", "}
             </Fragment>
           ))}

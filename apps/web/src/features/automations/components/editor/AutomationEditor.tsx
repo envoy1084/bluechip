@@ -120,6 +120,7 @@ export function AutomationEditor(
           nameProblem={problemAt(problems, "name", null, null)}
           whoTrades={whoTrades}
           onName={field.handleChange}
+          targetOf={(phrase) => idOf(phrase.part, phrase.index)}
           onJump={(phrase) => jump(idOf(phrase.part, phrase.index))}
         />
       )}
