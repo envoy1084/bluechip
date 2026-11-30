@@ -4,6 +4,7 @@ import {
   type AutomationProblem,
   describeAutomation
 } from "@bluechip/domain/automations/Automation"
+import { LimitReached } from "@bluechip/domain/Errors"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { complete } from "@bluechip/domain/policies/Catalog"
@@ -116,7 +117,8 @@ export function AutomationEditor(
     try {
       await onSave(draft)
     } catch (error) {
-      setProblem(saveProblem(error))
+      // The plan's refusal shows as its notice, beside the editor's other problems.
+      setProblem(error instanceof LimitReached ? null : saveProblem(error))
     } finally {
       setSaving(false)
     }

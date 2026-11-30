@@ -1,3 +1,4 @@
+import { LimitReached } from "@bluechip/domain/Errors"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import {
@@ -5,8 +6,10 @@ import {
   limitedReason,
   limitedText,
   limitNotice,
+  limitProblem,
   limitResetText,
-  limitText
+  limitText,
+  refusalFor
 } from "../../../src/lib/limitWords.ts"
 
 describe("LIMIT_TITLES", () => {
@@ -176,6 +179,67 @@ describe("limitedReason", () => {
     assert.strictEqual(
       reason,
       "Your plan's limit of $1.00 of assistant spending a day is reached. It resets at 00:00 your time."
+    )
+  })
+})
+
+describe("limitProblem", () => {
+  it("a meter, with its reset", () => {
+    const problem = limitProblem(
+      { key: "exports.perMonth", limit: 5, used: 5, resetsAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z") },
+      "UTC"
+    )
+
+    assert.strictEqual(problem, "You've used your 5 exports this month. It resets at Tue 1 Dec, 00:00 your time.")
+  })
+
+  it("a count, with no reset", () => {
+    const problem = limitProblem({ key: "agents.max", limit: 3, used: 3, resetsAt: null }, "UTC")
+
+    assert.strictEqual(problem, "You have 3 agents, the most your plan allows.")
+  })
+})
+
+describe("refusalFor", () => {
+  const now = new Date("2026-11-30T10:00:00Z")
+  const agents = new LimitReached({ key: "agents.max", limit: 3, used: 3, resetsAt: null })
+  const installs = new LimitReached({
+    key: "sessions.installsPerMonth",
+    limit: 20,
+    used: 20,
+    resetsAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z")
+  })
+  const runs = new LimitReached({
+    key: "automations.runsPerDay",
+    limit: 50,
+    used: 50,
+    resetsAt: DateTime.makeUnsafe("2026-11-30T00:00:00Z")
+  })
+
+  it("no refusals", () => {
+    assert.strictEqual(refusalFor([], ["agents.max"], now), undefined)
+  })
+
+  it("a refusal of another form's limit", () => {
+    assert.strictEqual(refusalFor([agents], ["exports.perMonth"], now), undefined)
+  })
+
+  it("a refusal of one of its limits", () => {
+    assert.strictEqual(refusalFor([agents], ["agents.max", "sessions.installsPerMonth"], now), agents)
+  })
+
+  it("the latest of its limits", () => {
+    assert.strictEqual(refusalFor([agents, installs], ["agents.max", "sessions.installsPerMonth"], now), installs)
+  })
+
+  it("a refusal that has reset since", () => {
+    assert.strictEqual(refusalFor([runs], ["automations.runsPerDay"], now), undefined)
+  })
+
+  it("a refusal resetting at this very moment", () => {
+    assert.strictEqual(
+      refusalFor([installs], ["sessions.installsPerMonth"], new Date("2026-12-01T00:00:00Z")),
+      undefined
     )
   })
 })

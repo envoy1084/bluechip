@@ -1,7 +1,8 @@
 import { type Agent, AgentRequest } from "@bluechip/domain/agents/Agent"
-import { Conflict, InvalidSpec, Unavailable } from "@bluechip/domain/Errors"
+import { Conflict, InvalidSpec, LimitReached, Unavailable } from "@bluechip/domain/Errors"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
+import { limitProblem } from "../../../lib/limitWords.ts"
 import { passkeyProblem } from "../../../lib/passkeyProblem.ts"
 import { unavailableProblem } from "../../../lib/unavailableProblem.ts"
 import { confirmAgentAtom } from "../atoms/agents.ts"
@@ -11,13 +12,15 @@ export type AgentSigning =
   | { readonly status: "preparing" }
   | { readonly status: "signing" }
   | { readonly status: "sent"; readonly agent: Agent }
-  | { readonly status: "failed"; readonly message: string }
+  /** `limited`: the plan's limit refused it, which a form with a `LimitSlot` shows there instead of `message`. */
+  | { readonly status: "failed"; readonly message: string; readonly limited: boolean }
 
 /** Why a lock, change, renewal or removal didn't start, in words: nothing changed onchain in any of these. */
 const problemOf = (error: unknown): string => {
   if (error instanceof InvalidSpec) return error.problems.map((problem) => problem.message).join(" ")
   if (error instanceof Conflict) return "This agent has another change on its way. Try again once it lands."
   if (error instanceof Unavailable) return unavailableProblem(error)
+  if (error instanceof LimitReached) return limitProblem(error)
   return passkeyProblem(error, "Nothing changed.").text
 }
 
@@ -44,7 +47,7 @@ export function useAgentSigning() {
       setSigning({ status: "signing" })
       return settle({ status: "sent", agent: await confirm({ id: prepared.id, options: prepared.options }) })
     } catch (error) {
-      return settle({ status: "failed", message: problemOf(error) })
+      return settle({ status: "failed", message: problemOf(error), limited: error instanceof LimitReached })
     }
   }
 

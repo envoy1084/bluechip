@@ -6,6 +6,7 @@ import { Spinner } from "@bluechip/ui/components/spinner"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
+import { LimitSlot } from "../../../../components/LimitSlot.tsx"
 import { problemText } from "../../model/automationText.ts"
 
 /** Whether bluechip has read the draft yet, and what it found. */
@@ -56,6 +57,7 @@ export function SaveProblems(
           </AlertDescription>
         </Alert>
       )}
+      <LimitSlot limits={["automations.maxActive", "automations.minInterval"]} />
       {saveProblem !== null && (
         <Alert variant="destructive">
           <AlertDescription>{saveProblem}</AlertDescription>

@@ -2,17 +2,18 @@ import { isSpent } from "@bluechip/domain/assistant/Budget"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { ChatComposer } from "@bluechip/ui/bluechip/chat-composer"
 import { ChatConversation, ChatConversationContent, ChatScrollButton } from "@bluechip/ui/bluechip/chat-conversation"
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
-import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useCallback } from "react"
+import { LimitSlot } from "../../../components/LimitSlot.tsx"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
-import { dailyResetText } from "../../../lib/localTime.ts"
+import { nextDailyReset, yourTime } from "../../../lib/localTime.ts"
 import { budgetAtom } from "../atoms/assistant.ts"
 import type { useAssistant } from "../hooks/useAssistant.ts"
 import { AgentPicker } from "./AgentPicker.tsx"
@@ -68,16 +69,14 @@ export function Conversation(
       />
     </div>
   )
+  // The day's budget read ahead, or a message the plan's limits refused: one notice either way.
   const budgetNotice = spent ?
     (
-      <Alert>
-        <AlertDescription>
-          You've used today's assistant budget. It resets at{" "}
-          {dailyResetText(now)}, and everything else in bluechip still works.
-        </AlertDescription>
-      </Alert>
+      <LimitNotice title="The assistant is done for today" resetsAt={yourTime(nextDailyReset(now))}>
+        You've used today's assistant budget. Everything else in bluechip still works.
+      </LimitNotice>
     ) :
-    null
+    <LimitSlot limits={["assistant.usdPerDay", "assistant.turnsPerDay"]} />
 
   // Before the first message the page is a start screen: the prompt in the middle, ideas under it. The first message
   // turns it into the thread, with the box at the bottom.

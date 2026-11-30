@@ -1,4 +1,5 @@
 import type { Card } from "@bluechip/domain/assistant/Card"
+import { LimitReached } from "@bluechip/domain/Errors"
 import type { AgentId, ConversationId, RunId } from "@bluechip/domain/Ids"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import type * as AgUiSchema from "effect/ai/AgUiSchema"
@@ -29,6 +30,8 @@ interface AssistantState {
 
 const COULD_NOT_START = "The assistant couldn't start just now. Try again in a moment."
 const CONNECTION_LOST = "The connection dropped before the answer finished. Try again, or carry on."
+// The plan's notice under the thread says which limit, and when it resets.
+const LIMITED = "Not sent: your plan's limit is reached."
 
 const fresh = (conversationId: ConversationId | null, agentId: AgentId | null): AssistantState => ({
   conversationId,
@@ -181,9 +184,9 @@ export function useAssistant(
       })
       if (!ended) return fail(CONNECTION_LOST)
       setState((now) => ({ ...now, runId: null }))
-    } catch {
+    } catch (error) {
       if (ended) setState((now) => ({ ...now, runId: null }))
-      else fail(opened ? CONNECTION_LOST : COULD_NOT_START)
+      else fail(error instanceof LimitReached ? LIMITED : opened ? CONNECTION_LOST : COULD_NOT_START)
     }
   }
 

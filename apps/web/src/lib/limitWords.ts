@@ -86,3 +86,23 @@ export const limitedReason = (
 /** A trade the plan's limit stopped, as a decision line says it: "Not sent: your plan's limit … is reached." */
 export const limitedText = (decision: Extract<Decision, { _tag: "Limited" }>, timeZone = localTimeZone()): string =>
   `Not sent: y${limitedReason(decision, timeZone).slice(1)}`
+
+/**
+ * The refusal a form's notice shows: the latest of the limits it can hit (`limits`), unless it has already reset.
+ * `undefined` when there's none.
+ */
+export const refusalFor = (
+  refusals: ReadonlyArray<LimitReached>,
+  limits: ReadonlyArray<EntitlementKey>,
+  now: Date
+): LimitReached | undefined =>
+  refusals.findLast((refusal) =>
+    limits.includes(refusal.key) &&
+    (refusal.resetsAt === null || DateTime.toEpochMillis(refusal.resetsAt) > now.getTime())
+  )
+
+/** A refusal as one sentence, where a form has no notice of its own: "You have 3 agents, the most your plan allows." */
+export const limitProblem = (limit: Limit, timeZone = localTimeZone()): string => {
+  const resetsAt = limitResetText(limit, timeZone)
+  return `${limitText(limit)}${resetsAt === undefined ? "" : ` It resets at ${resetsAt}.`}`
+}

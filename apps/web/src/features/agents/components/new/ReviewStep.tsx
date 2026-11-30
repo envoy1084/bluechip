@@ -20,6 +20,7 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { type ReactNode, useId, useState } from "react"
+import { LimitSlot } from "../../../../components/LimitSlot.tsx"
 import { createAgentAtom, lockAgentAtom } from "../../atoms/agents.ts"
 import { useAgentSigning } from "../../hooks/useAgentSigning.ts"
 import { useSpecCheck } from "../../hooks/useSpecCheck.ts"
@@ -223,7 +224,8 @@ export function ReviewStep(
             </AlertDescription>
           </Alert>
         )}
-        {signing.status === "failed" && (
+        <LimitSlot limits={["agents.max", "sessions.installsPerMonth"]} />
+        {signing.status === "failed" && !signing.limited && (
           <Alert variant="destructive">
             <AlertDescription>{signing.message}</AlertDescription>
           </Alert>

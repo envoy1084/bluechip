@@ -1,4 +1,5 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
+import { LimitReached } from "@bluechip/domain/Errors"
 import type { RequestId } from "@bluechip/domain/Ids"
 import { type Intent, IntentRequest } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
@@ -19,6 +20,7 @@ import { useState } from "react"
 import { stocksAtom } from "../../../../atoms/market.ts"
 import { portfolioAtom } from "../../../../atoms/portfolio.ts"
 import { AmountInput, type AmountUnit } from "../../../../components/fields/AmountInput.tsx"
+import { LimitSlot } from "../../../../components/LimitSlot.tsx"
 import { QuoteSummary, QuoteSummarySkeleton } from "../../../../components/trading/QuoteSummary.tsx"
 import { useQuote } from "../../../../hooks/useQuote.ts"
 import { parseShares, parseUsdc, shareCount, usdcDollars } from "../../../../lib/amounts.ts"
@@ -34,7 +36,8 @@ type Asking =
   | { readonly status: "idle" }
   | { readonly status: "asking" }
   | { readonly status: "asked"; readonly intent: Intent }
-  | { readonly status: "failed"; readonly message: string }
+  /** `limited`: the plan's limit refused it, which its notice says instead of `message`. */
+  | { readonly status: "failed"; readonly message: string; readonly limited: boolean }
 
 /** The ways its trade policy lets it go: buy, sell or both (a rebalancer does both). */
 const sidesOf = (agent: Agent): ReadonlyArray<Side> => {
@@ -103,7 +106,7 @@ export function TradeWithAgent(
       })
       setAsking({ status: "asked", intent: asked instanceof IntentRequest ? asked.intent : asked })
     } catch (error) {
-      setAsking({ status: "failed", message: intentProblem(error, side) })
+      setAsking({ status: "failed", message: intentProblem(error, side), limited: error instanceof LimitReached })
     }
   }
 
@@ -216,7 +219,8 @@ export function TradeWithAgent(
                 {preview.status === "failed" ? <p className="text-label-sm text-loss">{preview.message}</p> : null}
               </div>
 
-              {asking.status === "failed" ?
+              <LimitSlot limits={["intents.agentPerDay", "gas.sponsoredUsdPerMonth", "gas.modes"]} />
+              {asking.status === "failed" && !asking.limited ?
                 (
                   <Alert variant="destructive">
                     <AlertDescription>{asking.message}</AlertDescription>

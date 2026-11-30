@@ -2,7 +2,8 @@
 import type { Action, AutomationProblem, Trigger } from "@bluechip/domain/automations/Automation"
 import type { JudgmentAnswer, JudgmentPreset } from "@bluechip/domain/automations/conditions/Judgment"
 import type { Weekday } from "@bluechip/domain/automations/Time"
-import { Conflict, InvalidAutomation, NotFound } from "@bluechip/domain/Errors"
+import { Conflict, InvalidAutomation, LimitReached, NotFound } from "@bluechip/domain/Errors"
+import { limitProblem } from "../../../lib/limitWords.ts"
 
 export const CREATED_BY: Readonly<Record<"owner" | "assistant" | "template", string>> = {
   owner: "You set it up",
@@ -109,6 +110,7 @@ export const saveProblem = (error: unknown): string => {
       "This was already saved. Refresh the page to see it."
   }
   if (error instanceof NotFound) return "This automation or its agent is gone, so nothing was saved."
+  if (error instanceof LimitReached) return limitProblem(error)
   return "We couldn't reach bluechip just now. Nothing changed, so try again."
 }
 

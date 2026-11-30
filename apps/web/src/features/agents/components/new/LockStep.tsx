@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
+import { LimitSlot } from "../../../../components/LimitSlot.tsx"
 import { lockAgentAtom } from "../../atoms/agents.ts"
 import { useAgentSigning } from "../../hooks/useAgentSigning.ts"
 import { useLanding } from "../../hooks/useLanding.ts"
@@ -52,7 +53,8 @@ function LockAgain({ agent, onSent }: Readonly<{ agent: Agent; onSent: (agent: A
         </PasskeyButton>
       }
     >
-      {signing.status === "failed" && (
+      <LimitSlot limits={["sessions.installsPerMonth"]} />
+      {signing.status === "failed" && !signing.limited && (
         <Alert variant="destructive">
           <AlertDescription>{signing.message}</AlertDescription>
         </Alert>
