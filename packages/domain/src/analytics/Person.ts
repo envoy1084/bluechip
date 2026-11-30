@@ -5,6 +5,7 @@
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
+import { GasMode } from "../gas/Gas.ts"
 import { FundedBucket } from "./Buckets.ts"
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -30,6 +31,7 @@ export const PersonProperties = Schema.Struct({
   active_agents_count: Schema.optionalKey(Count),
   first_agent_at: Schema.optionalKey(Schema.String),
   automations_count: Schema.optionalKey(Count),
+  gas_mode: Schema.optionalKey(GasMode),
   telegram_linked: Schema.optionalKey(Schema.Boolean),
   push_enabled: Schema.optionalKey(Schema.Boolean),
   passkeys_count: Schema.optionalKey(Count),

@@ -12,30 +12,39 @@ import * as Schedule from "effect/Schedule"
 import { Database } from "../../platform/db/Database.ts"
 import { Embeddings } from "../../platform/embeddings/Embeddings.ts"
 import { EngineMessages } from "../../platform/engine/Engine.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import {
   AgentsActive,
   AgentsSessionsExpiring,
   AutomationsActive,
+  BundlerHealthy,
   ConsumerLag,
   DbConnections,
   DeskQueue,
   EmbeddingsBacklog,
   EngineBacklog,
+  GasHeld,
   GasPrice,
+  GasSponsoredDayLeft,
   type Instrument,
   IntentsOpen,
   MarketFeedGap,
   MarketPriceAge,
   record,
+  SwitchesOff,
+  UserOpsInFlight,
   UsersActive
 } from "../../platform/telemetry/Metrics.ts"
+import { GasPolicy } from "../gas/GasPolicy.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
+import { Bundlers } from "../sending/Bundlers.ts"
 
 const OPEN_STATUSES = ["proposed", "deciding", "waiting", "needsApproval", "awaitingSignature", "sending", "confirming"]
 
 /**
- * The gauges that need a question asked: a handful of `count(*)`s, the pool's connections, the gas price and how old
- * the market's prices are, every minute on one runner (`sample`), and who was active and which agent sessions end
+ * The gauges that need a question asked: a handful of `count(*)`s, the pool's connections, operations in flight, gas
+ * held and the day's sponsored gas left, the switches, the bundler's health, the gas price and how old the market's
+ * prices are, every minute on one runner (`sample`), and who was active and which agent sessions end
  * soon every hour (`sampleHourly`). Their spans are ticks marked idle, so they make no traces unless one fails.
  */
 export class TelemetryGauges extends Context.Service<TelemetryGauges, {
@@ -50,6 +59,9 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
       const market = yield* MarketPrices
       const embeddings = yield* Embeddings
       const engineMessages = yield* EngineMessages
+      const switches = yield* Switches
+      const gas = yield* GasPolicy
+      const bundlers = yield* Bundlers
 
       const counts = (query: SQL) =>
         db.execute<{ readonly label: string | null; readonly n: number }>(query).pipe(
@@ -97,6 +109,19 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
         const backlog = yield* counts(sql`select 'rows' as label, count(*)::int as n from recall_entries
           where model is null or model <> ${embeddings.model}`)
         yield* record(EmbeddingsBacklog, backlog.get("rows") ?? 0, {})
+
+        for (const current of yield* switches.all) {
+          yield* record(SwitchesOff, current.on ? 0 : 1, { switch: current.name })
+        }
+        yield* setAll(
+          GasHeld,
+          "payer",
+          ["sponsored", "usdc"],
+          yield* counts(sql`select payer as label, coalesce(sum(usd), 0)::float as n from gas_reservations
+            where until > now() group by payer`)
+        )
+        const today = yield* gas.today
+        yield* record(GasSponsoredDayLeft, Math.max(0, today.capUsd - today.sponsoredUsd), {})
       })
 
       const operations = Effect.gen(function*() {
@@ -112,6 +137,15 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
         const engine = yield* engineMessages.unprocessed
         for (const [entity, n] of engine) yield* record(EngineBacklog, n, { entity })
         yield* record(DeskQueue, engine.get("AccountDesk") ?? 0, {})
+
+        yield* setAll(
+          UserOpsInFlight,
+          "status",
+          ["queued", "sent"],
+          yield* counts(sql`select status as label, count(*)::int as n from user_operations
+            where status in ('queued', 'sent') group by status`)
+        )
+        yield* record(BundlerHealthy, (yield* bundlers.healthy) ? 1 : 0, {})
 
         yield* setAll(
           DbConnections,

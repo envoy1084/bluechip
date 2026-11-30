@@ -35,11 +35,10 @@ import {
   ApprovalsResolved,
   ApprovalsTimeToResolve,
   count,
-  IntentsBlocked,
   IntentsCreated,
+  IntentsDecided,
   IntentsDuration,
   IntentsEnded,
-  IntentsWaited,
   record,
   secondsSince,
   sourceOf
@@ -54,6 +53,27 @@ import type { Owner } from "../signing/SigningRequests.ts"
 import { intentRoutes, intents } from "./tables.ts"
 
 export type IntentRow = typeof intents.$inferSelect
+
+// A decision in analytics' words, and why: the refusing policy, the wait's reason or the plan's entitlement (never a
+// switch's reason, which an admin wrote).
+const decisionFacts = (decision: Decision) => {
+  switch (decision._tag) {
+    case "Passes":
+      return { decision: "passes", policy: null, wait_reason: null, entitlement: null } as const
+    case "OverLargestTrade":
+      return { decision: "over_largest_trade", policy: null, wait_reason: null, entitlement: null } as const
+    case "Ask":
+      return { decision: "asks_you", policy: null, wait_reason: null, entitlement: null } as const
+    case "Refused":
+      return { decision: "refused", policy: decision.policy, wait_reason: null, entitlement: null } as const
+    case "Wait":
+      return { decision: "waits", policy: null, wait_reason: decision.reason, entitlement: null } as const
+    case "Limited":
+      return { decision: "limited", policy: null, wait_reason: null, entitlement: decision.key } as const
+    case "Switched":
+      return { decision: "switched", policy: null, wait_reason: null, entitlement: null } as const
+  }
+}
 
 /** The ids and kind of an intent, as its spans carry them. */
 export const spanAttributesOf = (row: IntentRow) => ({
@@ -327,14 +347,16 @@ export class IntentStore extends Context.Service<IntentStore, {
         const approval = row.agentId !== null || row.source === "automation"
         const decision = row.decision
 
-        if (row.status === "waiting" && decision?._tag === "Wait") {
-          yield* count(IntentsWaited, { reason: decision.reason })
+        if (decided && decision !== null) {
+          const facts = decisionFacts(decision)
+          yield* count(IntentsDecided, {
+            decision: facts.decision,
+            reason: facts.policy ?? facts.wait_reason ?? facts.entitlement ?? "none",
+            source
+          })
         }
         if (row.status === "needsApproval" && decision !== null) {
           yield* count(ApprovalsRequested, { reason: decision._tag })
-        }
-        if (row.status === "blocked" && decision?._tag === "Refused") {
-          yield* count(IntentsBlocked, { policy: decision.policy, source })
         }
         const resolved = row.status === "sending" && from === "awaitingSignature" ? "approved" : row.status
         if (
@@ -361,20 +383,10 @@ export class IntentStore extends Context.Service<IntentStore, {
         const secondsOpen = Math.max(0, (DateTime.toEpochMillis(at) - DateTime.toEpochMillis(row.createdAt)) / 1000)
 
         if (decided && decision !== null) {
-          yield* analytics.capture(userId, {
-            _tag: "intent_decided",
-            decision: decision._tag === "Passes" ?
-              "passes" :
-              decision._tag === "OverLargestTrade" ?
-              "over_largest_trade" :
-              decision._tag === "Ask" ?
-              "asks_you" :
-              decision._tag === "Refused" ?
-              "refused" :
-              "waits",
-            policy: decision._tag === "Refused" ? decision.policy : null,
-            wait_reason: decision._tag === "Wait" ? decision.reason : null
-          }, { id: `${row.id}:decided:${DateTime.formatIso(at)}`, at })
+          yield* analytics.capture(userId, { _tag: "intent_decided", ...decisionFacts(decision) }, {
+            id: `${row.id}:decided:${DateTime.formatIso(at)}`,
+            at
+          })
         }
         if (row.status === "needsApproval" && decision !== null) {
           // A sale's dollars are known only once quoted: it counts in the smallest range.

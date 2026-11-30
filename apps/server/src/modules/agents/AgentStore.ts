@@ -8,6 +8,7 @@ import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { compareSpecs } from "@bluechip/domain/policies/Catalog"
 import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { TEMPLATES } from "@bluechip/domain/policies/Templates"
+import type { Venue } from "@bluechip/domain/policies/Venues"
 import * as Grant from "@namera-ai/sdk/Grant"
 import { and, asc, count as countRows, eq, inArray, lt, max, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -75,8 +76,10 @@ const specFacts = (spec: AgentSpec) => {
     spec.policies.find((entry) => entry.id === id)?.config as Readonly<Record<string, unknown>> | undefined
   const dollars = (value: unknown) => typeof value === "bigint" ? Number(value) / 1e6 : 0
   const stocks = config("trade")?.["stocks"]
+  const venues = config("venues")?.["venues"]
   return {
     policies: spec.policies.map((entry) => entry.id),
+    venues: Array.isArray(venues) ? venues as ReadonlyArray<Venue> : [],
     max_per_trade_bucket: usdBucket(dollars(config("tradeSize")?.["maxPerTrade"])),
     daily_budget_bucket: usdBucket(dollars(config("trade")?.["dailyBudget"])),
     stocks_count: Array.isArray(stocks) ? stocks.length : 0
@@ -292,6 +295,7 @@ export class AgentStore extends Context.Service<AgentStore, {
             _tag: "agent_locked",
             template,
             policies: session.spec.policies.map((entry) => entry.id),
+            venues: specFacts(session.spec).venues,
             is_first: (counts?.everLocked ?? 0) <= 1,
             seconds_from_created: Math.max(
               0,

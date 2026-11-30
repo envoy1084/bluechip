@@ -114,7 +114,7 @@ export class RecoveryKeys extends Context.Service<RecoveryKeys, {
 
       const settle = Effect.fnUntraced(function*(row: RecoveryKeyRow) {
         const userId = row.userId as UserId
-        const outcome = yield* owners.wait(yield* accounts.ownerPasskey(userId), row.userOpHash as Hex, "recovery")
+        const outcome = yield* owners.wait(yield* accounts.ownerPasskey(userId), row.userOpHash as Hex)
           .pipe(
             Effect.result
           )

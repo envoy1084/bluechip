@@ -13,7 +13,6 @@ import { isoBase64URL } from "@simplewebauthn/server/helpers"
 import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { type Hex, hexToBytes, type Log, zeroAddress } from "viem"
@@ -32,7 +31,7 @@ import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { Namera } from "../../platform/namera/Namera.ts"
-import { recordUserOp, type UserOpKind } from "../../platform/telemetry/Metrics.ts"
+import { GasPaid, record } from "../../platform/telemetry/Metrics.ts"
 import { GasPolicy } from "../gas/GasPolicy.ts"
 import { type Priority, Sender } from "../sending/Sender.ts"
 import { userOperations } from "../sending/tables.ts"
@@ -144,7 +143,7 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
     }
   ) => Effect.Effect<Hex, Unavailable>
   /** Waits for the operation to land; `kind` says what it was for, in the user operations' metrics. */
-  readonly wait: (passkey: OwnerPasskey, hash: Hex, kind: UserOpKind) => Effect.Effect<Receipt, Unavailable>
+  readonly wait: (passkey: OwnerPasskey, hash: Hex) => Effect.Effect<Receipt, Unavailable>
 }>()("@bluechip/server/OwnerOperations") {
   static readonly layer = Layer.effect(
     OwnerOperations,
@@ -297,35 +296,29 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
         return hash
       })
 
-      const wait = Effect.fn("OwnerOperations.wait")(function*(_passkey: OwnerPasskey, hash: Hex, kind: UserOpKind) {
+      const wait = Effect.fn("OwnerOperations.wait")(function*(_passkey: OwnerPasskey, hash: Hex) {
         yield* Effect.annotateCurrentSpan("user_op.hash", hash)
-        const [took, followed] = yield* Effect.timed(sender.follow(hash))
-        const receipt = followed._tag === "Included" ? followed.receipt : undefined
-        yield* recordUserOp({
-          kind,
-          executor: "owner",
-          provider: namera.provider,
-          seconds: Duration.toSeconds(took),
-          receipt
-        })
+        const followed = yield* sender.follow(hash)
         if (followed._tag === "Dropped") {
           yield* gas.release(hash)
           return yield* unavailable(new Error(`operation ${hash} wasn't included`))
         }
 
-        const [owner] = yield* db.select({ userId: userOperations.userId }).from(userOperations)
-          .where(eq(userOperations.hash, hash)).pipe(Effect.orDie)
+        const [owner] = yield* db.select({ userId: userOperations.userId, kind: userOperations.kind })
+          .from(userOperations).where(eq(userOperations.hash, hash)).pipe(Effect.orDie)
         if (owner !== undefined) {
           const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
+          const paid = usdOfWei(followed.receipt.gas.wei, ethUsd)
           yield* gas.record(db, {
             userId: owner.userId as UserId,
             key: hash,
             userOpHash: hash,
             payer: "sponsored",
-            usd: usdOfWei(followed.receipt.gas.wei, ethUsd),
+            usd: paid,
             gasUsed: followed.included.actualGasUsed
           })
           yield* events.wake
+          yield* record(GasPaid, paid, { kind: owner.kind, payer: "sponsored" })
         }
         return followed.receipt
       })

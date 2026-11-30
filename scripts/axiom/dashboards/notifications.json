@@ -1,7 +1,7 @@
 {
   "uid": "bluechip-notifications",
-  "name": "bluechip Notifications and Telegram",
-  "description": "[bluechip] Notifications created and delivered, delays, notifier errors, push and Telegram.",
+  "name": "bluechip Notifications and channels",
+  "description": "[bluechip] Notifications created and delivered, delays, notifier errors, push, Telegram and chat links.",
   "owner": "X-AXIOM-EVERYONE",
   "refreshTime": 60,
   "schemaVersion": 2,

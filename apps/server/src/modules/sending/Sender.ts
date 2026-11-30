@@ -13,12 +13,21 @@ import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as RateLimiter from "effect/persistence/RateLimiter"
 import * as Schedule from "effect/Schedule"
 import { getAddress, type Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
+import {
+  count as countMetric,
+  record,
+  SenderSlotWait,
+  SenderSubmitted,
+  UserOpsLatency,
+  UserOpsOutcome
+} from "../../platform/telemetry/Metrics.ts"
 import { Receipts } from "../chainwatch/Receipts.ts"
 import type { Receipt } from "../signing/OwnerOperations.ts"
 import { Bundlers } from "./Bundlers.ts"
@@ -78,14 +87,14 @@ export class Sender extends Context.Service<Sender, {
       // How long an operation waits for a slot before it is given back to its caller.
       const slotWait = yield* Config.Duration("SEND_SLOT_WAIT").pipe(Config.withDefault("10 minutes"))
 
+      // Ends the operation's row; what it was, for its metrics.
       const end = (hash: Hex, changes: Partial<typeof userOperations.$inferInsert>) =>
         Effect.flatMap(
           DateTime.now,
           (now) =>
-            db.update(userOperations).set({ endedAt: now, ...changes }).where(eq(userOperations.hash, hash)).pipe(
-              Effect.orDie,
-              Effect.asVoid
-            )
+            db.update(userOperations).set({ endedAt: now, ...changes }).where(eq(userOperations.hash, hash))
+              .returning({ kind: userOperations.kind, lane: userOperations.lane, sentAt: userOperations.sentAt })
+              .pipe(Effect.orDie, Effect.map(([row]) => row))
         )
 
       // A slot of the account's 4, taken with the account's operations locked so two lanes don't both take the last.
@@ -104,6 +113,9 @@ export class Sender extends Context.Service<Sender, {
           })
         ).pipe(Effect.orDie)
 
+      const submitted = (operation: Outgoing, outcome: string) =>
+        countMetric(SenderSubmitted, { kind: operation.kind, priority: operation.priority, outcome })
+
       const submit = Effect.fn("Sender.submit")(function*(operation: Outgoing) {
         yield* Effect.annotateCurrentSpan({ "user_op.hash": operation.hash, "user.id": operation.userId })
         const now = yield* DateTime.now
@@ -120,10 +132,11 @@ export class Sender extends Context.Service<Sender, {
           createdAt: now
         }).onConflictDoNothing().returning({ hash: userOperations.hash }).pipe(Effect.orDie)
         // Written before, by a run that stopped: it may have gone out, so it is followed, not sent again.
-        if (written === undefined) return
+        if (written === undefined) return yield* submitted(operation, "replayed")
 
         if (operation.priority !== "safety" && !(yield* bundlers.healthy)) {
           yield* end(operation.hash, { status: "failed", reason: "bundlerDown" })
+          yield* submitted(operation, "bundler_down")
           return yield* new SendFailed({ reason: "bundlerDown" })
         }
         if (operation.priority === "agent" || operation.priority === "automation") {
@@ -132,12 +145,15 @@ export class Sender extends Context.Service<Sender, {
           )
         }
 
-        const slotted = yield* takeSlot(operation).pipe(
+        const [waited, slotted] = yield* takeSlot(operation).pipe(
           Effect.repeat({ until: (taken) => taken, schedule: Schedule.spaced("1 second") }),
-          Effect.timeoutOrElse({ duration: slotWait, orElse: () => Effect.succeed(false) })
+          Effect.timeoutOrElse({ duration: slotWait, orElse: () => Effect.succeed(false) }),
+          Effect.timed
         )
+        yield* record(SenderSlotWait, Duration.toSeconds(waited), { priority: operation.priority })
         if (!slotted) {
           yield* end(operation.hash, { status: "failed", reason: "noSlot" })
+          yield* submitted(operation, "no_slot")
           return yield* new SendFailed({ reason: "noSlot" })
         }
 
@@ -150,19 +166,41 @@ export class Sender extends Context.Service<Sender, {
         )
         if (sent._tag === "Failure") {
           yield* end(operation.hash, { status: "failed", reason: "refused" })
+          yield* submitted(operation, "refused")
           return yield* new SendFailed({ reason: "refused", cause: sent.failure.cause })
         }
+        yield* submitted(operation, "sent")
       })
 
       const follow = Effect.fn("Sender.follow")(function*(hash: Hex) {
         yield* Effect.annotateCurrentSpan("user_op.hash", hash)
         const followed = yield* receipts.await(hash).pipe(Effect.result)
         if (followed._tag === "Failure") {
-          yield* end(hash, { status: "dropped", reason: "notIncluded" })
+          const dropped = yield* end(hash, { status: "dropped", reason: "notIncluded" })
+          if (dropped !== undefined) {
+            const executor = dropped.lane === null ? "owner" : "agent"
+            yield* countMetric(UserOpsOutcome, { kind: dropped.kind, executor, outcome: "dropped" })
+          }
           return { _tag: "Dropped" } satisfies Followed
         }
         const { included, receipt } = followed.success
-        yield* end(hash, { status: "included", txHash: included.txHash, blockNumber: included.blockNumber })
+        const ended = yield* end(hash, {
+          status: "included",
+          txHash: included.txHash,
+          blockNumber: included.blockNumber
+        })
+        if (ended !== undefined) {
+          const executor = ended.lane === null ? "owner" : "agent"
+          yield* countMetric(UserOpsOutcome, {
+            kind: ended.kind,
+            executor,
+            outcome: receipt.success ? "included" : "reverted"
+          })
+          if (ended.sentAt !== null) {
+            const seconds = (DateTime.toEpochMillis(yield* DateTime.now) - DateTime.toEpochMillis(ended.sentAt)) / 1000
+            yield* record(UserOpsLatency, Math.max(0, seconds), { kind: ended.kind, executor })
+          }
+        }
         return { _tag: "Included", included, receipt } satisfies Followed
       })
 

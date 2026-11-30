@@ -89,7 +89,7 @@ export class Withdrawals extends Context.Service<Withdrawals, {
       // Follows a sent withdrawal to its receipt, then tells its owner and refreshes balances. */
       const track = Effect.fnUntraced(
         function*(transferId: string, owner: Owner, passkey: OwnerPasskey, userOpHash: Hex) {
-          const outcome = yield* operations.wait(passkey, userOpHash, "withdrawal").pipe(Effect.result)
+          const outcome = yield* operations.wait(passkey, userOpHash).pipe(Effect.result)
           const settledAt = yield* DateTime.now
           // The withdrawal's end and its event (its notification is made from it), in one transaction.
           const row = yield* db.transaction((tx) =>

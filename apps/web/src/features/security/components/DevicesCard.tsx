@@ -7,7 +7,6 @@ import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-secti
 import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
-import { track } from "../../../lib/analytics.ts"
 import { securityReactivityKey } from "../../../lib/api/client.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { devicesAtom, signOutDeviceAtom, signOutOthersAtom } from "../atoms/security.ts"
@@ -78,11 +77,7 @@ export function DevicesCard() {
               variant="secondary"
               size="sm"
               loading={busy === "others"}
-              onClick={() =>
-                void run("others", async () => {
-                  await signOutOthers({ reactivityKeys: [securityReactivityKey] })
-                  track({ _tag: "signed_out", scope: "others" })
-                })}
+              onClick={() => void run("others", () => signOutOthers({ reactivityKeys: [securityReactivityKey] }))}
             >
               <Icon name="logout" size={14} />Sign out others
             </Button>

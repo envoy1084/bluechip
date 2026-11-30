@@ -14,6 +14,7 @@ import * as Redis from "effect/persistence/Redis"
 import * as Queue from "effect/Queue"
 import type * as Scope from "effect/Scope"
 import { Database, type Transaction } from "../db/Database.ts"
+import { EventsConsumed, record } from "../telemetry/Metrics.ts"
 import { EventContext } from "./EventContext.ts"
 import { BUCKETS, WAKE_CHANNEL } from "./EventLog.ts"
 import { eventCursors, events } from "./tables.ts"
@@ -94,10 +95,14 @@ export class EventConsumers extends Context.Service<EventConsumers, {
             return rows.length
           })
         ).pipe(
+          Effect.tap((handled) =>
+            handled === 0 ? Effect.void : record(EventsConsumed, handled, { group: consumer.group, outcome: "ok" })
+          ),
           Effect.catchCause((cause) =>
             Effect.as(
               Effect.logWarning("An event consumer failed; its bucket is tried again", cause).pipe(
-                Effect.annotateLogs({ group: consumer.group, bucket })
+                Effect.annotateLogs({ group: consumer.group, bucket }),
+                Effect.andThen(record(EventsConsumed, 1, { group: consumer.group, outcome: "failed" }))
               ),
               0
             )

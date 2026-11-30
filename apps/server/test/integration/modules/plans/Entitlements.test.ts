@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import { Analytics } from "../../../../src/modules/analytics/Analytics.ts"
 import { Entitlements } from "../../../../src/modules/plans/Entitlements.ts"
 import { usageCounters } from "../../../../src/modules/plans/tables.ts"
 import { correctCounters } from "../../../../src/modules/plans/UsageCheck.ts"
@@ -10,9 +11,14 @@ import { Database } from "../../../../src/platform/db/Database.ts"
 import { TestAccounts } from "../../../utils/TestAccounts.ts"
 import { TestEventLog } from "../../../utils/TestEventLog.ts"
 
-layer(Layer.mergeAll(Entitlements.layer, TestAccounts.layer).pipe(Layer.provideMerge(TestEventLog)), {
-  excludeTestServices: true // Usage is kept by the real month: the events land in its partition.
-})("Entitlements", (it) => {
+layer(
+  Layer.mergeAll(Entitlements.layer, TestAccounts.layer).pipe(
+    Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop))
+  ),
+  {
+    excludeTestServices: true // Usage is kept by the real month: the events land in its partition.
+  }
+)("Entitlements", (it) => {
   describe("consume", () => {
     it.effect("the same fact twice: counted once", () =>
       Effect.gen(function*() {

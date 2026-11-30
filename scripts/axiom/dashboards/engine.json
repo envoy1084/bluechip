@@ -1,7 +1,7 @@
 {
   "uid": "bluechip-engine",
-  "name": "bluechip Engine and database",
-  "description": "[bluechip] Workflows, the engine backlog, the desk, crons, the event consumers and the database.",
+  "name": "bluechip Engine and consumers",
+  "description": "[bluechip] Workflows, the engine backlog, the desk, crons, the event consumers, history archiving and the database.",
   "owner": "X-AXIOM-EVERYONE",
   "refreshTime": 60,
   "schemaVersion": 2,
@@ -32,6 +32,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "consumed-total",
+      "type": "Statistic",
+      "name": "Events consumed",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.events.consumed`\n| where `deployment.environment` == $env\n| where `outcome` == \"ok\"\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "consumer-failures",
+      "type": "Statistic",
+      "name": "Consumer batches failed",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.events.consumed`\n| where `deployment.environment` == $env\n| where `outcome` == \"failed\"\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "cron-failures",
+      "type": "Statistic",
+      "name": "Cron runs failed",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.cron.runs`\n| where `deployment.environment` == $env\n| where `outcome` == \"failed\"\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "desk-now",
+      "type": "Statistic",
+      "name": "Desk queue",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.desk.queue`\n| where `deployment.environment` == $env\n| align using last\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
     },
     {
       "id": "workflow-duration",
@@ -82,11 +122,43 @@
       }
     },
     {
+      "id": "consumed",
+      "type": "TimeSeries",
+      "name": "Events consumed by group",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.events.consumed`\n| where `deployment.environment` == $env\n| where `outcome` == \"ok\"\n| align to $__interval using sum\n| group by `group` using sum"
+      }
+    },
+    {
+      "id": "consumer-failed",
+      "type": "TimeSeries",
+      "name": "Consumer batches failed by group",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.events.consumed`\n| where `deployment.environment` == $env\n| where `outcome` == \"failed\"\n| align to $__interval using sum\n| group by `group` using sum"
+      }
+    },
+    {
       "id": "consumer-lag",
       "type": "TimeSeries",
       "name": "Event consumers behind (s)",
       "query": {
         "mpl": "`${METRICS_DATASET}`:`bluechip.events.consumer_lag`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group by `group` using max"
+      }
+    },
+    {
+      "id": "archived",
+      "type": "TimeSeries",
+      "name": "Log rows archived by log",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.history.archived`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `log` using sum"
+      }
+    },
+    {
+      "id": "reconcile",
+      "type": "TimeSeries",
+      "name": "Accounts reconciled",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.reconcile.accounts`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
       }
     },
     {
@@ -131,79 +203,135 @@
       "h": 1
     },
     {
-      "i": "workflow-duration",
+      "i": "consumed-total",
       "x": 0,
       "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "consumer-failures",
+      "x": 3,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "cron-failures",
+      "x": 6,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "desk-now",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "workflow-duration",
+      "x": 0,
+      "y": 3,
       "w": 6,
       "h": 4
     },
     {
       "i": "workflow-retries",
       "x": 6,
-      "y": 1,
+      "y": 3,
       "w": 6,
       "h": 4
     },
     {
       "i": "backlog",
       "x": 0,
-      "y": 5,
+      "y": 7,
       "w": 6,
       "h": 4
     },
     {
       "i": "desk-queue",
       "x": 6,
-      "y": 5,
+      "y": 7,
       "w": 6,
       "h": 4
     },
     {
       "i": "cron-runs",
       "x": 0,
-      "y": 9,
+      "y": 11,
       "w": 6,
       "h": 4
     },
     {
       "i": "cron-lag",
       "x": 6,
-      "y": 9,
+      "y": 11,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "consumed",
+      "x": 0,
+      "y": 15,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "consumer-failed",
+      "x": 6,
+      "y": 15,
       "w": 6,
       "h": 4
     },
     {
       "i": "consumer-lag",
       "x": 0,
-      "y": 13,
+      "y": 19,
       "w": 12,
+      "h": 4
+    },
+    {
+      "i": "archived",
+      "x": 0,
+      "y": 23,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "reconcile",
+      "x": 6,
+      "y": 23,
+      "w": 6,
       "h": 4
     },
     {
       "i": "db-p95",
       "x": 0,
-      "y": 17,
+      "y": 27,
       "w": 4,
       "h": 4
     },
     {
       "i": "db-transactions",
       "x": 4,
-      "y": 17,
+      "y": 27,
       "w": 4,
       "h": 4
     },
     {
       "i": "db-connections",
       "x": 8,
-      "y": 17,
+      "y": 27,
       "w": 4,
       "h": 4
     },
     {
       "i": "slow-queries",
       "x": 0,
-      "y": 21,
+      "y": 31,
       "w": 12,
       "h": 4
     }

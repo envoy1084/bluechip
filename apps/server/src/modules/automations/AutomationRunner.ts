@@ -231,6 +231,15 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
         const started = yield* runs.start({ automationId, userId: row.userId, windowKey, trigger })
         if (started.row.outcome !== "running") return
 
+        // The run is the fact: a fire replayed after a restart finds it started and tells nothing again.
+        const userId = row.userId as UserId
+        const fact = { id: started.row.id, at: started.row.firedAt }
+        const measureSkip = Effect.fnUntraced(function*(reason: string) {
+          yield* count(AutomationsRuns, { trigger: row.trigger.type, action: row.action.type, outcome: "skipped" })
+          yield* count(AutomationsSkipped, { reason })
+          yield* analytics.capture(userId, { _tag: "automation_skipped", trigger: row.trigger.type, reason }, fact)
+        })
+
         // Skipped before it counts against the day's runs: bluechip has automations switched off, or the agent it runs
         // for is paused.
         const switchedOff = yield* switches.require("automations").pipe(Effect.flip, Effect.option)
@@ -248,7 +257,7 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
           undefined
         if (held !== undefined) {
           yield* runs.finish(started.row.id, { outcome: "skipped", conditions: [], intentIds: [], ...held })
-          return
+          return yield* measureSkip(held.skip._tag === "Switched" ? "switched" : "agent_paused")
         }
 
         // Past the day's runs, the run is recorded as skipped and nothing is traded.
@@ -265,7 +274,7 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
             intentIds: [],
             skip: RunSkip.cases.Limited.make({ key, limit, used, resetsAt })
           })
-          return
+          return yield* measureSkip("limited")
         }
 
         // A failed run's reason is read after the fact, maybe once the automation has ended: it says what went
@@ -280,19 +289,10 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
           Effect.catchCause(failed("Something went wrong on bluechip's side, so nothing was traded."))
         )
         yield* runs.finish(started.row.id, result)
-        yield* count(AutomationsRuns, { trigger: row.trigger.type, action: row.action.type, outcome: result.outcome })
-        const stopped = result.conditions.find((condition) => !condition.pass)
-        if (stopped !== undefined) yield* count(AutomationsSkipped, { condition: stopped.type })
-        // The run is the fact: a fire replayed after a restart finds it started and tells nothing again.
-        const userId = row.userId as UserId
-        const fact = { id: started.row.id, at: started.row.firedAt }
         if (result.outcome === "skipped") {
-          yield* analytics.capture(userId, {
-            _tag: "automation_skipped",
-            trigger: row.trigger.type,
-            condition: stopped?.type ?? "nothing_to_trade"
-          }, fact)
+          yield* measureSkip(result.conditions.find((condition) => !condition.pass)?.type ?? "nothing_to_trade")
         } else {
+          yield* count(AutomationsRuns, { trigger: row.trigger.type, action: row.action.type, outcome: result.outcome })
           yield* analytics.capture(userId, {
             _tag: "automation_fired",
             trigger: row.trigger.type,

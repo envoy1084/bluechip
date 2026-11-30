@@ -13,6 +13,7 @@ import * as Option from "effect/Option"
 import { gunzipSync, gzipSync } from "node:zlib"
 import { Database } from "../../platform/db/Database.ts"
 import { ObjectStorage } from "../../platform/storage/ObjectStorage.ts"
+import { HistoryArchived, record } from "../../platform/telemetry/Metrics.ts"
 import { conversations } from "../assistant/tables.ts"
 import { exports } from "../exports/tables.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
@@ -94,6 +95,7 @@ export class History extends Context.Service<History, {
           contentType: "application/json"
         })
         yield* db.execute(sql`select bluechip_drop_partition(${log}, ${suffix}, ${RETENTION_MONTHS[log]})`)
+        yield* record(HistoryArchived, rows, { log })
       })
 
       const archive = Effect.fn("History.archive")(function*(now: DateTime.Utc) {

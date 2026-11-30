@@ -21,7 +21,9 @@ import * as Schema from "effect/Schema"
 import { createHash } from "node:crypto"
 import { Database, type Executor } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
+import { count, LimitsReached } from "../../platform/telemetry/Metrics.ts"
 import { VALKEY_PREFIX } from "../../platform/valkey/Valkey.ts"
+import { Analytics } from "../analytics/Analytics.ts"
 import { entitlementOverrides, usageCounters, usageEvents, userPlans } from "./tables.ts"
 
 const CACHE_SECONDS = 60
@@ -90,6 +92,7 @@ export class Entitlements extends Context.Service<Entitlements, {
       const db = yield* Database
       const redis = yield* Redis.Redis
       const events = yield* EventLog
+      const analytics = yield* Analytics
       const cacheKey = (userId: UserId) => `${VALKEY_PREFIX}entitlements:${userId}`
       const codec = Schema.fromJsonString(Resolved)
 
@@ -138,11 +141,17 @@ export class Entitlements extends Context.Service<Entitlements, {
         return typeof value === "number" ? value : Number.POSITIVE_INFINITY
       })
 
-      // A refusal is told once: the event log (the plan area refreshes) and the reason the caller gives.
+      // A refusal is told once: the event log (the plan area refreshes), its metric and analytics event, and the
+      // reason the caller gives.
       const refuse = Effect.fnUntraced(function*(userId: UserId, key: EntitlementKey, limit: number, used: number) {
         const period = entitlementOf(key).period
         const fact: DomainEvent = { _tag: "LimitReached", key, limit }
-        yield* events.write(fact, { userId, account: null })
+        const written = yield* events.write(fact, { userId, account: null })
+        yield* count(LimitsReached, { entitlement: key })
+        yield* analytics.capture(userId, { _tag: "limit_reached", entitlement: key, limit }, {
+          id: written.id,
+          at: written.at
+        })
         return yield* new LimitReached({
           key,
           limit,

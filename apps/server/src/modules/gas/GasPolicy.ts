@@ -27,7 +27,9 @@ import * as Layer from "effect/Layer"
 import { Database, type Executor } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
+import { count, GasDecided } from "../../platform/telemetry/Metrics.ts"
 import { users } from "../accounts/tables.ts"
+import { Analytics } from "../analytics/Analytics.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import { usageEvents } from "../plans/tables.ts"
 import { userOperations } from "../sending/tables.ts"
@@ -74,6 +76,8 @@ export class GasPolicy extends Context.Service<GasPolicy, {
   readonly laneMonth: (userId: UserId, lane: number) => Effect.Effect<AgentGas>
   readonly setting: (userId: UserId) => Effect.Effect<GasSetting>
   readonly change: (userId: UserId, mode: GasMode) => Effect.Effect<GasSetting>
+  /** Everyone's sponsored gas today, against bluechip's daily cap (`SPONSORED_GAS_USD_DAY`). */
+  readonly today: Effect.Effect<{ readonly sponsoredUsd: number; readonly capUsd: number }>
 }>()("@bluechip/server/GasPolicy") {
   static readonly layer = Layer.effect(
     GasPolicy,
@@ -83,6 +87,7 @@ export class GasPolicy extends Context.Service<GasPolicy, {
       const switches = yield* Switches
       const deployment = yield* ChainDeployment
       const entitlements = yield* Entitlements
+      const analytics = yield* Analytics
       const dailyUsd = yield* Config.Number("SPONSORED_GAS_USD_DAY").pipe(Config.withDefault(500))
       const circle = yield* Config.Boolean("CIRCLE_PAYMASTER").pipe(Config.withDefault(true))
       // Paper money's test USDC can't pay Circle's paymaster.
@@ -110,7 +115,7 @@ export class GasPolicy extends Context.Service<GasPolicy, {
         const spent = yield* entitlements.used(input.userId, "gas.sponsoredUsd")
         const allowed = yield* modesOf(input.userId)
 
-        return yield* db.transaction((tx) =>
+        const decided = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             // The user's row, locked: two lanes deciding at once see each other's holds.
             yield* tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId as `user_${string}`))
@@ -151,6 +156,8 @@ export class GasPolicy extends Context.Service<GasPolicy, {
             return { _tag: "Pay", payer } satisfies GasDecision
           })
         ).pipe(Effect.orDie)
+        yield* count(GasDecided, { kind: input.kind, payer: decided._tag === "Pay" ? decided.payer : "wait" })
+        return decided
       })
 
       const release = (key: string) =>
@@ -227,12 +234,26 @@ export class GasPolicy extends Context.Service<GasPolicy, {
 
       const change = Effect.fn("GasPolicy.change")(function*(userId: UserId, mode: GasMode) {
         const now = yield* DateTime.now
+        const from = yield* modeOf(db, userId).pipe(Effect.orDie)
         yield* db.insert(gasSettings).values({ userId: userId as `user_${string}`, mode, updatedAt: now })
           .onConflictDoUpdate({ target: gasSettings.userId, set: { mode, updatedAt: now } }).pipe(Effect.orDie)
+        if (from !== mode) {
+          yield* analytics.capture(userId, { _tag: "gas_mode_changed", from, to: mode }, {
+            id: `${userId}:gas:${DateTime.formatIso(now)}`,
+            at: now,
+            set: { gas_mode: mode }
+          })
+        }
         return yield* setting(userId)
       })
 
-      return GasPolicy.of({ decide, release, record, laneMonth, setting, change })
+      const today = Effect.gen(function*() {
+        const [day] = yield* db.select({ usd: gasDays.sponsoredUsd }).from(gasDays)
+          .where(eq(gasDays.day, dayOf(yield* DateTime.now))).pipe(Effect.orDie)
+        return { sponsoredUsd: day?.usd ?? 0, capUsd: dailyUsd }
+      })
+
+      return GasPolicy.of({ decide, release, record, laneMonth, setting, change, today })
     })
   )
 }

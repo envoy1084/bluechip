@@ -29,10 +29,11 @@ import {
   TradesSize,
   TradesSlippage,
   TradesValue,
-  usd
+  usd,
+  venueOf
 } from "../../platform/telemetry/Metrics.ts"
 import { Analytics } from "../analytics/Analytics.ts"
-import { intents } from "../intents/tables.ts"
+import { intentRoutes, intents } from "../intents/tables.ts"
 import { Ledger } from "../ledger/Ledger.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import type { Receipt } from "../signing/OwnerOperations.ts"
@@ -148,8 +149,13 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         }
         const dollars = usd(trade.usdc)
         yield* Effect.annotateCurrentSpan("trade.usd", dollars)
+        const [routed] = trade.intentId === null ?
+          [] :
+          yield* db.select({ plan: intentRoutes.plan }).from(intentRoutes)
+            .where(eq(intentRoutes.intentId, trade.intentId)).pipe(Effect.orDie)
+        const venue = routed === undefined ? null : venueOf(routed.plan.route)
         const traded = { side: trade.side, source, executor, symbol: trade.symbol }
-        yield* count(TradesFilled, traded)
+        yield* count(TradesFilled, { ...traded, venue: venue ?? "unknown" })
         yield* recordMetric(TradesValue, dollars, traded)
         yield* recordMetric(TradesSize, dollars, { side: trade.side, source })
         yield* recordMetric(TradesSlippage, trade.gapBps, { side: trade.side, symbol: trade.symbol })
@@ -180,6 +186,8 @@ export class TradeLedger extends Context.Service<TradeLedger, {
           batch_id: intent?.batchId ?? null,
           slippage_bps: trade.gapBps,
           fee_usd: costs?.fee == null ? 0 : usd(costs.fee),
+          venue,
+          route_choice: routed?.plan.choice ?? null,
           gas_sponsored: gasPaidBy === "sponsor",
           is_first: fills === 1,
           seconds_to_fill: Math.max(0, (DateTime.toEpochMillis(settledAt) - DateTime.toEpochMillis(asked)) / 1000)

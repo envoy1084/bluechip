@@ -1,7 +1,7 @@
 {
   "uid": "bluechip-money",
   "name": "bluechip Money in and out",
-  "description": "[bluechip] Deposits, withdrawals, the faucet, unexplained adjustments and the paper operator's balance.",
+  "description": "[bluechip] Deposits, withdrawals, the faucet, reconciliation and its unexplained adjustments.",
   "owner": "X-AXIOM-EVERYONE",
   "refreshTime": 60,
   "schemaVersion": 2,
@@ -132,11 +132,11 @@
       }
     },
     {
-      "id": "operator-balance",
+      "id": "reconciled",
       "type": "TimeSeries",
-      "name": "Operator balance (paper, ETH; top up under 0.1)",
+      "name": "Accounts reconciled or deferred",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.paper.operator_balance`\n| where `deployment.environment` == $env\n| align to $__interval using last\n| group using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.reconcile.accounts`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
       }
     }
   ],
@@ -226,7 +226,7 @@
       "h": 4
     },
     {
-      "i": "operator-balance",
+      "i": "reconciled",
       "x": 6,
       "y": 15,
       "w": 6,

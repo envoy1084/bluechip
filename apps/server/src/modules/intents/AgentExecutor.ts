@@ -25,7 +25,6 @@ import { getUserOperationHash } from "viem/account-abstraction"
 import { Database } from "../../platform/db/Database.ts"
 import { Namera } from "../../platform/namera/Namera.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
-import { recordUserOp } from "../../platform/telemetry/Metrics.ts"
 import { AgentSessions, type SessionRow } from "../agents/AgentSessions.ts"
 import { agents } from "../agents/tables.ts"
 import { Quoter } from "../market/Quoter.ts"
@@ -158,21 +157,11 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
       )
 
       const receiptOf = Effect.fnUntraced(function*(client: Effect.Success<ReturnType<typeof agentClient>>, hash: Hex) {
-        const [took, receipt] = yield* Effect.timed(
-          callBundler(
-            "eth_getUserOperationReceipt",
-            namera.provider,
-            () => client.waitForUserOperationReceipt({ hash, timeout: 120_000 })
-          ).pipe(Effect.map(toReceipt), Effect.orElseSucceed(() => undefined))
-        )
-        yield* recordUserOp({
-          kind: "trade",
-          executor: "agent",
-          provider: namera.provider,
-          seconds: Duration.toSeconds(took),
-          receipt
-        })
-        return receipt
+        return yield* callBundler(
+          "eth_getUserOperationReceipt",
+          namera.provider,
+          () => client.waitForUserOperationReceipt({ hash, timeout: 120_000 })
+        ).pipe(Effect.map(toReceipt), Effect.orElseSucceed(() => undefined))
       })
 
       const decide = Effect.fn("AgentExecutor.decide")(function*(options: {

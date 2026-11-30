@@ -19,7 +19,9 @@ import {
   Candidate,
   choose,
   DEFAULT_TOLERANCE_BPS,
+  isSinglePool,
   minOutOf,
+  netOf,
   type Rejection,
   Route,
   RouteLeg,
@@ -28,11 +30,21 @@ import {
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as CircuitBreaker from "effect/persistence/CircuitBreaker"
 import * as Result from "effect/Result"
 import { concat, type Hex } from "viem"
+import {
+  AggregatorsDuration,
+  count,
+  record,
+  RoutesCandidates,
+  RoutesEdge,
+  RoutesPlanned,
+  venueOf
+} from "../../platform/telemetry/Metrics.ts"
 import { ReferencePrices } from "../market/ReferencePrices.ts"
 import { type Aggregator, AggregatorQuotes } from "./AggregatorQuotes.ts"
 import { PoolQuotes } from "./PoolQuotes.ts"
@@ -142,11 +154,16 @@ export class RoutePlanner extends Context.Service<RoutePlanner, {
 
       const aggregatorCandidate = Effect.fnUntraced(function*(aggregator: Aggregator, request: PlanRequest) {
         const toleranceBps = Math.min(DEFAULT_TOLERANCE_BPS, request.collarBps)
-        const asked = yield* aggregators.route({ ...request, aggregator, toleranceBps }).pipe(
+        const [took, asked] = yield* aggregators.route({ ...request, aggregator, toleranceBps }).pipe(
           breaker.execute({ key: aggregator }),
           Effect.timeoutOrElse({ duration: AGGREGATOR_BUDGET, orElse: () => Effect.succeed("timedOut" as const) }),
-          Effect.orElseSucceed(() => "quoteFailed" as const)
+          Effect.orElseSucceed(() => "quoteFailed" as const),
+          Effect.timed
         )
+        yield* record(AggregatorsDuration, Duration.toMillis(took), {
+          aggregator,
+          outcome: asked === "timedOut" ? "timed_out" : asked === "quoteFailed" ? "failed" : "ok"
+        })
         const path = [request.tokenIn, request.tokenOut]
         if (typeof asked === "string") {
           return {
@@ -245,7 +262,21 @@ export class RoutePlanner extends Context.Service<RoutePlanner, {
         })
 
         const chosen = choose(candidates)
-        if (Result.isFailure(chosen)) return yield* new NoRoute({ reason: chosen.failure })
+        for (const candidate of candidates) {
+          yield* count(RoutesCandidates, { venue: venueOf(candidate), outcome: candidate.rejected ?? "quoted" })
+        }
+        if (Result.isFailure(chosen)) {
+          yield* count(RoutesPlanned, { choice: "noRoute", venue: "none" })
+          return yield* new NoRoute({ reason: chosen.failure })
+        }
+        const best = candidates[chosen.success.index]!
+        yield* count(RoutesPlanned, { choice: chosen.success.choice, venue: venueOf(best) })
+        // How much more than the single pool the chosen route brings after gas, when the single pool quoted.
+        const single = candidates.find((candidate) => candidate.rejected === null && isSinglePool(candidate))
+        if (single !== undefined && netOf(single) > BigInt(0)) {
+          const edge = Number((netOf(best) - netOf(single)) * BigInt(10_000) / netOf(single))
+          yield* record(RoutesEdge, Math.max(0, edge), { venue: venueOf(best) })
+        }
         const winner = quoted[chosen.success.index]!
         const route = new Route({
           ...routeOf(winner),

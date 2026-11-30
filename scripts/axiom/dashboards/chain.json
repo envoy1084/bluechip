@@ -1,7 +1,7 @@
 {
   "uid": "bluechip-chain",
-  "name": "bluechip Chain and bundler",
-  "description": "[bluechip] RPC and bundler calls, user operation latency and outcomes, gas, and market data freshness.",
+  "name": "bluechip Chain and market",
+  "description": "[bluechip] RPC calls, the chain watch (facts, reorganisations, lag), market data freshness and paper's feeds.",
   "owner": "X-AXIOM-EVERYONE",
   "refreshTime": 60,
   "schemaVersion": 2,
@@ -34,6 +34,46 @@
       ]
     },
     {
+      "id": "facts-total",
+      "type": "Statistic",
+      "name": "Chain facts",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.facts`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "reverted-total",
+      "type": "Statistic",
+      "name": "Facts reverted",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.reverted`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "reconnects-total",
+      "type": "Statistic",
+      "name": "Watch reconnects",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.reconnects`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "lag-now",
+      "type": "Statistic",
+      "name": "Watch behind (blocks)",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.lag_blocks`\n| where `deployment.environment` == $env\n| align using max\n| group using max"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
       "id": "rpc-latency",
       "type": "TimeSeries",
       "name": "RPC latency p50 / p95 by operation (ms)",
@@ -50,51 +90,35 @@
       }
     },
     {
-      "id": "bundler-calls",
+      "id": "facts",
       "type": "TimeSeries",
-      "name": "Bundler calls by method",
+      "name": "Chain facts by kind",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.bundler.calls`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `rpc.method` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.facts`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `kind` using sum"
       }
     },
     {
-      "id": "bundler-errors",
+      "id": "reverted",
       "type": "TimeSeries",
-      "name": "Bundler calls by error code",
+      "name": "Facts reverted by kind",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.bundler.calls`\n| where `deployment.environment` == $env\n| where `outcome` != \"ok\"\n| align to $__interval using sum\n| group by `error_code` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.reverted`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `kind` using sum"
       }
     },
     {
-      "id": "bundler-latency",
+      "id": "watch-lag",
       "type": "TimeSeries",
-      "name": "Bundler latency p95 (ms)",
+      "name": "Chain watch behind (blocks)",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.bundler.duration`\n| where `deployment.environment` == $env\n| bucket by `rpc.method` to $__interval using interpolate_delta_histogram(0.95)"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.lag_blocks`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group using max"
       }
     },
     {
-      "id": "userop-latency",
+      "id": "watch-reconnects",
       "type": "TimeSeries",
-      "name": "User operation send to receipt p50 / p95 (s)",
+      "name": "Chain watch reconnects",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.user_ops.latency`\n| where `deployment.environment` == $env\n| bucket by `kind` to $__interval using interpolate_delta_histogram(0.5, 0.95)"
-      }
-    },
-    {
-      "id": "userop-outcomes",
-      "type": "TimeSeries",
-      "name": "User operations by outcome",
-      "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.user_ops.outcome`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
-      }
-    },
-    {
-      "id": "gas-price",
-      "type": "TimeSeries",
-      "name": "Gas price (gwei)",
-      "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.gas.price`\n| where `deployment.environment` == $env\n| align to $__interval using avg\n| group using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.chainwatch.reconnects`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group using sum"
       }
     },
     {
@@ -102,7 +126,7 @@
       "type": "TimeSeries",
       "name": "Market price age by source (s)",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.market.price_age`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group by `source` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.market.price_age`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group by `source` using max"
       }
     },
     {
@@ -114,11 +138,19 @@
       }
     },
     {
-      "id": "reconnects",
+      "id": "stream-reconnects",
       "type": "TimeSeries",
       "name": "Stream reconnects",
       "query": {
         "mpl": "`${METRICS_DATASET}`:`bluechip.market.stream_reconnects`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `stream` using sum"
+      }
+    },
+    {
+      "id": "news",
+      "type": "TimeSeries",
+      "name": "News items read",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.news.items`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group using sum"
       }
     },
     {
@@ -134,7 +166,15 @@
       "type": "TimeSeries",
       "name": "Paper feed age (s)",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.paper.feed_age`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.paper.feed_age`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group using max"
+      }
+    },
+    {
+      "id": "operator-balance",
+      "type": "TimeSeries",
+      "name": "Paper operator (ETH; top up under 0.1)",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.paper.operator_balance`\n| where `deployment.environment` == $env\n| align to $__interval using last\n| group using sum"
       }
     }
   ],
@@ -147,93 +187,121 @@
       "h": 1
     },
     {
-      "i": "rpc-latency",
+      "i": "facts-total",
       "x": 0,
       "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "reverted-total",
+      "x": 3,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "reconnects-total",
+      "x": 6,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "lag-now",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "rpc-latency",
+      "x": 0,
+      "y": 3,
       "w": 6,
       "h": 4
     },
     {
       "i": "rpc-errors",
       "x": 6,
-      "y": 1,
+      "y": 3,
       "w": 6,
       "h": 4
     },
     {
-      "i": "bundler-calls",
+      "i": "facts",
       "x": 0,
-      "y": 5,
+      "y": 7,
       "w": 6,
       "h": 4
     },
     {
-      "i": "bundler-errors",
+      "i": "reverted",
       "x": 6,
-      "y": 5,
+      "y": 7,
       "w": 6,
       "h": 4
     },
     {
-      "i": "bundler-latency",
+      "i": "watch-lag",
       "x": 0,
-      "y": 9,
+      "y": 11,
       "w": 6,
       "h": 4
     },
     {
-      "i": "userop-latency",
+      "i": "watch-reconnects",
       "x": 6,
-      "y": 9,
-      "w": 6,
-      "h": 4
-    },
-    {
-      "i": "userop-outcomes",
-      "x": 0,
-      "y": 13,
-      "w": 6,
-      "h": 4
-    },
-    {
-      "i": "gas-price",
-      "x": 6,
-      "y": 13,
+      "y": 11,
       "w": 6,
       "h": 4
     },
     {
       "i": "price-age",
       "x": 0,
-      "y": 17,
+      "y": 15,
       "w": 6,
       "h": 4
     },
     {
       "i": "feed-gap",
       "x": 6,
-      "y": 17,
+      "y": 15,
       "w": 6,
       "h": 4
     },
     {
-      "i": "reconnects",
+      "i": "stream-reconnects",
       "x": 0,
-      "y": 21,
-      "w": 4,
+      "y": 19,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "news",
+      "x": 6,
+      "y": 19,
+      "w": 6,
       "h": 4
     },
     {
       "i": "feed-pushes",
-      "x": 4,
-      "y": 21,
+      "x": 0,
+      "y": 23,
       "w": 4,
       "h": 4
     },
     {
       "i": "feed-age",
+      "x": 4,
+      "y": 23,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "i": "operator-balance",
       "x": 8,
-      "y": 21,
+      "y": 23,
       "w": 4,
       "h": 4
     }

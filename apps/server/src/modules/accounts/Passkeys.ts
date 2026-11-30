@@ -97,8 +97,7 @@ export class Passkeys extends Context.Service<Passkeys, {
         const userId = row.userId as UserId
         const outcome = yield* operations.wait(
           yield* accounts.ownerPasskey(userId),
-          row.userOpHash as Hex,
-          "owner_change"
+          row.userOpHash as Hex
         ).pipe(
           Effect.result
         )

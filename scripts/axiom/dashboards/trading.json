@@ -1,7 +1,7 @@
 {
   "uid": "bluechip-trading",
   "name": "bluechip Trading",
-  "description": "[bluechip] Trades, intents, approvals and batches, by environment.",
+  "description": "[bluechip] Trades, intents and their decisions (waits, refusals, limits, switches), approvals, batches and costs.",
   "owner": "X-AXIOM-EVERYONE",
   "refreshTime": 60,
   "schemaVersion": 2,
@@ -65,11 +65,11 @@
       "showChart": true
     },
     {
-      "id": "blocked-total",
+      "id": "refused-total",
       "type": "Statistic",
-      "name": "Intents blocked",
+      "name": "Refused by a rule",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.blocked`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| where `decision` == \"refused\"\n| align using sum\n| group using sum"
       },
       "colorScheme": "Blue",
       "showChart": true
@@ -83,11 +83,11 @@
       }
     },
     {
-      "id": "value-by-source",
+      "id": "trades-by-venue",
       "type": "TimeSeries",
-      "name": "Dollars traded by source",
+      "name": "Trades by venue",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.trades.value`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `source` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.trades.filled`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `venue` using sum"
       }
     },
     {
@@ -107,19 +107,19 @@
       }
     },
     {
-      "id": "intents-ended",
+      "id": "decisions",
       "type": "TimeSeries",
-      "name": "Intents ended by outcome",
+      "name": "Decisions",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.ended`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `decision` using sum"
       }
     },
     {
-      "id": "blocked-by-policy",
+      "id": "decisions-by-source",
       "type": "TimeSeries",
-      "name": "Blocked by policy",
+      "name": "Decisions by source",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.blocked`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `policy` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `source` using sum"
       }
     },
     {
@@ -127,7 +127,31 @@
       "type": "TimeSeries",
       "name": "Waits by reason",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.waited`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `reason` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| where `decision` == \"waits\"\n| align to $__interval using sum\n| group by `reason` using sum"
+      }
+    },
+    {
+      "id": "refusals",
+      "type": "TimeSeries",
+      "name": "Refusals by rule",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| where `decision` == \"refused\"\n| align to $__interval using sum\n| group by `reason` using sum"
+      }
+    },
+    {
+      "id": "intents-created",
+      "type": "TimeSeries",
+      "name": "Intents created by source",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.created`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `source` using sum"
+      }
+    },
+    {
+      "id": "intents-ended",
+      "type": "TimeSeries",
+      "name": "Intents ended by outcome",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.ended`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
       }
     },
     {
@@ -139,9 +163,17 @@
       }
     },
     {
+      "id": "intents-open",
+      "type": "TimeSeries",
+      "name": "Open intents by status",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.open`\n| where `deployment.environment` == $env\n| align to $__interval using avg\n| group by `status` using sum"
+      }
+    },
+    {
       "id": "approvals",
       "type": "TimeSeries",
-      "name": "Approvals requested",
+      "name": "Approvals requested by reason",
       "query": {
         "mpl": "`${METRICS_DATASET}`:`bluechip.approvals.requested`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `reason` using sum"
       }
@@ -165,7 +197,7 @@
     {
       "id": "batches",
       "type": "TimeSeries",
-      "name": "Batches created",
+      "name": "Batches by legs",
       "query": {
         "mpl": "`${METRICS_DATASET}`:`bluechip.batches.created`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `legs` using sum"
       }
@@ -195,11 +227,11 @@
       }
     },
     {
-      "id": "gas-sponsored",
+      "id": "failed",
       "type": "TimeSeries",
-      "name": "Gas paid by the paymaster (ETH)",
+      "name": "Trades failed by reason",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.gas.sponsored`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `kind` using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.trades.failed`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `reason` using sum"
       }
     }
   ],
@@ -233,7 +265,7 @@
       "h": 2
     },
     {
-      "i": "blocked-total",
+      "i": "refused-total",
       "x": 9,
       "y": 1,
       "w": 3,
@@ -247,7 +279,7 @@
       "h": 4
     },
     {
-      "i": "value-by-source",
+      "i": "trades-by-venue",
       "x": 6,
       "y": 3,
       "w": 6,
@@ -268,14 +300,14 @@
       "h": 4
     },
     {
-      "i": "intents-ended",
+      "i": "decisions",
       "x": 0,
       "y": 11,
       "w": 6,
       "h": 4
     },
     {
-      "i": "blocked-by-policy",
+      "i": "decisions-by-source",
       "x": 6,
       "y": 11,
       "w": 6,
@@ -289,65 +321,93 @@
       "h": 4
     },
     {
-      "i": "intent-duration",
+      "i": "refusals",
       "x": 6,
       "y": 15,
       "w": 6,
       "h": 4
     },
     {
-      "i": "approvals",
+      "i": "intents-created",
       "x": 0,
       "y": 19,
-      "w": 4,
+      "w": 6,
       "h": 4
     },
     {
-      "i": "approvals-resolved",
-      "x": 4,
+      "i": "intents-ended",
+      "x": 6,
       "y": 19,
-      "w": 4,
+      "w": 6,
       "h": 4
     },
     {
-      "i": "time-to-approve",
-      "x": 8,
-      "y": 19,
-      "w": 4,
-      "h": 4
-    },
-    {
-      "i": "batches",
+      "i": "intent-duration",
       "x": 0,
       "y": 23,
       "w": 6,
       "h": 4
     },
     {
-      "i": "waves",
+      "i": "intents-open",
       "x": 6,
       "y": 23,
       "w": 6,
       "h": 4
     },
     {
-      "i": "fees",
+      "i": "approvals",
       "x": 0,
       "y": 27,
       "w": 4,
       "h": 4
     },
     {
-      "i": "slippage",
+      "i": "approvals-resolved",
       "x": 4,
       "y": 27,
       "w": 4,
       "h": 4
     },
     {
-      "i": "gas-sponsored",
+      "i": "time-to-approve",
       "x": 8,
       "y": 27,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "i": "batches",
+      "x": 0,
+      "y": 31,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "waves",
+      "x": 6,
+      "y": 31,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "fees",
+      "x": 0,
+      "y": 35,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "i": "slippage",
+      "x": 4,
+      "y": 35,
+      "w": 4,
+      "h": 4
+    },
+    {
+      "i": "failed",
+      "x": 8,
+      "y": 35,
       "w": 4,
       "h": 4
     }

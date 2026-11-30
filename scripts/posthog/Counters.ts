@@ -31,6 +31,14 @@ export const counters = (project: ProjectName) => {
         event(funding, { math: "sum", property: "usd" })
       ),
       counter(
+        "First funded, 7 days",
+        "People putting money in for the first time in the last 7 days.",
+        project === "production" ? event("first_funded") : event("faucet_minted", { math: "dau" })
+      ),
+      counter("Withdrawals, 7 days", "Withdrawals sent in the last 7 days.", event("withdrawal_sent"))
+    ],
+    trading: [
+      counter(
         "Value traded, 7 days",
         "Sum of trade_filled.usd over the last 7 days.",
         event("trade_filled", { math: "sum", property: "usd" })
@@ -47,7 +55,7 @@ export const counters = (project: ProjectName) => {
       counter("Agents locked, 7 days", "Agents locked onchain in the last 7 days.", event("agent_locked")),
       counter(
         "Refusals, 7 days",
-        "Intents a policy refused in the last 7 days.",
+        "Intents a rule refused in the last 7 days.",
         event("intent_decided", { where: [where("decision", "refused")] })
       ),
       counter("Approvals signed, 7 days", "Approvals signed in the last 7 days.", event("approval_signed"))
@@ -56,6 +64,25 @@ export const counters = (project: ProjectName) => {
       counter("Automations created, 7 days", "Automations created in the last 7 days.", event("automation_created")),
       counter("Automation runs, 7 days", "Automation runs in the last 7 days.", event("automation_fired")),
       counter("Automation skips, 7 days", "Runs skipped in the last 7 days.", event("automation_skipped"))
+    ],
+    plans: [
+      counter("Limits reached, 7 days", "Refusals at a plan's limit in the last 7 days.", event("limit_reached")),
+      counter("Plan page views, 7 days", "Plan page opened in the last 7 days.", event("plan_viewed")),
+      counter("Gas setting changes, 7 days", "Gas settings changed in the last 7 days.", event("gas_mode_changed")),
+      counter("Exports, 7 days", "Exports made in the last 7 days.", event("export_created"))
+    ],
+    landing: [
+      counter(
+        "Landing visitors, 7 days",
+        "Unique visitors to the landing page in the last 7 days.",
+        event("$pageview", { math: "dau", where: [where("$pathname", "/")] })
+      ),
+      counter("Landing clicks, 7 days", "Calls to action clicked in the last 7 days.", event("landing_cta_clicked")),
+      counter(
+        "Sign-ups started, 7 days",
+        "Passkey prompts opened to sign up in the last 7 days.",
+        event("signup_started")
+      )
     ],
     assistant: [
       counter("Conversations, 7 days", "Conversations started in the last 7 days.", event("conversation_started")),

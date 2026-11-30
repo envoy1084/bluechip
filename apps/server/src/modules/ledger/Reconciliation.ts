@@ -23,6 +23,7 @@ import {
   count,
   Deposits,
   DepositsValue,
+  ReconcileAccounts,
   ReconcileUnexplained,
   record as recordMetric,
   usd
@@ -425,6 +426,8 @@ export class Reconciliation extends Context.Service<Reconciliation, {
             if (owners.length < PAGE) break
             after = owners[owners.length - 1]!.userId
           }
+          yield* recordMetric(ReconcileAccounts, checked, { outcome: "checked" })
+          yield* recordMetric(ReconcileAccounts, skipped, { outcome: "deferred" })
           return { checked, skipped }
         }
       )

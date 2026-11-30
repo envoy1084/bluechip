@@ -1,0 +1,234 @@
+{
+  "uid": "bluechip-plans",
+  "name": "bluechip Plans, limits and switches",
+  "description": "[bluechip] Refusals at a plan's limit, the switches, intents limited or switched off, exports and the assistant's budget.",
+  "owner": "X-AXIOM-EVERYONE",
+  "refreshTime": 60,
+  "schemaVersion": 2,
+  "timeWindowStart": "qr-now-7d",
+  "timeWindowEnd": "qr-now",
+  "charts": [
+    {
+      "id": "filters",
+      "type": "SmartFilter",
+      "name": "Filters",
+      "filters": [
+        {
+          "id": "env",
+          "name": "Environment",
+          "type": "select",
+          "selectType": "list",
+          "active": true,
+          "options": [
+            {
+              "key": "production",
+              "value": "production",
+              "default": true
+            },
+            {
+              "key": "paper",
+              "value": "paper"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "limits-total",
+      "type": "Statistic",
+      "name": "Limits reached",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.limits.reached`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "switches-now",
+      "type": "Statistic",
+      "name": "Switches off",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.switches.off`\n| where `deployment.environment` == $env\n| align using last\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "exports-total",
+      "type": "Statistic",
+      "name": "Exports",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.exports.created`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "budget-total",
+      "type": "Statistic",
+      "name": "Assistant budgets spent",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.llm.budget_exhausted`\n| where `deployment.environment` == $env\n| align using sum\n| group using sum"
+      },
+      "colorScheme": "Blue",
+      "showChart": true
+    },
+    {
+      "id": "limits",
+      "type": "TimeSeries",
+      "name": "Limits reached by entitlement",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.limits.reached`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `entitlement` using sum"
+      }
+    },
+    {
+      "id": "switches",
+      "type": "TimeSeries",
+      "name": "Switches off",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.switches.off`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group by `switch` using max"
+      }
+    },
+    {
+      "id": "limited",
+      "type": "TimeSeries",
+      "name": "Intents limited by entitlement",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| where `decision` == \"limited\"\n| align to $__interval using sum\n| group by `reason` using sum"
+      }
+    },
+    {
+      "id": "switched",
+      "type": "TimeSeries",
+      "name": "Intents stopped by a switch",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| where `decision` == \"switched\"\n| align to $__interval using sum\n| group by `source` using sum"
+      }
+    },
+    {
+      "id": "sponsored-waits",
+      "type": "TimeSeries",
+      "name": "Trades waiting for sponsored gas",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| where `decision` == \"waits\"\n| where `reason` == \"sponsoredGas\"\n| align to $__interval using sum\n| group using sum"
+      }
+    },
+    {
+      "id": "day-left",
+      "type": "TimeSeries",
+      "name": "Sponsored gas left today (USD)",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.gas.sponsored_day_left`\n| where `deployment.environment` == $env\n| align to $__interval using last\n| group using sum"
+      }
+    },
+    {
+      "id": "exports",
+      "type": "TimeSeries",
+      "name": "Exports by kind",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.exports.created`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `kind` using sum"
+      }
+    },
+    {
+      "id": "export-outcomes",
+      "type": "TimeSeries",
+      "name": "Exports by outcome",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.exports.created`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
+      }
+    }
+  ],
+  "layout": [
+    {
+      "i": "filters",
+      "x": 0,
+      "y": 0,
+      "w": 12,
+      "h": 1
+    },
+    {
+      "i": "limits-total",
+      "x": 0,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "switches-now",
+      "x": 3,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "exports-total",
+      "x": 6,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "budget-total",
+      "x": 9,
+      "y": 1,
+      "w": 3,
+      "h": 2
+    },
+    {
+      "i": "limits",
+      "x": 0,
+      "y": 3,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "switches",
+      "x": 6,
+      "y": 3,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "limited",
+      "x": 0,
+      "y": 7,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "switched",
+      "x": 6,
+      "y": 7,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "sponsored-waits",
+      "x": 0,
+      "y": 11,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "day-left",
+      "x": 6,
+      "y": 11,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "exports",
+      "x": 0,
+      "y": 15,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "export-outcomes",
+      "x": 6,
+      "y": 15,
+      "w": 6,
+      "h": 4
+    }
+  ]
+}

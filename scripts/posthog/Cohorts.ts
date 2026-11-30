@@ -80,6 +80,16 @@ export const cohorts = (project: ProjectName): ReadonlyArray<ObjectSpec> => {
       })
     },
     {
+      name: "Hit a limit",
+      description: "Refused at a plan's limit in the last 30 days.",
+      body: all(performed("limit_reached", 30))
+    },
+    {
+      name: "Gas in USDC only",
+      description: "Chose to pay every trade's gas in USDC (person property gas_mode).",
+      body: all(person("gas_mode", "exact", ["usdcOnly"]))
+    },
+    {
       name: "Telegram linked",
       description: "Linked Telegram (person property telegram_linked).",
       body: all(person("telegram_linked", "exact", [true]))

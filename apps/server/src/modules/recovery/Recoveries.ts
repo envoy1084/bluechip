@@ -209,7 +209,7 @@ export class Recoveries extends Context.Service<Recoveries, {
       const settle = Effect.fnUntraced(function*(row: RecoveryRequestRow) {
         const userId = row.userId as UserId
         const signer = yield* accounts.ownerPasskey(userId)
-        const outcome = yield* owners.wait(signer, row.userOpHash as Hex, "recovery").pipe(Effect.result)
+        const outcome = yield* owners.wait(signer, row.userOpHash as Hex).pipe(Effect.result)
         const now = yield* DateTime.now
 
         if (row.status === "requesting") {
@@ -453,7 +453,7 @@ export class Recoveries extends Context.Service<Recoveries, {
         const hash = yield* operations.sendAsGuard(userId, guard, key, [
           cancelCall(deployment, row.calls as ReadonlyArray<Call>)
         ])
-        const receipt = yield* owners.wait(yield* accounts.ownerPasskey(userId), hash, "recovery")
+        const receipt = yield* owners.wait(yield* accounts.ownerPasskey(userId), hash)
         if (!receipt.success) return yield* new Conflict({ reason: "noRecoveryRequest" })
 
         const now = yield* DateTime.now

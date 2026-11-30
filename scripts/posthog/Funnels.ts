@@ -1,7 +1,7 @@
 import { event, funnel, where } from "./Queries.ts"
 import type { InsightSpec, ProjectName } from "./Spec.ts"
 
-/** The eleven funnels: where people drop off between signing up, funding, trading and letting an agent trade. */
+/** The funnels: where people drop off between the landing page, signing up, funding, an agent trading, and beyond. */
 export const funnels = (project: ProjectName): ReadonlyArray<InsightSpec> => {
   const funded = project === "production" ? event("first_funded") : event("faucet_minted")
   const activation = [
@@ -10,7 +10,6 @@ export const funnels = (project: ProjectName): ReadonlyArray<InsightSpec> => {
     event("signed_up"),
     event("eligibility_answered", { where: [where("answer", "eligible")] }),
     funded,
-    event("trade_filled", { where: [where("is_first", true)], label: "First trade" }),
     event("agent_locked", { where: [where("is_first", true)], label: "First agent" }),
     event("trade_filled", { where: [where("executor", "agent")], label: "First agent trade" })
   ]
@@ -66,6 +65,45 @@ export const funnels = (project: ProjectName): ReadonlyArray<InsightSpec> => {
           ],
           { window: [7, "day"] }
         )
+    },
+    {
+      name: "Feature adoption",
+      description: "Signed up, then each thing bluechip does: funded, an agent, an automation, an approval, Telegram.",
+      query: () =>
+        funnel(
+          [
+            event("signed_up"),
+            funded,
+            event("agent_locked"),
+            event("automation_created"),
+            event("approval_signed"),
+            event("telegram_linked")
+          ],
+          { window: [30, "day"], from: "-90d" }
+        )
+    },
+    {
+      name: "Landing to app",
+      description: "The landing page to a sign-up, within a day, by the call to action clicked.",
+      query: () =>
+        funnel(
+          [
+            event("$pageview", { where: [where("$pathname", "/")], label: "Landing page" }),
+            event("landing_cta_clicked"),
+            event("signup_started"),
+            event("signed_up")
+          ],
+          { window: [1, "day"], breakdown: { by: "cta" } }
+        )
+    },
+    {
+      name: "Limit to plan page",
+      description: "A plan's limit reached to the plan page opened, within a day, by entitlement.",
+      query: () =>
+        funnel([event("limit_reached"), event("plan_viewed")], {
+          window: [1, "day"],
+          breakdown: { by: "entitlement" }
+        })
     },
     {
       name: "Approval",

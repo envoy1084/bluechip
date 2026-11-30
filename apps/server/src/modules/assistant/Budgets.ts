@@ -45,7 +45,7 @@ type ModelCall =
   & { readonly latencyMs?: number | undefined }
 
 /**
- * Each user's assistant spend per UTC day, against `ASSISTANT_DAILY_BUDGET` dollars: every model call is recorded,
+ * Each user's assistant spend per UTC day, against their plan's `assistant.usdPerDay`: every model call is recorded,
  * and a spent day stops the model until midnight UTC.
  */
 export class Budgets extends Context.Service<Budgets, {

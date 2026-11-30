@@ -13,7 +13,7 @@ import { meAtom } from "../../../atoms/account.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { useFieldErrors } from "../../../hooks/useFieldErrors.ts"
 import { usePauseAll } from "../../../hooks/usePauseAll.ts"
-import { resetAnalytics, track } from "../../../lib/analytics.ts"
+import { resetAnalytics } from "../../../lib/analytics.ts"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { setDisplayNameAtom, signOutAtom } from "../atoms/settings.ts"
 import { GasSection } from "../components/GasSection.tsx"
@@ -48,7 +48,6 @@ export function SettingsScreen() {
             onClick={async () => {
               setSigningOut(true)
               await signOut({ reactivityKeys: [accountReactivityKey] }).finally(() => setSigningOut(false))
-              track({ _tag: "signed_out", scope: "this" })
               resetAnalytics()
               await navigate({ to: "/welcome" })
             }}

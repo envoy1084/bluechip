@@ -29,7 +29,7 @@ import { measuredWorkflow } from "../../platform/engine/Measured.ts"
 import { inGroup } from "../../platform/engine/ShardGroups.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { events as eventsTable } from "../../platform/eventlog/tables.ts"
-import { BatchesWavesSent, count } from "../../platform/telemetry/Metrics.ts"
+import { BatchesWavesSent, count, GasPaid, record, UserOpsResent } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import type { SessionRow } from "../agents/AgentSessions.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
@@ -166,6 +166,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     ).pipe(Effect.catchTag("SqlError", Effect.die))
     for (const trade of failed) yield* ledger.told(trade, account, undefined)
     for (const sent of operation) yield* reservations.release(sent.id as IntentId)
+    yield* count(UserOpsResent, {})
     return waitUntil(DateTime.add(yield* DateTime.now, { seconds: RESEND_SECONDS }))
   })
 
@@ -182,6 +183,12 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     // What its gas cost against its payer's month, each trade with its share of it, and each intent's end, in one
     // transaction: a restart never finds a trade settled without its event or its gas.
     const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
+    const paid = followed._tag === "Included" ?
+      {
+        payer: followed.included.actualGasCost === BigInt(0) ? "sponsored" as const : "usdc" as const,
+        usd: usdOfWei(followed.receipt.gas.wei, ethUsd)
+      } :
+      undefined
     const settled = yield* db.transaction((tx) =>
       Effect.gen(function*() {
         if (followed._tag === "Included") {
@@ -189,8 +196,8 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
             userId: first.userId as UserId,
             key: gasKeyOf(first),
             userOpHash: first.userOpHash!,
-            payer: followed.included.actualGasCost === BigInt(0) ? "sponsored" : "usdc",
-            usd: usdOfWei(followed.receipt.gas.wei, ethUsd),
+            payer: paid!.payer,
+            usd: paid!.usd,
             gasUsed: followed.included.actualGasUsed
           })
         } else {
@@ -216,6 +223,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
       })
     ).pipe(Effect.catchTag("SqlError", Effect.die))
 
+    if (paid !== undefined) yield* record(GasPaid, paid.usd, { kind: "trade", payer: paid.payer })
     for (const { receipt: share, trade } of settled) yield* ledger.told(trade, account, share)
     for (const sent of operation) {
       if (!isEnded(sent.status)) yield* reservations.release(sent.id as IntentId)

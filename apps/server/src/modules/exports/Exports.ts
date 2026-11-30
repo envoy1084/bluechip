@@ -16,6 +16,8 @@ import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { ObjectStorage } from "../../platform/storage/ObjectStorage.ts"
+import { count, ExportsCreated } from "../../platform/telemetry/Metrics.ts"
+import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { transfers } from "../funding/tables.ts"
 import { lotClosings } from "../ledger/tables.ts"
@@ -64,6 +66,7 @@ export class Exports extends Context.Service<Exports, {
       const storage = yield* ObjectStorage
       const audit = yield* AuditLog
       const entitlements = yield* Entitlements
+      const analytics = yield* Analytics
 
       const toExport = Effect.fnUntraced(function*(row: typeof exports.$inferSelect) {
         const now = yield* DateTime.now
@@ -142,6 +145,10 @@ export class Exports extends Context.Service<Exports, {
           expiresAt: built ? DateTime.add(now, { seconds: KEEP_SECONDS }) : null,
           createdAt: now
         }).returning().pipe(Effect.orDie)
+
+        const made = { kind: request.kind, format: request.format, outcome: row!.status as "ready" | "failed" }
+        yield* count(ExportsCreated, made)
+        yield* analytics.capture(userId, { _tag: "export_created", ...made }, { id: row!.id, at: now })
         return yield* toExport(row!)
       })
 

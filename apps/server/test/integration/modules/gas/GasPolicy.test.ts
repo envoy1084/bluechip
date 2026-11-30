@@ -4,6 +4,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import { Analytics } from "../../../../src/modules/analytics/Analytics.ts"
 import { GasPolicy } from "../../../../src/modules/gas/GasPolicy.ts"
 import { Entitlements } from "../../../../src/modules/plans/Entitlements.ts"
 import { Database } from "../../../../src/platform/db/Database.ts"
@@ -18,7 +19,7 @@ layer(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ SPONSORED_GAS_USD_DAY: "500" }))),
     Layer.provideMerge(Layer.mergeAll(Switches.layer, Entitlements.layer)),
     Layer.provide(ChainDeployment.layerFor("local")),
-    Layer.provideMerge(TestEventLog)
+    Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop))
   )
 )("GasPolicy", (it) => {
   describe("decide", () => {
@@ -154,7 +155,7 @@ layer(
     Layer.provideMerge(TestAccounts.layer),
     Layer.provide(Layer.mergeAll(Switches.layer, Entitlements.layer)),
     Layer.provide(ChainDeployment.layerFor("sepolia")),
-    Layer.provideMerge(TestEventLog)
+    Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop))
   )
 )("GasPolicy on paper money", (it) => {
   it.effect("setting: sponsored only, since Circle can't take paper's USDC", () =>
