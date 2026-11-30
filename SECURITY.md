@@ -25,7 +25,8 @@ Redact API keys, tokens, credentials and personal data.
 - An agent is a session key whose rules are enforced onchain: `TradePolicy` decides which venues, pairs and amounts it
   may call, and `TradeGuard` measures what moved and runs its rules (`contracts/src/rules/`). The server can't take it
   past them, and it can never send money out of the account.
-- A recovery key may only ask for owner changes, and `RecoveryDelayPolicy` makes them wait 48 hours onchain.
+- A recovery key may only ask for owner changes, and `RecoveryDelayPolicy` makes them wait 48 hours onchain. Only
+  Smart Sessions may consume a request, and a request lapses 14 days after it is due.
   bluechip's guard key may only cancel a pending recovery, never start or speed one.
 - Agents' keys are sealed at rest. The event log, the audit log and usage are append-only: a trigger refuses updates
   and deletes, and the server's database role (`bluechip_app`) may only insert into them.

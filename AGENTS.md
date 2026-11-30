@@ -505,9 +505,12 @@ any of them signs, so signing requests accept any active owner and build the acc
 removing an owner is one owner operation (`account/Owners.ts`); the last one can't be removed.
 
 A recovery passkey is a Namera session (`account/Recovery.ts`) that may only ask for owner changes and make them
-through `RecoveryDelayPolicy`, which returns the request's due time as `validAfter`: the 48-hour delay is enforced
-onchain. bluechip's guard key (sealed like agents' keys) may only cancel a request, so any signed-in device or Telegram
-can cancel without Face ID. A compromised server can cancel recoveries, never start or speed one.
+through `RecoveryDelayPolicy`, which returns the request's due time as `validAfter` and its lapse 14 days later as
+`validUntil`: the 48-hour delay is enforced onchain, and only Smart Sessions (`MULTIPLEXER`) may consume a request.
+bluechip's guard key (sealed like agents' keys) may only cancel a request, so any signed-in device or Telegram can
+cancel without Face ID. A compromised server can cancel recoveries, never start or speed one. Requests are also read
+back from the chain (`RecoveryStore.openOnchain`): one made outside bluechip is announced, and `Recoveries.cancel` and
+removing the recovery key cancel every open one by hash.
 
 Testing it: Alto checks `validAfter` against the wall clock, so chain tests prepare a due recovery as it would be later
 (`TestAgents.sessionFor` with `secondsAhead`) and simulate the EntryPoint at that time (`Devnet.simulateAt`). Never
