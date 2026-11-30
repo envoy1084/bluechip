@@ -51,8 +51,11 @@ aren't affected. A Stop-loss guard offers it. Optional.
 
 ## Weekly slippage
 
-The most it may lose to prices over seven days, in dollars. bluechip starts it at 1% of a week of the agent's trading.
-The allowance frees up gradually as the week ages out. Optional.
+The most it may lose to prices over seven days, in dollars. A new agent's starts at what bluechip proposes: 1% of a week
+of its trading (the larger of its daily budget and its largest trade, seven times), at least $1. It follows that
+proposal as you change the agent's other rules, until you set it yourself. Added later to an agent that didn't have it,
+it starts at $15, and the rule shows the proposal beside it with a button to use it instead. It can't be more than a
+week of the agent's trading. The allowance frees up gradually as the week ages out. Optional.
 
 ## Set by bluechip
 

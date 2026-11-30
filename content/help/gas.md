@@ -2,39 +2,46 @@
 
 ## Who pays gas
 
-Every trade on Base costs a little gas, the network's fee. bluechip pays it for you, up to a monthly budget of sponsored
-gas that your plan sets: $2 a month on the free plan. Your gas setting says what happens when that budget is spent. You
-don't need ETH in your account for any of it.
+Every trade on Base costs a little gas, the network's fee. bluechip pays it for the trades you sign yourself, always.
+For your agents' trades it pays up to a monthly budget of sponsored gas that your plan sets, $2 a month on the free
+plan, and your gas setting says what happens when that budget is spent. You don't need ETH in your account for any of
+it.
 
 ## Your gas setting
 
-Settings, Who pays for gas, has three choices:
+Settings, Who pays for gas, decides for your agents' trades, including the ones their automations make. It has three
+choices:
 
-- Sponsored, then your cash: bluechip pays your gas while this month's budget lasts. After that it comes from your cash
+- Sponsored, then your cash: bluechip pays the gas while this month's budget lasts. After that it comes from your cash
   (USDC). This is where everyone starts.
-- Always from your cash: every trade pays its own gas from your cash (USDC).
-- Sponsored only: bluechip pays your gas. Once this month's budget is spent, trades wait until it resets.
+- Always from your cash: every agent trade pays its own gas from your cash (USDC).
+- Sponsored only: bluechip pays the gas. Once this month's budget is spent, agents' trades wait until it resets.
 
-Your plan decides which of them you can pick, and a change applies from your next trade. Paper money offers Sponsored
+Your plan decides which of them you can pick, and a change applies from the next trade. Paper money offers Sponsored
 only, because paying gas in USDC needs Base itself.
 
 ## What is always sponsored
 
-Safety actions never wait on your budget or your setting: pausing or removing an agent, cancelling a recovery, and
-changes to your passkeys and recovery key. They are sponsored even when your month's budget is spent.
+Some things never wait on your budget or your setting, and are sponsored even when your month's budget is spent:
+
+- Everything you sign with Face ID: your own trades, an agent's trade you approve, and withdrawals.
+- Safety actions: pausing or removing an agent, cancelling a recovery, and changes to your passkeys and recovery key.
+- Locking, changing or renewing an agent.
+
+What they cost still counts toward your monthly budget.
 
 ## Your monthly budget
 
-The budget counts what each sponsored trade really cost, and starts again on the first of the month, UTC. Settings, Your
-plan shows how much of it you have used, and the gas setting shows when it starts again. When most of it is used, the
-Sponsored gas running low notification tells you, and when it is spent, your setting takes over: your cash pays, or
-trades wait.
+The budget counts what everything bluechip sponsors for you really cost, and starts again on the first of the month,
+UTC. Settings, Your plan shows how much of it you have used, and the gas setting shows when it starts again. When most
+of it is used, the Sponsored gas running low notification tells you, and when it is spent, your setting takes over for
+your agents' trades: your cash pays, or they wait.
 
 ## Gas from your cash
 
-When your cash pays, the gas goes through Circle's paymaster in USDC, so your account still needs no ETH. A trade says
-who paid its gas next to the amount: paid by bluechip, or paid from your cash. The route preview before you sign shows
-the gas too.
+When your cash pays an agent's gas, it goes through Circle's paymaster in USDC, so your account still needs no ETH. A
+trade says who paid its gas next to the amount: paid by bluechip, or paid from your cash. The route preview before you
+sign a trade shows its gas, paid by bluechip.
 
 ## An agent's gas budget
 
@@ -46,7 +53,8 @@ gas setting decides who pays it.
 
 ## When a trade waits for gas
 
-When gas costs more than an agent's gas budget allows, or the agent has used the day's budget, its trade waits instead of
-failing, and its card says why. It goes on once gas is cheaper or the next UTC day starts. A trade also waits when this
-month's sponsored gas is spent and your setting is Sponsored only, and when the network that sends trades to Base isn't
-answering: a banner at the top says so, and only safety actions go out until it is back. Why a trade waits has them all.
+When gas costs more than an agent's gas budget allows, or the agent has used the day's budget, its trade waits instead
+of failing, and its card says why. It goes on once gas is cheaper or the next UTC day starts. An agent's trade also
+waits when this month's sponsored gas is spent and your setting is Sponsored only, and when the network that sends
+trades to Base isn't answering: a banner at the top says so, and only safety actions go out until it is back. Why a
+trade waits has them all.

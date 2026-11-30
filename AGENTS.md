@@ -424,8 +424,9 @@ price, weekly slippage and trade size rules: `AGGREGATOR_RULES`).
 
 Every operation, an agent's or the owner's, is paid as `GasPolicy` decides (`apps/server/src/modules/gas/`).
 Operations are of a `kind` (`packages/domain/src/gas/Gas.ts`): `safety` (pausing, removing, cancelling a recovery) and
-`owner` (passkeys, recovery keys, an agent's lock) are always sponsored; a `trade` follows your gas setting
-(`payerFor`):
+`owner` (passkeys, recovery keys, an agent's lock, and everything you sign with your passkey: your own trades, an
+agent's trade you approve, withdrawals, which `OwnerOperations.submit` pays as `owner`) are always sponsored and count
+against the month; an agent's `trade` follows your gas setting (`payerFor`):
 
 | Gas setting (`GasMode`)        | Pays                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------ |
@@ -617,12 +618,14 @@ plan's values):
 | --------------------------- | ---------------------------------------------------------------------------------------- |
 | `agents.max`                | `AgentStore.create`, in its transaction                                                  |
 | `automations.maxActive`     | `Automations.create` and `resume`                                                        |
+| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)    |
 | `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip |
 | `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                    |
 | `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals, never removals                             |
 | `exports.perMonth`          | `Exports.create`                                                                         |
 | `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                        |
 | `assistant.usdPerDay`       | `Budgets`                                                                                |
+| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per run id)        |
 | `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                           |
 | `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                      |
 | `history.chatRetentionDays` | `History`: older chats are deleted                                                       |
@@ -640,9 +643,12 @@ the months it drops to object storage.
 **Switches** (`platform/switches/Switches.ts`, `plans/Switches.ts` in the domain): an admin turns off `trading` (all
 stocks, or some), `sponsorship`, `automations`, `assistant` or `telegram`, with a reason, audited as `actor: admin`.
 Work calls `Switches.require(name, stocks?)` where it begins and fails with `Paused`; the state is in Postgres, read
-through Valkey for 5 seconds. Today `require` guards sponsored gas (`GasPolicy`: trades fall back to your gas setting),
-automation runs (skipped with `Switched`) and linking Telegram; the trading and assistant switches are shown but not yet
-checked by the desk or the assistant. `GET /api/system/status` serves every banner: what is off, with its reason, and
+through Valkey for 5 seconds. It guards sponsored gas (`GasPolicy`: agents' trades fall back to your gas setting),
+automation runs (skipped with `Switched`), linking Telegram, trading (`AgentExecutor.decide` decides an agent's or
+automation's intent `Switched`, so it ends `blocked`; `Trades.prepare` and `route` refuse your own with `Paused`; a
+switch leg names both its stocks) and new assistant turns (`Assistant.run`: `Paused`, nothing stored). Safety actions
+and withdrawals never check one. Each change writes `SwitchChanged`, bluechip's own event (no user). Switches are
+global: a test that turns them runs its server on `ownSwitches` (`Switches.layerTest`, in memory). `GET /api/system/status` serves every banner: what is off, with its reason, and
 whether the bundler is healthy (`Bundlers.healthy`); the app frame shows them on every signed-in page (`switchWords.ts`).
 
 To add a limit: its entitlement in `ENTITLEMENTS` (and a meter in `METERS` if it counts), then `check` or `consume` at

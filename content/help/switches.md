@@ -17,10 +17,14 @@ money.
 ## What you see
 
 A banner at the top of every page you are signed in on says what is off and why, in bluechip's words. For example,
-Trading in Nvidia is paused says those trades wait until it is back and everything else trades as usual. Sponsored gas is
-paused says trades pay their gas from your cash if your gas setting allows it, and wait if it doesn't. Automations are
+Trading in Nvidia is paused says no Nvidia trade goes ahead until it is back, and everything else trades as usual. An
+agent's trade, or an automation's, in a paused stock is stopped and not sent: its card says bluechip paused trading,
+with the reason, and the agent can try again once trading is back. A trade of your own in it can't be prepared
+meanwhile, and the trade box says why. A switch between two stocks stops when either is paused. Sponsored gas is paused
+says agents' trades pay their gas from your cash if your gas setting allows it, and wait if it doesn't. Automations are
 paused says none of them run until bluechip turns them back on, and your agents keep their rules. The assistant is off
-for now and Telegram is off for now say the bot won't answer or send messages, and the app works as usual.
+for now says it won't take new messages, in the app or on Telegram, and nothing you send meanwhile is kept or counted.
+Telegram is off for now says the bot won't answer or send messages. The rest of the app works as usual.
 
 ## Automations held by a pause
 
@@ -34,5 +38,5 @@ actions, such as pausing an agent, go out until it is back. Trades wait and go o
 
 ## Always open to you
 
-Pausing your agents, removing them, cancelling a recovery and signing in are never switched off, so you can always stop
-what you've started.
+Pausing your agents, removing them, cancelling a recovery, withdrawing your cash, seeing your money and signing in are
+never switched off, so you can always stop what you've started.

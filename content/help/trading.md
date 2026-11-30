@@ -48,7 +48,8 @@ to the tighter check, and agents whose Fair price rule doesn't trade on paused p
 ## What a trade costs
 
 You pay the exchange's fee and any slippage, the price moving against a larger order. bluechip charges no fee of its
-own. Gas is paid by bluechip within your monthly budget and then as your gas setting says; Gas explains it. The costs
+own. Gas for the trades you sign is paid by bluechip. An agent's is paid by bluechip within your monthly budget and then
+as your gas setting says; Gas explains it. The costs
 are in your activity, under You paid and You got, with the fair price check it passed.
 
 ## When a trade waits or is stopped

@@ -9,7 +9,7 @@ plan, which everyone starts on, includes:
 - 100 agent trades a day and 50 automation runs a day.
 - 20 agent locks, changes and renewals a month.
 - $2 of sponsored gas a month.
-- $1 of assistant spending a day, 500 memories and chats kept for 90 days.
+- 100 assistant replies and $1 of assistant spending a day, 500 memories and chats kept for 90 days.
 - 5 exports a month.
 - Telegram.
 
@@ -27,10 +27,13 @@ The Plan limit reached notification tells you too, in the app.
 ## What counts against a limit
 
 - Agents and active automations are counted as you have them: removing an agent, or pausing an automation, makes room.
-- Agent trades, automation runs and exports are counted as they happen. An automation run that your plan's limit skips
-  shows in its runs with the limit's words.
+- An automation's wait between runs is checked when you save it: under 15 minutes, it isn't saved. A schedule runs at
+  most once a day, so any wait suits it.
+- Agent trades, automation runs, assistant replies and exports are counted as they happen. A message to the assistant
+  past the day's replies isn't sent, and sending the same message again doesn't count twice. An automation run that your
+  plan's limit skips shows in its runs with the limit's words.
 - Locking, changing or renewing an agent counts against the month's agent locks. Removing one never does.
-- Sponsored gas counts what each trade really cost. Gas explains it.
+- Sponsored gas counts what everything bluechip sponsors for you really cost. Gas explains it.
 
 ## Changes bluechip makes for you
 
