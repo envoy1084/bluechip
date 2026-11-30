@@ -5,6 +5,7 @@ import { callBundler } from "@bluechip/chain/ChainTelemetry"
 import { routeCalls } from "@bluechip/chain/market/Calls"
 import { shapeOf } from "@bluechip/chain/market/Candidates"
 import { simulateAsAgent } from "@bluechip/chain/policies/Simulate"
+import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { Decision, Leg } from "@bluechip/domain/intents/Intent"
 import type { Quote } from "@bluechip/domain/market/Market"
 import { fairPrice } from "@bluechip/domain/policies/FairPrice"
@@ -64,6 +65,8 @@ export interface Decided {
   readonly decision: Decision
   readonly quotes?: ReadonlyArray<Quote> | undefined
   readonly routes?: ReadonlyArray<PlannedRoute> | undefined
+  /** The most per gas at the market now, whoever pays: what the gas budget's hold is priced at. */
+  readonly maxFeePerGas?: bigint | undefined
   readonly calls?: ReadonlyArray<{ readonly to: Address; readonly data: Hex }> | undefined
   readonly gas?: AgentGas | undefined
 }
@@ -71,6 +74,7 @@ export interface Decided {
 /** An agent's operation, signed and hashed: `send` hands it to the bundler, `wait` follows it to its receipt. */
 interface SignedOperation {
   readonly hash: Hex
+  readonly nonce: bigint
   readonly send: Effect.Effect<Hex, ChainError>
   readonly wait: Effect.Effect<Receipt | undefined>
 }
@@ -97,7 +101,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
     agentId: string,
     session: SessionRow,
     calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>,
-    gas: AgentGas
+    gas: AgentGas,
+    payer: Payer
   ) => Effect.Effect<SignedOperation, ChainError>
   /** Waits for an agent operation already sent, after a restart. */
   readonly wait: (agentId: string, session: SessionRow, hash: Hex) => Effect.Effect<Receipt | undefined, ChainError>
@@ -118,34 +123,37 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
       // maximum cost (gas × the most per gas) against the agent's daily gas budget, so a bundler's generous default
       // would spend it in one trade.
       // Alchemy's bundler sponsorship refuses any fee but zero, and charges the agent's gas budget nothing.
-      const agentFees = async () => {
-        if (namera.sponsorship === "alchemy-bso") {
-          return { maxFeePerGas: BigInt(0), maxPriorityFeePerGas: BigInt(0) }
-        }
+      const marketFees = async () => {
         const block = await chain.client.getBlock()
         return {
           maxFeePerGas: (block.baseFeePerGas ?? BigInt(0)) * BigInt(2) + AGENT_TIP,
           maxPriorityFeePerGas: AGENT_TIP
         }
       }
+      const agentFees = (payer: Payer) => async () =>
+        payer === "sponsored" && namera.sponsorship === "alchemy-bso"
+          ? { maxFeePerGas: BigInt(0), maxPriorityFeePerGas: BigInt(0) }
+          : await marketFees()
 
       // The agent's account signing with its session key on the agent's own lane.
-      const agentClient = Effect.fnUntraced(function*(agentId: string, session: SessionRow) {
-        const signer = yield* sessions.signer(agentId, session)
-        const [row] = yield* db.select({ lane: agents.lane }).from(agents)
-          .where(eq(agents.id, agentId as `agent_${string}`)).pipe(Effect.orDie)
-        const account = yield* chain.use(
-          "agent account",
-          () =>
-            Grant.toAccount(chain.client, {
-              grant: Grant.parse(session.grant!),
-              signer,
-              lane: row?.lane ?? 0,
-              check: false
-            })
-        )
-        return namera.bundlerClient(account as never, { estimateFeesPerGas: agentFees })
-      })
+      const agentClient = Effect.fnUntraced(
+        function*(agentId: string, session: SessionRow, payer: Payer = "sponsored") {
+          const signer = yield* sessions.signer(agentId, session)
+          const [row] = yield* db.select({ lane: agents.lane }).from(agents)
+            .where(eq(agents.id, agentId as `agent_${string}`)).pipe(Effect.orDie)
+          const account = yield* chain.use(
+            "agent account",
+            () =>
+              Grant.toAccount(chain.client, {
+                grant: Grant.parse(session.grant!),
+                signer,
+                lane: row?.lane ?? 0,
+                check: false
+              })
+          )
+          return namera.bundlerClient(account as never, { payer, estimateFeesPerGas: agentFees(payer) })
+        }
+      )
 
       const receiptOf = Effect.fnUntraced(function*(client: Effect.Success<ReturnType<typeof agentClient>>, hash: Hex) {
         const [took, receipt] = yield* Effect.timed(
@@ -253,7 +261,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
 
             // The simulation doesn't price gas, but the gas policy charges the operation's maximum cost: when that
             // is more than the agent's gas budget has left, the trade waits instead of failing at the bundler.
-            const fees = yield* chain.use("agent fees", agentFees)
+            const fees = yield* chain.use("agent fees", agentFees("sponsored"))
+            const market = yield* chain.use("market fees", marketFees)
             const maxCost = (gas.callGasLimit + gas.verificationGasLimit + gas.preVerificationGas) * fees.maxFeePerGas
             const status = yield* chain.use(
               "agent gas budget",
@@ -270,6 +279,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
               decision: { _tag: "Passes", callGasLimit: gas.callGasLimit },
               quotes,
               routes,
+              maxFeePerGas: market.maxFeePerGas,
               calls,
               gas
             } satisfies Decided
@@ -286,9 +296,10 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         agentId: string,
         session: SessionRow,
         calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>,
-        gas: AgentGas
+        gas: AgentGas,
+        payer: Payer
       ) {
-        const client = yield* agentClient(agentId, session)
+        const client = yield* agentClient(agentId, session, payer)
         const account = client.account!
 
         const prepared = yield* chain.use(
@@ -322,7 +333,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
               } as never
             )
         )
-        return { hash, send, wait: receiptOf(client, hash) }
+        return { hash, nonce: prepared.nonce, send, wait: receiptOf(client, hash) }
       })
 
       const wait = Effect.fn("AgentExecutor.wait")(function*(agentId: string, session: SessionRow, hash: Hex) {

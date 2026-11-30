@@ -15,6 +15,7 @@ import { DevHandlers } from "./modules/dev/http.ts"
 import { EventsHandlers } from "./modules/events/http.ts"
 import { FaucetHandlers } from "./modules/faucet/http.ts"
 import { TransfersHandlers } from "./modules/funding/http.ts"
+import { GasHandlers } from "./modules/gas/http.ts"
 import { IntentsHandlers } from "./modules/intents/http.ts"
 import { MarketHandlers } from "./modules/market/http.ts"
 import { NotificationsHandlers } from "./modules/notifications/http.ts"
@@ -40,6 +41,7 @@ export const ApiHandlers = Layer.mergeAll(
   PerformanceHandlers,
   TransfersHandlers,
   TradesHandlers,
+  GasHandlers,
   PoliciesHandlers,
   AgentsHandlers,
   IntentsHandlers,

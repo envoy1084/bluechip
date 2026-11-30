@@ -41,6 +41,7 @@ import { TelegramConfig } from "./modules/channels/telegram/TelegramConfig.ts"
 import { Faucet } from "./modules/faucet/Faucet.ts"
 import { Transfers } from "./modules/funding/Transfers.ts"
 import { Withdrawals } from "./modules/funding/Withdrawals.ts"
+import { GasPolicy } from "./modules/gas/GasPolicy.ts"
 import { AgentExecutor } from "./modules/intents/AgentExecutor.ts"
 import { DeskLive } from "./modules/intents/Desk.ts"
 import { ExpireIntentsCron } from "./modules/intents/ExpireCron.ts"
@@ -95,6 +96,8 @@ import { AggregatorQuotes } from "./modules/routing/AggregatorQuotes.ts"
 import { PoolQuotes } from "./modules/routing/PoolQuotes.ts"
 import { RoutePlanner } from "./modules/routing/RoutePlanner.ts"
 import { RpcProxy } from "./modules/rpc/RpcProxy.ts"
+import { Bundlers } from "./modules/sending/Bundlers.ts"
+import { Sender } from "./modules/sending/Sender.ts"
 import { OwnerOperations } from "./modules/signing/OwnerOperations.ts"
 import { SigningRequests } from "./modules/signing/SigningRequests.ts"
 import { TelemetryGauges } from "./modules/telemetry/TelemetryGauges.ts"
@@ -207,8 +210,10 @@ export const ServicesLive = Layer.mergeAll(
     RecoveryOperations.layer,
     Reconciliation.layer,
     Performance.layer,
-    Receipts.layer
+    Sender.layer,
+    GasPolicy.layer
   )),
+  Layer.provideMerge(Layer.mergeAll(Receipts.layer, Bundlers.layer)),
   Layer.provideMerge(
     Layer.mergeAll(
       Accounts.layer,
