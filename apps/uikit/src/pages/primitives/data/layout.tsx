@@ -137,7 +137,7 @@ export function CarouselSection() {
       source="@bluechip/ui/components/carousel"
       usedIn={[]}
     >
-      <InContext className="w-0 min-w-full">
+      <InContext>
         <Carousel aria-label="Templates">
           <CarouselContent>
             {AGENTS.map((agent, index) => (

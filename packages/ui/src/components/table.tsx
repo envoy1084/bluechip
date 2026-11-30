@@ -4,7 +4,7 @@ import { cn } from "../lib/cn.ts"
 /** Rows of numbers you compare. The wrapper scrolls sideways on narrow screens. */
 export function Table({ className, ...props }: ComponentProps<"table">) {
   return (
-    <div data-slot="table-container" className="overflow-x-auto rounded-lg bg-white shadow-e1">
+    <div data-slot="table-container" className="relative overflow-x-auto rounded-lg bg-white shadow-e1">
       <table
         data-slot="table"
         className={cn("w-full min-w-[560px] border-collapse text-body-sm", className)}

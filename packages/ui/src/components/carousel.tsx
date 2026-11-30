@@ -137,7 +137,7 @@ export function CarouselContent({ className, ...props }: ComponentProps<"div">) 
   const { viewportRef, orientation } = useCarousel()
   return (
     // Clip like `overflow: hidden`, but leave room for the slides' shadows.
-    <div ref={viewportRef} data-slot="carousel-viewport" className="overflow-clip [overflow-clip-margin:6px]">
+    <div ref={viewportRef} data-slot="carousel-viewport" className="min-w-0 overflow-clip [overflow-clip-margin:6px]">
       <div
         data-slot="carousel-content"
         className={cn("flex", orientation === "horizontal" ? "-ml-4" : "-mt-4 flex-col", className)}
