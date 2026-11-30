@@ -138,7 +138,7 @@ export const PRIVACY: LegalDocument = {
     ],
     [
       "Session replays and errors",
-      "Some sessions are recorded as replays, so we can see why something went wrong: a share of all sessions, and any session with an error. Replays never record what you type or what the app sends and receives. On bluechip they hide every piece of text on the screen, so your balances, holdings and chats don't appear; on paper money they hide what you type. PostHog also records errors in the app, how fast pages load and where people click."
+      "Some sessions are recorded as replays, so we can see why something went wrong: a share of all sessions, and any session with an error. Replays never record what you type or what the app sends and receives. They hide every piece of text on the screen, on bluechip and on paper money alike, so your balances, holdings and chats don't appear. PostHog also records errors in the app, how fast pages load and where people click."
     ],
     [
       "The assistant's usage",

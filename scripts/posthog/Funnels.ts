@@ -1,15 +1,17 @@
-import { event, funnel, where } from "./Queries.ts"
-import type { InsightSpec, ProjectName } from "./Spec.ts"
+import { FUNDED } from "./Cohorts.ts"
+import { action, event, funnel, where } from "./Queries.ts"
+import type { InsightSpec, Refs } from "./Spec.ts"
 
 /** The funnels: where people drop off between the landing page, signing up, funding, an agent trading, and beyond. */
-export const funnels = (project: ProjectName): ReadonlyArray<InsightSpec> => {
-  const funded = project === "production" ? event("first_funded") : event("faucet_minted")
-  const activation = [
+export const funnels: ReadonlyArray<InsightSpec> = (() => {
+  // A step of the run's `Funded` action: a first deposit, or the faucet on paper.
+  const funded = (refs: Refs) => action(refs.action(FUNDED), { label: "Funded" })
+  const activation = (refs: Refs) => [
     event("$pageview"),
     event("signup_started"),
     event("signed_up"),
     event("eligibility_answered", { where: [where("answer", "eligible")] }),
-    funded,
+    funded(refs),
     event("agent_locked", { where: [where("is_first", true)], label: "First agent" }),
     event("trade_filled", { where: [where("executor", "agent")], label: "First agent trade" })
   ]
@@ -18,17 +20,18 @@ export const funnels = (project: ProjectName): ReadonlyArray<InsightSpec> => {
     {
       name: "Activation",
       description: "The north star: from the landing page to an agent's first trade, 14 days.",
-      query: () => funnel(activation, { window: [14, "day"] })
+      query: (refs) => funnel(activation(refs), { window: [14, "day"] })
     },
     {
       name: "Activation by source",
       description: "The activation funnel by the first UTM source a person arrived with.",
-      query: () => funnel(activation, { window: [14, "day"], breakdown: { by: "$initial_utm_source", type: "person" } })
+      query: (refs) =>
+        funnel(activation(refs), { window: [14, "day"], breakdown: { by: "$initial_utm_source", type: "person" } })
     },
     {
       name: "Activation, time to convert",
       description: "How long each activation step takes.",
-      query: () => funnel(activation, { window: [14, "day"], timeToConvert: true })
+      query: (refs) => funnel(activation(refs), { window: [14, "day"], timeToConvert: true })
     },
     {
       name: "Sign-up friction",
@@ -69,11 +72,11 @@ export const funnels = (project: ProjectName): ReadonlyArray<InsightSpec> => {
     {
       name: "Feature adoption",
       description: "Signed up, then each thing bluechip does: funded, an agent, an automation, an approval, Telegram.",
-      query: () =>
+      query: (refs) =>
         funnel(
           [
             event("signed_up"),
-            funded,
+            funded(refs),
             event("agent_locked"),
             event("automation_created"),
             event("approval_signed"),
@@ -173,4 +176,4 @@ export const funnels = (project: ProjectName): ReadonlyArray<InsightSpec> => {
       query: () => funnel([event("signed_up"), event("push_enabled")], { window: [7, "day"] })
     }
   ]
-}
+})()

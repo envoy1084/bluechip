@@ -29,6 +29,18 @@ export const event = (
   ...(options.where === undefined ? {} : { properties: options.where })
 })
 
+/** One action series (events grouped under one name): its id from the run's refs, optionally with a math. */
+export const action = (
+  id: number | undefined,
+  options: { readonly math?: string; readonly property?: string; readonly label?: string } = {}
+): Node => ({
+  kind: "ActionsNode",
+  id: id ?? null,
+  ...(options.label === undefined ? {} : { custom_name: options.label }),
+  ...(options.math === undefined ? {} : { math: options.math }),
+  ...(options.property === undefined ? {} : { math_property: options.property })
+})
+
 /** A breakdown by an event property, a person property or a HogQL expression. */
 interface Breakdown {
   readonly by: string

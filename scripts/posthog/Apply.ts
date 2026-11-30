@@ -110,7 +110,18 @@ export const applyPostHog = Effect.fn("posthog.apply")(function*(
   ids.dashboard = yield* sync(
     "dashboard",
     "dashboards",
-    want.dashboards.map((dashboard) => ({ ...dashboard, body: { pinned: true } }))
+    want.dashboards.map((dashboard) => ({
+      ...dashboard,
+      body: {
+        pinned: true,
+        // Every tile on it reads one deployment's events: the dashboard's own filter, over each insight's.
+        ...(dashboard.environment === undefined ? {} : {
+          filters: {
+            properties: [{ key: "environment", value: [dashboard.environment], operator: "exact", type: "event" }]
+          }
+        })
+      }
+    }))
   )
 
   yield* sync(

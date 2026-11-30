@@ -1,6 +1,6 @@
-import { CAME_BACK } from "./Cohorts.ts"
-import { event, paths, retention, stickiness, trends, where } from "./Queries.ts"
-import type { InsightSpec, ProjectName } from "./Spec.ts"
+import { CAME_BACK, FUNDED, MONEY_IN } from "./Cohorts.ts"
+import { action, event, paths, retention, stickiness, trends, where } from "./Queries.ts"
+import type { InsightSpec } from "./Spec.ts"
 
 const insight = (name: string, description: string, query: InsightSpec["query"]): InsightSpec => ({
   name,
@@ -46,32 +46,28 @@ export const growth: ReadonlyArray<InsightSpec> = [
 ]
 
 /** Money: what people put in and take out. */
-export const money = (project: ProjectName): ReadonlyArray<InsightSpec> => {
-  const funding = project === "production" ? "deposit_detected" : "faucet_minted"
-  const firstFunding = project === "production" ? event("first_funded") : event("faucet_minted", { math: "dau" })
-  return [
-    insight(
-      "First funded per week",
-      "People putting money in for the first time, weekly.",
-      () => trends([firstFunding], { interval: "week", from: "-12w" })
-    ),
-    insight(
-      "Money in (USD)",
-      `Dollars in per day (${funding}).`,
-      () => trends([event(funding, { math: "sum", property: "usd" })], { display: "ActionsBar" })
-    ),
-    insight(
-      "Deposit sizes",
-      "Deposits by size range.",
-      () => trends([event("deposit_detected")], { breakdown: { by: "usd_bucket" }, display: "ActionsPie" })
-    ),
-    insight(
-      "Withdrawals",
-      "Withdrawals asked for, sent and failed, per day.",
-      () => trends([event("withdrawal_requested"), event("withdrawal_sent"), event("withdrawal_failed")])
-    )
-  ]
-}
+export const money: ReadonlyArray<InsightSpec> = [
+  insight(
+    "First funded per week",
+    "People putting money in for the first time, weekly.",
+    (refs) => trends([action(refs.action(FUNDED), { math: "dau" })], { interval: "week", from: "-12w" })
+  ),
+  insight(
+    "Money in (USD)",
+    "Dollars in per day: deposits, or the faucet on paper.",
+    (refs) => trends([action(refs.action(MONEY_IN), { math: "sum", property: "usd" })], { display: "ActionsBar" })
+  ),
+  insight(
+    "Deposit sizes",
+    "Deposits by size range.",
+    () => trends([event("deposit_detected")], { breakdown: { by: "usd_bucket" }, display: "ActionsPie" })
+  ),
+  insight(
+    "Withdrawals",
+    "Withdrawals asked for, sent and failed, per day.",
+    () => trends([event("withdrawal_requested"), event("withdrawal_sent"), event("withdrawal_failed")])
+  )
+]
 
 /** Trading: value traded, traders, sizes, and the routes trades took. */
 export const trading: ReadonlyArray<InsightSpec> = [

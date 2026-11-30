@@ -1,27 +1,28 @@
-import type { ProjectName, Refs } from "./Spec.ts"
+import type { Refs } from "./Spec.ts"
 
-/** Where each project's web app runs: replay and heatmaps record only there, and the toolbar opens there. */
-export const APP_URLS: Readonly<Record<ProjectName, ReadonlyArray<string>>> = {
-  production: ["https://bluechip.markets"],
-  paper: ["https://paper.bluechip.markets", "http://localhost:3000"]
-}
+/** Where the web app runs, both deployments: replay and heatmaps record only there, and the toolbar opens there. */
+export const APP_URLS: ReadonlyArray<string> = [
+  "https://bluechip.markets",
+  "https://paper.bluechip.markets",
+  "http://localhost:3000"
+]
 
 /** The cohort every insight filters out by default (the project's test-account filter). */
 export const INTERNAL_COHORT = "Internal and test"
 
-/** The dashboard a project opens on. */
-export const HOME_DASHBOARD = "bluechip: Growth"
+/** The dashboard the project opens on: paper's growth, the deployment people use until mainnet. */
+export const HOME_DASHBOARD = "bluechip: Growth (paper)"
 
 /**
- * The project's settings. Production masks all text in replays (balances, holdings and chat are text), paper only
- * inputs. Replays are sampled at 25%, and recorded whenever an error or a failed passkey prompt happens. IPs are
- * dropped after PostHog derives the country.
+ * The project's settings, the same for both deployments. Replays mask all text and inputs (balances, holdings and chat
+ * are text), are sampled at 25%, and are recorded whenever an error or a failed passkey prompt happens. IPs are dropped
+ * after PostHog derives the country.
  */
-export const settings = (project: ProjectName, refs: Refs): Readonly<Record<string, unknown>> => ({
+export const settings = (refs: Refs): Readonly<Record<string, unknown>> => ({
   anonymize_ips: true,
   timezone: "UTC",
-  app_urls: APP_URLS[project],
-  recording_domains: APP_URLS[project],
+  app_urls: APP_URLS,
+  recording_domains: APP_URLS,
   autocapture_opt_out: true,
   autocapture_exceptions_opt_in: true,
   autocapture_web_vitals_opt_in: true,
@@ -33,9 +34,7 @@ export const settings = (project: ProjectName, refs: Refs): Readonly<Record<stri
   session_recording_opt_in: true,
   session_recording_sample_rate: "0.25",
   session_recording_minimum_duration_milliseconds: 2000,
-  session_recording_masking_config: project === "production"
-    ? { maskAllInputs: true, maskTextSelector: "*" }
-    : { maskAllInputs: true },
+  session_recording_masking_config: { maskAllInputs: true, maskTextSelector: "*" },
   session_recording_network_payload_capture_config: { recordHeaders: false, recordBody: false },
   session_recording_event_trigger_config: ["$exception", "api_error", "passkey_prompt_failed"],
   session_recording_trigger_match_type_config: "any",
@@ -49,12 +48,10 @@ export const settings = (project: ProjectName, refs: Refs): Readonly<Record<stri
 })
 
 /** What the API can't set, as clicks in PostHog (https://us.posthog.com). */
-export const manualSteps = (project: ProjectName): ReadonlyArray<string> => [
+export const manualSteps: ReadonlyArray<string> = [
   `Billing limits: Organization settings > Billing: set a $0 limit on Product analytics, Session replay and LLM analytics so the free tier never charges.`,
   `Mark yourself internal: People > open your person > add property $internal_or_test_user = true (or the toolbar's "Mark as internal"), so the "${INTERNAL_COHORT}" cohort and the test-account filter leave you out.`,
-  `Errored sessions playlist: Session replay > Playlists > New playlist "bluechip: errored sessions", filter Events: $exception or api_error, Save, then pin it to "bluechip: Web quality".`,
+  `Errored sessions playlist: Session replay > Playlists > New playlist "bluechip: errored sessions", filter Events: $exception or api_error, Save, then pin it to "bluechip: Web quality (paper)" and "bluechip: Web quality (production)".`,
   `LLM analytics: open LLM analytics once (left menu > LLM analytics) so it shows the server's $ai_generation events; no SDK setup is needed.`,
-  `Region and retention are fixed by the plan: US cloud, 30-day replays${
-    project === "paper" ? "" : "; check Settings > Project > Data retention after an upgrade"
-  }.`
+  "Region and retention are fixed by the plan: US cloud, 30-day replays; check Settings > Project > Data retention after an upgrade."
 ]

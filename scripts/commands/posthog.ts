@@ -16,10 +16,6 @@ export const envFile = Effect.fn("envFile")(function*(file: string) {
   )
 })
 
-const project = Flag.Literals("project", ["paper", "production"]).pipe(
-  Flag.withDescription("The PostHog project: paper or production")
-)
-
 const dryRun = Flag.Boolean("dry-run").pipe(
   Flag.withDefault(false),
   Flag.withDescription("Read and print what would change, writing nothing")
@@ -27,14 +23,16 @@ const dryRun = Flag.Boolean("dry-run").pipe(
 
 const env = Flag.String("env-file").pipe(
   Flag.optional,
-  Flag.withDescription("Where POSTHOG_HOST and the keys are (default deploy/.env.<project>)")
+  Flag.withDescription("Where POSTHOG_HOST and the keys are (default deploy/.env.production; paper's has the same)")
 )
 
-const apply = Command.make("apply", { project, dryRun, env }).pipe(
-  Command.withDescription("Make a PostHog project's settings, cohorts, insights and dashboards match bluechip's"),
-  Command.withHandler(({ dryRun, env, project }) =>
+const apply = Command.make("apply", { dryRun, env }).pipe(
+  Command.withDescription(
+    "Make bluechip's PostHog project (paper and production together) match its settings, cohorts, insights and dashboards"
+  ),
+  Command.withHandler(({ dryRun, env }) =>
     Effect.gen(function*() {
-      const file = env._tag === "Some" ? env.value : `deploy/.env.${project}`
+      const file = env._tag === "Some" ? env.value : "deploy/.env.production"
       const config = yield* Config.all({
         host: Config.String("POSTHOG_HOST"),
         projectKey: Config.Redacted("POSTHOG_PROJECT_API_KEY"),
@@ -51,7 +49,7 @@ const apply = Command.make("apply", { project, dryRun, env }).pipe(
       const report = yield* applyPostHog(
         { host: appHost(config.host), key: config.personalKey },
         config.projectKey,
-        desired(project),
+        desired(),
         { dryRun }
       )
 

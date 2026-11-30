@@ -13,18 +13,21 @@ import {
   trading,
   webQuality
 } from "./Insights.ts"
-import { HOME_DASHBOARD, manualSteps, settings } from "./Settings.ts"
-import type { DashboardSpec, InsightSpec, PostHogDesired, ProjectName } from "./Spec.ts"
+import { manualSteps, settings } from "./Settings.ts"
+import { type DashboardSpec, ENVIRONMENTS, type InsightSpec, type PostHogDesired } from "./Spec.ts"
 
 const names = (insights: ReadonlyArray<InsightSpec>) => insights.map((insight) => insight.name)
 
-/** Everything a project should say: its settings, actions, cohorts, insights and the ten dashboards. */
-export const desired = (project: ProjectName): PostHogDesired => {
-  const top = counters(project)
+/**
+ * Everything the project should say: its settings, actions, cohorts, insights, and the ten dashboards once per
+ * deployment, each filtered to its `environment` (the insights are shared; a dashboard's filter narrows its tiles).
+ */
+export const desired = (): PostHogDesired => {
+  const top = counters
   // Each dashboard reads top down: its numbers for the week, then charts side by side, then funnels and tables across.
   const dashboards: ReadonlyArray<DashboardSpec> = [
     {
-      name: HOME_DASHBOARD,
+      name: "bluechip: Growth",
       description: "Visitors, sign-ups, activation to an agent's first trade, active people, retention and adoption.",
       insights: [
         ...names(top.growth),
@@ -179,15 +182,15 @@ export const desired = (project: ProjectName): PostHogDesired => {
   ]
 
   return {
-    settings: (refs) => settings(project, refs),
+    settings,
     actions,
-    cohorts: cohorts(project),
+    cohorts,
     insights: [
       ...Object.values(top).flat(),
-      ...funnels(project),
+      ...funnels,
       ...growth,
       ...landing,
-      ...money(project),
+      ...money,
       ...trading,
       ...agents,
       ...automations,
@@ -196,7 +199,9 @@ export const desired = (project: ProjectName): PostHogDesired => {
       ...engagement,
       ...webQuality
     ],
-    dashboards,
-    manual: manualSteps(project)
+    dashboards: ENVIRONMENTS.flatMap((environment) =>
+      dashboards.map((dashboard) => ({ ...dashboard, name: `${dashboard.name} (${environment})`, environment }))
+    ),
+    manual: manualSteps
   }
 }

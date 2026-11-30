@@ -85,7 +85,7 @@ one-time link where they enroll a passkey of their own.
 `bluechip.markets` serves the landing, `/help`, `/legal` and `/brand` alone and sends everything else to paper money.
 It's a third Compose service with compose path `./deploy/landing.yaml` (the web image only), domain `bluechip.markets`
 on port 80, and the settings in `deploy/.env.landing`: `VITE_NETWORK=base`,
-`VITE_APP_URL=https://paper.bluechip.markets`, `VITE_SITE_URL=https://bluechip.markets`, paper's PostHog key, no
+`VITE_APP_URL=https://paper.bluechip.markets`, `VITE_SITE_URL=https://bluechip.markets`, the PostHog key (one project for every deployment), no
 `VITE_API_URL`. At mainnet, remove it and attach the domain to production's web service.
 
 ## Trying the images locally

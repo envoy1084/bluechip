@@ -739,7 +739,10 @@ spans (`ChainClient.use`), bundler calls `bundler.<rpc method>` (`callBundler` i
 
 The server tells PostHog the facts it owns through `Analytics` (`apps/server/src/modules/analytics/`): batched to
 `/batch/` every 5 s or 100 events, retried, dropped with a warning after 3 tries, flushed on shutdown; only on paper
-and production with `POSTHOG_PROJECT_API_KEY` (`layerNoop` elsewhere; tests read `AnalyticsTest`). Every event carries
+and production with `POSTHOG_PROJECT_API_KEY` (`layerNoop` elsewhere; tests read `AnalyticsTest`). Paper and production
+share one PostHog project, as they share Axiom's datasets: the same key and settings (replays mask all text on both),
+told apart by each event's `environment`; `node scripts/bin.ts posthog apply` makes its dashboards once per
+deployment, each filtered to its `environment`. Every event carries
 `network`, `environment`, `app_version` and the `trace_id`. LLM analytics (`$ai_generation` from `Budgets.record`,
 `$ai_span` per tool call and `$ai_trace` per turn in `Assistant`, `$ai_embedding` in `RecallIndex`) carries no prompt
 or answer unless `LLM_ANALYTICS_CAPTURE_TEXT` is on.
@@ -877,7 +880,7 @@ an S3-compatible bucket (Cloudflare R2; SeaweedFS locally), splitting into roles
   files, tests and local state out. A new workspace member adds its
   `package.json` line to both Dockerfiles.
 - **The landing until mainnet.** `bluechip.markets` is a third deployment, the landing alone (`deploy/landing.yaml`:
-  the web image with `VITE_APP_URL=https://paper.bluechip.markets`, `VITE_NETWORK=base`, paper's PostHog key, no
+  the web image with `VITE_APP_URL=https://paper.bluechip.markets`, `VITE_NETWORK=base`, the one PostHog key, no
   `VITE_API_URL`). Links into the app go through `appHref` or `AppLink` (`apps/web/src/lib/appUrl.ts`,
   `components/AppLink.tsx`), never a hard-coded path; Caddy (`APP_URL`) and `client.tsx` send every path without a
   page of its own to the app's site; it calls no API, sends no browser telemetry, and its analytics report as paper
