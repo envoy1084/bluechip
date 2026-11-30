@@ -33,6 +33,15 @@ const priceFormat = new Intl.NumberFormat("en-US", {
  */
 export const formatPrice = (price: bigint): string => priceFormat.format(Number(price) / 1e8)
 
+/**
+ * USDC units in dollars, with cents when it has them: `$15`, `$17.50`.
+ *
+ * @stability unstable
+ * @category formatting
+ * @since 0.0.0
+ */
+export const formatCents = (amount: bigint): string => priceFormat.format(Number(amount) / 1e6)
+
 const shareFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 })
 
 /**

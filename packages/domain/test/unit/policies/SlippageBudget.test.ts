@@ -55,3 +55,19 @@ describe("slippageBudget.validate", () => {
     ])
   })
 })
+
+describe("slippageBudget.describe", () => {
+  it.each(
+    [
+      { name: "whole dollars", budgetUsdc: 15_000_000n, expected: "Lose more than $15 to prices in a week" },
+      { name: "cents, as proposed", budgetUsdc: 17_500_000n, expected: "Lose more than $17.50 to prices in a week" }
+    ] as const
+  )("$name", ({ budgetUsdc, expected }) => {
+    const described = slippageBudget.describe({ budgetUsdc: Usdc.make(budgetUsdc) }, {
+      policies: [],
+      name: (symbol) => symbol
+    })
+
+    assert.deepStrictEqual(described, { can: [], never: [expected] })
+  })
+})

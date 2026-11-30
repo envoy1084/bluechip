@@ -10,7 +10,7 @@
  */
 import * as Schema from "effect/Schema"
 import { Usdc } from "../market/Units.ts"
-import { dollars, formatDollars } from "./Format.ts"
+import { dollars, formatCents, formatDollars } from "./Format.ts"
 import * as Policy from "./Policy.ts"
 import { trade } from "./Trade.ts"
 import { tradeSize } from "./TradeSize.ts"
@@ -145,7 +145,7 @@ export const slippageBudget = Policy.make({
   },
   describe: (config) => ({
     can: [],
-    never: [`Lose more than ${formatDollars(config.budgetUsdc)} to prices in a week`]
+    never: [`Lose more than ${formatCents(config.budgetUsdc)} to prices in a week`]
   }),
   compare: (before, after) => Policy.compareNumbers(before.budgetUsdc, after.budgetUsdc, "lower")
 })
