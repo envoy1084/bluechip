@@ -23,5 +23,15 @@ export const MoneyEvents = {
     logIndex: Schema.optional(Schema.Int)
   },
   WithdrawalSent: { transferId: TransferId, asset: Asset, amount: Schema.BigInt, userOpHash: Schema.String },
-  BalanceUnexplained: { asset: Asset, onChain: Schema.BigInt, ledger: Schema.BigInt }
+  WithdrawalConfirmed: { transferId: TransferId, txHash: Schema.String },
+  WithdrawalFailed: { transferId: TransferId, reason: Schema.String },
+  /** The adjustment the ledger booked for it (`adjustmentId`, its `reason` and `amount`) since phase 15. */
+  BalanceUnexplained: {
+    asset: Asset,
+    onChain: Schema.BigInt,
+    ledger: Schema.BigInt,
+    adjustmentId: Schema.optional(Schema.String),
+    reason: Schema.optional(Schema.Literals(["opening", "transferIn", "transferOut", "unexplained"])),
+    amount: Schema.optional(Schema.BigInt)
+  }
 }

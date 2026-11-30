@@ -227,7 +227,10 @@ export const notificationOfSessionEnding = (
   dedupeKey: `sessionEnding:${session.sessionId}:${session.days}`
 })
 
-const amountOf = (transfer: Transfer, stock: (symbol: StockSymbol) => string) =>
+/** What a transfer's notification reads: a deposit the chain watch saw is told before its transfer is booked. */
+type TransferFacts = Pick<Transfer, "kind" | "status" | "asset" | "amount"> & { readonly id: string }
+
+const amountOf = (transfer: TransferFacts, stock: (symbol: StockSymbol) => string) =>
   transfer.asset === "USDC" ?
     `${centsFormat.format(Number(transfer.amount) / 1e6)} of USDC` :
     `${formatShareCount(Number(transfer.amount) / 1e8)} of ${stock(transfer.asset)}`
@@ -241,7 +244,7 @@ const amountOf = (transfer: Transfer, stock: (symbol: StockSymbol) => string) =>
  * @since 0.0.0
  */
 export const notificationOfTransfer = (
-  transfer: Transfer,
+  transfer: TransferFacts,
   stock: (symbol: StockSymbol) => string,
   options: { readonly paper?: boolean } = {}
 ): NotificationDraft | undefined => {

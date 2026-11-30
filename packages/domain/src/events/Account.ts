@@ -1,10 +1,12 @@
 /**
- * The account's safety: sign-ups and sign-ins, its passkeys (owners), and recoveries.
+ * The account's safety: sign-ups and sign-ins, its passkeys (owners), its recovery keys and recoveries, and the chats
+ * linked to it.
  *
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
-import { PasskeyId, RecoveryRequestId, SessionId } from "../Ids.ts"
+import { Platform } from "../channels/Channel.ts"
+import { ChannelLinkId, PasskeyId, RecoveryKeyId, RecoveryRequestId, SessionId } from "../Ids.ts"
 
 /**
  * @stability unstable
@@ -13,11 +15,17 @@ import { PasskeyId, RecoveryRequestId, SessionId } from "../Ids.ts"
  */
 export const AccountEvents = {
   AccountCreated: { passkeyId: PasskeyId },
-  SignedIn: { sessionId: SessionId, passkeyId: PasskeyId },
+  /** `newDevice` since phase 15: a device the user never signed in on (not the sign-up's first session). */
+  SignedIn: { sessionId: SessionId, passkeyId: PasskeyId, newDevice: Schema.optional(Schema.Boolean) },
   SignedOut: { sessionId: SessionId },
   OwnerAdded: { passkeyId: PasskeyId, userOpHash: Schema.String },
   OwnerRemoved: { passkeyId: PasskeyId, userOpHash: Schema.String },
+  RecoveryKeyAdded: { recoveryKeyId: RecoveryKeyId, userOpHash: Schema.String },
+  RecoveryKeyRemoved: { recoveryKeyId: RecoveryKeyId, userOpHash: Schema.String },
   RecoveryRequested: { recoveryId: RecoveryRequestId, dueAt: Schema.DateTimeUtc },
   RecoveryCancelled: { recoveryId: RecoveryRequestId, via: Schema.String },
-  RecoveryCompleted: { recoveryId: RecoveryRequestId, userOpHash: Schema.String }
+  RecoveryCompleted: { recoveryId: RecoveryRequestId, userOpHash: Schema.String },
+  ChannelLinked: { linkId: ChannelLinkId, platform: Platform },
+  /** `blocked`: bluechip unlinked it because the bot was blocked there. */
+  ChannelUnlinked: { linkId: ChannelLinkId, platform: Platform, blocked: Schema.Boolean }
 }
