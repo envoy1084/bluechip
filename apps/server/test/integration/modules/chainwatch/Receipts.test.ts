@@ -60,7 +60,7 @@ layer(
           { callGasLimit: guardedCallGas(["single"], "traded") }
         )
 
-        const included = yield* receipts.await(sent.userOpHash)
+        const { included } = yield* receipts.await(sent.userOpHash)
         yield* receipts.await(sent.userOpHash)
         const facts = yield* accounts.factsOf(userId)
 

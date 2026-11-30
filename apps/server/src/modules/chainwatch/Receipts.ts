@@ -5,6 +5,7 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainError } from "@bluechip/chain/ChainError"
 import type { DomainEvent } from "@bluechip/domain/events/Catalog"
+import { costWei } from "@bluechip/domain/gas/Costs"
 import type { Address } from "@bluechip/domain/Ids"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -20,6 +21,7 @@ import {
 } from "viem"
 import { entryPoint07Abi } from "viem/account-abstraction"
 import { Namera } from "../../platform/namera/Namera.ts"
+import { type Receipt, toReceipt } from "../signing/OwnerOperations.ts"
 import { ChainFacts } from "./ChainFacts.ts"
 
 type UserOperationIncluded = Extract<DomainEvent, { readonly _tag: "UserOperationIncluded" }>
@@ -37,7 +39,10 @@ export class Receipts extends Context.Service<Receipts, {
    * Waits for the operation `userOpHash` to land (two minutes at most), records it once it is `CONFIRMATIONS` deep,
    * and returns what it cost. A failed operation is recorded too, as `success: false`.
    */
-  readonly await: (userOpHash: Hex) => Effect.Effect<UserOperationIncluded, ChainError>
+  readonly await: (userOpHash: Hex) => Effect.Effect<
+    { readonly included: UserOperationIncluded; readonly receipt: Receipt },
+    ChainError
+  >
 }>()("@bluechip/server/Receipts") {
   static readonly layer = Layer.effect(
     Receipts,
@@ -95,7 +100,13 @@ export class Receipts extends Context.Service<Receipts, {
           account: getAddress(operation.sender) as Address,
           event
         })
-        return event
+        // What it cost the account, or bluechip: under bundler sponsorship the account paid nothing, so its gas is
+        // priced from the bundle.
+        const wei = costWei({
+          ...event,
+          payer: operation.actualGasCost === BigInt(0) ? "sponsored" : "usdc"
+        })
+        return { included: event, receipt: { ...toReceipt(operation), gas: { ...toReceipt(operation).gas, wei } } }
       })
 
       return Receipts.of({ await: await_ })
