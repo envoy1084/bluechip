@@ -12,6 +12,8 @@ import { cn } from "../lib/cn.ts"
 export interface PlanCardProps extends Omit<ComponentProps<"section">, "children"> {
   /** `loading` while the plan is read, `error` when it couldn't be. */
   readonly state?: "ready" | "loading" | "error"
+  /** Whose plan, above its name and as the card's label. Defaults to "Your plan". */
+  readonly whose?: string
   /** The plan's name: "Free". */
   readonly name: string
   /** One line on it: "Everything you need to try agents with real limits." */
@@ -42,13 +44,14 @@ export interface PlanCardProps extends Omit<ComponentProps<"section">, "children
  * @stability unstable
  */
 export function PlanCard(
-  { state = "ready", name, summary, includes, note, action, onRetry, className, ...props }: PlanCardProps
+  { state = "ready", whose = "Your plan", name, summary, includes, note, action, onRetry, className, ...props }:
+    PlanCardProps
 ) {
   return (
     <section
       data-slot="plan-card"
       data-state={state}
-      aria-label="Your plan"
+      aria-label={whose}
       aria-busy={state === "loading" || undefined}
       className={cn("grid gap-4 rounded-lg bg-white p-5 shadow-e2", className)}
       {...props}
@@ -77,7 +80,7 @@ export function PlanCard(
           <>
             <header className="flex flex-wrap items-start justify-between gap-3">
               <div className="grid gap-0.5">
-                <span className="text-label-sm text-g-500">Your plan</span>
+                <span className="text-label-sm text-g-500">{whose}</span>
                 <h3 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">{name}</h3>
                 {summary === undefined ? null : <p className="text-label text-g-600">{summary}</p>}
               </div>

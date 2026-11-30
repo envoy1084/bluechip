@@ -22,6 +22,12 @@ describe("PlanCard", () => {
     await expect.element(screen.getByText("Support raised your agents to 5 until 1 March.")).toBeVisible()
   })
 
+  it("someone else's: says whose", async () => {
+    const screen = await render(<PlanCard whose="Their plan" name="Free" includes={["3 agents"]} />)
+
+    await expect.element(screen.getByRole("region", { name: "Their plan" })).toHaveTextContent("Their planFree3 agents")
+  })
+
   it("loading: is busy", async () => {
     const screen = await render(<PlanCard state="loading" name="" includes={[]} />)
 
