@@ -2,6 +2,7 @@ import {
   InsufficientCash,
   InsufficientShares,
   LimitReached,
+  Paused,
   PriceCheckFailed,
   QuoteUnavailable,
   Unavailable
@@ -10,6 +11,7 @@ import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { bpsPercent, shareCount, usdcDollars } from "./amounts.ts"
 import { limitProblem } from "./limitWords.ts"
 import { passkeyProblem } from "./passkeyProblem.ts"
+import { switchedReason } from "./switchWords.ts"
 import { nothingDone, type TradeSide } from "./tradeOutcome.ts"
 import { unavailableProblem } from "./unavailableProblem.ts"
 
@@ -32,5 +34,6 @@ export const tradeProblem = (error: unknown, side: TradeSide): string => {
   }
   if (error instanceof Unavailable) return unavailableProblem(error)
   if (error instanceof LimitReached) return limitProblem(error)
+  if (error instanceof Paused) return `${switchedReason({ _tag: "Switched", reason: error.reason })} ${nothing}`
   return passkeyProblem(error, nothing).text
 }
