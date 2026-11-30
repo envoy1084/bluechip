@@ -28,7 +28,7 @@ export function StateSwitch({ states, label = "State" }: {
             if (next !== undefined) setCurrent(next)
           }}
           size="sm"
-          className="justify-self-start"
+          className="max-w-full flex-wrap justify-self-start overflow-visible"
         >
           {states.map((state) => <ToggleGroupItem key={state.label} value={state.label}>{state.label}
           </ToggleGroupItem>)}
