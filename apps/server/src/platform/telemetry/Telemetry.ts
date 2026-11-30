@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpMiddleware from "effect/http/HttpMiddleware"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
 import * as OtlpExporter from "effect/observability/OtlpExporter"
 import * as OtlpLogger from "effect/observability/OtlpLogger"
@@ -11,6 +12,7 @@ import * as OtlpTracer from "effect/observability/OtlpTracer"
 import * as Redacted from "effect/Redacted"
 import * as Tracer from "effect/Tracer"
 import { hostname } from "node:os"
+import { redacting } from "../../config/Redaction.ts"
 import * as BluechipTracer from "./BluechipTracer.ts"
 import { isUntraced, spanNameOf } from "./SpanNames.ts"
 import { type AxiomConfig, TelemetryConfig } from "./TelemetryConfig.ts"
@@ -62,14 +64,19 @@ const exporters = (config: TelemetryConfig["Service"], axiom: AxiomConfig) => {
     })
   ).pipe(Layer.provideMerge(OtlpExporter.layerFlusher))
 
-  const logger = OtlpLogger.layer({
-    ...common,
-    url: `${axiom.url}/v1/logs`,
-    headers: axiomHeaders(axiom, "logs"),
-    exportInterval: "10 seconds",
-    excludeLogSpans: true,
-    mergeWithExisting: true
-  })
+  // Redacted on the way out, as the console's are (`Redaction.ts`).
+  const logger = Logger.layer([
+    Effect.map(
+      OtlpLogger.make({
+        ...common,
+        url: `${axiom.url}/v1/logs`,
+        headers: axiomHeaders(axiom, "logs"),
+        exportInterval: "10 seconds",
+        excludeLogSpans: true
+      }),
+      redacting
+    )
+  ], { mergeWithExisting: true }).pipe(Layer.provideMerge(OtlpExporter.layerFlusher))
 
   const metrics = OtlpMetrics.layer({
     ...common,

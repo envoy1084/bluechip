@@ -566,7 +566,8 @@ To add a chat platform (Slack, Discord):
 Telemetry leaves the server only when `DEPLOYMENT_ENVIRONMENT` is `paper` or `production` and the Axiom settings are
 set (`TelemetryConfig`); in development and tests nothing is exported. `TelemetryLive`
 (`apps/server/src/platform/telemetry/`) exports traces, logs (beside the console's) and metrics over OTLP to their
-Axiom datasets, flushed on shutdown.
+Axiom datasets, flushed on shutdown. Every log line leaves redacted (`config/Redaction.ts`: addresses, URLs' paths and
+queries, where RPC keys sit, and bearer tokens).
 
 Spans go through `BluechipTracer`: fast `BEGIN`/`COMMIT` and statements under 2 ms are dropped (their parent counts
 them in `db.statements` and `db.time_ms`), kept statements are named `select intents`, a `GET` is sampled at

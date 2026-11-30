@@ -1,7 +1,7 @@
 {
   "uid": "bluechip-engine",
   "name": "bluechip Engine and database",
-  "description": "[bluechip] Workflows, the engine backlog, the desk, crons, the outbox and the database.",
+  "description": "[bluechip] Workflows, the engine backlog, the desk, crons, the event consumers and the database.",
   "owner": "X-AXIOM-EVERYONE",
   "refreshTime": 60,
   "schemaVersion": 2,
@@ -82,19 +82,11 @@
       }
     },
     {
-      "id": "outbox-pending",
+      "id": "consumer-lag",
       "type": "TimeSeries",
-      "name": "Outbox pending",
+      "name": "Event consumers behind (s)",
       "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.outbox.pending`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group using sum"
-      }
-    },
-    {
-      "id": "outbox-age",
-      "type": "TimeSeries",
-      "name": "Outbox oldest (s)",
-      "query": {
-        "mpl": "`${METRICS_DATASET}`:`bluechip.outbox.age`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group using sum"
+        "mpl": "`${METRICS_DATASET}`:`bluechip.events.consumer_lag`\n| where `deployment.environment` == $env\n| align to $__interval using max\n| group by `group` using max"
       }
     },
     {
@@ -181,17 +173,10 @@
       "h": 4
     },
     {
-      "i": "outbox-pending",
+      "i": "consumer-lag",
       "x": 0,
       "y": 13,
-      "w": 6,
-      "h": 4
-    },
-    {
-      "i": "outbox-age",
-      "x": 6,
-      "y": 13,
-      "w": 6,
+      "w": 12,
       "h": 4
     },
     {
