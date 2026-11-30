@@ -28,6 +28,7 @@
     "posthog-js": "1.455.2",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "usehooks-ts": "3.1.1",
     "viem": "catalog:",
     "wagmi": "3.7.11",
     "web-vitals": "6.2.3"
