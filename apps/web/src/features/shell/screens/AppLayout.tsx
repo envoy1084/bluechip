@@ -22,6 +22,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
 import { meAtom } from "../../../atoms/account.ts"
 import { PaperBadge, PaperBanner } from "../../../components/layout/PaperBadge.tsx"
+import { SwitchBanners } from "../../../components/layout/SwitchBanners.tsx"
 import { SignedIn } from "../../../components/SignedIn.tsx"
 import { liveEventAtom } from "../../../lib/api/events.ts"
 import { CommandPalette } from "../components/CommandPalette.tsx"
@@ -107,6 +108,7 @@ export function AppLayout(
               </Sidebar>
               <SidebarInset>
                 <PaperBanner />
+                <SwitchBanners />
                 <FrameActionsProvider value={topBar}>
                   <Outlet />
                 </FrameActionsProvider>
