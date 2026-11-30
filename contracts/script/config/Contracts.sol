@@ -51,12 +51,12 @@ library Contracts {
         specs = new ContractSpec[](3);
         specs[0] = ContractSpec("bluechip.trade-policy.v1", "TradePolicy.sol:TradePolicy", abi.encode(network.usdc));
         specs[1] = ContractSpec(
-            "bluechip.trade-guard.v2",
+            "bluechip.trade-guard.v1",
             "TradeGuard.sol:TradeGuard",
             abi.encode(network.usdc, network.sequencerFeed, network.sequencerGrace)
         );
         specs[2] = ContractSpec(
-            "bluechip.recovery-delay-policy.v2",
+            "bluechip.recovery-delay-policy.v1",
             "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
             abi.encode(SMART_SESSION)
         );

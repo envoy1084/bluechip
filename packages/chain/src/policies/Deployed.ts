@@ -7,13 +7,13 @@
 import type { Address } from "viem"
 
 /**
- * `RecoveryDelayPolicy` (`bluechip.recovery-delay-policy.v2`): its address on Base and the devnet.
+ * `RecoveryDelayPolicy` (`bluechip.recovery-delay-policy.v1`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const recoveryDelayPolicy: Address = "0x467E956467174D15Cd44CdB078bfDC1E49e8Db8c"
+export const recoveryDelayPolicy: Address = "0x9Cf73BB9379466B08fA25f727a7cEAc37200e173"
 
 /**
  * `RecoveryDelayPolicy`'s ABI.
@@ -174,13 +174,13 @@ export const recoveryDelayPolicyAbi = [
 ] as const
 
 /**
- * `TradeGuard` (`bluechip.trade-guard.v2`): its address on Base and the devnet.
+ * `TradeGuard` (`bluechip.trade-guard.v1`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0xe20B093c8304c58a69975F2357Ee815f905eD6CF"
+export const tradeGuard: Address = "0x7813220c951b38E0AB79b14a58eD7Da38E06A082"
 
 /**
  * `TradeGuard`'s ABI.
