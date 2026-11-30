@@ -18,6 +18,7 @@ import { ChangeReview } from "../components/edit/ChangeReview.tsx"
 import { EditAgentNotFound } from "../components/edit/EditAgentNotFound.tsx"
 import { EditRulesStep } from "../components/edit/EditRulesStep.tsx"
 import { NotChangeable } from "../components/edit/NotChangeable.tsx"
+import { useAgentForm } from "../hooks/useAgentForm.ts"
 
 /** Changing an agent's rules: loads the agent and the stocks, then the edit flow. */
 export function EditAgentScreen({ agentId }: Readonly<{ agentId: AgentId }>) {
@@ -56,11 +57,16 @@ export function EditAgentScreen({ agentId }: Readonly<{ agentId: AgentId }>) {
 
 /**
  * The agent's rules, changed and reviewed against the ones in force, then locked with Face ID as a new session; once
- * the change lands the page goes back to the agent. Only an active agent's rules can change.
+ * the change lands the page goes back to the agent. Only an active agent's rules can change. The rules are a form
+ * (`useAgentForm`) checked by the server against the ones in force as they change.
  */
 function EditFlow({ agent, stocks }: Readonly<{ agent: Agent; stocks: ReadonlyArray<Stock> }>) {
   const [step, setStep] = useState<"rules" | "review">("rules")
-  const [spec, setSpec] = useState(agent.spec)
+  const { spec, setSpec, checking, latest, checkNow, retry } = useAgentForm({
+    name: agent.name,
+    spec: agent.spec,
+    before: agent.spec
+  })
   const [sent, setSent] = useState<{ readonly agent: Agent; readonly attempt: number } | null>(null)
 
   const nameOf = (symbol: StockSymbol) => stocks.find((stock) => stock.symbol === symbol)?.name ?? symbol
@@ -86,7 +92,15 @@ function EditFlow({ agent, stocks }: Readonly<{ agent: Agent; stocks: ReadonlyAr
 
   if (step === "review") {
     return page(
-      <ChangeReview agent={agent} spec={spec} nameOf={nameOf} onBack={() => setStep("rules")} onSent={send} />
+      <ChangeReview
+        agent={agent}
+        spec={spec}
+        checking={checking}
+        onRetry={retry}
+        nameOf={nameOf}
+        onBack={() => setStep("rules")}
+        onSent={send}
+      />
     )
   }
 
@@ -94,9 +108,11 @@ function EditFlow({ agent, stocks }: Readonly<{ agent: Agent; stocks: ReadonlyAr
     <EditRulesStep
       agent={agent}
       spec={spec}
+      latest={latest}
       stocks={stocks}
       nameOf={nameOf}
       onChange={setSpec}
+      checkNow={checkNow}
       onReview={() => setStep("review")}
     />,
     true

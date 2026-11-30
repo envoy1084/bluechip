@@ -1,7 +1,7 @@
 import type { Stock, StockSymbol } from "@bluechip/domain/market/Market"
-import type { AgentSpec, PolicyId } from "@bluechip/domain/policies/AgentSpec"
+import type { AgentSpec, PolicyId, PolicyProblem } from "@bluechip/domain/policies/AgentSpec"
 import { cashReserve } from "@bluechip/domain/policies/CashReserve"
-import { checkSpec, compareSpecs } from "@bluechip/domain/policies/Catalog"
+import { checkSpec, compareSpecs, type SpecCheck } from "@bluechip/domain/policies/Catalog"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { applyPreset, presetOf } from "@bluechip/domain/policies/SpecEdits"
 import { stockCap } from "@bluechip/domain/policies/StockCap"
@@ -26,8 +26,15 @@ import { RuleRow } from "./RuleRow.tsx"
  * new or removed.
  */
 export function SpecForm(
-  { spec, onChange, stocks, nameOf, template, before, showProblems = true }: Readonly<{
+  { spec, onChange, stocks, nameOf, template, before, problems: found, slippage, showProblems = true }: Readonly<{
     spec: AgentSpec
+    /**
+     * What keeps it from being locked, from the spec check; without one (the landing's demo, with no server), the
+     * domain's own reading of it.
+     */
+    problems?: ReadonlyArray<PolicyProblem> | undefined
+    /** The weekly slippage bluechip proposes for it, once the spec check has read it. */
+    slippage?: SpecCheck["slippage"] | undefined
     onChange: (spec: AgentSpec) => void
     /** Every stock bluechip lists; the ones without a pool can't be picked unless the agent already trades them. */
     stocks: ReadonlyArray<Stock>
@@ -52,7 +59,7 @@ export function SpecForm(
     )
   }
   const [fineTuningOpen, setFineTuningOpen] = useState(false)
-  const problems = showProblems ? checkSpec(spec) : []
+  const problems = showProblems ? found ?? checkSpec(spec) : []
   const changes = before === undefined ? [] : compareSpecs(before, spec).policies
   const changeOf = (id: PolicyId) => changes.find((change) => change.policy === id)?.change
   const tradeChange = before === undefined ? undefined : tradeChanges(before, spec)
@@ -63,6 +70,7 @@ export function SpecForm(
     spec,
     stocks,
     nameOf,
+    slippage,
     mixKey: [
       ...(configOf(spec.policies, trade)?.stocks ?? []),
       configOf(spec.policies, stockCap)?.maxBps,

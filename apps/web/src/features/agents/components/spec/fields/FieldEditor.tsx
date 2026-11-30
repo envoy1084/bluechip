@@ -2,6 +2,7 @@ import type { Stock, StockSymbol } from "@bluechip/domain/market/Market"
 import { Usdc } from "@bluechip/domain/market/Units"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { cashReserve } from "@bluechip/domain/policies/CashReserve"
+import type { SpecCheck } from "@bluechip/domain/policies/Catalog"
 import { formatPercent } from "@bluechip/domain/policies/Format"
 import { configOf, type Field } from "@bluechip/domain/policies/Policy"
 import type { Target } from "@bluechip/domain/policies/Rebalance"
@@ -24,6 +25,8 @@ export interface FieldContext {
   /** Changes when what the target mix depends on changes, so the mix editor starts again. */
   readonly mixKey: string
   readonly nameOf: (symbol: StockSymbol) => string
+  /** The weekly slippage bluechip proposes for the draft and the most it accepts, once the spec check has read it. */
+  readonly slippage?: SpecCheck["slippage"] | undefined
 }
 
 const DEFAULT_DOLLAR_STEP = 1_000_000

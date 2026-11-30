@@ -2,6 +2,7 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec, PolicyId } from "@bluechip/domain/policies/AgentSpec"
 import { policyOf } from "@bluechip/domain/policies/Catalog"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { isNoTradeLimit, tradesPerDay } from "@bluechip/domain/policies/TradesPerDay"
@@ -12,6 +13,7 @@ import { formatMoney } from "@bluechip/ui/lib/format"
 import type { ReactNode } from "react"
 import { usdcDollars } from "../../../../lib/amounts.ts"
 import { DIRECTION_WORDS } from "../../model/fieldText.ts"
+import { SCOPE_WORDS } from "../../model/scopeWords.ts"
 
 // Budgets are whole dollars: "$250", not "$250.00".
 const dollars = (units: bigint) => formatMoney(usdcDollars(units)).replace(/\.00$/u, "")
@@ -42,6 +44,8 @@ export function AgentAtAGlance(
   const can = described.flatMap((description) => description.can)
   const never = described.flatMap((description) => description.never).filter((line) => !EVERY_AGENT.includes(line))
   const stocks = trading?.stocks ?? []
+  // Read from its rules here, as the server does, so it changes the moment a rule does.
+  const scope = SCOPE_WORDS[scopeOf(spec.policies)]
 
   return (
     <section aria-label="Its rules at a glance" className="overflow-hidden rounded-lg bg-white shadow-e2">
@@ -109,6 +113,12 @@ export function AgentAtAGlance(
           )}
         </div>
       )}
+
+      <p className="grid grid-cols-[18px_1fr] gap-x-1.5 border-t border-g-100 px-[18px] py-3 text-label text-g-600">
+        <Icon name="scales" size={14} className="mt-0.5 text-g-400" />
+        <span className="font-semibold text-g-800">{scope.title}</span>
+        <span className="col-start-2">{scope.line}</span>
+      </p>
 
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-g-100 px-[18px] py-3">
         <span className="inline-flex items-center gap-1.5 text-label-sm text-g-500">
