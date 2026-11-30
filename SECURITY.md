@@ -1,7 +1,7 @@
 # Security policy
 
-bluechip is in development. Its contracts have had internal reviews but no external audit, and they are not deployed
-on Base Sepolia (paper money) or Base until an internal audit is done.
+bluechip is live on paper money: its contracts are deployed on Base Sepolia, holding only test tokens worth nothing.
+They have had internal reviews but no external audit, and are deployed on Base only after an internal audit.
 
 ## Report a vulnerability
 

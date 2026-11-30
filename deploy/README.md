@@ -28,8 +28,9 @@ This guide deploys to a VPS with Dokploy. For managed clouds: [Google Cloud](./g
 - A VPS with 4 GB of memory or more (the web build needs it) and Docker; [Dokploy](https://dokploy.com) installed.
 - DNS `A` records to the VPS: `paper.bluechip.markets` and `paper-api.bluechip.markets` (production: `bluechip.markets`
   and `api.bluechip.markets`).
-- Paper's contracts deployed from a workstation: `node scripts/bin.ts contracts deploy --network sepolia`. Not yet:
-  bluechip's contracts are deployed only after the internal audit.
+- Paper's contracts are deployed and verified on Base Sepolia (`packages/chain/src/deployments/Sepolia.ts`); a new
+  network's come from a workstation: `node scripts/bin.ts contracts deploy --network sepolia`. Base's wait on the
+  internal audit.
 
 ## 2. Postgres
 

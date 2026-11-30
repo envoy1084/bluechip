@@ -7,9 +7,9 @@ You and AI agents trading tokenized US stocks on Base, from your own smart accou
 
 ![bluechip: agents trade stocks, you set the limits](./apps/web/public/og/default.png)
 
-**Not live yet.** bluechip's contracts are not deployed on Base Sepolia or Base: they wait on an internal audit. Paper
-money (test dollars on Base Sepolia) opens first, then Base. Until then it runs on your own machine
-([Getting started](#getting-started)).
+**Live on paper money.** Try bluechip at [paper.bluechip.markets](https://paper.bluechip.markets): Base Sepolia, test
+dollars at live market prices, with bluechip's contracts deployed and verified there ([Networks](#networks)). Base
+mainnet comes after an internal audit of the contracts.
 
 ## What it is
 
@@ -208,11 +208,20 @@ update the gas snapshot (`node scripts/bin.ts contracts snapshot`).
 
 ## Networks
 
-| Network    | Chain        | What it is                                                                                                                                                                                    |
-| ---------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local      | Devnet       | Anvil from a captured state of Base, with every contract at its real address and settable price feeds (`pnpm dev`)                                                                            |
-| Paper      | Base Sepolia | Not deployed yet. A test USDC faucet ($1,000 a tap, up to $10,000 a day), test stocks on bluechip's paper exchange, price feeds written by an operator from live market prices, sponsored gas |
-| Production | Base         | Not deployed yet. Coinbase's tokenized stocks, Chainlink's feeds, Aerodrome's pools and the aggregators                                                                                       |
+| Network    | Chain        | What it is                                                                                                                                                                                                                                    |
+| ---------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local      | Devnet       | Anvil from a captured state of Base, with every contract at its real address and settable price feeds (`pnpm dev`)                                                                                                                            |
+| Paper      | Base Sepolia | Live at [paper.bluechip.markets](https://paper.bluechip.markets). A test USDC faucet ($1,000 a tap, up to $10,000 a day), test stocks on bluechip's paper exchange, price feeds written by an operator from live market prices, sponsored gas |
+| Production | Base         | After the internal audit. Coinbase's tokenized stocks, Chainlink's feeds, Aerodrome's pools and the aggregators                                                                                                                               |
+
+Paper's contracts are verified on Base Sepolia's explorer; every address is in
+[`packages/chain/src/deployments/Sepolia.ts`](./packages/chain/src/deployments/Sepolia.ts). bluechip's rules:
+
+| Contract              | Base Sepolia                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `TradePolicy`         | [`0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D`](https://sepolia.basescan.org/address/0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D) |
+| `TradeGuard`          | [`0x4542d34C60f4e5B9e7a182d4FeDbDF2C128Af77f`](https://sepolia.basescan.org/address/0x4542d34C60f4e5B9e7a182d4FeDbDF2C128Af77f) |
+| `RecoveryDelayPolicy` | [`0x9Cf73BB9379466B08fA25f727a7cEAc37200e173`](https://sepolia.basescan.org/address/0x9Cf73BB9379466B08fA25f727a7cEAc37200e173) |
 
 Preview mode is none of these: it is a mock of the API in the browser, for reviewing screens.
 
@@ -230,8 +239,8 @@ Preview mode is none of these: it is a mock of the API in the browser, for revie
   never move money past an agent's rules, start a recovery or speed one up: the 48-hour delay is enforced onchain by
   `RecoveryDelayPolicy`, and bluechip's own guard key may only cancel.
 - **Not externally audited.** The contracts have Foundry tests, a frozen fixture of the rules' behaviour, a gas
-  snapshot and internal reviews, but no external audit. They are not deployed anywhere until the internal audit is
-  done.
+  snapshot and internal reviews, but no external audit. They run on Base Sepolia for paper money (test tokens worth
+  nothing); Base mainnet waits on the internal audit.
 
 To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
@@ -242,13 +251,13 @@ the API and durable engine, which migrates its database on start (as the owner, 
 runs as a user in the `bluechip_app` role. Beside them: Postgres with pgvector, PgBouncer, Valkey and an S3-compatible
 bucket (Cloudflare R2). [deploy/README.md](./deploy/README.md) deploys to a VPS with Dokploy;
 [deploy/gcp.md](./deploy/gcp.md) and [deploy/aws.md](./deploy/aws.md) to managed clouds. Every setting's name is in
-[deploy/.env.example](./deploy/.env.example). Deploying paper money or production needs the contracts deployed, which
-waits on the internal audit.
+[deploy/.env.example](./deploy/.env.example). Paper money's contracts are deployed; production's wait on the internal
+audit.
 
 ## Status
 
-In development. The contracts are not deployed on Base Sepolia or Base: paper money opens after
-the internal audit, and mainnet on Base after that. Paper money may be reset.
+Paper money is live on Base Sepolia at [paper.bluechip.markets](https://paper.bluechip.markets), and may be reset.
+Base mainnet follows the internal audit of the contracts.
 
 ## Contributing
 
