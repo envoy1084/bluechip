@@ -231,7 +231,7 @@ export function RunTimeline({ automation, standing, empty = false }: {
                         title="Buy $100 of Nvidia"
                         status={{ label: "Filled", tone: "positive" }}
                       >
-                        <Decided icon="check-circle" tone="gain">Within its policies, so it sends it itself.</Decided>
+                        <Decided icon="check-circle" tone="gain">Within its rules, so it sends it itself.</Decided>
                       </ProposedTrade>
                     </div>
                   </RunEntry>

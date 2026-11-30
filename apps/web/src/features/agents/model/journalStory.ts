@@ -53,6 +53,8 @@ const ENDINGS: ReadonlyArray<readonly [string, TradeMoment]> = [
   [": expired before it was answered.", "expired"],
   [": cancelled before it was sent.", "cancelled"],
   [": you approved it, and it waits for your Face ID.", "approved"],
+  [", sent within its rules.", "sent"],
+  // Lines written before the journal said "rules".
   [", sent within its policies.", "sent"]
 ]
 

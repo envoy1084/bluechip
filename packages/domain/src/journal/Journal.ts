@@ -101,7 +101,7 @@ export const journalOfIntent = (
       return undefined
     case "sending":
       // An approved trade is sent with your passkey, not by the agent: its approval already said so.
-      return intent.decision?._tag === "Passes" ? `${trade}, sent within its policies. ${why}` : undefined
+      return intent.decision?._tag === "Passes" ? `${trade}, sent within its rules. ${why}` : undefined
     case "needsApproval":
     case "waiting":
       return `${trade}. ${decided} ${why}`
