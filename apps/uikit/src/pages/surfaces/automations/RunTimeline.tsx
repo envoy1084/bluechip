@@ -22,7 +22,7 @@ const NODE: Readonly<Record<RunResult, { readonly icon: IconName; readonly tone:
 }
 
 /** A model's answer to one condition: yes or no, how sure against how sure it had to be, its reason and the story. */
-export function JudgmentCard() {
+function JudgmentCard() {
   return (
     <div className="grid gap-2.5 rounded-[12px] bg-white px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--color-g-200)]">
       <div className="flex flex-wrap items-center justify-between gap-2">

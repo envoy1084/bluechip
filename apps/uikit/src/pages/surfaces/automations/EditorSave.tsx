@@ -5,6 +5,7 @@ import { Button } from "@bluechip/ui/components/button"
 import { Input } from "@bluechip/ui/components/input"
 import { Kbd, KbdGroup } from "@bluechip/ui/components/kbd"
 import { Spinner } from "@bluechip/ui/components/spinner"
+import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
@@ -15,9 +16,10 @@ const PHRASES = ["When Nvidia falls 10% from its high", "only while the market i
 
 /** What it will do as you set it, each phrase leading to its part, then its name and who trades. */
 export function EditorSummary(
-  { whoTrades, changed = 2 }: { readonly whoTrades: ReactNode; readonly changed?: number | null }
+  { whoTrades }: { readonly whoTrades: ReactNode }
 ) {
   const [name, setName] = useState("")
+  const [changed, setChanged] = useState(2)
   return (
     <section aria-label="What it does" className="grid gap-4 rounded-lg bg-white p-[18px] shadow-e2">
       <div className="grid gap-2">
@@ -41,6 +43,7 @@ export function EditorSummary(
             <Fragment key={phrase}>
               <button
                 type="button"
+                onClick={() => setChanged(index)}
                 className={cn(
                   "-mx-0.5 cursor-pointer rounded-[5px] px-0.5 text-left underline decoration-g-300 decoration-dotted underline-offset-[5px] outline-none hover:text-blue hover:decoration-blue",
                   index === changed && "bg-blue-100 text-blue-deep decoration-blue decoration-solid"
@@ -111,13 +114,15 @@ const READING: Readonly<Record<Reading, ReactNode>> = {
 }
 
 /** What stops it from saving, each problem leading to its part, or that bluechip couldn't check it. */
-export function SaveProblems({ reading }: { readonly reading: Reading }) {
+export function SaveProblems({ reading, onRetry }: { readonly reading: Reading; readonly onRetry?: () => void }) {
   if (reading === "failed") {
     return (
       <Alert variant="destructive">
         <AlertDescription>
           We couldn't check it just now.{" "}
-          <button type="button" className="cursor-pointer font-semibold underline">Try again</button>
+          <button type="button" className="cursor-pointer font-semibold underline" onClick={onRetry}>
+            Try again
+          </button>
         </AlertDescription>
       </Alert>
     )
@@ -140,27 +145,38 @@ export function SaveProblems({ reading }: { readonly reading: Reading }) {
 }
 
 /** Save, always in reach: where the draft stands, Cancel and Save, which ⌘ with Enter presses too. */
-export function SaveBar({ reading, saveLabel, footer, stacked = true }: {
+export function SaveBar({ reading, saveLabel, footer, onSaved }: {
   readonly reading: Reading
   readonly saveLabel: string
   readonly footer?: ReactNode
-  readonly stacked?: boolean
+  readonly onSaved?: () => void
 }) {
+  const [saving, setSaving] = useState<"idle" | "busy" | "saved">("idle")
+
+  const save = () => {
+    setSaving("busy")
+    setTimeout(() => setSaving("saved"), 700)
+    setTimeout(() => {
+      setSaving("idle")
+      onSaved?.()
+    }, 1600)
+  }
+
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-white/95 p-3 shadow-e3 backdrop-blur",
-        stacked && "lg:grid lg:p-[18px] lg:shadow-e2"
-      )}
-    >
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-white p-3 shadow-e2">
       <span aria-live="polite" className="mr-auto inline-flex items-center gap-1.5 text-label font-medium text-g-600">
         {READING[reading]}
       </span>
-      <div className={cn("flex items-center gap-2", stacked && "lg:grid")}>
+      <div className="flex items-center gap-2">
         {footer}
-        <Button size="lg" disabled={reading !== "ready"} className={cn(stacked && "lg:order-first")}>
-          {saveLabel}
-          <KbdGroup aria-hidden className="ml-1 hidden sm:inline-flex">
+        <Button
+          size="lg"
+          disabled={reading !== "ready"}
+          loading={saving === "busy"}
+          onClick={save}
+        >
+          <TextMorph>{saving === "saved" ? "Saved" : saveLabel}</TextMorph>
+          <KbdGroup aria-hidden className="ml-1 inline-flex">
             <Kbd variant="inverse">⌘</Kbd>
             <Kbd variant="inverse">↵</Kbd>
           </KbdGroup>

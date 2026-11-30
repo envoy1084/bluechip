@@ -42,11 +42,11 @@ export const CHANGES: ReadonlyArray<RuleChange> = [
 /** The change as rows, one per policy that moved. */
 export function ChangeRows({ changes }: { readonly changes: ReadonlyArray<RuleChange> }) {
   return (
-    <ul className="grid">
+    <ul className="grid @container">
       {changes.map((row) => (
         <li
           key={row.title}
-          className="grid gap-x-3 gap-y-1.5 border-b border-g-100 px-[18px] py-3 text-[13.5px] last:border-b-0 sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:items-start"
+          className="grid gap-x-3 gap-y-1.5 border-b border-g-100 px-[18px] py-3 text-[13.5px] last:border-b-0 @lg:grid-cols-[150px_minmax(0,1fr)_auto] @lg:items-start"
         >
           <span className="font-semibold">{row.title}</span>
           <span className="flex min-w-0 flex-wrap items-center gap-1.5 tabular-nums">

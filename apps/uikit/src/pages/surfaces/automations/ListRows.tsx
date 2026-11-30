@@ -2,6 +2,7 @@
 // `AutomationRow.tsx`, `AutomationRows.tsx`): how they stand at a glance, then one row per automation.
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Button } from "@bluechip/ui/components/button"
+import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
@@ -24,57 +25,62 @@ export function AutomationsOverview({ compact = false, attention = true }: {
   ]
 
   return (
-    <section
-      aria-label="Overview"
-      className={cn(
-        "grid items-center gap-5 rounded-lg bg-white p-5 shadow-e2",
-        !compact && "sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6"
-      )}
-    >
-      {compact
-        ? null
-        : (
-          <Illustration
-            name="bolt"
-            variant="halftone"
-            size={136}
-            animate
-            className="justify-self-center max-sm:hidden"
-          />
+    <div className="@container">
+      <section
+        aria-label="Overview"
+        className={cn(
+          "grid items-center gap-5 rounded-lg bg-white p-5 shadow-e2",
+          !compact && "@xl:grid-cols-[auto_minmax(0,1fr)] @xl:p-6"
         )}
-      <div className="grid gap-4">
-        <div className="grid gap-1">
-          <h2 className="text-[22px] leading-[1.2] font-semibold tracking-[-0.025em] text-balance">
-            4 automations watching for you
-          </h2>
-          <p className={cn("text-body-sm text-pretty", attention ? "text-warn" : "text-g-600")}>
-            {attention ? "Buy the dip needs attention." : "They ran 3 times today."}
-          </p>
+      >
+        {compact
+          ? null
+          : (
+            <Illustration
+              name="bolt"
+              variant="halftone"
+              size={136}
+              animate
+              className="justify-self-center @max-xl:hidden"
+            />
+          )}
+        <div className="grid gap-4">
+          <div className="grid gap-1">
+            <h2 className="text-[22px] leading-[1.2] font-semibold tracking-[-0.025em] text-balance">
+              4 automations watching for you
+            </h2>
+            <p className={cn("text-body-sm text-pretty", attention ? "text-warn" : "text-g-600")}>
+              {attention ? "Buy the dip needs attention." : "They ran 3 times today."}
+            </p>
+          </div>
+          <dl className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+            {tiles.map((tile) => (
+              <div
+                key={tile.label}
+                className={cn(
+                  "grid gap-1 rounded-md px-3.5 py-3",
+                  tile.warn ? "bg-warn-wash shadow-[inset_0_0_0_1px_var(--color-warn-line)]" : "surface-well"
+                )}
+              >
+                <dt className="flex items-center gap-1.5 text-label-sm text-g-600">
+                  <i aria-hidden className={cn("size-2 rounded-full", tile.dot)} />
+                  {tile.label}
+                </dt>
+                <dd>
+                  <NumberRoll
+                    value={tile.value}
+                    className={cn(
+                      "text-[24px] leading-none font-semibold tracking-[-0.03em]",
+                      tile.warn && "text-warn"
+                    )}
+                  />
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {tiles.map((tile) => (
-            <div
-              key={tile.label}
-              className={cn(
-                "grid gap-1 rounded-md px-3.5 py-3",
-                tile.warn ? "bg-warn-wash shadow-[inset_0_0_0_1px_var(--color-warn-line)]" : "surface-well"
-              )}
-            >
-              <dt className="flex items-center gap-1.5 text-label-sm text-g-600">
-                <i aria-hidden className={cn("size-2 rounded-full", tile.dot)} />
-                {tile.label}
-              </dt>
-              <dd>
-                <NumberRoll
-                  value={tile.value}
-                  className={cn("text-[24px] leading-none font-semibold tracking-[-0.03em]", tile.warn && "text-warn")}
-                />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </section>
+      </section>
+    </div>
   )
 }
 
@@ -97,14 +103,14 @@ export function AutomationRow(
   return (
     <li
       className={cn(
-        "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-3 border-b border-g-100 px-5 py-4 last:border-b-0 sm:grid-cols-[auto_minmax(0,1fr)_auto]",
+        "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-3 border-b border-g-100 px-5 py-4 last:border-b-0 @xl:grid-cols-[auto_minmax(0,1fr)_auto]",
         "transition-colors duration-fast ease-brand hover:bg-g-50/60",
         standing === "failing" && "bg-[linear-gradient(180deg,#fffcf2,#fff8e1)] hover:bg-warn-wash"
       )}
     >
       <TriggerArt type={automation.trigger} dimmed={quiet} className="mt-0.5" />
       <a
-        href="#screen"
+        href="#automation-row"
         className="-m-1 grid min-w-0 gap-1.5 rounded-md p-1 focus-visible:shadow-[0_0_0_2px_var(--color-blue)] focus-visible:outline-none"
       >
         <span className="flex flex-wrap items-center gap-2">
@@ -141,7 +147,7 @@ export function AutomationRow(
             </span>
           )}
       </a>
-      <div className="col-start-2 flex items-center justify-between gap-3 sm:col-start-3 sm:row-start-1 sm:flex-col sm:items-end sm:justify-start">
+      <div className="col-start-2 flex items-center justify-between gap-3 @xl:col-start-3 @xl:row-start-1 @xl:flex-col @xl:items-end @xl:justify-start">
         {automation.runs.length === 0 ? null : <RunStrip runs={automation.runs} />}
         {ended ?
           null :
@@ -153,21 +159,10 @@ export function AutomationRow(
               onClick={() => setPaused(!paused)}
             >
               <Icon name={paused ? "play" : "pause"} size={13} />
-              {paused ? "Resume" : "Pause"}
+              <TextMorph>{paused ? "Resume" : "Pause"}</TextMorph>
             </Button>
           )}
       </div>
     </li>
-  )
-}
-
-/** Automations as rows in one card. */
-export function AutomationRows(
-  { rows, showTrader }: { readonly rows: ReadonlyArray<ExampleAutomation>; readonly showTrader: boolean }
-) {
-  return (
-    <ul aria-label="Automations" className="overflow-hidden rounded-lg bg-white shadow-e2">
-      {rows.map((automation) => <AutomationRow key={automation.id} automation={automation} showTrader={showTrader} />)}
-    </ul>
   )
 }

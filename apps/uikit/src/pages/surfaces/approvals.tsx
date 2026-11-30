@@ -3,9 +3,7 @@ import {
   ApprovalRequestSection,
   ApprovalsBellSection,
   DecisionLineSection,
-  IntentLineSection,
   IntentStatusSection,
-  ScreenSection,
   TradeApprovalCardSection
 } from "./approvals/Sections.tsx"
 
@@ -13,14 +11,12 @@ export function ApprovalsPage() {
   return (
     <KitPage
       title="Approvals"
-      intro="Trades waiting for your Face ID as the app shows them: an agent's over its limit, and your own from chat, with the words every trade's status is said in. Every trade and time here is an example."
+      intro="Trades waiting for your Face ID, and how a trade's state is said."
     >
-      <ScreenSection />
       <ApprovalRequestSection />
       <ApprovalsBellSection />
       <IntentStatusSection />
       <DecisionLineSection />
-      <IntentLineSection />
       <TradeApprovalCardSection />
     </KitPage>
   )

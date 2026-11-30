@@ -1,28 +1,76 @@
 // An agent's History tab (`AgentHistoryScreen`): its trades (`features/intents/components/agent/AgentActivity.tsx`,
 // `ActivityRow.tsx`), then each time its rules were locked (`features/agents/components/detail/SessionHistory.tsx`).
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
+import { RouteBreakdown } from "@bluechip/ui/bluechip/route-breakdown"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { TradeFill } from "@bluechip/ui/bluechip/trade-receipt"
+import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
 import { Button } from "@bluechip/ui/components/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@bluechip/ui/components/collapsible"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
+import { type ReactNode, useState } from "react"
 import { ChangeRows } from "./ChangeRows.tsx"
 import { type ExampleAgent, SESSIONS } from "./examples.ts"
-import { IllustratedEmpty, LoadProblem, PageSection } from "./frame.tsx"
 import { DayHeading, Decided, TradeRow, WhoChip } from "./parts.tsx"
+import { useRetry } from "./useRetry.ts"
 
-/** The agent's trades by day: each with who asked and why, what its policies decided, and how it ended. */
-export function AgentTrades({ agent, state = "loaded" }: {
+/** A blue link that opens what it names under it. */
+function Disclosure({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="group/more inline-flex cursor-pointer items-center gap-1 text-label-sm font-semibold text-blue">
+        {label}
+        <Icon name="chevron-down" size={14} className="transition-transform group-data-panel-open/more:rotate-180" />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="mt-2">{children}</div>
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** A trade waiting on its turn: Cancel takes it out of line. */
+function WaitingTrade() {
+  const [cancelled, setCancelled] = useState(false)
+
+  return (
+    <TradeRow
+      lead={<TickerChip symbol="MSFT" size="md" className="mt-0.5 self-start" />}
+      title="Buy $50 of Microsoft"
+      status={cancelled ? { label: "Cancelled", tone: "neutral" } : { label: "Waiting", tone: "attention" }}
+      time="13:58"
+    >
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
+        <WhoChip source="automation">Monday buy</WhoChip>
+      </span>
+      {cancelled ?
+        <span className="text-label-sm text-g-600">Nothing was bought.</span> :
+        (
+          <WaitingNote
+            reason="prices"
+            retryAt="14:30"
+            action={<Button variant="secondary" size="xs" onClick={() => setCancelled(true)}>Cancel</Button>}
+          />
+        )}
+    </TradeRow>
+  )
+}
+
+/** The agent's trades by day: who asked and why, what its rules decided, and how it ended. */
+export function AgentTrades({ agent, state: initial = "loaded" }: {
   readonly agent: ExampleAgent
   readonly state?: "loaded" | "loading" | "empty" | "error"
 }) {
+  const [state, retry] = useRetry(initial, "loading", "loaded")
+
   return (
-    <PageSection
-      title="Trades"
-      description="Every trade it was asked for, what its policies decided, and how it ended."
-    >
+    <PageSection title="Trades" description="Every trade it was asked for." level="h3">
       <div className="overflow-hidden rounded-lg bg-white shadow-e2">
         {state === "loading" ?
           (
@@ -32,11 +80,11 @@ export function AgentTrades({ agent, state = "loaded" }: {
             </div>
           ) :
           state === "error" ?
-          <LoadProblem what="its trades" size="sm" /> :
+          <LoadProblem what="its trades" size="sm" onRetry={retry} /> :
           state === "empty" ?
           (
             <IllustratedEmpty illustration="certificate" variant="plain" title="No trades yet">
-              What {agent.name} is asked to do, and what its policies decide, shows up here.
+              What {agent.name} is asked to do shows up here.
             </IllustratedEmpty>
           ) :
           (
@@ -54,27 +102,30 @@ export function AgentTrades({ agent, state = "loaded" }: {
                       <WhoChip source="assistant" />
                       <span className="min-w-0">Nvidia is under its target in your mix.</span>
                     </span>
-                    <span className="mt-1">
-                      <Button size="sm">
-                        <Icon name="face-id" size={14} />Review and approve
-                      </Button>
-                    </span>
+                    <WaitingNote
+                      reason="approval"
+                      action={
+                        <Button size="xs">
+                          <Icon name="face-id" size={13} />Review
+                        </Button>
+                      }
+                    />
                   </TradeRow>
+                  <WaitingTrade />
                   <TradeRow
-                    lead={<TickerChip symbol="MSFT" size="md" className="mt-0.5 self-start" />}
-                    title="Buy $50 of Microsoft"
-                    status={{ label: "Waiting", tone: "attention" }}
-                    time="13:58"
+                    lead={<TickerChip symbol="AAPL" size="md" className="mt-0.5 self-start" />}
+                    title="Buy $40 of Apple"
+                    status={{ label: "Blocked", tone: "negative" }}
+                    time="11:20"
+                    tone="failed"
                   >
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
-                      <WhoChip source="automation">Monday buy</WhoChip>
-                    </span>
-                    <Decided icon="clock" tone="warn">
-                      Waiting: prices are paused and this agent doesn't trade on them. It tries again at 14:30.
-                    </Decided>
-                    <span className="mt-1">
-                      <Button variant="secondary" size="sm">Cancel</Button>
-                    </span>
+                    <LimitNotice
+                      title="No more agent trades today"
+                      resetsAt="01:00"
+                      action={<Button variant="secondary" size="xs">See your plan</Button>}
+                    >
+                      You've used your plan's 20 agent trades today.
+                    </LimitNotice>
                   </TradeRow>
                   <TradeRow
                     lead={<TickerChip symbol="AMD" size="md" className="mt-0.5 self-start" />}
@@ -83,11 +134,8 @@ export function AgentTrades({ agent, state = "loaded" }: {
                     time="09:41"
                     tone="failed"
                   >
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
-                      <WhoChip source="owner" />
-                    </span>
                     <Decided icon="stop-sign" tone="loss">Fair price: the pool is 1.4% from Chainlink's price.</Decided>
-                    <span className="text-label-sm text-g-600">Nothing was sold. Your stocks are where they were.</span>
+                    <span className="text-label-sm text-g-600">Nothing was sold.</span>
                   </TradeRow>
                 </ul>
               </section>
@@ -102,20 +150,25 @@ export function AgentTrades({ agent, state = "loaded" }: {
                   >
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
                       <WhoChip source="automation">Rebalance check</WhoChip>
-                      <span className="min-w-0">Apple was under its target after Tuesday's sale.</span>
                     </span>
-                    <Decided icon="check-circle" tone="gain">Within its policies, so it sends it itself.</Decided>
                     <TradeFill side="buy" total={60} shares={0.3147} price={190.62} className="mt-1" />
-                    <span className="flex flex-wrap items-center gap-1.5 text-label-sm text-g-500">
-                      <Icon name="layers" size={13} className="text-g-400" />
-                      Planned with sell $58 of Nvidia
-                    </span>
+                    <Disclosure label="How it was routed">
+                      <RouteBreakdown
+                        venues={[{ name: "Aerodrome pool", share: 70 }, {
+                          name: "Kyber",
+                          share: 30,
+                          path: ["USDC", "WETH", "AAPL"]
+                        }]}
+                        arrived="0.3147 AAPL"
+                        minimum="0.3131 AAPL"
+                        gas="$0.02"
+                        gasPaidBy="sponsored"
+                        reason="It brought the most after gas."
+                      />
+                    </Disclosure>
                   </TradeRow>
                 </ul>
               </section>
-              <div className="grid border-t border-g-100 p-2.5">
-                <Button variant="ghost" size="sm">Show older trades</Button>
-              </div>
             </>
           )}
       </div>
@@ -126,7 +179,7 @@ export function AgentTrades({ agent, state = "loaded" }: {
 /** Every set of rules locked for the agent, newest first: when and by whom, whether it's in force, what changed. */
 export function SessionHistory() {
   return (
-    <PageSection title="Its rules over time" description="Each time its rules were locked with Face ID, newest first.">
+    <PageSection title="Its rules over time" description="Each lock, newest first." level="h3">
       <ol className="grid">
         {SESSIONS.map((session) => (
           <li
@@ -148,21 +201,11 @@ export function SessionHistory() {
                 <span className="ml-1 text-label-sm text-g-600">{session.limits}</span>
               </div>
               {session.changed.length === 0 ? null : (
-                <Collapsible>
-                  <CollapsibleTrigger className="group/chg inline-flex cursor-pointer items-center gap-1 text-label-sm font-semibold text-blue">
-                    What changed
-                    <Icon
-                      name="chevron-down"
-                      size={14}
-                      className="transition-transform group-data-panel-open/chg:rotate-180"
-                    />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <div className="mt-2 overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-g-100)]">
-                      <ChangeRows changes={session.changed} />
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
+                <Disclosure label="What changed">
+                  <div className="overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-g-100)]">
+                    <ChangeRows changes={session.changed} />
+                  </div>
+                </Disclosure>
               )}
             </div>
           </li>

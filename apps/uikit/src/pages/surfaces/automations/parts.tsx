@@ -28,7 +28,7 @@ export function TriggerArt({ type, size = "md", dimmed = false, className }: {
       <div
         aria-hidden
         className={cn(
-          "grid size-[176px] shrink-0 place-items-center rounded-[22px] shadow-[inset_0_0_0_1px_rgba(10,11,13,.05)] max-sm:size-[112px] max-sm:rounded-[18px]",
+          "grid size-[176px] shrink-0 place-items-center rounded-[22px] shadow-[inset_0_0_0_1px_rgba(10,11,13,.05)] @max-xl:size-[112px] @max-xl:rounded-[18px]",
           WASH,
           dimmed && "grayscale-[.85]",
           className
@@ -40,7 +40,7 @@ export function TriggerArt({ type, size = "md", dimmed = false, className }: {
           size={160}
           animate={!dimmed}
           label=""
-          className="max-sm:!w-[100px]"
+          className="@max-xl:!w-[100px]"
         />
       </div>
     )
@@ -49,13 +49,13 @@ export function TriggerArt({ type, size = "md", dimmed = false, className }: {
     <span
       aria-hidden
       className={cn(
-        "grid size-12 shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_0_#fff,0_0_0_1px_rgba(10,11,13,.06)] max-sm:size-10 max-sm:rounded-[11px]",
+        "grid size-12 shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_0_#fff,0_0_0_1px_rgba(10,11,13,.06)] @max-xl:size-10 @max-xl:rounded-[11px]",
         WASH,
         dimmed && "opacity-70 grayscale-[.85]",
         className
       )}
     >
-      <Illustration name={TRIGGER_ART[type]} size={40} label="" className="max-sm:!w-8" />
+      <Illustration name={TRIGGER_ART[type]} size={40} label="" className="@max-xl:!w-8" />
     </span>
   )
 }
@@ -129,7 +129,7 @@ export function StandingPill({ standing }: { readonly standing: Standing }) {
 }
 
 /** An automation's settings as chips, each with its icon. */
-export const SETTINGS: ReadonlyArray<{ readonly icon: IconName; readonly text: string }> = [
+const SETTINGS: ReadonlyArray<{ readonly icon: IconName; readonly text: string }> = [
   { icon: "timer", text: "Waits 1 day between runs" },
   { icon: "refresh", text: "Up to 5 times" },
   { icon: "calendar-check", text: "Until 31 Mar" },

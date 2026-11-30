@@ -1,15 +1,18 @@
-// An agent's Results tab (`features/agents/components/detail/results/`): its profit over time and in all, what it
-// moved and what that cost, how its policies decided, and a rebalancer's drift from its target mix.
+// An agent's Results tab (`features/agents/components/detail/results/`): its profit, what it moved and what that cost,
+// how its rules decided, and a rebalancer's drift from its target mix.
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { PortfolioChart } from "@bluechip/ui/bluechip/portfolio-chart"
 import { PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { LineChart } from "@bluechip/ui/components/chart"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
 import type { ExampleAgent } from "./examples.ts"
-import { IllustratedEmpty, LoadProblem, PageSection } from "./frame.tsx"
+import { useRetry } from "./useRetry.ts"
 
 const PROFIT = [0, 4.2, 2.8, 9.6, 14.1, 11.3, 18.9, 24.6, 21.2, 29.8, 33.4, 38.07]
 const DAYS = [
@@ -75,30 +78,26 @@ function ShareRow({ label, value, share, tone }: {
 const FOOT = "mt-auto border-t border-g-100 pt-3 text-label-sm text-g-600"
 
 /** The tab in one of its states. */
-export function ResultsTab({ agent, state }: {
+export function ResultsTab({ agent, state: initial }: {
   readonly agent: ExampleAgent
   readonly state: "loaded" | "loading" | "empty" | "error"
 }) {
+  const [state, retry] = useRetry(initial, "loading", "loaded")
+
   return (
-    <PageSection
-      title="Results"
-      description="What it made or lost since it started, what it moved and what that cost, from the ledger."
-    >
+    <PageSection title="Results" description="Since it started, from the ledger." level="h3">
       {state === "loading" ?
         (
           <div aria-busy className="grid gap-4">
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-              <SkeletonBlock className="h-[320px] w-full rounded-lg" />
-              <SkeletonBlock className="h-[320px] w-full rounded-lg" />
-            </div>
+            <SkeletonBlock className="h-[320px] w-full rounded-lg" />
           </div>
         ) :
         state === "error" ?
-        <LoadProblem what="its results" /> :
+        <LoadProblem what="its results" variant="card" onRetry={retry} /> :
         state === "empty" ?
         (
           <IllustratedEmpty illustration="chart" title="No results yet">
-            Once {agent.name} trades, its profit, what it bought and sold, and its costs show up here.
+            Once {agent.name} trades, its profit and costs show up here.
           </IllustratedEmpty>
         ) :
         <Loaded agent={agent} />}
@@ -108,8 +107,8 @@ export function ResultsTab({ agent, state }: {
 
 function Loaded({ agent }: { readonly agent: ExampleAgent }) {
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+    <div className="grid gap-4 @container">
+      <div className="grid gap-4 @[640px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <PortfolioChart
           title="Profit and loss"
           measure="profit"
@@ -150,7 +149,7 @@ function Loaded({ agent }: { readonly agent: ExampleAgent }) {
           </dl>
         </section>
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 @[640px]:grid-cols-3">
         <Panel illustration="coins" title="Money moved" sub="14 trades filled">
           <div className="grid gap-3">
             <ShareRow label="Bought" value="$1,312.50" share={1} tone="bg-blue" />
@@ -193,7 +192,7 @@ function Loaded({ agent }: { readonly agent: ExampleAgent }) {
               illustration="target"
               title="Drift from its target mix"
               sub="It rebalances once the mix is 5% off"
-              className="md:col-span-3"
+              className="@[640px]:col-span-3"
             >
               <div className="flex items-baseline gap-2">
                 <b className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">2.4%</b>

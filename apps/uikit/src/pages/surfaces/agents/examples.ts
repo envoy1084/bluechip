@@ -11,34 +11,33 @@ export interface ExampleAgent {
   readonly state: AgentState
   /** "Rebalancer template, created 24 Aug, locked until 22 Feb". */
   readonly summary: string
-  /** Its template's promise, under the summary. */
-  readonly promise: string | null
   /** "Buys and sells", "Only rebalances". */
   readonly trades: string
   readonly stocks: ReadonlyArray<string>
   /** The one thing worth knowing now, on its card. */
   readonly glance: string
   readonly glanceTone?: "attention"
+  /** Today's budget, when the card draws it as a meter. */
+  readonly budget?: { readonly used: number; readonly limit: number }
   readonly rebalances?: boolean
 }
 
-export const AGENTS: ReadonlyArray<ExampleAgent> = [
+const AGENTS: ReadonlyArray<ExampleAgent> = [
   {
     id: "agt_nimbus",
     name: "Nimbus",
     state: "active",
     summary: "Stock picker template, created 24 Aug, locked until 22 Feb",
-    promise: "Buys and sells a few stocks you pick.",
     trades: "Buys and sells",
     stocks: ["NVDA", "AAPL", "MSFT", "AMD"],
-    glance: "$140 of $250 today"
+    glance: "$140 of $250 today",
+    budget: { used: 140, limit: 250 }
   },
   {
     id: "agt_keel",
     name: "Keel",
     state: "needs-approval",
     summary: "Rebalancer template, created 2 Sept, locked until 1 Mar",
-    promise: "Keeps your target mix, trading only to bring you back to it.",
     trades: "Only rebalances",
     stocks: ["NVDA", "AAPL", "TSLA"],
     glance: "1 trade waits for your approval",
@@ -50,7 +49,6 @@ export const AGENTS: ReadonlyArray<ExampleAgent> = [
     name: "Monday buyer",
     state: "stopped",
     summary: "Weekly buyer template, created 9 Sept, locked until 8 Mar",
-    promise: "Buys the stocks you pick on a schedule.",
     trades: "Only buys",
     stocks: ["MSFT"],
     glance: "Starts again at 01:00, midnight UTC"
@@ -60,7 +58,6 @@ export const AGENTS: ReadonlyArray<ExampleAgent> = [
     name: "Floor",
     state: "paused",
     summary: "Stop-loss guard template, created 30 Aug, locked until 26 Feb",
-    promise: "Only sells, to protect what you hold.",
     trades: "Only sells",
     stocks: ["TSLA"],
     glance: "Won't trade until you resume it"
@@ -70,7 +67,6 @@ export const AGENTS: ReadonlyArray<ExampleAgent> = [
     name: "Ridge",
     state: "expired",
     summary: "Custom, created 12 May, ran out on 10 Aug",
-    promise: null,
     trades: "Buys and sells",
     stocks: ["GOOGL", "AMZN", "META", "NFLX", "ORCL"],
     glance: "Ran out on 10 Aug"
@@ -80,7 +76,6 @@ export const AGENTS: ReadonlyArray<ExampleAgent> = [
     name: "Harbor",
     state: "unlocked",
     summary: "Stock picker template, created 28 Nov",
-    promise: "Buys and sells a few stocks you pick.",
     trades: "Buys and sells",
     stocks: ["AAPL", "COIN"],
     glance: "Lock its rules with Face ID to start it"
@@ -96,31 +91,17 @@ export const [NIMBUS, KEEL, MONDAY, FLOOR, RIDGE, HARBOR] = AGENTS as [
   ExampleAgent
 ]
 
-/** The list's filters with how many each shows, for the six example agents. */
-export const AGENT_FILTERS = [
-  { value: "all", label: "All", count: 6 },
-  { value: "active", label: "Active", count: 2 },
-  { value: "attention", label: "Needs attention", count: 1 },
-  { value: "paused", label: "Paused", count: 1 },
-  { value: "notLive", label: "Not live yet", count: 1 },
-  { value: "expired", label: "Ran out", count: 1 }
-] as const
-
-export const AGENT_SORTS = [
-  { value: "recent", label: "Recent activity" },
-  { value: "name", label: "Name" },
-  { value: "spent", label: "Spent today" }
-] as const
-
 /** A limit's card on the Usage tab (the daily budget is the hero's). */
 export interface ExampleLimit {
   readonly title: string
   readonly illustration: IllustrationName
   readonly used: number
+  /** Its cap, for the bar; none for a limit counted over a week. */
+  readonly limit: number | null
   /** What it reads after the number: "used of 12", "lost". */
   readonly of: string
   readonly pill: { readonly label: string; readonly tone: StatusTone } | null
-  readonly footer: string
+  readonly footer: string | ((used: number) => string)
   readonly format?: (value: number) => string
 }
 
@@ -131,23 +112,26 @@ export const LIMITS: ReadonlyArray<ExampleLimit> = [
     title: "Trades today",
     illustration: "tally",
     used: 4,
+    limit: 12,
     of: "used of 12",
     pill: { label: "Plenty left", tone: "positive" },
-    footer: "8 left until 01:00."
+    footer: (used) => used >= 12 ? "None left. Starts again at 01:00." : `${12 - used} left until 01:00.`
   },
   {
     title: "Weekly slippage",
     illustration: "receipt",
     used: 3.18,
+    limit: null,
     of: "lost",
     pill: { label: "This week", tone: "neutral" },
-    footer: "What it lost to prices over the last 7 days; it stops at 0.5% of your money.",
+    footer: "Lost to prices over 7 days. It stops at 0.5% of your money.",
     format: dollars
   },
   {
     title: "Gas today",
     illustration: "bolt",
     used: 0.0021,
+    limit: 0.01,
     of: "used of 0.01 ETH",
     pill: { label: "Plenty left", tone: "positive" },
     footer: "0.0079 ETH left until 01:00.",

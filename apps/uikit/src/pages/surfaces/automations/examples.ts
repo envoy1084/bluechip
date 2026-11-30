@@ -189,15 +189,7 @@ export const AUTOMATIONS: ReadonlyArray<ExampleAutomation> = [
   }
 ]
 
-export const [DIP, MONDAY, CHIPS] = AUTOMATIONS as [ExampleAutomation, ExampleAutomation, ExampleAutomation]
-
-/** The list's filters with how many each shows. */
-export const FILTERS = [
-  { value: "all", label: "All", count: 6 },
-  { value: "active", label: "Active", count: 4 },
-  { value: "paused", label: "Paused", count: 1 },
-  { value: "attention", label: "Needs attention", count: 1, warn: true }
-] as const
+export const [DIP, MONDAY] = AUTOMATIONS as [ExampleAutomation, ExampleAutomation]
 
 /** The ideas to start a new automation from (`model/starters.ts`). */
 export const STARTERS: ReadonlyArray<

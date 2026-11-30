@@ -16,7 +16,7 @@ export function StarterPicker() {
     <section aria-label="Start from an idea" className="grid gap-3.5 rounded-lg bg-white p-[18px] shadow-e2">
       <div className="grid gap-0.5">
         <h2 className="text-[16px] font-semibold tracking-[-0.01em]">Start from an idea</h2>
-        <p className="text-label text-g-500">It fills in the steps below, and you can change anything after.</p>
+        <p className="text-label text-g-500">It fills in the steps. Change anything after.</p>
       </div>
       <div className="@container">
         <RadioGroup
@@ -55,7 +55,7 @@ export function StarterPicker() {
 }
 
 /** A step's marker: its number in blue, a warning in red while something in it can't run, or an icon. */
-export function StepMarker({ mark, problem }: { readonly mark: number | IconName; readonly problem: boolean }) {
+function StepMarker({ mark, problem }: { readonly mark: number | IconName; readonly problem: boolean }) {
   return (
     <span
       aria-hidden
@@ -88,7 +88,7 @@ export function EditorSection({ step, title, question, problem = false, aside, c
   readonly children: ReactNode
 }) {
   return (
-    <section aria-label={title} className="rounded-lg bg-white shadow-e2">
+    <section aria-label={title} className="rounded-lg bg-white shadow-e2 @container">
       <header className="flex items-center gap-3 px-[18px] pt-4 pb-3.5">
         <StepMarker mark={step} problem={problem} />
         <div className="grid min-w-0 flex-1">
@@ -174,11 +174,12 @@ export function PickedFields(
 }
 
 /** One check, read as it will hold: its icon, title and what it says, with Change and Remove. */
-export function CheckRow({ icon, title, said, label, children }: {
+export function CheckRow({ icon, title, said, label, onRemove, children }: {
   readonly icon: IconName
   readonly title: string
   readonly said: string
   readonly label: string
+  readonly onRemove?: () => void
   readonly children?: ReactNode
 }) {
   return (
@@ -195,13 +196,12 @@ export function CheckRow({ icon, title, said, label, children }: {
           <span className="line-clamp-2 text-label text-g-500">{said}</span>
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
-          <Button variant="ghost" size="sm" aria-label={`Change ${label}`}>Change</Button>
-          <Button variant="ghost" size="icon-sm" aria-label={`Remove ${label}`}>
+          <Button variant="ghost" size="icon-sm" aria-label={`Remove ${label}`} onClick={onRemove}>
             <Icon name="close" size={15} />
           </Button>
         </span>
       </div>
-      {children === undefined ? null : <div className="sm:pl-12">{children}</div>}
+      {children === undefined ? null : <div className="@xl:pl-12">{children}</div>}
     </div>
   )
 }
@@ -209,7 +209,7 @@ export function CheckRow({ icon, title, said, label, children }: {
 /** The rest of its settings, folded away with what they come to in words. */
 export function SettingsSection({ children }: { readonly children: ReactNode }) {
   return (
-    <Collapsible className="overflow-hidden rounded-lg bg-white shadow-e2">
+    <Collapsible className="overflow-hidden rounded-lg bg-white shadow-e2 @container">
       <CollapsibleTrigger className="group/settings flex w-full cursor-pointer items-center gap-3 px-[18px] py-4 text-left outline-none hover:bg-g-50 focus-visible:bg-g-50">
         <StepMarker mark="settings" problem={false} />
         <span className="grid min-w-0 flex-1 gap-0.5">
@@ -225,7 +225,7 @@ export function SettingsSection({ children }: { readonly children: ReactNode }) 
         />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="border-t border-g-100 px-[18px] pt-4 pb-[18px] sm:pl-[62px]">{children}</div>
+        <div className="border-t border-g-100 px-[18px] pt-4 pb-[18px] @xl:pl-[62px]">{children}</div>
       </CollapsibleContent>
     </Collapsible>
   )

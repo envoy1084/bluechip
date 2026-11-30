@@ -1,18 +1,18 @@
-// After Face ID (`features/agents/components/new/LockStep.tsx`, `DoneStep.tsx`): a couple of seconds while Base takes
-// the lock, then the agent live, or the lock that didn't land with Face ID to try again.
+// After Face ID (`features/agents/components/new/LockStep.tsx`, `DoneStep.tsx`): Base takes the lock, then the agent is
+// live, or the lock didn't land and Face ID tries again.
 import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { ButterflyAssemble } from "@bluechip/ui/motion/butterfly-assemble"
-import { faceId } from "../agents/frame.tsx"
+import { faceId } from "../agents/faceId.ts"
 import { CAN_NOW, TEMPLATE_AUTOMATIONS } from "./examples.ts"
 
 /** Where the lock is: on its way, landed, or not taken. */
 export type Landing = "sending" | "landed" | "landedNoCash" | "failed"
 
 /** The new agent, live: its butterfly, how long its rules are locked, what it can do now, and where to go next. */
-export function DoneStep({ noCash = false }: { readonly noCash?: boolean }) {
+function DoneStep({ noCash = false }: { readonly noCash?: boolean }) {
   return (
     <div className="mx-auto grid w-full max-w-[480px] rounded-lg bg-white px-6 pt-6 pb-7 shadow-e2">
       <Outcome
@@ -49,7 +49,9 @@ export function DoneStep({ noCash = false }: { readonly noCash?: boolean }) {
           <li className="grid grid-cols-[18px_minmax(0,1fr)] gap-1.5 text-[13.5px] text-g-800">
             <Icon name="zap" size={14} className="mt-[3px] text-blue" />
             <span className="grid gap-0.5">
-              <a href="#screen" className="font-medium text-ink hover:text-blue">{TEMPLATE_AUTOMATIONS[0].name}</a>
+              <a href="#lock-outcome" className="font-medium text-ink hover:text-blue">
+                {TEMPLATE_AUTOMATIONS[0].name}
+              </a>
               <span className="text-label-sm text-g-500">{TEMPLATE_AUTOMATIONS[0].sentence}</span>
             </span>
           </li>
@@ -63,7 +65,7 @@ export function DoneStep({ noCash = false }: { readonly noCash?: boolean }) {
 }
 
 /** The step after Face ID in one of its landings. */
-export function LockStep({ landing }: { readonly landing: Landing }) {
+export function LockStep({ landing, onRetry }: { readonly landing: Landing; readonly onRetry?: () => void }) {
   if (landing === "landed" || landing === "landedNoCash") return <DoneStep noCash={landing === "landedNoCash"} />
 
   return (
@@ -74,7 +76,7 @@ export function LockStep({ landing }: { readonly landing: Landing }) {
             tone="pending"
             size="page"
             title="Locking Nimbus's rules"
-            description="Base takes a couple of seconds. Once locked, every trade it makes is checked against them."
+            description="Base takes a couple of seconds."
           />
         ) :
         (
@@ -82,9 +84,18 @@ export function LockStep({ landing }: { readonly landing: Landing }) {
             tone="failure"
             size="page"
             title="Nimbus's rules weren't locked"
-            description="Base didn't take the lock, so nothing changed. Nimbus is saved as a draft until you lock it."
+            description="Base didn't take it. Nimbus is saved as a draft."
             actions={
-              <PasskeyButton size="lg" doneLabel="Sent" onAuthenticate={faceId} className="w-full max-w-[340px]">
+              <PasskeyButton
+                size="lg"
+                doneLabel="Sent"
+                resetAfter={500}
+                onAuthenticate={() =>
+                  faceId().then(() => {
+                    setTimeout(() => onRetry?.(), 500)
+                  })}
+                className="w-full max-w-[340px]"
+              >
                 Lock again with Face ID
               </PasskeyButton>
             }

@@ -1,10 +1,8 @@
-// The web app's shared row parts the agent pages use (`components/WhoChip.tsx`, `IllustrationTile`, `FilterTabs`,
-// `TradeRow`), built from `@bluechip/ui` as the app builds them.
-import { AgentAvatar, agentAvatarVariants } from "@bluechip/ui/bluechip/agent-avatar"
+// The web app's row parts the agent pages use (`components/WhoChip.tsx`, `TradeRow`), drawn here because they read
+// the web app's wording maps.
+import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { StatusPill, type StatusTone } from "@bluechip/ui/bluechip/status-pill"
-import { Tabs, TabsCount, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
-import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
 
@@ -42,49 +40,6 @@ export function WhoChip({ source, agent, children }: {
       <Icon name={icon} size={12} />
       {children ?? label}
     </span>
-  )
-}
-
-/** A small pixel illustration on an agent's raised tile, leading a row the way a stock's chip does. */
-export function IllustrationTile({ name }: { readonly name: IllustrationName }) {
-  return (
-    <span aria-hidden className={cn(agentAvatarVariants({ size: "md" }), "mt-0.5 self-start")}>
-      <Illustration name={name} size={22} label="" />
-    </span>
-  )
-}
-
-/** One choice of a filter bar, with how many it shows. */
-export interface FilterOption {
-  readonly value: string
-  readonly label: string
-  readonly count?: number
-  readonly warn?: boolean
-}
-
-/** The one filter bar: segmented tabs, each with its count (hidden at zero). */
-export function FilterBar({ label, value, options, onChange }: {
-  readonly label: string
-  readonly value: string
-  readonly options: ReadonlyArray<FilterOption>
-  readonly onChange: (value: string) => void
-}) {
-  return (
-    <Tabs variant="segmented" value={value} onValueChange={(next) => onChange(String(next))} className="w-auto">
-      <TabsList
-        aria-label={label}
-        className="max-w-full [&_[role=tab]]:h-[30px] [&_[role=tab]]:gap-1.5 [&_[role=tab]]:px-3 [&_[role=tab]]:text-label-sm"
-      >
-        {options.map((option) => (
-          <TabsTab key={option.value} value={option.value}>
-            {option.label}
-            {option.count === undefined || option.count === 0 ?
-              null :
-              <TabsCount className={option.warn === true ? "bg-warn-wash text-warn" : ""}>{option.count}</TabsCount>}
-          </TabsTab>
-        ))}
-      </TabsList>
-    </Tabs>
   )
 }
 

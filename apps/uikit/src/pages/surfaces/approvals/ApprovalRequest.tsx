@@ -57,7 +57,7 @@ export function ApprovalRequest(
       <div className="flex items-center gap-3">
         <AgentAvatar agentId={approval.agentId} size="lg" status="waiting" />
         <b className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em]">
-          <TextMorph>{title}</TextMorph>
+          {title}
         </b>
       </div>
       {flow === "sending" || flow === "filled" ?

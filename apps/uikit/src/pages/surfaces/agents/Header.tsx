@@ -2,18 +2,16 @@
 // Remove, and the confirm that asks before removing it.
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { AGENT_STATES, type AgentState, AgentStatus } from "@bluechip/ui/bluechip/agent-status"
+import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
-import { Spinner } from "@bluechip/ui/components/spinner"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
 import type { ExampleAgent } from "./examples.ts"
+import { faceId } from "./faceId.ts"
 
-/**
- * Who the agent is and what it's doing (when done for today, until when; when paused, that it won't trade), with Pause
- * or Resume in one place and Remove. Only an agent that may trade now can be paused.
- */
+/** Who the agent is and what it's doing, with Pause or Resume in one place and Remove. */
 export function AgentHeader({ agent, state, onRemove }: {
   readonly agent: ExampleAgent
   readonly state: AgentState
@@ -43,25 +41,16 @@ export function AgentHeader({ agent, state, onRemove }: {
         removed={removed}
         className="self-start"
       />
-      <div className="grid min-w-0 flex-[1_1_260px] gap-1">
+      <div className="grid min-w-0 flex-[1_1_220px] gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="truncate text-[22px] font-semibold tracking-[-0.025em]">{agent.name}</h2>
           <AgentStatus state={shown} />
         </div>
-        <span className="text-label-sm text-g-500">
-          {removed ? "Stock picker template, created 24 Aug" : agent.summary}
-        </span>
-        {agent.promise === null || removed ? null : <span className="text-[13.5px] text-g-700">{agent.promise}</span>}
+        <span className="text-label-sm text-g-500">{agent.summary}</span>
         {shown === "stopped" ?
-          (
-            <span className="text-label-sm text-g-600">
-              It used all of today's $250 budget, so it waits until 01:00, midnight UTC.
-            </span>
-          ) :
+          <span className="text-label-sm text-g-600">It used today's budget. It starts again at 01:00.</span> :
           null}
-        {paused
-          ? <span className="text-label-sm text-g-600">It won't trade until you resume it. Nothing was sold.</span>
-          : null}
+        {paused ? <span className="text-label-sm text-g-600">It won't trade until you resume it.</span> : null}
       </div>
       {removed ? null : (
         <div className="flex flex-wrap items-center gap-2">
@@ -69,7 +58,7 @@ export function AgentHeader({ agent, state, onRemove }: {
             (
               <Button variant={paused ? "primary" : "secondary"} size="sm" loading={busy} onClick={toggle}>
                 <Icon name={paused ? "play" : "pause"} size={14} />
-                {paused ? "Resume" : "Pause"}
+                <TextMorph>{paused ? "Resume" : "Pause"}</TextMorph>
               </Button>
             ) :
             null}
@@ -93,28 +82,23 @@ export function AgentHeader({ agent, state, onRemove }: {
 
 /** What needs saying about the agent before anything else, by its state. */
 export function AgentAlerts({ agent, state }: { readonly agent: ExampleAgent; readonly state: AgentState }) {
+  const [dismissed, setDismissed] = useState(false)
+
   switch (state) {
     case "removed":
       return (
         <Alert>
           <AlertTitle>{agent.name} was removed</AlertTitle>
-          <AlertDescription>
-            It can never trade again. This page keeps its history, read only. Your stocks and cash stayed in your
-            account.
-          </AlertDescription>
+          <AlertDescription>It can never trade again. Your stocks and cash stay yours.</AlertDescription>
         </Alert>
       )
     case "unlocked":
       return (
         <Alert variant="warning" icon="unlock">
           <AlertTitle>{agent.name} isn't locked yet</AlertTitle>
-          <AlertDescription>
-            It can't trade until you lock its rules with Face ID. Nothing has been sent to Base.
-          </AlertDescription>
+          <AlertDescription>It can't trade until you lock its rules.</AlertDescription>
           <AlertAction>
-            <Button size="sm">
-              <Icon name="face-id" size={14} />Lock with Face ID
-            </Button>
+            <PasskeyButton size="sm" doneLabel="Locked" onAuthenticate={faceId}>Lock with Face ID</PasskeyButton>
           </AlertAction>
         </Alert>
       )
@@ -122,22 +106,16 @@ export function AgentAlerts({ agent, state }: { readonly agent: ExampleAgent; re
       return (
         <Alert icon="clock">
           <AlertTitle>New rules on their way</AlertTitle>
-          <AlertDescription>
-            The change is on its way to Base. Its current rules stay in force until it lands.
-          </AlertDescription>
+          <AlertDescription>Its current rules apply until the change lands.</AlertDescription>
         </Alert>
       )
     case "expired":
       return (
         <Alert variant="warning" icon="hourglass">
           <AlertTitle>Its rules ran out on 10 Aug</AlertTitle>
-          <AlertDescription>
-            {agent.name} stopped trading. Renew it with Face ID to keep it running with the same rules.
-          </AlertDescription>
+          <AlertDescription>Renew it to keep trading with the same rules.</AlertDescription>
           <AlertAction>
-            <Button size="sm">
-              <Icon name="face-id" size={14} />Renew
-            </Button>
+            <PasskeyButton size="sm" doneLabel="Renewed" onAuthenticate={faceId}>Renew</PasskeyButton>
           </AlertAction>
         </Alert>
       )
@@ -145,21 +123,19 @@ export function AgentAlerts({ agent, state }: { readonly agent: ExampleAgent; re
       return (
         <Alert variant="info" icon="hand">
           <AlertTitle>1 trade waits for your approval</AlertTitle>
-          <AlertDescription>
-            It's over what this agent may do alone, so it sends nothing until you approve or decline with Face ID.
-          </AlertDescription>
+          <AlertDescription>It's over this agent's largest trade.</AlertDescription>
           <AlertAction>
             <Button size="sm">Review</Button>
           </AlertAction>
         </Alert>
       )
     case "active":
-      return (
+      return dismissed ? null : (
         <Alert variant="success">
           <AlertTitle>{agent.name}'s new rules are locked</AlertTitle>
           <AlertDescription>They apply to its next trade.</AlertDescription>
           <AlertAction>
-            <Button variant="ghost" size="sm">Done</Button>
+            <Button variant="ghost" size="sm" onClick={() => setDismissed(true)}>Done</Button>
           </AlertAction>
         </Alert>
       )
@@ -169,41 +145,43 @@ export function AgentAlerts({ agent, state }: { readonly agent: ExampleAgent; re
   }
 }
 
-/** Asks before removing an agent for good; the answer it starts on is "Keep agent". */
-export function RemoveConfirm({ agent, draft = false, failed = false, onKeep }: {
+/** Asks before removing an agent for good, starting on Keep agent; a locked agent's removal is signed. */
+export function RemoveConfirm({ agent, draft = false, onKeep, onRemoved }: {
   readonly agent: ExampleAgent
   readonly draft?: boolean
-  readonly failed?: boolean
   readonly onKeep?: () => void
+  readonly onRemoved?: () => void
 }) {
-  const [signing, setSigning] = useState(false)
-
   return (
     <section className="grid gap-2.5 rounded-lg bg-[linear-gradient(180deg,#fff,var(--color-loss-wash))] p-[18px] shadow-[inset_0_0_0_1px_var(--color-loss-line)]">
       <b className="text-[15px] font-semibold">Remove {agent.name}?</b>
       <p className="text-[13.5px] text-g-700">
         {draft ?
-          "It was never locked, so it never traded. Nothing changes in your account." :
-          "It stops right away and can never trade again, and its automations are deleted with it. Your stocks and cash stay in your account; nothing is sold. Its history stays here."}
+          "It never traded, so nothing changes in your account." :
+          "It stops now and its automations are deleted. Your stocks and cash stay, and nothing is sold."}
       </p>
-      {failed ?
-        <p role="alert" className="text-label text-loss">You cancelled Face ID. Nothing was sent.</p> :
-        null}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" disabled={signing} onClick={onKeep}>Keep agent</Button>
-        <Button
-          variant="danger"
-          size="sm"
-          disabled={signing}
-          aria-busy={signing || undefined}
-          onClick={() => {
-            setSigning(true)
-            setTimeout(() => setSigning(false), 1400)
-          }}
-        >
-          {signing ? <Spinner size={14} /> : <Icon name={draft ? "trash" : "face-id"} size={14} />}
-          <TextMorph>{signing ? "Waiting for Face ID…" : "Remove agent"}</TextMorph>
-        </Button>
+        <Button variant="secondary" size="sm" onClick={onKeep}>Keep agent</Button>
+        {draft ?
+          (
+            <Button variant="danger" size="sm" onClick={onRemoved}>
+              <Icon name="trash" size={14} />Remove agent
+            </Button>
+          ) :
+          (
+            <PasskeyButton
+              variant="danger"
+              size="sm"
+              doneLabel="Removed"
+              resetAfter={600}
+              onAuthenticate={() =>
+                faceId().then(() => {
+                  setTimeout(() => onRemoved?.(), 600)
+                })}
+            >
+              Remove agent
+            </PasskeyButton>
+          )}
       </div>
     </section>
   )

@@ -1,49 +1,28 @@
 import { KitPage } from "../../kit/Page.tsx"
-import {
-  AgentAlertsSection,
-  AgentAvatarSection,
-  AgentHeaderSection,
-  AgentListCardSection,
-  AgentListToolbarSection,
-  AgentStatusSection,
-  AgentTabsSection,
-  RemoveConfirmSection
-} from "./agents/IdentitySections.tsx"
-import { ScreenSection } from "./agents/ScreenSection.tsx"
+import { AgentCardSection, AgentHeaderSection, AgentStatusSection } from "./agents/AgentSections.tsx"
 import {
   AgentTradesSection,
-  ChangeRowsSection,
   JournalSection,
-  LimitCardSection,
   ResultsSection,
-  SessionHistorySection,
+  RuleChangesSection,
+  TradesInLineSection,
   TradeWithAgentSection,
   UsageSection
 } from "./agents/TabSections.tsx"
 
 export function AgentsPage() {
   return (
-    <KitPage
-      title="Agents"
-      intro="Your agents as the app shows them: the list, an agent's page with its overview, automations, journal, results, usage and history, and changing its rules. Every agent, amount and trade here is an example."
-    >
-      <ScreenSection />
+    <KitPage title="Agents" intro="An agent, what it does, and what it did.">
+      <AgentCardSection />
       <AgentStatusSection />
-      <AgentAvatarSection />
-      <AgentListCardSection />
-      <AgentListToolbarSection />
       <AgentHeaderSection />
-      <AgentAlertsSection />
-      <RemoveConfirmSection />
-      <AgentTabsSection />
       <TradeWithAgentSection />
+      <TradesInLineSection />
       <UsageSection />
-      <LimitCardSection />
       <JournalSection />
       <ResultsSection />
       <AgentTradesSection />
-      <SessionHistorySection />
-      <ChangeRowsSection />
+      <RuleChangesSection />
     </KitPage>
   )
 }

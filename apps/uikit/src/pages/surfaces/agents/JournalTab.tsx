@@ -1,25 +1,32 @@
-// An agent's Journal tab (`features/agents/components/detail/journal/`): what it did and why, newest first by day: its
-// trades with their moments, its automations' runs and judgments, and each time its rules changed.
+// An agent's Journal tab (`features/agents/components/detail/journal/`): what it did and why, newest first by day.
+import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { IllustrationTile } from "@bluechip/ui/bluechip/illustration-tile"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { PageSection } from "@bluechip/ui/layout/page-section"
 import { useState } from "react"
 import type { ExampleAgent } from "./examples.ts"
-import { IllustratedEmpty, LoadProblem, PageSection } from "./frame.tsx"
-import { DayHeading, Decided, FilterBar, IllustrationTile, TradeRow, WhoChip, Why } from "./parts.tsx"
+import { DayHeading, Decided, TradeRow, WhoChip, Why } from "./parts.tsx"
+import { useRetry } from "./useRetry.ts"
 
 const FILTERS = [
   { value: "all", label: "All" },
   { value: "trades", label: "Trades", count: 3 },
-  { value: "automations", label: "Automations", count: 1 },
+  { value: "automations", label: "Runs", count: 1 },
   { value: "rules", label: "Rules", count: 1 }
-]
+] as const
+
+type Filter = (typeof FILTERS)[number]["value"]
 
 /** The journal's lines for one example day and the one before it. */
-function Lines({ agent, filter }: { readonly agent: ExampleAgent; readonly filter: string }) {
-  const shows = (kind: string) => filter === "all" || filter === kind
+function Lines({ agent, filter }: { readonly agent: ExampleAgent; readonly filter: Filter }) {
+  const shows = (kind: Filter) => filter === "all" || filter === kind
+  const [older, setOlder] = useState(false)
 
   return (
     <>
@@ -108,7 +115,7 @@ function Lines({ agent, filter }: { readonly agent: ExampleAgent; readonly filte
                   {agent.stocks.map((symbol) => <TickerChip key={symbol} symbol={symbol} size="sm" />)}
                 </span>
                 <a
-                  href="#screen"
+                  href="#rule-changes"
                   className="inline-flex w-fit items-center gap-1 text-label-sm font-semibold text-blue"
                 >
                   What changed<Icon name="arrow-right" size={13} />
@@ -118,26 +125,46 @@ function Lines({ agent, filter }: { readonly agent: ExampleAgent; readonly filte
             null}
         </ul>
       </section>
-      <div className="grid border-t border-g-100 p-2.5">
-        <Button variant="ghost" size="sm">Show older entries</Button>
-      </div>
+      {older ?
+        (
+          <section aria-label="Mon 24 Nov">
+            <DayHeading>Mon 24 Nov</DayHeading>
+            <ul>
+              <TradeRow
+                lead={<TickerChip symbol="MSFT" size="md" className="mt-0.5 self-start" />}
+                title="Buy $50 of Microsoft"
+                status={<StatusPill tone="positive">Filled</StatusPill>}
+                time="10:00"
+              >
+                <Why>Its Monday buy.</Why>
+              </TradeRow>
+            </ul>
+          </section>
+        ) :
+        (
+          <div className="grid border-t border-g-100 p-2.5">
+            <Button variant="ghost" size="sm" onClick={() => setOlder(true)}>Show older entries</Button>
+          </div>
+        )}
     </>
   )
 }
 
 /** The tab in one of its states, filtered by kind. */
-export function JournalTab({ agent, state }: {
+export function JournalTab({ agent, state: initial }: {
   readonly agent: ExampleAgent
   readonly state: "loaded" | "loading" | "empty" | "error"
 }) {
-  const [filter, setFilter] = useState("all")
+  const [filter, setFilter] = useState<Filter>("all")
+  const [state, retry] = useRetry(initial, "loading", "loaded")
 
   return (
     <PageSection
       title="Journal"
-      description="What it did and why, in bluechip's words, as it happened."
-      actions={<FilterBar label="Show" value={filter} onChange={setFilter} options={FILTERS} />}
+      description="What it did and why."
+      level="h3"
     >
+      <FilterTabs label="Show" value={filter} onChange={setFilter} options={FILTERS} className="justify-self-start" />
       <div className="overflow-hidden rounded-lg bg-white shadow-e2">
         {state === "loading" ?
           (
@@ -146,12 +173,11 @@ export function JournalTab({ agent, state }: {
             </div>
           ) :
           state === "error" ?
-          <LoadProblem what="its journal" size="sm" /> :
+          <LoadProblem what="its journal" size="sm" onRetry={retry} /> :
           state === "empty" ?
           (
             <IllustratedEmpty illustration="notebook" variant="plain" title="Nothing written yet">
-              What {agent.name}{" "}
-              does and why, its automations' runs and each change to its rules are written here as they happen.
+              What {agent.name} does, and why, shows up here.
             </IllustratedEmpty>
           ) :
           <Lines agent={agent} filter={filter} />}

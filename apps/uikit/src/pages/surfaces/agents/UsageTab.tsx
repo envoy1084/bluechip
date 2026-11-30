@@ -1,16 +1,24 @@
-// An agent's Usage tab (`features/agents/components/detail/UsageCard.tsx`, `usage/UsageHero.tsx`, `usage/LimitCard.tsx`):
-// how much room it has left today, the time until its counts reset, then each limit as a card. The app's dial against
-// the day (`usage-dial`) and each card's bar (`usage-meter`) are left out of the kit.
+// An agent's Usage tab (`features/agents/components/detail/usage/UsageHero.tsx`, `LimitCard.tsx`): room left today
+// with its budget on a dial against the day, the time until its counts reset, then each limit as a card.
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
+import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
+import { PageSection } from "@bluechip/ui/layout/page-section"
+import { formatDollars } from "@bluechip/ui/lib/agent-limits"
 import { NumberRoll } from "@bluechip/ui/motion/number-roll"
+import { useEffect, useState } from "react"
 import { type ExampleAgent, type ExampleLimit, LIMITS } from "./examples.ts"
-import { IllustratedEmpty, PageSection } from "./frame.tsx"
+import { useRetry } from "./useRetry.ts"
 
-/** One limit as a card: what it counts, how much is used, and what's left, pinned to the bottom. */
-export function LimitCard({ limit }: { readonly limit: ExampleLimit }) {
+const BUDGET = 250
+const DAY_GONE = 0.58
+
+/** One limit as a card: what it counts, how much is used on a bar against the day, and what's left. */
+function LimitCard({ limit, used = limit.used }: { readonly limit: ExampleLimit; readonly used?: number }) {
   return (
     <section aria-label={limit.title} className="flex flex-col gap-4 rounded-lg bg-white p-5 shadow-e2">
       <header className="flex items-center justify-between gap-3">
@@ -22,96 +30,123 @@ export function LimitCard({ limit }: { readonly limit: ExampleLimit }) {
       </header>
       <div className="flex items-baseline gap-1.5">
         <NumberRoll
-          value={limit.used}
+          value={used}
           {...(limit.format === undefined ? {} : { format: limit.format })}
           className="text-[28px] leading-none font-semibold tracking-[-0.03em]"
         />
         <span className="text-label text-g-500 tabular-nums">{limit.of}</span>
       </div>
-      <p className="mt-auto border-t border-g-100 pt-3 text-label-sm text-g-600">{limit.footer}</p>
+      {limit.limit === null ? null : <UsageMeter compact used={used} limit={limit.limit} dayGone={DAY_GONE} />}
+      <p className="mt-auto border-t border-g-100 pt-3 text-label-sm text-g-600">
+        {typeof limit.footer === "string" ? limit.footer : limit.footer(used)}
+      </p>
     </section>
   )
 }
 
-/** Today at a glance: room left in a headline and a sentence, and the time until its counts start again. */
-export function UsageHero({ agent, used = false }: { readonly agent: ExampleAgent; readonly used?: boolean }) {
+/** The time left until midnight UTC, ticking each second. */
+function Countdown({ stopped }: { readonly stopped: boolean }) {
+  const [left, setLeft] = useState(10 * 3600 + 4 * 60 + 31)
+
+  useEffect(() => {
+    const timer = setInterval(() => setLeft((now) => Math.max(0, now - 1)), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const clock = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60]
+    .map((part) => String(part).padStart(2, "0")).join(":")
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3.5 py-2.5 surface-well">
+      <Icon name="clock" size={16} className="text-blue" />
+      <span className="text-label-sm text-g-600">{stopped ? "Starts again in" : "Its limits reset in"}</span>
+      <span role="timer" className="text-[17px] leading-none font-semibold tracking-[-0.01em] tabular-nums">
+        {clock}
+      </span>
+      <span className="text-label-sm text-g-500">at 01:00</span>
+    </div>
+  )
+}
+
+/** Today at a glance: room left in a headline, the countdown, and the budget on a dial against the day. */
+function UsageHero({ agent, spent, trades }: {
+  readonly agent: ExampleAgent
+  readonly spent: number
+  readonly trades: number
+}) {
+  const used = spent >= BUDGET
+
   return (
     <section
       aria-label="Room left today"
-      className="grid items-center gap-6 rounded-lg bg-white p-5 shadow-e2 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6"
+      className="grid items-center gap-6 rounded-lg bg-white p-5 shadow-e2 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:p-6"
     >
-      <Illustration
-        name={used ? "moon" : "hourglass"}
-        variant="halftone"
-        size={148}
-        animate
-        className="justify-self-center max-sm:hidden"
-      />
       <div className="grid content-center gap-4">
         <div className="grid gap-2">
           {used ?
             <StatusPill tone="negative">Used up</StatusPill> :
             <StatusPill tone="positive">Plenty left</StatusPill>}
           <h4 className="text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] text-balance">
-            {used ? "Done for today" : "$110 left to spend today"}
+            {used ? "Done for today" : `${formatDollars(BUDGET - spent)} left to spend today`}
           </h4>
           <p className="max-w-[56ch] text-body-sm text-pretty text-g-600">
             {used ?
-              `${agent.name} used all of today's $50 budget, so it waits until 01:00.` :
-              `${agent.name} has spent $140 of its $250 budget and made 4 of its 12 trades, with 58% of the day gone.`}
+              `${agent.name} used all of today's budget.` :
+              `${agent.name} has spent ${formatDollars(spent)} of ${
+                formatDollars(BUDGET)
+              } and made ${trades} of 12 trades.`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3.5 py-2.5 surface-well">
-          <Icon name="clock" size={16} className="text-blue" />
-          <span className="text-label-sm text-g-600">{used ? "Starts again in" : "Its limits reset in"}</span>
-          <span role="timer" className="text-[17px] leading-none font-semibold tracking-[-0.01em] tabular-nums">
-            10:04:31
-          </span>
-          <span className="text-label-sm text-g-500">at 01:00, midnight UTC</span>
-        </div>
+        <Countdown stopped={used} />
       </div>
+      <UsageMeter
+        variant="dial"
+        label="Daily budget"
+        used={Math.min(spent, BUDGET)}
+        limit={BUDGET}
+        dayGone={DAY_GONE}
+        format={(value) => formatDollars(value)}
+        className="justify-self-center"
+      />
     </section>
   )
 }
 
-/** The tab in one of its states. */
-export function UsageTab({ agent, state }: {
+/** The tab in one of its states; `spent` and `trades` are today's, which the kit's controls change. */
+export function UsageTab({ agent, state: initial, spent = 140, trades = 4 }: {
   readonly agent: ExampleAgent
   readonly state: "loaded" | "used" | "loading" | "error" | "ended"
+  readonly spent?: number
+  readonly trades?: number
 }) {
+  const [state, retry] = useRetry(initial, "loading", "loaded")
+
   if (state === "ended") {
     return (
       <IllustratedEmpty illustration="hourglass" title="Nothing to count">
-        {agent.name}'s session has ended, so nothing counts against its limits now.
+        {agent.name}'s session has ended.
       </IllustratedEmpty>
     )
   }
 
   return (
-    <PageSection
-      title="Today's usage"
-      description="Read from Base: the counts its policies check before every trade. The tick on a bar is how much of the day has gone."
-    >
+    <PageSection title="Today's usage" description="Read from Base before every trade." level="h3">
       {state === "loading" ?
         (
           <div aria-busy className="grid gap-4">
             <SkeletonBlock className="h-[244px] w-full rounded-lg" />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {["a", "b", "c"].map((key) => <SkeletonBlock key={key} className="h-[186px] w-full rounded-lg" />)}
-            </div>
+            <SkeletonBlock className="h-[186px] w-full rounded-lg" />
           </div>
         ) :
         state === "error" ?
+        <LoadProblem what="its usage" variant="card" onRetry={retry} /> :
         (
-          <p className="rounded-lg bg-white p-5 text-body-sm text-g-600 shadow-e2">
-            We couldn't read its usage from Base just now. Try again in a moment.
-          </p>
-        ) :
-        (
-          <div className="grid gap-4">
-            <UsageHero agent={agent} used={state === "used"} />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {LIMITS.map((limit) => <LimitCard key={limit.title} limit={limit} />)}
+          <div className="grid gap-4 @container">
+            <UsageHero agent={agent} spent={state === "used" ? BUDGET : spent} trades={trades} />
+            <div className="grid gap-4 @xl:grid-cols-2 @[640px]:grid-cols-3">
+              {LIMITS.map((limit, index) => (
+                <LimitCard key={limit.title} limit={limit} {...(index === 0 ? { used: trades } : {})} />
+              ))}
             </div>
           </div>
         )}
