@@ -16,11 +16,7 @@ commit-msg:
       run: pnpm exec commitlint --edit {1}
 
 # The fast checks only: CI runs the whole suite (devnet, server, browser) on every push.
-# Skipped on `v1`, the rebuild branch: its phases run only their own tests, and its last phase runs everything and
-# removes this skip.
 pre-push:
-  skip:
-    - ref: v1
   jobs:
     - name: check
       run: pnpm lint && pnpm typecheck && pnpm test:fast
