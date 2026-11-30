@@ -9,6 +9,7 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, valueOf } from "@bluechip/domain/market/Units"
 import { notificationOfAdjustment } from "@bluechip/domain/notifications/LedgerDrafts"
 import { and, eq, gt, gte, inArray, min, or, sql, sum } from "drizzle-orm"
+import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -81,6 +82,8 @@ export class Reconciliation extends Context.Service<Reconciliation, {
       const live = yield* LiveEvents
       const outbox = yield* NotificationOutbox
       const balances = yield* AccountBalances
+      // Without the chain watch, its cursors say nothing about this chain: balances are read at the head.
+      const watching = yield* Config.Boolean("CHAIN_WATCH_ENABLED").pipe(Config.withDefault(true))
 
       // The deposits told to analytics: each with whether it was the first, and the first one also as `first_funded`,
       // with what the person has put in overall as a range.
