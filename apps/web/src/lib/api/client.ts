@@ -42,7 +42,7 @@ const followSession = (status: number, url: string) =>
 // (a rate limit, the faucet's) aren't one, and the caller still gets every 429 as its typed error.
 const reportRefusal = (body: Effect.Effect<unknown, unknown>) =>
   body.pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(LimitReached)),
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.toCodecJson(LimitReached))),
     Effect.tap((refusal) => Effect.sync(() => reportLimitReached(refusal))),
     Effect.ignore
   )
