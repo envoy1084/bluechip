@@ -1,5 +1,5 @@
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
-import { MixBar, mixColor } from "@bluechip/ui/bluechip/mix-bar"
+import { AllocationBar, allocationColor } from "@bluechip/ui/bluechip/allocation-bar"
 import { MoneyCard as MoneyCardFrame, MoneyCardSkeleton } from "@bluechip/ui/bluechip/portfolio-summary"
 import { Sparkline, sparklineTone } from "@bluechip/ui/bluechip/sparkline"
 import { Button } from "@bluechip/ui/components/button"
@@ -72,11 +72,11 @@ export function MoneyCard() {
     >
       {parts.length === 0 ? null : (
         <div className="grid gap-2">
-          <MixBar parts={parts} />
+          <AllocationBar parts={parts} />
           <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label-sm" aria-hidden>
             {parts.map((part, index) => (
               <li key={part.id} className="flex items-center gap-1.5">
-                <i className="size-2 rounded-full" style={{ background: mixColor(part.id) }} />
+                <i className="size-2 rounded-full" style={{ background: allocationColor(part.id) }} />
                 <span className="text-g-700">{part.label}</span>
                 <span className="text-g-500 tabular-nums">{percents[index]}%</span>
               </li>
