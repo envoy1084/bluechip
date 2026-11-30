@@ -11,6 +11,7 @@ import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
 import { NotFound } from "@bluechip/domain/Errors"
 import type { AgentId, ConversationId } from "@bluechip/domain/Ids"
+import { limitSentence } from "@bluechip/domain/plans/Limits"
 import { Caller } from "@bluechip/domain/tools/Caller"
 import { riskOf } from "@bluechip/domain/tools/Risk"
 import * as AgUi from "effect/ai/AgUi"
@@ -46,6 +47,7 @@ import { Analytics } from "../analytics/Analytics.ts"
 import { ConversationMemory } from "../memory/ConversationMemory.ts"
 import { Memories } from "../memory/Memories.ts"
 import { MemoryExtractor } from "../memory/MemoryExtractor.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { AssistantModels } from "./AssistantModels.ts"
 import { AssistantToolkit } from "./AssistantTools.ts"
@@ -112,6 +114,7 @@ export class Assistant extends Context.Service<Assistant, {
       const cards = yield* Cards
       const memories = yield* Memories
       const budgets = yield* Budgets
+      const entitlements = yield* Entitlements
       const agents = yield* Agents
       const models = yield* AssistantModels
       const extractor = yield* MemoryExtractor
@@ -233,6 +236,14 @@ export class Assistant extends Context.Service<Assistant, {
 
         const round = (step: number, prompt: Prompt.Prompt): Stream.Stream<AgUiSchema.Event> =>
           Stream.unwrap(Effect.gen(function*() {
+            // A turn counts once, at its first round; past the plan's turns it ends with the reason.
+            if (step === 0) {
+              const refused = yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: input.runId }).pipe(
+                Effect.flip,
+                Effect.option
+              )
+              if (refused._tag === "Some") return stop("budget", limitSentence(refused.value, null))
+            }
             if (isSpent(yield* budgets.today(owner))) {
               yield* count(AssistantTurns, { surface: context.surface, outcome: "budget_spent" })
               traced.error = "budget_spent"

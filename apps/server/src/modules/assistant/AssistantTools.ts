@@ -43,6 +43,7 @@ import { Recall } from "../memory/Recall.ts"
 import { SavedTemplates } from "../policies/SavedTemplates.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { valueHoldings } from "../portfolio/Valuation.ts"
+import { AccountToolsLive } from "./AccountTools.ts"
 import { Cards } from "./Cards.ts"
 import { PerformanceToolsLive } from "./PerformanceTools.ts"
 
@@ -489,4 +490,4 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
 }))
 
 /** Every handler of bluechip's toolkit. */
-export const AssistantToolsLive = Layer.merge(CoreToolsLive, PerformanceToolsLive)
+export const AssistantToolsLive = Layer.mergeAll(CoreToolsLive, PerformanceToolsLive, AccountToolsLive)
