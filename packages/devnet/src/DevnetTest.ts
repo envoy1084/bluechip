@@ -17,7 +17,7 @@ declare module "vitest" {
   }
 }
 
-const withChain = <E, R>(devnet: Layer.Layer<Devnet, E, R>) => {
+const withChain = <A, E, R>(devnet: Layer.Layer<Devnet | A, E, R>) => {
   // Fresh: the chain layer is memoized, and a shared one would talk to another devnet's chain.
   const chain = Layer.provideMerge(Layer.fresh(Devnet.layerChain), devnet)
   return Layer.provideMerge(TestAgents.layer, chain)

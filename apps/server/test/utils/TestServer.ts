@@ -32,6 +32,7 @@ import { ApiRoutes } from "../../src/roles/Api.ts"
 import { FeaturesLive } from "../../src/roles/Features.ts"
 import { AssistantLive, AutomationsLive, NotifyLive, TradingLive } from "../../src/roles/Workers.ts"
 import { TestAlpaca } from "./TestAlpaca.ts"
+import { TestClocks } from "./TestClocks.ts"
 import { TestConfig } from "./TestConfig.ts"
 import { dropEngineTables, testRunner } from "./TestEngine.ts"
 import { TestDatabase, TestObjectStorage, TestValkey } from "./TestStores.ts"
@@ -47,8 +48,8 @@ const NoModels = Layer.succeed(
 
 const engine = (prefix: string) => Layer.merge(testRunner("all", prefix), dropEngineTables(prefix))
 
-/** The server, its services and the devnet, for a test file: `prefix` names its engine's tables. */
-export const TestServer = (prefix: string) =>
+// The server and its services over the test stores, on whichever devnet is given.
+const server = (prefix: string) =>
   Layer.mergeAll(
     HttpRouter.serve(ApiRoutes, { disableLogger: true, disableListenLog: true }).pipe(
       Layer.provideMerge(NodeHttpServer.layerTest)
@@ -74,6 +75,15 @@ export const TestServer = (prefix: string) =>
     )),
     Layer.provideMerge(Layer.mergeAll(TestDatabase, TestValkey(), engine(prefix), TestAlpaca, TestObjectStorage)),
     Layer.provideMerge(Layer.merge(AppConfig.layer, TelemetryConfig.layer)),
-    Layer.provide(TestConfig),
-    Layer.provideMerge(DevnetTest.layer)
+    Layer.provide(TestConfig)
   )
+
+/** The server, its services and this worker's devnet, for a test file: `prefix` names its engine's tables. */
+export const TestServer = (prefix: string) => server(prefix).pipe(Layer.provideMerge(DevnetTest.layer))
+
+/**
+ * The server on a devnet of the file's own, with `TestClocks` moving the chain, Alto and the server's clock ahead
+ * together, for tests that wait on time.
+ */
+export const TestServerIsolated = (prefix: string) =>
+  server(prefix).pipe(Layer.provideMerge(TestClocks.layer.pipe(Layer.provideMerge(DevnetTest.layerIsolated))))
