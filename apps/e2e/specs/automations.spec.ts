@@ -136,6 +136,7 @@ test.describe("automation editor", () => {
 
     await page.getByRole("button", { name: "Edit", exact: true }).click()
     const sheet = page.getByRole("dialog", { name: "Edit Before the edit" })
+    await expect(sheet.getByRole("button", { name: "Save changes" })).toBeEnabled()
     await sheet.getByRole("textbox", { name: "Name" }).fill("After the edit")
     await sheet.getByRole("button", { name: "Save changes" }).click()
 
@@ -213,6 +214,7 @@ test.describe("an agent's automations", () => {
     await page.getByRole("main").getByRole("link", { name: "Automations", exact: true }).click()
     await page.getByRole("region", { name: "Automations", exact: true }).getByRole("link", { name: "New automation" })
       .first().click()
+    await expect(page.getByRole("button", { name: "Save automation" })).toBeEnabled()
     await page.getByRole("textbox", { name: "Name" }).fill("Picker's Monday")
     await page.getByRole("button", { name: "Save automation" }).click()
     await expect(page).toHaveURL(/\/automations\/automation_[0-9a-z]+$/)
