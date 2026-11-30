@@ -27,7 +27,14 @@ function Line({ intent: fetched }: Readonly<{ intent: Intent }>) {
     <div className="grid gap-1 rounded-[10px] px-3 py-2.5 surface-well">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex flex-wrap items-center gap-2">
-          <Icon name={intent.leg.side === "buy" ? "arrow-down-right" : "arrow-up-right"} size={14} />
+          <Icon
+            name={intent.leg.side === "buy" ?
+              "arrow-down-right" :
+              intent.leg.side === "sell" ?
+              "arrow-up-right" :
+              "arrow-right"}
+            size={14}
+          />
           <b className="text-label font-semibold text-ink">{describeLeg(intent.leg, nameOf)}</b>
           <StatusPill tone={status.tone}>{status.label}</StatusPill>
         </span>

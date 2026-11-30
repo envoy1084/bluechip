@@ -8,11 +8,12 @@ import {
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { bpsPercent, shareCount, usdcDollars } from "./amounts.ts"
 import { passkeyProblem } from "./passkeyProblem.ts"
+import { nothingDone, type TradeSide } from "./tradeOutcome.ts"
 import { unavailableProblem } from "./unavailableProblem.ts"
 
 /** Why a trade didn't start, in words: nothing moved in any of these. */
-export const tradeProblem = (error: unknown, side: "buy" | "sell"): string => {
-  const nothing = side === "buy" ? "Nothing was bought." : "Nothing was sold."
+export const tradeProblem = (error: unknown, side: TradeSide): string => {
+  const nothing = nothingDone(side)
   if (error instanceof InsufficientCash) return `You have ${formatMoney(usdcDollars(error.available))} in cash.`
   if (error instanceof InsufficientShares) return `You have ${formatShareCount(shareCount(error.available))} to sell.`
   if (error instanceof QuoteUnavailable) {

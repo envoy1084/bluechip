@@ -41,9 +41,10 @@ export const mixShifts = (portfolio: Portfolio, legs: ReadonlyArray<Intent>): Re
       price === null ?
       ZERO :
       valueOf(leg.amount.shares, price)
+    // A switch moves the same dollars from one stock to the other, through cash in the same operation.
     const signed = leg.side === "buy" ? amount : -amount
     move(leg.symbol, signed)
-    move("cash", -signed)
+    move(leg.side === "switch" ? leg.to : "cash", -signed)
   }
 
   const share = (value: bigint) => Number(value * BigInt(10_000) / total) / 100

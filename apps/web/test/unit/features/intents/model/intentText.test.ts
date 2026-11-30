@@ -1,0 +1,51 @@
+import { Conflict, QuoteUnavailable } from "@bluechip/domain/Errors"
+import type { Leg } from "@bluechip/domain/intents/Intent"
+import { Shares, Usdc } from "@bluechip/domain/market/Units"
+import { assert, describe, it } from "@effect/vitest"
+import { intentProblem, sentLeg } from "../../../../../src/features/intents/model/intentText.ts"
+import { nameOf } from "../../../../fixtures/stockNames.ts"
+
+describe("sentLeg", () => {
+  it.each<{ name: string; leg: Leg; expected: ReturnType<typeof sentLeg> }>(
+    [
+      {
+        name: "a buy of dollars",
+        leg: { symbol: "AAPL", side: "buy", amount: { usdc: Usdc.make(BigInt(50_000_000)) } },
+        expected: { side: "buy", usdc: BigInt(50_000_000), name: "Apple" }
+      },
+      {
+        name: "a sell of shares",
+        leg: { symbol: "AAPL", side: "sell", amount: { shares: Shares.make(BigInt(200_000_000)) } },
+        expected: { side: "sell", usdc: null, name: "Apple" }
+      },
+      {
+        name: "a switch, with both stocks",
+        leg: { symbol: "AAPL", side: "switch", to: "NVDA", amount: { shares: Shares.make(BigInt(200_000_000)) } },
+        expected: { side: "switch", usdc: null, name: "Apple to Nvidia" }
+      }
+    ]
+  )("$name", ({ expected, leg }) => {
+    assert.deepStrictEqual(sentLeg({ leg }, nameOf), expected)
+  })
+})
+
+describe("intentProblem", () => {
+  it.each(
+    [
+      {
+        name: "the agent busy",
+        error: new Conflict({ reason: "agentBusy" }),
+        side: "buy",
+        expected: "This agent can't trade right now: it's paused, its rules ran out, or it isn't locked or is changing."
+      },
+      {
+        name: "a switch too small to trade",
+        error: new QuoteUnavailable({ symbol: "AAPL", reason: "belowMinimum" }),
+        side: "switch",
+        expected: "The smallest trade is $1. Nothing was switched."
+      }
+    ] as const
+  )("$name", ({ error, expected, side }) => {
+    assert.strictEqual(intentProblem(error, side), expected)
+  })
+})

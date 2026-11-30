@@ -1,7 +1,6 @@
 import { describeLeg } from "@bluechip/domain/intents/Describe"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Link } from "@tanstack/react-router"
@@ -15,12 +14,13 @@ import { useLatestIntent } from "../../hooks/useLatestIntent.ts"
 import { clockTime, shownDecision } from "../../model/intentText.ts"
 import { DecisionLine } from "../DecisionLine.tsx"
 import { FilledTrade } from "../FilledTrade.tsx"
+import { LegChips } from "../LegChips.tsx"
 import { CancelIntentButton } from "./CancelIntentButton.tsx"
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 /**
- * One trade the agent was asked for, on the shared trade row: the stock, the trade and where it stands, who asked and why, what its policies
+ * One trade the agent was asked for, on the shared trade row: the stock, the trade and where it stands, who asked and why, what its rules
  * decided, what it filled at, and the trades planned with it (`plannedWith`, those on the same page).
  */
 export function ActivityRow(
@@ -39,7 +39,7 @@ export function ActivityRow(
 
   return (
     <TradeRow
-      lead={<TickerChip symbol={intent.leg.symbol} size="md" className="mt-0.5 self-start" />}
+      lead={<LegChips leg={intent.leg} size="md" className="mt-0.5 self-start" />}
       title={describeLeg(intent.leg, nameOf)}
       status={waitingForYou ? null : status}
       time={{ at: DateTime.toDateUtc(intent.createdAt), text: clockTime(intent.createdAt) }}

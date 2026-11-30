@@ -1,5 +1,6 @@
 // How a trade reads from the moment it's sent to its end, yours or an agent's: one line while Base takes it, then
 // what it did or that nothing moved.
+import type { Leg } from "@bluechip/domain/intents/Intent"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { shareCount, usdcDollars } from "./amounts.ts"
 
@@ -12,11 +13,26 @@ interface TradeOutcomeText {
   readonly description: string
 }
 
+/** Which way a trade goes: a buy, a sell, or a switch from one stock to another. */
+export type TradeSide = Leg["side"]
+
+const NOTHING_MOVED: Readonly<Record<TradeSide, string>> = {
+  buy: "Nothing was bought. Your cash is where it was.",
+  sell: "Nothing was sold. Your stocks are where they were.",
+  switch: "Nothing was switched. Your stocks are where they were."
+}
+
+const NOTHING_DONE: Readonly<Record<TradeSide, string>> = {
+  buy: "Nothing was bought.",
+  sell: "Nothing was sold.",
+  switch: "Nothing was switched."
+}
+
+/** "Nothing was bought.", after why a trade didn't start. */
+export const nothingDone = (side: TradeSide): string => NOTHING_DONE[side]
+
 /** "Nothing was bought. Your cash is where it was.", for a trade that ended without moving money. */
-export const nothingMoved = (side: "buy" | "sell"): string =>
-  side === "buy"
-    ? "Nothing was bought. Your cash is where it was."
-    : "Nothing was sold. Your stocks are where they were."
+export const nothingMoved = (side: TradeSide): string => NOTHING_MOVED[side]
 
 /** A sent trade in words: "Buy $50.00 of Apple" for a buy, by its shares for a sell ("Sell 0.25 shares of Nvidia"). */
 export const describeTrade = (
@@ -27,48 +43,47 @@ export const describeTrade = (
     ? `Buy ${formatMoney(usdcDollars(trade.usdc))} of ${name}`
     : `Sell ${formatShareCount(shareCount(trade.shares))} of ${name}`
 
+const VERBS = {
+  buy: ["Buy", "Buying", "Bought"],
+  sell: ["Sell", "Selling", "Sold"],
+  switch: ["Switch", "Switching", "Switched"],
+  mixed: ["Trade", "Trading", "Traded"]
+} as const
+
+const FILLED: Readonly<Record<TradeSide, string>> = {
+  buy: "It's in your portfolio.",
+  sell: "The cash is in your account.",
+  switch: "Your portfolio is up to date."
+}
+
 /**
  * The end state's words for a trade described as "Buy $50 of Apple": "Buying $50 of Apple" while it's on its way,
  * "Bought $50 of Apple" once filled, or that it didn't go through and nothing moved.
  */
-export const tradeOutcome = (stage: TradeStage, side: "buy" | "sell", described: string): TradeOutcomeText => {
-  const rest = described.replace(/^(Buy|Sell) /, "")
+export const tradeOutcome = (stage: TradeStage, side: TradeSide, described: string): TradeOutcomeText => {
+  const [, going, done] = VERBS[side]
+  const rest = described.replace(/^(Buy|Sell|Switch) /, "")
 
-  if (stage === "filled") {
-    return {
-      tone: "success",
-      title: `${side === "buy" ? "Bought" : "Sold"} ${rest}`,
-      description: side === "buy" ? "It's in your portfolio." : "The cash is in your account."
-    }
-  }
+  if (stage === "filled") return { tone: "success", title: `${done} ${rest}`, description: FILLED[side] }
   if (stage === "failed") {
     return {
       tone: "failure",
-      title: side === "buy" ? "Your buy didn't go through" : "Your sell didn't go through",
+      title: `Your ${side} didn't go through`,
       description: `Base didn't take it. ${nothingMoved(side)}`
     }
   }
-  return {
-    tone: "pending",
-    title: `${side === "buy" ? "Buying" : "Selling"} ${rest}`,
-    description: "Base confirms it in a couple of seconds."
-  }
+  return { tone: "pending", title: `${going} ${rest}`, description: "Base confirms it in a couple of seconds." }
 }
 
 interface SentLeg {
-  readonly side: "buy" | "sell"
+  readonly side: TradeSide
   /** Set for a buy of a dollar amount. */
   readonly usdc: bigint | null
+  /** The stock's name; a switch's is both stocks: "Apple to Nvidia". */
   readonly name: string
 }
 
 const nameList = new Intl.ListFormat("en-GB", { type: "conjunction" })
-
-const VERBS = {
-  buy: ["Buy", "Buying", "Bought"],
-  sell: ["Sell", "Selling", "Sold"],
-  mixed: ["Trade", "Trading", "Traded"]
-} as const
 
 // "$4,755.59 of Microsoft and Amazon" when every leg buys dollars, else only the names, each once.
 const whatOf = (legs: ReadonlyArray<SentLeg>) => {

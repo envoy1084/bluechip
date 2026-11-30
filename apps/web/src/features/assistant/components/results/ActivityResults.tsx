@@ -159,7 +159,7 @@ export function DecisionResult(
           <dl className="grid gap-1.5 rounded-[10px] px-3 py-2.5 text-[13px] surface-well">
             {facts.policy === null ? null : (
               <div className="flex gap-2">
-                <dt className="w-[84px] shrink-0 text-g-500">Policy</dt>
+                <dt className="w-[84px] shrink-0 text-g-500">Rule</dt>
                 <dd className="font-semibold">{facts.policy}</dd>
               </div>
             )}

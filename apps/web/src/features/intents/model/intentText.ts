@@ -6,6 +6,7 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { formatRelative, formatTime } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
 import { localTimeZone } from "../../../lib/localTime.ts"
+import type { TradeSide } from "../../../lib/tradeOutcome.ts"
 import { tradeProblem } from "../../../lib/tradeProblem.ts"
 
 /**
@@ -43,7 +44,7 @@ export const expiresIn = (at: DateTime.Utc, now: Date): string => {
 }
 
 /** Why asking for, approving or cancelling a trade didn't go, in words. */
-export const intentProblem = (error: unknown, side: "buy" | "sell"): string => {
+export const intentProblem = (error: unknown, side: TradeSide): string => {
   if (error instanceof Conflict) {
     if (error.reason === "agentBusy") {
       return "This agent can't trade right now: it's paused, its rules ran out, or it isn't locked or is changing."
@@ -64,9 +65,14 @@ export const waitingText = (count: number) =>
     "1 trade waits for your approval" :
     `${count} trades wait for your approval`
 
-/** An intent's trade as the batch wording reads it: its side, its dollars for a buy of an amount, its stock's name. */
+/**
+ * An intent's trade as the batch wording reads it: its side, its dollars for a buy of an amount, its stock's name (a
+ * switch's both: "Apple to Nvidia").
+ */
 export const sentLeg = (intent: Pick<Intent, "leg">, nameOf: (symbol: StockSymbol) => string) => ({
   side: intent.leg.side,
   usdc: "usdc" in intent.leg.amount ? intent.leg.amount.usdc : null,
-  name: nameOf(intent.leg.symbol)
+  name: intent.leg.side === "switch" ?
+    `${nameOf(intent.leg.symbol)} to ${nameOf(intent.leg.to)}` :
+    nameOf(intent.leg.symbol)
 })

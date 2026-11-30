@@ -1,9 +1,8 @@
-import { describeDecision, describeLeg } from "@bluechip/domain/intents/Describe"
+import { describeLeg } from "@bluechip/domain/intents/Describe"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import { Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
-import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
 import { Spinner } from "@bluechip/ui/components/spinner"
@@ -16,7 +15,9 @@ import { priceDollars, shareCount, usdcDollars } from "../../../../lib/amounts.t
 import { nothingMoved, tradeOutcome, tradesOutcome, type TradeStage } from "../../../../lib/tradeOutcome.ts"
 import type { useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { useLatestIntents } from "../../hooks/useLatestIntent.ts"
+import { decisionText } from "../../model/decisionText.ts"
 import { clockTime, expiresIn, sentLeg } from "../../model/intentText.ts"
+import { LegChips } from "../LegChips.tsx"
 
 type Approval = ReturnType<typeof useApproveIntent>
 
@@ -34,12 +35,14 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
       {trades.map((intent) => {
         const stock = stockOf(intent.leg.symbol)
         const price = stock?.price?.price ?? stock?.reference?.price ?? null
-        const { amount } = intent.leg
-        // "You get about 0.26 shares at $190.62 a share", or what a sale brings in.
+        const { amount, side } = intent.leg
+        // "You get about 0.26 shares at $190.62 a share", what a sale brings in, or what a switch moves.
         const estimate = price === null ?
           null :
           "usdc" in amount ?
           `You get about ${formatShareCount(shareCount(sharesFor(Usdc.make(amount.usdc), price)))}` :
+          side === "switch" ?
+          `About ${formatMoney(usdcDollars(valueOf(Shares.make(amount.shares), price)))} moves` :
           `You receive about ${formatMoney(usdcDollars(valueOf(Shares.make(amount.shares), price)))}`
         const atPrice = price === null ? null : `${estimate} at ${formatMoney(priceDollars(price))} a share`
         // A plan can trade one stock twice, in two steps: the step tells them apart.
@@ -48,7 +51,7 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
 
         return (
           <li key={intent.id} className="flex items-center gap-3 py-2.5">
-            <TickerChip symbol={intent.leg.symbol} size="sm" />
+            <LegChips leg={intent.leg} size="sm" />
             <div className="grid min-w-0 flex-1 gap-0.5">
               <b className="text-label font-semibold">{describeLeg(intent.leg, nameOf)}</b>
               {line === null ? null : <span className="text-label-sm text-g-500 tabular-nums">{line}</span>}
@@ -135,8 +138,9 @@ export function ApprovalBody(
       <Trades trades={trades} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-label-sm text-g-600">
-          {intent.decision === null ? "It needs your Face ID." : describeDecision(intent.decision)} Asked at{" "}
-          {clockTime(intent.createdAt)}.
+          {intent.decision === null ?
+            "It needs your Face ID." :
+            decisionText(intent.decision, { besideStatus: false, now })} Asked at {clockTime(intent.createdAt)}.
         </span>
         {intent.expiresAt === null ?
           null :
