@@ -8,10 +8,10 @@ import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
 import { typeid } from "typeid-js"
 import { LiveEvents } from "../../../../src/platform/live/LiveEvents.ts"
-import { TestValkey } from "../../../utils/TestStores.ts"
+import { TestDatabase, TestValkey } from "../../../utils/TestStores.ts"
 
 // A process of its own: its own LiveEvents on its own Valkey connection.
-const process = Layer.build(Layer.fresh(LiveEvents.layer).pipe(Layer.provide(TestValkey()))).pipe(
+const process = Layer.build(Layer.fresh(LiveEvents.layer).pipe(Layer.provide([TestValkey(), TestDatabase]))).pipe(
   Effect.map((context) => Context.get(context, LiveEvents))
 )
 

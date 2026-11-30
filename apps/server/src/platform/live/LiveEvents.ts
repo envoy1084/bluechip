@@ -1,7 +1,8 @@
-// The hub every live event goes through, shared by every process over Valkey: a producer publishes after its change
-// commits, and each process subscribes once to the `live` channel and hands each event to its own open streams (only
-// events for everyone, or for their own user) and to the server's own listeners. Live events are a wake-up, not the
-// record: one lost while Valkey reconnects is read again from the event log when the stream reconnects.
+// The hub every live event goes through, shared by every process over Valkey: an event published inside a
+// transaction leaves once it commits (and never if it rolls back), since pages refetch on hearing of it; each process
+// subscribes once to the `live` channel and hands each event to its own open streams (only events for everyone, or for
+// their own user) and to the server's own listeners. Live events are a wake-up, not the record: one lost while Valkey
+// reconnects is read again from the event log when the stream reconnects.
 import { LiveEvent } from "@bluechip/domain/Events"
 import { UserId } from "@bluechip/domain/Ids"
 import * as Context from "effect/Context"
@@ -13,6 +14,7 @@ import * as Queue from "effect/Queue"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as Stream from "effect/Stream"
 import { VALKEY_PREFIX } from "../valkey/Valkey.ts"
 
@@ -24,9 +26,13 @@ type Delivery = typeof Delivery.Type
 /** The channel every process publishes to and listens on. */
 export const LIVE_CHANNEL = `${VALKEY_PREFIX}live`
 
-const make = (publishDelivery: (delivery: Delivery) => Effect.Effect<void>, hub: PubSub.PubSub<Delivery>) =>
+const make = (
+  sql: SqlClient.SqlClient,
+  publishDelivery: (delivery: Delivery) => Effect.Effect<void>,
+  hub: PubSub.PubSub<Delivery>
+) =>
   LiveEvents.of({
-    publish: (event, to) => publishDelivery({ event, to: to ?? null }),
+    publish: (event, to) => sql.afterCommit(publishDelivery({ event, to: to ?? null })),
     subscribe: (user) =>
       Effect.map(PubSub.subscribe(hub), (subscription) =>
         Stream.fromSubscription(subscription).pipe(
@@ -44,7 +50,10 @@ const make = (publishDelivery: (delivery: Delivery) => Effect.Effect<void>, hub:
 
 /** The live events every process sees. */
 export class LiveEvents extends Context.Service<LiveEvents, {
-  /** Sends `event` to every stream, or only to `to`'s streams, in every process. */
+  /**
+   * Sends `event` to every stream, or only to `to`'s streams, in every process: at once, or inside a transaction once
+   * it commits.
+   */
   readonly publish: (event: LiveEvent, to?: UserId) => Effect.Effect<void>
   /**
    * Subscribes now (for the scope) to the events `user` may see: every event this process receives after this
@@ -62,6 +71,7 @@ export class LiveEvents extends Context.Service<LiveEvents, {
   static readonly layer = Layer.effect(
     LiveEvents,
     Effect.gen(function*() {
+      const sql = yield* SqlClient.SqlClient
       const redis = yield* Redis.Redis
       const hub = yield* PubSub.unbounded<Delivery>()
       const codec = Schema.fromJsonString(Schema.toCodecJson(Delivery))
@@ -89,6 +99,7 @@ export class LiveEvents extends Context.Service<LiveEvents, {
       yield* listen(first).pipe(Effect.catch(() => resubscribe), Effect.forkScoped)
 
       return make(
+        sql,
         (delivery) =>
           encode(delivery).pipe(
             Effect.flatMap((message) => redis.send("PUBLISH", LIVE_CHANNEL, message)),
@@ -103,8 +114,9 @@ export class LiveEvents extends Context.Service<LiveEvents, {
   static readonly layerMemory = Layer.effect(
     LiveEvents,
     Effect.gen(function*() {
+      const sql = yield* SqlClient.SqlClient
       const hub = yield* PubSub.unbounded<Delivery>()
-      return make((delivery) => PubSub.publish(hub, delivery).pipe(Effect.asVoid), hub)
+      return make(sql, (delivery) => PubSub.publish(hub, delivery).pipe(Effect.asVoid), hub)
     })
   )
 }

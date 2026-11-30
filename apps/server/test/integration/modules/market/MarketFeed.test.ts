@@ -11,7 +11,7 @@ import { MarketPrices } from "../../../../src/modules/market/MarketPrices.ts"
 import { MULTIPLIERS_KEY, PRICES_KEY } from "../../../../src/modules/market/StoredPrices.ts"
 import { LiveEvents } from "../../../../src/platform/live/LiveEvents.ts"
 import { TestAlpaca, TestMarket } from "../../../utils/TestAlpaca.ts"
-import { TestValkey } from "../../../utils/TestStores.ts"
+import { TestDatabase, TestValkey } from "../../../utils/TestStores.ts"
 
 // A reader in a process of its own: its own Valkey connection, and the feed's nowhere near it.
 const reader = Layer.build(Layer.fresh(MarketPrices.layer).pipe(Layer.provide(TestValkey()))).pipe(
@@ -23,7 +23,7 @@ const clearStoredPrices = Effect.flatMap(Redis.Redis, (redis) => redis.send("DEL
 
 layer(
   Layer.merge(TestAlpaca, LiveEvents.layer).pipe(
-    Layer.provideMerge(TestValkey()),
+    Layer.provideMerge(Layer.merge(TestValkey(), TestDatabase)),
     Layer.provideMerge(DevnetTest.layer)
   ),
   {

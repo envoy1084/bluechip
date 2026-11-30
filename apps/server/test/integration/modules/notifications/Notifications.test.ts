@@ -11,7 +11,8 @@ import { TestDatabase } from "../../../utils/TestStores.ts"
 
 layer(
   Layer.mergeAll(Notifications.layer, TestAccounts.layer).pipe(
-    Layer.provideMerge(Layer.mergeAll(TestDatabase, LiveEvents.layerMemory, WorkflowEngine.layerMemory))
+    Layer.provideMerge(Layer.merge(LiveEvents.layerMemory, WorkflowEngine.layerMemory)),
+    Layer.provideMerge(TestDatabase)
   )
 )("Notifications.add", (it) => {
   it.effect("tells the user's pages only once the notification is committed", () =>

@@ -1,7 +1,8 @@
 // The event log: everything that happens, written once, append-only, in the transaction of the change it tells
 // (`append`), so an event is there exactly when its change is. Its envelope comes from the work it belongs to
 // (`EventContext`) and the current trace. Consumers read it in commit order (`EventConsumers`); a wake-up on Valkey
-// after commit tells them there's more (`wake`), and they poll every few seconds besides.
+// after commit tells them there's more (`wake`, held until the commit when called inside a transaction), and they poll
+// every few seconds besides.
 import { type DomainEvent, EventEnvelope, type EventType } from "@bluechip/domain/events/Catalog"
 import type { Address, EventId, UserId } from "@bluechip/domain/Ids"
 import { and, asc, eq, gt, inArray, type SQL } from "drizzle-orm"
@@ -10,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Redis from "effect/persistence/Redis"
+import * as SqlClient from "effect/sql/SqlClient"
 import { createHash } from "node:crypto"
 import { typeid } from "typeid-js"
 import { Database, type Executor } from "../db/Database.ts"
@@ -43,7 +45,10 @@ export class EventLog extends Context.Service<EventLog, {
     event: DomainEvent,
     owner: { readonly userId: UserId | null; readonly account: Address | null }
   ) => Effect.Effect<EventEnvelope>
-  /** Tells the consumers there are new events: call after the transaction that appended them commits. */
+  /**
+   * Tells the consumers there are new events: at once, or inside a transaction (an outer one a caller holds) once it
+   * commits, so they never wake to events they can't read yet.
+   */
   readonly wake: Effect.Effect<void>
   /** A user's events after `after` (an event id), oldest first, at most `limit`, of `types` if given. */
   readonly read: (query: {
@@ -57,6 +62,7 @@ export class EventLog extends Context.Service<EventLog, {
     EventLog,
     Effect.gen(function*() {
       const db = yield* Database
+      const sql = yield* SqlClient.SqlClient
       const redis = yield* Redis.Redis
 
       const append = Effect.fn("EventLog.append")(function*(
@@ -91,9 +97,11 @@ export class EventLog extends Context.Service<EventLog, {
         return envelope
       })
 
-      const wake = redis.send("PUBLISH", WAKE_CHANNEL, "1").pipe(
-        Effect.catch((error) => Effect.logWarning("Couldn't wake the event log's consumers", error)),
-        Effect.asVoid
+      const wake = sql.afterCommit(
+        redis.send("PUBLISH", WAKE_CHANNEL, "1").pipe(
+          Effect.catch((error) => Effect.logWarning("Couldn't wake the event log's consumers", error)),
+          Effect.asVoid
+        )
       )
 
       const read = Effect.fn("EventLog.read")(function*(query: {
