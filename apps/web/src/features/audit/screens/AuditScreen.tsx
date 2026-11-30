@@ -8,13 +8,13 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ReactNode, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
+import { actorLabel, describeAudit, matchesAuditSearch } from "../../../lib/auditText.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { type AuditFilter, auditPageAtom, auditPagesAtom, exportAuditAtom } from "../atoms/audit.ts"
 import { AuditProblem, AuditSkeleton, AuditTable } from "../components/AuditTable.tsx"
 import { AuditToolbar } from "../components/AuditToolbar.tsx"
 import { auditSubject } from "../model/auditDetails.ts"
 import { type AuditDays, auditDays, type AuditRangePreset, localDay } from "../model/auditRange.ts"
-import { actorLabel, describeAudit, matchesAuditSearch } from "../model/auditText.ts"
 
 /** A page that didn't load, asked for again on its own. */
 function PageProblem({ filter, pageToken, what }: Readonly<{

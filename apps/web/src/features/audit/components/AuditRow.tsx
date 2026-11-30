@@ -9,6 +9,7 @@ import { cn } from "@bluechip/ui/lib/cn"
 import { Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import { useState } from "react"
+import { actorLabel, type AgentNames, describeAudit } from "../../../lib/auditText.ts"
 import {
   auditChanges,
   auditExactTime,
@@ -19,7 +20,6 @@ import {
   auditWhen
 } from "../model/auditDetails.ts"
 import { auditIcon, type AuditTone, auditTone } from "../model/auditKinds.ts"
-import { actorLabel, type AgentNames, describeAudit } from "../model/auditText.ts"
 
 const TONE: Readonly<Record<AuditTone, string>> = {
   gain: "bg-gain-wash text-gain",

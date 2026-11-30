@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { actorLabel, describeAudit, matchesAuditSearch } from "../../../../../src/features/audit/model/auditText.ts"
-import { AGENT_ID, auditEntry } from "../../../../fixtures/auditEntries.ts"
+import { actorLabel, describeAudit, matchesAuditSearch } from "../../../src/lib/auditText.ts"
+import { AGENT_ID, auditEntry } from "../../fixtures/auditEntries.ts"
 
 const agentNames = (id: string) => id === AGENT_ID ? "Momentum" : undefined
 

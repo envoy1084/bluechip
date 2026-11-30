@@ -3,7 +3,7 @@
 import type { AuditEntry, Via } from "@bluechip/domain/audit/Audit"
 import { formatRelative, formatTime } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
-import type { AgentNames } from "./auditText.ts"
+import type { AgentNames } from "../../../lib/auditText.ts"
 
 /** The row's time under its day: "Just now", "12 min ago", "3 h ago" within a day, then the time, "22:03". */
 export const auditWhen = (at: DateTime.Utc, now: Date, timeZone: string): string => {

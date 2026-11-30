@@ -4,8 +4,8 @@ import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import * as Array from "effect/Array"
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
+import type { AgentNames } from "../../../lib/auditText.ts"
 import { dayHeading } from "../../../lib/localTime.ts"
-import type { AgentNames } from "../model/auditText.ts"
 import { AuditRow } from "./AuditRow.tsx"
 
 const headClassName =

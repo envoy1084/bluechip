@@ -11,10 +11,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
 import { localTimeZone } from "../../../lib/localTime.ts"
+import { planLabel, usageItems } from "../../../lib/usageWords.ts"
 import { assignPlanAtom, usageChanged } from "../atoms/admin.ts"
 import { type AdminRole, changeBlocked } from "../model/adminAccess.ts"
 import { reasonProblem } from "../model/adminReason.ts"
-import { planIncludes, planLabel, usageItems } from "../model/usageText.ts"
+import { planIncludes } from "../model/usageText.ts"
 import { SupportNote } from "./SupportNote.tsx"
 
 const PLAN_ITEMS = PlanName.literals.map((plan) => ({ value: plan, label: planLabel(plan) }))
