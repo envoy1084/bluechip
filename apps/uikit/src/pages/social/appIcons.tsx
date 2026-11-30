@@ -7,24 +7,31 @@ const BLUE_TILE =
 
 /**
  * The rising chip in white on a blue tile. `bleed` fills the square (iOS and maskable icons, which the platform
- * shapes); otherwise it is a rounded tile on a transparent square. `mark` is the chip's share of the side.
+ * shapes); otherwise it is a rounded tile on a transparent square. `mark` is the chip's share of the side. The Logo
+ * page shows it at its real sizes too.
  */
+export function AppIconTile({ size, bleed, mark }: Readonly<{ size: number; bleed: boolean; mark: number }>) {
+  return (
+    <span
+      className={cn("grid size-full place-items-center", BLUE_TILE)}
+      style={bleed ? undefined : {
+        width: size * 0.86,
+        height: size * 0.86,
+        borderRadius: size * 0.2,
+        boxShadow: `inset 0 ${size / 96}px 0 rgba(255,255,255,.25)`
+      }}
+    >
+      <LogoMark size={Math.round(size * mark)} className="text-white" />
+    </span>
+  )
+}
+
 function AppIcon(
   { capture, size, bleed, mark }: Readonly<{ capture: string; size: number; bleed: boolean; mark: number }>
 ) {
   return (
     <Capture capture={capture} width={size} height={size} className="grid place-items-center bg-transparent">
-      <span
-        className={cn("grid size-full place-items-center", BLUE_TILE)}
-        style={bleed ? undefined : {
-          width: size * 0.86,
-          height: size * 0.86,
-          borderRadius: size * 0.2,
-          boxShadow: `inset 0 ${size / 96}px 0 rgba(255,255,255,.25)`
-        }}
-      >
-        <LogoMark size={Math.round(size * mark)} className="text-white" />
-      </span>
+      <AppIconTile size={size} bleed={bleed} mark={mark} />
     </Capture>
   )
 }
