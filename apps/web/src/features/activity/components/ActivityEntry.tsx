@@ -45,7 +45,7 @@ function Facts({ trade }: Readonly<{ trade: Trade }>) {
   return (
     <span className="mt-1 grid grid-cols-2 gap-3 rounded-[10px] px-3 py-2.5 surface-well sm:grid-cols-4">
       {facts.map((fact) => (
-        <span key={fact.label} className="grid gap-0.5">
+        <span key={fact.label} className="grid content-start gap-0.5">
           <span className="text-caption text-g-500">{fact.label}</span>
           <span className="text-[13.5px] font-semibold text-ink tabular-nums">{fact.value}</span>
         </span>
