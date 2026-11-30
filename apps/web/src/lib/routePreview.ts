@@ -1,6 +1,6 @@
-// What your trade's route preview says before Face ID: the way it goes to market, why, and the gas it costs with who
-// pays it, from the planner's answer and your gas setting.
-import { type GasMode, payerFor } from "@bluechip/domain/gas/Gas"
+// What your trade's route preview says before Face ID: the way it goes to market, why, and the gas it costs. A trade
+// you sign (yours, or an agent's you approve) is an owner operation: bluechip pays its gas whatever your gas setting,
+// which decides only for agents' trades (`OwnerOperations.submit`).
 import type { Quote } from "@bluechip/domain/market/Market"
 import { Shares, valueOf } from "@bluechip/domain/market/Units"
 import type { RoutePlan } from "@bluechip/domain/trading/Route"
@@ -9,21 +9,13 @@ import { usdcDollars } from "./amounts.ts"
 import { PAYER_WORDS } from "./gasWords.ts"
 import { CHOICE_WORDS, routeText } from "./routeWords.ts"
 
-/** Your gas setting, as far as the preview needs it: the mode, and whether this month's sponsored gas has some left. */
-export interface GasStanding {
-  readonly mode: GasMode
-  readonly sponsoredLeft: boolean
-}
-
 interface RoutePreview {
   /** "Through WETH". */
   readonly route: string
   /** "It brought the most after gas." */
   readonly why: string
-  /** "About $0.04, paid by bluechip"; who pays is left out while the gas setting isn't known. */
+  /** "About $0.04, paid by bluechip". */
   readonly gas: string
-  /** Whether the trade would wait: sponsored gas is spent and the setting doesn't pay from your cash. */
-  readonly waits: boolean
 }
 
 // Under a cent reads as "Under $0.01", not "About $0.00".
@@ -35,24 +27,14 @@ const costText = (usdc: bigint) => usdc < BigInt(10_000) ? "Under $0.01" : `Abou
  */
 export const routePreview = (
   plan: Pick<RoutePlan, "candidates" | "chosen" | "choice" | "route">,
-  quote: Pick<Quote, "side" | "price">,
-  gas: GasStanding | null
+  quote: Pick<Quote, "side" | "price">
 ): RoutePreview => {
   const gasCost = plan.candidates[plan.chosen]?.gasCost ?? BigInt(0)
   const usdc = quote.side === "buy" ? valueOf(Shares.make(gasCost), quote.price) : gasCost
-  const cost = costText(usdc)
-  const payer = gas === null
-    ? null
-    : payerFor("trade", gas.mode, { sponsoredLeft: gas.sponsoredLeft, usdcAllowed: true })
 
   return {
     route: routeText(plan.route),
     why: CHOICE_WORDS[plan.choice],
-    gas: payer === null
-      ? cost
-      : payer === "wait"
-      ? `${cost}, once sponsored gas is back`
-      : `${cost}, ${PAYER_WORDS[payer]}`,
-    waits: payer === "wait"
+    gas: `${costText(usdc)}, ${PAYER_WORDS.sponsored}`
   }
 }

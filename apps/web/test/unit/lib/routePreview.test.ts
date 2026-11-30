@@ -30,50 +30,20 @@ const plan: Pick<RoutePlan, "candidates" | "chosen" | "choice" | "route"> = {
 }
 
 describe("routePreview", () => {
-  it("a buy, sponsored", () => {
-    assert.deepStrictEqual(
-      routePreview(plan, { side: "buy", price }, { mode: "sponsoredFirst", sponsoredLeft: true }),
-      {
-        route: "Through WETH",
-        why: "It brought the most after gas.",
-        gas: "About $0.06, paid by bluechip",
-        waits: false
-      }
-    )
-  })
-
-  it("a buy after the month's sponsored gas: from your cash", () => {
-    assert.deepStrictEqual(
-      routePreview(plan, { side: "buy", price }, { mode: "sponsoredFirst", sponsoredLeft: false }).gas,
-      "About $0.06, paid from your cash"
-    )
-  })
-
-  it("sponsored only, with none left: it waits", () => {
-    assert.deepStrictEqual(
-      routePreview(plan, { side: "buy", price }, { mode: "sponsoredOnly", sponsoredLeft: false }),
-      {
-        route: "Through WETH",
-        why: "It brought the most after gas.",
-        gas: "About $0.06, once sponsored gas is back",
-        waits: true
-      }
-    )
+  it("a buy: its gas in shares, valued at the quote's price, paid by bluechip", () => {
+    assert.deepStrictEqual(routePreview(plan, { side: "buy", price }), {
+      route: "Through WETH",
+      why: "It brought the most after gas.",
+      gas: "About $0.06, paid by bluechip"
+    })
   })
 
   it("a sale: its gas is already dollars", () => {
-    assert.deepStrictEqual(
-      routePreview(plan, { side: "sell", price }, { mode: "usdcOnly", sponsoredLeft: true }).gas,
-      "About $0.04, paid from your cash"
-    )
+    assert.deepStrictEqual(routePreview(plan, { side: "sell", price }).gas, "About $0.04, paid by bluechip")
   })
 
   it("gas under a cent", () => {
     const cheap = { ...plan, candidates: [new Candidate({ ...plan.candidates[0]!, gasCost: BigInt(5_000) })] }
-    assert.deepStrictEqual(routePreview(cheap, { side: "sell", price }, null).gas, "Under $0.01")
-  })
-
-  it("the gas setting not known yet: who pays is left out", () => {
-    assert.deepStrictEqual(routePreview(plan, { side: "buy", price }, null).gas, "About $0.06")
+    assert.deepStrictEqual(routePreview(cheap, { side: "sell", price }).gas, "Under $0.01, paid by bluechip")
   })
 })

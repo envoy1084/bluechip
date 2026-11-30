@@ -3,9 +3,6 @@ import type { Quote, StockSymbol } from "@bluechip/domain/market/Market"
 import { OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
-import { useAtomValue } from "@effect/atom-react/Hooks"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { gasSettingAtom } from "../../../../atoms/gas.ts"
 import { QuoteSummary } from "../../../../components/trading/QuoteSummary.tsx"
 import { routePreview } from "../../../../lib/routePreview.ts"
 import { useApprovalRoute } from "../../hooks/useApprovalRoute.ts"
@@ -22,12 +19,8 @@ export function ApprovalQuote(
   }>
 ) {
   const route = useApprovalRoute(intent, quote)
-  const setting = useAtomValue(gasSettingAtom)
-  const gas = AsyncResult.isSuccess(setting) ?
-    { mode: setting.value.mode, sponsoredLeft: setting.value.sponsored.usedUsd < setting.value.sponsored.limitUsd } :
-    null
 
-  const preview = route.status === "ready" ? routePreview(route.plan, quote, gas) : null
+  const preview = route.status === "ready" ? routePreview(route.plan, quote) : null
   const value = (text: string | undefined) =>
     route.status === "failed" ?
       <span className="font-normal text-g-500">Not available right now</span> :

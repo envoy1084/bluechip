@@ -5,7 +5,7 @@ import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { QuoteSummary, QuoteSummarySkeleton } from "../../../../components/trading/QuoteSummary.tsx"
 import type { useQuote } from "../../../../hooks/useQuote.ts"
-import { type GasStanding, routePreview } from "../../../../lib/routePreview.ts"
+import { routePreview } from "../../../../lib/routePreview.ts"
 import type { useRoutePreview } from "../../hooks/useRoutePreview.ts"
 
 const ROUTE_ROWS = ["Route", "Gas"]
@@ -25,12 +25,11 @@ function RouteWhy({ why }: Readonly<{ why: string | null }>) {
  * route. A route that couldn't be read says so; the trade still goes the best way the server finds when it's sent.
  */
 export function TradeQuote(
-  { stock, side, quote, route, gas }: Readonly<{
+  { stock, side, quote, route }: Readonly<{
     stock: Stock
     side: Quote["side"]
     quote: ReturnType<typeof useQuote>
     route: ReturnType<typeof useRoutePreview>
-    gas: GasStanding | null
   }>
 ) {
   if (quote.status === "idle") return null
@@ -50,7 +49,7 @@ export function TradeQuote(
     )
   }
 
-  const preview = route.status === "ready" ? routePreview(route.plan, quote.quote, gas) : null
+  const preview = route.status === "ready" ? routePreview(route.plan, quote.quote) : null
   const value = (text: string | undefined) =>
     route.status === "failed" ?
       <span className="font-normal text-g-500">Not available right now</span> :

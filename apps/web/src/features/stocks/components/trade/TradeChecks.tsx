@@ -5,14 +5,12 @@ import { referenceGap } from "../ReferenceGap.tsx"
 
 /**
  * What to look at twice before signing: paused prices (once there is a trade to sign, since the page's banner already
- * says prices are paused), the stock market and Chainlink far apart, a trade that would wait for sponsored gas, and
- * why the last try didn't go.
+ * says prices are paused), the stock market and Chainlink far apart, and why the last try didn't go.
  */
 export function TradeChecks(
-  { stock, quoted, waitsForGas, failure }: Readonly<{
+  { stock, quoted, failure }: Readonly<{
     stock: Stock
     quoted: boolean
-    waitsForGas: boolean
     failure: string | null
   }>
 ) {
@@ -33,18 +31,6 @@ export function TradeChecks(
                 `The stock market and Chainlink are ${
                   Math.abs(gap!).toFixed(1)
                 }% apart. The trade is checked against Chainlink's price.`}
-            </AlertDescription>
-          </Alert>
-        ) :
-        null}
-
-      {waitsForGas ?
-        (
-          <Alert variant="warning">
-            <AlertTitle>Sponsored gas is spent</AlertTitle>
-            <AlertDescription>
-              This month's sponsored gas is used up, and your gas setting doesn't pay from your cash. Change it in
-              Settings to trade now.
             </AlertDescription>
           </Alert>
         ) :

@@ -4,11 +4,9 @@ import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import { useForm, useStore } from "@tanstack/react-form"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { gasSettingAtom } from "../../../atoms/gas.ts"
 import { portfolioAtom } from "../../../atoms/portfolio.ts"
 import { useQuote } from "../../../hooks/useQuote.ts"
 import { track } from "../../../lib/analytics.ts"
-import { routePreview } from "../../../lib/routePreview.ts"
 import {
   amountOf,
   type AmountProblem,
@@ -37,7 +35,6 @@ const BOX = "grid content-start gap-3.5 rounded-lg bg-white px-5 py-[18px] shado
  */
 export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
   const portfolio = useAtomValue(portfolioAtom)
-  const gasSetting = useAtomValue(gasSettingAtom)
   const { flow, reset, start } = useTrade(stock.symbol)
 
   const form = useForm({
@@ -68,14 +65,6 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
   const quote = useQuote(stock.symbol, side, asked as Usdc | Shares | null)
   const route = useRoutePreview(stock.symbol, side, asked)
 
-  const gas = AsyncResult.isSuccess(gasSetting) ?
-    {
-      mode: gasSetting.value.mode,
-      sponsoredLeft: gasSetting.value.sponsored.usedUsd < gasSetting.value.sponsored.limitUsd
-    } :
-    null
-  const waitsForGas = quote.status === "ready" && route.status === "ready" &&
-    routePreview(route.plan, quote.quote, gas).waits
   const step = flow.status === "sent" || flow.status === "failed" ? "idle" : flow.status
   const hint = amountHint(
     problem === "overAvailable" ?
@@ -157,19 +146,18 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
         )}
       </form.Field>
 
-      <TradeQuote stock={stock} side={side} quote={quote} route={route} gas={gas} />
+      <TradeQuote stock={stock} side={side} quote={quote} route={route} />
 
       <TradeChecks
         stock={stock}
         quoted={quote.status === "ready"}
-        waitsForGas={waitsForGas}
         failure={flow.status === "failed" ? flow.message : null}
       />
 
       <TradeButton
         side={side}
         step={step}
-        disabled={!stock.tradable || quote.status !== "ready" || problem !== undefined || waitsForGas}
+        disabled={!stock.tradable || quote.status !== "ready" || problem !== undefined}
       />
     </form>
   )
