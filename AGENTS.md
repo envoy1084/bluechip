@@ -347,6 +347,13 @@ decided and how it ended.
   batch as a whole doesn't pass; approving one of a batch prepares its other waiting legs for the same signature.
 - Your own trades and approvals are prepared for your passkey and sent by `Trades`.
 
+Every operation, an agent's or the owner's, is paid as `GasPolicy` decides (`apps/server/src/modules/gas/`): safety
+and owner operations sponsored, trades by the user's gas mode (`payerFor`), sponsored within the month's budget
+(holding the most each can cost in `gas_reservations`) or in USDC through Circle's paymaster. It goes out through
+`Sender` (`modules/sending/`): written to `user_operations` first, at most 4 of an account's in flight, agents and
+automations at `SEND_RATE`, only safety while the bundler is unhealthy; `Sender.follow` reads its receipt
+(`Receipts`), and its true cost becomes `GasPaid`.
+
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
 

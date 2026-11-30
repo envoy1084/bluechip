@@ -132,6 +132,9 @@ both in `connect-src`, and PostHog in `script-src`. Every network but `base` is 
 - Telemetry and analytics: `DEPLOYMENT_ENVIRONMENT` (`paper` or `production`), `AXIOM_TOKEN`, `AXIOM_DOMAIN`,
   `AXIOM_EDGE_DOMAIN`, `AXIOM_TRACES_DATASET`, `AXIOM_LOGS_DATASET`, `AXIOM_METRICS_DATASET`, `TRACE_SAMPLE_READS`,
   and the server's PostHog settings listed in `apps/server/.env.example`.
+- Gas and sending: `SPONSORED_GAS_USD_MONTH`, `SPONSORED_GAS_USD_DAY`, `CIRCLE_PAYMASTER` (off on paper), `SEND_RATE`,
+  `SEND_SLOT_WAIT`; keep the Gas Manager policy's own daily and per-sender caps set in Alchemy's dashboard as the
+  backstop.
 - Schedules: `RECONCILE_ENABLED`, `SCHEDULES_ENABLED`, `CHAIN_WATCH_ENABLED` (all on by default).
 
 **Compose** (only with the bundled Postgres): `COMPOSE_PROFILES=postgres`, `POSTGRES_PASSWORD`, and optionally
