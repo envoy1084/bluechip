@@ -8,11 +8,11 @@ import { formatDate } from "@bluechip/ui/lib/format"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import * as DateTime from "effect/DateTime"
 import { useState } from "react"
+import { entitlementLabel, entitlementValueText } from "../../../lib/entitlementWords.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { removeOverrideAtom, usageChanged } from "../atoms/admin.ts"
 import { type AdminRole, changeBlocked } from "../model/adminAccess.ts"
 import { reasonProblem } from "../model/adminReason.ts"
-import { entitlementLabel, entitlementValueText } from "../model/entitlementText.ts"
 import { SupportNote } from "./SupportNote.tsx"
 
 /** Removing one override: why, then the button that sends it back to the plan's value. */

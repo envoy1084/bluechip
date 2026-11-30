@@ -1,9 +1,9 @@
 // An audit entry in words: what happened, and who did it. Names come from the entry's own summary, which the server
 // writes with the agent, stock, passkey or device's name at the time; an agent's current name wins when it's known.
 import type { AuditEntry } from "@bluechip/domain/audit/Audit"
-import { type EntitlementKey, ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
-import { formatMoney } from "@bluechip/ui/lib/format"
+import { type EntitlementKey, ENTITLEMENTS, type EntitlementValue } from "@bluechip/domain/plans/Entitlements"
 import * as Predicate from "effect/Predicate"
+import { entitlementValueText } from "./entitlementWords.ts"
 
 /** An agent's current name by its id, when the viewer's agents are loaded. */
 export type AgentNames = (id: string) => string | undefined
@@ -61,23 +61,6 @@ const AGENT: Readonly<Record<string, (name: string, byBluechip: boolean) => stri
   expire: (name) => `${name}'s key expired`
 }
 
-/** An entitlement's value as people read it: "on", "$5.00", "30 minutes", "10". */
-const valueText = (key: EntitlementKey, value: unknown): string => {
-  if (typeof value === "boolean") return value ? "on" : "off"
-  if (Array.isArray(value)) return value.join(", ")
-  if (typeof value !== "number") return String(value)
-  switch (ENTITLEMENTS[key].unit) {
-    case "usd":
-      return formatMoney(value)
-    case "seconds":
-      return value % 60 === 0 ? `${value / 60} minutes` : `${value} seconds`
-    case "days":
-      return `${value} days`
-    default:
-      return String(value)
-  }
-}
-
 const isEntitlementKey = (key: unknown): key is EntitlementKey => typeof key === "string" && key in ENTITLEMENTS
 
 const overrideSet = (entry: AuditEntry): string => {
@@ -90,7 +73,7 @@ const overrideSet = (entry: AuditEntry): string => {
   const value = fields["value"]
   return typeof value === "boolean" ?
     `bluechip turned ${ENTITLEMENTS[key].noun} ${value ? "on" : "off"} for you` :
-    `bluechip set your ${ENTITLEMENTS[key].noun} to ${valueText(key, value)}`
+    `bluechip set your ${ENTITLEMENTS[key].noun} to ${entitlementValueText(key, value as EntitlementValue)}`
 }
 
 const overrideRemoved = (entry: AuditEntry): string => {

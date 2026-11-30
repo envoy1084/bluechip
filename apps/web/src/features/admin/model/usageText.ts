@@ -2,7 +2,7 @@
 // usage page words it (`lib/usageWords.ts`).
 import { ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
 import type { PlanUsage } from "@bluechip/domain/plans/Usage"
-import { ENTITLEMENT_KEYS, entitlementValueText } from "./entitlementText.ts"
+import { ENTITLEMENT_KEYS, entitlementValueText } from "../../../lib/entitlementWords.ts"
 
 /** What the plan includes beyond its meters, as resolved for the user: "Agents: 3", "Telegram: On". */
 export const planIncludes = (usage: PlanUsage): ReadonlyArray<string> =>

@@ -10,16 +10,11 @@ import { Input } from "@bluechip/ui/components/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
+import { ENTITLEMENT_KEYS, entitlementLabel, entitlementValueText } from "../../../lib/entitlementWords.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { setOverrideAtom, usageChanged } from "../atoms/admin.ts"
 import { type AdminRole, changeBlocked } from "../model/adminAccess.ts"
-import {
-  ENTITLEMENT_KEYS,
-  entitlementLabel,
-  entitlementValueText,
-  valueAsInput,
-  valueInput
-} from "../model/entitlementText.ts"
+import { valueAsInput, valueInput } from "../model/entitlementText.ts"
 import { checkOverride } from "../model/overrideDraft.ts"
 import { SupportNote } from "./SupportNote.tsx"
 
