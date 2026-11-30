@@ -29,7 +29,7 @@ import {
 } from "../../platform/telemetry/Metrics.ts"
 import { accounts, users } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
-import { chainWatchCursors } from "../chainwatch/tables.ts"
+import { chainEvents, chainWatchCursors } from "../chainwatch/tables.ts"
 import { transfers } from "../funding/tables.ts"
 import { toTransfer } from "../funding/Transfers.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
@@ -133,6 +133,23 @@ export class Reconciliation extends Context.Service<Reconciliation, {
 
       // One page of accounts: their balances in one read of the chain, against their ledgers.
       const checkPage = Effect.fnUntraced(function*(owners: ReadonlyArray<Owner>, startedAt: DateTime.Utc) {
+        // A deposit booked from a block a reorganisation orphaned isn't in the account: unbooked, before the ledger is
+        // read, so it isn't taken for money gone missing. Seen again in the replacing block, it's booked again.
+        const reverted = yield* db.select({ txHash: sql<string>`${events.payload}->>'txHash'` }).from(events).where(and(
+          inArray(events.userId, owners.map((owner) => owner.userId)),
+          eq(events.type, "ChainFactReverted")
+        )).pipe(Effect.orDie)
+        if (reverted.length > 0) {
+          yield* db.update(transfers).set({ status: "failed" }).where(and(
+            inArray(transfers.userId, owners.map((owner) => owner.userId)),
+            eq(transfers.kind, "deposit"),
+            eq(transfers.status, "confirmed"),
+            inArray(sql`lower(${transfers.txHash})`, reverted.map((row) => row.txHash.toLowerCase())),
+            sql`not exists (select 1 from ${chainEvents} where ${chainEvents.userId} = ${transfers.userId}
+              and ${chainEvents.kind} = 'transfer' and ${chainEvents.txHash} = lower(${transfers.txHash}))`
+          )).pipe(Effect.orDie)
+        }
+
         // The chain first, then the ledger: a fill the chain shows is in the ledger by now, or still on its way. The
         // balances are read where the chain watch has seen everything (its cursors), so a deposit it hasn't written
         // yet is never taken for money it can't explain.
@@ -225,17 +242,26 @@ export class Reconciliation extends Context.Service<Reconciliation, {
         // Deposits the chain watch saw (`DepositReceived`) and the ledger doesn't hold yet.
         const deposits = new Map<string, Array<Deposit>>()
         if (readyIds.length > 0) {
-          const [seen, recorded] = yield* Effect.all([
+          const [seen, recorded, standing] = yield* Effect.all([
             db.select({ userId: events.userId, payload: events.payload }).from(events)
               .where(and(inArray(events.userId, readyIds), eq(events.type, "DepositReceived"))),
             db.select({ txHash: transfers.txHash }).from(transfers)
-              .where(and(inArray(transfers.userId, readyIds), eq(transfers.kind, "deposit")))
+              .where(and(
+                inArray(transfers.userId, readyIds),
+                eq(transfers.kind, "deposit"),
+                eq(transfers.status, "confirmed")
+              )),
+            // What the chain still shows: a reorganisation deletes an orphaned transfer's row.
+            db.select({ txHash: chainEvents.txHash }).from(chainEvents)
+              .where(and(inArray(chainEvents.userId, readyIds), eq(chainEvents.kind, "transfer")))
           ]).pipe(Effect.orDie)
           const known = new Set(recorded.map((row) => row.txHash?.toLowerCase()))
+          const onChain = new Set(standing.map((row) => row.txHash.toLowerCase()))
           for (const row of seen) {
             const event = row.payload
             if (event._tag !== "DepositReceived" || row.userId === null) continue
             if (known.has(event.txHash.toLowerCase()) || event.from === undefined) continue
+            if (!onChain.has(event.txHash.toLowerCase())) continue
             deposits.set(row.userId, [
               ...(deposits.get(row.userId) ?? []),
               { amount: event.amount, from: event.from as Address, txHash: event.txHash }
