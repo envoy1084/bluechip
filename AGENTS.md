@@ -302,7 +302,7 @@ Paper's site can add `header X-Robots-Tag "noindex, nofollow"` for crawlers that
 feature): a `Context.Service` is a port, a `Layer` its adapter.
 
 - `modules/<feature>/`: one folder per feature (`accounts`, `activity`, `agents`, `analytics`, `assistant`, `audit`,
-  `auth`, `automations`, `channels`, `dev`, `events`, `faucet`, `funding`, `intents`, `journal`, `knowledge`,
+  `auth`, `automations`, `channels`, `dev`, `events`, `faucet`, `funding`, `history`, `intents`, `journal`, `knowledge`,
   `ledger`, `market`, `memory`, `notifications`, `paper`, `performance`, `policies`, `portfolio`, `push`, `recovery`,
   `rpc`, `signing`, `system`, `telemetry`, `trading`): its services (`Agents.ts`, `AgentSessions.ts`), its HTTP
   handlers (`http.ts`), its Drizzle tables (`tables.ts`) and its crons.
