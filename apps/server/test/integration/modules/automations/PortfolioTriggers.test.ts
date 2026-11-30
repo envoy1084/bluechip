@@ -27,7 +27,7 @@ layer(TestAccounts.layer.pipe(Layer.provideMerge(TestEventLog)))("portfolioConsu
         const due = yield* (yield* Database).select({ userId: portfolioDue.userId }).from(portfolioDue)
           .where(inArray(portfolioDue.userId, [paid.userId, other.userId] as never))
 
-        assert.deepStrictEqual(due.map((row) => row.userId), [paid.userId])
+        assert.deepStrictEqual(due.map((row) => row.userId as string), [paid.userId as string])
       }))
   })
 })

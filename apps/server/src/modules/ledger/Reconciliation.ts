@@ -141,10 +141,10 @@ export class Reconciliation extends Context.Service<Reconciliation, {
           // The chain first, then the ledger: a fill the chain shows is in the ledger by now, or still on its way. The
           // balances are read where the chain watch has seen everything (its cursors), so a deposit it hasn't written
           // yet is never taken for money it can't explain.
-          const [watched] = yield* db.select({ blockNumber: min(chainWatchCursors.blockNumber) }).from(
-            chainWatchCursors
-          )
-            .pipe(Effect.orDie)
+          const [watched] = watching
+            ? yield* db.select({ blockNumber: min(chainWatchCursors.blockNumber) }).from(chainWatchCursors)
+              .pipe(Effect.orDie)
+            : []
           const head = yield* chain.use("read the head", (client) => client.getBlockNumber()).pipe(Effect.orDie)
           const through = watched?.blockNumber ?? null
           const onchain = yield* readBalances(
