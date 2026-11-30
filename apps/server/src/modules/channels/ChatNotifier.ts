@@ -4,9 +4,11 @@ import type { UserId } from "@bluechip/domain/Ids"
 import type { Notification } from "@bluechip/domain/notifications/Notification"
 import * as Chat from "effect/chat/Chat"
 import * as ChatThread from "effect/chat/ChatThread"
+import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as RateLimiter from "effect/persistence/RateLimiter"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { IntentStore } from "../intents/IntentStore.ts"
 import { NotifierError } from "../notifications/NotifierError.ts"
@@ -32,6 +34,8 @@ export class ChatNotifier extends Context.Service<ChatNotifier, {
     Effect.gen(function*() {
       const chat = yield* Chat.Chat
       const links = yield* ChannelLinks
+      const limiter = yield* RateLimiter.RateLimiter
+      const perSecond = yield* Config.Int("TELEGRAM_SEND_RATE").pipe(Config.withDefault(25))
       const intents = yield* IntentStore
       const { publicOrigin } = yield* AppConfig
 
@@ -41,6 +45,16 @@ export class ChatNotifier extends Context.Service<ChatNotifier, {
         const intent = yield* intents.find(notification.subjectId)
         return intent?.source === "channel" ? intent.sourceId : null
       })
+
+      // Telegram's limits: about 30 messages a second from a bot, 1 a second to one chat. Past them a message waits its
+      // turn (shared by every process, in Valkey) rather than being refused.
+      const paced = (chatId: string) =>
+        limiter.consume({ key: "telegram:all", limit: perSecond, window: "1 second", onExceeded: "delay" }).pipe(
+          Effect.andThen(
+            limiter.consume({ key: `telegram:chat:${chatId}`, limit: 1, window: "1 second", onExceeded: "delay" })
+          ),
+          Effect.catch((error) => Effect.logWarning("Telegram's pacing unavailable: sending unpaced", error))
+        )
 
       const send = Effect.fn("ChatNotifier.send")(
         function*(platform: Platform, userId: UserId, notification: Notification) {
@@ -55,13 +69,18 @@ export class ChatNotifier extends Context.Service<ChatNotifier, {
           const sent = yield* Effect.forEach(
             linked,
             (link) =>
-              chat.post(ChatThread.make(link.platform, link.chatId), content).pipe(
-                Effect.as(true),
-                Effect.catchReason("ChatError", "Forbidden", (reason, error) =>
-                  reason.detail === "blocked" || reason.detail === "kicked" ?
-                    Effect.as(links.blocked(link.platform, link.chatId), false) :
-                    Effect.fail(error))
-              )
+              paced(link.chatId).pipe(Effect.andThen(chat.post(ChatThread.make(link.platform, link.chatId), content)))
+                .pipe(
+                  Effect.as(true),
+                  Effect.catchReason(
+                    "ChatError",
+                    "Forbidden",
+                    (reason, error) =>
+                      reason.detail === "blocked" || reason.detail === "kicked" ?
+                        Effect.as(links.blocked(link.platform, link.chatId), false) :
+                        Effect.fail(error)
+                  )
+                )
           ).pipe(
             Effect.mapError((error) =>
               new NotifierError({ channel: platform, reason: error.message, retryable: error.retry === "retry" })

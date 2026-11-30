@@ -80,6 +80,7 @@ import { Notifications } from "./modules/notifications/Notifications.ts"
 import { Notifiers } from "./modules/notifications/Notifiers.ts"
 import { NotificationOutbox } from "./modules/notifications/Outbox.ts"
 import { OutboxCron } from "./modules/notifications/OutboxCron.ts"
+import { PlanNoticesLive } from "./modules/notifications/PlanNotices.ts"
 import { ReminderCron } from "./modules/notifications/ReminderCron.ts"
 import { Reminders } from "./modules/notifications/Reminders.ts"
 import { Operator } from "./modules/paper/Operator.ts"
@@ -171,6 +172,7 @@ const NetworkLive: Layer.Layer<never, Config.ConfigError, ChainClient> = Layer.u
  */
 export const ServicesLive = Layer.mergeAll(
   DeskLive,
+  PlanNoticesLive,
   Schedules,
   KnowledgeRefreshCron,
   Knowledge.refreshOnStart,

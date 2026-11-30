@@ -1,6 +1,7 @@
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Schedule from "effect/Schedule"
 import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
 
@@ -94,6 +95,29 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_plans"))),
   })
 
   describe("POST /api/exports", () => {
+    it.effect("refused twice past the month's exports: told once that day", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        for (let n = 0; n < 7; n++) {
+          yield* user.client.exports.create({
+            payload: { requestId: crypto.randomUUID() as never, kind: "audit", format: "json", taxYear: null }
+          }).pipe(Effect.ignore)
+        }
+
+        const notified = yield* user.client.notifications.list({ query: {} }).pipe(
+          Effect.repeat({
+            until: (page) => page.items.some((item) => item.kind === "limitReached"),
+            schedule: Schedule.spaced("250 millis"),
+            times: 40
+          })
+        )
+
+        assert.deepStrictEqual(
+          notified.items.filter((item) => item.kind === "limitReached").map((item) => item.title),
+          ["You've reached your exports"]
+        )
+      }))
+
     it.effect("the sixth export of a month on free: the limit reached", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
