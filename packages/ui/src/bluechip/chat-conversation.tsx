@@ -48,7 +48,8 @@ export function ChatConversationContent(
  */
 export function useChatScrollElement(): () => HTMLElement | null {
   const { scrollRef } = useStickToBottomContext()
-  return useCallback(() => scrollRef.current, [scrollRef])
+  // `use-stick-to-bottom` leaves its ref `undefined` until the log mounts, after its content's layout effects ran.
+  return useCallback(() => scrollRef.current ?? null, [scrollRef])
 }
 
 /** Shown once you've scrolled up from the latest message; takes you back down. */
