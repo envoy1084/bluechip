@@ -15,6 +15,7 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as SqlClient from "effect/sql/SqlClient"
 import * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
@@ -75,6 +76,7 @@ export class Notifications extends Context.Service<Notifications, {
     Notifications,
     Effect.gen(function*() {
       const db = yield* Database
+      const sql = yield* SqlClient.SqlClient
       const live = yield* LiveEvents
       const engine = yield* WorkflowEngine.WorkflowEngine
 
@@ -127,7 +129,9 @@ export class Notifications extends Context.Service<Notifications, {
         }
 
         const notification = toNotification(row)
-        yield* live.publish(LiveEvent.cases.NotificationAdded.make({ notification }), userId)
+        // Pages refetch the bell on hearing of it (inside the notifications consumer's transaction, say): only once
+        // it's committed, or they'd read the list without it and wait for the next one.
+        yield* sql.afterCommit(live.publish(LiveEvent.cases.NotificationAdded.make({ notification }), userId))
         for (const deliveryId of deliveries) {
           yield* DeliverNotification.execute({ deliveryId }, { discard: true }).pipe(
             Effect.provideService(WorkflowEngine.WorkflowEngine, engine)
