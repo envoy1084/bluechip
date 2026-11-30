@@ -208,7 +208,7 @@ export function TradeWithAgent(
                 {preview.status === "loading" ?
                   (
                     <p className="flex items-center gap-2 text-label-sm text-g-500">
-                      <Spinner size={14} />Checking its policies…
+                      <Spinner size={14} />Checking its rules…
                     </p>
                   ) :
                   null}

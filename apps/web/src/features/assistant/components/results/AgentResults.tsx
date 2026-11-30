@@ -170,7 +170,7 @@ export function AgentPerformanceResult(
       </ChatResultStats>
       {blockedBy.length === 0 ?
         null :
-        <p className="text-label-sm text-g-500">{`Its policies blocked it: ${blockedBy.join(", ")}.`}</p>}
+        <p className="text-label-sm text-g-500">{`Its rules blocked it: ${blockedBy.join(", ")}.`}</p>}
     </LookedResult>
   )
 }

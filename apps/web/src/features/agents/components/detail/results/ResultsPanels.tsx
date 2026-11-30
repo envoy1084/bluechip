@@ -125,7 +125,7 @@ export function PolicyDecisions({ performance }: Readonly<{ performance: AgentPe
   return (
     <Panel
       illustration="shield"
-      title="Its policies"
+      title="Its rules"
       sub={performance.decided === 0 ?
         "Nothing tried yet" :
         `${performance.decided} ${performance.decided === 1 ? "trade" : "trades"} checked onchain`}

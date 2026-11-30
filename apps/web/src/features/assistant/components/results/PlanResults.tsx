@@ -142,7 +142,7 @@ export function RebalanceResult(
           }))}
         />
       )}
-      <ChatCardNote icon="shield">Each trade is decided by its policies, in its own card below.</ChatCardNote>
+      <ChatCardNote icon="shield">Each trade is decided by its rules, in its own card below.</ChatCardNote>
     </LookedResult>
   )
 }

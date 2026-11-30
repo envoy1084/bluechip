@@ -95,7 +95,7 @@ export function AgentActivity(
         id={`activity-${agent.id}`}
         level="h3"
         title="Trades"
-        description="Every trade it was asked for, what its policies decided, and how it ended."
+        description="Every trade it was asked for, what its rules decided, and how it ended."
       />
       <div className="overflow-hidden rounded-lg bg-white shadow-e2">
         {pageTokens.map((pageToken, index) => (

@@ -15,10 +15,10 @@ export const blockedSentence = (
 ): string => {
   const tried = `${performance.decided} ${performance.decided === 1 ? "trade" : "trades"} it tried`
   if (performance.decided === 0) return "It hasn't tried a trade yet."
-  if (performance.blocked === 0) return `Its policies haven't blocked any of the ${tried}.`
+  if (performance.blocked === 0) return `Its rules haven't blocked any of the ${tried}.`
 
   const by = performance.blockedBy.map((row) => `${titleOf(row.policy)} ${times(row.count)}`).join(", ")
-  return `Its policies blocked ${performance.blocked} of the ${tried}${by === "" ? "." : `: ${by}.`}`
+  return `Its rules blocked ${performance.blocked} of the ${tried}${by === "" ? "." : `: ${by}.`}`
 }
 
 /**

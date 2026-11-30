@@ -88,7 +88,7 @@ export function AgentTradeProgress(
       {deciding ?
         (
           <p className="flex items-center gap-2 text-label-sm text-g-600">
-            <Spinner size={14} />Checking it against the agent's policies…
+            <Spinner size={14} />Checking it against the agent's rules…
           </p>
         ) :
         null}

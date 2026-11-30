@@ -16,7 +16,7 @@ const LABELS: Readonly<Record<string, readonly [running: string, done: string]>>
   getAgentHistory: ["Reading the agent's history", "Read the agent's history"],
   getAgentJournal: ["Reading the agent's journal", "Read the agent's journal"],
   explainDecision: ["Looking into the decision", "Looked into the decision"],
-  listPolicies: ["Reading the policies", "Read the policies"],
+  listPolicies: ["Reading the rules", "Read the rules"],
   listTemplates: ["Reading your templates", "Read your templates"],
   checkAgentSpec: ["Checking the rules", "Checked the rules"],
   proposeTrade: ["Preparing the trade", "Prepared the trade"],

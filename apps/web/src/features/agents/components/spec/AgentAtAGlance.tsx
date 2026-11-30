@@ -18,7 +18,7 @@ const dollars = (units: bigint) => formatMoney(usdcDollars(units)).replace(/\.00
 
 // Shown as the stats and stock pills above, or true of every agent and said once in the footer.
 const SHOWN_ABOVE: ReadonlyArray<PolicyId> = ["trade", "tradeSize", "tradesPerDay"]
-const EVERY_AGENT = ["Send money out of your account", "Trade stocks you didn't pick", "Change its own policies"]
+const EVERY_AGENT = ["Send money out of your account", "Trade stocks you didn't pick", "Change its own rules"]
 
 /**
  * An agent's rules at a glance while you set them: its stocks as pills, which way it trades, its three numbers, what
