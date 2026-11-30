@@ -5,7 +5,7 @@ import {
   LinkCode,
   type Platform
 } from "@bluechip/domain/channels/Channel"
-import { NotFound } from "@bluechip/domain/Errors"
+import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { ChannelLinkId, ConversationId, UserId } from "@bluechip/domain/Ids"
 import { and, asc, eq, gt, isNull } from "drizzle-orm"
@@ -18,9 +18,11 @@ import { typeid } from "typeid-js"
 import { Database, type Transaction } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import { ChannelsLinks as ChannelsLinksMetric, count } from "../../platform/telemetry/Metrics.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import { channelLinkCodes, channelLinks } from "./tables.ts"
 import { TelegramConfig } from "./telegram/TelegramConfig.ts"
 
@@ -45,7 +47,7 @@ interface ChatOrigin {
  * security notification on every channel, and goes into the audit trail.
  */
 export class ChannelLinks extends Context.Service<ChannelLinks, {
-  readonly createCode: (userId: UserId, platform: Platform) => Effect.Effect<LinkCode>
+  readonly createCode: (userId: UserId, platform: Platform) => Effect.Effect<LinkCode, LimitReached | Paused>
   /** Links the chat with the user whose code this is; `undefined` for a code that's wrong, used or expired. */
   readonly redeem: (code: string, origin: ChatOrigin) => Effect.Effect<ChannelLinkRow | undefined>
   /** The link of a chat, while it is linked. */
@@ -73,8 +75,14 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
       const audit = yield* AuditLog
       const analytics = yield* Analytics
       const telegram = yield* TelegramConfig
+      const switches = yield* Switches
+      const entitlements = yield* Entitlements
 
       const createCode = Effect.fn("ChannelLinks.createCode")(function*(userId: UserId, platform: Platform) {
+        // Refused while bluechip has Telegram switched off, or the user's plan doesn't include it.
+        yield* switches.require("telegram")
+        yield* entitlements.requireFlag(userId, "channels.telegram")
+
         const code = Array.from({ length: 8 }, () => LINK_CODE_ALPHABET[randomInt(LINK_CODE_ALPHABET.length)]).join("")
         const expiresAt = DateTime.add(yield* DateTime.now, { minutes: LINK_CODE_MINUTES })
 

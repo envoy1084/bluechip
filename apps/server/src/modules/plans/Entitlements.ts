@@ -63,6 +63,8 @@ export class Entitlements extends Context.Service<Entitlements, {
   readonly limitOf: (userId: UserId, key: EntitlementKey) => Effect.Effect<number>
   /** Refuses with `LimitReached` when `using` (the count now, before creating one more) is at the limit. */
   readonly check: (userId: UserId, key: EntitlementKey, using: number) => Effect.Effect<void, LimitReached>
+  /** Refuses a feature the user's plan has switched off (a flag set to `false`). */
+  readonly requireFlag: (userId: UserId, key: EntitlementKey) => Effect.Effect<void, LimitReached>
   /**
    * Counts `quantity` of `meter` for the fact `fact`, refused (counting nothing) past its limit; a fact counted before
    * isn't counted again. `limited: false` counts what has already happened (gas once paid) without refusing.
@@ -150,6 +152,10 @@ export class Entitlements extends Context.Service<Entitlements, {
       const check = Effect.fn("Entitlements.check")(function*(userId: UserId, key: EntitlementKey, using: number) {
         const limit = yield* limitOf(userId, key)
         if (using >= limit) return yield* refuse(userId, key, limit, using)
+      })
+
+      const requireFlag = Effect.fn("Entitlements.requireFlag")(function*(userId: UserId, key: EntitlementKey) {
+        if ((yield* resolveUser(userId)).entitlements[key] === false) return yield* refuse(userId, key, 0, 0)
       })
 
       const consume = Effect.fn("Entitlements.consume")(function*(
@@ -254,7 +260,7 @@ export class Entitlements extends Context.Service<Entitlements, {
 
       const invalidate = (userId: UserId) => redis.send("DEL", cacheKey(userId)).pipe(Effect.ignore)
 
-      return Entitlements.of({ resolve: resolveUser, limitOf, check, consume, used, usage, invalidate })
+      return Entitlements.of({ resolve: resolveUser, limitOf, check, requireFlag, consume, used, usage, invalidate })
     })
   )
 }

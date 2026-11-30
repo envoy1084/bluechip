@@ -6,7 +6,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as Schema from "effect/Schema"
 import { Authentication } from "../Auth.ts"
 import { ChannelLink, LinkCode, Platform } from "../channels/Channel.ts"
-import { NotFound } from "../Errors.ts"
+import { LimitReached, NotFound, Paused } from "../Errors.ts"
 import { ChannelLinkId } from "../Ids.ts"
 
 /**
@@ -23,7 +23,8 @@ export class ChannelsApi extends HttpApiGroup.make("channels").add(
   }),
   HttpApiEndpoint.post("linkCode", "/channels/:platform/link-code", {
     params: { platform: Platform },
-    success: LinkCode
+    success: LinkCode,
+    error: [LimitReached, Paused]
   }),
   HttpApiEndpoint.delete("unlink", "/channels/links/:id", {
     params: { id: ChannelLinkId },
