@@ -10,84 +10,47 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AgentBuilderRouteImport } from './routes/agent-builder'
-import { Route as AgentsRouteImport } from './routes/agents'
-import { Route as BluechipRouteImport } from './routes/bluechip'
-import { Route as CardsRouteImport } from './routes/cards'
-import { Route as DisplayRouteImport } from './routes/display'
-import { Route as EndStatesRouteImport } from './routes/end-states'
-import { Route as FormsRouteImport } from './routes/forms'
-import { Route as FoundationsRouteImport } from './routes/foundations'
-import { Route as IllustrationsRouteImport } from './routes/illustrations'
-import { Route as MotionRouteImport } from './routes/motion'
-import { Route as NavigationRouteImport } from './routes/navigation'
-import { Route as OverlaysRouteImport } from './routes/overlays'
+import { Route as ScreensRouteImport } from './routes/screens'
 import { Route as SocialRouteImport } from './routes/social'
-import { Route as TradingRouteImport } from './routes/trading'
+import { Route as StatesRouteImport } from './routes/states'
+import { Route as BrandLogoRouteImport } from './routes/brand/logo'
+import { Route as BrandVoiceRouteImport } from './routes/brand/voice'
+import { Route as FoundationsColourRouteImport } from './routes/foundations/colour'
+import { Route as FoundationsIconsRouteImport } from './routes/foundations/icons'
+import { Route as FoundationsIllustrationsRouteImport } from './routes/foundations/illustrations'
+import { Route as FoundationsMotionRouteImport } from './routes/foundations/motion'
+import { Route as FoundationsSpaceRouteImport } from './routes/foundations/space'
+import { Route as FoundationsTypeRouteImport } from './routes/foundations/type'
+import { Route as PrimitivesActionsRouteImport } from './routes/primitives/actions'
+import { Route as PrimitivesDataRouteImport } from './routes/primitives/data'
+import { Route as PrimitivesFeedbackRouteImport } from './routes/primitives/feedback'
+import { Route as PrimitivesInputsRouteImport } from './routes/primitives/inputs'
+import { Route as PrimitivesNavigationRouteImport } from './routes/primitives/navigation'
+import { Route as PrimitivesOverlaysRouteImport } from './routes/primitives/overlays'
+import { Route as SurfacesActivityRouteImport } from './routes/surfaces/activity'
+import { Route as SurfacesAdminRouteImport } from './routes/surfaces/admin'
+import { Route as SurfacesAgentBuilderRouteImport } from './routes/surfaces/agent-builder'
+import { Route as SurfacesAgentsRouteImport } from './routes/surfaces/agents'
+import { Route as SurfacesApprovalsRouteImport } from './routes/surfaces/approvals'
+import { Route as SurfacesAutomationsRouteImport } from './routes/surfaces/automations'
+import { Route as SurfacesChatRouteImport } from './routes/surfaces/chat'
+import { Route as SurfacesFundingRouteImport } from './routes/surfaces/funding'
+import { Route as SurfacesHomeRouteImport } from './routes/surfaces/home'
+import { Route as SurfacesLandingRouteImport } from './routes/surfaces/landing'
+import { Route as SurfacesNotificationsRouteImport } from './routes/surfaces/notifications'
+import { Route as SurfacesPortfolioRouteImport } from './routes/surfaces/portfolio'
+import { Route as SurfacesSettingsRouteImport } from './routes/surfaces/settings'
+import { Route as SurfacesSignInRouteImport } from './routes/surfaces/sign-in'
+import { Route as SurfacesStocksRouteImport } from './routes/surfaces/stocks'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AgentBuilderRoute = AgentBuilderRouteImport.update({
-  id: '/agent-builder',
-  path: '/agent-builder',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AgentsRoute = AgentsRouteImport.update({
-  id: '/agents',
-  path: '/agents',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BluechipRoute = BluechipRouteImport.update({
-  id: '/bluechip',
-  path: '/bluechip',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CardsRoute = CardsRouteImport.update({
-  id: '/cards',
-  path: '/cards',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DisplayRoute = DisplayRouteImport.update({
-  id: '/display',
-  path: '/display',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EndStatesRoute = EndStatesRouteImport.update({
-  id: '/end-states',
-  path: '/end-states',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FormsRoute = FormsRouteImport.update({
-  id: '/forms',
-  path: '/forms',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FoundationsRoute = FoundationsRouteImport.update({
-  id: '/foundations',
-  path: '/foundations',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IllustrationsRoute = IllustrationsRouteImport.update({
-  id: '/illustrations',
-  path: '/illustrations',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MotionRoute = MotionRouteImport.update({
-  id: '/motion',
-  path: '/motion',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NavigationRoute = NavigationRouteImport.update({
-  id: '/navigation',
-  path: '/navigation',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OverlaysRoute = OverlaysRouteImport.update({
-  id: '/overlays',
-  path: '/overlays',
+const ScreensRoute = ScreensRouteImport.update({
+  id: '/screens',
+  path: '/screens',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SocialRoute = SocialRouteImport.update({
@@ -95,134 +58,406 @@ const SocialRoute = SocialRouteImport.update({
   path: '/social',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TradingRoute = TradingRouteImport.update({
-  id: '/trading',
-  path: '/trading',
+const StatesRoute = StatesRouteImport.update({
+  id: '/states',
+  path: '/states',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrandLogoRoute = BrandLogoRouteImport.update({
+  id: '/brand/logo',
+  path: '/brand/logo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrandVoiceRoute = BrandVoiceRouteImport.update({
+  id: '/brand/voice',
+  path: '/brand/voice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoundationsColourRoute = FoundationsColourRouteImport.update({
+  id: '/foundations/colour',
+  path: '/foundations/colour',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoundationsIconsRoute = FoundationsIconsRouteImport.update({
+  id: '/foundations/icons',
+  path: '/foundations/icons',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoundationsIllustrationsRoute =
+  FoundationsIllustrationsRouteImport.update({
+    id: '/foundations/illustrations',
+    path: '/foundations/illustrations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const FoundationsMotionRoute = FoundationsMotionRouteImport.update({
+  id: '/foundations/motion',
+  path: '/foundations/motion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoundationsSpaceRoute = FoundationsSpaceRouteImport.update({
+  id: '/foundations/space',
+  path: '/foundations/space',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoundationsTypeRoute = FoundationsTypeRouteImport.update({
+  id: '/foundations/type',
+  path: '/foundations/type',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrimitivesActionsRoute = PrimitivesActionsRouteImport.update({
+  id: '/primitives/actions',
+  path: '/primitives/actions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrimitivesDataRoute = PrimitivesDataRouteImport.update({
+  id: '/primitives/data',
+  path: '/primitives/data',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrimitivesFeedbackRoute = PrimitivesFeedbackRouteImport.update({
+  id: '/primitives/feedback',
+  path: '/primitives/feedback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrimitivesInputsRoute = PrimitivesInputsRouteImport.update({
+  id: '/primitives/inputs',
+  path: '/primitives/inputs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrimitivesNavigationRoute = PrimitivesNavigationRouteImport.update({
+  id: '/primitives/navigation',
+  path: '/primitives/navigation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrimitivesOverlaysRoute = PrimitivesOverlaysRouteImport.update({
+  id: '/primitives/overlays',
+  path: '/primitives/overlays',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesActivityRoute = SurfacesActivityRouteImport.update({
+  id: '/surfaces/activity',
+  path: '/surfaces/activity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesAdminRoute = SurfacesAdminRouteImport.update({
+  id: '/surfaces/admin',
+  path: '/surfaces/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesAgentBuilderRoute = SurfacesAgentBuilderRouteImport.update({
+  id: '/surfaces/agent-builder',
+  path: '/surfaces/agent-builder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesAgentsRoute = SurfacesAgentsRouteImport.update({
+  id: '/surfaces/agents',
+  path: '/surfaces/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesApprovalsRoute = SurfacesApprovalsRouteImport.update({
+  id: '/surfaces/approvals',
+  path: '/surfaces/approvals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesAutomationsRoute = SurfacesAutomationsRouteImport.update({
+  id: '/surfaces/automations',
+  path: '/surfaces/automations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesChatRoute = SurfacesChatRouteImport.update({
+  id: '/surfaces/chat',
+  path: '/surfaces/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesFundingRoute = SurfacesFundingRouteImport.update({
+  id: '/surfaces/funding',
+  path: '/surfaces/funding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesHomeRoute = SurfacesHomeRouteImport.update({
+  id: '/surfaces/home',
+  path: '/surfaces/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesLandingRoute = SurfacesLandingRouteImport.update({
+  id: '/surfaces/landing',
+  path: '/surfaces/landing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesNotificationsRoute = SurfacesNotificationsRouteImport.update({
+  id: '/surfaces/notifications',
+  path: '/surfaces/notifications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesPortfolioRoute = SurfacesPortfolioRouteImport.update({
+  id: '/surfaces/portfolio',
+  path: '/surfaces/portfolio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesSettingsRoute = SurfacesSettingsRouteImport.update({
+  id: '/surfaces/settings',
+  path: '/surfaces/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesSignInRoute = SurfacesSignInRouteImport.update({
+  id: '/surfaces/sign-in',
+  path: '/surfaces/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SurfacesStocksRoute = SurfacesStocksRouteImport.update({
+  id: '/surfaces/stocks',
+  path: '/surfaces/stocks',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/agent-builder': typeof AgentBuilderRoute
-  '/agents': typeof AgentsRoute
-  '/bluechip': typeof BluechipRoute
-  '/cards': typeof CardsRoute
-  '/display': typeof DisplayRoute
-  '/end-states': typeof EndStatesRoute
-  '/forms': typeof FormsRoute
-  '/foundations': typeof FoundationsRoute
-  '/illustrations': typeof IllustrationsRoute
-  '/motion': typeof MotionRoute
-  '/navigation': typeof NavigationRoute
-  '/overlays': typeof OverlaysRoute
+  '/screens': typeof ScreensRoute
   '/social': typeof SocialRoute
-  '/trading': typeof TradingRoute
+  '/states': typeof StatesRoute
+  '/brand/logo': typeof BrandLogoRoute
+  '/brand/voice': typeof BrandVoiceRoute
+  '/foundations/colour': typeof FoundationsColourRoute
+  '/foundations/icons': typeof FoundationsIconsRoute
+  '/foundations/illustrations': typeof FoundationsIllustrationsRoute
+  '/foundations/motion': typeof FoundationsMotionRoute
+  '/foundations/space': typeof FoundationsSpaceRoute
+  '/foundations/type': typeof FoundationsTypeRoute
+  '/primitives/actions': typeof PrimitivesActionsRoute
+  '/primitives/data': typeof PrimitivesDataRoute
+  '/primitives/feedback': typeof PrimitivesFeedbackRoute
+  '/primitives/inputs': typeof PrimitivesInputsRoute
+  '/primitives/navigation': typeof PrimitivesNavigationRoute
+  '/primitives/overlays': typeof PrimitivesOverlaysRoute
+  '/surfaces/activity': typeof SurfacesActivityRoute
+  '/surfaces/admin': typeof SurfacesAdminRoute
+  '/surfaces/agent-builder': typeof SurfacesAgentBuilderRoute
+  '/surfaces/agents': typeof SurfacesAgentsRoute
+  '/surfaces/approvals': typeof SurfacesApprovalsRoute
+  '/surfaces/automations': typeof SurfacesAutomationsRoute
+  '/surfaces/chat': typeof SurfacesChatRoute
+  '/surfaces/funding': typeof SurfacesFundingRoute
+  '/surfaces/home': typeof SurfacesHomeRoute
+  '/surfaces/landing': typeof SurfacesLandingRoute
+  '/surfaces/notifications': typeof SurfacesNotificationsRoute
+  '/surfaces/portfolio': typeof SurfacesPortfolioRoute
+  '/surfaces/settings': typeof SurfacesSettingsRoute
+  '/surfaces/sign-in': typeof SurfacesSignInRoute
+  '/surfaces/stocks': typeof SurfacesStocksRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/agent-builder': typeof AgentBuilderRoute
-  '/agents': typeof AgentsRoute
-  '/bluechip': typeof BluechipRoute
-  '/cards': typeof CardsRoute
-  '/display': typeof DisplayRoute
-  '/end-states': typeof EndStatesRoute
-  '/forms': typeof FormsRoute
-  '/foundations': typeof FoundationsRoute
-  '/illustrations': typeof IllustrationsRoute
-  '/motion': typeof MotionRoute
-  '/navigation': typeof NavigationRoute
-  '/overlays': typeof OverlaysRoute
+  '/screens': typeof ScreensRoute
   '/social': typeof SocialRoute
-  '/trading': typeof TradingRoute
+  '/states': typeof StatesRoute
+  '/brand/logo': typeof BrandLogoRoute
+  '/brand/voice': typeof BrandVoiceRoute
+  '/foundations/colour': typeof FoundationsColourRoute
+  '/foundations/icons': typeof FoundationsIconsRoute
+  '/foundations/illustrations': typeof FoundationsIllustrationsRoute
+  '/foundations/motion': typeof FoundationsMotionRoute
+  '/foundations/space': typeof FoundationsSpaceRoute
+  '/foundations/type': typeof FoundationsTypeRoute
+  '/primitives/actions': typeof PrimitivesActionsRoute
+  '/primitives/data': typeof PrimitivesDataRoute
+  '/primitives/feedback': typeof PrimitivesFeedbackRoute
+  '/primitives/inputs': typeof PrimitivesInputsRoute
+  '/primitives/navigation': typeof PrimitivesNavigationRoute
+  '/primitives/overlays': typeof PrimitivesOverlaysRoute
+  '/surfaces/activity': typeof SurfacesActivityRoute
+  '/surfaces/admin': typeof SurfacesAdminRoute
+  '/surfaces/agent-builder': typeof SurfacesAgentBuilderRoute
+  '/surfaces/agents': typeof SurfacesAgentsRoute
+  '/surfaces/approvals': typeof SurfacesApprovalsRoute
+  '/surfaces/automations': typeof SurfacesAutomationsRoute
+  '/surfaces/chat': typeof SurfacesChatRoute
+  '/surfaces/funding': typeof SurfacesFundingRoute
+  '/surfaces/home': typeof SurfacesHomeRoute
+  '/surfaces/landing': typeof SurfacesLandingRoute
+  '/surfaces/notifications': typeof SurfacesNotificationsRoute
+  '/surfaces/portfolio': typeof SurfacesPortfolioRoute
+  '/surfaces/settings': typeof SurfacesSettingsRoute
+  '/surfaces/sign-in': typeof SurfacesSignInRoute
+  '/surfaces/stocks': typeof SurfacesStocksRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/agent-builder': typeof AgentBuilderRoute
-  '/agents': typeof AgentsRoute
-  '/bluechip': typeof BluechipRoute
-  '/cards': typeof CardsRoute
-  '/display': typeof DisplayRoute
-  '/end-states': typeof EndStatesRoute
-  '/forms': typeof FormsRoute
-  '/foundations': typeof FoundationsRoute
-  '/illustrations': typeof IllustrationsRoute
-  '/motion': typeof MotionRoute
-  '/navigation': typeof NavigationRoute
-  '/overlays': typeof OverlaysRoute
+  '/screens': typeof ScreensRoute
   '/social': typeof SocialRoute
-  '/trading': typeof TradingRoute
+  '/states': typeof StatesRoute
+  '/brand/logo': typeof BrandLogoRoute
+  '/brand/voice': typeof BrandVoiceRoute
+  '/foundations/colour': typeof FoundationsColourRoute
+  '/foundations/icons': typeof FoundationsIconsRoute
+  '/foundations/illustrations': typeof FoundationsIllustrationsRoute
+  '/foundations/motion': typeof FoundationsMotionRoute
+  '/foundations/space': typeof FoundationsSpaceRoute
+  '/foundations/type': typeof FoundationsTypeRoute
+  '/primitives/actions': typeof PrimitivesActionsRoute
+  '/primitives/data': typeof PrimitivesDataRoute
+  '/primitives/feedback': typeof PrimitivesFeedbackRoute
+  '/primitives/inputs': typeof PrimitivesInputsRoute
+  '/primitives/navigation': typeof PrimitivesNavigationRoute
+  '/primitives/overlays': typeof PrimitivesOverlaysRoute
+  '/surfaces/activity': typeof SurfacesActivityRoute
+  '/surfaces/admin': typeof SurfacesAdminRoute
+  '/surfaces/agent-builder': typeof SurfacesAgentBuilderRoute
+  '/surfaces/agents': typeof SurfacesAgentsRoute
+  '/surfaces/approvals': typeof SurfacesApprovalsRoute
+  '/surfaces/automations': typeof SurfacesAutomationsRoute
+  '/surfaces/chat': typeof SurfacesChatRoute
+  '/surfaces/funding': typeof SurfacesFundingRoute
+  '/surfaces/home': typeof SurfacesHomeRoute
+  '/surfaces/landing': typeof SurfacesLandingRoute
+  '/surfaces/notifications': typeof SurfacesNotificationsRoute
+  '/surfaces/portfolio': typeof SurfacesPortfolioRoute
+  '/surfaces/settings': typeof SurfacesSettingsRoute
+  '/surfaces/sign-in': typeof SurfacesSignInRoute
+  '/surfaces/stocks': typeof SurfacesStocksRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/agent-builder'
-    | '/agents'
-    | '/bluechip'
-    | '/cards'
-    | '/display'
-    | '/end-states'
-    | '/forms'
-    | '/foundations'
-    | '/illustrations'
-    | '/motion'
-    | '/navigation'
-    | '/overlays'
+    | '/screens'
     | '/social'
-    | '/trading'
+    | '/states'
+    | '/brand/logo'
+    | '/brand/voice'
+    | '/foundations/colour'
+    | '/foundations/icons'
+    | '/foundations/illustrations'
+    | '/foundations/motion'
+    | '/foundations/space'
+    | '/foundations/type'
+    | '/primitives/actions'
+    | '/primitives/data'
+    | '/primitives/feedback'
+    | '/primitives/inputs'
+    | '/primitives/navigation'
+    | '/primitives/overlays'
+    | '/surfaces/activity'
+    | '/surfaces/admin'
+    | '/surfaces/agent-builder'
+    | '/surfaces/agents'
+    | '/surfaces/approvals'
+    | '/surfaces/automations'
+    | '/surfaces/chat'
+    | '/surfaces/funding'
+    | '/surfaces/home'
+    | '/surfaces/landing'
+    | '/surfaces/notifications'
+    | '/surfaces/portfolio'
+    | '/surfaces/settings'
+    | '/surfaces/sign-in'
+    | '/surfaces/stocks'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/agent-builder'
-    | '/agents'
-    | '/bluechip'
-    | '/cards'
-    | '/display'
-    | '/end-states'
-    | '/forms'
-    | '/foundations'
-    | '/illustrations'
-    | '/motion'
-    | '/navigation'
-    | '/overlays'
+    | '/screens'
     | '/social'
-    | '/trading'
+    | '/states'
+    | '/brand/logo'
+    | '/brand/voice'
+    | '/foundations/colour'
+    | '/foundations/icons'
+    | '/foundations/illustrations'
+    | '/foundations/motion'
+    | '/foundations/space'
+    | '/foundations/type'
+    | '/primitives/actions'
+    | '/primitives/data'
+    | '/primitives/feedback'
+    | '/primitives/inputs'
+    | '/primitives/navigation'
+    | '/primitives/overlays'
+    | '/surfaces/activity'
+    | '/surfaces/admin'
+    | '/surfaces/agent-builder'
+    | '/surfaces/agents'
+    | '/surfaces/approvals'
+    | '/surfaces/automations'
+    | '/surfaces/chat'
+    | '/surfaces/funding'
+    | '/surfaces/home'
+    | '/surfaces/landing'
+    | '/surfaces/notifications'
+    | '/surfaces/portfolio'
+    | '/surfaces/settings'
+    | '/surfaces/sign-in'
+    | '/surfaces/stocks'
   id:
     | '__root__'
     | '/'
-    | '/agent-builder'
-    | '/agents'
-    | '/bluechip'
-    | '/cards'
-    | '/display'
-    | '/end-states'
-    | '/forms'
-    | '/foundations'
-    | '/illustrations'
-    | '/motion'
-    | '/navigation'
-    | '/overlays'
+    | '/screens'
     | '/social'
-    | '/trading'
+    | '/states'
+    | '/brand/logo'
+    | '/brand/voice'
+    | '/foundations/colour'
+    | '/foundations/icons'
+    | '/foundations/illustrations'
+    | '/foundations/motion'
+    | '/foundations/space'
+    | '/foundations/type'
+    | '/primitives/actions'
+    | '/primitives/data'
+    | '/primitives/feedback'
+    | '/primitives/inputs'
+    | '/primitives/navigation'
+    | '/primitives/overlays'
+    | '/surfaces/activity'
+    | '/surfaces/admin'
+    | '/surfaces/agent-builder'
+    | '/surfaces/agents'
+    | '/surfaces/approvals'
+    | '/surfaces/automations'
+    | '/surfaces/chat'
+    | '/surfaces/funding'
+    | '/surfaces/home'
+    | '/surfaces/landing'
+    | '/surfaces/notifications'
+    | '/surfaces/portfolio'
+    | '/surfaces/settings'
+    | '/surfaces/sign-in'
+    | '/surfaces/stocks'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AgentBuilderRoute: typeof AgentBuilderRoute
-  AgentsRoute: typeof AgentsRoute
-  BluechipRoute: typeof BluechipRoute
-  CardsRoute: typeof CardsRoute
-  DisplayRoute: typeof DisplayRoute
-  EndStatesRoute: typeof EndStatesRoute
-  FormsRoute: typeof FormsRoute
-  FoundationsRoute: typeof FoundationsRoute
-  IllustrationsRoute: typeof IllustrationsRoute
-  MotionRoute: typeof MotionRoute
-  NavigationRoute: typeof NavigationRoute
-  OverlaysRoute: typeof OverlaysRoute
+  ScreensRoute: typeof ScreensRoute
   SocialRoute: typeof SocialRoute
-  TradingRoute: typeof TradingRoute
+  StatesRoute: typeof StatesRoute
+  BrandLogoRoute: typeof BrandLogoRoute
+  BrandVoiceRoute: typeof BrandVoiceRoute
+  FoundationsColourRoute: typeof FoundationsColourRoute
+  FoundationsIconsRoute: typeof FoundationsIconsRoute
+  FoundationsIllustrationsRoute: typeof FoundationsIllustrationsRoute
+  FoundationsMotionRoute: typeof FoundationsMotionRoute
+  FoundationsSpaceRoute: typeof FoundationsSpaceRoute
+  FoundationsTypeRoute: typeof FoundationsTypeRoute
+  PrimitivesActionsRoute: typeof PrimitivesActionsRoute
+  PrimitivesDataRoute: typeof PrimitivesDataRoute
+  PrimitivesFeedbackRoute: typeof PrimitivesFeedbackRoute
+  PrimitivesInputsRoute: typeof PrimitivesInputsRoute
+  PrimitivesNavigationRoute: typeof PrimitivesNavigationRoute
+  PrimitivesOverlaysRoute: typeof PrimitivesOverlaysRoute
+  SurfacesActivityRoute: typeof SurfacesActivityRoute
+  SurfacesAdminRoute: typeof SurfacesAdminRoute
+  SurfacesAgentBuilderRoute: typeof SurfacesAgentBuilderRoute
+  SurfacesAgentsRoute: typeof SurfacesAgentsRoute
+  SurfacesApprovalsRoute: typeof SurfacesApprovalsRoute
+  SurfacesAutomationsRoute: typeof SurfacesAutomationsRoute
+  SurfacesChatRoute: typeof SurfacesChatRoute
+  SurfacesFundingRoute: typeof SurfacesFundingRoute
+  SurfacesHomeRoute: typeof SurfacesHomeRoute
+  SurfacesLandingRoute: typeof SurfacesLandingRoute
+  SurfacesNotificationsRoute: typeof SurfacesNotificationsRoute
+  SurfacesPortfolioRoute: typeof SurfacesPortfolioRoute
+  SurfacesSettingsRoute: typeof SurfacesSettingsRoute
+  SurfacesSignInRoute: typeof SurfacesSignInRoute
+  SurfacesStocksRoute: typeof SurfacesStocksRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -234,88 +469,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/agent-builder': {
-      id: '/agent-builder'
-      path: '/agent-builder'
-      fullPath: '/agent-builder'
-      preLoaderRoute: typeof AgentBuilderRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/agents': {
-      id: '/agents'
-      path: '/agents'
-      fullPath: '/agents'
-      preLoaderRoute: typeof AgentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/bluechip': {
-      id: '/bluechip'
-      path: '/bluechip'
-      fullPath: '/bluechip'
-      preLoaderRoute: typeof BluechipRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cards': {
-      id: '/cards'
-      path: '/cards'
-      fullPath: '/cards'
-      preLoaderRoute: typeof CardsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/display': {
-      id: '/display'
-      path: '/display'
-      fullPath: '/display'
-      preLoaderRoute: typeof DisplayRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/end-states': {
-      id: '/end-states'
-      path: '/end-states'
-      fullPath: '/end-states'
-      preLoaderRoute: typeof EndStatesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/forms': {
-      id: '/forms'
-      path: '/forms'
-      fullPath: '/forms'
-      preLoaderRoute: typeof FormsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/foundations': {
-      id: '/foundations'
-      path: '/foundations'
-      fullPath: '/foundations'
-      preLoaderRoute: typeof FoundationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/illustrations': {
-      id: '/illustrations'
-      path: '/illustrations'
-      fullPath: '/illustrations'
-      preLoaderRoute: typeof IllustrationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/motion': {
-      id: '/motion'
-      path: '/motion'
-      fullPath: '/motion'
-      preLoaderRoute: typeof MotionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/navigation': {
-      id: '/navigation'
-      path: '/navigation'
-      fullPath: '/navigation'
-      preLoaderRoute: typeof NavigationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/overlays': {
-      id: '/overlays'
-      path: '/overlays'
-      fullPath: '/overlays'
-      preLoaderRoute: typeof OverlaysRouteImport
+    '/screens': {
+      id: '/screens'
+      path: '/screens'
+      fullPath: '/screens'
+      preLoaderRoute: typeof ScreensRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/social': {
@@ -325,11 +483,214 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SocialRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/trading': {
-      id: '/trading'
-      path: '/trading'
-      fullPath: '/trading'
-      preLoaderRoute: typeof TradingRouteImport
+    '/states': {
+      id: '/states'
+      path: '/states'
+      fullPath: '/states'
+      preLoaderRoute: typeof StatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brand/logo': {
+      id: '/brand/logo'
+      path: '/brand/logo'
+      fullPath: '/brand/logo'
+      preLoaderRoute: typeof BrandLogoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brand/voice': {
+      id: '/brand/voice'
+      path: '/brand/voice'
+      fullPath: '/brand/voice'
+      preLoaderRoute: typeof BrandVoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/foundations/colour': {
+      id: '/foundations/colour'
+      path: '/foundations/colour'
+      fullPath: '/foundations/colour'
+      preLoaderRoute: typeof FoundationsColourRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/foundations/icons': {
+      id: '/foundations/icons'
+      path: '/foundations/icons'
+      fullPath: '/foundations/icons'
+      preLoaderRoute: typeof FoundationsIconsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/foundations/illustrations': {
+      id: '/foundations/illustrations'
+      path: '/foundations/illustrations'
+      fullPath: '/foundations/illustrations'
+      preLoaderRoute: typeof FoundationsIllustrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/foundations/motion': {
+      id: '/foundations/motion'
+      path: '/foundations/motion'
+      fullPath: '/foundations/motion'
+      preLoaderRoute: typeof FoundationsMotionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/foundations/space': {
+      id: '/foundations/space'
+      path: '/foundations/space'
+      fullPath: '/foundations/space'
+      preLoaderRoute: typeof FoundationsSpaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/foundations/type': {
+      id: '/foundations/type'
+      path: '/foundations/type'
+      fullPath: '/foundations/type'
+      preLoaderRoute: typeof FoundationsTypeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/primitives/actions': {
+      id: '/primitives/actions'
+      path: '/primitives/actions'
+      fullPath: '/primitives/actions'
+      preLoaderRoute: typeof PrimitivesActionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/primitives/data': {
+      id: '/primitives/data'
+      path: '/primitives/data'
+      fullPath: '/primitives/data'
+      preLoaderRoute: typeof PrimitivesDataRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/primitives/feedback': {
+      id: '/primitives/feedback'
+      path: '/primitives/feedback'
+      fullPath: '/primitives/feedback'
+      preLoaderRoute: typeof PrimitivesFeedbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/primitives/inputs': {
+      id: '/primitives/inputs'
+      path: '/primitives/inputs'
+      fullPath: '/primitives/inputs'
+      preLoaderRoute: typeof PrimitivesInputsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/primitives/navigation': {
+      id: '/primitives/navigation'
+      path: '/primitives/navigation'
+      fullPath: '/primitives/navigation'
+      preLoaderRoute: typeof PrimitivesNavigationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/primitives/overlays': {
+      id: '/primitives/overlays'
+      path: '/primitives/overlays'
+      fullPath: '/primitives/overlays'
+      preLoaderRoute: typeof PrimitivesOverlaysRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/activity': {
+      id: '/surfaces/activity'
+      path: '/surfaces/activity'
+      fullPath: '/surfaces/activity'
+      preLoaderRoute: typeof SurfacesActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/admin': {
+      id: '/surfaces/admin'
+      path: '/surfaces/admin'
+      fullPath: '/surfaces/admin'
+      preLoaderRoute: typeof SurfacesAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/agent-builder': {
+      id: '/surfaces/agent-builder'
+      path: '/surfaces/agent-builder'
+      fullPath: '/surfaces/agent-builder'
+      preLoaderRoute: typeof SurfacesAgentBuilderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/agents': {
+      id: '/surfaces/agents'
+      path: '/surfaces/agents'
+      fullPath: '/surfaces/agents'
+      preLoaderRoute: typeof SurfacesAgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/approvals': {
+      id: '/surfaces/approvals'
+      path: '/surfaces/approvals'
+      fullPath: '/surfaces/approvals'
+      preLoaderRoute: typeof SurfacesApprovalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/automations': {
+      id: '/surfaces/automations'
+      path: '/surfaces/automations'
+      fullPath: '/surfaces/automations'
+      preLoaderRoute: typeof SurfacesAutomationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/chat': {
+      id: '/surfaces/chat'
+      path: '/surfaces/chat'
+      fullPath: '/surfaces/chat'
+      preLoaderRoute: typeof SurfacesChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/funding': {
+      id: '/surfaces/funding'
+      path: '/surfaces/funding'
+      fullPath: '/surfaces/funding'
+      preLoaderRoute: typeof SurfacesFundingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/home': {
+      id: '/surfaces/home'
+      path: '/surfaces/home'
+      fullPath: '/surfaces/home'
+      preLoaderRoute: typeof SurfacesHomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/landing': {
+      id: '/surfaces/landing'
+      path: '/surfaces/landing'
+      fullPath: '/surfaces/landing'
+      preLoaderRoute: typeof SurfacesLandingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/notifications': {
+      id: '/surfaces/notifications'
+      path: '/surfaces/notifications'
+      fullPath: '/surfaces/notifications'
+      preLoaderRoute: typeof SurfacesNotificationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/portfolio': {
+      id: '/surfaces/portfolio'
+      path: '/surfaces/portfolio'
+      fullPath: '/surfaces/portfolio'
+      preLoaderRoute: typeof SurfacesPortfolioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/settings': {
+      id: '/surfaces/settings'
+      path: '/surfaces/settings'
+      fullPath: '/surfaces/settings'
+      preLoaderRoute: typeof SurfacesSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/sign-in': {
+      id: '/surfaces/sign-in'
+      path: '/surfaces/sign-in'
+      fullPath: '/surfaces/sign-in'
+      preLoaderRoute: typeof SurfacesSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/surfaces/stocks': {
+      id: '/surfaces/stocks'
+      path: '/surfaces/stocks'
+      fullPath: '/surfaces/stocks'
+      preLoaderRoute: typeof SurfacesStocksRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -337,20 +698,38 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AgentBuilderRoute: AgentBuilderRoute,
-  AgentsRoute: AgentsRoute,
-  BluechipRoute: BluechipRoute,
-  CardsRoute: CardsRoute,
-  DisplayRoute: DisplayRoute,
-  EndStatesRoute: EndStatesRoute,
-  FormsRoute: FormsRoute,
-  FoundationsRoute: FoundationsRoute,
-  IllustrationsRoute: IllustrationsRoute,
-  MotionRoute: MotionRoute,
-  NavigationRoute: NavigationRoute,
-  OverlaysRoute: OverlaysRoute,
+  ScreensRoute: ScreensRoute,
   SocialRoute: SocialRoute,
-  TradingRoute: TradingRoute,
+  StatesRoute: StatesRoute,
+  BrandLogoRoute: BrandLogoRoute,
+  BrandVoiceRoute: BrandVoiceRoute,
+  FoundationsColourRoute: FoundationsColourRoute,
+  FoundationsIconsRoute: FoundationsIconsRoute,
+  FoundationsIllustrationsRoute: FoundationsIllustrationsRoute,
+  FoundationsMotionRoute: FoundationsMotionRoute,
+  FoundationsSpaceRoute: FoundationsSpaceRoute,
+  FoundationsTypeRoute: FoundationsTypeRoute,
+  PrimitivesActionsRoute: PrimitivesActionsRoute,
+  PrimitivesDataRoute: PrimitivesDataRoute,
+  PrimitivesFeedbackRoute: PrimitivesFeedbackRoute,
+  PrimitivesInputsRoute: PrimitivesInputsRoute,
+  PrimitivesNavigationRoute: PrimitivesNavigationRoute,
+  PrimitivesOverlaysRoute: PrimitivesOverlaysRoute,
+  SurfacesActivityRoute: SurfacesActivityRoute,
+  SurfacesAdminRoute: SurfacesAdminRoute,
+  SurfacesAgentBuilderRoute: SurfacesAgentBuilderRoute,
+  SurfacesAgentsRoute: SurfacesAgentsRoute,
+  SurfacesApprovalsRoute: SurfacesApprovalsRoute,
+  SurfacesAutomationsRoute: SurfacesAutomationsRoute,
+  SurfacesChatRoute: SurfacesChatRoute,
+  SurfacesFundingRoute: SurfacesFundingRoute,
+  SurfacesHomeRoute: SurfacesHomeRoute,
+  SurfacesLandingRoute: SurfacesLandingRoute,
+  SurfacesNotificationsRoute: SurfacesNotificationsRoute,
+  SurfacesPortfolioRoute: SurfacesPortfolioRoute,
+  SurfacesSettingsRoute: SurfacesSettingsRoute,
+  SurfacesSignInRoute: SurfacesSignInRoute,
+  SurfacesStocksRoute: SurfacesStocksRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
