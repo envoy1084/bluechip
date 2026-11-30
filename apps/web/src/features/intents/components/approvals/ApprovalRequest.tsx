@@ -1,7 +1,6 @@
 import { describeLeg } from "@bluechip/domain/intents/Describe"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
-import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { describeTrades } from "../../../../lib/tradeOutcome.ts"
 import { useApproveIntent } from "../../hooks/useApproveIntent.ts"
@@ -43,9 +42,8 @@ export function ApprovalRequest(
     <section aria-label={title} className="grid gap-3.5 rounded-lg bg-white px-[18px] py-4 shadow-e2">
       <div className="flex items-center gap-3">
         <AgentAvatar agentId={asked.agentId ?? asked.id} size="lg" status="waiting" />
-        <b className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em]">
-          <TextMorph>{title}</TextMorph>
-        </b>
+        {/* A sentence of content, not a state label: it wraps on a phone, where a morph's letters can't. */}
+        <b className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em]">{title}</b>
       </div>
       <ApprovalBody
         approval={approval}
