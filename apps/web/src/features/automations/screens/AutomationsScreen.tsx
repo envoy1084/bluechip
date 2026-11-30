@@ -24,7 +24,7 @@ function NewAutomationButton({ size = "sm", compact = false }: Readonly<{ size?:
       {compact
         ? (
           <span>
-            New<span className="max-sm:sr-only">automation</span>
+            New<span className="max-sm:sr-only">{" "}automation</span>
           </span>
         )
         : "New automation"}
