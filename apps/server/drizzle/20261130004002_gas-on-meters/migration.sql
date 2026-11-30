@@ -1,1 +1,0 @@
-DROP TABLE "gas_months";
