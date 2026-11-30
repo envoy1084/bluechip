@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema"
 import * as Workflow from "effect/workflow/Workflow"
+import { inGroup } from "../../platform/engine/ShardGroups.ts"
 
 /**
  * One notification's delivery on one channel, keyed by the delivery: it waits out quiet hours on a durable clock,
@@ -9,4 +10,4 @@ import * as Workflow from "effect/workflow/Workflow"
 export const DeliverNotification = Workflow.make("DeliverNotification", {
   payload: { deliveryId: Schema.String },
   idempotencyKey: ({ deliveryId }) => deliveryId
-})
+}).annotate(...inGroup("notify"))

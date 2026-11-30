@@ -27,7 +27,8 @@ const polling = Singleton.make(
     yield* Layer.build(TelegramChat.layerPolling())
     yield* Effect.logInfo("Telegram: polling for updates")
     return yield* Effect.never
-  }).pipe(Effect.catch((error) => Effect.logError("Telegram polling couldn't start", error)))
+  }).pipe(Effect.catch((error) => Effect.logError("Telegram polling couldn't start", error))),
+  { shardGroup: "singletons" }
 )
 
 /** The bot, when it has a token: the adapter, and polling or the webhook (with its registration). */
@@ -48,7 +49,8 @@ export const TelegramLive = Layer.unwrap(Effect.gen(function*() {
       yield* TelegramChat.setWebhook({ url: config.webhookUrl, secretToken })
       yield* setCommands
       yield* Effect.logInfo(`Telegram: webhook at ${config.webhookUrl}`)
-    }).pipe(Effect.catch((error) => Effect.logError("Telegram's webhook couldn't be set", error)))
+    }).pipe(Effect.catch((error) => Effect.logError("Telegram's webhook couldn't be set", error))),
+    { shardGroup: "singletons" }
   )
   return Layer.merge(TelegramChat.layerWebhook({ path: WEBHOOK_PATH, secretToken }), register).pipe(
     Layer.provide(adapter)

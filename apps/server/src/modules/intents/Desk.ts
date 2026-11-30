@@ -25,6 +25,7 @@ import { typeid } from "typeid-js"
 import type { Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
 import { measuredWorkflow } from "../../platform/engine/Measured.ts"
+import { inGroup } from "../../platform/engine/ShardGroups.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { BatchesWavesSent, count } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
@@ -90,7 +91,7 @@ export const AccountDesk = Entity.make("AccountDesk", [
     success: Trade,
     error: Schema.Union([NotFound, Conflict, SignatureRejected, Unavailable])
   })
-])
+]).annotate(...inGroup("trading"))
 
 /**
  * The desk's handler: steps run one at a time per account. A step runs one agent intent as far as it can go now:
@@ -457,7 +458,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
 export const ExecuteIntent = Workflow.make("ExecuteIntent", {
   payload: { intentId: Schema.String, userId: Schema.String, desk: Schema.String },
   idempotencyKey: ({ intentId }) => intentId
-})
+}).annotate(...inGroup("trading"))
 
 export const ExecuteIntentLive = ExecuteIntent.toLayer(Effect.fnUntraced(function*({ desk: deskId, intentId }) {
   const desk = yield* AccountDesk.client

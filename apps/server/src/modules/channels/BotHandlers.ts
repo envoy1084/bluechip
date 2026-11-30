@@ -16,6 +16,7 @@ import * as Activity from "effect/workflow/Activity"
 import * as Workflow from "effect/workflow/Workflow"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { measuredWorkflow } from "../../platform/engine/Measured.ts"
+import { inGroup } from "../../platform/engine/ShardGroups.ts"
 import { count, TelegramMessages } from "../../platform/telemetry/Metrics.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
@@ -34,7 +35,7 @@ import { BotInteractions, PauseAgent } from "./Interactions.ts"
 export const AnswerChatMessage = Workflow.make("AnswerChatMessage", {
   payload: ChatMessageIn.fields,
   idempotencyKey: ({ messageId, platform, threadId }) => `${platform}:${threadId}:${messageId}`
-})
+}).annotate(...inGroup("assistant"))
 
 export const AnswerChatMessageLive = AnswerChatMessage.toLayer(Effect.fnUntraced(function*(message) {
   const bot = yield* ChatBot

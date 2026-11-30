@@ -8,6 +8,7 @@ import * as Activity from "effect/workflow/Activity"
 import * as DurableClock from "effect/workflow/DurableClock"
 import * as Workflow from "effect/workflow/Workflow"
 import { measuredWorkflow } from "../../platform/engine/Measured.ts"
+import { inGroup } from "../../platform/engine/ShardGroups.ts"
 import { AutomationRunner } from "./AutomationRunner.ts"
 
 /**
@@ -18,7 +19,7 @@ import { AutomationRunner } from "./AutomationRunner.ts"
 export const FireAutomation = Workflow.make("FireAutomation", {
   payload: { automationId: Schema.String, windowKey: Schema.String, trigger: TriggerData },
   idempotencyKey: ({ automationId, windowKey }) => `${automationId}:${windowKey}`
-})
+}).annotate(...inGroup("automations"))
 
 export const FireAutomationLive = FireAutomation.toLayer(
   Effect.fnUntraced(function*({ automationId, trigger, windowKey }) {

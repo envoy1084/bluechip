@@ -107,6 +107,7 @@ export class PortfolioWatcher extends Context.Service<PortfolioWatcher, {
         Effect.catchCause((cause) => Effect.logWarning("Portfolio watcher failed", cause)),
         Effect.repeat(Schedule.spaced("5 minutes"))
       )
-    })
+    }),
+    { shardGroup: "singletons" }
   )
 }

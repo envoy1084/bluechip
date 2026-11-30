@@ -153,6 +153,7 @@ export class NewsWatcher extends Context.Service<NewsWatcher, {
             )
           ))
       )
-    })
+    }),
+    { shardGroup: "singletons" }
   )
 }

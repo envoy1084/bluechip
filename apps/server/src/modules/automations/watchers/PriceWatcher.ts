@@ -101,6 +101,7 @@ export class PriceWatcher extends Context.Service<PriceWatcher, {
         ),
         Effect.retry(Schedule.spaced("5 seconds"))
       )
-    })
+    }),
+    { shardGroup: "singletons" }
   )
 }
