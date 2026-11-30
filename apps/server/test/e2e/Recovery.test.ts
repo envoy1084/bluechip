@@ -25,7 +25,7 @@ layer(
   }
 )("account recovery", (it) => {
   describe("POST /api/account/recovery/key, then /key-changes/:id/confirm", () => {
-    it.effect.skip("a recovery passkey set up with Face ID: locked on chain and active, told and audited once (bug: the key's settle dies recording recoveryKey.add, so it never becomes active)", () =>
+    it.effect("a recovery passkey set up with Face ID: locked on chain and active, told and audited once", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
 
@@ -47,7 +47,7 @@ layer(
   })
 
   describe("POST /api/recovery/request, then /recovery/:id/confirm", () => {
-    it.effect.skip("a recovery asked for with the recovery passkey: on chain, waiting 48 hours from its block, told once (bug: the key's settle dies recording recoveryKey.add, so it never becomes active)", () =>
+    it.effect("a recovery asked for with the recovery passkey: on chain, waiting 48 hours from its block, told once", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const recovery = yield* TestRecovery
@@ -75,7 +75,7 @@ layer(
         )
       }))
 
-    it.effect.skip("409: asked for after the recovery passkey was removed (bug: the key's settle dies recording recoveryKey.add, so it never becomes active)", () =>
+    it.effect("409: asked for after the recovery passkey was removed", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const recovery = yield* TestRecovery
@@ -109,7 +109,7 @@ layer(
   })
 
   describe("POST /api/account/recovery/cancel", () => {
-    it.effect.skip("a waiting recovery cancelled from the app: the guard's cancel lands, the new passkey removed (bug: the key's settle dies recording recoveryKey.add, so it never becomes active)", () =>
+    it.effect("a waiting recovery cancelled from the app: the guard's cancel lands, the new passkey removed", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const recovery = yield* TestRecovery

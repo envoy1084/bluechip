@@ -114,7 +114,7 @@ export class AuditEntry extends Schema.Class<AuditEntry>("@bluechip/domain/audit
   actor: Actor,
   actorId: Schema.NullOr(Schema.String),
   via: Via,
-  action: Schema.String.check(Schema.isPattern(/^[a-z]+\.[a-zA-Z]+$/)),
+  action: Schema.String.check(Schema.isPattern(/^[a-z][a-zA-Z]*\.[a-zA-Z]+$/)),
   target: Schema.NullOr(Schema.Struct({ type: Schema.String, id: Schema.String })),
   outcome: Outcome,
   reason: Schema.NullOr(Schema.String),

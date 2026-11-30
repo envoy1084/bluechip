@@ -2,9 +2,7 @@ import { GENESIS_HASH } from "@bluechip/domain/audit/Audit"
 import { AdminId } from "@bluechip/domain/Ids"
 import { assert, describe, layer } from "@effect/vitest"
 import { sql } from "drizzle-orm"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
 import { type AuditInput, AuditLog, securityQuery } from "../../../../src/modules/audit/AuditLog.ts"
@@ -106,19 +104,8 @@ layer(TestAudit)("AuditLog", (it) => {
         )
       }))
 
-    it.effect("an action whose subject is in camel case (recoveryKey.add): dies on the entry's pattern", () =>
-      Effect.gen(function*() {
-        const db = yield* Database
-
-        const exit = yield* (yield* AuditLog).record(db, { ...pause(newUser()), action: "recoveryKey.add" }).pipe(
-          Effect.exit
-        )
-
-        assert.deepStrictEqual(Exit.isFailure(exit) && Cause.hasDies(exit.cause), true)
-      }))
-
-    it.effect.skip(
-      "an action whose subject is in camel case (recoveryKey.add): recorded (bug: the pattern takes a lower-case subject only, so a recovery key's setup and removal never settle)",
+    it.effect(
+      "an action whose subject is in camel case (recoveryKey.add): recorded",
       () =>
         Effect.gen(function*() {
           const db = yield* Database
