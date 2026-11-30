@@ -7,13 +7,16 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { ChatResultRow, ChatResultRows } from "@bluechip/ui/bluechip/chat-result"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
+import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatDate, formatTime } from "@bluechip/ui/lib/format"
 import { UsdcLogo } from "@bluechip/ui/logos/usdc"
 import * as DateTime from "effect/DateTime"
+import { useNow } from "../../../../hooks/useNow.ts"
 import { activityAt, activityDetail, activityStatus, activityTitle } from "../../../../lib/activityText.ts"
 import { INTENT_STATUS } from "../../../../lib/intentStatus.ts"
 import { localTimeZone } from "../../../../lib/localTime.ts"
+import { waitNote } from "../../../../lib/waitWords.ts"
 import { useAgentName } from "../../hooks/useAgentName.ts"
 import { decisionFacts } from "../../model/decisionText.ts"
 import type { ResultState } from "../../model/resultCards.ts"
@@ -134,11 +137,18 @@ export function JournalResult(
   )
 }
 
-/** Why a trade was blocked, waits or needs you: the trade, the policy and its limit, and what would go through. */
+/**
+ * Why a trade was blocked, waits or needs you: the trade, what it waits for and when it tries again, the rule and its
+ * limit, and what would go through.
+ */
 export function DecisionResult(
   { intent, explanation, nameOf }: Readonly<{ intent: Intent; explanation: string; nameOf: NameOf }>
 ) {
+  const now = useNow(60_000)
   const facts = intent.decision === null ? null : decisionFacts(intent.decision)
+  const wait = intent.decision?._tag === "Wait" && intent.status === "waiting" ?
+    waitNote(intent.decision.reason, intent.decision.until, now) :
+    null
   return (
     <LookedResult
       look={RESULT_LOOK.explainDecision}
@@ -153,6 +163,7 @@ export function DecisionResult(
         <StatusPill tone={INTENT_STATUS[intent.status].tone}>{INTENT_STATUS[intent.status].label}</StatusPill>
       </div>
       <p className="text-label text-g-700">{explanation}</p>
+      {wait === null ? null : <WaitingNote {...wait} />}
       {facts === null || (facts.policy === null && facts.limit === null && facts.wouldPass === null) ?
         null :
         (

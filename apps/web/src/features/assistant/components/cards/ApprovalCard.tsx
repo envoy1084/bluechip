@@ -8,12 +8,12 @@ import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { TradeApprovalCard } from "@bluechip/ui/bluechip/trade-approval-card"
 import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import { useState } from "react"
-import { QuoteSummary } from "../../../../components/trading/QuoteSummary.tsx"
 import { liveIntentsAtom } from "../../../../lib/api/events.ts"
 import type { TradeSide } from "../../../../lib/tradeOutcome.ts"
 import { tradeProblem } from "../../../../lib/tradeProblem.ts"
 import { confirmIntentAtom, prepareIntentAtom } from "../../atoms/assistant.ts"
 import { hasExpired } from "../../model/cardText.ts"
+import { ApprovalQuote } from "./ApprovalQuote.tsx"
 import type { CardViews } from "./CardViews.ts"
 
 const SIGN_LABEL: Readonly<Record<TradeSide, string>> = {
@@ -29,7 +29,7 @@ const WARNING: Readonly<Record<TradeWarning, string>> = {
 
 /**
  * Your own trade, prepared for Face ID, with exactly what it does at the quoted price (what you pay and get, the fair
- * price check): nothing happens unless you approve it here. A request that ran out (after two
+ * price check, its route and gas): nothing happens unless you approve it here. A request that ran out (after two
  * minutes) is prepared again with a fresh quote when you approve. Once signed, the trade follows Base live.
  */
 export function ApprovalCard(
@@ -75,7 +75,7 @@ export function ApprovalCard(
     <TradeApprovalCard
       title={describeLeg(intent.leg, nameOf)}
       detail="At the pool's price now, checked against Chainlink's"
-      preview={<QuoteSummary stock={{ symbol: intent.leg.symbol, name: nameOf(intent.leg.symbol) }} quote={quote} />}
+      preview={<ApprovalQuote intent={intent} quote={quote} nameOf={nameOf} />}
       reason={intent.reason}
       warnings={request.warnings.map((warning) => WARNING[warning])}
       setsUpAccount={request.deploysAccount}
