@@ -33,14 +33,14 @@ export const LIMITS: Readonly<Record<RateClass, { readonly perMinute: number; re
 
 /**
  * The class of a request to the API, or none for what isn't limited here (health, the RPC and telemetry proxies,
- * Telegram's webhook): sign-in and recovery's passkey steps are `auth`; your trades, withdrawals and approvals
+ * Telegram's webhook): sign-in (an admin's too) and recovery's passkey steps are `auth`; your trades, withdrawals and approvals
  * `trade`; a message to the assistant `assistant`; the live stream `events`; other reads `read`, other writes `write`.
  */
 export const classOf = (method: string, path: string): RateClass | undefined => {
   if (!path.startsWith("/api/")) return undefined
   const route = path.slice("/api".length)
   if (route === "/rpc" || route.startsWith("/sync/") || route.startsWith("/telegram/")) return undefined
-  if (route.startsWith("/auth/") || route.startsWith("/recovery/")) return "auth"
+  if (route.startsWith("/auth/") || route.startsWith("/recovery/") || route.startsWith("/admin/auth/")) return "auth"
   if (method === "GET" || method === "HEAD") return route === "/events" ? "events" : "read"
   if (
     route.startsWith("/trades") || route.startsWith("/withdrawals") || route === "/intents" ||

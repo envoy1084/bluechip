@@ -6,6 +6,7 @@ describe("classOf", () => {
     [
       { method: "POST", path: "/api/auth/login/options", expected: "auth" },
       { method: "POST", path: "/api/recovery/sign-in", expected: "auth" },
+      { method: "POST", path: "/api/admin/auth/verify", expected: "auth" },
       { method: "GET", path: "/api/portfolio", expected: "read" },
       { method: "HEAD", path: "/api/agents", expected: "read" },
       { method: "GET", path: "/api/events", expected: "events" },
