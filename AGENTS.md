@@ -387,7 +387,9 @@ Everything that happens is written once, append-only, in the transaction of the 
   in the caller's transaction, then `wake` after it commits (`write` does both for a change on its own). The envelope
   (cause, correlation, trace, request) comes from `EventContext`: the request middleware sets it, `withCorrelation`
   names a chain of work (an automation run), and consumers set each handled event as the cause of what they write.
-  `events` is partitioned by month (`EventPartitions`, at migration and daily) and refuses updates and deletes.
+  `events` is partitioned by month (`EventPartitions`, at migration and daily) and refuses updates and deletes: its
+  trigger, and the server's database role (`bluechip_app`, which may only insert into the logs; months are made and
+  dropped through the owner's `bluechip_ensure_partition` and `bluechip_drop_partition`).
 - **Consumers** are `Consumer`s run by `EventConsumers` (`consume` in a role, `drain` in tests): one cursor per
   group and bucket, the handler in the transaction that moves it, each user's events in order, at least once
   (idempotent by event id). Projections read this way rebuild by replay (`ActivityProjection.rebuild`); live fanout

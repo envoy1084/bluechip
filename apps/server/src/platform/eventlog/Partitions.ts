@@ -56,10 +56,10 @@ export class EventPartitions extends Context.Service<EventPartitions, {
       const ensure = Effect.gen(function*() {
         for (const month of monthsFrom(yield* DateTime.now, MONTHS_AHEAD)) {
           for (const table of PARTITIONED) {
-            yield* db.execute(sql.raw(
-              `CREATE TABLE IF NOT EXISTS "${table}_${month.suffix}" PARTITION OF "${table}" ` +
-                `FOR VALUES FROM ('${month.from}') TO ('${month.to}')`
-            )).pipe(
+            // As the owner, through the migration's function: the server's role can't create tables.
+            yield* db.execute(
+              sql`select bluechip_ensure_partition(${table}, ${month.suffix}, ${month.from}::timestamptz, ${month.to}::timestamptz)`
+            ).pipe(
               // A month whose rows already sit in the default partition can't be made: they stay there.
               Effect.catch((error) =>
                 Effect.logWarning(`Couldn't make ${table}'s partition for ${month.suffix}`, error)

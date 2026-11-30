@@ -47,6 +47,8 @@ services:
       # The app's database through PgBouncer; the engine's directly (its shard locks are rows, but it keeps its own
       # connections apart from the app's pool).
       DATABASE_URL: ${DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@pgbouncer:6432/bluechip}
+      # The tables' owner, for the migrations only (the server's own user is a member of bluechip_app).
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-${DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@pgbouncer:6432/bluechip}}
       ENGINE_DATABASE_URL: ${ENGINE_DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@postgres:5432/bluechip_engine}
       VALKEY_URL: ${VALKEY_URL:-redis://valkey:6379}
       # Runners reach each other at the container's address on the internal network (its host name in Compose).

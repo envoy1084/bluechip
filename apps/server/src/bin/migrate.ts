@@ -5,7 +5,7 @@ import { LoggingLive } from "../config/Logging.ts"
 import { Database } from "../platform/db/Database.ts"
 import { EventPartitions } from "../platform/eventlog/Partitions.ts"
 
-// Applies every pending migration in `drizzle/` to DATABASE_URL, makes the logs' partitions for this month and the
+// Applies every pending migration in `drizzle/` as the tables' owner (MIGRATION_DATABASE_URL, else DATABASE_URL), makes the logs' partitions for this month and the
 // next ones (before anything writes, so no month's rows start in the default partition), then exits.
 const program = Effect.gen(function*() {
   yield* (yield* EventPartitions).ensure

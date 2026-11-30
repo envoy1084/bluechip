@@ -53,6 +53,18 @@ bluechip;` (its `cluster_*` tables are created by the engine itself at start). T
 through the compose file's PgBouncer (`DATABASE_URL`, `pgbouncer:6432` by default; set `PGBOUNCER_DB_HOST` to the
 managed database's internal host) and the engine's directly (`ENGINE_DATABASE_URL`, `postgres:5432` by default).
 
+**The server's user.** The migrations make a role, `bluechip_app`, that may read and write every table but only add to
+the logs (`events`, `audit_log`, `usage_events`: no update, delete or truncate), and makes and drops the logs' months
+only through two functions that run as the owner (a month is dropped only past its retention). After the first
+migration, make the server a user of that role, once:
+
+```sql
+CREATE USER bluechip_server PASSWORD '…' IN ROLE bluechip_app;
+```
+
+Then `DATABASE_URL` is `bluechip_server`'s (through PgBouncer), and `MIGRATION_DATABASE_URL` the owner's, which only
+the migrations use. Until it's set, the server runs as the owner and the logs rely on their triggers alone.
+
 **Valkey** runs beside the server in the compose file (rate limits, prices, idempotent replies, live events), with no
 persistence: it rebuilds itself. **Object storage** is an S3-compatible bucket (Cloudflare R2), set by `STORAGE_*`.
 
