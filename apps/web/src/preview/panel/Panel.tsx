@@ -12,10 +12,12 @@ import { AgentsSection } from "./sections/AgentsSection.tsx"
 import { AssistantSection } from "./sections/AssistantSection.tsx"
 import { NetworkSection, ScenarioSection } from "./sections/CoreSections.tsx"
 import { MarketSection } from "./sections/MarketSection.tsx"
+import { PlanSection } from "./sections/PlanSection.tsx"
 
 const SECTIONS: ReadonlyArray<{ readonly id: string; readonly label: string; readonly Section: ComponentType }> = [
   { id: "scenario", label: "Account", Section: ScenarioSection },
   { id: "market", label: "Money", Section: MarketSection },
+  { id: "plan", label: "Plan", Section: PlanSection },
   { id: "agents", label: "Agents", Section: AgentsSection },
   { id: "assistant", label: "Chat", Section: AssistantSection },
   { id: "account", label: "Security", Section: AccountSection },
