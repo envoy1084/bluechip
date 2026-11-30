@@ -34,7 +34,8 @@ This guide deploys to a VPS with Dokploy. For managed clouds: [Google Cloud](./g
 ## 2. Postgres
 
 In the Dokploy project: Create Service → Database → PostgreSQL, image `pgvector/pgvector:0.8.1-pg18-trixie` (mount its
-volume at `/var/lib/postgresql`). Then, once:
+volume at `/var/lib/postgresql`), database `bluechip` and user `bluechip`: PgBouncer logs in as that user and looks up
+every other user's password through it. Then, once:
 
 ```sql
 CREATE DATABASE bluechip_engine OWNER bluechip;
