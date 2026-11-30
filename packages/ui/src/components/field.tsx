@@ -107,18 +107,23 @@ export function FieldDescription({ className, ...props }: ComponentProps<typeof 
 }
 
 /**
- * The field's error, shown only while it is invalid. Without children it shows the message from `validate` or
- * the browser's constraint message.
+ * The field's error, shown only while it is invalid. Without children it shows the form's error for the field, the
+ * message from `validate`, or the browser's constraint message.
  */
 export function FieldError({ className, children, ...props }: ComponentProps<typeof BaseField.Error>) {
   return (
     <BaseField.Error
       data-slot="field-error"
       className={cn("flex items-start gap-1.5 text-label-sm leading-[1.45] text-loss", className)}
+      // Base UI words the error itself (the form's `errors` for this field, or the control's validity): it comes in as
+      // the rendered element's children.
+      render={(rendered) => (
+        <div {...rendered}>
+          <Icon name="error" size={14} className="mt-px" />
+          <span>{children ?? rendered.children}</span>
+        </div>
+      )}
       {...props}
-    >
-      <Icon name="error" size={14} className="mt-px" />
-      <span>{children ?? <BaseField.Validity>{(validity) => validity.error}</BaseField.Validity>}</span>
-    </BaseField.Error>
+    />
   )
 }
