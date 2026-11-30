@@ -1,4 +1,5 @@
 import { Devnet } from "@bluechip/devnet/Devnet"
+import { AgentGas, AgentUsage } from "@bluechip/domain/agents/Agent"
 import type { IntentId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, layer } from "@effect/vitest"
@@ -106,6 +107,65 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
             (sent.gas?.usd ?? 0) > 0
           ],
           [["single"], 20_000_000n, "usdc", true]
+        )
+      }))
+
+    it.effect("GET /api/agents/:id/usage: the filled trade's gas in its agent's month", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        yield* devnet.fund(user.account, "USDC", 200_000_000n)
+
+        const lock = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Payer" as never, template: null, spec: nvdaAgent }
+        })
+        yield* user.client.agents.confirm({
+          params: { id: lock.id },
+          payload: { credential: user.passkey.assert(lock.options["challenge"] as string) }
+        })
+        yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
+          Effect.repeat({
+            until: (current) => current.status !== "locking" && current.status !== "draft",
+            schedule: Schedule.spaced("250 millis"),
+            times: 20
+          })
+        )
+        const created = yield* user.client.intents.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            agentId: lock.agent.id,
+            leg: { symbol: "NVDA", side: "buy", amount: { usdc: Usdc.make(20_000_000n) } }
+          }
+        })
+        const id = (created as { readonly id: IntentId }).id
+        yield* user.client.intents.intent({ params: { id } }).pipe(
+          Effect.repeat({
+            until: (intent) => ["filled", "failed", "blocked", "expired", "cancelled"].includes(intent.status),
+            schedule: Schedule.spaced("250 millis"),
+            times: 30
+          })
+        )
+        const sent = yield* user.client.intents.route({ params: { id } })
+
+        const usage = yield* user.client.agents.usage({ params: { id: lock.agent.id } })
+
+        // The lock was the owner's operation, sponsored: it isn't the agent's gas.
+        assert.deepStrictEqual(usage.gasThisMonth, new AgentGas({ sponsoredUsd: 0, usdcUsd: sent.gas!.usd }))
+      }))
+
+    it.effect("GET /api/agents/:id/usage: a draft agent, nothing counted and no gas", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        const lock = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Drafty" as never, template: null, spec: nvdaAgent }
+        })
+
+        const usage = yield* user.client.agents.usage({ params: { id: lock.agent.id } })
+
+        assert.deepStrictEqual(
+          usage,
+          new AgentUsage({ policies: [], gasThisMonth: new AgentGas({ sponsoredUsd: 0, usdcUsd: 0 }) })
         )
       }))
   })

@@ -4,6 +4,7 @@
 import {
   type Agent,
   type AgentAction,
+  AgentGas,
   AgentRequest,
   AgentsRemoval,
   SESSION_DAYS,
@@ -173,7 +174,18 @@ export const AgentsHandlers = HttpApiBuilder.group(
             .map(toAgent)
         ),
       agent: ({ params }) => Effect.map(owned(params.id), toAgent),
-      usage: ({ params }) => Effect.map(owned(params.id), (record) => usageOf(record)),
+      usage: ({ params }) =>
+        Effect.gen(function*() {
+          const record = yield* owned(params.id)
+          const month = DateTime.startOf(yield* DateTime.now, "month")
+          const settled = preview.world.market.trades.filter(({ trade }) =>
+            trade.agentId === record.id && trade.settledAt !== null &&
+            DateTime.isGreaterThanOrEqualTo(trade.settledAt, month)
+          )
+          // The made-up world's trades each cost what Base's gas does, all of it sponsored.
+          const sponsoredUsd = settled.reduce((sum, { trade }) => sum + 0.003 + trade.gapBps / 100_000, 0)
+          return usageOf(record, new AgentGas({ sponsoredUsd, usdcUsd: 0 }))
+        }),
       journal: ({ params, query }) =>
         Effect.map(owned(params.id), (record) => {
           const size = query.pageSize ?? 25

@@ -1,6 +1,6 @@
 // The read tools the assistant calls in the preview, with results its tool rows can sum up ("$178.42 a share",
 // "3 agents", the help article): each encoded with the tool's own success schema, as the server stores them.
-import { AgentUsage, PolicyUsage } from "@bluechip/domain/agents/Agent"
+import { AgentGas, AgentUsage, PolicyUsage } from "@bluechip/domain/agents/Agent"
 import type { Memory } from "@bluechip/domain/assistant/Memory"
 import { RecallHit } from "@bluechip/domain/assistant/Recall"
 import type { Automation } from "@bluechip/domain/automations/Automation"
@@ -92,6 +92,7 @@ export const getAgentUsage = (mint: Mint, agent: CastAgent, none = false): Beat 
     { agentId: agent.id },
     GetAgentUsage.successSchema,
     new AgentUsage({
+      gasThisMonth: new AgentGas({ sponsoredUsd: none ? 0 : 0.04, usdcUsd: 0 }),
       policies: none ? [] : [
         ...(budget === BigInt(0) ?
           [] :

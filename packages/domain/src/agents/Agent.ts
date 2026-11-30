@@ -286,12 +286,26 @@ export class PolicyUsage extends Schema.Class<PolicyUsage>("@bluechip/domain/age
 }) {}
 
 /**
- * What an agent has used, read from its session onchain, policy by policy.
+ * What an agent's operations paid for gas this month (the plan's month, UTC), in dollars: bluechip's sponsored gas
+ * and your cash.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class AgentGas extends Schema.Class<AgentGas>("@bluechip/domain/agents/Agent/AgentGas")({
+  sponsoredUsd: Schema.Number,
+  usdcUsd: Schema.Number
+}) {}
+
+/**
+ * What an agent has used: its limits, read from its session onchain policy by policy, and its gas this month.
  *
  * @stability unstable
  * @category models
  * @since 0.0.0
  */
 export class AgentUsage extends Schema.Class<AgentUsage>("@bluechip/domain/agents/Agent/AgentUsage")({
-  policies: Schema.Array(PolicyUsage)
+  policies: Schema.Array(PolicyUsage),
+  gasThisMonth: AgentGas
 }) {}

@@ -1,4 +1,4 @@
-import { AgentUsage, PolicyUsage } from "@bluechip/domain/agents/Agent"
+import { AgentGas, AgentUsage, PolicyUsage } from "@bluechip/domain/agents/Agent"
 import { assert, describe, it } from "@effect/vitest"
 import { limitLine } from "../../../src/lib/agentState.ts"
 
@@ -39,7 +39,10 @@ describe("limitLine", () => {
       }
     ] as const
   )("$name", ({ expected, policies }) => {
-    const usage = new AgentUsage({ policies: policies.map((counted) => new PolicyUsage(counted)) })
+    const usage = new AgentUsage({
+      policies: policies.map((counted) => new PolicyUsage(counted)),
+      gasThisMonth: new AgentGas({ sponsoredUsd: 0, usdcUsd: 0 })
+    })
 
     assert.strictEqual(limitLine(usage, now), expected)
   })

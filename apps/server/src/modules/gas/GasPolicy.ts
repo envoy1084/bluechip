@@ -6,6 +6,7 @@
 //
 // The month's budget is the user's plan's (`gas.sponsoredUsdPerMonth`), the spend its meter (`gas.sponsoredUsd`).
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { AgentGas } from "@bluechip/domain/agents/Agent"
 import {
   DEFAULT_GAS_MODE,
   type GasMode,
@@ -16,7 +17,8 @@ import {
 } from "@bluechip/domain/gas/Gas"
 import { GasSetting } from "@bluechip/domain/gas/GasSetting"
 import type { UserId } from "@bluechip/domain/Ids"
-import { and, eq, gt, ne, sql, sum } from "drizzle-orm"
+import { periodOf } from "@bluechip/domain/plans/Plan"
+import { and, eq, gt, inArray, ne, sql, sum } from "drizzle-orm"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -27,6 +29,8 @@ import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
 import { users } from "../accounts/tables.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
+import { usageEvents } from "../plans/tables.ts"
+import { userOperations } from "../sending/tables.ts"
 import { gasDays, gasReservations, gasSettings } from "./tables.ts"
 
 /** What `decide` answers: who pays, or wait until the budget resets. */
@@ -62,8 +66,12 @@ export class GasPolicy extends Context.Service<GasPolicy, {
   }) => Effect.Effect<GasDecision>
   /** Lets go of the operation's hold, when it never went out. */
   readonly release: (key: string) => Effect.Effect<void>
-  /** Records what the operation cost, in `tx`: its month's and day's counts, `GasPaid`, its hold gone. */
+  /**
+   * Records what the operation cost, in `tx`: on its row, its month's and day's counts, `GasPaid`, its hold gone.
+   */
   readonly record: (tx: Executor, paid: GasPaid) => Effect.Effect<void>
+  /** What the user's operations on `lane` (an agent's) paid this month, as their meters counted it. */
+  readonly laneMonth: (userId: UserId, lane: number) => Effect.Effect<AgentGas>
   readonly setting: (userId: UserId) => Effect.Effect<GasSetting>
   readonly change: (userId: UserId, mode: GasMode) => Effect.Effect<GasSetting>
 }>()("@bluechip/server/GasPolicy") {
@@ -167,6 +175,8 @@ export class GasPolicy extends Context.Service<GasPolicy, {
             set: { sponsoredUsd: sql`${gasDays.sponsoredUsd} + ${sponsored}` }
           }).pipe(Effect.orDie)
         }
+        yield* tx.update(userOperations).set({ costUsd: paid.usd, payer: paid.payer })
+          .where(eq(userOperations.hash, paid.userOpHash)).pipe(Effect.orDie)
         yield* tx.delete(gasReservations).where(eq(gasReservations.key, paid.key)).pipe(Effect.orDie)
         yield* events.append(tx, {
           _tag: "GasPaid",
@@ -175,6 +185,23 @@ export class GasPolicy extends Context.Service<GasPolicy, {
           usd: paid.usd,
           gasUsed: paid.gasUsed
         }, { userId: paid.userId, account: null })
+      })
+
+      const laneMonth = Effect.fn("GasPolicy.laneMonth")(function*(userId: UserId, lane: number) {
+        const period = periodOf("month", yield* DateTime.now)
+        const rows = yield* db.select({ meter: usageEvents.meter, usd: sum(usageEvents.quantity).mapWith(Number) })
+          .from(usageEvents)
+          .innerJoin(userOperations, eq(userOperations.hash, usageEvents.fact))
+          .where(and(
+            eq(usageEvents.userId, userId as `user_${string}`),
+            eq(usageEvents.period, period),
+            inArray(usageEvents.meter, ["gas.sponsoredUsd", "gas.usdcUsd"]),
+            eq(userOperations.userId, userId as `user_${string}`),
+            eq(userOperations.lane, lane)
+          ))
+          .groupBy(usageEvents.meter).pipe(Effect.orDie)
+        const usdOf = (meter: string) => rows.find((row) => row.meter === meter)?.usd ?? 0
+        return new AgentGas({ sponsoredUsd: usdOf("gas.sponsoredUsd"), usdcUsd: usdOf("gas.usdcUsd") })
       })
 
       // The modes a user may choose: paying in USDC needs Circle here and the plan's `usdc` gas setting.
@@ -205,7 +232,7 @@ export class GasPolicy extends Context.Service<GasPolicy, {
         return yield* setting(userId)
       })
 
-      return GasPolicy.of({ decide, release, record, setting, change })
+      return GasPolicy.of({ decide, release, record, laneMonth, setting, change })
     })
   )
 }

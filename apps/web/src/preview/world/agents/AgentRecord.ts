@@ -3,6 +3,7 @@
 import {
   Agent,
   type AgentAction,
+  type AgentGas,
   AgentSession,
   type AgentStatus,
   AgentUsage,
@@ -107,11 +108,11 @@ const share = (limit: bigint, used: number): bigint => BigInt(Math.round(Number(
 
 /**
  * What it has used, read from its session as the server reads it from Base: nothing without a session; else its
- * daily budget, trades and gas, and what it lost to prices this week.
+ * daily budget, trades and gas, and what it lost to prices this week; with its gas this month.
  */
-export const usageOf = (record: AgentRecord): AgentUsage => {
+export const usageOf = (record: AgentRecord, gasThisMonth: AgentGas): AgentUsage => {
   const current = sessionOf(record, record.currentSessionId)
-  if (current === undefined || record.status === "removed") return new AgentUsage({ policies: [] })
+  if (current === undefined || record.status === "removed") return new AgentUsage({ policies: [], gasThisMonth })
 
   const { policies } = current.spec
   const budget = configOf(policies, trade)?.dailyBudget ?? BigInt(0)
@@ -120,6 +121,7 @@ export const usageOf = (record: AgentRecord): AgentUsage => {
   const gas = configOf(policies, gasBudget)?.weiPerDay ?? null
 
   return new AgentUsage({
+    gasThisMonth,
     policies: [
       new PolicyUsage({ policy: "trade", unit: "usd", used: share(budget, record.usage.trade), limit: budget }),
       ...(weekly === undefined ? [] : [

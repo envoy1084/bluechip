@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import type { Address } from "viem"
+import { GasPolicy } from "../gas/GasPolicy.ts"
 import { IntentStore } from "../intents/IntentStore.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { AgentSessions, toSession } from "./AgentSessions.ts"
@@ -26,7 +27,7 @@ export class Agents extends Context.Service<Agents, {
   readonly find: (owner: Owner, id: AgentId) => Effect.Effect<Agent, NotFound>
   /** The agent's sessions: each lock, change and renewal of its policies. */
   readonly sessions: (owner: Owner, id: AgentId) => Effect.Effect<ReadonlyArray<AgentSession>, NotFound>
-  /** What the agent has used of its limits, read from its policies onchain. */
+  /** What the agent has used of its limits, read from its policies onchain, and its gas this month. */
   readonly usage: (owner: Owner, id: AgentId) => Effect.Effect<AgentUsage, NotFound | Unavailable>
   readonly pause: (owner: Owner, id: AgentId) => Effect.Effect<Agent, NotFound | Conflict>
   readonly resume: (owner: Owner, id: AgentId) => Effect.Effect<Agent, NotFound | Conflict>
@@ -45,6 +46,7 @@ export class Agents extends Context.Service<Agents, {
       const store = yield* AgentStore
       const agentSessions = yield* AgentSessions
       const intents = yield* IntentStore
+      const gas = yield* GasPolicy
 
       const find = Effect.fn("Agents.find")(function*(owner: Owner, id: AgentId) {
         return yield* store.toAgent(yield* store.owned(owner, id))
@@ -60,7 +62,10 @@ export class Agents extends Context.Service<Agents, {
 
       const usage = Effect.fn("Agents.usage")(function*(owner: Owner, id: AgentId) {
         const row = yield* store.owned(owner, id)
-        if (row.currentSessionId === null || row.status === "removed") return new AgentUsage({ policies: [] })
+        const gasThisMonth = yield* gas.laneMonth(owner.id, row.lane)
+        if (row.currentSessionId === null || row.status === "removed") {
+          return new AgentUsage({ policies: [], gasThisMonth })
+        }
 
         const current = yield* agentSessions.get(row.currentSessionId)
         const policies = yield* readUsage({
@@ -76,7 +81,7 @@ export class Agents extends Context.Service<Agents, {
             () => Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: 5 }))
           )
         )
-        return new AgentUsage({ policies })
+        return new AgentUsage({ policies, gasThisMonth })
       })
 
       const setPaused = (paused: boolean) =>

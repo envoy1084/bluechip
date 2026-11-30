@@ -48,8 +48,8 @@ import { agents } from "../agents/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { AgentJournal } from "../journal/AgentJournal.ts"
-import { usageEvents } from "../plans/tables.ts"
 import type { PlannedRoute } from "../routing/RoutePlanner.ts"
+import { userOperations } from "../sending/tables.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { intentRoutes, intents } from "./tables.ts"
 
@@ -547,17 +547,11 @@ export class IntentStore extends Context.Service<IntentStore, {
         const planned = yield* plan(owner, id)
         if (row.userOpHash === null) return new SentRoute({ plan: planned, gas: null })
 
-        // What its receipt cost is metered against its payer's budget, the operation's hash its fact.
-        const [paid] = yield* db.select({ meter: usageEvents.meter, usd: usageEvents.quantity }).from(usageEvents)
-          .where(and(
-            eq(usageEvents.userId, owner.id as `user_${string}`),
-            eq(usageEvents.fact, row.userOpHash),
-            inArray(usageEvents.meter, ["gas.sponsoredUsd", "gas.usdcUsd"])
-          ))
-          .pipe(Effect.orDie)
-        const gas = paid === undefined ?
-          null :
-          { usd: paid.usd, payer: paid.meter === "gas.sponsoredUsd" ? "sponsored" as const : "usdc" as const }
+        // Its receipt's cost and payer are written on the operation's row when it lands in a block.
+        const [paid] = yield* db.select({ usd: userOperations.costUsd, payer: userOperations.payer })
+          .from(userOperations)
+          .where(eq(userOperations.hash, row.userOpHash)).pipe(Effect.orDie)
+        const gas = paid === undefined || paid.usd === null ? null : { usd: paid.usd, payer: paid.payer }
         return new SentRoute({ plan: planned, gas })
       })
 
