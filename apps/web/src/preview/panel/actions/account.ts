@@ -37,7 +37,7 @@ import { previewId } from "../../world/ids.ts"
 const oneOf = <A extends string>(value: unknown, options: ReadonlyArray<A>, fallback: A): A =>
   options.find((option) => option === value) ?? fallback
 
-export const RECOVERY_STATES = ["none", "locking", "key", "waiting", "due", "cancelled", "completed"] as const
+const RECOVERY_STATES = ["none", "locking", "key", "waiting", "due", "cancelled", "completed"] as const
 export type RecoveryState = typeof RECOVERY_STATES[number]
 
 /** Where the account's recovery stands, as the panel offers it. */
@@ -78,7 +78,7 @@ export const setRecovery = defineAction("account.recovery", (world, value) => {
   return [accountChanged()]
 })
 
-export const PASSKEY_STATES = ["one", "several", "adding", "removing"] as const
+const PASSKEY_STATES = ["one", "several", "adding", "removing"] as const
 export type PasskeysState = typeof PASSKEY_STATES[number]
 
 export const passkeysState = (account: AccountSlice): PasskeysState =>
@@ -166,7 +166,7 @@ export const setTelegram = defineAction("account.telegram", (world, linked) => {
   return [notify(account, notificationOfChatLink(link, "linked"))]
 })
 
-export const PUSH_STATES = ["unavailable", "none", "one", "two"] as const
+const PUSH_STATES = ["unavailable", "none", "one", "two"] as const
 export type PushState = typeof PUSH_STATES[number]
 
 /** Push as the panel offers it: not set up on the server, or how many other devices get it. */

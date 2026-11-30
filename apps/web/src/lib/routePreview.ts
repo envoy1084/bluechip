@@ -15,7 +15,7 @@ export interface GasStanding {
   readonly sponsoredLeft: boolean
 }
 
-export interface RoutePreview {
+interface RoutePreview {
   /** "Through WETH". */
   readonly route: string
   /** "It brought the most after gas." */

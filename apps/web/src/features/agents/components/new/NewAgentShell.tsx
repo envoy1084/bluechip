@@ -3,7 +3,7 @@ import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
 import { AppPage } from "../../../../components/layout/AppPage.tsx"
 
-export const NEW_AGENT_STEPS = ["Start", "Rules", "Review"] as const
+const NEW_AGENT_STEPS = ["Start", "Rules", "Review"] as const
 
 type NewAgentStep = (typeof NEW_AGENT_STEPS)[number]
 

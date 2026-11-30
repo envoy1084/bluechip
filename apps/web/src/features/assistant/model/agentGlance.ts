@@ -8,7 +8,7 @@ import { isNoTradeLimit, tradesPerDay } from "@bluechip/domain/policies/TradesPe
 import { formatMoney } from "@bluechip/ui/lib/format"
 import { usdcDollars } from "../../../lib/amounts.ts"
 
-export interface AgentGlance {
+interface AgentGlance {
   readonly stocks: ReadonlyArray<StockSymbol>
   /** `null` without a trade policy. */
   readonly direction: string | null

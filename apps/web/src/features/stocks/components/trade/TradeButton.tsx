@@ -7,7 +7,7 @@ import { ButtonCheck } from "@bluechip/ui/motion/button-check"
 import type { TradeSide } from "../../../../lib/tradeAmount.ts"
 
 /** Where signing stands: nothing yet, the price checked, Face ID asked, or signed. */
-export type SigningStep = "idle" | "preparing" | "signing" | "signed"
+type SigningStep = "idle" | "preparing" | "signing" | "signed"
 
 const LABELS: Readonly<Record<Exclude<SigningStep, "idle">, string>> = {
   preparing: "Checking the price…",

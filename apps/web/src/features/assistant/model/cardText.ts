@@ -34,7 +34,7 @@ export const MEMORY_KIND: Readonly<Record<MemoryKind, string>> = {
 }
 
 /** What an agent card's Face ID did: lock a draft, or change, renew or remove an agent. */
-export type AgentCardAction = "lock" | "update" | "renew" | "remove"
+type AgentCardAction = "lock" | "update" | "renew" | "remove"
 
 const LANDED: Readonly<Record<AgentCardAction, (name: string) => string>> = {
   lock: (name) => `${name} is live`,

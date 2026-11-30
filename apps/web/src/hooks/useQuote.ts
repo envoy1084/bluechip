@@ -10,7 +10,7 @@ import * as Option from "effect/Option"
 import { useEffect, useState } from "react"
 import { quoteAtom } from "../atoms/market.ts"
 
-export type QuoteSide = "buy" | "sell"
+type QuoteSide = "buy" | "sell"
 
 type QuoteState =
   | { readonly status: "idle" }

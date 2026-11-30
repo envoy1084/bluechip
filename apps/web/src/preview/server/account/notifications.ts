@@ -20,7 +20,7 @@ import { changeNow } from "./ceremonies.ts"
 import { pageOf } from "./pages.ts"
 
 /** Every kind's rule in force, and quiet hours. */
-export const settingsOf = (account: AccountSlice): NotificationSettings =>
+const settingsOf = (account: AccountSlice): NotificationSettings =>
   new NotificationSettings({
     rules: KINDS.map((info) => ruleFor(info.kind, account.rules.get(info.kind))),
     quietHours: account.quietHours

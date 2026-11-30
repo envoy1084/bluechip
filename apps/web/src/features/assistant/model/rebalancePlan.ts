@@ -6,7 +6,7 @@ import { valueOf } from "@bluechip/domain/market/Units"
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
 
 /** One part of the mix, in percent of everything (cash included), before and after the plan. */
-export interface MixShift {
+interface MixShift {
   readonly id: StockSymbol | "cash"
   readonly before: number
   readonly after: number

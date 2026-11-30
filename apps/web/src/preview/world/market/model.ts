@@ -33,7 +33,7 @@ export interface IntentRecord {
 }
 
 /** Shares that arrived or left outside bluechip's trades, found by reconciliation (flagged in the ledger). */
-export interface Adjustment {
+interface Adjustment {
   readonly symbol: StockSymbol
   /** Signed: positive when shares arrived. */
   readonly shares: bigint

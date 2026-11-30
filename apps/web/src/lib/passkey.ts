@@ -7,7 +7,7 @@ import { passkeyFailureReason } from "./passkeyProblem.ts"
 // The browser's WebAuthn JSON and the domain schemas describe the same objects (SimpleWebAuthn types its extension
 // outputs as an interface, the schema as a record); the server decodes and checks every field.
 export const ceremonyOptions = <A>(options: Record<string, unknown>) => options as A
-export const asCredential = <A>(credential: object) => credential as unknown as A
+const asCredential = <A>(credential: object) => credential as unknown as A
 
 // Every prompt that fails says why to analytics; the error goes on to the screen that shows it.
 const reportFailure = (step: "create" | "get") => (error: unknown) =>

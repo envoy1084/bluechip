@@ -5,7 +5,7 @@ import type { RouteVenue } from "@bluechip/ui/bluechip/route-breakdown"
 import { VENUE_WORDS } from "./venueWords.ts"
 
 /** A route's shape: one pool, a path through other tokens, split across venues, or through an aggregator. */
-export type RouteKind = "single" | "path" | "split" | "aggregator"
+type RouteKind = "single" | "path" | "split" | "aggregator"
 
 /** The shape of `route`. */
 export const routeKind = (route: Pick<Route, "legs">): RouteKind => {

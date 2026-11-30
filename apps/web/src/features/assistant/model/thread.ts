@@ -21,13 +21,13 @@ export interface ToolRow {
   readonly result: unknown
 }
 
-export interface ShownCard {
+interface ShownCard {
   /** The tool call that made it; `null` for the assistant's own cards. */
   readonly toolCallId: string | null
   readonly card: Card
 }
 
-export interface YourMessage {
+interface YourMessage {
   readonly _tag: "You"
   readonly id: string
   readonly text: string

@@ -83,7 +83,7 @@ const templateProperties = (properties: Record<string, unknown> | undefined, ori
 }
 
 /** An event as PostHog sends it, with this site's addresses templated by route (`before_send`). */
-export const templateCapture = (capture: CaptureResult, origin: string): CaptureResult => {
+const templateCapture = (capture: CaptureResult, origin: string): CaptureResult => {
   const $set = templateProperties(capture.$set, origin)
   const $set_once = templateProperties(capture.$set_once, origin)
   return {

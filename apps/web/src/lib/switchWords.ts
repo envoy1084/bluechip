@@ -7,7 +7,7 @@ import type { SwitchName } from "@bluechip/domain/plans/Switches"
 import type { SwitchedPart } from "@bluechip/ui/bluechip/switch-banner"
 
 /** One banner: what's off, the stocks' names when trading is off for some only, and why. */
-export interface SwitchNotice {
+interface SwitchNotice {
   readonly part: SwitchedPart
   readonly stocks: ReadonlyArray<string>
   readonly reason: string | null

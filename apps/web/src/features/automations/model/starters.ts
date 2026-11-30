@@ -70,13 +70,13 @@ export const STARTERS: ReadonlyArray<Starter> = [
 ]
 
 /** The stock a starter is about: its price is Chainlink's (USD × 1e8), `null` while there is none. */
-export interface StarterStock {
+interface StarterStock {
   readonly symbol: StockSymbol
   readonly name: string
   readonly price: bigint | null
 }
 
-export type Recipe = Pick<DraftFields, "trigger" | "conditions" | "action">
+type Recipe = Pick<DraftFields, "trigger" | "conditions" | "action">
 
 const PRICE_SCALE = 100_000_000
 

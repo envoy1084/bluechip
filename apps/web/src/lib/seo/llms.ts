@@ -44,7 +44,7 @@ const entry = (site: Site, page: MarkdownPage) =>
  * `/llms.txt` (llmstxt.org): what bluechip is, then every public page as a link to its Markdown twin with a line on
  * what it says. The Optional section is what an agent can skip on a short context.
  */
-export const llmsTxt = (site: Site, pages: PublicPages): string =>
+const llmsTxt = (site: Site, pages: PublicPages): string =>
   [
     `# ${site.name}`,
     "",
@@ -85,7 +85,7 @@ const section = (site: Site, page: MarkdownPage) => {
 }
 
 /** `/llms-full.txt`: the product overview, every help article and the legal pages, whole, in one Markdown file. */
-export const llmsFullTxt = (site: Site, pages: PublicPages): string =>
+const llmsFullTxt = (site: Site, pages: PublicPages): string =>
   [
     section(site, pages.landing),
     ...pages.articles.map((page) => section(site, page)),

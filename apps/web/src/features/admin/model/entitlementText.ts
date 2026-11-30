@@ -3,7 +3,7 @@
 import { type EntitlementKey, ENTITLEMENTS, type EntitlementValue } from "@bluechip/domain/plans/Entitlements"
 
 /** How an override's value is typed in: a number in a unit, on or off, a list, or a name. */
-export type ValueInput =
+type ValueInput =
   | { readonly _tag: "Number"; readonly unit: string; readonly decimals: boolean }
   | { readonly _tag: "Flag" }
   | { readonly _tag: "List" }

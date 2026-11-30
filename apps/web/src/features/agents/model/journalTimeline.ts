@@ -10,7 +10,7 @@ import * as DateTime from "effect/DateTime"
 import { type JournalStory, storyOf } from "./journalStory.ts"
 
 /** What happened to its rules. */
-export type RulesChange = "locked" | "changed" | "renewed" | "ranOut"
+type RulesChange = "locked" | "changed" | "renewed" | "ranOut"
 
 export interface RulesMoment {
   readonly _tag: "Rules"

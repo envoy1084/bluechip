@@ -17,7 +17,7 @@ import { apiOrigin } from "./origin.ts"
 import { sessionAfter } from "./session.ts"
 
 /** The header that names the session replay a request comes from, so the server's events and spans link to it. */
-export const replaySessionHeader = "x-bluechip-replay-session"
+const replaySessionHeader = "x-bluechip-replay-session"
 
 // `/api/<group>/…`: the endpoint group, for `api_error`. The live stream's drops are reconnects, not errors.
 const reportApiError = (url: string, error: string) => {

@@ -10,7 +10,7 @@ import { activityAt } from "../../../lib/activityText.ts"
 import { usdcDollars } from "../../../lib/amounts.ts"
 
 /** What one agent (or you, `null`) traded in the day. */
-export interface BriefActor {
+interface BriefActor {
   readonly agentId: AgentId | null
   readonly bought: number
   readonly sold: number

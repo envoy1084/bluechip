@@ -3,7 +3,7 @@ import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { shareCount, usdcDollars } from "../../../lib/amounts.ts"
 
 /** Where the amount stands, as the trade box knows it. */
-export type AmountState =
+type AmountState =
   | { readonly _tag: "Empty"; readonly side: "buy" | "sell"; readonly symbol: string; readonly held: bigint }
   | { readonly _tag: "BelowMinimum" }
   | { readonly _tag: "OverAvailable"; readonly side: "buy" | "sell" }

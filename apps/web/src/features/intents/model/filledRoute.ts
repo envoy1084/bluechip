@@ -7,7 +7,7 @@ import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { shareCount, usdcDollars } from "../../../lib/amounts.ts"
 import { CHOICE_WORDS, routeVenues } from "../../../lib/routeWords.ts"
 
-export type FilledRoute = Pick<
+type FilledRoute = Pick<
   RouteBreakdownReadyProps,
   "venues" | "arrived" | "minimum" | "gas" | "gasPaidBy" | "reason"
 >

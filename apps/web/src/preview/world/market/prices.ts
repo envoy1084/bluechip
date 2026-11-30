@@ -9,7 +9,7 @@ const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
 /** How many daily closes back the longest chart goes (about three years). */
-export const HISTORY_DAYS = 1_100
+const HISTORY_DAYS = 1_100
 
 interface StockProfile {
   /** The previous close, in dollars per token. */

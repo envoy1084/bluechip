@@ -4,7 +4,7 @@ import { formatMoney } from "@bluechip/ui/lib/format"
 import { usdcDollars } from "./amounts.ts"
 
 /** Gas in ETH, to four significant digits: "0.001768 ETH"; "No gas" for none. */
-export const gasEth = (wei: bigint): string => {
+const gasEth = (wei: bigint): string => {
   if (wei === BigInt(0)) return "No gas"
   return `${Number((Number(wei) / 1e18).toPrecision(4))} ETH`
 }

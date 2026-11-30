@@ -17,8 +17,8 @@ import { previewId } from "../ids.ts"
 import type { MarketSlice } from "./model.ts"
 import { toPrice } from "./prices.ts"
 
-export const tradeIdOf = (n: number) => previewId("trade", 10_000 + n) as TradeId
-export const intentIdOf = (n: number) => previewId("intent", 20_000 + n) as IntentId
+const tradeIdOf = (n: number) => previewId("trade", 10_000 + n) as TradeId
+const intentIdOf = (n: number) => previewId("intent", 20_000 + n) as IntentId
 export const signingIdOf = (n: number) => previewId("signing", 30_000 + n) as SigningRequestId
 export const transferIdOf = (n: number) => previewId("transfer", 40_000 + n) as TransferId
 export const txHashOf = (n: number) => `0x${n.toString(16).padStart(8, "0")}${"5eedb1c4".repeat(7)}` as TxHash

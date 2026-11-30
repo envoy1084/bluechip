@@ -7,7 +7,7 @@ import { signWithPasskey } from "../../../lib/passkey.ts"
 const reactivityKeys = [intentsReactivityKey, liveReactivityKey]
 
 /** How many of an agent's intents one page of its activity holds. */
-export const intentPageSize = 20
+const intentPageSize = 20
 
 /**
  * One page of an agent's intents, newest first, keyed by `"<agentId> <pageToken>"` (an empty token for the first

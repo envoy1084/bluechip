@@ -4,7 +4,7 @@ import type { AuditEntry } from "@bluechip/domain/audit/Audit"
 import type { IconName } from "@bluechip/ui/icons/icon"
 
 /** A kind of thing in the log's tabs: the subject the server filters by, its words and its icon. */
-export interface AuditKind {
+interface AuditKind {
   readonly value: string
   readonly label: string
   readonly icon: IconName

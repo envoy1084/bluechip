@@ -1,6 +1,6 @@
-// How automations read on screen: what a model answered, and each of the editor's choices in words.
+// How automations read on screen: each of the editor's choices in words.
 import type { Action, AutomationProblem, Trigger } from "@bluechip/domain/automations/Automation"
-import type { JudgmentAnswer, JudgmentPreset } from "@bluechip/domain/automations/conditions/Judgment"
+import type { JudgmentPreset } from "@bluechip/domain/automations/conditions/Judgment"
 import type { Weekday } from "@bluechip/domain/automations/Time"
 import { Conflict, InvalidAutomation, LimitReached, NotFound } from "@bluechip/domain/Errors"
 import { limitProblem } from "../../../lib/limitWords.ts"
@@ -16,10 +16,6 @@ const PRESETS: Readonly<Record<JudgmentPreset, string>> = {
   materiallyPositive: "Good news",
   earningsRelated: "About earnings"
 }
-
-/** A model's answer in words: "Yes, 82% sure", then its reason. */
-export const judgmentText = (answer: JudgmentAnswer): string =>
-  `${answer.verdict ? "Yes" : "No"}, ${Math.round(answer.confidence * 100)}% sure`
 
 /** One choice of a `choice` field in words; some depend on the rest of the entry (a fall is from a high). */
 export const choiceLabel = (type: string, field: string, value: string, config: unknown): string => {

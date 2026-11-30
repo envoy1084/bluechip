@@ -10,7 +10,7 @@ import type { AccountRecovery } from "@bluechip/domain/recovery/Recovery"
 export type Tone = "urgent" | "warn" | "info"
 
 /** Where its button leads. */
-export type NeedAction =
+type NeedAction =
   | { readonly _tag: "approvals" }
   | { readonly _tag: "security" }
   | { readonly _tag: "agent"; readonly agentId: AgentId }

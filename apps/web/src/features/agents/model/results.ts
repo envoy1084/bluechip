@@ -1,25 +1,5 @@
-// An agent's results in words and numbers: how often its policies held it back, what its trades cost against what
-// they moved, and what it made this week.
-import type { AgentPerformance, Costs, PnlPoint } from "@bluechip/domain/performance/Performance"
-import type { PolicyId } from "@bluechip/domain/policies/AgentSpec"
-
-const times = (count: number) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`)
-
-/**
- * "Its policies blocked 2 of the 5 trades it tried: Max in one stock twice." Nothing tried says so; nothing blocked
- * says that too.
- */
-export const blockedSentence = (
-  performance: Pick<AgentPerformance, "decided" | "blocked" | "blockedBy">,
-  titleOf: (policy: PolicyId) => string
-): string => {
-  const tried = `${performance.decided} ${performance.decided === 1 ? "trade" : "trades"} it tried`
-  if (performance.decided === 0) return "It hasn't tried a trade yet."
-  if (performance.blocked === 0) return `Its rules haven't blocked any of the ${tried}.`
-
-  const by = performance.blockedBy.map((row) => `${titleOf(row.policy)} ${times(row.count)}`).join(", ")
-  return `Its rules blocked ${performance.blocked} of the ${tried}${by === "" ? "." : `: ${by}.`}`
-}
+// An agent's results in words and numbers: what its trades cost against what they moved, and what it made this week.
+import type { Costs, PnlPoint } from "@bluechip/domain/performance/Performance"
 
 /**
  * What trades cost in dollars (pool fees and slippage; slippage that beat Chainlink takes some back), and as a share of

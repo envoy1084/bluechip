@@ -14,7 +14,7 @@ export interface OverrideDraft {
 }
 
 /** The change to send, or what's wrong with each field. */
-export type OverrideCheck =
+type OverrideCheck =
   | {
     readonly _tag: "Ready"
     readonly change: {
