@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react"
 import { Button } from "../components/button.tsx"
 import { Icon } from "../icons/icon.tsx"
-import { type AgentLimits, limitRules } from "../lib/agent-limits.ts"
+import { type AgentLimits, formatDollars, limitRules } from "../lib/agent-limits.ts"
 import { cn } from "../lib/cn.ts"
 import { UsageMeter } from "./usage-meter.tsx"
 
@@ -80,7 +80,13 @@ export function PermissionCard(
       </div>
       {spentToday !== undefined && limits.dailySpend > 0 && (
         <div className="border-t border-g-100 px-[18px] py-3.5">
-          <UsageMeter used={spentToday} limit={limits.dailySpend} {...(resetsAt === undefined ? {} : { resetsAt })} />
+          <UsageMeter
+            label="Spent today"
+            used={spentToday}
+            limit={limits.dailySpend}
+            format={formatDollars}
+            resetsAt={resetsAt ?? "midnight UTC"}
+          />
         </div>
       )}
       <div

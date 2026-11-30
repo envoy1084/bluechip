@@ -14,7 +14,7 @@ import {
   ChatResultStats
 } from "@bluechip/ui/bluechip/chat-result"
 import { Sparkline } from "@bluechip/ui/bluechip/sparkline"
-import { UsageRing } from "@bluechip/ui/bluechip/usage-ring"
+import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
 import { formatChange, formatDate, formatMoney } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
 import { AgentStateAvatar } from "../../../../components/AgentStateAvatar.tsx"
@@ -119,7 +119,8 @@ export function UsageResult(
     >
       <div className="flex flex-wrap justify-around gap-3">
         {rings.map((policy) => (
-          <UsageRing
+          <UsageMeter
+            variant="ring"
             key={policy.policy}
             size="sm"
             label={RING_LABEL[policy.policy] ?? policyOf(policy.policy).title}

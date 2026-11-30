@@ -3,7 +3,7 @@ import { policyOf } from "@bluechip/domain/policies/Catalog"
 import { formatPercent } from "@bluechip/domain/policies/Format"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { slippageBudget } from "@bluechip/domain/policies/SlippageBudget"
-import { UsageBar } from "@bluechip/ui/bluechip/usage-meter"
+import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
 import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
 import { formatDollars } from "@bluechip/ui/lib/agent-limits"
 import { NumberRoll } from "@bluechip/ui/motion/number-roll"
@@ -79,7 +79,7 @@ export function LimitCard(
 
       {limit === null || limit === 0 || standing === "open" ?
         null :
-        <UsageBar used={used} limit={limit} dayGone={dayGone} />}
+        <UsageMeter compact used={used} limit={limit} dayGone={dayGone} />}
 
       <p className="mt-auto border-t border-g-100 pt-3 text-label-sm text-g-600">{footer}</p>
     </section>
