@@ -45,8 +45,14 @@ export function EditorSummary(
                 type="button"
                 onClick={() => setChanged(index)}
                 className={cn(
-                  "-mx-0.5 cursor-pointer rounded-[5px] px-0.5 text-left underline decoration-g-300 decoration-dotted underline-offset-[5px] outline-none hover:text-blue hover:decoration-blue",
-                  index === changed && "bg-blue-100 text-blue-deep decoration-blue decoration-solid"
+                  "-mx-0.5 cursor-pointer rounded-[5px] px-0.5 text-left underline decoration-dotted underline-offset-[5px] outline-none hover:decoration-solid",
+                  // Its when, its only-if and its then each in their own colour, as the web app's summary.
+                  index === 0 ?
+                    "text-blue decoration-blue/40" :
+                    index === PHRASES.length - 1 ?
+                    "text-gain decoration-gain/40" :
+                    "text-warn decoration-warn/40",
+                  index === changed && "bg-blue-100 decoration-solid"
                 )}
               >
                 {phrase}
@@ -78,9 +84,9 @@ export function EditorSummary(
             {name.trim() === "" ? "Left empty, it's named after what it does." : null}
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-          <span className="text-[13.5px] font-medium text-g-700">Trades through</span>
-          <span className="min-w-0 text-label text-g-600">{whoTrades}</span>
+        <div className="flex items-center justify-between gap-3">
+          <span className="shrink-0 text-[13.5px] font-medium text-g-700">Trades through</span>
+          <span className="flex min-w-0 justify-end text-label text-g-600">{whoTrades}</span>
         </div>
       </div>
     </section>
@@ -106,11 +112,8 @@ const READING: Readonly<Record<Reading, ReactNode>> = {
       <Icon name="error" size={15} className="text-loss" />1 thing to fix
     </>
   ),
-  ready: (
-    <>
-      <Icon name="check-circle" size={15} className="text-gain" />Ready to save
-    </>
-  )
+  // Save being enabled says it: only what holds it back is told.
+  ready: null
 }
 
 /** What stops it from saving, each problem leading to its part, or that bluechip couldn't check it. */

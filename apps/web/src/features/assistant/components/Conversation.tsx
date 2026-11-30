@@ -10,19 +10,19 @@ import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useCallback } from "react"
+import { AgentPicker } from "../../../components/AgentPicker.tsx"
 import { LimitSlot } from "../../../components/LimitSlot.tsx"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
 import { nextDailyReset, yourTime } from "../../../lib/localTime.ts"
 import { budgetAtom } from "../atoms/assistant.ts"
 import type { useAssistant } from "../hooks/useAssistant.ts"
-import { AgentPicker } from "./AgentPicker.tsx"
 import type { CardViews } from "./cards/CardViews.ts"
 import { ChatStartHeading, useStartIdeas } from "./ChatStart.tsx"
 import { Thread } from "./Thread.tsx"
 
 /** The column's width: one readable measure, centred. */
-const COLUMN = "mx-auto w-full max-w-[720px] px-4 md:px-6"
+const COLUMN = "mx-auto w-full max-w-[800px] px-4 md:px-6"
 
 /**
  * One conversation in the chat page's centre column: the thread, which follows a streaming answer to the bottom,
@@ -135,7 +135,13 @@ export function Conversation(
         <ChatScrollButton />
       </ChatConversation>
 
-      <div className={`${COLUMN} grid gap-2.5 pb-4`}>
+      {
+        /* Above the conversation, which is positioned for its scroll button, so cards never cover the composer's outline;
+          they fade out just above it instead of being cut. */
+      }
+      <div
+        className={`${COLUMN} relative z-10 grid gap-2.5 pb-4 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-5 before:bg-linear-to-t before:from-canvas before:to-transparent`}
+      >
         {budgetNotice}
         {composer}
       </div>

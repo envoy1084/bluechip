@@ -18,7 +18,7 @@ import { own, type Round, say, searched, shows } from "./rounds.ts"
 export const CARD_KINDS = [
   { id: "tradeSent", label: "Agent trade, sent", confirmable: false },
   { id: "tradeAsking", label: "Agent trade, needs your approval", confirmable: false },
-  { id: "tradeBlocked", label: "Agent trade, blocked by a policy", confirmable: false },
+  { id: "tradeBlocked", label: "Agent trade, blocked by a rule", confirmable: false },
   { id: "tradeWaiting", label: "Agent trade, waiting for prices", confirmable: false },
   { id: "approval", label: "Your trade, Face ID", confirmable: false },
   { id: "approvalExpired", label: "Your trade, request ran out", confirmable: false },
@@ -140,11 +140,11 @@ export const makeCard = (mint: Mint, kind: CardKind, status: CardStatus, focus: 
 
   switch (kind) {
     case "tradeSent":
-      return trade("sent", `Done. ${cast.name} bought it within its policies.`)
+      return trade("sent", `Done. ${cast.name} bought it within its rules.`)
     case "tradeAsking":
       return trade("asking", `That's over ${cast.name}'s largest trade, so it needs your approval.`)
     case "tradeBlocked":
-      return trade("blocked", `${cast.name}'s policies refused this one.`)
+      return trade("blocked", `${cast.name}'s rules refused this one.`)
     case "tradeWaiting":
       return trade("waiting", "Prices are paused while the market is closed, so this waits for them.")
     case "approval":
@@ -218,7 +218,7 @@ export const makeCard = (mint: Mint, kind: CardKind, status: CardStatus, focus: 
     case "saveTemplate":
       return made(
         saveTemplateCard(mint, cast, `${cast.name} rules`, status),
-        `I can save ${cast.name}'s policies as a template to start new agents from.`,
+        `I can save ${cast.name}'s rules as a template to start new agents from.`,
         { name: "saveTemplate", params: { name: `${cast.name} rules`, agentId: cast.id } }
       )
     case "automationCreate":

@@ -25,7 +25,7 @@ import {
   rulesMoments
 } from "../../../model/journalTimeline.ts"
 import { useAgentPage } from "../AgentPageContext.ts"
-import { JournalLineRow } from "./JournalLines.tsx"
+import { JournalLineRow, type TradeById } from "./JournalLines.tsx"
 import type { AutomationTrigger } from "./lines/RunLine.tsx"
 
 function Loading() {
@@ -45,10 +45,11 @@ function PageProblem({ pageKey, what }: Readonly<{ pageKey: string; what: string
 }
 
 /**
- * The agent's journal as a story, newest first, by day: its trades with their moments, its automations' runs and
- * judgments, and each time its rules changed, each with why; filtered by kind, older entries page by page.
+ * The agent's history, newest first, by day: its trades (each its full row when `Trade` is given: what its rules
+ * decided, its fill and route), its automations' runs and judgments, and each time its rules changed, each with why;
+ * filtered by kind, older entries page by page.
  */
-export function JournalSection({ agent }: Readonly<{ agent: Agent }>) {
+export function JournalSection({ agent, Trade }: Readonly<{ agent: Agent; Trade?: TradeById | undefined }>) {
   const { nameOf } = useAgentPage()
   const [pageTokens, setPageTokens] = useState<ReadonlyArray<string>>([""])
   const [filter, setFilter] = useState<JournalFilter>("all")
@@ -89,13 +90,12 @@ export function JournalSection({ agent }: Readonly<{ agent: Agent }>) {
     if (loaded.length === 0 && pending !== undefined) {
       return AsyncResult.isInitial(pending) ?
         <Loading /> :
-        <PageProblem pageKey={`${agent.id} ${pageTokens[0]}`} what="its journal" />
+        <PageProblem pageKey={`${agent.id} ${pageTokens[0]}`} what="its history" />
     }
     if (complete && lines.length === 0) {
       return (
-        <IllustratedEmpty illustration="notebook" title="Nothing written yet">
-          What {agent.name}{" "}
-          does and why, its automations' runs and each change to its rules are written here as they happen.
+        <IllustratedEmpty illustration="notebook" title="Nothing yet">
+          {agent.name}'s trades, its automations' runs and each change to its rules show up here as they happen.
         </IllustratedEmpty>
       )
     }
@@ -122,6 +122,7 @@ export function JournalSection({ agent }: Readonly<{ agent: Agent }>) {
                   agentId={agent.id}
                   nameOf={nameOf}
                   triggerOf={(id) => triggers.get(id)}
+                  Trade={Trade}
                 />
               ))}
             </ul>
@@ -150,12 +151,12 @@ export function JournalSection({ agent }: Readonly<{ agent: Agent }>) {
   }
 
   return (
-    <section aria-labelledby={`journal-${agent.id}`} className="grid content-start gap-3">
+    <section aria-labelledby={`history-${agent.id}`} className="grid content-start gap-3">
       <SectionHeader
-        id={`journal-${agent.id}`}
+        id={`history-${agent.id}`}
         level="h3"
-        title="Journal"
-        description="What it did and why, in bluechip's words, as it happened."
+        title="History"
+        description="Everything it did and why: its trades, its automations' runs and each change to its rules."
         actions={
           <FilterTabs
             label="Show"

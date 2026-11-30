@@ -19,7 +19,10 @@ export function NoAutomations({ children, actions }: { readonly children: ReactN
         <h2 className="text-[22px] font-semibold tracking-[-0.025em]">No automations yet</h2>
         <p className="max-w-[52ch] text-body-sm text-pretty text-g-600">{children}</p>
       </div>
-      <ul aria-label="What can start one" className="grid w-full gap-2.5 text-left @xl:grid-cols-2 @4xl:grid-cols-3">
+      <ul
+        aria-label="What can start one"
+        className="grid w-full auto-rows-fr gap-2.5 text-left @xl:grid-cols-2 @4xl:grid-cols-3"
+      >
         {TRIGGERS.map((trigger) => (
           <li key={trigger.type} className="grid">
             <a

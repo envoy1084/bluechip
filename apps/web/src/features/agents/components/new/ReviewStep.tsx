@@ -16,7 +16,6 @@ import { type Origin, originLabel, originTemplate } from "../../model/origin.ts"
 import { SaveTemplate } from "../SaveTemplate.tsx"
 import { AgentAtAGlance } from "../spec/AgentAtAGlance.tsx"
 import { CheckAlerts } from "../spec/CheckAlerts.tsx"
-import { StepFoot } from "./NewAgentShell.tsx"
 import { Facts } from "./review/Facts.tsx"
 import { NameCard } from "./review/NameCard.tsx"
 import { WorstCase } from "./review/WorstCase.tsx"
@@ -113,16 +112,20 @@ export function ReviewStep(
             <AlertDescription>{editProblem}</AlertDescription>
           </Alert>
         )}
-      </div>
 
-      <StepFoot className="lg:col-span-2">
-        <Button variant="ghost" onClick={onEdit}>
-          <Icon name="arrow-left" size={16} />Back to rules
-        </Button>
-        <PasskeyButton disabled={!ready} doneLabel="Sent" onAuthenticate={async () => onSent(await sign(prepare))}>
+        {/* Right under what it locks, so the decision and its button sit together. */}
+        <PasskeyButton
+          disabled={!ready}
+          doneLabel="Sent"
+          className="w-full"
+          onAuthenticate={async () => onSent(await sign(prepare))}
+        >
           Lock these rules with Face ID
         </PasskeyButton>
-      </StepFoot>
+        <Button variant="ghost" className="w-full" onClick={onEdit}>
+          <Icon name="arrow-left" size={16} />Back to rules
+        </Button>
+      </div>
     </div>
   )
 }

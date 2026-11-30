@@ -1,55 +1,6 @@
 import { RouteLeg } from "@bluechip/domain/trading/Route"
 import { assert, describe, it } from "@effect/vitest"
-import { CHOICE_WORDS, REJECTION_WORDS, routeKind, routeText, routeVenues } from "../../../src/lib/routeWords.ts"
-
-describe("routeKind and routeText", () => {
-  it.each(
-    [
-      {
-        name: "one pool",
-        legs: [{ venue: "single", path: ["USDC", "NVDA"], amountIn: BigInt(100), quotedOut: BigInt(1) }],
-        kind: "single",
-        text: "Straight through the exchange's pool"
-      },
-      {
-        name: "a path",
-        legs: [{ venue: "paths", path: ["USDC", "WETH", "NVDA"], amountIn: BigInt(100), quotedOut: BigInt(1) }],
-        kind: "path",
-        text: "Through WETH"
-      },
-      {
-        name: "a path of two hops",
-        legs: [{
-          venue: "paths",
-          path: ["USDC", "WETH", "cbBTC", "NVDA"],
-          amountIn: BigInt(100),
-          quotedOut: BigInt(1)
-        }],
-        kind: "path",
-        text: "Through WETH and cbBTC"
-      },
-      {
-        name: "an aggregator",
-        legs: [{ venue: "kyber", path: ["USDC", "NVDA"], amountIn: BigInt(100), quotedOut: BigInt(1) }],
-        kind: "aggregator",
-        text: "Through KyberSwap"
-      },
-      {
-        name: "split",
-        legs: [
-          { venue: "single", path: ["USDC", "NVDA"], amountIn: BigInt(70), quotedOut: BigInt(1) },
-          { venue: "zeroEx", path: ["USDC", "NVDA"], amountIn: BigInt(30), quotedOut: BigInt(1) }
-        ],
-        kind: "split",
-        text: "Split across 2 venues"
-      }
-    ] as const
-  )("$name", ({ kind, legs, text }) => {
-    const route = { legs: legs.map((leg) => new RouteLeg(leg)) }
-
-    assert.deepStrictEqual([routeKind(route), routeText(route)], [kind, text])
-  })
-})
+import { CHOICE_WORDS, REJECTION_WORDS, routeVenues } from "../../../src/lib/routeWords.ts"
 
 describe("CHOICE_WORDS", () => {
   it("says every choice", () => {

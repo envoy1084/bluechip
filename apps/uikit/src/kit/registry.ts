@@ -174,8 +174,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
         label: "Portfolio",
         icon: "portfolio",
         components: [
-          "Summary card",
-          "Portfolio chart",
+          "Your money",
           "Holding row",
           "By stock and agent",
           "Allocation donut",
@@ -226,7 +225,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Trade with this agent",
           "Trades in line",
           "Today's usage",
-          "Journal",
+          "History",
           "Agent results",
           "Agent trades",
           "Rule changes"

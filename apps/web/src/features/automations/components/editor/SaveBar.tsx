@@ -89,16 +89,13 @@ function ReadingLine({ reading, count }: Readonly<{ reading: Reading; count: num
         </>
       )
     case "ready":
-      return (
-        <>
-          <Icon name="check-circle" size={15} className="text-gain" />Ready to save
-        </>
-      )
+      // Save being enabled says it: only what holds it back is told.
+      return null
   }
 }
 
 /**
- * Save, always in reach: where the draft stands (checking, ready, or how many things to fix), the screen's own
+ * Save, always in reach: what holds the draft back (checking it, or how many things to fix), the screen's own
  * actions (Cancel) and Save, which its shortcut presses too.
  */
 export function SaveBar(

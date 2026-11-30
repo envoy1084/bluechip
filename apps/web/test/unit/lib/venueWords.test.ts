@@ -6,20 +6,17 @@ describe("VENUE_WORDS", () => {
     assert.deepStrictEqual(VENUE_WORDS, {
       single: {
         name: "Aerodrome pool",
-        line: "Straight from cash to the stock, in the exchange's own pool.",
         needsRules: false
       },
       paths: {
         name: "Aerodrome path",
-        line: "Through another token on the same exchange, such as WETH, when that brings more.",
         needsRules: false
       },
       kyber: {
         name: "KyberSwap",
-        line: "An aggregator that looks across exchanges for the best price.",
         needsRules: true
       },
-      zeroEx: { name: "0x", line: "An aggregator that looks across exchanges for the best price.", needsRules: true }
+      zeroEx: { name: "0x", needsRules: true }
     })
   })
 })

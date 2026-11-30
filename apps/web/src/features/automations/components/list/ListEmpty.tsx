@@ -36,7 +36,10 @@ export function NoAutomations(
         <p className="max-w-[52ch] text-body-sm text-pretty text-g-600">{children}</p>
       </div>
 
-      <ul aria-label="What can start one" className="grid w-full gap-2.5 text-left sm:grid-cols-2 lg:grid-cols-3">
+      <ul
+        aria-label="What can start one"
+        className="grid w-full auto-rows-fr gap-2.5 text-left sm:grid-cols-2 lg:grid-cols-3"
+      >
         {TRIGGERS.map((trigger, index) => {
           const unavailable = start === undefined ?
             null :
@@ -50,7 +53,6 @@ export function NoAutomations(
               <span className="grid gap-0.5">
                 <b className="text-[13.5px] font-semibold text-ink">{trigger.title}</b>
                 <span className="text-label-sm text-g-600">“{trigger.examples[0]}”</span>
-                {blocked === null ? null : <span className="text-caption text-g-500">{blocked}</span>}
               </span>
             </>
           )
@@ -61,7 +63,7 @@ export function NoAutomations(
               style={{ animationDelay: `${index * 50}ms`, animationFillMode: "both" }}
             >
               {start === undefined || blocked !== null ?
-                <div className={CARD}>{body}</div> :
+                <div className={CARD} {...(blocked === null ? {} : { title: blocked })}>{body}</div> :
                 (
                   <Link
                     to="/automations/new"

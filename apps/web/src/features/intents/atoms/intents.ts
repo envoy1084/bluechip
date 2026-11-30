@@ -1,25 +1,10 @@
-import type { AgentId, IntentId, SigningRequestId, TradeId } from "@bluechip/domain/Ids"
+import type { IntentId, SigningRequestId, TradeId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
 import { BluechipApiClient, intentsReactivityKey, liveReactivityKey } from "../../../lib/api/client.ts"
 import { signWithPasskey } from "../../../lib/passkey.ts"
 
 const reactivityKeys = [intentsReactivityKey, liveReactivityKey]
-
-/** How many of an agent's intents one page of its activity holds. */
-const intentPageSize = 20
-
-/**
- * One page of an agent's intents, newest first, keyed by `"<agentId> <pageToken>"` (an empty token for the first
- * page). Pages are cut by intent id, so a new intent only ever joins the first one.
- */
-export const agentIntentsAtom = Atom.family((key: string) => {
-  const [agentId, pageToken = ""] = key.split(" ") as [AgentId, string?]
-  return BluechipApiClient.query("intents", "list", {
-    query: { agentId, pageSize: intentPageSize, ...(pageToken === "" ? {} : { pageToken }) },
-    reactivityKeys
-  })
-})
 
 /** One intent. */
 export const intentAtom = Atom.family((id: IntentId) =>

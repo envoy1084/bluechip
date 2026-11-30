@@ -160,8 +160,8 @@ export function JournalTab({ agent, state: initial }: {
 
   return (
     <PageSection
-      title="Journal"
-      description="What it did and why."
+      title="History"
+      description="Everything it did and why: its trades, its automations' runs and each change to its rules."
       level="h3"
     >
       <FilterTabs label="Show" value={filter} onChange={setFilter} options={FILTERS} className="justify-self-start" />

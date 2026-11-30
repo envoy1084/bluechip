@@ -7,17 +7,22 @@ import { localTimeZone } from "../../../lib/localTime.ts"
 
 const DAY = 24 * 60 * 60 * 1000
 
-// A tick has room for a day, not a time: "26 Nov".
+// A tick has room for a day, not a time: "26 Nov"; today's ticks are its hours instead: "14:00".
 const dayMonth = (at: Date, timeZone: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short" }).format(at)
 
+const hourMinute = (at: Date, timeZone: string) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at)
+
 /**
- * The value history (a snapshot every 4 hours over 30 days) as ranges: the past week, then the past 30 days, in the
- * viewer's time, ticked by day. The week is offered only when it has a line of its own and is shorter than the month.
- * Each says its change includes deposits.
+ * The value history (a snapshot every 4 hours over 30 days) as ranges: today, the past week, then the past 30 days, in
+ * the viewer's time, ticked by day. Today's change is `today` (from the price 24 hours ago, more exact than its first
+ * snapshot) and is offered when the last day has a line of its own; the week when it has one and is shorter than the
+ * month. Each says its change includes deposits.
  */
 export const valueRanges = (
   points: ReadonlyArray<{ readonly at: DateTime.Utc; readonly value: bigint }>,
+  today: { readonly amount: number; readonly percent: number } | null,
   timeZone = localTimeZone()
 ): ReadonlyArray<PortfolioRange> => {
   const plotted = points.map((point) => ({
@@ -26,16 +31,24 @@ export const valueRanges = (
     tick: dayMonth(DateTime.toDateUtc(point.at), timeZone),
     at: DateTime.toEpochMillis(point.at)
   }))
-  const since = (plotted.at(-1)?.at ?? 0) - 7 * DAY
-  const week = plotted.filter((point) => point.at >= since)
+  const last = plotted.at(-1)?.at ?? 0
+  const day = plotted.filter((point) => point.at >= last - DAY)
+  const week = plotted.filter((point) => point.at >= last - 7 * DAY)
   const month: PortfolioRange = {
     id: "1M",
     description: "Past 30 days",
     points: plotted.map(withoutTime)
   }
 
-  if (week.length < 2 || week.length === plotted.length) return [month]
-  return [{ id: "1W", description: "Past week", points: week.map(withoutTime) }, month]
+  const ranges: Array<PortfolioRange> = []
+  if (today !== null && day.length >= 2 && day.length < plotted.length) {
+    const hours = day.map((point) => ({ ...withoutTime(point), tick: hourMinute(new Date(point.at), timeZone) }))
+    ranges.push({ id: "1D", description: "Today", points: hours, change: today })
+  }
+  if (week.length >= 2 && week.length < plotted.length) {
+    ranges.push({ id: "1W", description: "Past week", points: week.map(withoutTime) })
+  }
+  return [...ranges, month]
 }
 
 /**

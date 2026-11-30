@@ -1,29 +1,31 @@
+import type { Agent } from "@bluechip/domain/agents/Agent"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { AccountAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { agentsAtom } from "../../../atoms/agents.ts"
-import { AgentStateAvatar } from "../../../components/AgentStateAvatar.tsx"
+import { agentsAtom } from "../atoms/agents.ts"
+import { AgentStateAvatar } from "./AgentStateAvatar.tsx"
 
 // The Select's value for "My account": Base UI's items need a value, and `null` is its "nothing picked".
 const ACCOUNT = "account"
 
 /**
- * Who a new conversation's trades go through: one of your agents, or your own account. Picked before the first
- * message; once the conversation starts it stays, shown as its name alone. Each agent's butterfly carries its state's dot
- * (paused, done for today, ran out).
+ * Who trades go through: one of your agents, or your own account (a new conversation's, a new automation's). Once
+ * `locked` it stays, shown as its name alone. Each agent's butterfly carries its state's dot (paused, done for today,
+ * ran out). `agents` narrows the choice; every agent not removed otherwise.
  */
 export function AgentPicker(
-  { agentId, onChange, locked }: Readonly<{
+  { agentId, onChange, locked = false, agents: offered }: Readonly<{
     agentId: AgentId | null
     onChange: (agentId: AgentId | null) => void
-    /** The conversation started: it keeps its agent. */
-    locked: boolean
+    locked?: boolean
+    agents?: ReadonlyArray<Agent> | undefined
   }>
 ) {
   const agents = useAtomValue(agentsAtom)
-  const usable = AsyncResult.isSuccess(agents) ? agents.value.filter((agent) => agent.status !== "removed") : []
+  const usable = offered ??
+    (AsyncResult.isSuccess(agents) ? agents.value.filter((agent) => agent.status !== "removed") : [])
   const picked = usable.find((agent) => agent.id === agentId)
 
   const name = (

@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { type ReactNode, useId } from "react"
 import { cn } from "../../lib/cn.ts"
 import { Checkbox } from "../checkbox.tsx"
 import { FieldHelp } from "./field-help.tsx"
@@ -7,6 +7,8 @@ import { FieldHelp } from "./field-help.tsx"
 export interface CheckListOption<A extends string> {
   readonly value: A
   readonly label: string
+  /** Its mark, beside its name: a venue's logo. */
+  readonly icon?: ReactNode
   readonly description?: string | undefined
   /** What picking it also does, or why it can't change: "Adds a fair price too." */
   readonly note?: string | undefined
@@ -42,17 +44,27 @@ export function CheckListField<A extends string>(
               <label
                 htmlFor={optionId}
                 className={cn(
-                  "grid cursor-pointer grid-cols-[18px_minmax(0,1fr)] items-start gap-x-2.5 rounded-md px-2 py-2 transition-colors duration-fast hover:bg-g-50",
+                  "grid cursor-pointer items-center gap-x-2.5 rounded-md px-2 py-2 transition-colors duration-fast hover:bg-g-50",
+                  option.icon === undefined ?
+                    "grid-cols-[18px_minmax(0,1fr)]" :
+                    "grid-cols-[18px_18px_minmax(0,1fr)]",
                   option.disabled === true && "cursor-not-allowed hover:bg-transparent"
                 )}
               >
                 <Checkbox
                   id={optionId}
-                  className="mt-px"
                   checked={value.includes(option.value)}
                   disabled={option.disabled ?? false}
                   onCheckedChange={(checked) => onChange(option.value, checked)}
                 />
+                {option.icon === undefined ? null : (
+                  <span
+                    aria-hidden
+                    className="grid size-[18px] place-items-center [&_svg]:max-h-full [&_svg]:max-w-full"
+                  >
+                    {option.icon}
+                  </span>
+                )}
                 <span className="grid gap-0.5">
                   <span className="text-[13.5px] font-medium text-g-800">{option.label}</span>
                   {option.description === undefined ?

@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { render } from "vitest-browser-react"
 
 describe("UsageList", () => {
-  it("ready: a daily meter with what's left and when it resets", async () => {
+  it("ready: a daily meter with what's left", async () => {
     const screen = await render(
       <UsageList
         items={[{ id: "runs", label: "Automation runs", used: 12, limit: 50, period: "day", resetsAt: "01:00" }]}
@@ -14,9 +14,20 @@ describe("UsageList", () => {
       "aria-valuetext",
       "12 of 50"
     )
-    expect(screen.getByRole("listitem").element().textContent).toBe(
-      "Automation runs12 of 5038 left todayResets at 01:00"
+    expect(screen.getByRole("listitem").element().textContent).toBe("Automation runs12 of 5038 left today")
+  })
+
+  it("ready: daily and monthly meters say when each resets once, under the list", async () => {
+    const screen = await render(
+      <UsageList
+        items={[
+          { id: "runs", label: "Automation runs", used: 12, limit: 50, period: "day", resetsAt: "01:00" },
+          { id: "exports", label: "Exports", used: 1, limit: 5, period: "month", resetsAt: "1 December" }
+        ]}
+      />
     )
+
+    await expect.element(screen.getByText("Daily limits reset at 01:00, monthly ones at 1 December.")).toBeVisible()
   })
 
   it("ready: a monthly meter used up says when it resets", async () => {

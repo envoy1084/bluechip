@@ -75,9 +75,8 @@ const REFERENCE_PILL: Readonly<Record<ReferenceStatus, { label: string; icon: Ic
 }
 
 /** Who the stock is, its market price and daily move, and the Chainlink price quotes are checked against. */
-export function StockHeader({ stock, session = "open", reference = "live" }: {
+export function StockHeader({ stock, reference = "live" }: {
   readonly stock: ExampleStock
-  readonly session?: Session
   readonly reference?: ReferenceStatus
 }) {
   const gap = gapOf(stock)
@@ -87,13 +86,7 @@ export function StockHeader({ stock, session = "open", reference = "live" }: {
     <div className="grid gap-1.5">
       <div className="flex flex-wrap items-center gap-4">
         <TickerChip symbol={stock.symbol} size="lg" />
-        <div className="grid min-w-0 gap-0.5">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
-            {stock.name} on Base
-            <MarketPill session={session} />
-          </span>
-          <Price price={stock.price} change={stock.change} size="xl" />
-        </div>
+        <Price price={stock.price} change={stock.change} size="xl" />
       </div>
       <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-label text-g-600">
         <span className="inline-flex items-center gap-1.5 tabular-nums">

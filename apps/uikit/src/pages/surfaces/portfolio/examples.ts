@@ -6,7 +6,7 @@ import { HOLDINGS, OTHER_ADDRESS } from "../money/examples.ts"
 const held = HOLDINGS.reduce((sum, holding) => sum + holding.value, 0)
 
 /** Example results: what you paid for what you hold, what it made, and what your trades cost. */
-export const PERFORMANCE = {
+const PERFORMANCE = {
   cost: 12_240.5,
   realised: 312.4,
   unrealised: held - 12_240.5,

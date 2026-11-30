@@ -4,7 +4,6 @@ import { trade } from "@bluechip/domain/policies/Trade"
 import { StockField } from "../../../../../components/fields/StockField.tsx"
 import { useNow } from "../../../../../hooks/useNow.ts"
 import { dailyResetText } from "../../../../../lib/localTime.ts"
-import { switchLine } from "../../../model/switchText.ts"
 import { DirectionField } from "../fields/DirectionField.tsx"
 import { FieldEditor } from "../fields/FieldEditor.tsx"
 import type { EditorProps } from "./editorProps.ts"
@@ -24,8 +23,6 @@ export function TradeEditor(
   const config = configOf(context.spec.policies, trade)
   if (config === undefined) return null
 
-  const switchText = switchLine(config.direction)
-
   return (
     <div className="grid gap-4">
       {parts.includes("stocks") && (
@@ -38,15 +35,12 @@ export function TradeEditor(
         />
       )}
       {parts.includes("direction") && (
-        <div className="grid gap-1.5">
-          <DirectionField
-            label={trade.fields.direction.label}
-            value={config.direction}
-            problem={problemOf("direction")}
-            onChange={(direction) => onSpecChange(setDirection(context.spec, direction))}
-          />
-          {switchText === null ? null : <p className="text-label-sm text-g-500">{switchText}</p>}
-        </div>
+        <DirectionField
+          label={trade.fields.direction.label}
+          value={config.direction}
+          problem={problemOf("direction")}
+          onChange={(direction) => onSpecChange(setDirection(context.spec, direction))}
+        />
       )}
       {!parts.includes("budget") ? null : config.direction === "sell" ?
         <p className="text-label-sm text-g-500">It only sells, so it has no daily budget.</p> :

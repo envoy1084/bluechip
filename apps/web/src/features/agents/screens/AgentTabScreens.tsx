@@ -13,12 +13,10 @@ import { useAgentState } from "../../../hooks/useAgentState.ts"
 import { useNow } from "../../../hooks/useNow.ts"
 import { limitLine } from "../../../lib/agentState.ts"
 import { useAgentPage } from "../components/detail/AgentPageContext.ts"
-import { GasCard } from "../components/detail/GasCard.tsx"
+import type { TradeById } from "../components/detail/journal/JournalLines.tsx"
 import { JournalSection } from "../components/detail/journal/JournalSection.tsx"
-import { LaneSection } from "../components/detail/LaneSection.tsx"
 import { PoliciesSection } from "../components/detail/PoliciesSection.tsx"
 import { AgentResults } from "../components/detail/results/AgentResults.tsx"
-import { SessionHistory } from "../components/detail/SessionHistory.tsx"
 import { UsageCard } from "../components/detail/UsageCard.tsx"
 
 /** A section another feature draws for the agent, with stock names. */
@@ -51,14 +49,6 @@ export function AgentOverviewScreen({ Trade }: Readonly<{ Trade: Section }>) {
         <PoliciesSection agent={agent} nameOf={nameOf} />
         {side}
       </div>
-      {agent.status === "removed" || agent.status === "draft" ?
-        null :
-        (
-          <div className="grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            <LaneSection agent={agent} nameOf={nameOf} />
-            <GasCard agent={agent} />
-          </div>
-        )}
     </div>
   )
 }
@@ -111,12 +101,6 @@ function DoneForToday({ agent, limit }: Readonly<{ agent: Agent; limit: string |
   )
 }
 
-/** What it did and why, as it happened. */
-export function AgentJournalScreen() {
-  const { agent } = useAgentPage()
-  return <JournalSection agent={agent} />
-}
-
 /** What it contributed: profit, what it bought and sold, its costs and what its policies held back. */
 export function AgentResultsScreen() {
   const { agent } = useAgentPage()
@@ -138,13 +122,8 @@ export function AgentUsageScreen() {
   )
 }
 
-/** Its trades (from the intents feature), then each time its rules were locked. */
-export function AgentHistoryScreen({ Activity }: Readonly<{ Activity: Section }>) {
-  const { agent, nameOf } = useAgentPage()
-  return (
-    <div className="grid gap-4">
-      <Activity agent={agent} nameOf={nameOf} />
-      <SessionHistory agent={agent} nameOf={nameOf} />
-    </div>
-  )
+/** Everything it did and why, as one timeline; its trades drawn by the intents feature, which the route passes in. */
+export function AgentHistoryScreen({ Trade }: Readonly<{ Trade: TradeById }>) {
+  const { agent } = useAgentPage()
+  return <JournalSection agent={agent} Trade={Trade} />
 }

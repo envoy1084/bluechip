@@ -13,10 +13,9 @@ import { useStockLookup } from "../../../hooks/useStockLookup.ts"
 import { performanceAtom } from "../atoms/performance.ts"
 import { CashCard } from "../components/CashCard.tsx"
 import { ContributionsCard } from "../components/ContributionsCard.tsx"
-import { HistoryChart } from "../components/HistoryChart.tsx"
 import { HoldingsCard } from "../components/HoldingsCard.tsx"
 import { MixCard } from "../components/MixCard.tsx"
-import { SummaryCard } from "../components/SummaryCard.tsx"
+import { YourMoney } from "../components/YourMoney.tsx"
 
 export function PortfolioScreen() {
   const portfolio = useAtomValue(portfolioAtom)
@@ -76,8 +75,7 @@ export function PortfolioScreen() {
 
       {AsyncResult.isSuccess(portfolio) && portfolio.value.value > BigInt(0) && (
         <div className="grid gap-4">
-          <SummaryCard portfolio={portfolio.value} performance={performance} />
-          <HistoryChart performance={performance} />
+          <YourMoney portfolio={portfolio.value} performance={performance} />
           <div className="grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             <div className="grid min-w-0 content-start gap-4">
               <HoldingsCard portfolio={portfolio.value} names={names} />

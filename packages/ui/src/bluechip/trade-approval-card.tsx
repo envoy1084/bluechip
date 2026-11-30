@@ -37,7 +37,6 @@ export function TradeApprovalCard(
       {setsUpAccount ?
         <ChatCardNote icon="info">It also sets up your account on Base, its first transaction.</ChatCardNote> :
         null}
-      <ChatCardNote icon="shield">Nothing happens unless you approve it.</ChatCardNote>
       <ChatCardProblem>{problem}</ChatCardProblem>
     </ChatCard>
   )

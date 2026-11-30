@@ -1,39 +1,19 @@
-// An agent's History tab (`AgentHistoryScreen`): its trades (`features/intents/components/agent/AgentActivity.tsx`,
-// `ActivityRow.tsx`), then each time its rules were locked (`features/agents/components/detail/SessionHistory.tsx`).
+// An agent's trades as its History tab draws each one (`features/intents/components/agent/ActivityRow.tsx`, by id in
+// `AgentTradeById.tsx`): where it stands, what its rules decided, its fill and route.
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
-import { RouteBreakdown } from "@bluechip/ui/bluechip/route-breakdown"
-import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { TradeFill } from "@bluechip/ui/bluechip/trade-receipt"
 import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
 import { Button } from "@bluechip/ui/components/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@bluechip/ui/components/collapsible"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { PageSection } from "@bluechip/ui/layout/page-section"
-import { cn } from "@bluechip/ui/lib/cn"
-import { type ReactNode, useState } from "react"
-import { ChangeRows } from "./ChangeRows.tsx"
-import { type ExampleAgent, SESSIONS } from "./examples.ts"
+import { useState } from "react"
+import type { ExampleAgent } from "./examples.ts"
 import { DayHeading, Decided, TradeRow, WhoChip } from "./parts.tsx"
 import { useRetry } from "./useRetry.ts"
-
-/** A blue link that opens what it names under it. */
-function Disclosure({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <Collapsible>
-      <CollapsibleTrigger className="group/more inline-flex cursor-pointer items-center gap-1 text-label-sm font-semibold text-blue">
-        {label}
-        <Icon name="chevron-down" size={14} className="transition-transform group-data-panel-open/more:rotate-180" />
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        <div className="mt-2">{children}</div>
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
 
 /** A trade waiting on its turn: Cancel takes it out of line. */
 function WaitingTrade() {
@@ -151,21 +131,15 @@ export function AgentTrades({ agent, state: initial = "loaded" }: {
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
                       <WhoChip source="automation">Rebalance check</WhoChip>
                     </span>
-                    <TradeFill side="buy" total={60} shares={0.3147} price={190.62} className="mt-1" />
-                    <Disclosure label="How it was routed">
-                      <RouteBreakdown
-                        venues={[{ name: "Aerodrome pool", share: 70 }, {
-                          name: "Kyber",
-                          share: 30,
-                          path: ["USDC", "WETH", "AAPL"]
-                        }]}
-                        arrived="0.3147 AAPL"
-                        minimum="0.3131 AAPL"
-                        gas="$0.02"
-                        gasPaidBy="sponsored"
-                        reason="It brought the most after gas."
-                      />
-                    </Disclosure>
+                    <TradeFill
+                      side="buy"
+                      total={60}
+                      shares={0.3147}
+                      price={190.62}
+                      txUrl="#"
+                      route={<span className="text-label-sm text-g-600">Filled across 2 venues</span>}
+                      className="mt-1"
+                    />
                   </TradeRow>
                 </ul>
               </section>
@@ -173,54 +147,5 @@ export function AgentTrades({ agent, state: initial = "loaded" }: {
           )}
       </div>
     </PageSection>
-  )
-}
-
-/** Every set of rules locked for the agent, newest first: when and by whom, whether it's in force, what changed. */
-export function SessionHistory() {
-  return (
-    <PageSection title="Its rules over time" description="Each lock, newest first." level="h3">
-      <ol className="grid">
-        {SESSIONS.map((session) => (
-          <li
-            key={session.when}
-            className="group/session relative grid grid-cols-[20px_minmax(0,1fr)] gap-3 pb-5 last:pb-0"
-          >
-            <span aria-hidden className="absolute top-5 bottom-0 left-[9px] w-px bg-g-200 group-last/session:hidden" />
-            <span aria-hidden className={cn("relative mt-[7px] ml-[5px] size-2.5 rounded-full", session.dot)} />
-            <div className="grid gap-2.5 rounded-lg bg-white p-4 shadow-e2">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="grid gap-0.5">
-                  <span className="text-[14px] font-semibold tracking-[-0.01em]">{session.when}</span>
-                  <p className="text-label-sm text-g-500">{session.change}</p>
-                </div>
-                <StatusPill tone={session.status.tone}>{session.status.label}</StatusPill>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {session.stocks.map((symbol) => <TickerChip key={symbol} symbol={symbol} size="sm" />)}
-                <span className="ml-1 text-label-sm text-g-600">{session.limits}</span>
-              </div>
-              {session.changed.length === 0 ? null : (
-                <Disclosure label="What changed">
-                  <div className="overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--color-g-100)]">
-                    <ChangeRows changes={session.changed} />
-                  </div>
-                </Disclosure>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </PageSection>
-  )
-}
-
-/** The tab: its trades, then its rules over time. */
-export function HistoryTab({ agent }: { readonly agent: ExampleAgent }) {
-  return (
-    <div className="grid gap-4">
-      <AgentTrades agent={agent} />
-      <SessionHistory />
-    </div>
   )
 }

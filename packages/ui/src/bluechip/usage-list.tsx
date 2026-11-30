@@ -3,7 +3,7 @@ import { Button } from "../components/button.tsx"
 import { SkeletonBlock } from "../components/skeleton.tsx"
 import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
-import { usageLevel, UsageMeter } from "./usage-meter.tsx"
+import { UsageMeter } from "./usage-meter.tsx"
 
 /**
  * One thing your plan counts: what it is, how much is used against its limit, and when it resets.
@@ -62,6 +62,19 @@ export interface UsageListProps extends Omit<ComponentProps<"section">, "childre
  * @stability unstable
  */
 export function UsageList({ items, state = "ready", onRetry, className, ...props }: UsageListProps) {
+  // When the meters start again, said once under them rather than on every row: a used-up meter still says its own.
+  const daily = items.find((item) => item.period === "day")?.resetsAt
+  const monthly = items.find((item) => item.period === "month")?.resetsAt
+  const resets = state !== "ready" ?
+    null :
+    daily !== undefined && monthly !== undefined ?
+    `Daily limits reset at ${daily}, monthly ones at ${monthly}.` :
+    daily !== undefined ?
+    `Limits reset at ${daily}.` :
+    monthly !== undefined ?
+    `Limits reset at ${monthly}.` :
+    null
+
   const shown = state === "ready" && items.length === 0 ? "empty" : state
 
   return (
@@ -99,13 +112,11 @@ export function UsageList({ items, state = "ready", onRetry, className, ...props
                   resetsAt={item.resetsAt}
                   {...(item.format === undefined ? {} : { format: item.format })}
                 />
-                {item.limit === null || usageLevel(item.used, item.limit) === "full" ?
-                  null :
-                  <p className="mt-1 text-caption text-g-400">Resets at {item.resetsAt}</p>}
               </li>
             ))}
           </ul>
         )}
+      {resets === null ? null : <p className="pb-2 text-right text-caption text-g-400">{resets}</p>}
     </section>
   )
 }

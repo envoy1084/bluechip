@@ -154,7 +154,7 @@ function MorphingSentence() {
       className="max-w-60 text-left text-body text-g-700"
       onClick={() => setSentence((current) => (current + 1) % SENTENCES.length)}
     >
-      <TextMorph>{SENTENCES[sentence] ?? ""}</TextMorph>
+      <TextMorph wrap>{SENTENCES[sentence] ?? ""}</TextMorph>
     </button>
   )
 }

@@ -13,13 +13,11 @@ import { QUOTE, quotedPrice } from "./examples.ts"
 export type FairPrice = "within" | "withinPaused" | "worse"
 
 /** A buy or a sale of `dollars` of the stock, quoted a touch over its price. */
-export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = QUOTE.usdc, route = false }: {
+export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = QUOTE.usdc }: {
   readonly stock: ExampleStock
   readonly fair?: FairPrice
   readonly side?: "buy" | "sell"
   readonly dollars?: number
-  /** Your own trade: the route it would go with and its gas, before Face ID. */
-  readonly route?: boolean
 }) {
   const price = quotedPrice(stock.price)
   const shares = dollars / price
@@ -46,21 +44,13 @@ export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = Q
       <OrderPreviewRow label="At least, after 0.5% slippage">
         {buying ? formatShareCount(shares * 0.995) : formatMoney(dollars * 0.995)}
       </OrderPreviewRow>
-      {route ?
-        (
-          <>
-            <OrderPreviewRow label="Route">Through WETH</OrderPreviewRow>
-            <OrderPreviewRow label="Gas">About $0.04, paid by bluechip</OrderPreviewRow>
-          </>
-        ) :
-        null}
     </OrderPreview>
   )
 }
 
 /** The summary's own rows while the quote loads: the labels and the stock are known, only the values shimmer. */
 export function QuoteSummarySkeleton(
-  { stock, route = false }: { readonly stock: ExampleStock; readonly route?: boolean }
+  { stock }: { readonly stock: ExampleStock }
 ) {
   const value = (width: string) => (
     <SkeletonBlock
@@ -79,14 +69,6 @@ export function QuoteSummarySkeleton(
         <OrderPreviewRow label="You get about">{value("w-28")}</OrderPreviewRow>
         <OrderPreviewRow label="Fair price check">{value("w-20")}</OrderPreviewRow>
         <OrderPreviewRow label="At least, after 0.5% slippage">{value("w-28")}</OrderPreviewRow>
-        {route ?
-          (
-            <>
-              <OrderPreviewRow label="Route">{value("w-32")}</OrderPreviewRow>
-              <OrderPreviewRow label="Gas">{value("w-32")}</OrderPreviewRow>
-            </>
-          ) :
-          null}
       </OrderPreview>
     </div>
   )

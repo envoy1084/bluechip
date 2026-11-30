@@ -62,12 +62,14 @@ function AgentTile({ listed, now }: Readonly<{ listed: ListedAgent; now: Date }>
         <span className="flex items-center gap-3">
           <AgentAvatar agentId={agent.id} size="md" {...(settled ? { status: agentDot(state) } : {})} />
           <span className="grid min-w-0 flex-1 gap-0.5">
-            <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{agent.name}</b>
+            <span className="flex items-center justify-between gap-2">
+              <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{agent.name}</b>
+              <AgentStatePill state={settled ? state : undefined} />
+            </span>
             {state === "unlocked" ?
               <span className="text-label-sm text-g-500">A draft</span> :
               <WeekLine agent={agent} now={now} />}
           </span>
-          <AgentStatePill state={settled ? state : undefined} />
         </span>
         <GlanceLine glance={glanceOf(listed)} />
       </Link>

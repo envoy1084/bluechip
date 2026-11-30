@@ -105,11 +105,7 @@ export function TradeBox(
     "The smallest trade is $1." :
     quote === "loading" ?
     "Getting a price…" :
-    quote === "ready" && dollars !== null ?
-    side === "buy" ?
-      `About ${formatShareCount(dollars / stock.price)} for ${formatMoney(dollars)}.` :
-      `About ${formatMoney(dollars)} for ${formatShareCount(dollars / stock.price)}.` :
-    quote === "failed" ?
+    quote === "ready" || quote === "failed" ?
     null :
     side === "buy" ?
     "Enter an amount. The smallest trade is $1." :
@@ -186,21 +182,14 @@ export function TradeBox(
         ) :
         null}
 
-      {quote === "loading" && <QuoteSummarySkeleton stock={stock} route />}
+      {quote === "loading" && <QuoteSummarySkeleton stock={stock} />}
       {quote === "ready" && dollars !== null && (
-        <div className="grid gap-2">
-          <QuoteSummary
-            stock={stock}
-            side={side}
-            dollars={dollars}
-            fair={scenario === "paused" ? "withinPaused" : "within"}
-            route
-          />
-          <p className="flex items-start gap-1.5 px-1 text-label-sm text-g-500">
-            <Icon name="info" size={14} className="mt-[3px] shrink-0 text-g-400" />
-            It brought the most after gas.
-          </p>
-        </div>
+        <QuoteSummary
+          stock={stock}
+          side={side}
+          dollars={dollars}
+          fair={scenario === "paused" ? "withinPaused" : "within"}
+        />
       )}
       {quote === "failed" && (
         <Alert variant="destructive">

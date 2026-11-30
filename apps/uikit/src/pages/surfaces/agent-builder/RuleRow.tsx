@@ -28,6 +28,7 @@ export function RuleRow({ policy, marked, problem }: {
       open={open}
       onOpenChange={setOpen}
       badge={marked ? <ChangeMark change={policy.change} /> : null}
+      help={policy.help}
       problem={problem}
       summary={on ? policy.summary : policy.offSummary ?? policy.summary}
       control={policy.required ? LOCK : (
@@ -74,6 +75,7 @@ export function RuleRow({ policy, marked, problem }: {
         (
           <NumberField
             label={policy.field.label}
+            labelHidden={policy.field.label === policy.title}
             value={value}
             onChange={setValue}
             min={0}

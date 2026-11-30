@@ -8,6 +8,7 @@ import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { NumberField } from "@bluechip/ui/components/fields/number-field"
 import { RadioGroup } from "@bluechip/ui/components/radio-group"
 import type { LimitPresetName } from "@bluechip/ui/lib/agent-limits"
+import { AerodromeLogo, KyberSwapLogo, ZeroExLogo } from "@bluechip/ui/logos/venues"
 import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
@@ -18,6 +19,13 @@ import { Facts, TemplateAutomations, WorstCase } from "./Review.tsx"
 import { RuleRow } from "./RuleRow.tsx"
 import { StockField } from "./StockField.tsx"
 import { TemplateCard } from "./TemplateCard.tsx"
+
+const VENUE_LOGOS = {
+  single: <AerodromeLogo />,
+  paths: <AerodromeLogo />,
+  kyber: <KyberSwapLogo />,
+  zeroEx: <ZeroExLogo />
+} as const
 
 export function TemplateCardSection() {
   const [picked, setPicked] = useState("stockPicker")
@@ -170,6 +178,7 @@ function FieldsDemo() {
         value={venues}
         options={VENUES.map((venue) => ({
           ...venue,
+          icon: VENUE_LOGOS[venue.value],
           note: venue.value === "kyber" && !venues.includes("kyber") ?
             "Adds fair price, weekly slippage and trade size too." :
             undefined,
@@ -195,7 +204,7 @@ export function PolicyFieldsSection() {
         when="Props"
         props={[
           ["NumberField unit", "dollars, percent, count or ether."],
-          ["CheckListField", "Several of a few choices, each with a line and what picking it adds."],
+          ["CheckListField", "Several of a few choices, each with its mark and what picking it adds."],
           ["ceiling", "Above the slider's max: Custom amount types it."],
           ["problem", "Shown under the field, never behind the (i)."]
         ]}

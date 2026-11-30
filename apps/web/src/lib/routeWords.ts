@@ -1,36 +1,8 @@
-// How a trade went to market, in words: the shape of its route (one pool, a path, split, an aggregator), why the
-// planner chose it, why another route wasn't considered, and each venue's share for `RouteBreakdown`.
+// How a trade went to market, in words: why the planner chose its route, why another route wasn't considered, and
+// each venue's share for `RouteBreakdown`.
 import type { Choice, Rejection, Route } from "@bluechip/domain/trading/Route"
 import type { RouteVenue } from "@bluechip/ui/bluechip/route-breakdown"
 import { VENUE_WORDS } from "./venueWords.ts"
-
-/** A route's shape: one pool, a path through other tokens, split across venues, or through an aggregator. */
-type RouteKind = "single" | "path" | "split" | "aggregator"
-
-/** The shape of `route`. */
-export const routeKind = (route: Pick<Route, "legs">): RouteKind => {
-  if (route.legs.length > 1) return "split"
-  const leg = route.legs[0]
-  if (leg === undefined || leg.venue === "single") return "single"
-  if (leg.venue === "paths") return "path"
-  return "aggregator"
-}
-
-/** The route in a short phrase: "Straight through the exchange's pool", "Through WETH", "Split across 2 venues". */
-export const routeText = (route: Pick<Route, "legs">): string => {
-  const kind = routeKind(route)
-  const leg = route.legs[0]
-  switch (kind) {
-    case "single":
-      return "Straight through the exchange's pool"
-    case "path":
-      return `Through ${leg === undefined ? "other pools" : leg.path.slice(1, -1).join(" and ")}`
-    case "split":
-      return `Split across ${route.legs.length} venues`
-    case "aggregator":
-      return `Through ${leg === undefined ? "an aggregator" : VENUE_WORDS[leg.venue].name}`
-  }
-}
 
 /** Why the planner chose the route it sent, as a sentence. */
 export const CHOICE_WORDS: Readonly<Record<Choice, string>> = {

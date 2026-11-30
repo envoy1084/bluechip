@@ -120,7 +120,7 @@ export function JournalResult(
       state={state}
       {...(agentId === null ?
         {} :
-        { action: <OpenLink label="See all" to="/agents/$agentId/journal" params={{ agentId }} /> })}
+        { action: <OpenLink label="See all" to="/agents/$agentId/history" params={{ agentId }} /> })}
       {...more(entries.length - shown.length)}
     >
       <ol className="grid gap-2">

@@ -8,15 +8,15 @@ import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { CashCard } from "./CashCard.tsx"
 import { ContributionsCard, HoldingsCard, MixCard } from "./Holdings.tsx"
-import { HistoryChart, SummaryCard } from "./Results.tsx"
+import { YourMoneyCard } from "./Results.tsx"
 
-/** The summary with a button that moves the price, so its value rolls. */
-function MovingSummary() {
+/** Your money with a button that moves the price, so its value and today's move roll. */
+function MovingMoney() {
   const [moved, setMoved] = useState(0)
   return (
     <div className="grid gap-3">
       <InContext>
-        <SummaryCard moved={moved} />
+        <YourMoneyCard moved={moved} />
       </InContext>
       <Button
         variant="secondary"
@@ -34,27 +34,27 @@ export function PortfolioSections() {
   return (
     <>
       <KitSection
-        name="Summary card"
-        purpose="Your money with its profit in all."
-        source="@bluechip/ui/bluechip/portfolio-summary"
+        name="Your money"
+        purpose="What it's worth today and over time, or its profit."
+        source="@bluechip/ui/bluechip/portfolio-chart"
         usedIn={["portfolio"]}
       >
         <StateSwitch
           states={[
-            { label: "Loaded", render: () => <MovingSummary /> },
+            { label: "Loaded", render: () => <MovingMoney /> },
             {
-              label: "Results loading",
+              label: "Chart loading",
               render: () => (
                 <InContext>
-                  <SummaryCard state="loading" />
+                  <YourMoneyCard state="chartLoading" />
                 </InContext>
               )
             },
             {
-              label: "No trades yet",
+              label: "Chart starts today",
               render: () => (
                 <InContext>
-                  <SummaryCard state="noTrades" />
+                  <YourMoneyCard state="building" />
                 </InContext>
               )
             },
@@ -69,52 +69,9 @@ export function PortfolioSections() {
           ]}
         />
         <UsageNote
-          when="Copy"
-          copy={[
-            "\"+$1,174.11 on $12,240.50 you paid\".",
-            "\"37 trades: $18.22 in pool fees and $6.91 of slippage, plus 0.00031 ETH of gas.\""
-          ]}
-        />
-      </KitSection>
-
-      <KitSection
-        name="Portfolio chart"
-        purpose="Value or profit over time."
-        source="@bluechip/ui/bluechip/portfolio-chart"
-        usedIn={["portfolio", "stocks", "agents"]}
-      >
-        <StateSwitch
-          states={[
-            {
-              label: "Drawn",
-              render: () => (
-                <InContext>
-                  <HistoryChart />
-                </InContext>
-              )
-            },
-            {
-              label: "Loading",
-              render: () => (
-                <InContext>
-                  <HistoryChart state="loading" />
-                </InContext>
-              )
-            },
-            {
-              label: "Starts today",
-              render: () => (
-                <InContext>
-                  <HistoryChart state="building" />
-                </InContext>
-              )
-            }
-          ]}
-        />
-        <UsageNote
           when="Props"
           props={[
-            ["ranges", "Each tab's id, description and points."],
+            ["ranges", "Today (with today's move), the week and the month; profit's past 30 days and all."],
             ["measure", "value (dollars and percent) or profit (signed amounts)."],
             ["height", "170 on the portfolio, 210 by default."]
           ]}

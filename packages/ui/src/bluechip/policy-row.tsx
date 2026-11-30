@@ -1,5 +1,6 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useId } from "react"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../components/collapsible.tsx"
+import { FieldHelp } from "../components/fields/field-help.tsx"
 import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 
@@ -9,6 +10,8 @@ export interface PolicyRowProps {
   readonly summary: ReactNode
   /** Beside the title, such as how it compares with the rules in force ("Tighter"). */
   readonly badge?: ReactNode
+  /** What it means, behind an (i) beside the title. */
+  readonly help?: string | undefined
   /** What blocks locking it. A row with a problem stays open. */
   readonly problem?: string | undefined
   /** At the row's end, beside the Edit toggle: the switch that adds or removes an optional rule. */
@@ -28,9 +31,10 @@ export interface PolicyRowProps {
  * says what to fix, so nothing that blocks locking hides behind a fold. An optional rule carries its switch.
  */
 export function PolicyRow(
-  { title, summary, badge, problem, control, off = false, open, defaultOpen, onOpenChange, children, className }:
+  { title, summary, badge, help, problem, control, off = false, open, defaultOpen, onOpenChange, children, className }:
     PolicyRowProps
 ) {
+  const id = useId()
   const forced = problem !== undefined && !off
 
   return (
@@ -43,24 +47,40 @@ export function PolicyRow(
       {...(onOpenChange === undefined ? {} : { onOpenChange })}
       className={cn("border-b border-g-100 last:border-b-0", className)}
     >
-      <div className="flex items-center gap-3 pr-[18px]">
-        <CollapsibleTrigger
-          disabled={off}
-          className="group/row grid min-w-0 flex-1 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3.5 pl-[18px] text-left disabled:cursor-default"
-        >
+      {/* The trigger stretches over the whole header, so the row opens anywhere; the (i) and the switch sit above it. */}
+      <div className="relative flex items-center gap-3 pr-[18px]">
+        <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3.5 pl-[18px]">
           <span className="grid min-w-0 gap-0.5">
             <span className="flex flex-wrap items-center gap-2">
-              <span className={cn("text-[14px] font-semibold text-ink", off && "font-medium text-g-700")}>{title}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  id={`${id}-title`}
+                  className={cn("text-[14px] font-semibold text-ink", off && "font-medium text-g-700")}
+                >
+                  {title}
+                </span>
+                {help === undefined ? null : (
+                  <span className="relative z-10 inline-flex">
+                    <FieldHelp label={title} help={help} />
+                  </span>
+                )}
+              </span>
               {badge}
             </span>
-            <span className={cn("truncate text-label text-g-500", forced && "font-medium text-loss")}>
+            <span
+              id={`${id}-summary`}
+              className={cn("truncate text-label text-g-500", forced && "font-medium text-loss")}
+            >
               {forced ? problem : summary}
             </span>
           </span>
-          {off || forced ?
-            null :
-            (
-              <span className="inline-flex items-center gap-1 text-label-sm font-medium text-g-500 group-hover/row:text-blue">
+          <CollapsibleTrigger
+            disabled={off}
+            aria-labelledby={`${id}-title ${id}-summary`}
+            className="group/row inline-flex cursor-pointer items-center gap-1 text-label-sm font-medium text-g-500 after:absolute after:inset-0 hover:text-blue focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue disabled:cursor-default"
+          >
+            {off || forced ? null : (
+              <>
                 <span className="group-data-panel-open/row:hidden">Edit</span>
                 <span className="hidden group-data-panel-open/row:inline">Close</span>
                 <Icon
@@ -68,10 +88,11 @@ export function PolicyRow(
                   size={14}
                   className="transition-transform duration-base ease-brand group-data-panel-open/row:rotate-180"
                 />
-              </span>
+              </>
             )}
-        </CollapsibleTrigger>
-        {control}
+          </CollapsibleTrigger>
+        </div>
+        {control === undefined ? null : <span className="relative z-10 inline-flex">{control}</span>}
       </div>
       <CollapsibleContent>
         <div className="grid gap-3 px-[18px] pt-0.5 pb-4">{children}</div>

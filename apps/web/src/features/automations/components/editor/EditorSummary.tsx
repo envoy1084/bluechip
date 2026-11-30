@@ -9,6 +9,13 @@ import { SettingsChips } from "../detail/SettingsChips.tsx"
 
 const MAX_NAME = 60
 
+// Each part of the sentence in its own colour, so its when, its only-if and its then read apart at a glance.
+const PART_TONE: Readonly<Record<Phrase["part"], string>> = {
+  trigger: "text-blue decoration-blue/40",
+  conditions: "text-warn decoration-warn/40",
+  action: "text-gain decoration-gain/40"
+}
+
 /**
  * What it will do, as you set it: the sentence, each phrase leading to the part it says and the ones just changed
  * marked; its settings as chips; then its name and who trades.
@@ -60,10 +67,11 @@ export function EditorSummary(
                   onJump(phrase)
                 }}
                 className={cn(
-                  "-mx-0.5 cursor-pointer rounded-[5px] px-0.5 underline box-decoration-clone decoration-g-300 decoration-dotted underline-offset-[5px] outline-none",
+                  "-mx-0.5 cursor-pointer rounded-[5px] px-0.5 underline box-decoration-clone decoration-dotted underline-offset-[5px] outline-none",
                   "transition-[background-color,color,text-decoration-color] duration-slow ease-brand",
-                  "hover:text-blue hover:decoration-blue focus-visible:shadow-[0_0_0_2px_var(--color-blue)]",
-                  changed.includes(phrase) && "bg-blue-100 text-blue-deep decoration-blue decoration-solid"
+                  "hover:decoration-solid focus-visible:shadow-[0_0_0_2px_var(--color-blue)]",
+                  PART_TONE[phrase.part],
+                  changed.includes(phrase) && "bg-blue-100 decoration-solid"
                 )}
               >
                 {phrase.text}
@@ -97,9 +105,9 @@ export function EditorSummary(
             {nameProblem ?? (draft.name.trim() === "" ? "Left empty, it's named after what it does." : null)}
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-          <span className="text-[13.5px] font-medium text-g-700">Trades through</span>
-          <span className="min-w-0 text-label text-g-600">{whoTrades}</span>
+        <div className="flex items-center justify-between gap-3">
+          <span className="shrink-0 text-[13.5px] font-medium text-g-700">Trades through</span>
+          <span className="flex min-w-0 justify-end text-label text-g-600">{whoTrades}</span>
         </div>
       </div>
     </section>

@@ -7,7 +7,6 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
 import { AgentAtAGlance } from "../spec/AgentAtAGlance.tsx"
 import { SpecForm } from "../spec/SpecForm.tsx"
-import { StepFoot } from "./NewAgentShell.tsx"
 
 /**
  * Step two: its rules, picked and set, with what they allow read back beside them as you go. Going on waits for the
@@ -50,29 +49,26 @@ export function PoliciesStep(
         showProblems={tried !== "no"}
       />
 
-      <div className="min-w-0 lg:sticky lg:top-[76px]">
+      {/* Going on sits right under what the rules allow, as the review's lock sits under what it locks. */}
+      <div className="grid min-w-0 gap-3 lg:sticky lg:top-[76px]">
         <AgentAtAGlance spec={spec} nameOf={nameOf} />
-      </div>
 
-      <StepFoot className="lg:col-span-2">
-        <Button variant="ghost" onClick={onBack}>
+        {tried === "problems" && (latest?.problems.length ?? 0) > 0 ?
+          <p role="alert" className="text-label-sm font-medium text-loss">Fix what's marked to review it.</p> :
+          tried === "failed" ?
+          (
+            <p role="alert" className="text-label-sm font-medium text-loss">
+              We couldn't check these rules. Try again.
+            </p>
+          ) :
+          null}
+        <Button className="w-full" disabled={tried === "checking"} onClick={() => void review()}>
+          Review<Icon name="arrow-right" size={16} />
+        </Button>
+        <Button variant="ghost" className="w-full" onClick={onBack}>
           <Icon name="arrow-left" size={16} />Back
         </Button>
-        <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1.5">
-          {tried === "problems" && (latest?.problems.length ?? 0) > 0 ?
-            <span role="alert" className="text-label-sm font-medium text-loss">Fix what's marked to review it.</span> :
-            tried === "failed" ?
-            (
-              <span role="alert" className="text-label-sm font-medium text-loss">
-                We couldn't check these rules. Try again.
-              </span>
-            ) :
-            null}
-          <Button disabled={tried === "checking"} onClick={() => void review()}>
-            Review<Icon name="arrow-right" size={16} />
-          </Button>
-        </span>
-      </StepFoot>
+      </div>
     </div>
   )
 }

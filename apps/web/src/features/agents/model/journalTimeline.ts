@@ -101,8 +101,9 @@ export const rulesMoments = (sessions: ReadonlyArray<AgentSession>): Array<Rules
 
 /**
  * The entries loaded so far, read into their parts, with the rules moments of the same span, newest first: older
- * moments wait for the page that reaches them, unless `complete` (no older entries), when every one is shown. A
- * judgment whose run is loaded too is told inside that run, so the automation is named once.
+ * moments wait for the page that reaches them, unless `complete` (no older entries), when every one is shown. A trade
+ * is one line, its newest entry, and a judgment whose run is loaded too is told inside that run, so the automation is
+ * named once.
  */
 export const journalLines = (
   entries: ReadonlyArray<JournalEntry>,
@@ -116,7 +117,16 @@ export const journalLines = (
     [] :
     rules.filter((moment) => DateTime.isGreaterThanOrEqualTo(moment.at, oldest))
 
-  const read = entries.map((entry) => ({ entry, story: storyOf(entry, options.nameOf) }))
+  // A trade is written at each moment it reaches (waiting, then filled): its newest entry stands for it.
+  const told = new Set<string>()
+  const newestPerTrade = entries.filter((entry) => {
+    const intentId = entry.refs.intentId
+    if (intentId === undefined) return true
+    if (told.has(intentId)) return false
+    told.add(intentId)
+    return true
+  })
+  const read = newestPerTrade.map((entry) => ({ entry, story: storyOf(entry, options.nameOf) }))
   const judged = read.filter((line): line is JudgedEntry => line.story._tag === "Judgment")
   const runs = new Set(
     read.flatMap(({ entry, story }) => story._tag === "Run" && entry.refs.runId !== undefined ? [entry.refs.runId] : [])

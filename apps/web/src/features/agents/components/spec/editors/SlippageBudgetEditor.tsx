@@ -24,7 +24,6 @@ export function SlippageBudgetEditor({ context, problemOf, onSpecChange }: Edito
         title={slippageBudget.title}
         value={config.budgetUsdc}
         context={context}
-        help="What it may lose to prices, its fills against Chainlink's, over any seven days. It frees up as the week ages."
         problem={problemOf("budgetUsdc")}
         onChange={(budgetUsdc) => onSpecChange(withConfig(context.spec, "slippageBudget", { budgetUsdc }))}
       />

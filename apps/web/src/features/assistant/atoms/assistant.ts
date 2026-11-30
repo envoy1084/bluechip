@@ -34,9 +34,6 @@ export const memoriesAtom = Atom.family((search: string) =>
 /** Today's model cost against the daily budget. */
 export const budgetAtom = BluechipApiClient.query("assistant", "budget", { reactivityKeys })
 
-/** The route a trade of yours would go with now, across your account's venues, and why; nothing is sent. */
-export const tradeRouteAtom = BluechipApiClient.mutation("trades", "route")
-
 export const startConversationAtom = BluechipApiClient.mutation("assistant", "startConversation")
 
 export const deleteConversationAtom = BluechipApiClient.mutation("assistant", "deleteConversation")

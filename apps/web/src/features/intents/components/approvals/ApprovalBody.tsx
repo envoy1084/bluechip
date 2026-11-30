@@ -17,8 +17,8 @@ import type { useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { useLatestIntents } from "../../hooks/useLatestIntent.ts"
 import { decisionText } from "../../model/decisionText.ts"
 import { clockTime, expiresIn, sentLeg } from "../../model/intentText.ts"
-import { IntentRoute } from "../IntentRoute.tsx"
 import { LegChips } from "../LegChips.tsx"
+import { RouteLink } from "../RouteLink.tsx"
 
 type Approval = ReturnType<typeof useApproveIntent>
 
@@ -91,12 +91,10 @@ function Sent(
       {latest.map((intent) =>
         intent.status === "filled" && intent.tradeId !== null ?
           (
-            <div key={intent.id} className="grid gap-1.5">
-              {latest.length > 1 ?
-                <p className="text-label-sm font-semibold text-g-600">How {nameOf(intent.leg.symbol)} was routed</p> :
-                null}
-              <IntentRoute id={intent.id} tradeId={intent.tradeId} />
-            </div>
+            <p key={intent.id} className="flex flex-wrap items-center gap-x-1.5 text-label-sm text-g-600">
+              {latest.length > 1 ? <span className="font-semibold">{nameOf(intent.leg.symbol)}</span> : null}
+              <RouteLink id={intent.id} tradeId={intent.tradeId} />
+            </p>
           ) :
           null
       )}

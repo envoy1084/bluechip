@@ -66,14 +66,9 @@ export function QuoteSummary(
   )
 }
 
-const NO_ROWS: ReadonlyArray<string> = []
-
-/**
- * The summary's own rows while the quote loads: the labels and the stock are known, only the values shimmer; `extra`
- * names the caller's rows, so the loaded summary takes the same room.
- */
+/** The summary's rows while the quote loads: the labels and the stock are known, only the values shimmer. */
 export function QuoteSummarySkeleton(
-  { stock, side, extra = NO_ROWS }: Readonly<{ stock: Stock; side: Quote["side"]; extra?: ReadonlyArray<string> }>
+  { stock, side }: Readonly<{ stock: Stock; side: Quote["side"] }>
 ) {
   // The summary sits in a grey well, so its bars shimmer a shade darker than on white.
   const value = (width: string) => (
@@ -93,7 +88,6 @@ export function QuoteSummarySkeleton(
         <OrderPreviewRow label="You get about">{value("w-28")}</OrderPreviewRow>
         <OrderPreviewRow label="Fair price check">{value("w-20")}</OrderPreviewRow>
         <OrderPreviewRow label="At least, after 0.5% slippage">{value("w-28")}</OrderPreviewRow>
-        {extra.map((label) => <OrderPreviewRow key={label} label={label}>{value("w-32")}</OrderPreviewRow>)}
       </OrderPreview>
     </div>
   )

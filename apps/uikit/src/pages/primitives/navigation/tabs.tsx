@@ -22,7 +22,7 @@ import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 
-const AGENT_PAGES = ["Overview", "Automations", "Journal", "Results", "Usage", "History"]
+const AGENT_PAGES = ["Overview", "Automations", "Results", "Usage", "History"]
 
 export function TabsSection() {
   const [page, setPage] = useState("Overview")

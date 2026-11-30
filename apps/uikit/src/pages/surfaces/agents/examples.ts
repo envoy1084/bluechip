@@ -138,28 +138,3 @@ export const LIMITS: ReadonlyArray<ExampleLimit> = [
     format: (value) => `${value} ETH`
   }
 ]
-
-/** Each set of rules locked for Nimbus, newest first (`SessionHistory`). */
-export const SESSIONS = [
-  {
-    when: "Locked 3 Nov by you, until 22 Feb",
-    change: "Trade size tighter, Max in one stock added.",
-    status: { label: "In force", tone: "positive" },
-    dot: "bg-gain shadow-[0_0_0_4px_var(--color-gain-wash)]",
-    stocks: ["NVDA", "AAPL", "MSFT", "AMD"],
-    limits: "$250 a day, $100 a trade, 12 trades a day",
-    changed: [
-      { title: "Trade size", label: "Ask you above", from: "$150", to: "$100", change: "tighter" },
-      { title: "Max in one stock", label: "Max in one stock", from: null, to: "30%", change: "added" }
-    ]
-  },
-  {
-    when: "Locked 24 Aug by you, ended 3 Nov",
-    change: "Its first rules.",
-    status: { label: "Replaced", tone: "neutral" },
-    dot: "bg-g-300",
-    stocks: ["NVDA", "AAPL", "MSFT"],
-    limits: "$250 a day, $150 a trade, 12 trades a day",
-    changed: []
-  }
-] as const

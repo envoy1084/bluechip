@@ -16,7 +16,7 @@ import { sentLeg, shownDecision } from "../../model/intentText.ts"
 import { ApprovalBody } from "../approvals/ApprovalBody.tsx"
 import { DecisionNote } from "../DecisionNote.tsx"
 import { FilledTrade } from "../FilledTrade.tsx"
-import { IntentRoute } from "../IntentRoute.tsx"
+import { RouteLink } from "../RouteLink.tsx"
 import { CancelIntentButton } from "./CancelIntentButton.tsx"
 
 // What an ended intent that sent nothing says.
@@ -74,10 +74,11 @@ export function AgentTradeProgress(
         <Outcome tone={text.tone} title={text.title} description={text.description} actions={again ?? undefined} />
         {stage === "filled" && intent.tradeId !== null ?
           (
-            <>
-              <FilledTrade id={intent.tradeId} withTx />
-              <IntentRoute id={intent.id} tradeId={intent.tradeId} />
-            </>
+            <FilledTrade
+              id={intent.tradeId}
+              withTx
+              route={<RouteLink id={intent.id} tradeId={intent.tradeId} />}
+            />
           ) :
           null}
       </div>

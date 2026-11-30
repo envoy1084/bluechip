@@ -170,7 +170,7 @@ export function SpecForm(
           <span className="grid gap-0.5">
             <span className="text-[14px] font-semibold">Fine-tuning</span>
             <span className="text-label text-g-500">
-              Price checks, slippage and trades a day. Most people leave these.
+              Where it trades, price checks, slippage, trades and gas a day. Most people leave these.
             </span>
           </span>
           <Icon

@@ -104,11 +104,3 @@ export const agentsAtAGlanceAtom = Atom.family((key: string) => {
     ids.map((id) => ({ id, usage: get(agentUsageAtom(id)), lastTrade: get(agentLastTradeAtom(id)) }))
   )
 })
-
-/** An agent's latest trades, newest first, for the ones still in line on its lane. */
-export const agentLaneAtom = Atom.family((agentId: AgentId) =>
-  BluechipApiClient.query("intents", "list", {
-    query: { agentId, pageSize: 50 },
-    reactivityKeys: [intentsReactivityKey, liveReactivityKey]
-  })
-)

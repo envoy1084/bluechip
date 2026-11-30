@@ -8,7 +8,7 @@ import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { ChangeRows, CHANGES } from "./ChangeRows.tsx"
 import { KEEL, MONDAY, NIMBUS } from "./examples.ts"
-import { AgentTrades, SessionHistory } from "./HistoryTab.tsx"
+import { AgentTrades } from "./HistoryTab.tsx"
 import { JournalTab } from "./JournalTab.tsx"
 import { ResultsTab } from "./ResultsTab.tsx"
 import { DoneForToday, IN_LINE, RebalanceNow, TradeBox } from "./TradeWithAgent.tsx"
@@ -211,8 +211,8 @@ export function UsageSection() {
 export function JournalSection() {
   return (
     <KitSection
-      name="Journal"
-      purpose="What it did and why, newest first."
+      name="History"
+      purpose="Everything it did and why: trades, runs and rule changes, newest first."
       source="@bluechip/ui/bluechip/filter-tabs"
       usedIn={["agents"]}
     >
@@ -314,7 +314,7 @@ export function RuleChangesSection() {
   return (
     <KitSection
       name="Rule changes"
-      purpose="What a change moves, and every lock since."
+      purpose="What a change to its rules moves."
       source="@bluechip/ui/bluechip/status-pill"
       usedIn={["agents"]}
     >
@@ -327,14 +327,6 @@ export function RuleChangesSection() {
                 <div className="overflow-hidden rounded-lg bg-white shadow-e2">
                   <ChangeRows changes={CHANGES} />
                 </div>
-              </InContext>
-            )
-          },
-          {
-            label: "Over time",
-            render: () => (
-              <InContext>
-                <SessionHistory />
               </InContext>
             )
           }

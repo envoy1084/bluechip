@@ -75,7 +75,7 @@ export function TradeSections() {
         />
         <UsageNote
           when="Copy"
-          copy={["\"Enter an amount. The smallest trade is $1.\"", "\"About 0.82183 shares for $150.00.\""]}
+          copy={["\"Enter an amount. The smallest trade is $1.\""]}
         />
       </KitSection>
 

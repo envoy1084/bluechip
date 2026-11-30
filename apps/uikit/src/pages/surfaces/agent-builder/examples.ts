@@ -97,6 +97,8 @@ export interface PolicyExample {
   readonly on: boolean
   readonly summary: string
   readonly offSummary?: string
+  /** What it means, beside its title, when its one field is named by the title. */
+  readonly help?: string
   /** Its field, as the editor sets it. */
   readonly field?: {
     readonly label: string
@@ -186,6 +188,8 @@ export const FINE_TUNING: ReadonlyArray<PolicyExample> = [
     on: true,
     summary: "Never lose more than $17.50 to prices in a week.",
     offSummary: "The most it may lose to prices in a week, in dollars.",
+    help:
+      "What it may lose to prices, its fills against Chainlink's, over any seven days. It frees up as the week ages.",
     field: { label: "Weekly slippage", unit: "dollars", value: 17.5, max: 100, step: 0.5 }
   },
   {
@@ -194,6 +198,7 @@ export const FINE_TUNING: ReadonlyArray<PolicyExample> = [
     required: true,
     on: true,
     summary: "Trade 12 times a day at most.",
+    help: "The most trades it sends in a day; 500 or more is no limit of its own. Resets at 1:00 am.",
     field: { label: "Trades a day", unit: "count", value: 12, max: 50, step: 1 }
   }
 ]
@@ -213,11 +218,8 @@ export const CAN_NOW = [
 
 /** Where an agent may trade, as its venues field offers them. */
 export const VENUES = [
-  {
-    value: "single",
-    label: "Aerodrome pool",
-    description: "Straight from cash to the stock, in the exchange's own pool."
-  },
-  { value: "paths", label: "Aerodrome path", description: "Through another token on the same exchange." },
-  { value: "kyber", label: "KyberSwap", description: "An aggregator that looks across exchanges for the best price." }
+  { value: "single", label: "Aerodrome pool" },
+  { value: "paths", label: "Aerodrome path (multi-hop)" },
+  { value: "kyber", label: "KyberSwap" },
+  { value: "zeroEx", label: "0x" }
 ] as const

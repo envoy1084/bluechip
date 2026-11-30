@@ -217,7 +217,7 @@ export function StockSections() {
               render: () => (
                 <InContext className="grid gap-4">
                   <PricesPausedBanner />
-                  <StockHeader stock={NVIDIA} session="paused" reference="paused" />
+                  <StockHeader stock={NVIDIA} reference="paused" />
                 </InContext>
               )
             },

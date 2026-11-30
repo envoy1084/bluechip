@@ -18,7 +18,6 @@ import {
   type TradeSide,
   type TradeUnit
 } from "../../../lib/tradeAmount.ts"
-import { useRoutePreview } from "../hooks/useRoutePreview.ts"
 import { useTrade } from "../hooks/useTrade.ts"
 import { amountHint } from "../model/amountHint.ts"
 import { TradeAmount } from "./trade/TradeAmount.tsx"
@@ -72,7 +71,6 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
     .at(0)
   const asked = stock.tradable && problem === undefined ? amount : null
   const quote = useQuote(stock.symbol, side, asked as Usdc | Shares | null)
-  const route = useRoutePreview(stock.symbol, side, asked)
 
   const step = flow.status === "sent" || flow.status === "failed" ? "idle" : flow.status
   const hint = amountHint(
@@ -83,7 +81,7 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
       quote.status === "loading" ?
       { _tag: "Quoting" } :
       quote.status === "ready" ?
-      { _tag: "Quoted", quote: quote.quote } :
+      { _tag: "Quoted" } :
       quote.status === "failed" ?
       { _tag: "QuoteFailed" } :
       { _tag: "Empty", side, symbol: stock.symbol, held: funds.held }
@@ -155,7 +153,7 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
         )}
       </form.Field>
 
-      <TradeQuote stock={stock} side={side} quote={quote} route={route} />
+      <TradeQuote stock={stock} side={side} quote={quote} />
 
       <TradeChecks
         stock={stock}

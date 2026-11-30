@@ -59,7 +59,18 @@ function TradeProgress({ stage, onAgain }: {
           undefined :
           <Button variant="secondary" onClick={onAgain}>{stage === "filled" ? "Trade again" : "Done"}</Button>}
       />
-      {stage === "filled" ? <TradeFill side="buy" total={50} shares={0.2756} price={181.42} txUrl={TX_URL} /> : null}
+      {stage === "filled" ?
+        (
+          <TradeFill
+            side="buy"
+            total={50}
+            shares={0.2756}
+            price={181.42}
+            txUrl={TX_URL}
+            route={<span className="text-label-sm text-g-600">Filled through Aerodrome pool</span>}
+          />
+        ) :
+        null}
     </ChatCard>
   )
 }
@@ -80,7 +91,6 @@ function ApprovalExample({ initial = "asking" }: { readonly initial?: "asking" |
       title="Buy $50.00 of Nvidia"
       detail="At the pool's price now, checked against Chainlink's"
       preview={<NvidiaQuote />}
-      reason="You asked for $50 of Nvidia before Wednesday's results."
       action={<PasskeyButton doneLabel="Sent" onAuthenticate={approve}>Buy with Face ID</PasskeyButton>}
     />
   )
