@@ -3,6 +3,7 @@ import { JudgmentAnswer } from "@bluechip/domain/automations/conditions/Judgment
 import { ConditionRecord, TriggerData } from "@bluechip/domain/automations/Run"
 import { Settings } from "@bluechip/domain/automations/Settings"
 import { WatchState } from "@bluechip/domain/automations/Trigger"
+import { sql } from "drizzle-orm"
 import { index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
 import * as Schema from "effect/Schema"
 import { dateTimeUtc, jsonbSchema, typeId } from "../../platform/db/columns.ts"
@@ -23,6 +24,8 @@ export const automations = pgTable("automations", {
   requestKey: text("request_key").notNull(),
   name: text("name").notNull(),
   trigger: jsonbSchema(Trigger)("trigger").notNull(),
+  /** The stocks its trigger watches (`triggerSymbols`), so a tick or a story reads only its automations. */
+  triggerSymbols: text("trigger_symbols").array().notNull().default(sql`'{}'::text[]`),
   conditions: jsonbSchema(Schema.Array(Condition))("conditions").notNull(),
   action: jsonbSchema(Action)("action").notNull(),
   settings: jsonbSchema(Settings)("settings").notNull(),
@@ -37,7 +40,8 @@ export const automations = pgTable("automations", {
 }, (table) => [
   uniqueIndex("automations_user_request_key_idx").on(table.userId, table.requestKey),
   index("automations_user_created_at_idx").on(table.userId, table.createdAt),
-  index("automations_status_next_run_at_idx").on(table.status, table.nextRunAt)
+  index("automations_status_next_run_at_idx").on(table.status, table.nextRunAt),
+  index("automations_trigger_symbols_idx").using("gin", table.triggerSymbols)
 ])
 
 /** What the watchers remember of each automation between ticks: extremes, the day's first price, the last window. */
@@ -99,3 +103,12 @@ export const newsItems = pgTable("news_items", {
   uniqueIndex("news_items_source_id_idx").on(table.source, table.sourceId),
   index("news_items_published_at_idx").on(table.publishedAt)
 ])
+
+/**
+ * Accounts whose money moved: their portfolio automations are checked once `dueAt` comes, so a burst of fills is one
+ * check (`PortfolioTriggers`).
+ */
+export const portfolioDue = pgTable("portfolio_due", {
+  userId: typeId("user")("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  dueAt: dateTimeUtc("due_at").notNull()
+})

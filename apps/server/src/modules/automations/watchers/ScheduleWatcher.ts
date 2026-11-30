@@ -1,6 +1,5 @@
 import type { TriggerData } from "@bluechip/domain/automations/Run"
 import type { UserId } from "@bluechip/domain/Ids"
-import * as Singleton from "effect/cluster/Singleton"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -11,9 +10,9 @@ import { Automations } from "../Automations.ts"
 import { FireAutomation } from "../FireAutomation.ts"
 
 /**
- * The watcher of `schedule` automations: it reads the ones due from the database (`next_run_at`) rather than keeping
- * a sleeping workflow per automation, starts a fire for each scheduled time (its window, so a time fires once), then
- * moves the automation to its next time.
+ * The watcher of `schedule` automations: every `automations` runner claims the ones due (`next_run_at`, `SKIP LOCKED`,
+ * moved to their next time as they're claimed) rather than one runner scanning them all, and starts a fire for each
+ * scheduled time (its window, so a time fires once).
  */
 export class ScheduleWatcher extends Context.Service<ScheduleWatcher, {
   /** Fires every schedule due at `now`: everyone's (the watcher), or one user's. */
@@ -29,7 +28,7 @@ export class ScheduleWatcher extends Context.Service<ScheduleWatcher, {
         now: DateTime.Utc,
         options: { readonly userId?: UserId | undefined } = {}
       ) {
-        const due = yield* automations.due(now, options.userId)
+        const due = yield* automations.claimDue(now, { userId: options.userId })
         // A tick with nothing due leaves no trace (`BluechipTracer` drops it).
         if (due.length === 0) yield* Effect.annotateCurrentSpan("bluechip.idle", true)
         for (const row of due) {
@@ -44,7 +43,6 @@ export class ScheduleWatcher extends Context.Service<ScheduleWatcher, {
             { automationId: row.id, windowKey: `schedule:${DateTime.formatIso(at)}`, trigger },
             { discard: true }
           ).pipe(Effect.provideService(WorkflowEngine.WorkflowEngine, engine))
-          yield* automations.schedule(row, now)
         }
       })
 
@@ -52,16 +50,14 @@ export class ScheduleWatcher extends Context.Service<ScheduleWatcher, {
     })
   )
 
-  /** Every 30 seconds, on one runner of the cluster. */
-  static readonly watch = Singleton.make(
-    "automations.schedules",
-    Effect.gen(function*() {
-      const watcher = yield* ScheduleWatcher
-      yield* DateTime.now.pipe(
-        Effect.flatMap((now) => watcher.runDue(now)),
-        Effect.catchCause((cause) => Effect.logWarning("Schedule watcher failed", cause)),
-        Effect.repeat(Schedule.spaced("30 seconds"))
-      )
-    })
-  )
+  /** Every 10 seconds, on every runner that hosts it: the claims share the due schedules out. */
+  static readonly watch = Layer.effectDiscard(Effect.gen(function*() {
+    const watcher = yield* ScheduleWatcher
+    yield* DateTime.now.pipe(
+      Effect.flatMap((now) => watcher.runDue(now)),
+      Effect.catchCause((cause) => Effect.logWarning("Schedule watcher failed", cause)),
+      Effect.repeat(Schedule.spaced("10 seconds")),
+      Effect.forkScoped
+    )
+  }))
 }

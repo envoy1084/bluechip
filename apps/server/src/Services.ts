@@ -31,6 +31,7 @@ import { FireAutomationLive } from "./modules/automations/FireAutomation.ts"
 import { Judgments } from "./modules/automations/Judgments.ts"
 import { NewsItems } from "./modules/automations/NewsItems.ts"
 import { NewsWatcher } from "./modules/automations/watchers/NewsWatcher.ts"
+import { PortfolioTriggers } from "./modules/automations/watchers/PortfolioTriggers.ts"
 import { PortfolioWatcher } from "./modules/automations/watchers/PortfolioWatcher.ts"
 import { PriceWatcher } from "./modules/automations/watchers/PriceWatcher.ts"
 import { ScheduleWatcher } from "./modules/automations/watchers/ScheduleWatcher.ts"
@@ -137,6 +138,7 @@ const Schedules = Layer.unwrap(Effect.gen(function*() {
     PriceWatcher.watch,
     ScheduleWatcher.watch,
     PortfolioWatcher.watch,
+    PortfolioTriggers.live,
     NewsWatcher.watch,
     ReminderCron,
     DigestCron,
@@ -182,9 +184,9 @@ export const ServicesLive = Layer.mergeAll(
   Layer.provideMerge(Layer.mergeAll(Assistant.layer, Notifiers.layer)),
   Layer.provideMerge(Layer.mergeAll(PushNotifier.layer, ChatNotifier.layer)),
   Layer.provideMerge(
-    Layer.mergeAll(PriceWatcher.layer, ScheduleWatcher.layer, PortfolioWatcher.layer, NewsWatcher.layer)
+    Layer.mergeAll(PriceWatcher.layer, ScheduleWatcher.layer, PortfolioTriggers.layer, NewsWatcher.layer)
   ),
-  Layer.provideMerge(Layer.merge(AutomationRunner.layer, TelemetryGauges.layer)),
+  Layer.provideMerge(Layer.mergeAll(AutomationRunner.layer, TelemetryGauges.layer, PortfolioWatcher.layer)),
   Layer.provideMerge(
     Layer.mergeAll(
       AssistantToolsLive,

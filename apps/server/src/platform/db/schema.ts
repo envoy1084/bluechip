@@ -6,7 +6,14 @@ export { agents, agentSessions, sessionKeys, sessionPolicies } from "../../modul
 export { assistantCards, conversations, messages, usageBudgets } from "../../modules/assistant/tables.ts"
 export { auditHeads } from "../../modules/audit/tables.ts"
 export { authChallenges, sessions } from "../../modules/auth/tables.ts"
-export { automationRuns, automations, automationState, judgments, newsItems } from "../../modules/automations/tables.ts"
+export {
+  automationRuns,
+  automations,
+  automationState,
+  judgments,
+  newsItems,
+  portfolioDue
+} from "../../modules/automations/tables.ts"
 export { chainWatchCursors } from "../../modules/chainwatch/tables.ts"
 export { channelLinkCodes, channelLinks } from "../../modules/channels/tables.ts"
 export { exports } from "../../modules/exports/tables.ts"

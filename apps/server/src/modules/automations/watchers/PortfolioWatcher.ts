@@ -105,7 +105,7 @@ export class PortfolioWatcher extends Context.Service<PortfolioWatcher, {
       const watcher = yield* PortfolioWatcher
       yield* watcher.check().pipe(
         Effect.catchCause((cause) => Effect.logWarning("Portfolio watcher failed", cause)),
-        Effect.repeat(Schedule.spaced("1 minute"))
+        Effect.repeat(Schedule.spaced("5 minutes"))
       )
     })
   )

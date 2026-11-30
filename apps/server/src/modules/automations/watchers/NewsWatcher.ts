@@ -68,7 +68,7 @@ export class NewsWatcher extends Context.Service<NewsWatcher, {
         if (added.length === 0) return
         yield* record(NewsItemsMetric, added.length, {})
 
-        const watching = yield* automations.watched("news", options.userId)
+        const watching = yield* automations.watched("news", options.userId, added.flatMap((item) => item.symbols))
         for (const item of added) {
           for (const row of watching) {
             if (row.trigger.type !== "news" || !matchesNews(row.trigger.config, item)) continue
