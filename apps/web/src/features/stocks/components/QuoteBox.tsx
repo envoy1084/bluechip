@@ -4,6 +4,7 @@ import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import { useForm, useStore } from "@tanstack/react-form"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+import { gasSettingAtom } from "../../../atoms/gas.ts"
 import { portfolioAtom } from "../../../atoms/portfolio.ts"
 import { useQuote } from "../../../hooks/useQuote.ts"
 import { track } from "../../../lib/analytics.ts"
@@ -18,7 +19,6 @@ import {
   type TradeSide,
   type TradeUnit
 } from "../../../lib/tradeAmount.ts"
-import { gasSettingAtom } from "../atoms/trading.ts"
 import { useRoutePreview } from "../hooks/useRoutePreview.ts"
 import { useTrade } from "../hooks/useTrade.ts"
 import { amountHint } from "../model/amountHint.ts"

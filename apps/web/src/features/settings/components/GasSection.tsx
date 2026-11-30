@@ -6,9 +6,10 @@ import { SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
+import { gasSettingAtom } from "../../../atoms/gas.ts"
 import { planReactivityKey } from "../../../lib/api/client.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
-import { changeGasModeAtom, gasSettingAtom } from "../atoms/settings.ts"
+import { changeGasModeAtom } from "../atoms/settings.ts"
 import { gasChangeProblem, gasPicker } from "../model/gasText.ts"
 
 const NO_BUDGET = { used: 0, limit: 0 }
