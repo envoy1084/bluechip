@@ -37,6 +37,15 @@ import { addOwnerCall, type Call, removeOwnerCall } from "./Owners.ts"
 export const RECOVERY_DELAY_SECONDS = 48 * 60 * 60
 
 /**
+ * How long a due request stays usable: `RecoveryDelayPolicy.WINDOW`, 14 days.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const RECOVERY_WINDOW_SECONDS = 14 * 24 * 60 * 60
+
+/**
  * The hash a recovery request names a call by, as `RecoveryDelayPolicy.callHash` computes it.
  *
  * @stability unstable
@@ -82,6 +91,19 @@ export const requestCall = (deployment: Deployment, calls: ReadonlyArray<Call>):
  */
 export const cancelCall = (deployment: Deployment, calls: ReadonlyArray<Call>): Call =>
   delayCall(deployment, "cancel", calls)
+
+/**
+ * The account's call that cancels requests by their hashes alone: for a request bluechip didn't make, whose calls it
+ * only knows from `RecoveryRequested`.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const cancelHashesCall = (deployment: Deployment, hashes: ReadonlyArray<Hex>): Call => ({
+  to: deployment.policies.recoveryDelayPolicy,
+  data: encodeFunctionData({ abi: recoveryDelayPolicyAbi, functionName: "cancel", args: [hashes] })
+})
 
 const selectorOf = (name: "addPasskey" | "removePasskey") => {
   const entry = WebAuthnValidator.abiV1.find((item) => item.type === "function" && item.name === name)!

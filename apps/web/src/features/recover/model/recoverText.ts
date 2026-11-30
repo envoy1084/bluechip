@@ -79,6 +79,8 @@ export const recoverProblem = (error: unknown): string => {
   if (error instanceof Conflict) {
     return error.reason === "recoveryNotDue" ?
       "It isn't time yet. Come back once the 48 hours have passed." :
+      error.reason === "recoveryExpired" ?
+      "This recovery waited more than 14 days after it was due. Sign in with your recovery key to start it again." :
       error.reason === "recoveryPending" ?
       "A recovery is already under way." :
       "This recovery can't go on. Sign in with your recovery key again."

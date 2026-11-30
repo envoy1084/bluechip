@@ -251,7 +251,8 @@ export class RecoveryKeys extends Context.Service<RecoveryKeys, {
           requestId,
           kind: "recoveryKey",
           payload: { recoveryKeyId: stored.key.id, action: "remove" },
-          calls: [...revokeCalls(recovery), ...revokeCalls(guard)]
+          // Requests the key's session made stay usable after it is gone, so the same operation cancels them.
+          calls: [...(yield* recoveries.cancelOpen(owner.id)), ...revokeCalls(recovery), ...revokeCalls(guard)]
         })
         return yield* toChange(request, stored)
       })

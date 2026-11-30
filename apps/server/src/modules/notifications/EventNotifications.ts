@@ -1,6 +1,8 @@
 // Notifications from the event log: each event that tells its owner something becomes its draft (the domain's
 // drafts, from the event and the record it names), stored once by its dedupe key, so a replayed event makes no second
 // notification. Only what time makes (`Reminders`) adds notifications any other way.
+import type { Call } from "@bluechip/chain/account/Owners"
+import { callHashOf } from "@bluechip/chain/account/Recovery"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import type { EventEnvelope, EventType } from "@bluechip/domain/events/Catalog"
 import type { UserId } from "@bluechip/domain/Ids"
@@ -18,6 +20,7 @@ import type { NotificationDraft } from "@bluechip/domain/notifications/Notificat
 import { notificationOfLimit, notificationOfSponsorship } from "@bluechip/domain/notifications/PlanDrafts"
 import {
   notificationOfDevice,
+  notificationOfOutsideRecovery,
   notificationOfPasskey,
   notificationOfRecovery,
   notificationOfRecoveryKey
@@ -57,6 +60,7 @@ const TYPES: ReadonlyArray<EventType> = [
   "RecoveryRequested",
   "RecoveryCancelled",
   "RecoveryCompleted",
+  "RecoveryOnchain",
   "ChannelLinked",
   "ChannelUnlinked",
   "DepositReceived",
@@ -171,6 +175,15 @@ const draftOf = Effect.fnUntraced(function*(
           ? { _tag: "Completed" }
           : { _tag: "Cancelled", from: event.via as CancelledFrom }
       )
+    }
+    case "RecoveryOnchain": {
+      if (event.kind !== "requested") return undefined
+      // A request bluechip made is told by its own `RecoveryRequested`; only one made elsewhere is news.
+      const latest = yield* (yield* RecoveryStore).latest(userId)
+      const ours = Option.isSome(latest) &&
+        (latest.value.status === "requesting" || latest.value.status === "waiting") &&
+        (latest.value.calls as ReadonlyArray<Call>).some((call) => callHashOf(call).toLowerCase() === event.callHash)
+      return ours ? undefined : notificationOfOutsideRecovery({ txHash: event.txHash, at: envelope.at })
     }
     case "ChannelLinked":
     case "ChannelUnlinked": {

@@ -1,7 +1,7 @@
 import type { Call } from "@bluechip/chain/account/Owners"
 import type { RecoveryKeyId, RecoveryRequestId, UserId } from "@bluechip/domain/Ids"
 import { RecoveryKey, RecoveryRequest } from "@bluechip/domain/recovery/Recovery"
-import { and, desc, eq, inArray, isNotNull, ne } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, isNotNull, ne } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -10,6 +10,7 @@ import * as Option from "effect/Option"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { passkeys } from "../accounts/tables.ts"
+import { chainEvents } from "../chainwatch/tables.ts"
 import { recoveryKeys, recoveryRequests } from "./tables.ts"
 
 export type RecoveryKeyRow = typeof recoveryKeys.$inferSelect
@@ -48,6 +49,11 @@ export class RecoveryStore extends Context.Service<RecoveryStore, {
     readonly calls: ReadonlyArray<Call>
   }) => Effect.Effect<RecoveryRequestRow>
   readonly saveRequest: (id: string, changes: Partial<RecoveryRequestRow>) => Effect.Effect<RecoveryRequestRow>
+  /**
+   * The recovery requests open onchain for the account, by call hash, from the chain watch's facts: asked for since
+   * `since` and neither cancelled nor used. They include requests bluechip never made.
+   */
+  readonly openOnchain: (userId: UserId, since: DateTime.Utc) => Effect.Effect<ReadonlyArray<`0x${string}`>>
   /** Recovery keys and recoveries with an operation on their way, everyone's. */
   readonly inFlight: Effect.Effect<{
     readonly keys: ReadonlyArray<RecoveryKeyRow>
@@ -169,6 +175,22 @@ export class RecoveryStore extends Context.Service<RecoveryStore, {
         }
       )
 
+      const openOnchain = Effect.fn("RecoveryStore.openOnchain")(function*(userId: UserId, since: DateTime.Utc) {
+        const rows = yield* db.select({ payload: chainEvents.payload }).from(chainEvents).where(and(
+          eq(chainEvents.userId, userId as `user_${string}`),
+          eq(chainEvents.kind, "recovery"),
+          gte(chainEvents.at, since)
+        )).orderBy(asc(chainEvents.blockNumber), asc(chainEvents.logIndex)).pipe(Effect.orDie)
+
+        // Each hash's latest fact decides: a later request reopens one cancelled or used before it.
+        const open = new Map<string, boolean>()
+        for (const { payload } of rows) {
+          if (payload._tag !== "RecoveryOnchain") continue
+          open.set(payload.callHash, payload.kind === "requested")
+        }
+        return [...open].filter(([, isOpen]) => isOpen).map(([hash]) => hash as `0x${string}`)
+      })
+
       const inFlight = Effect.gen(function*() {
         const keys = yield* db.select().from(recoveryKeys).where(and(
           isNotNull(recoveryKeys.userOpHash),
@@ -192,6 +214,7 @@ export class RecoveryStore extends Context.Service<RecoveryStore, {
         request,
         insertRequest,
         saveRequest,
+        openOnchain,
         inFlight
       })
     })
