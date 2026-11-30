@@ -10,17 +10,21 @@
 ::view-transition-new(root),
 ::view-transition-group(page),
 ::view-transition-group(page-bar),
-::view-transition-old(page-bar),
 ::view-transition-new(page-bar) {
   animation: none;
 }
 
+/* The new bar is see-through (its blur), so the old one would show through it while the page fades. */
+::view-transition-old(page-bar) {
+  display: none;
+}
+
 ::view-transition-old(page) {
-  animation: 120ms cubic-bezier(.2, 0, 0, 1) both page-out;
+  animation: var(--duration-fast) var(--ease-brand) both page-out;
 }
 
 ::view-transition-new(page) {
-  animation: 200ms cubic-bezier(.2, 0, 0, 1) both page-in;
+  animation: var(--duration-base) var(--ease-brand) both page-in;
 }
 
 @keyframes page-out {
@@ -40,11 +44,11 @@
 }
 
 ::view-transition-old(agent-tab) {
-  animation: 120ms cubic-bezier(.2, 0, 0, 1) both page-out;
+  animation: var(--duration-fast) var(--ease-brand) both page-out;
 }
 
 ::view-transition-new(agent-tab) {
-  animation: 200ms cubic-bezier(.2, 0, 0, 1) both page-in;
+  animation: var(--duration-base) var(--ease-brand) both page-in;
 }
 
 html:active-view-transition-type(agent-tab)::view-transition-old(page) {
@@ -55,12 +59,12 @@ html:active-view-transition-type(agent-tab)::view-transition-new(page) {
   animation: none;
 }
 
+/* Reduced motion turns every view transition off, any named later included. */
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(page),
-  ::view-transition-new(page),
-  ::view-transition-old(agent-tab),
-  ::view-transition-new(agent-tab) {
-    animation: none;
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 
