@@ -89,9 +89,9 @@ export function SecurityLogRow(props: SecurityLogRowProps) {
         data-slot="security-log-row"
         aria-busy
         aria-label="Loading an entry"
-        className={cn("flex items-center gap-3 py-3", props.className)}
+        className={cn("flex items-center gap-3 py-3.5", props.className)}
       >
-        <SkeletonBlock className="size-8 rounded-full" />
+        <SkeletonBlock className="size-[38px] rounded-[11px]" />
         <div className="grid flex-1 gap-1.5">
           <SkeletonBlock className="w-2/5" />
           <SkeletonBlock className="h-3 w-3/5" />
@@ -107,21 +107,24 @@ export function SecurityLogRow(props: SecurityLogRowProps) {
     <div
       data-slot="security-log-row"
       data-outcome={outcome}
-      className={cn("grid grid-cols-[32px_minmax(0,1fr)_auto] items-start gap-x-3 py-3", className)}
+      className={cn("grid grid-cols-[38px_minmax(0,1fr)_auto] items-start gap-x-3 py-3.5", className)}
       {...rest}
     >
       <span
         aria-hidden
         className={cn(
-          "grid size-8 place-items-center rounded-full",
-          outcome === "allowed" ? "bg-g-50 text-g-500" : "bg-loss-wash text-loss"
+          // The settings rows' icon chip, so the log reads as one of the cards' rows.
+          "grid size-[38px] place-items-center rounded-[11px]",
+          outcome === "allowed" ?
+            "bg-[linear-gradient(180deg,#fff,#f1f3f6)] text-g-600 shadow-[inset_0_1px_0_#fff,0_0_0_1px_rgba(10,11,13,.08)]" :
+            "bg-loss-wash text-loss"
         )}
       >
-        <Icon name={icon} size={15} />
+        <Icon name={icon} size={18} />
       </span>
       <span className="grid min-w-0 gap-0.5">
-        <span className="text-label font-semibold">{summary}</span>
-        <span className="text-label-sm text-g-500">{who.join(", ")}</span>
+        <span className="text-sm font-semibold">{summary}</span>
+        <span className="text-[13px] text-g-500">{who.join(", ")}</span>
         {reason === undefined ? null : <span className="text-label-sm text-g-600">{reason}</span>}
       </span>
       {outcome === "allowed" ? null : (

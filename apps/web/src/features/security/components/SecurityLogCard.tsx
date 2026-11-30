@@ -15,7 +15,7 @@ import { localTimeZone } from "../../../lib/localTime.ts"
 import { securityLogPageAtom, securityLogPagesAtom } from "../atoms/security.ts"
 import { securityLogRow } from "../model/securityLogText.ts"
 
-const ROW_HEIGHT = 62
+const ROW_HEIGHT = 70
 
 /**
  * The security log: every sign-in, passkey and recovery key change, recovery, and agent locked or removed, newest
