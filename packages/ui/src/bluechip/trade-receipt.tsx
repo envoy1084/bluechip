@@ -93,7 +93,7 @@ export function TradeFill({ side, total, shares, price, txUrl, className }: Trad
     <div data-slot="trade-fill" className={cn("grid gap-1.5", className)}>
       <dl className="grid grid-cols-3 gap-3 rounded-[10px] px-3 py-2.5 surface-well">
         {facts.map((fact) => (
-          <div key={fact.label} className="grid gap-0.5">
+          <div key={fact.label} className="grid content-start gap-0.5">
             <dt className="text-caption text-g-500">{fact.label}</dt>
             <dd className="text-[13.5px] font-semibold tabular-nums">{fact.value}</dd>
           </div>
