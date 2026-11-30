@@ -54,7 +54,7 @@ const GROUPS: ReadonlyArray<
   {
     group: "trades",
     title: "Trades",
-    description: "Approvals, trades done and the ones a policy stopped.",
+    description: "Approvals, trades done and the ones a rule stopped.",
     illustration: "certificate"
   },
   {

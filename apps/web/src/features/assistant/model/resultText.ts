@@ -101,7 +101,7 @@ export const RESULT_LOOK: Readonly<Record<ReadTool, ResultLook>> = {
     empty: "No templates.",
     failed: "Couldn't read the templates"
   },
-  listPolicies: { title: "Policies", icon: "shield", empty: "No policies.", failed: "Couldn't read the policies" },
+  listPolicies: { title: "Rules", icon: "shield", empty: "No rules.", failed: "Couldn't read the rules" },
   listMemories: {
     title: "What I remember",
     icon: "book",
