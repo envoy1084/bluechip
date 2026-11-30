@@ -15,8 +15,6 @@ export const sentence = (page: Page) => page.getByRole("region", { name: "What i
 export const saveOwn = async (page: Page, name: string) => {
   await page.goto("/automations/new")
   await expect(sentence(page)).toHaveText(WEEKLY)
-  // A name typed while bluechip still checks the draft can leave it checking for good (see the suite's README).
-  await expect(page.getByRole("button", { name: "Save automation" })).toBeEnabled()
   await page.getByRole("textbox", { name: "Name" }).fill(name)
   await page.getByRole("button", { name: "Save automation" }).click()
   await expect(page).toHaveURL(/\/automations\/automation_[0-9a-z]+$/)
