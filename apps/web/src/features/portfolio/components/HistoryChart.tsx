@@ -69,6 +69,7 @@ export function HistoryChart(
             loading={measure === "value" ? AsyncResult.isInitial(history) : AsyncResult.isInitial(performance)}
             ranges={measure === "value" ? valueRanges(points) : profitRanges(series)}
             height={170}
+            holdRangeRoom
             className="rounded-none bg-transparent pt-3 shadow-none"
           />
         )}

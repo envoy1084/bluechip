@@ -52,6 +52,11 @@ export interface PortfolioChartProps {
   readonly measure?: "value" | "profit"
   /** The plot's height in pixels. Defaults to 210. */
   readonly height?: number
+  /**
+   * Keeps the range picker's room with a single range, for a card that switches between charts with and without one,
+   * so the switch moves nothing below it.
+   */
+  readonly holdRangeRoom?: boolean
   readonly className?: string
 }
 
@@ -200,6 +205,7 @@ export function PortfolioChart(
     loading = false,
     measure = "value",
     height = 210,
+    holdRangeRoom = false,
     className
   }: PortfolioChartProps
 ) {
@@ -238,7 +244,8 @@ export function PortfolioChart(
         }}
         className="gap-3.5"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        {/* On a phone the range picker always sits under the headline, whatever the number's width. */}
+        <div className="flex flex-wrap items-start justify-between gap-3 max-sm:flex-col">
           <div className="grid gap-1">
             <span className="flex items-center gap-1.5 text-label text-g-600">{title}{titleAddon}</span>
             {loading ?
@@ -260,7 +267,8 @@ export function PortfolioChart(
                 />
               )}
             {!loading && current && (
-              <span className="flex flex-wrap items-center gap-2">
+              // A profit's line has no change in it: the line keeps the change's height, so switching moves nothing.
+              <span className="flex min-h-[21px] flex-wrap items-center gap-2">
                 {measure === "value" && (
                   index === null && range?.change !== undefined ?
                     <PriceChange value={range.change.percent} amount={range.change.amount} /> :
@@ -278,7 +286,11 @@ export function PortfolioChart(
               </span>
             )}
           </div>
-          <TabsList aria-label="Chart range" className={cn(ranges.length < 2 && "hidden")}>
+          <TabsList
+            aria-label="Chart range"
+            inert={ranges.length < 2}
+            className={cn(ranges.length < 2 && (holdRangeRoom ? "invisible" : "hidden"))}
+          >
             {ranges.map((r) => <TabsTab key={r.id} value={r.id}>{r.id}</TabsTab>)}
           </TabsList>
         </div>
