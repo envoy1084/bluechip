@@ -34,6 +34,7 @@ export function GasSection() {
   const picker = AsyncResult.isSuccess(setting) ?
     (
       <GasModePicker
+        heading={false}
         value={choosing ?? setting.value.mode}
         onValueChange={choose}
         disabled={choosing !== undefined}
@@ -42,6 +43,7 @@ export function GasSection() {
     ) :
     (
       <GasModePicker
+        heading={false}
         state={AsyncResult.isFailure(setting) ? "error" : "loading"}
         budget={NO_BUDGET}
         resetsAt=""
@@ -50,7 +52,11 @@ export function GasSection() {
     )
 
   return (
-    <SettingsSection>
+    <SettingsSection
+      title="Gas"
+      description="Who pays for your trades' gas. Safety actions, like pausing an agent, are always sponsored."
+      illustration="bolt"
+    >
       <div className="grid gap-3 py-5">
         {picker}
         {problem === undefined ? null : (

@@ -17,6 +17,8 @@ import { UsageMeter } from "./usage-meter.tsx"
  */
 export type GasMode = "sponsoredFirst" | "usdcOnly" | "sponsoredOnly"
 
+const TITLE = "Who pays for gas"
+
 const MODES: ReadonlyArray<
   { readonly mode: GasMode; readonly title: string; readonly line: string; readonly icon: IconName }
 > = [
@@ -63,6 +65,8 @@ export interface GasModePickerProps {
   readonly disabled?: boolean
   /** The way to read it again, when it failed. */
   readonly onRetry?: () => void
+  /** Its own title and line; off when the card it sits in says them already. */
+  readonly heading?: boolean
   readonly className?: string
 }
 
@@ -93,6 +97,7 @@ export function GasModePicker(
     resetsAt,
     disabled = false,
     onRetry,
+    heading = true,
     className
   }: GasModePickerProps
 ) {
@@ -102,14 +107,18 @@ export function GasModePicker(
     <section
       data-slot="gas-mode-picker"
       data-state={state}
-      aria-labelledby={legend}
+      {...(heading ? { "aria-labelledby": legend } : { "aria-label": TITLE })}
       aria-busy={state === "loading" || undefined}
       className={cn("grid gap-3.5", className)}
     >
-      <div className="grid gap-0.5">
-        <h3 id={legend} className="text-body-sm font-semibold">Who pays for gas</h3>
-        <p className="text-label-sm text-g-500">Safety actions, like pausing an agent, are always sponsored.</p>
-      </div>
+      {heading ?
+        (
+          <div className="grid gap-0.5">
+            <h3 id={legend} className="text-body-sm font-semibold">{TITLE}</h3>
+            <p className="text-label-sm text-g-500">Safety actions, like pausing an agent, are always sponsored.</p>
+          </div>
+        ) :
+        null}
 
       {state === "loading" ?
         (
@@ -130,7 +139,7 @@ export function GasModePicker(
         (
           <>
             <RadioGroup
-              aria-labelledby={legend}
+              {...(heading ? { "aria-labelledby": legend } : { "aria-label": TITLE })}
               disabled={disabled}
               {...(value === undefined ? {} : { value })}
               {...(defaultValue === undefined ? {} : { defaultValue })}

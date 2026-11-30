@@ -252,9 +252,9 @@ function UsageBarWithWords(view: MeterView) {
           level === "full" ?
           (resetsAt === undefined ? "Limit reached." : `Limit reached. Resets at ${resetsAt}.`) :
           (
-            <>
+            <span>
               <NumberRoll value={limit - used} format={format} /> left {period}
-            </>
+            </span>
           )}
       </span>
     </div>

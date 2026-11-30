@@ -69,6 +69,20 @@ describe("GasModePicker", () => {
     await expect.element(screen.getByRole("region", { name: "Who pays for gas" })).toHaveAttribute("aria-busy", "true")
   })
 
+  it("without its heading: named for the card it sits in", async () => {
+    const screen = await render(
+      <GasModePicker
+        heading={false}
+        defaultValue="sponsoredFirst"
+        budget={{ used: 0.6, limit: 2 }}
+        resetsAt="1 December"
+      />
+    )
+
+    await expect.element(screen.getByRole("radiogroup", { name: "Who pays for gas" })).toBeVisible()
+    expect(screen.container.querySelector("h3")).toBeNull()
+  })
+
   it("error: says nothing changed", async () => {
     const screen = await render(<GasModePicker state="error" budget={{ used: 0, limit: 2 }} resetsAt="1 December" />)
 

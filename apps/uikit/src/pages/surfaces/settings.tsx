@@ -20,12 +20,18 @@ const BANNERS: ReadonlyArray<readonly [label: string, part: SwitchedPart, reason
 ]
 
 /** The gas setting, saving for a moment after each change. */
-function GasExample({ allowed }: { readonly allowed?: ReadonlyArray<"sponsoredFirst" | "usdcOnly"> }) {
+function GasExample(
+  { allowed, heading }: {
+    readonly allowed?: ReadonlyArray<"sponsoredFirst" | "usdcOnly">
+    readonly heading?: boolean
+  }
+) {
   const [saving, setSaving] = useState(false)
   return (
     <GasModePicker
       defaultValue="sponsoredFirst"
       {...(allowed === undefined ? {} : { allowed })}
+      {...(heading === undefined ? {} : { heading })}
       budget={{ used: 1.84, limit: 2 }}
       resetsAt="1 December"
       disabled={saving}
@@ -91,6 +97,20 @@ export function SettingsPage() {
               { label: "Ready", render: () => <GasExample /> },
               { label: "Plan limits it", render: () => <GasExample allowed={["sponsoredFirst", "usdcOnly"]} /> },
               {
+                label: "In its card",
+                render: () => (
+                  <SettingsSection
+                    title="Gas"
+                    description="Who pays for your trades' gas. Safety actions, like pausing an agent, are always sponsored."
+                    illustration="bolt"
+                  >
+                    <div className="py-5">
+                      <GasExample heading={false} />
+                    </div>
+                  </SettingsSection>
+                )
+              },
+              {
                 label: "Loading",
                 render: () => <GasModePicker state="loading" budget={{ used: 0, limit: 2 }} resetsAt="1 December" />
               },
@@ -110,10 +130,11 @@ export function SettingsPage() {
         </InContext>
         <UsageNote
           when="In settings, once"
-          props={[["allowed", "The modes the plan allows; others show, disabled."], [
-            "budget",
-            "This month's sponsored dollars used and the limit."
-          ]]}
+          props={[
+            ["allowed", "The modes the plan allows; others show, disabled."],
+            ["budget", "This month's sponsored dollars used and the limit."],
+            ["heading", "Off when its settings card already says what it is."]
+          ]}
         />
       </KitSection>
 
