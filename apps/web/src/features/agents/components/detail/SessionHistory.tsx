@@ -1,7 +1,8 @@
-import type { Agent, AgentSession, SessionAuthor, SessionStatus } from "@bluechip/domain/agents/Agent"
+import type { Agent, AgentSession, SessionStatus } from "@bluechip/domain/agents/Agent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import { compareSpecs, policyOf, type SpecChanges } from "@bluechip/domain/policies/Catalog"
+import { compareSpecs, policyOf } from "@bluechip/domain/policies/Catalog"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
@@ -17,7 +18,8 @@ import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { agentSessionsAtom } from "../../atoms/agents.ts"
 import { limitsLine } from "../../model/agentGlance.ts"
-import { dayLabel } from "../../model/fieldText.ts"
+import { SCOPE_WORDS } from "../../model/scopeWords.ts"
+import { sessionChangeLine, sessionWhen } from "../../model/sessionText.ts"
 import { SpecChangeRows } from "../spec/SpecChangeRows.tsx"
 
 const STATUS: Readonly<Record<SessionStatus, { readonly label: string; readonly tone: StatusTone }>> = {
@@ -28,38 +30,6 @@ const STATUS: Readonly<Record<SessionStatus, { readonly label: string; readonly 
   revoked: { label: "Revoked", tone: "neutral" },
   expired: { label: "Ran out", tone: "neutral" },
   failed: { label: "Didn't land", tone: "negative" }
-}
-
-const AUTHOR: Readonly<Record<SessionAuthor, string>> = {
-  owner: "by you",
-  assistant: "asked by the assistant, signed by you",
-  automation: "asked by an automation, signed by you"
-}
-
-/** "Locked 24 Aug by you, until 22 Nov", from what the session records. */
-const when = (session: AgentSession): string => {
-  const start = session.installedAt === null ?
-    `Asked ${dayLabel(session.createdAt)}` :
-    `Locked ${dayLabel(session.installedAt)}`
-  const end = session.endedAt !== null ?
-    `, ended ${dayLabel(session.endedAt)}` :
-    session.validUntil !== null && session.status === "active" ?
-    `, until ${dayLabel(session.validUntil)}` :
-    ""
-  return `${start} ${AUTHOR[session.createdBy]}${end}`
-}
-
-/** What a session changed, in a line: its first rules, a renewal, or each policy that moved. */
-const changeLine = (changes: SpecChanges | null): string => {
-  if (changes === null) return "Its first rules."
-  const moved = changes.policies.filter((change) => !policyOf(change.policy).hidden)
-  if (moved.length === 0) return "The same rules, renewed."
-  return `${
-    moved.map(({ policy, change }) => {
-      const verb = change === "added" ? "added" : change === "removed" ? "removed" : change
-      return `${policyOf(policy).title} ${verb}`
-    }).join(", ")
-  }.`
 }
 
 // The dot on the timeline for a session: the one in force green, one on its way blue, the rest grey.
@@ -86,6 +56,7 @@ function Rules({ spec, nameOf }: Readonly<{ spec: AgentSession["spec"]; nameOf: 
         </span>
       ))}
       {limits === null ? null : <span className="ml-1 text-label-sm text-g-600">{limits}</span>}
+      <span className="basis-full text-label-sm text-g-500">{SCOPE_WORDS[scopeOf(spec.policies)].title}.</span>
     </div>
   )
 }
@@ -109,8 +80,8 @@ function SessionRow(
       <div className="grid gap-2.5 rounded-lg bg-white p-4 shadow-e2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="grid gap-0.5">
-            <span className="text-[14px] font-semibold tracking-[-0.01em]">{when(session)}</span>
-            <p className="text-label-sm text-g-500">{changeLine(changes)}</p>
+            <span className="text-[14px] font-semibold tracking-[-0.01em]">{sessionWhen(session)}</span>
+            <p className="text-label-sm text-g-500">{sessionChangeLine(changes)}</p>
           </div>
           <StatusPill tone={status.tone}>{status.label}</StatusPill>
         </div>

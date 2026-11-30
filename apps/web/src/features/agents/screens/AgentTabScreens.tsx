@@ -13,7 +13,9 @@ import { useAgentState } from "../../../hooks/useAgentState.ts"
 import { useNow } from "../../../hooks/useNow.ts"
 import { limitLine } from "../../../lib/agentState.ts"
 import { useAgentPage } from "../components/detail/AgentPageContext.ts"
+import { GasCard } from "../components/detail/GasCard.tsx"
 import { JournalSection } from "../components/detail/journal/JournalSection.tsx"
+import { LaneSection } from "../components/detail/LaneSection.tsx"
 import { PoliciesSection } from "../components/detail/PoliciesSection.tsx"
 import { AgentResults } from "../components/detail/results/AgentResults.tsx"
 import { SessionHistory } from "../components/detail/SessionHistory.tsx"
@@ -25,7 +27,7 @@ type Section = ComponentType<{ agent: Agent; nameOf: (symbol: StockSymbol) => st
 /**
  * Its rules, and beside them trading with it while it can trade (the trade box comes from the intents feature). Done
  * for today, it says until when instead; a rebalancer trades only back to its mix, so it offers a rebalance, which the
- * assistant proposes.
+ * assistant proposes. Below, its trades in line and its gas; a draft has neither until it's locked.
  */
 export function AgentOverviewScreen({ Trade }: Readonly<{ Trade: Section }>) {
   const { agent, nameOf, usage } = useAgentPage()
@@ -40,13 +42,23 @@ export function AgentOverviewScreen({ Trade }: Readonly<{ Trade: Section }>) {
     null
 
   return (
-    <div
-      className={side === null ?
-        "grid gap-4" :
-        "grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"}
-    >
-      <PoliciesSection agent={agent} nameOf={nameOf} />
-      {side}
+    <div className="grid gap-6">
+      <div
+        className={side === null ?
+          "grid gap-4" :
+          "grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"}
+      >
+        <PoliciesSection agent={agent} nameOf={nameOf} />
+        {side}
+      </div>
+      {agent.status === "removed" || agent.status === "draft" ?
+        null :
+        (
+          <div className="grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <LaneSection agent={agent} nameOf={nameOf} />
+            <GasCard agent={agent} />
+          </div>
+        )}
     </div>
   )
 }

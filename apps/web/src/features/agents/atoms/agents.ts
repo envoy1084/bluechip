@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
 import { agentUsageAtom } from "../../../atoms/agents.ts"
 import {
+  accountReactivityKey,
   agentsReactivityKey,
   automationsReactivityKey,
   BluechipApiClient,
@@ -103,4 +104,17 @@ export const agentsAtAGlanceAtom = Atom.family((key: string) => {
   return Atom.make((get) =>
     ids.map((id) => ({ id, usage: get(agentUsageAtom(id)), lastTrade: get(agentLastTradeAtom(id)) }))
   )
+})
+
+/** An agent's latest trades, newest first, for the ones still in line on its lane. */
+export const agentLaneAtom = Atom.family((agentId: AgentId) =>
+  BluechipApiClient.query("intents", "list", {
+    query: { agentId, pageSize: 50 },
+    reactivityKeys: [intentsReactivityKey, liveReactivityKey]
+  })
+)
+
+/** The account's gas setting and this month's sponsored gas, which every agent's trades draw on. */
+export const gasSettingAtom = BluechipApiClient.query("gas", "setting", {
+  reactivityKeys: [accountReactivityKey, liveReactivityKey]
 })
