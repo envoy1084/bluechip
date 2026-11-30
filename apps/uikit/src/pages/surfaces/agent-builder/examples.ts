@@ -1,0 +1,212 @@
+// Example content for the kit's agent builder, worded as the web app's catalog words it: the starting points, the
+// stocks to pick from, and each policy row as it folds. Every amount here is an example.
+import { AGENT_TEMPLATES } from "@bluechip/ui/bluechip/template-picker"
+import type { IllustrationName } from "@bluechip/ui/illustrations/illustration"
+import type { ChangeKind } from "../agents/ChangeRows.tsx"
+
+const illustrationOf = (name: string): IllustrationName =>
+  AGENT_TEMPLATES.find((template) => template.name === name)?.illustration ?? "certificate"
+
+/** A starting point on the first step: a built-in template, a saved one, or from scratch. */
+export interface Origin {
+  readonly value: string
+  readonly title: string
+  readonly summary: string
+  readonly tag: string
+  readonly illustration: IllustrationName
+  readonly saved?: boolean
+}
+
+export const ORIGINS: ReadonlyArray<Origin> = [
+  {
+    value: "stockPicker",
+    title: "Stock picker",
+    summary: "Buys and sells a few stocks you pick.",
+    tag: "Buys and sells",
+    illustration: illustrationOf("stock-picker")
+  },
+  {
+    value: "rebalancer",
+    title: "Rebalancer",
+    summary: "Keeps your target mix, trading only to bring you back to it.",
+    tag: "Only rebalances",
+    illustration: illustrationOf("rebalancer")
+  },
+  {
+    value: "weeklyBuyer",
+    title: "Weekly buyer",
+    summary: "Buys the stocks you pick on a schedule.",
+    tag: "Only buys",
+    illustration: illustrationOf("weekly-buyer")
+  },
+  {
+    value: "stopLossGuard",
+    title: "Stop-loss guard",
+    summary: "Only sells, to protect what you hold.",
+    tag: "Only sells",
+    illustration: illustrationOf("stop-loss-guard")
+  },
+  {
+    value: "saved-chips",
+    title: "Chip basket",
+    summary: "Nvidia, AMD and Broadcom, $400 a day.",
+    tag: "Saved, buys and sells",
+    illustration: illustrationOf("stock-picker"),
+    saved: true
+  },
+  {
+    value: "scratch",
+    title: "Start from scratch",
+    summary: "Only the rules every agent has. Add the rest yourself.",
+    tag: "Custom",
+    illustration: "seedling"
+  }
+]
+
+/** The stocks bluechip lists, for the stock picker. */
+export const STOCKS: ReadonlyArray<{ readonly symbol: string; readonly name: string }> = [
+  { symbol: "NVDA", name: "Nvidia" },
+  { symbol: "AAPL", name: "Apple" },
+  { symbol: "MSFT", name: "Microsoft" },
+  { symbol: "AMD", name: "AMD" },
+  { symbol: "TSLA", name: "Tesla" },
+  { symbol: "GOOGL", name: "Alphabet" },
+  { symbol: "AMZN", name: "Amazon" },
+  { symbol: "META", name: "Meta" },
+  { symbol: "COIN", name: "Coinbase" }
+]
+
+/** Which way it trades, with what each choice means. */
+export const DIRECTIONS = [
+  { value: "both", label: "Buy and sell", help: "It may buy and sell the stocks you pick." },
+  { value: "buy", label: "Buy only", help: "It only ever buys. It can never sell what you hold." },
+  { value: "sell", label: "Sell only", help: "It only ever sells, so it never spends your cash." },
+  {
+    value: "rebalance",
+    label: "Rebalance only",
+    help: "It only trades to bring you back to your target mix, so it comes with one."
+  }
+] as const
+
+/** One policy as its row reads, folded: what it does now, or what it would do when off. */
+export interface PolicyExample {
+  readonly id: string
+  readonly title: string
+  /** Every agent has it, so it carries a lock instead of a switch. */
+  readonly required: boolean
+  readonly on: boolean
+  readonly summary: string
+  readonly offSummary?: string
+  /** Its field, as the editor sets it. */
+  readonly field?: {
+    readonly label: string
+    readonly unit: "dollars" | "percent" | "count"
+    readonly value: number
+    readonly max: number
+    readonly step: number
+  }
+  /** How it compares with the rules in force, on the edit page. */
+  readonly change?: ChangeKind
+}
+
+export const LIMIT_POLICIES: ReadonlyArray<PolicyExample> = [
+  {
+    id: "venues",
+    title: "Where it trades",
+    required: true,
+    on: true,
+    summary: "Trade through Aerodrome, KyberSwap and 0x."
+  },
+  {
+    id: "tradeSize",
+    title: "Trade size",
+    required: true,
+    on: true,
+    summary: "Trade up to $100 at a time, and ask you before anything bigger.",
+    field: { label: "Ask you above", unit: "dollars", value: 100, max: 1000, step: 10 },
+    change: "tighter"
+  },
+  {
+    id: "stockCap",
+    title: "Max in one stock",
+    required: false,
+    on: true,
+    summary: "Never put over 30% of your money in one stock.",
+    offSummary: "The largest share of your money its trades may put in one stock.",
+    field: { label: "Max in one stock", unit: "percent", value: 30, max: 100, step: 5 },
+    change: "added"
+  },
+  {
+    id: "cashReserve",
+    title: "Cash reserve",
+    required: false,
+    on: false,
+    summary: "Never leave less than 10% in cash.",
+    offSummary: "The share of your money its trades always leave in cash.",
+    field: { label: "Cash reserve", unit: "percent", value: 10, max: 50, step: 5 }
+  },
+  {
+    id: "rebalance",
+    title: "Target mix",
+    required: false,
+    on: false,
+    summary: "Trade only to bring you back to your target mix, once it drifts 5%.",
+    offSummary: "Your target mix: it only trades to bring the portfolio back to it, once it drifts past the trigger."
+  },
+  {
+    id: "stopLossFloor",
+    title: "Stop-loss floor",
+    required: false,
+    on: false,
+    summary: "Never sell Apple above $170.",
+    offSummary: "Sells a stock only at or under the floor you set."
+  },
+  {
+    id: "gasBudget",
+    title: "Gas a day",
+    required: true,
+    on: true,
+    summary: "Spend up to 0.01 ETH on gas a day."
+  }
+]
+
+export const FINE_TUNING: ReadonlyArray<PolicyExample> = [
+  {
+    id: "fairPrice",
+    title: "Fair price",
+    required: true,
+    on: true,
+    summary: "Never trade more than 1% away from Chainlink's price.",
+    field: { label: "Furthest from Chainlink's price", unit: "percent", value: 1, max: 3, step: 0.25 }
+  },
+  {
+    id: "slippageBudget",
+    title: "Weekly slippage",
+    required: false,
+    on: true,
+    summary: "Never lose more than $17.50 to prices in a week.",
+    offSummary: "The most it may lose to prices in a week, in dollars.",
+    field: { label: "Weekly slippage", unit: "dollars", value: 17.5, max: 100, step: 0.5 }
+  },
+  {
+    id: "tradesPerDay",
+    title: "Trades a day",
+    required: true,
+    on: true,
+    summary: "Trade 12 times a day at most.",
+    field: { label: "Trades a day", unit: "count", value: 12, max: 50, step: 1 }
+  }
+]
+
+/** The automations a stock picker comes with, on the review. */
+export const TEMPLATE_AUTOMATIONS = [
+  { name: "Buy the dip", sentence: "When Nvidia falls 10% from its high, buy $100 of Nvidia.", kept: true },
+  { name: "Take profit", sentence: "When Apple is 20% above today's price, sell a quarter of your Apple.", kept: false }
+] as const
+
+/** What it can do once it's live, three lines at most, on the done step. */
+export const CAN_NOW = [
+  "Buy and sell Nvidia, Apple and Microsoft",
+  "Spend up to $250 a day on buys",
+  "Trade up to $100 at a time, and ask you before anything bigger"
+] as const
