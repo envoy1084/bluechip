@@ -5,7 +5,8 @@ import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
 import { useReducedMotion } from "@bluechip/ui/motion/use-reduced-motion"
-import { Fragment, useEffect, useRef, useState } from "react"
+import { Fragment, useState } from "react"
+import { useInterval } from "usehooks-ts"
 import { useInView } from "../hooks/useInView.ts"
 import { Reveal } from "./Reveal.tsx"
 import { SectionIntro } from "./SectionIntro.tsx"
@@ -104,18 +105,16 @@ const titleOf = (type: TriggerType) => TRIGGERS.find((trigger) => trigger.type =
  * reduced motion the sentence is simply there.
  */
 export function Automations() {
-  const root = useRef<HTMLDivElement>(null)
-  const visible = useInView(root, { once: false, margin: "0px" })
+  const { ref: root, isIntersecting: visible } = useInView({ once: false, margin: "0px" })
   const reduced = useReducedMotion()
   const [index, setIndex] = useState(0)
   const [held, setHeld] = useState(false)
   const example = EXAMPLES[index] ?? EXAMPLES[0]
 
-  useEffect(() => {
-    if (reduced || held || !visible) return
-    const timer = window.setInterval(() => setIndex((current) => (current + 1) % EXAMPLES.length), HOLD_MS)
-    return () => window.clearInterval(timer)
-  }, [reduced, held, visible])
+  useInterval(
+    () => setIndex((current) => (current + 1) % EXAMPLES.length),
+    reduced || held || !visible ? null : HOLD_MS
+  )
 
   return (
     <section

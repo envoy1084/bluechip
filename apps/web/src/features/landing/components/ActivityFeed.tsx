@@ -1,7 +1,8 @@
 import { ActivityItem, type ActivityKind } from "@bluechip/ui/bluechip/activity-item"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { useReducedMotion } from "@bluechip/ui/motion/use-reduced-motion"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
+import { useInterval } from "usehooks-ts"
 import { useInView } from "../hooks/useInView.ts"
 
 interface Happening {
@@ -53,17 +54,12 @@ const EVERY_MS = 2800
  * motion it holds still.
  */
 export function ActivityFeed() {
-  const root = useRef<HTMLDivElement>(null)
-  const visible = useInView(root, { once: false, margin: "0px" })
+  const { ref: root, isIntersecting: visible } = useInView({ once: false, margin: "0px" })
   const reduced = useReducedMotion()
   // How many lines have arrived; the newest four show.
   const [arrived, setArrived] = useState<number>(TIMES.length)
 
-  useEffect(() => {
-    if (reduced || !visible) return
-    const timer = window.setInterval(() => setArrived((count) => count + 1), EVERY_MS)
-    return () => window.clearInterval(timer)
-  }, [reduced, visible])
+  useInterval(() => setArrived((count) => count + 1), reduced || !visible ? null : EVERY_MS)
 
   const lines = TIMES.map((time, index) => {
     const position = arrived - 1 - index

@@ -2,7 +2,7 @@ import { AgentDraftCard } from "@bluechip/ui/bluechip/agent-draft-card"
 import { LogoMark } from "@bluechip/ui/bluechip/logo"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useReducedMotion } from "@bluechip/ui/motion/use-reduced-motion"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useInView } from "../hooks/useInView.ts"
 
 const ASK = "Buy $50 of Microsoft every Monday"
@@ -22,8 +22,7 @@ const CARD_AT = ANSWER_AT + WORDS.length * WORD_MS + 250
  * draft agent to lock. Decorative; the section's words say the same. Under reduced motion it is already finished.
  */
 export function ChatDemo() {
-  const root = useRef<HTMLDivElement>(null)
-  const seen = useInView(root)
+  const { ref: root, isIntersecting: seen } = useInView()
   const reduced = useReducedMotion()
   const [elapsed, setElapsed] = useState(0)
 

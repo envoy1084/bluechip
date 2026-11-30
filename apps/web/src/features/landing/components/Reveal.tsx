@@ -1,5 +1,5 @@
 import { cn } from "@bluechip/ui/lib/cn"
-import { type HTMLAttributes, useRef } from "react"
+import type { HTMLAttributes } from "react"
 import { useInView } from "../hooks/useInView.ts"
 
 /**
@@ -12,8 +12,7 @@ export function Reveal(
     readonly delay?: number
   }
 ) {
-  const ref = useRef<HTMLDivElement & HTMLLIElement>(null)
-  const shown = useInView(ref)
+  const { ref, isIntersecting: shown } = useInView()
   const revealed = {
     ...props,
     "data-shown": shown || undefined,

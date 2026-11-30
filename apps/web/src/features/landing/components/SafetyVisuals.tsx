@@ -1,5 +1,4 @@
 import { cn } from "@bluechip/ui/lib/cn"
-import { useRef } from "react"
 import { useInView } from "../hooks/useInView.ts"
 
 // A made-up day of Chainlink's price for one stock, in points across the chart, and the trades made around it.
@@ -23,8 +22,7 @@ const line = (offset: number) =>
  * A white cover slides off to draw it the first time it is seen.
  */
 export function FairPriceChart() {
-  const root = useRef<HTMLDivElement>(null)
-  const seen = useInView(root)
+  const { ref: root, isIntersecting: seen } = useInView()
   const band = `${line(-BAND)} ${
     [...PRICE].reverse().map((value, index) =>
       `L${x(PRICE.length - 1 - index).toFixed(1)} ${y(value + BAND).toFixed(1)}`
@@ -65,8 +63,7 @@ const MARKS = [
 
 /** The recovery wait as a track that fills over the 48 hours, with what can happen along it. */
 export function RecoveryTrack() {
-  const root = useRef<HTMLDivElement>(null)
-  const seen = useInView(root)
+  const { ref: root, isIntersecting: seen } = useInView()
 
   return (
     <div ref={root} className="grid gap-3">

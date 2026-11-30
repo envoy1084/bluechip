@@ -1,17 +1,16 @@
 import type { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
+import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
-import { toast } from "@bluechip/ui/components/toast"
-import { CopyIcon } from "@bluechip/ui/icons/copy-icon"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { formatDate, formatMoney } from "@bluechip/ui/lib/format"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { withdrawalsAtom } from "../../../atoms/portfolio.ts"
 import { transferStatus } from "../../../lib/activityText.ts"
 import { usdcDollars } from "../../../lib/amounts.ts"
@@ -93,7 +92,7 @@ function WithdrawalRow({ transfer }: Readonly<{ transfer: Transfer }>) {
           <span>{formatDate(DateTime.toDateUtc(transfer.createdAt), { time: false, timeZone: localTimeZone() })},</span>
           <span className="inline-flex items-center gap-1">
             to <span title={transfer.to} className="font-mono tracking-[-0.01em]">{shortAddress(transfer.to)}</span>
-            <CopyAddress address={transfer.to} />
+            <CopyButton text={transfer.to} what="the address" className="size-5 text-g-400" />
           </span>
         </span>
       </span>
@@ -114,31 +113,5 @@ function WithdrawalRow({ transfer }: Readonly<{ transfer: Transfer }>) {
           </a>
         )}
     </li>
-  )
-}
-
-/** A quiet copy button for an address in a line of text; a check shows for a moment once it's copied. */
-function CopyAddress({ address }: Readonly<{ address: string }>) {
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 1600)
-    return () => clearTimeout(timer)
-  }, [copied])
-
-  return (
-    <button
-      type="button"
-      aria-label={copied ? "Address copied" : "Copy address"}
-      onClick={() =>
-        navigator.clipboard.writeText(address).then(
-          () => setCopied(true),
-          () => toast.error("Couldn't copy the address", { description: "Select it and copy it by hand." })
-        )}
-      className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-g-400 hover:bg-g-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-blue"
-    >
-      <CopyIcon copied={copied} size={12} />
-    </button>
   )
 }
