@@ -18,9 +18,9 @@ library BytecodeFixtures {
             "kernel-3.3-factory@0x2577507b78c2008Ff367261CB6285d44ba5eF2E9",
             "kernel-3.3-implementation@0xd6CEDDe84be40893d153Be9d467CD6aD37875b28",
             "kernel-ecdsa-validator@0x845ADb2C711129d4f3966735eD98a9F09fC4cE57",
-            "namera-smart-session@0x26e62071c25F003BA503898e0d716Cd98CEF6e80",
-            "namera-ecdsa-session-validator@0xee0a318cE5B01D2867a90fc216890Ab96cA6490F",
-            "namera-allow-policy@0xD7FFA7B9537E8E566E0BD261A6E55F36e09D51B4",
+            "namera-smart-session@0x32651a86C9da0C494f6DE9F0A681c5f083f999f4",
+            "namera-ecdsa-session-validator@0xd26719b4D7F8E6D9De598A70AE73e864C114ca72",
+            "namera-allow-policy@0xd2d2fb17d1893f632cBE0a41c2478029F7Cb1a5c",
             "namera-session-hook@0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519"
         ];
         for (uint256 i; i < fixtures.length; ++i) {

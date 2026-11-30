@@ -177,11 +177,11 @@ catalogs:
       specifier: 4.1.5
       version: 4.1.5
     '@namera-ai/contracts':
-      specifier: 2.0.0-rc.0
-      version: 2.0.0-rc.0
+      specifier: 2.0.0-rc.1
+      version: 2.0.0-rc.1
     '@namera-ai/sdk':
-      specifier: 2.0.0-rc.0
-      version: 2.0.0-rc.0
+      specifier: 2.0.0-rc.1
+      version: 2.0.0-rc.1
     '@simplewebauthn/server':
       specifier: 14.1.0
       version: 14.1.0
@@ -336,7 +336,7 @@ importers:
         version: 4.1.5(effect@4.1.5)
       '@namera-ai/sdk':
         specifier: 'catalog:'
-        version: 2.0.0-rc.0(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)
+        version: 2.0.0-rc.1(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)
       '@simplewebauthn/server':
         specifier: 'catalog:'
         version: 14.1.0
@@ -495,10 +495,10 @@ importers:
         version: link:../domain
       '@namera-ai/contracts':
         specifier: 'catalog:'
-        version: 2.0.0-rc.0
+        version: 2.0.0-rc.1
       '@namera-ai/sdk':
         specifier: 'catalog:'
-        version: 2.0.0-rc.0(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)
+        version: 2.0.0-rc.1(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)
     devDependencies:
       '@bluechip/devnet':
         specifier: workspace:*
@@ -520,10 +520,10 @@ importers:
         version: link:../domain
       '@namera-ai/contracts':
         specifier: 'catalog:'
-        version: 2.0.0-rc.0
+        version: 2.0.0-rc.1
       '@namera-ai/sdk':
         specifier: 'catalog:'
-        version: 2.0.0-rc.0(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)
+        version: 2.0.0-rc.1(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)
       '@pimlico/alto':
         specifier: 0.0.21
         version: 0.0.21(patch_hash=1203313375502cab601b1f51aaeb784ec272ce6b671fe14c2cf98dc9240f1f76)(supports-color@7.2.0)(typescript@7.0.2)
@@ -648,10 +648,10 @@ importers:
         version: link:../packages/domain
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)(redis@6.3.1(@opentelemetry/api@1.9.1))
+        version: 4.1.5(effect@4.1.5)(redis@6.4.0(@opentelemetry/api@1.9.1))
       '@namera-ai/contracts':
         specifier: 'catalog:'
-        version: 2.0.0-rc.0
+        version: 2.0.0-rc.1
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -1418,12 +1418,12 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@namera-ai/contracts@2.0.0-rc.0':
-    resolution: {integrity: sha512-5HSoLaTmw2lK5yVkx6ROu1wGWorT4sE++ks5lPggG5IoTeMEMPN2L3gJLIogMqIuoJGh4+985X2ZkWeCJUhFRw==}
+  '@namera-ai/contracts@2.0.0-rc.1':
+    resolution: {integrity: sha512-O5D0DpgunJ/7XXgTC0n73igYF2PKgK3d9KAARQIlMvqedfEeIpfB6UMrgtLobozwPcp/OoJJWyTb9zy4bAA4aw==}
     engines: {node: '>=22.19.0'}
 
-  '@namera-ai/sdk@2.0.0-rc.0':
-    resolution: {integrity: sha512-3P6Ytq6ht/KLruMLT60nwPKK/tURfqBr6J0rE2OnGHRq7M96XmK1Xai29qqxj7mMEP8U5DXVDso8A6s8zqjGIw==}
+  '@namera-ai/sdk@2.0.0-rc.1':
+    resolution: {integrity: sha512-Y4Cvica9BTFt63vXCLUZKnVeVRs/jL3YBTbPF55ZjclRCHXsbmN8vF3zbGZLtRGj9I5GFwZc1AQXXo4KE56TDg==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       '@effect/opentelemetry': ^4.1.5
@@ -2195,29 +2195,11 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@redis/bloom@6.3.1':
-    resolution: {integrity: sha512-dpF9j2yJDoPzSCaZn0MSB3xzmnXQVJeTSAWJcQVcgbmluwhpFeemmII0cF1t+WYfoVS+shEFq79+MmUItgzJLg==}
-    engines: {node: '>= 20.0.0'}
-    peerDependencies:
-      '@redis/client': ^6.3.1
-
   '@redis/bloom@6.4.0':
     resolution: {integrity: sha512-haBv1OKeJoKxoAxwKEHPDKdoZaLIuWAKNr4VFRF2C3Rjjn7Ese5fijEW6295rMBIyddZfuIOcvH1aZ/yKzy8vQ==}
     engines: {node: '>= 20.0.0'}
     peerDependencies:
       '@redis/client': ^6.4.0
-
-  '@redis/client@6.3.1':
-    resolution: {integrity: sha512-masbfVKULdoAofwddepZxRhWa4w6zvBHn6TRn90TRPrRkVIlGCur3pFqwWaCbMxtYI9twepkz63e/T/tEH8GjA==}
-    engines: {node: '>= 20.0.0'}
-    peerDependencies:
-      '@node-rs/xxhash': ^1.1.0
-      '@opentelemetry/api': '>=1 <2'
-    peerDependenciesMeta:
-      '@node-rs/xxhash':
-        optional: true
-      '@opentelemetry/api':
-        optional: true
 
   '@redis/client@6.4.0':
     resolution: {integrity: sha512-XEFSX0W1BUVFwtWC41vk5P/U5CqvacBWypFbmYHdF1gJeIYWWmEzsM2R5mPb+65SdODFQk7xuuMPFP6s1t9nhw==}
@@ -2231,35 +2213,17 @@ packages:
       '@opentelemetry/api':
         optional: true
 
-  '@redis/json@6.3.1':
-    resolution: {integrity: sha512-fMz4kUwJzEftcU9EMaqsjZcUwzpTQLOYRqhQsAD6uKvZWeamblK13ZhgO5SzVSZVk31jmwLeTRpU5GAl5egfUw==}
-    engines: {node: '>= 20.0.0'}
-    peerDependencies:
-      '@redis/client': ^6.3.1
-
   '@redis/json@6.4.0':
     resolution: {integrity: sha512-Dtxn3c2u5H5r3MA6kMrFI6iSOo4BIwibwkep94BMBD5ba1Eik1UYIwInX9lZ10RdUT4+BD7ZS9lAoORBvXUEYg==}
     engines: {node: '>= 20.0.0'}
     peerDependencies:
       '@redis/client': ^6.4.0
 
-  '@redis/search@6.3.1':
-    resolution: {integrity: sha512-T67pvPUpW82VrZLvihO8O2DFMC7eY2oMAzMzapCbiPZn7mdWqHMEIlohYim12gIawT5kn6qT/Cvmm4WulKB+kQ==}
-    engines: {node: '>= 20.0.0'}
-    peerDependencies:
-      '@redis/client': ^6.3.1
-
   '@redis/search@6.4.0':
     resolution: {integrity: sha512-B4L2OD5BMwbOYewQ9KGJfukLUkRQz1gc91TEOxz76KLeJsLbHB0XXa7sKMNoB3JURPWvhuY0PE04fHQVYZPZKg==}
     engines: {node: '>= 20.0.0'}
     peerDependencies:
       '@redis/client': ^6.4.0
-
-  '@redis/time-series@6.3.1':
-    resolution: {integrity: sha512-MNDgrm+i63M/1a+XA+HcDsScwt4uBh/fGGJ84swTQZTFK5K5wMmxdlTRa4ZgmNJzjxMaszW/ipPScMUGV3aAMg==}
-    engines: {node: '>= 20.0.0'}
-    peerDependencies:
-      '@redis/client': ^6.3.1
 
   '@redis/time-series@6.4.0':
     resolution: {integrity: sha512-5QpeIlX/r0h0//JfJ8h4/Il9i0SGHhnOkdcocOhFDp0pb8VgVCEkxeCkUx8IR3g3rlq+uiPIf4NCueveHS9Vbw==}
@@ -5673,10 +5637,6 @@ packages:
     resolution: {integrity: sha512-DJnGAeenTdpMEH6uAJRK/uiyEIH9WVsUmoLwzudwGJUwZPp80PDBWPHXSAGNPwNvIXAbe7MSUB1zQFugFml66A==}
     engines: {node: '>=4'}
 
-  redis@6.3.1:
-    resolution: {integrity: sha512-mV96ZKxQ4CGn3SyEGaY0Lb9YA443mdVey3c+mdr0NAUaBxiOZGoYCWX8PoM55kictSOmxlJRtZJxIsmZm3jL+w==}
-    engines: {node: '>= 20.0.0'}
-
   redis@6.4.0:
     resolution: {integrity: sha512-8Xk9zRovBNDzIO3xRi036QFgijIZKeIPjQJ5VhgxV8nxkxDP5GlE5se71G1I4TnUTojbCtmfKzXpioxlDhHJvg==}
     engines: {node: '>= 20.0.0'}
@@ -6928,16 +6888,6 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.3.1(@opentelemetry/api@1.9.1))':
-    dependencies:
-      '@effect/platform-node-shared': 4.1.5(effect@4.1.5)
-      effect: 4.1.5
-      redis: 6.3.1(@opentelemetry/api@1.9.1)
-      undici: 8.13.1
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
   '@effect/platform-node@4.1.5(effect@4.1.5)(redis@6.4.0(@opentelemetry/api@1.9.1))':
     dependencies:
       '@effect/platform-node-shared': 4.1.5(effect@4.1.5)
@@ -7239,11 +7189,11 @@ snapshots:
   '@msgpackr-extract/msgpackr-extract-win32-x64@3.0.7':
     optional: true
 
-  '@namera-ai/contracts@2.0.0-rc.0': {}
+  '@namera-ai/contracts@2.0.0-rc.1': {}
 
-  '@namera-ai/sdk@2.0.0-rc.0(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)':
+  '@namera-ai/sdk@2.0.0-rc.1(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)':
     dependencies:
-      '@namera-ai/contracts': 2.0.0-rc.0
+      '@namera-ai/contracts': 2.0.0-rc.1
       effect: 4.1.5
       ox: 0.14.67(typescript@7.0.2)(zod@3.25.76)
       viem: 2.58.6(typescript@7.0.2)(zod@3.25.76)
@@ -7253,9 +7203,9 @@ snapshots:
       - typescript
       - zod
 
-  '@namera-ai/sdk@2.0.0-rc.0(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)':
+  '@namera-ai/sdk@2.0.0-rc.1(@opentelemetry/api@1.9.1)(effect@4.1.5)(typescript@7.0.2)(viem@2.58.6(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)':
     dependencies:
-      '@namera-ai/contracts': 2.0.0-rc.0
+      '@namera-ai/contracts': 2.0.0-rc.1
       effect: 4.1.5
       ox: 0.14.67(typescript@7.0.2)(zod@4.6.6)
       viem: 2.58.6(typescript@7.0.2)(zod@4.6.6)
@@ -8164,41 +8114,21 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@redis/bloom@6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))':
-    dependencies:
-      '@redis/client': 6.3.1(@opentelemetry/api@1.9.1)
-
   '@redis/bloom@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.9.1))':
     dependencies:
       '@redis/client': 6.4.0(@opentelemetry/api@1.9.1)
-
-  '@redis/client@6.3.1(@opentelemetry/api@1.9.1)':
-    optionalDependencies:
-      '@opentelemetry/api': 1.9.1
 
   '@redis/client@6.4.0(@opentelemetry/api@1.9.1)':
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
 
-  '@redis/json@6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))':
-    dependencies:
-      '@redis/client': 6.3.1(@opentelemetry/api@1.9.1)
-
   '@redis/json@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.9.1))':
     dependencies:
       '@redis/client': 6.4.0(@opentelemetry/api@1.9.1)
 
-  '@redis/search@6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))':
-    dependencies:
-      '@redis/client': 6.3.1(@opentelemetry/api@1.9.1)
-
   '@redis/search@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.9.1))':
     dependencies:
       '@redis/client': 6.4.0(@opentelemetry/api@1.9.1)
-
-  '@redis/time-series@6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))':
-    dependencies:
-      '@redis/client': 6.3.1(@opentelemetry/api@1.9.1)
 
   '@redis/time-series@6.4.0(@redis/client@6.4.0(@opentelemetry/api@1.9.1))':
     dependencies:
@@ -11960,17 +11890,6 @@ snapshots:
   redis-parser@3.0.0:
     dependencies:
       redis-errors: 1.2.0
-
-  redis@6.3.1(@opentelemetry/api@1.9.1):
-    dependencies:
-      '@redis/bloom': 6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))
-      '@redis/client': 6.3.1(@opentelemetry/api@1.9.1)
-      '@redis/json': 6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))
-      '@redis/search': 6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))
-      '@redis/time-series': 6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))
-    transitivePeerDependencies:
-      - '@node-rs/xxhash'
-      - '@opentelemetry/api'
 
   redis@6.4.0(@opentelemetry/api@1.9.1):
     dependencies:

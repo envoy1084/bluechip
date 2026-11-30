@@ -23,9 +23,9 @@ export const FIXTURE_CONTRACTS: ReadonlyArray<FixtureContract> = [
   { name: "kernel-3.3-factory", address: "0x2577507b78c2008Ff367261CB6285d44ba5eF2E9" },
   { name: "kernel-3.3-implementation", address: "0xd6CEDDe84be40893d153Be9d467CD6aD37875b28" },
   { name: "kernel-ecdsa-validator", address: "0x845ADb2C711129d4f3966735eD98a9F09fC4cE57" },
-  { name: "namera-smart-session", address: "0x26e62071c25F003BA503898e0d716Cd98CEF6e80" },
-  { name: "namera-ecdsa-session-validator", address: "0xee0a318cE5B01D2867a90fc216890Ab96cA6490F" },
-  { name: "namera-allow-policy", address: "0xD7FFA7B9537E8E566E0BD261A6E55F36e09D51B4" },
+  { name: "namera-smart-session", address: "0x32651a86C9da0C494f6DE9F0A681c5f083f999f4" },
+  { name: "namera-ecdsa-session-validator", address: "0xd26719b4D7F8E6D9De598A70AE73e864C114ca72" },
+  { name: "namera-allow-policy", address: "0xd2d2fb17d1893f632cBE0a41c2478029F7Cb1a5c" },
   { name: "namera-session-hook", address: "0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519" },
   { name: "namera-webauthn-validator", address: "0x2E041Cf8D0374D339EBaa86774baEEA36Af241a0" }
 ]

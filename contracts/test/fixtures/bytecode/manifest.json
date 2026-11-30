@@ -1,6 +1,6 @@
 {
   "chainId": 8453,
-  "block": "63237720",
+  "block": "64095120",
   "contracts": [
     {
       "name": "entrypoint-0.7",
@@ -29,18 +29,18 @@
     },
     {
       "name": "namera-smart-session",
-      "address": "0x26e62071c25F003BA503898e0d716Cd98CEF6e80",
-      "codeHash": "0xd698d06f9e2d93beabe240e688147e83b595300cc0b3d2df33ab4418db176797"
+      "address": "0x32651a86C9da0C494f6DE9F0A681c5f083f999f4",
+      "codeHash": "0xa2b02f1a32f79b99e25f89773075cdf9a947beca69b420801d2bab4e55897350"
     },
     {
       "name": "namera-ecdsa-session-validator",
-      "address": "0xee0a318cE5B01D2867a90fc216890Ab96cA6490F",
-      "codeHash": "0x385d0b8465d39b75616f6d984e62ae0890cde95cfc914a88cea9d6bb485d0dcd"
+      "address": "0xd26719b4D7F8E6D9De598A70AE73e864C114ca72",
+      "codeHash": "0xc9efa9b1dc4df898e81abcdec5837173a3ff56648ae52e2d0ad887384cc75298"
     },
     {
       "name": "namera-allow-policy",
-      "address": "0xD7FFA7B9537E8E566E0BD261A6E55F36e09D51B4",
-      "codeHash": "0x85afaff9140173f4f0cd8153cbe617c0d7055a6eb9f3a47ab40ffc3155e6e456"
+      "address": "0xd2d2fb17d1893f632cBE0a41c2478029F7Cb1a5c",
+      "codeHash": "0x3970ffcc2e775219e505ac36f9a314544a92ad72c5e2509f15aeaa3f1a7c899a"
     },
     {
       "name": "namera-session-hook",

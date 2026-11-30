@@ -96,10 +96,9 @@ abstract contract AccountTest is Test {
     /// @notice The agent's session: its key signs, `TradePolicy` checks every operation with `init`, calls pass. No
     /// ERC-1271 signing policies and no validity window: the memory struct's empty defaults.
     function agentSession(TradeConfig.Init memory init, bytes32 salt) internal view returns (Session memory session) {
-        address[] memory signers = new address[](1);
-        signers[0] = agent;
         session.sessionValidator = ISessionValidator(Base.ECDSA_SESSION_VALIDATOR);
-        session.sessionValidatorInitData = abi.encode(uint256(1), signers);
+        // rc.1's packed signers: `uint8 threshold ‖ signer (20 bytes) × n`.
+        session.sessionValidatorInitData = abi.encodePacked(uint8(1), agent);
         session.salt = salt;
         session.userOpPolicies = new PolicyData[](1);
         session.userOpPolicies[0] = PolicyData(address(policy), Agents.encode(init));
