@@ -3,11 +3,15 @@ pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 
+import {Judge} from "../../../src/lib/Judge.sol";
 import {GuardPipeline} from "../../utils/GuardPipeline.sol";
 
-/// @notice bluechip's agent-rule vectors (`test/vectors.json`, a fixture shared with the TypeScript `TradeMath`): each
-/// operation passes `Outcome` and the rules, or reverts with the recorded error.
+/// @notice bluechip's agent-rule vectors (`test/vectors.json`, frozen): each operation passes `Judge` and the rules, or
+/// reverts with the recorded error. One error was renamed since they were written: a stock the agent may not trade
+/// (`NotAllowedStock`, now `Judge.NotTradable`).
 contract VectorsTest is Test {
+    bytes4 internal constant NOT_ALLOWED_STOCK = 0xe3954faf;
+
     GuardPipeline internal pipeline = new GuardPipeline();
 
     function test_everyGuardVectorGivesItsRecordedAnswer() public view {
@@ -26,7 +30,8 @@ contract VectorsTest is Test {
                 assertEq(expected.length, 0, string.concat(name, ": passed, but should revert"));
             } catch (bytes memory reason) {
                 assertEq(expected.length, 4, string.concat(name, ": reverted, but should pass"));
-                assertEq(bytes4(reason), bytes4(expected), name);
+                bytes4 selector = bytes4(reason) == Judge.NotTradable.selector ? NOT_ALLOWED_STOCK : bytes4(reason);
+                assertEq(selector, bytes4(expected), name);
             }
         }
     }

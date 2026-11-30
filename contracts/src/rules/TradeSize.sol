@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {Outcome} from "../lib/Outcome.sol";
 import {TradeMath} from "../lib/TradeMath.sol";
-import {Valuation} from "../lib/Valuation.sol";
 
 /// @title TradeSize
-/// @notice Each stock an operation moved is worth at least the smallest trade and at most the agent's largest, at
-/// Chainlink's price.
+/// @notice Each asset an operation moved is worth at least the smallest trade and at most the largest, at its price.
+/// An unpriced operation passes: its size is bounded by the cash limits.
 library TradeSize {
-    using TradeMath for uint256;
-
-    /// @notice The smallest and largest trade, in USDC units.
+    /// @notice The smallest and largest trade, USD × 1e18.
     struct Config {
-        uint64 minTrade;
-        uint64 maxTrade;
+        uint128 minTrade;
+        uint128 maxTrade;
     }
 
     /// @notice A trade worth less than the smallest trade.
@@ -21,16 +19,23 @@ library TradeSize {
     /// @notice A trade worth more than the agent may trade at once.
     error OverTradeSize(address token);
 
-    function check(Valuation memory valuation, Config memory limits) internal pure {
-        for (uint256 i = 0; i < valuation.holdings.length; ++i) {
-            uint256 before = valuation.holdings[i].before;
-            uint256 afterward = valuation.holdings[i].afterward;
-            if (afterward == before) continue;
+    function valid(Config memory limits) internal pure returns (bool) {
+        return limits.minTrade <= limits.maxTrade;
+    }
 
-            uint256 value =
-                (afterward > before ? afterward - before : before - afterward).valueOf(valuation.holdings[i].price);
-            if (value < limits.minTrade) revert TooSmall(valuation.holdings[i].token);
-            if (value > limits.maxTrade) revert OverTradeSize(valuation.holdings[i].token);
+    function check(Outcome memory outcome, Config memory limits) internal pure {
+        if (!outcome.priced) return;
+        for (uint256 i = 0; i < outcome.holdings.length; ++i) {
+            uint256 before = outcome.holdings[i].before;
+            uint256 afterward = outcome.holdings[i].afterward;
+            if (afterward == before) continue;
+            uint256 value = TradeMath.valueOf(
+                afterward > before ? afterward - before : before - afterward,
+                outcome.holdings[i].price,
+                outcome.holdings[i].decimals
+            );
+            if (value < limits.minTrade) revert TooSmall(outcome.holdings[i].token);
+            if (value > limits.maxTrade) revert OverTradeSize(outcome.holdings[i].token);
         }
     }
 }

@@ -18,9 +18,15 @@ import {
 import {ISmartSession} from "namera/smart-sessions/ISmartSession.sol";
 import {ISessionValidator} from "namera/smart-sessions/interfaces/ISessionValidator.sol";
 
-import {TradePolicy} from "../../src/TradePolicy.sol";
-import {TradeConfig} from "../../src/lib/TradeConfig.sol";
-import {Agents} from "./Agents.sol";
+import {SessionHook} from "namera/hooks/SessionHook.sol";
+
+import {TradeGuard} from "../../src/TradeGuard.sol";
+import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {Catalog} from "../../src/lib/Catalog.sol";
+import {StandardRules} from "../../src/rules/StandardRules.sol";
+import {KyberVenue} from "../../src/venues/KyberVenue.sol";
+import {SlipstreamVenue} from "../../src/venues/SlipstreamVenue.sol";
+import {ZeroExVenue} from "../../src/venues/ZeroExVenue.sol";
 import {Base} from "./Base.sol";
 import {BytecodeFixtures} from "./BytecodeFixtures.sol";
 import {IEntryPoint, IKernel, IKernelFactory} from "./IEntryPoint.sol";
@@ -28,8 +34,9 @@ import {TradeCalls} from "./TradeCalls.sol";
 
 /// @notice A real Kernel 3.3 account on the real EntryPoint v0.7 with Namera's Smart Sessions installed, the code Base
 /// runs (`BytecodeFixtures` offline; on a fork the chain itself, with what it doesn't have yet from the fixtures), and
-/// an agent's session whose user operation policy
-/// is `TradePolicy` and whose calls pass `AllowPolicy`, as `packages/chain` compiles bluechip's sessions.
+/// an agent's session whose user operation policy is `TradeGuard` (and, guarded, `SessionHook` running `TradeGuard`
+/// around the calls, with the same configuration) and whose calls pass `AllowPolicy`, as `packages/chain` compiles
+/// bluechip's sessions.
 abstract contract AccountTest is Test {
     uint256 internal constant MODULE_TYPE_VALIDATOR = 1;
     bytes4 internal constant EXECUTE = 0xe9ae5c53;
@@ -39,18 +46,22 @@ abstract contract AccountTest is Test {
 
     IEntryPoint internal entryPoint = IEntryPoint(Base.ENTRY_POINT);
     ISmartSession internal smartSession = ISmartSession(Base.SMART_SESSION);
-    TradePolicy internal policy;
+    TradeGuard internal guard;
+    StandardRules internal rules;
+    SlipstreamVenue internal slipstream;
+    KyberVenue internal kyber;
+    ZeroExVenue internal zeroEx;
 
     address internal owner;
     address internal agent;
     uint256 internal agentKey;
     address internal account;
 
-    /// @dev Deploys `TradePolicy` and the account, its owner Kernel's ECDSA validator, Smart Sessions installed for
+    /// @dev Deploys bluechip's contracts and the account, its owner Kernel's ECDSA validator, Smart Sessions installed for
     /// `execute`. The account stack must already be at its addresses.
     function setUpAccount() internal {
         BytecodeFixtures.installMissing();
-        policy = new TradePolicy(Base.USDC);
+        deployContracts();
         owner = makeAddr("owner");
         (agent, agentKey) = makeAddrAndKey("agent");
         account = createAccount(owner);
@@ -61,13 +72,25 @@ abstract contract AccountTest is Test {
     /// execution policies around its operations.
     function setUpGuardedAccount() internal {
         BytecodeFixtures.installMissing();
-        policy = new TradePolicy(Base.USDC);
+        deployContracts();
         owner = makeAddr("owner");
         (agent, agentKey) = makeAddrAndKey("agent");
         account = createAccount(
             owner, Base.SESSION_HOOK, abi.encodePacked(bytes1(0xff), abi.encode(address(smartSession))), EXECUTE
         );
         vm.deal(account, 10 ether);
+    }
+
+    function deployContracts() internal {
+        guard = new TradeGuard();
+        rules = new StandardRules();
+        slipstream = new SlipstreamVenue();
+        kyber = new KyberVenue();
+        zeroEx = new ZeroExVenue();
+    }
+
+    function publish(Catalog.Init memory init) internal returns (address) {
+        return guard.publish(abi.encode(init));
     }
 
     function createAccount(address accountOwner) internal returns (address) {
@@ -97,15 +120,25 @@ abstract contract AccountTest is Test {
         return IKernelFactory(Base.KERNEL_FACTORY).createAccount(initData, bytes32(0));
     }
 
-    /// @notice The agent's session: its key signs, `TradePolicy` checks every operation with `init`, calls pass. No
-    /// ERC-1271 signing policies and no validity window: the memory struct's empty defaults.
-    function agentSession(TradeConfig.Init memory init, bytes32 salt) internal view returns (Session memory session) {
+    /// @notice The agent's session: its key signs, `TradeGuard` checks every operation with `init`, calls pass; when
+    /// `guarded`, `SessionHook` also runs `TradeGuard` around the calls with the same configuration. No ERC-1271 signing
+    /// policies and no validity window: the memory struct's empty defaults.
+    function agentSession(AgentConfig.Init memory init, bytes32 salt, bool guarded)
+        internal
+        view
+        returns (Session memory session)
+    {
         session.sessionValidator = ISessionValidator(Base.ECDSA_SESSION_VALIDATOR);
         // rc.1's packed signers: `uint8 threshold ‖ signer (20 bytes) × n`.
         session.sessionValidatorInitData = abi.encodePacked(uint8(1), agent);
         session.salt = salt;
-        session.userOpPolicies = new PolicyData[](1);
-        session.userOpPolicies[0] = PolicyData(address(policy), Agents.encode(init));
+        session.userOpPolicies = new PolicyData[](guarded ? 2 : 1);
+        session.userOpPolicies[0] = PolicyData(address(guard), abi.encode(init));
+        if (guarded) {
+            SessionHook.ExecutionPolicyData[] memory execution = new SessionHook.ExecutionPolicyData[](1);
+            execution[0] = SessionHook.ExecutionPolicyData(address(guard), abi.encode(init));
+            session.userOpPolicies[1] = PolicyData(Base.SESSION_HOOK, abi.encode(execution));
+        }
         session.actions = new ActionData[](1);
         session.actions[0] = ActionData(FALLBACK_TARGET_SELECTOR_FLAG, FALLBACK_TARGET_FLAG, allowAll());
     }

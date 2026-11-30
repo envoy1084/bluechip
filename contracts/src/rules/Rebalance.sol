@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {Outcome} from "../lib/Outcome.sol";
 import {TradeMath} from "../lib/TradeMath.sol";
-import {Valuation} from "../lib/Valuation.sol";
 
 /// @title Rebalance
 /// @notice Index Coop's rebalancing rules on the net moves (`packages/domain/src/agents/Rebalance.ts`): trade only
 /// when the portfolio has drifted past the band, move each asset toward its target and not past it, get closer to the
 /// target mix, and lose no more than the collar.
 library Rebalance {
-    using TradeMath for uint256;
-
-    /// @notice The target mix (cash, then one target per valued stock, in the guard's order) and the tolerances, all in
+    /// @notice The target mix (cash, then one target per asset of the agent, in its order) and the tolerances, all in
     /// basis points.
     struct Config {
         uint16 cashTargetBps;
@@ -33,46 +31,58 @@ library Rebalance {
     /// @notice A Rebalancer's trade cost the portfolio more than the collar.
     error LosesValue();
 
-    /// @dev The guard checks at configure that there is one target per market.
-    function check(Valuation memory valuation, Config memory limits) internal pure {
-        // Cash, then every valued stock: one the account never held is worth nothing either side.
+    /// @notice The tolerances are basis points, and the targets and cash make up the whole portfolio: a mix that sums
+    /// to less never reaches zero drift.
+    function valid(Config memory limits) internal pure returns (bool) {
+        uint256 total = limits.cashTargetBps;
+        for (uint256 i = 0; i < limits.targetBps.length; ++i) {
+            total += limits.targetBps[i];
+        }
+        return total == TradeMath.BPS && limits.bandBps <= TradeMath.BPS && limits.overshootBps <= TradeMath.BPS
+            && limits.progressBps <= TradeMath.BPS && limits.collarBps <= TradeMath.BPS;
+    }
+
+    /// @dev Runs in the portfolio scope on priced operations only (the rule set requires it), so every asset held is
+    /// among the holdings, priced.
+    function check(Outcome memory outcome, Config memory limits) internal pure {
+        // Cash, then every asset: one the account never held is worth nothing either side.
         uint256 count = limits.targetBps.length + 1;
         uint256[] memory before = new uint256[](count);
         uint256[] memory afterward = new uint256[](count);
         uint256[] memory targets = new uint256[](count);
-        before[0] = valuation.cashBefore;
-        afterward[0] = valuation.cashAfter;
+        before[0] = TradeMath.valueOf(outcome.cashBefore, outcome.cashPrice, outcome.cashDecimals);
+        afterward[0] = TradeMath.valueOf(outcome.cashAfter, outcome.cashPrice, outcome.cashDecimals);
         targets[0] = limits.cashTargetBps;
         for (uint256 i; i < limits.targetBps.length; ++i) {
             targets[i + 1] = limits.targetBps[i];
         }
-        for (uint256 i; i < valuation.holdings.length; ++i) {
-            uint256 index = valuation.holdings[i].index;
-            before[index + 1] = valuation.holdings[i].before.valueOf(valuation.holdings[i].price);
-            afterward[index + 1] = valuation.holdings[i].afterward.valueOf(valuation.holdings[i].price);
+        for (uint256 i; i < outcome.holdings.length; ++i) {
+            uint256 index = outcome.holdings[i].index + 1;
+            uint256 price = outcome.holdings[i].price;
+            uint256 decimals = outcome.holdings[i].decimals;
+            before[index] = TradeMath.valueOf(outcome.holdings[i].before, price, decimals);
+            afterward[index] = TradeMath.valueOf(outcome.holdings[i].afterward, price, decimals);
         }
 
-        uint256 driftBefore = TradeMath.drift(before, valuation.totalBefore, targets);
+        uint256 driftBefore = TradeMath.drift(before, outcome.totalBefore, targets);
         if (driftBefore < limits.bandBps) revert NotNeeded();
 
-        // Stocks first, then cash, which only counts as traded when it moved by more than the overshoot tolerance:
-        // selling one stock to buy another passes through USDC and may leave a little behind.
-        for (uint256 i; i < valuation.holdings.length; ++i) {
-            if (valuation.holdings[i].afterward == valuation.holdings[i].before) continue;
-            uint256 index = valuation.holdings[i].index + 1;
-            _checkAsset(valuation.holdings[i].token, before[index], afterward[index], targets[index], valuation, limits);
+        // Assets first, then cash, which only counts as traded when it moved by more than the overshoot tolerance:
+        // selling one asset to buy another passes through cash and may leave a little behind.
+        for (uint256 i; i < outcome.holdings.length; ++i) {
+            if (outcome.holdings[i].afterward == outcome.holdings[i].before) continue;
+            uint256 index = outcome.holdings[i].index + 1;
+            _checkAsset(outcome.holdings[i].token, before[index], afterward[index], targets[index], outcome, limits);
         }
-        uint256 cashMove = valuation.cashAfter > valuation.cashBefore
-            ? valuation.cashAfter - valuation.cashBefore
-            : valuation.cashBefore - valuation.cashAfter;
-        if (cashMove * TradeMath.BPS > limits.overshootBps * valuation.totalBefore) {
-            _checkAsset(address(0), before[0], afterward[0], targets[0], valuation, limits);
+        uint256 cashMove = afterward[0] > before[0] ? afterward[0] - before[0] : before[0] - afterward[0];
+        if (cashMove * TradeMath.BPS > limits.overshootBps * outcome.totalBefore) {
+            _checkAsset(address(0), before[0], afterward[0], targets[0], outcome, limits);
         }
 
-        uint256 driftAfter = TradeMath.drift(afterward, valuation.totalAfter, targets);
+        uint256 driftAfter = TradeMath.drift(afterward, outcome.totalAfter, targets);
         if (driftAfter + limits.progressBps > driftBefore) revert NoProgress();
 
-        if (valuation.totalAfter * TradeMath.BPS < valuation.totalBefore * (TradeMath.BPS - limits.collarBps)) {
+        if (outcome.totalAfter * TradeMath.BPS < outcome.totalBefore * (TradeMath.BPS - limits.collarBps)) {
             revert LosesValue();
         }
     }
@@ -83,21 +93,21 @@ library Rebalance {
         uint256 valueBefore,
         uint256 valueAfter,
         uint256 target,
-        Valuation memory valuation,
+        Outcome memory outcome,
         Config memory limits
     ) private pure {
         if (valueAfter == valueBefore) return;
 
         bool grew = valueAfter > valueBefore;
         uint256 weightBefore = valueBefore * TradeMath.BPS;
-        bool underweight = weightBefore < target * valuation.totalBefore;
-        bool overweight = weightBefore > target * valuation.totalBefore;
+        bool underweight = weightBefore < target * outcome.totalBefore;
+        bool overweight = weightBefore > target * outcome.totalBefore;
         if ((grew && !underweight) || (!grew && !overweight)) revert WrongWay(asset);
 
         uint256 tolerance = limits.overshootBps;
         uint256 weightAfter = valueAfter * TradeMath.BPS;
-        if (grew && weightAfter > (target + tolerance) * valuation.totalAfter) revert Overshoots(asset);
-        if (!grew && target >= tolerance && weightAfter < (target - tolerance) * valuation.totalAfter) {
+        if (grew && weightAfter > (target + tolerance) * outcome.totalAfter) revert Overshoots(asset);
+        if (!grew && target >= tolerance && weightAfter < (target - tolerance) * outcome.totalAfter) {
             revert Overshoots(asset);
         }
     }

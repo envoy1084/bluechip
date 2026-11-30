@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: Apache-2.0
+pragma solidity 0.8.38;
+
+import {IVenue} from "../interfaces/IVenue.sol";
+
+/// @notice A catalog: what one chain offers agents, published once and never changed. Its cash token, the sequencer
+/// feed its prices depend on, its assets (each token with its decimals, its price and its market hours) and its venues
+/// (each an adapter, the contract it calls and that adapter's settings). Agents' configurations point at one and pick
+/// assets and venues from it by index; listing something new is a new catalog.
+/// @dev Stored as the code of a data contract (`ConfigStore`) and read by slices, so a trade copies only the entries
+/// it uses, whatever the catalog's size. Layout, in bytes:
+/// - 0: `VERSION`; 1: asset count; 2: venue count; 3–22: cash token; 23: cash decimals; 24–46: cash's price, as an
+///   asset's (kind, hours, address, feed decimals; unpriced cash is worth $1); 47–66: sequencer uptime feed (0: none);
+///   67–70: sequencer grace;
+/// - `ASSET` bytes per asset: token (20), decimals (1), price kind (1), market hours (1), price address (20), feed
+///   decimals (1);
+/// - `VENUE` bytes per venue: adapter (20), target (20), whether it's opaque (1, `IVenue.opaque`, read at publish),
+///   where its settings start (4) and their length (2);
+/// - the venues' settings, one after another.
+library Catalog {
+    /// @notice The first byte of every catalog: also tells a catalog from an agent's configuration.
+    uint8 internal constant VERSION = 0xC1;
+
+    /// @notice No price: an asset agents may trade only against cash, judged by limits that need none.
+    uint8 internal constant UNPRICED = 0;
+    /// @notice A Chainlink feed (`latestRoundData`), read by `TradeGuard` itself.
+    uint8 internal constant CHAINLINK = 1;
+    /// @notice An `IPriceSource`.
+    uint8 internal constant SOURCE = 2;
+
+    /// @notice Always open (crypto, a stablecoin).
+    uint8 internal constant ALWAYS = 0;
+    /// @notice US equities: closed Saturday 00:00 to Monday 00:00 UTC, the weekend in both EST and EDT.
+    uint8 internal constant US_EQUITY = 1;
+
+    uint256 internal constant MAX_ASSETS = 255;
+    uint256 internal constant MAX_VENUES = 64;
+    uint256 internal constant HEADER = 71;
+    uint256 internal constant ASSET = 44;
+    uint256 internal constant VENUE = 47;
+
+    /// @notice How an asset (or cash) is priced: its kind, its market hours (Chainlink only) and the feed or source.
+    struct Price {
+        uint8 kind;
+        uint8 marketHours;
+        address source;
+    }
+
+    struct Asset {
+        address token;
+        Price price;
+    }
+
+    struct Venue {
+        address adapter;
+        address target;
+        bytes settings;
+    }
+
+    /// @notice What a publisher hands `TradeGuard.publish`, `abi.encode(Init)`.
+    struct Init {
+        uint8 version;
+        address cash;
+        Price cashPrice;
+        address sequencerFeed;
+        uint32 sequencerGrace;
+        Asset[] assets;
+        Venue[] venues;
+    }
+
+    /// @notice An asset as read back: what `Asset` says, with the token's decimals and its feed's.
+    struct Entry {
+        address token;
+        uint8 decimals;
+        uint8 kind;
+        uint8 marketHours;
+        address source;
+        uint8 feedDecimals;
+    }
+
+    /// @notice A catalog's header as read back.
+    struct Header {
+        uint256 assets;
+        uint256 venues;
+        Entry cash;
+        address sequencerFeed;
+        uint256 sequencerGrace;
+    }
+
+    error UnsupportedVersion(uint8 version);
+    error TooManyEntries();
+    /// @notice An asset's token is zero, the cash token, or listed twice.
+    error InvalidAsset(address token);
+    /// @notice A price's kind or hours are unknown, its source is missing (or given for an unpriced asset), or a feed's
+    /// decimals are over 18.
+    error InvalidPrice(address token);
+    /// @notice A venue's adapter or target is zero, or a target with the same adapter is listed twice.
+    error InvalidVenue(address target);
+    /// @notice A token didn't answer `decimals()`, or answered more than 36.
+    error InvalidDecimals(address token);
+
+    /// @notice Validates `initData` and packs it. Reads each token's decimals and each feed's, and asks each venue's
+    /// adapter to check its settings, once, here.
+    function pack(bytes calldata initData) internal view returns (bytes memory packed) {
+        Init memory init = abi.decode(initData, (Init));
+        if (init.version != VERSION) revert UnsupportedVersion(init.version);
+        if (init.assets.length > MAX_ASSETS || init.venues.length > MAX_VENUES) revert TooManyEntries();
+        if (init.cash == address(0)) revert InvalidAsset(address(0));
+        _checkTokens(init.assets, init.cash);
+
+        // A layout, never hashed; every count and width fits (checked above).
+        // forge-lint: disable-start(unsafe-typecast, encode-packed-collision)
+        packed = abi.encodePacked(
+            VERSION,
+            uint8(init.assets.length),
+            uint8(init.venues.length),
+            init.cash,
+            _decimals(init.cash),
+            _price(init.cashPrice, init.cash),
+            init.sequencerFeed,
+            init.sequencerGrace
+        );
+        for (uint256 i; i < init.assets.length; ++i) {
+            Asset memory listed = init.assets[i];
+            packed = abi.encodePacked(packed, listed.token, _decimals(listed.token), _price(listed.price, listed.token));
+        }
+
+        uint256 settingsAt = HEADER + init.assets.length * ASSET + init.venues.length * VENUE;
+        bytes memory settings;
+        for (uint256 i; i < init.venues.length; ++i) {
+            Venue memory listed = init.venues[i];
+            _checkVenue(init.venues, i);
+            IVenue(listed.adapter).validateSettings(listed.target, listed.settings);
+            if (listed.settings.length > type(uint16).max) revert InvalidVenue(listed.target);
+            packed = abi.encodePacked(
+                packed,
+                listed.adapter,
+                listed.target,
+                IVenue(listed.adapter).opaque() ? uint8(1) : uint8(0),
+                uint32(settingsAt + settings.length),
+                uint16(listed.settings.length)
+            );
+            settings = abi.encodePacked(settings, listed.settings);
+        }
+        packed = abi.encodePacked(packed, settings);
+        // forge-lint: disable-end(unsafe-typecast, encode-packed-collision)
+    }
+
+    // Reading a published catalog: `pack` wrote it, so every offset is in bounds.
+
+    function header(address catalog) internal view returns (Header memory h) {
+        bytes memory data = read(catalog, 0, HEADER);
+        h.assets = _u8(data, 1);
+        h.venues = _u8(data, 2);
+        h.cash = Entry({
+            token: _address(data, 3),
+            decimals: _u8(data, 23),
+            kind: _u8(data, 24),
+            marketHours: _u8(data, 25),
+            source: _address(data, 26),
+            feedDecimals: _u8(data, 46)
+        });
+        h.sequencerFeed = _address(data, 47);
+        h.sequencerGrace = _u32(data, 67);
+    }
+
+    /// @notice The `index`th asset.
+    function asset(address catalog, uint256 index) internal view returns (Entry memory) {
+        return entryAt(read(catalog, HEADER + index * ASSET, ASSET), 0);
+    }
+
+    /// @notice The asset entries from the `first`th to the `last`th, copied in one read: `entryAt` reads each, at
+    /// `(index - first) * ASSET`.
+    function assets(address catalog, uint256 first, uint256 last) internal view returns (bytes memory) {
+        return read(catalog, HEADER + first * ASSET, (last - first + 1) * ASSET);
+    }
+
+    /// @notice The asset entry at `offset` of `data`.
+    function entryAt(bytes memory data, uint256 offset) internal pure returns (Entry memory) {
+        return Entry({
+            token: _address(data, offset),
+            decimals: _u8(data, offset + 20),
+            kind: _u8(data, offset + 21),
+            marketHours: _u8(data, offset + 22),
+            source: _address(data, offset + 23),
+            feedDecimals: _u8(data, offset + 43)
+        });
+    }
+
+    /// @notice The `index`th venue: its adapter, its target, whether it's opaque, and where its settings are, given
+    /// the catalog's asset count.
+    function venue(address catalog, uint256 assetCount, uint256 index)
+        internal
+        view
+        returns (address adapter, address target, bool opaque, uint256 settingsAt, uint256 settingsLength)
+    {
+        bytes memory data = read(catalog, HEADER + assetCount * ASSET + index * VENUE, VENUE);
+        return (_address(data, 0), _address(data, 20), _u8(data, 40) == 1, _u32(data, 41), _u16(data, 45));
+    }
+
+    /// @notice `length` bytes of the catalog from `start`: the data after SSTORE2's leading `STOP` byte.
+    function read(address catalog, uint256 start, uint256 length) internal view returns (bytes memory data) {
+        assembly ("memory-safe") {
+            data := mload(0x40)
+            mstore(data, length)
+            extcodecopy(catalog, add(data, 0x20), add(start, 1), length)
+            mstore(0x40, and(add(add(data, 0x3f), length), not(0x1f)))
+        }
+    }
+
+    function _checkTokens(Asset[] memory listed, address cash) private pure {
+        for (uint256 i; i < listed.length; ++i) {
+            address token = listed[i].token;
+            if (token == address(0) || token == cash) revert InvalidAsset(token);
+            for (uint256 j; j < i; ++j) {
+                if (listed[j].token == token) revert InvalidAsset(token);
+            }
+        }
+    }
+
+    function _checkVenue(Venue[] memory venues, uint256 i) private pure {
+        Venue memory listed = venues[i];
+        if (listed.adapter == address(0) || listed.target == address(0)) revert InvalidVenue(listed.target);
+        for (uint256 j; j < i; ++j) {
+            if (venues[j].target == listed.target && venues[j].adapter == listed.adapter) {
+                revert InvalidVenue(listed.target);
+            }
+        }
+    }
+
+    /// @dev A price's packed bytes: kind (1), hours (1), source (20), feed decimals (1).
+    function _price(Price memory price, address token) private view returns (bytes memory) {
+        if (price.kind > SOURCE || price.marketHours > US_EQUITY) revert InvalidPrice(token);
+        if ((price.kind == UNPRICED) != (price.source == address(0))) revert InvalidPrice(token);
+        uint8 feedDecimals = 0;
+        if (price.kind == CHAINLINK) {
+            feedDecimals = _decimals(price.source);
+            if (feedDecimals > 18) revert InvalidPrice(token);
+        }
+        return abi.encodePacked(price.kind, price.marketHours, price.source, feedDecimals);
+    }
+
+    function _decimals(address token) private view returns (uint8 value) {
+        (bool ok, bytes memory result) = token.staticcall(abi.encodeWithSignature("decimals()"));
+        if (!ok || result.length < 32) revert InvalidDecimals(token);
+        uint256 decimals = abi.decode(result, (uint256));
+        if (decimals > 36) revert InvalidDecimals(token);
+        // At most 36 (checked above).
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return uint8(decimals);
+    }
+
+    // forge-lint: disable-start(unsafe-typecast)
+
+    function _word(bytes memory data, uint256 offset) private pure returns (uint256 value) {
+        assembly ("memory-safe") {
+            value := mload(add(add(data, 0x20), offset))
+        }
+    }
+
+    function _u8(bytes memory data, uint256 offset) private pure returns (uint8) {
+        return uint8(_word(data, offset) >> 248);
+    }
+
+    function _u16(bytes memory data, uint256 offset) private pure returns (uint16) {
+        return uint16(_word(data, offset) >> 240);
+    }
+
+    function _u32(bytes memory data, uint256 offset) private pure returns (uint32) {
+        return uint32(_word(data, offset) >> 224);
+    }
+
+    function _address(bytes memory data, uint256 offset) private pure returns (address) {
+        return address(uint160(_word(data, offset) >> 96));
+    }
+
+    // forge-lint: disable-end(unsafe-typecast)
+}

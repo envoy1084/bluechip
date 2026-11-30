@@ -3,6 +3,8 @@ pragma solidity 0.8.38;
 
 import {ERC20} from "solady/tokens/ERC20.sol";
 
+import {IPriceSource} from "../../src/interfaces/IPriceSource.sol";
+
 /// @notice Stand-ins at the edge for offline tests of `TradeGuard`: Base's B20 stocks are precompiles and its Chainlink
 /// feeds need their state, so neither can be etched. The fork tests run the real ones.
 /// @dev A token that can refuse to be read, so a test can show the guard never read it.
@@ -48,6 +50,7 @@ contract TestToken is ERC20 {
 
 /// @notice A Chainlink feed whose round a test sets, and which can refuse to be read.
 contract TestFeed {
+    uint8 public decimals = 8;
     int256 public answer;
     uint256 public startedAt;
     uint256 public updatedAt;
@@ -61,6 +64,10 @@ contract TestFeed {
 
     function setUnreadable(bool value) external {
         unreadable = value;
+    }
+
+    function setDecimals(uint8 value) external {
+        decimals = value;
     }
 
     function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80) {
@@ -101,5 +108,39 @@ contract TestRouter {
         require(amountOut >= params.amountOutMinimum, "too little received");
         TestToken(params.tokenIn).transferFrom(msg.sender, address(this), params.amountIn);
         TestToken(params.tokenOut).mint(params.recipient, amountOut);
+    }
+}
+
+/// @notice A price source whose quotes a test sets, or posts through `update` as a pull oracle's report would
+/// (`abi.encode(token, usd, updatedAt)`), and which can refuse to be read.
+contract TestPriceSource is IPriceSource {
+    struct Quote {
+        uint256 usd;
+        uint256 updatedAt;
+        bool open;
+    }
+
+    mapping(address token => Quote) public quotes;
+    uint256 public updates;
+    bool public unreadable;
+
+    function set(address token, uint256 usd, uint256 updatedAt, bool open) external {
+        quotes[token] = Quote(usd, updatedAt, open);
+    }
+
+    function setUnreadable(bool value) external {
+        unreadable = value;
+    }
+
+    function price(address token) external view returns (uint256, uint256, bool) {
+        require(!unreadable, "unreadable");
+        Quote memory quote = quotes[token];
+        return (quote.usd, quote.updatedAt, quote.open);
+    }
+
+    function update(bytes calldata report) external {
+        (address token, uint256 usd, uint256 updatedAt) = abi.decode(report, (address, uint256, uint256));
+        quotes[token] = Quote(usd, updatedAt, true);
+        ++updates;
     }
 }

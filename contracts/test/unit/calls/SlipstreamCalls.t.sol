@@ -17,7 +17,7 @@ contract SlipstreamCallsTest is Test {
 
     function setUp() public {
         calls = new CallsHarness();
-        calls.configure(Agents.encode(Agents.momentum()), Base.USDC);
+        calls.configure(Agents.momentumPools());
     }
 
     // `exactInputSingle`.

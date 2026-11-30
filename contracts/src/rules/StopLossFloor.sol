@@ -1,29 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {Valuation} from "../lib/Valuation.sol";
+import {Outcome} from "../lib/Outcome.sol";
 
 /// @title StopLossFloor
-/// @notice A stock the operation sold had Chainlink's price at or under the floor set for it, so a Stop-loss guard never
-/// sells at a good price. Buys are not affected.
+/// @notice An asset the operation sold was priced at or under the floor set for it, so a stop-loss guard never sells
+/// at a good price. Buys are not affected.
 library StopLossFloor {
-    /// @notice The highest price each stock may be sold at (USD, 8 decimals, Chainlink's scale), one per market in the
-    /// guard's order; 0 means the agent never sells that stock.
+    /// @notice The highest price each asset may be sold at (USD × 1e18 per whole token), one per asset of the agent in
+    /// its order; 0 means the agent never sells that asset.
     struct Config {
-        uint64[] floors;
+        uint128[] floors;
     }
 
-    /// @notice A stock the operation sold is priced above its floor.
+    /// @notice An asset the operation sold is priced above its floor.
     error AboveFloor(address token);
 
-    function check(Valuation memory valuation, Config memory limits) internal pure {
-        for (uint256 i = 0; i < valuation.holdings.length; ++i) {
-            if (valuation.holdings[i].afterward >= valuation.holdings[i].before) continue;
-
-            // A floor of 0 refuses every sale: `TradeGuard` values a stock only at a price above 0. The guard checks at
-            // configure that there is one floor per market.
-            if (valuation.holdings[i].price > limits.floors[valuation.holdings[i].index]) {
-                revert AboveFloor(valuation.holdings[i].token);
+    function check(Outcome memory outcome, Config memory limits) internal pure {
+        for (uint256 i = 0; i < outcome.holdings.length; ++i) {
+            if (outcome.holdings[i].afterward >= outcome.holdings[i].before) continue;
+            // A floor of 0 refuses every sale: assets are valued only at a price above 0. The configuration has one
+            // floor per asset, and this rule needs every tradable asset priced, so a sale always has a price here.
+            if (outcome.holdings[i].price > limits.floors[outcome.holdings[i].index]) {
+                revert AboveFloor(outcome.holdings[i].token);
             }
         }
     }

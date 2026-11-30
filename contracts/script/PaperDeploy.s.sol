@@ -3,6 +3,7 @@ pragma solidity 0.8.38;
 
 import {Script, console2} from "forge-std/Script.sol";
 
+import {TradeGuard} from "../src/TradeGuard.sol";
 import {ContractSpec, Contracts} from "./config/Contracts.sol";
 import {ListedStock, PaperListing} from "./config/PaperListing.sol";
 import {PaperAddresses, PaperExchange, SeedPrices} from "./lib/PaperExchange.sol";
@@ -12,8 +13,8 @@ interface IChainlinkFeed {
     function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80);
 }
 
-/// @notice Deploys paper money on Base Sepolia for the broadcasting operator: the paper exchange, then `TradePolicy`,
-/// `TradeGuard` and `RecoveryDelayPolicy` over paper's USDC and sequencer stub. Feeds never written start at Chainlink's
+/// @notice Deploys paper money on Base Sepolia for the broadcasting operator: the paper exchange, then bluechip's
+/// contracts (the same on every network) and paper's catalog. Feeds never written start at Chainlink's
 /// price on Base (read from a fork of Base, `BASE_RPC_URL`); the server's `PaperFeeds` moves them after. Safe to re-run.
 /// Usage: OPERATOR_PRIVATE_KEY=… PAPER_RPC_URL=… BASE_RPC_URL=… forge script script/PaperDeploy.s.sol --rpc-url paper
 ///        [--broadcast] [--sig "run(bool)" true] (Base's measured depth). `node scripts/bin.ts contracts deploy
@@ -37,11 +38,17 @@ contract PaperDeploy is Script {
         else vm.startBroadcast(key);
         (, address operator,) = vm.readCallers();
         PaperAddresses memory paper = PaperExchange.deploy(operator, prices, measuredDepth);
-        ContractSpec[] memory specs = Contracts.all(PaperExchange.network(operator));
+        ContractSpec[] memory specs = Contracts.all();
         for (uint256 i = 0; i < specs.length; ++i) {
             console2.log(specs[i].label, Contracts.deploy(specs[i]));
         }
+        address[3] memory adapters =
+            [Contracts.addressOf(specs[2]), Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4])];
+        address catalog =
+            TradeGuard(Contracts.addressOf(specs[0])).publish(abi.encode(PaperExchange.catalog(paper, adapters)));
         vm.stopBroadcast();
+
+        console2.log("paper catalog", catalog);
 
         console2.log("paper USDC", paper.usdc);
         console2.log("paper router", paper.router);

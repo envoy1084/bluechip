@@ -20,7 +20,7 @@ contract KyberCallsTest is Test {
 
     function setUp() public {
         calls = new CallsHarness();
-        calls.configure(Agents.encode(Agents.momentum()), Base.USDC);
+        calls.configure(Agents.momentumPools());
     }
 
     // Kyber's API's own routes.

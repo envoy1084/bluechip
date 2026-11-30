@@ -1,67 +1,110 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {LibBit} from "solady/utils/LibBit.sol";
+import {ERC4337} from "solady/accounts/ERC4337.sol";
 
-import {ExecutionPolicyBase} from "namera/hooks/ExecutionPolicyBase.sol";
+import {IExecutionPolicy} from "namera/hooks/interfaces/IExecutionPolicy.sol";
+import {IPolicy, IUserOpPolicy} from "namera/policies/interfaces/IPolicy.sol";
+import {VALIDATION_FAILED, VALIDATION_SUCCESS} from "namera/policies/lib/PolicyBase.sol";
 import {PolicyStorage} from "namera/policies/lib/PolicyStorage.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
+import {IPriceSource} from "./interfaces/IPriceSource.sol";
+import {
+    BOUNDS_LOSS,
+    IRuleSet,
+    NEEDS_ALL_PRICED,
+    NEEDS_PORTFOLIO,
+    NEEDS_TRADABLE_PRICED
+} from "./interfaces/IRuleSet.sol";
+import {IVenue} from "./interfaces/IVenue.sol";
+import {AgentConfig} from "./lib/AgentConfig.sol";
+import {Catalog} from "./lib/Catalog.sol";
 import {ConfigStore} from "./lib/ConfigStore.sol";
-import {GuardConfig} from "./lib/GuardConfig.sol";
+import {Judge} from "./lib/Judge.sol";
 import {Outcome} from "./lib/Outcome.sol";
+import {Prices} from "./lib/Prices.sol";
 import {TokenReads} from "./lib/TokenReads.sol";
-import {Valuation} from "./lib/Valuation.sol";
-import {CashReserve} from "./rules/CashReserve.sol";
-import {FairPrice} from "./rules/FairPrice.sol";
-import {Rebalance} from "./rules/Rebalance.sol";
-import {SlippageBudget} from "./rules/SlippageBudget.sol";
-import {StockCap} from "./rules/StockCap.sol";
-import {StopLossFloor} from "./rules/StopLossFloor.sol";
-import {TradeSize} from "./rules/TradeSize.sol";
 
 /// @title TradeGuard
-/// @notice bluechip's execution policy for an agent's session, run by Namera's `SessionHook` around each operation. It
-/// measures what the operation did to the account's balances, checks the moves (allowed stocks, the agent's direction,
-/// paid for in USDC), values them at Chainlink's prices, runs the agent's rules, and requires every approval the
-/// operation made to be spent to 0.
-/// @dev The configuration (`GuardConfig`, signed by the owner when the agent is locked: no admin key) is content-addressed
-/// (`ConfigStore`): deploying it at configure is execution-only, so the guard is configured by an owner operation
-/// installing or updating the session, never in enable mode. Its scope decides what is read: in the traded scope only
-/// the stocks the agent trades and Chainlink only for those that moved (enough for trade rules, since validation lets
-/// nothing else leave the account); in the portfolio scope every valued stock, as rules about the whole portfolio need.
-/// The rules are internal libraries (`src/rules/`), so running one is a jump, not a call.
+/// @notice bluechip's policy for an agent's session, in both of its slots: Smart Sessions' user operation policy
+/// (validation) and `SessionHook`'s execution policy (around the calls). An agent may only trade its assets against
+/// its catalog's cash or each other, through its venues, with exact approvals, every output paid to the account,
+/// within the most cash per asset per operation and per UTC day; after the calls, the guard measures what moved,
+/// values it when every asset that moved is priced, and runs the agent's rule sets.
+/// @dev Everything that varies is outside this contract: a catalog (published once through `publish`) lists a chain's
+/// cash, assets, prices and venues; venue adapters read swap calls; price sources price what Chainlink doesn't; rule
+/// sets judge outcomes. An agent's configuration (`AgentConfig`, signed by the account's owner when the agent is
+/// locked: no admin key) pins all of them by address. Configurations and catalogs are content-addressed
+/// (`ConfigStore`): deploying one is execution-only, so sessions are configured by owner operations, never in enable
+/// mode; validation only reads them.
 ///
-/// `postCheck` works from the context `preCheck` returned: the configuration, the balances before and the approvals,
-/// packed. `SessionHook` checks the context's hash between the two, and a caller handing in another context could only
-/// write its own state (the slippage ledger is keyed by the caller), so the configuration is loaded once.
-contract TradeGuard is ExecutionPolicyBase {
-    /// @notice Base's sequencer was down, or came back less than the grace period ago: prices can't be trusted.
-    error SequencerDown();
-    /// @notice The operation left an allowance of `token` to `spender`: a route took less than it was approved for.
-    error AllowanceLeft(address token, address spender);
-    /// @notice USDC left the account and no stock the guard reads arrived or left: a route paid someone else.
-    error CashWithoutStock();
+/// Both slots read the same stored configuration, so what validation allows and what the guard measures can't
+/// disagree. State is mappings whose innermost key is the account (associated with it under ERC-7562): the
+/// configuration pointers, and each agent's daily cash ledger, keyed by the agent under the hook that writes it, so no
+/// other caller of `postCheck` can charge it.
+contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
+    /// @notice One UTC day: the daily cash budget's period.
+    uint256 public constant DAY = 1 days;
 
     bytes4 internal constant APPROVE = 0x095ea7b3;
+    /// @dev `approve(address,uint256)`: a selector and two words.
     uint256 internal constant APPROVE_LENGTH = 4 + 2 * 32;
 
-    address public immutable USDC;
-    /// @notice Chainlink's L2 sequencer uptime feed (answer 0 while up, `startedAt` when that last changed).
-    address public immutable SEQUENCER_FEED;
-    uint256 public immutable SEQUENCER_GRACE;
-
-    /// @dev The data contract holding each session's configuration, per account.
+    /// @dev Each session's configuration, per account.
     mapping(bytes32 key => mapping(address account => address pointer)) internal $configs;
-    /// @dev Each agent's slippage ledger per account: `updatedAt << 128 | used`.
-    mapping(bytes32 key => mapping(address account => uint256 ledger)) internal $ledgers;
+    /// @dev Each agent's cash spent in its latest charged day, per account: `day << 128 | spent`.
+    mapping(bytes32 key => mapping(address account => uint256 word)) internal $spent;
 
-    // Deployed only by the deploy script, with the network's addresses: the CREATE2 address fixes them.
-    // forge-lint: disable-next-line(missing-zero-check)
-    constructor(address usdc, address sequencerFeed, uint256 sequencerGrace) {
-        USDC = usdc;
-        SEQUENCER_FEED = sequencerFeed;
-        SEQUENCER_GRACE = sequencerGrace;
+    /// @notice Whether a catalog was published here, so agents may point at it.
+    mapping(address catalog => bool) public isCatalog;
+
+    event CatalogPublished(address indexed catalog);
+
+    error CatalogNotPublished(address catalog);
+    /// @notice An agent's asset or venue index isn't in its catalog.
+    error NotInCatalog(uint256 index);
+    /// @notice A rule set needs what the configuration doesn't give it (`IRuleSet`'s `NEEDS_*` bits).
+    error NeedsNotMet(address ruleSet, uint256 needs);
+    /// @notice A venue's routes are opaque, and no rule set bounds what the agent loses.
+    error LossUnbounded();
+    /// @notice The operation left an allowance of `token` to `spender`: a route took less than it was approved for.
+    error AllowanceLeft(address token, address spender);
+    /// @notice Cash left the account and no asset moved: a route paid someone else.
+    error CashWithoutAsset();
+    /// @notice The agent spent more cash today than its daily budget.
+    error OverDailyCash();
+
+    /// @inheritdoc IPolicy
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IUserOpPolicy).interfaceId || interfaceId == type(IExecutionPolicy).interfaceId
+            || interfaceId == type(IPolicy).interfaceId || interfaceId == 0x01ffc9a7;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Catalogs and configurations
+    // ---------------------------------------------------------------------------------------------
+
+    /// @notice Publishes a catalog: validates `initData` (`abi.encode(Catalog.Init)`), stores it once, and lets agents
+    /// point at it. Anyone may publish; publishing the same catalog again changes nothing.
+    function publish(bytes calldata initData) external returns (address catalog) {
+        catalog = ConfigStore.store(Catalog.pack(initData));
+        if (isCatalog[catalog]) return catalog;
+        isCatalog[catalog] = true;
+        emit CatalogPublished(catalog);
+    }
+
+    /// @inheritdoc IPolicy
+    /// @dev `initData` is `abi.encode(AgentConfig.Init)`, checked against its catalog and its rule sets. Both slots
+    /// are initialized with the same configuration, which is stored once.
+    function initializeWithMultiplexer(address account, bytes32 configId, bytes calldata initData) external {
+        (bytes memory packed, AgentConfig.Init memory init) = AgentConfig.pack(initData);
+        _checkAgainstCatalog(init);
+        $configs[PolicyStorage.configKey(configId, msg.sender)][account] = ConfigStore.store(packed);
+        // The calls before are views (the catalog, its adapters, the rule sets' `validate`) and a data contract's
+        // deployment, which runs no code: nothing can re-enter.
+        // forge-lint: disable-next-line(reentrancy-events)
+        emit PolicySet(configId, msg.sender, account);
     }
 
     /// @notice The data contract holding the configuration `id` that `multiplexer` set for `account`, or 0.
@@ -69,169 +112,394 @@ contract TradeGuard is ExecutionPolicyBase {
         return $configs[PolicyStorage.configKey(id, multiplexer)][account];
     }
 
-    /// @notice What `account`'s agent has lost to prices under `multiplexer`, as of when its ledger was last written.
-    function slippageLedger(bytes32 agent, address multiplexer, address account)
+    /// @notice What `account`'s agent has spent in cash on the UTC day containing `time`, as `hook` charged it.
+    function spent(bytes32 agent, address hook, address account, uint256 time) external view returns (uint256) {
+        uint256 word = $spent[PolicyStorage.configKey(agent, hook)][account];
+        return word >> 128 == time / DAY ? uint128(word) : 0;
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Validation
+    // ---------------------------------------------------------------------------------------------
+
+    /// @inheritdoc IUserOpPolicy
+    /// @dev The calls: price updates for the agent's sourced assets first (no value, `IPriceSource.update`), then
+    /// approve and swap pairs. Anything else fails. Fails rather than reverts, so the bundler drops it at no cost.
+    function checkUserOpPolicy(bytes32 id, ERC4337.PackedUserOperation calldata userOp)
         external
         view
-        returns (uint256 used, uint256 updatedAt)
+        returns (uint256)
     {
-        uint256 word = $ledgers[PolicyStorage.configKey(agent, multiplexer)][account];
-        return (word & type(uint128).max, word >> 128);
+        address account = userOp.sender;
+        bytes memory config = _config(id, msg.sender, account);
+        address catalog = AgentConfig.catalog(config);
+        Catalog.Header memory header = Catalog.header(catalog);
+        Catalog.Entry[] memory assets = _assets(config, catalog);
+
+        UserOpCalls.Call[] memory calls = UserOpCalls.decode(userOp.callData, account);
+        uint256 first = 0;
+        while (first < calls.length && _isUpdate(calls[first], assets)) ++first;
+        uint256 rest = calls.length - first;
+        if (first > assets.length || rest == 0 || rest % 2 != 0 || rest / 2 > AgentConfig.maxPairs(config)) {
+            return VALIDATION_FAILED;
+        }
+
+        uint256[] memory bought = new uint256[](assets.length);
+        uint256 total = 0;
+        for (uint256 i = first; i < calls.length; i += 2) {
+            (bool ok, uint256 index, uint256 cashIn) =
+                _checkPair(config, header, catalog, assets, calls[i], calls[i + 1], account);
+            if (!ok) return VALIDATION_FAILED;
+            if (cashIn == 0) continue;
+            bought[index] += cashIn;
+            total += cashIn;
+        }
+
+        uint256 maxCashIn = AgentConfig.maxCashIn(config);
+        for (uint256 i; i < bought.length; ++i) {
+            if (bought[i] > maxCashIn) return VALIDATION_FAILED;
+        }
+        return _withinDailyCash(config, userOp, total) ? VALIDATION_SUCCESS : VALIDATION_FAILED;
     }
 
-    /// @dev `initData` is `abi.encode(GuardConfig.Init)`.
-    function _configure(bytes32 id, address multiplexer, address account, bytes calldata initData) internal override {
-        $configs[PolicyStorage.configKey(id, multiplexer)][account] =
-            ConfigStore.store(GuardConfig.pack(initData, USDC));
-    }
+    // ---------------------------------------------------------------------------------------------
+    // Execution
+    // ---------------------------------------------------------------------------------------------
 
-    /// @dev The context: `uint16` the configuration's length, the configuration, a word per balance read before the
-    /// calls (USDC, then each market's; 0 for one the traded scope doesn't read), then a word per approved token and a
-    /// word per its spender.
-    function _preCheck(bytes32 id, address multiplexer, address account, bytes calldata execData)
-        internal
+    /// @inheritdoc IExecutionPolicy
+    /// @dev The context: the configuration's pointer (20 bytes), a word per balance before the calls (cash, then each
+    /// of the agent's assets; 0 for one the scope doesn't measure), then a word per approved token and per spender.
+    function preCheck(bytes32 id, address account, bytes calldata execData)
+        external
         view
-        override
-        returns (bytes memory)
+        returns (bytes memory context)
     {
-        bytes memory config = _stored(id, multiplexer, account);
+        address pointer = _pointer(id, msg.sender, account);
+        bytes memory config = ConfigStore.load(pointer);
+        address catalog = AgentConfig.catalog(config);
+        Catalog.Entry[] memory assets = _assets(config, catalog);
 
-        uint256[] memory balances = new uint256[](GuardConfig.marketCount(config) + 1);
-        balances[0] = TokenReads.balanceOf(USDC, account);
-        for (uint256 left = GuardConfig.marketsRead(config); left != 0; left &= left - 1) {
-            uint256 i = LibBit.ffs(left);
-            (address token,) = GuardConfig.market(config, i);
-            balances[i + 1] = TokenReads.balanceOf(token, account);
+        uint256 measured = _measured(config);
+        uint256[] memory balances = new uint256[](assets.length + 1);
+        balances[0] = TokenReads.balanceOf(Catalog.header(catalog).cash.token, account);
+        for (uint256 i; i < assets.length; ++i) {
+            if ((measured >> i) & 1 == 1) balances[i + 1] = TokenReads.balanceOf(assets[i].token, account);
         }
 
         (address[] memory tokens, address[] memory spenders) = _approvals(execData, account);
-        // The configuration is at most 50 + 32 × 40 bytes and a rule body per kind, under 2¹⁶; the context is a layout
-        // only `_postCheck` reads back, never hashed for its parts.
-        // forge-lint: disable-next-line(unsafe-typecast, encode-packed-collision)
-        return abi.encodePacked(uint16(config.length), config, balances, tokens, spenders);
+        // A layout only `postCheck` reads back, never hashed for its parts.
+        // forge-lint: disable-next-line(encode-packed-collision)
+        return abi.encodePacked(pointer, balances, tokens, spenders);
     }
 
-    function _postCheck(bytes32, address multiplexer, address account, bytes calldata context) internal override {
-        uint256 balancesStart = 2 + uint16(bytes2(context[:2]));
-        bytes memory config = context[2:balancesStart];
-        uint256 approvalsStart = balancesStart + 32 * (GuardConfig.marketCount(config) + 1);
+    /// @inheritdoc IExecutionPolicy
+    function postCheck(bytes32, address account, bytes calldata context) external {
+        bytes memory config = ConfigStore.load(address(bytes20(context[:20])));
+        address catalog = AgentConfig.catalog(config);
+        Catalog.Header memory header = Catalog.header(catalog);
+        Catalog.Entry[] memory assets = _assets(config, catalog);
+        uint256 approvalsAt = 20 + 32 * (assets.length + 1);
 
-        bytes calldata approvals = context[approvalsStart:];
-        uint256 approvalCount = approvals.length / 64;
-        for (uint256 i = 0; i < approvalCount; ++i) {
-            address token = _address(approvals, i);
-            address spender = _address(approvals, approvalCount + i);
-            if (TokenReads.allowance(token, account, spender) != 0) revert AllowanceLeft(token, spender);
-        }
+        _checkAllowances(context[approvalsAt:], account);
 
-        (bool stockMoved, Outcome.Input memory input) = _measure(config, account, context[balancesStart:approvalsStart]);
-        // An operation that moved no stock has nothing for the rules to judge, unless USDC left: no agent operation
-        // pays out cash for nothing (gas paid in USDC is the paymaster's, after the operation), so a route that did,
+        Judge.Input memory input = _measure(config, header, assets, context[20:approvalsAt], account);
+        (uint256 moved, bool priced) = Judge.checkMoves(input);
+        // An operation that moved no asset has nothing for the rules to judge, unless cash left: no agent operation
+        // pays out cash for nothing (gas paid in cash is the paymaster's, after the operation), so a route that did,
         // through a venue validation can't read inside, is refused here.
-        if (!stockMoved) {
-            if (input.cashAfter < input.cashBefore) revert CashWithoutStock();
+        if (moved == 0) {
+            if (input.cashAfter < input.cashBefore) revert CashWithoutAsset();
             return;
         }
 
-        _checkSequencer();
-        _price(config, input);
-        (, Valuation memory valuation) = Outcome.value(input);
-        _runRules(config, valuation, PolicyStorage.configKey(GuardConfig.agent(config), multiplexer), account);
+        bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), msg.sender);
+        _chargeDailyCash(config, key, account, input);
+        if (priced) _price(header, assets, input);
+        Outcome memory outcome = Judge.value(input, priced);
+        _runRuleSets(config, key, account, outcome);
     }
 
-    /// @dev The balances after the calls against those before (a word each, as the context packs them), as `Outcome`'s
-    /// input: the stocks held or moved in the portfolio scope (one never held is worth nothing either side), only those
-    /// that moved in the traded scope; and whether any stock moved. Prices are left to `_price`.
-    function _measure(bytes memory config, address account, bytes calldata balancesBefore)
+    // ---------------------------------------------------------------------------------------------
+    // Internal: configuration
+    // ---------------------------------------------------------------------------------------------
+
+    /// @dev The configuration's catalog is published, its indices are in it, its rule sets accept their rules and get
+    /// what they need, and an opaque venue comes with a rule bounding loss.
+    function _checkAgainstCatalog(AgentConfig.Init memory init) private view {
+        if (!isCatalog[init.catalog]) revert CatalogNotPublished(init.catalog);
+        Catalog.Header memory header = Catalog.header(init.catalog);
+
+        IRuleSet.AssetInfo[] memory infos = new IRuleSet.AssetInfo[](init.assets.length);
+        bool allPriced = true;
+        bool tradablePriced = true;
+        for (uint256 i; i < init.assets.length; ++i) {
+            if (init.assets[i] >= header.assets) revert NotInCatalog(init.assets[i]);
+            bool priced = Catalog.asset(init.catalog, init.assets[i]).kind != Catalog.UNPRICED;
+            bool tradable = (init.tradable >> i) & 1 == 1;
+            infos[i] = IRuleSet.AssetInfo(priced, tradable);
+            if (!priced) {
+                allPriced = false;
+                if (tradable) tradablePriced = false;
+            }
+        }
+
+        bool opaque = false;
+        for (uint256 i; i < init.venues.length; ++i) {
+            if (init.venues[i] >= header.venues) revert NotInCatalog(init.venues[i]);
+            (,, bool venueOpaque,,) = Catalog.venue(init.catalog, header.assets, init.venues[i]);
+            if (venueOpaque) opaque = true;
+        }
+
+        uint256 bounds = 0;
+        for (uint256 i; i < init.ruleSets.length; ++i) {
+            AgentConfig.RuleSet memory listed = init.ruleSets[i];
+            (uint256 needs, uint256 setBounds) = IRuleSet(listed.ruleSet).validate(listed.rules, infos, init.scope);
+            bool met = (needs & NEEDS_PORTFOLIO == 0 || init.scope == AgentConfig.PORTFOLIO)
+                && (needs & NEEDS_ALL_PRICED == 0 || allPriced)
+                && (needs & NEEDS_TRADABLE_PRICED == 0 || tradablePriced);
+            if (!met) revert NeedsNotMet(listed.ruleSet, needs);
+            bounds |= setBounds;
+        }
+        if (opaque && bounds & BOUNDS_LOSS == 0) revert LossUnbounded();
+    }
+
+    function _pointer(bytes32 id, address multiplexer, address account) private view returns (address pointer) {
+        pointer = $configs[PolicyStorage.configKey(id, multiplexer)][account];
+        if (pointer == address(0)) revert PolicyNotInitialized(id, multiplexer, account);
+    }
+
+    function _config(bytes32 id, address multiplexer, address account) private view returns (bytes memory) {
+        return ConfigStore.load(_pointer(id, multiplexer, account));
+    }
+
+    /// @dev The agent's assets as its catalog lists them, copied in one read of the range they span.
+    function _assets(bytes memory config, address catalog) private view returns (Catalog.Entry[] memory entries) {
+        uint256 count = AgentConfig.assetCount(config);
+        entries = new Catalog.Entry[](count);
+        if (count == 0) return entries;
+        uint256 first = AgentConfig.assetAt(config, 0);
+        bytes memory table = Catalog.assets(catalog, first, AgentConfig.assetAt(config, count - 1));
+        for (uint256 i; i < count; ++i) {
+            entries[i] = Catalog.entryAt(table, (AgentConfig.assetAt(config, i) - first) * Catalog.ASSET);
+        }
+    }
+
+    /// @dev The agent's assets the scope measures, a bit each: those it trades, or all of them in the portfolio scope.
+    function _measured(bytes memory config) private pure returns (uint256) {
+        if (AgentConfig.scope(config) == AgentConfig.PORTFOLIO) return (1 << AgentConfig.assetCount(config)) - 1;
+        return AgentConfig.tradable(config);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Internal: validation
+    // ---------------------------------------------------------------------------------------------
+
+    /// @dev A price update: no value, `IPriceSource.update`, to the source of one of the agent's sourced assets.
+    function _isUpdate(UserOpCalls.Call memory call, Catalog.Entry[] memory assets) private pure returns (bool) {
+        if (call.value != 0 || call.data.length < 4 || _selector(call.data) != IPriceSource.update.selector) {
+            return false;
+        }
+        for (uint256 i; i < assets.length; ++i) {
+            if (assets[i].kind == Catalog.SOURCE && assets[i].source == call.target) return true;
+        }
+        return false;
+    }
+
+    /// @dev An exact approve and the swap it pays for. Returns the agent's asset a buy buys and the cash it spends
+    /// (0 for a sell or a switch).
+    function _checkPair(
+        bytes memory config,
+        Catalog.Header memory header,
+        address catalog,
+        Catalog.Entry[] memory assets,
+        UserOpCalls.Call memory approval,
+        UserOpCalls.Call memory swapCall,
+        address account
+    ) private view returns (bool ok, uint256 index, uint256 cashIn) {
+        if (approval.value != 0 || swapCall.value != 0) return (false, 0, 0);
+        if (approval.data.length != APPROVE_LENGTH || _selector(approval.data) != APPROVE) return (false, 0, 0);
+
+        (bool found, bool opaque, IVenue.Swap memory swap) = _decode(config, header, catalog, swapCall, account);
+        if (!found) return (false, 0, 0);
+        (address spender, uint256 approved) = abi.decode(_args(approval.data), (address, uint256));
+        if (approval.target != swap.tokenIn || spender != swap.spender || approved != swap.amountIn) {
+            return (false, 0, 0);
+        }
+        return _checkKind(config, header.cash.token, assets, swap, opaque);
+    }
+
+    /// @dev The swap one of the agent's venues reads `swapCall` as: the first venue whose target it calls and whose
+    /// adapter accepts it.
+    function _decode(
+        bytes memory config,
+        Catalog.Header memory header,
+        address catalog,
+        UserOpCalls.Call memory swapCall,
+        address account
+    ) private view returns (bool found, bool opaque, IVenue.Swap memory swap) {
+        uint256 venues = AgentConfig.venueCount(config);
+        for (uint256 i; i < venues; ++i) {
+            (address adapter, address target, bool venueOpaque, uint256 settingsAt, uint256 length) =
+                Catalog.venue(catalog, header.assets, AgentConfig.venueAt(config, i));
+            if (target != swapCall.target) continue;
+            // An adapter that fails to read the call refuses it, as any other venue's would.
+            try IVenue(adapter)
+                .decode(target, swapCall.data, account, Catalog.read(catalog, settingsAt, length)) returns (
+                bool ok, IVenue.Swap memory decoded
+            ) {
+                if (ok) return (true, venueOpaque, decoded);
+            } catch {}
+        }
+    }
+
+    /// @dev A buy (cash to an asset), a sell (an asset to cash) or a switch (an asset to another, both priced), of
+    /// tradable assets, allowed by the mode; an opaque venue only for priced assets, whose loss the rules can bound.
+    function _checkKind(
+        bytes memory config,
+        address cash,
+        Catalog.Entry[] memory assets,
+        IVenue.Swap memory swap,
+        bool opaque
+    ) private pure returns (bool ok, uint256 index, uint256 cashIn) {
+        uint256 tradable = AgentConfig.tradable(config);
+        uint8 mode = AgentConfig.mode(config);
+        (bool inIsAsset, uint256 inIndex) = _indexOf(assets, swap.tokenIn, tradable);
+        (bool outIsAsset, uint256 outIndex) = _indexOf(assets, swap.tokenOut, tradable);
+
+        if (swap.tokenIn == cash && outIsAsset) {
+            if (mode == AgentConfig.SELL || (opaque && assets[outIndex].kind == Catalog.UNPRICED)) {
+                return (false, 0, 0);
+            }
+            return (true, outIndex, swap.amountIn);
+        }
+        if (inIsAsset && swap.tokenOut == cash) {
+            return (mode != AgentConfig.BUY && !(opaque && assets[inIndex].kind == Catalog.UNPRICED), 0, 0);
+        }
+        if (inIsAsset && outIsAsset) {
+            bool priced = assets[inIndex].kind != Catalog.UNPRICED && assets[outIndex].kind != Catalog.UNPRICED;
+            return (mode == AgentConfig.BOTH && priced, 0, 0);
+        }
+        return (false, 0, 0);
+    }
+
+    /// @dev Whether the operation's buys fit what's left of the agent's day, read from the hook's ledger. Only when the
+    /// operation states its time (validation can't read the clock); the guard charges the day in execution anyway.
+    function _withinDailyCash(bytes memory config, ERC4337.PackedUserOperation calldata userOp, uint256 buys)
         private
         view
-        returns (bool moved, Outcome.Input memory input)
+        returns (bool)
     {
-        bool traded = GuardConfig.scope(config) == GuardConfig.TRADED;
-        uint256 markets = GuardConfig.marketCount(config);
-        uint256 tradable = GuardConfig.tradable(config);
-        input.mode = GuardConfig.mode(config);
-        input.prices = GuardConfig.prices(config);
+        if (buys == 0) return true;
+        (bool hasTime, uint256 time) = UserOpCalls.timestamp(userOp.callData);
+        if (!hasTime) return true;
+        bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), AgentConfig.hook(config));
+        uint256 word = $spent[key][userOp.sender];
+        uint256 used = word >> 128 == time / DAY ? uint128(word) : 0;
+        return used + buys <= AgentConfig.dailyCash(config);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Internal: execution
+    // ---------------------------------------------------------------------------------------------
+
+    /// @dev The balances after the calls against those before (a word each, as the context packs them), for `Judge`.
+    function _measure(
+        bytes memory config,
+        Catalog.Header memory header,
+        Catalog.Entry[] memory assets,
+        bytes calldata balancesBefore,
+        address account
+    ) private view returns (Judge.Input memory input) {
+        input.mode = AgentConfig.mode(config);
+        input.prices = AgentConfig.prices(config);
+        input.portfolio = AgentConfig.scope(config) == AgentConfig.PORTFOLIO;
         input.cashBefore = _word(balancesBefore, 0);
-        input.cashAfter = TokenReads.balanceOf(USDC, account);
+        input.cashAfter = TokenReads.balanceOf(header.cash.token, account);
+        input.cashDecimals = header.cash.decimals;
         input.time = block.timestamp;
 
-        // Room for a pointer per market, without the zeroed struct `new` would build for each: every slot used is set
-        // below, and the length is cut to those.
-        Outcome.Stock[] memory stocks;
-        assembly ("memory-safe") {
-            stocks := mload(0x40)
-            mstore(stocks, markets)
-            mstore(0x40, add(stocks, shl(5, add(markets, 1))))
-        }
-        uint256 judged = 0;
-        for (uint256 left = GuardConfig.marketsRead(config); left != 0; left &= left - 1) {
-            uint256 i = LibBit.ffs(left);
-            (address token,) = GuardConfig.market(config, i);
-            uint256 afterward = TokenReads.balanceOf(token, account);
-            uint256 previous = _word(balancesBefore, i + 1);
-            if (afterward != previous) moved = true;
-            if (traded ? afterward == previous : afterward == 0 && previous == 0) continue;
-            stocks[judged++] = Outcome.Stock({
+        uint256 measured = _measured(config);
+        uint256 tradable = AgentConfig.tradable(config);
+        input.assets = new Judge.Asset[](assets.length);
+        uint256 count = 0;
+        for (uint256 i; i < assets.length; ++i) {
+            if ((measured >> i) & 1 == 0) continue;
+            Catalog.Entry memory entry = assets[i];
+            input.assets[count++] = Judge.Asset({
                 index: i,
-                token: token,
-                allowed: (tradable >> i) & 1 == 1,
-                before: previous,
-                afterward: afterward,
+                token: entry.token,
+                decimals: entry.decimals,
+                priced: entry.kind != Catalog.UNPRICED,
+                tradable: (tradable >> i) & 1 == 1,
+                before: _word(balancesBefore, i + 1),
+                afterward: TokenReads.balanceOf(entry.token, account),
                 price: 0,
-                updatedAt: 0
+                updatedAt: 0,
+                open: false
             });
         }
+        Judge.Asset[] memory measuredAssets = input.assets;
         assembly ("memory-safe") {
-            mstore(stocks, judged)
-        }
-        input.stocks = stocks;
-    }
-
-    /// @dev Chainlink's price for every stock judged: each was held before or after.
-    function _price(bytes memory config, Outcome.Input memory input) private view {
-        for (uint256 i = 0; i < input.stocks.length; ++i) {
-            Outcome.Stock memory stock = input.stocks[i];
-            (, address feed) = GuardConfig.market(config, stock.index);
-            (stock.price,, stock.updatedAt) = TokenReads.latestRound(feed);
+            mstore(measuredAssets, count)
         }
     }
 
-    /// @dev The agent's rules, in the order the owner listed them; the first broken one reverts with its own error.
-    function _runRules(bytes memory config, Valuation memory valuation, bytes32 key, address account) private {
-        uint256 offset = GuardConfig.firstRule(config);
-        uint256 rules = GuardConfig.ruleCount(config);
-        for (uint256 i = 0; i < rules; ++i) {
-            (uint8 kind, uint256 next) = GuardConfig.ruleAt(config, offset);
-            if (kind == GuardConfig.TRADE_SIZE) {
-                TradeSize.check(valuation, GuardConfig.tradeSize(config, offset));
-            } else if (kind == GuardConfig.FAIR_PRICE) {
-                FairPrice.check(valuation, GuardConfig.fairPrice(config, offset));
-            } else if (kind == GuardConfig.STOCK_CAP) {
-                StockCap.check(valuation, GuardConfig.stockCap(config, offset));
-            } else if (kind == GuardConfig.CASH_RESERVE) {
-                CashReserve.check(valuation, GuardConfig.cashReserve(config, offset));
-            } else if (kind == GuardConfig.STOP_LOSS_FLOOR) {
-                StopLossFloor.check(valuation, GuardConfig.stopLossFloor(config, offset));
-            } else if (kind == GuardConfig.REBALANCE) {
-                Rebalance.check(valuation, GuardConfig.rebalance(config, offset));
-            } else if (valuation.lost != 0) {
-                // Written only when the operation lost something: each write decays the whole ledger and rounds up,
-                // so rewriting it on every lossless trade would compound the decay and slow it past the window.
-                uint256 ledger = $ledgers[key][account];
-                uint256 used = SlippageBudget.charge(
-                    ledger & type(uint128).max, ledger >> 128, valuation, GuardConfig.slippageBudget(config, offset)
-                );
-                $ledgers[key][account] = (valuation.time << 128) | used;
-            }
+    /// @dev Charges the cash the operation spent to the agent's day, reverting past its daily budget.
+    function _chargeDailyCash(bytes memory config, bytes32 key, address account, Judge.Input memory input) private {
+        if (input.cashAfter >= input.cashBefore) return;
+        uint256 cost = input.cashBefore - input.cashAfter;
+        uint256 day = input.time / DAY;
+        uint256 word = $spent[key][account];
+        uint256 used = (word >> 128 == day ? uint128(word) : 0) + cost;
+        if (used > AgentConfig.dailyCash(config)) revert OverDailyCash();
+        // At most the daily budget, a `uint128` (checked above).
+        $spent[key][account] = day << 128 | used;
+    }
+
+    /// @dev The prices a priced operation is valued at: cash's, and each measured asset's that `Judge` needs, after
+    /// checking the chain's sequencer.
+    function _price(Catalog.Header memory header, Catalog.Entry[] memory assets, Judge.Input memory input)
+        private
+        view
+    {
+        Prices.checkSequencer(header.sequencerFeed, header.sequencerGrace, input.time);
+
+        uint256 cashUpdatedAt;
+        (input.cashPrice, cashUpdatedAt,) = Prices.read(header.cash, input.time);
+        if (input.time > cashUpdatedAt && input.time - cashUpdatedAt > input.prices.pausedAge) {
+            revert Judge.PricesStale(header.cash.token);
+        }
+
+        for (uint256 i; i < input.assets.length; ++i) {
+            Judge.Asset memory asset = input.assets[i];
+            if (!Judge.needsPrice(input, asset)) continue;
+            (asset.price, asset.updatedAt, asset.open) = Prices.read(assets[asset.index], input.time);
+        }
+    }
+
+    function _runRuleSets(bytes memory config, bytes32 key, address account, Outcome memory outcome) private {
+        uint256 offset = AgentConfig.firstRuleSet(config);
+        uint256 count = AgentConfig.ruleSetCount(config);
+        for (uint256 i; i < count; ++i) {
+            (address ruleSet, uint256 rulesAt, uint256 length, uint256 next) = AgentConfig.ruleSetAt(config, offset);
+            IRuleSet(ruleSet).check(key, account, _slice(config, rulesAt, length), outcome);
             offset = next;
         }
     }
 
-    /// @dev The tokens and spenders of every `approve` the operation makes. B20's `permit` takes only ECDSA signatures,
-    /// which a smart account can't give, so a stock's allowances change only by the account's own `approve`. USDC's
-    /// `permit` also takes ERC-1271 signatures: the agent's session may sign one only for Circle's paymaster, capped
-    /// at a dollar (`Session.ts`), so those allowances stay outside this check by design. Widening what the session
+    function _checkAllowances(bytes calldata approvals, address account) private view {
+        uint256 count = approvals.length / 64;
+        for (uint256 i = 0; i < count; ++i) {
+            address token = address(bytes20(approvals[32 * i + 12:32 * i + 32]));
+            address spender = address(bytes20(approvals[32 * (count + i) + 12:32 * (count + i) + 32]));
+            if (TokenReads.allowance(token, account, spender) != 0) revert AllowanceLeft(token, spender);
+        }
+    }
+
+    /// @dev The tokens and spenders of every `approve` the operation makes. A stock's allowances change only by the
+    /// account's own `approve` (a smart account can't give `permit`'s ECDSA signatures). USDC's `permit` also takes
+    /// ERC-1271 signatures: the agent's session may sign one only for Circle's paymaster, capped at a dollar
+    /// (`packages/chain`'s sessions), so those allowances stay outside this check by design; widening what a session
     /// may sign widens this guard's trust boundary.
     function _approvals(bytes calldata execData, address account)
         private
@@ -244,9 +512,7 @@ contract TradeGuard is ExecutionPolicyBase {
         uint256 count = 0;
         for (uint256 i = 0; i < calls.length; ++i) {
             bytes memory data = calls[i].data;
-            // The selector: the data's first 4 bytes.
-            // forge-lint: disable-next-line(unsafe-typecast)
-            if (data.length != APPROVE_LENGTH || bytes4(data) != APPROVE) continue;
+            if (data.length != APPROVE_LENGTH || _selector(data) != APPROVE) continue;
             address spender;
             assembly ("memory-safe") {
                 // The word after the selector, cut to an address as the token's ABI decoder reads it.
@@ -261,27 +527,41 @@ contract TradeGuard is ExecutionPolicyBase {
         }
     }
 
-    function _stored(bytes32 id, address multiplexer, address account) private view returns (bytes memory) {
-        address pointer = $configs[PolicyStorage.configKey(id, multiplexer)][account];
-        if (pointer == address(0)) revert PolicyNotInitialized(id, multiplexer, account);
-        return ConfigStore.load(pointer);
+    // ---------------------------------------------------------------------------------------------
+    // Internal: bytes
+    // ---------------------------------------------------------------------------------------------
+
+    /// @dev Whether `token` is one of the agent's tradable assets, and its position.
+    function _indexOf(Catalog.Entry[] memory assets, address token, uint256 tradable)
+        private
+        pure
+        returns (bool, uint256)
+    {
+        for (uint256 i; i < assets.length; ++i) {
+            if (assets[i].token == token) return ((tradable >> i) & 1 == 1, i);
+        }
+        return (false, 0);
     }
 
-    /// @dev The `index`th word of `data`.
+    function _selector(bytes memory data) private pure returns (bytes4 value) {
+        assembly ("memory-safe") {
+            value := mload(add(data, 0x20))
+        }
+    }
+
+    /// @dev A call's arguments: its data after the selector.
+    function _args(bytes memory data) private pure returns (bytes memory args) {
+        return _slice(data, 4, data.length - 4);
+    }
+
+    function _slice(bytes memory data, uint256 start, uint256 length) private pure returns (bytes memory part) {
+        part = new bytes(length);
+        assembly ("memory-safe") {
+            mcopy(add(part, 0x20), add(add(data, 0x20), start), length)
+        }
+    }
+
     function _word(bytes calldata data, uint256 index) private pure returns (uint256) {
         return uint256(bytes32(data[32 * index:32 * index + 32]));
-    }
-
-    /// @dev The address in the `index`th word of `data`: its low 20 bytes, as `abi.encodePacked` pads an `address[]`.
-    function _address(bytes calldata data, uint256 index) private pure returns (address) {
-        return address(bytes20(data[32 * index + 12:32 * index + 32]));
-    }
-
-    function _checkSequencer() private view {
-        (int256 answer, uint256 startedAt,) = TokenReads.latestRound(SEQUENCER_FEED);
-        // A `startedAt` of 0 is a round the feed never filled: nothing says how long the sequencer has been up.
-        // The grace is an hour: a sequencer's few seconds of timestamp leeway don't matter.
-        // forge-lint: disable-next-line(block-timestamp)
-        if (answer != 0 || startedAt == 0 || block.timestamp - startedAt <= SEQUENCER_GRACE) revert SequencerDown();
     }
 }

@@ -30,7 +30,7 @@ contract DeployForkTest is Test {
     function testFork_theDeployPlacesEveryContractWhereItsPredicted() public {
         new Deploy().run();
 
-        ContractSpec[] memory specs = Contracts.all(Contracts.base());
+        ContractSpec[] memory specs = Contracts.all();
         for (uint256 i = 0; i < specs.length; ++i) {
             assertGt(Contracts.addressOf(specs[i]).code.length, 0, specs[i].label);
         }

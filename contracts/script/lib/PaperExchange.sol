@@ -3,6 +3,8 @@ pragma solidity 0.8.38;
 
 import {LibString} from "solady/utils/LibString.sol";
 
+import {Catalog} from "../../src/lib/Catalog.sol";
+import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
 import {PaperFactory} from "../../src/paper/PaperFactory.sol";
 import {PaperFeed} from "../../src/paper/PaperFeed.sol";
@@ -57,7 +59,48 @@ library PaperExchange {
         paper = _addresses(specs(operator));
     }
 
-    /// @notice Paper's network: its USDC and its sequencer stub, which `TradePolicy` and `TradeGuard` are built over.
+    /// @notice Paper's catalog: Test USDC; every paper stock, a US equity on its paper feed, in `PaperListing` order;
+    /// the router as a Slipstream venue over every pool paper lists (single pools and paths), the Kyber copy and the
+    /// 0x copy, read by `adapters` (Slipstream's, Kyber's, 0x's).
+    function catalog(PaperAddresses memory paper, address[3] memory adapters)
+        internal
+        pure
+        returns (Catalog.Init memory init)
+    {
+        init.version = Catalog.VERSION;
+        init.cash = paper.usdc;
+        init.sequencerFeed = paper.sequencerFeed;
+        init.sequencerGrace = uint32(Contracts.SEQUENCER_GRACE);
+        init.assets = new Catalog.Asset[](paper.stocks.length);
+        bytes memory pools = abi.encodePacked(
+            SlipstreamCalls.poolKey(paper.usdc, paper.weth, PaperListing.USDC_WETH_SPACING),
+            SlipstreamCalls.poolKey(paper.usdc, paper.cbBtc, PaperListing.USDC_CBBTC_SPACING)
+        );
+        for (uint256 i; i < paper.stocks.length; ++i) {
+            PaperStock memory listed = paper.stocks[i];
+            init.assets[i] =
+                Catalog.Asset(listed.token, Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listed.feed));
+            pools = abi.encodePacked(
+                pools, SlipstreamCalls.poolKey(paper.usdc, listed.token, PaperListing.STOCK_USDC_SPACING)
+            );
+            if (_listed(PaperListing.wethPaired(), listed.symbol)) {
+                pools = abi.encodePacked(
+                    pools, SlipstreamCalls.poolKey(paper.weth, listed.token, PaperListing.STOCK_WETH_SPACING)
+                );
+            }
+            if (_listed(PaperListing.cbBtcPaired(), listed.symbol)) {
+                pools = abi.encodePacked(
+                    pools, SlipstreamCalls.poolKey(paper.cbBtc, listed.token, PaperListing.STOCK_CBBTC_SPACING)
+                );
+            }
+        }
+        init.venues = new Catalog.Venue[](3);
+        init.venues[0] = Catalog.Venue(adapters[0], paper.router, abi.encodePacked(uint8(3), pools));
+        init.venues[1] = Catalog.Venue(adapters[1], paper.aggregator, "");
+        init.venues[2] = Catalog.Venue(adapters[2], paper.allowanceHolder, abi.encodePacked(paper.settler));
+    }
+
+    /// @notice Paper's network: its USDC and its sequencer stub, which its catalog is built over.
     function network(address operator) internal view returns (Network memory) {
         PaperAddresses memory paper = predict(operator);
         return Network(Contracts.BASE_SEPOLIA, paper.usdc, paper.sequencerFeed, Contracts.SEQUENCER_GRACE);
@@ -192,6 +235,13 @@ library PaperExchange {
     }
 
     /// @dev Writes `prices` to every feed never written (round 0), in one push.
+    function _listed(string[] memory symbols, string memory symbol) private pure returns (bool) {
+        for (uint256 i; i < symbols.length; ++i) {
+            if (LibString.eq(symbols[i], symbol)) return true;
+        }
+        return false;
+    }
+
     function _seed(PaperAddresses memory paper, SeedPrices memory prices) private {
         uint256 count = paper.stocks.length + 2;
         PaperFeed[] memory feeds = new PaperFeed[](count);

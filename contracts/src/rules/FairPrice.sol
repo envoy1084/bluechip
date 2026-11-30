@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {Outcome} from "../lib/Outcome.sol";
 import {TradeMath} from "../lib/TradeMath.sol";
-import {Valuation} from "../lib/Valuation.sol";
 
 /// @title FairPrice
-/// @notice The whole operation loses at most the collar of what it traded, against Chainlink's prices: a tighter collar
-/// while a traded price is paused (weekends and holidays).
+/// @notice The whole operation loses at most the collar of what it traded, against the prices: a tighter collar while
+/// a traded price is paused (a closed market). An unpriced operation passes: there is no price to be fair to.
 library FairPrice {
     /// @notice The collar in basis points, live and paused.
     struct Config {
@@ -14,11 +14,16 @@ library FairPrice {
         uint16 pausedCollarBps;
     }
 
-    /// @notice The operation lost more against Chainlink's prices than the collar allows.
+    /// @notice The operation lost more against the prices than the collar allows.
     error UnfairPrice();
 
-    function check(Valuation memory valuation, Config memory limits) internal pure {
-        uint256 collar = valuation.paused ? limits.pausedCollarBps : limits.collarBps;
-        if (valuation.lost * TradeMath.BPS > collar * valuation.traded) revert UnfairPrice();
+    function valid(Config memory limits) internal pure returns (bool) {
+        return limits.collarBps <= TradeMath.BPS && limits.pausedCollarBps <= TradeMath.BPS;
+    }
+
+    function check(Outcome memory outcome, Config memory limits) internal pure {
+        if (!outcome.priced) return;
+        uint256 collar = outcome.paused ? limits.pausedCollarBps : limits.collarBps;
+        if (outcome.lost * TradeMath.BPS > collar * outcome.traded) revert UnfairPrice();
     }
 }

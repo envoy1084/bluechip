@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {Judge} from "../../src/lib/Judge.sol";
 import {Outcome} from "../../src/lib/Outcome.sol";
-import {Valuation} from "../../src/lib/Valuation.sol";
+import {Prices} from "../../src/lib/Prices.sol";
 import {CashReserve} from "../../src/rules/CashReserve.sol";
 import {FairPrice} from "../../src/rules/FairPrice.sol";
 import {Rebalance} from "../../src/rules/Rebalance.sol";
@@ -11,7 +13,8 @@ import {StockCap} from "../../src/rules/StockCap.sol";
 import {TradeSize} from "../../src/rules/TradeSize.sol";
 
 /// @notice One operation as the shared vectors (`test/vectors.json`) describe it: every setting of every rule, the
-/// account's cash and stocks before and after, and its slippage ledger.
+/// account's cash and stocks before and after, and its slippage ledger. Frozen in the units it was written in: dollars
+/// with USDC's 6 decimals, prices with Chainlink's 8, shares with 8; `GuardPipeline` converts.
 library GuardVector {
     struct Settings {
         uint8 mode;
@@ -53,25 +56,35 @@ library GuardVector {
     }
 }
 
-/// @notice `TradeGuard`'s checks without a chain: `Outcome`, then the rules in the order a full session runs them
-/// (trade size, fair price, stock cap, cash reserve, rebalance for a Rebalancer, slippage budget).
+/// @notice `TradeGuard`'s checks without a chain, on a vector: `Judge` (every stock listed is measured and priced,
+/// as in the portfolio scope), then `StandardRules`' rules in the order a full session runs them (trade size, fair
+/// price, stock cap, cash reserve, rebalance for a Rebalancer, slippage budget).
 contract GuardPipeline {
-    /// @notice Whether a stock moved, and the slippage ledger's new loss; reverts with the first broken rule.
+    /// @dev The vectors' mode for a Rebalancer, which the guard runs as both ways with the rebalance rule.
+    uint8 internal constant REBALANCER = 3;
+    /// @dev USDC units (1e6) to USD × 1e18, and Chainlink's 8-decimal prices to 18.
+    uint256 internal constant DOLLARS = 1e12;
+    uint256 internal constant PRICE = 1e10;
+
+    /// @notice Whether a stock moved, and the slippage ledger's new loss (USD × 1e18); reverts with the first broken
+    /// rule.
     function check(GuardVector.Input memory input) public pure returns (bool traded, uint256 slippageUsed) {
         GuardVector.Settings memory s = input.settings;
-        (bool moved, Valuation memory valuation) = Outcome.value(outcome(input));
-        if (!moved) return (false, input.slippageUsed);
+        Judge.Input memory judged = judgeInput(input);
+        (uint256 moved, bool priced) = Judge.checkMoves(judged);
+        if (moved == 0) return (false, input.slippageUsed * DOLLARS);
+        Outcome memory outcome = Judge.value(judged, priced);
 
-        TradeSize.check(valuation, TradeSize.Config(s.minTradeUsd, s.maxTradeUsd));
-        FairPrice.check(valuation, FairPrice.Config(s.collarBps, s.pausedCollarBps));
-        StockCap.check(valuation, StockCap.Config(s.maxInOneStockBps));
-        CashReserve.check(valuation, CashReserve.Config(s.cashReserveBps));
-        if (s.mode == Outcome.REBALANCE) Rebalance.check(valuation, rebalanceConfig(input));
+        TradeSize.check(outcome, TradeSize.Config(uint128(s.minTradeUsd * DOLLARS), uint128(s.maxTradeUsd * DOLLARS)));
+        FairPrice.check(outcome, FairPrice.Config(s.collarBps, s.pausedCollarBps));
+        StockCap.check(outcome, StockCap.Config(s.maxInOneStockBps));
+        CashReserve.check(outcome, CashReserve.Config(s.cashReserveBps));
+        if (s.mode == REBALANCER) Rebalance.check(outcome, rebalanceConfig(input));
         uint256 used = SlippageBudget.charge(
-            input.slippageUsed,
+            input.slippageUsed * DOLLARS,
             input.slippageUpdatedAt,
-            valuation,
-            SlippageBudget.Config(s.slippageBudgetUsd, s.slippageWindow)
+            outcome,
+            SlippageBudget.Config(uint128(s.slippageBudgetUsd * DOLLARS), s.slippageWindow)
         );
         return (true, used);
     }
@@ -93,20 +106,34 @@ contract GuardPipeline {
         config.collarBps = s.collarBps;
     }
 
-    /// @notice The vector as `Outcome`'s input, each stock at its position.
-    function outcome(GuardVector.Input memory input) public pure returns (Outcome.Input memory result) {
+    /// @notice The vector as `Judge`'s input: USDC at $1, each stock a US equity on an 8-decimal feed, at its position.
+    function judgeInput(GuardVector.Input memory input) public pure returns (Judge.Input memory result) {
         GuardVector.Settings memory s = input.settings;
-        result.mode = s.mode;
-        result.prices = Outcome.Prices(s.tradeWhilePaused, s.liveAge, s.pausedAge);
+        result.mode = s.mode == REBALANCER ? AgentConfig.BOTH : s.mode;
+        result.prices = AgentConfig.Prices(s.tradeWhilePaused, s.liveAge, s.pausedAge);
+        result.portfolio = true;
         result.cashBefore = input.cashBefore;
         result.cashAfter = input.cashAfter;
+        result.cashDecimals = 6;
+        result.cashPrice = 1e18;
         result.time = input.time;
-        result.stocks = new Outcome.Stock[](input.stocks.length);
+        result.assets = new Judge.Asset[](input.stocks.length);
         for (uint256 i = 0; i < input.stocks.length; ++i) {
             GuardVector.Stock memory stock = input.stocks[i];
-            result.stocks[i] = Outcome.Stock(
-                i, stock.token, stock.allowed, stock.balanceBefore, stock.balanceAfter, stock.price, stock.updatedAt
-            );
+            result.assets[i] = Judge.Asset({
+                index: i,
+                token: stock.token,
+                decimals: 8,
+                priced: true,
+                tradable: stock.allowed,
+                before: stock.balanceBefore,
+                afterward: stock.balanceAfter,
+                // A feed's answer of 0 or below is no price.
+                // forge-lint: disable-next-line(unsafe-typecast)
+                price: stock.price > 0 ? uint256(stock.price) * PRICE : 0,
+                updatedAt: stock.updatedAt,
+                open: !Prices.weekend(input.time)
+            });
         }
     }
 }
