@@ -33,7 +33,7 @@ export function TableSection() {
       source="@bluechip/ui/components/table"
       usedIn={["audit"]}
     >
-      <InContext>
+      <InContext className="overflow-x-auto">
         <Table>
           <TableCaption>Your stocks</TableCaption>
           <TableHeader>
@@ -160,7 +160,7 @@ export function DataTableSection() {
           {
             label: "Rows",
             render: () => (
-              <InContext>
+              <InContext className="overflow-x-auto">
                 <DataTable
                   caption="Agents' trades"
                   columns={COLUMNS}
@@ -197,7 +197,7 @@ export function DataTableSection() {
           {
             label: "Nothing yet",
             render: () => (
-              <InContext>
+              <InContext className="overflow-x-auto">
                 <DataTable
                   caption="Agents' trades"
                   columns={COLUMNS}

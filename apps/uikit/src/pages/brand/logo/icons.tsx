@@ -20,7 +20,7 @@ export function AppIconSection() {
     <KitSection
       name="App icon"
       purpose="The chip in white on a blue tile."
-      source="apps/uikit/src/pages/social/appIcons.tsx"
+      source="pages/social/appIcons.tsx"
       usedIn={["apps/web/public (manifest, apple-touch-icon, favicon)"]}
     >
       <InContext frame="phone" className="grid grid-cols-4 gap-4 bg-[linear-gradient(180deg,#dfe6ff,#f3f5ff)] p-6">

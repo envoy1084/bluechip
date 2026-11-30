@@ -18,7 +18,7 @@ export const Route = createFileRoute("/social")({ component: KitSocial })
 
 function Shown({ name, use, children }: Readonly<{ name: string; use: string; children: ReactNode }>) {
   return (
-    <figure className="grid gap-3">
+    <figure className="grid min-w-0 gap-3 [contain:inline-size]">
       <figcaption className="grid gap-0.5">
         <b className="text-body font-semibold">{name}</b>
         <span className="text-body-sm text-g-600">{use}</span>
@@ -41,7 +41,7 @@ function KitSocial() {
       <KitSection
         name="Link previews"
         purpose="The image each page shares with."
-        source="apps/uikit/src/pages/social/cards.tsx, sectionCards.tsx"
+        source="pages/social/cards.tsx"
         usedIn={["apps/web/public/og (pageHead's social image)"]}
       >
         <Shown name="Default" use="The landing and every page without its own image">
@@ -69,7 +69,7 @@ function KitSocial() {
       <KitSection
         name="X profile"
         purpose="bluechip's header and picture on X."
-        source="apps/uikit/src/pages/social/xHeaders.tsx, xProfile.tsx"
+        source="pages/social/xHeaders.tsx"
         usedIn={["apps/web/public/brand"]}
       >
         <Shown name="X header" use="The profile header on X, 1500 × 500 (the picture covers its bottom left)">
@@ -100,10 +100,12 @@ function KitSocial() {
       <KitSection
         name="App icons"
         purpose="The icons the web app installs with."
-        source="apps/uikit/src/pages/social/appIcons.tsx"
+        source="pages/social/appIcons.tsx"
         usedIn={["apps/web/public"]}
       >
-        <AppIcons />
+        <div className="overflow-x-auto [contain:inline-size]">
+          <AppIcons />
+        </div>
       </KitSection>
     </KitPage>
   )
