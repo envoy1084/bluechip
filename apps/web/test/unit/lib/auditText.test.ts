@@ -31,6 +31,119 @@ describe("describeAudit", () => {
 
   it.each(
     [
+      {
+        action: "agent.lock",
+        outcome: "refused",
+        summary: "Momentum: lock",
+        expected: "You tried to lock Momentum's rules"
+      },
+      {
+        action: "agent.change",
+        outcome: "failed",
+        summary: "Momentum: change",
+        expected: "You tried to change Momentum's rules"
+      },
+      {
+        action: "agent.renew",
+        outcome: "refused",
+        summary: "Momentum: renew",
+        expected: "You tried to renew Momentum's key"
+      },
+      {
+        action: "agent.revoke",
+        outcome: "failed",
+        summary: "Momentum: revoke",
+        expected: "You tried to remove Momentum"
+      },
+      {
+        action: "agent.pause",
+        outcome: "refused",
+        summary: "Momentum: pause",
+        expected: "You tried to pause Momentum"
+      },
+      {
+        action: "agent.resume",
+        outcome: "refused",
+        summary: "Momentum: resume",
+        expected: "You tried to resume Momentum"
+      },
+      {
+        action: "auth.signIn",
+        outcome: "refused",
+        summary: "Signed in on Safari on Mac",
+        expected: "Someone tried to sign in on Safari on Mac"
+      },
+      {
+        action: "owner.add",
+        outcome: "refused",
+        summary: "YubiKey added as an owner",
+        expected: "Someone tried to add a passkey"
+      },
+      {
+        action: "owner.remove",
+        outcome: "refused",
+        summary: "YubiKey removed as an owner",
+        expected: "Someone tried to remove YubiKey"
+      },
+      {
+        action: "recoveryKey.add",
+        outcome: "failed",
+        summary: "YubiKey set up for recovery",
+        expected: "Someone tried to set up a recovery key"
+      },
+      {
+        action: "recoveryKey.remove",
+        outcome: "refused",
+        summary: "YubiKey removed",
+        expected: "Someone tried to remove your recovery key"
+      },
+      {
+        action: "recovery.request",
+        outcome: "refused",
+        summary: "Recovery asked",
+        expected: "Someone tried to recover your account with your recovery key"
+      },
+      {
+        action: "recovery.cancel",
+        outcome: "failed",
+        summary: "Recovery cancelled",
+        expected: "Someone tried to cancel a recovery"
+      },
+      {
+        action: "automation.created",
+        outcome: "refused",
+        summary: "Dip buyer: created",
+        expected: "You tried to make the automation Dip buyer"
+      },
+      {
+        action: "withdrawal.send",
+        outcome: "failed",
+        summary: "Withdrew $50.00 of USDC",
+        expected: "You tried to withdraw $50.00 to another wallet"
+      },
+      {
+        action: "channel.link",
+        outcome: "refused",
+        summary: "Telegram linked",
+        expected: "You tried to link Telegram"
+      },
+      { action: "export.create", outcome: "refused", summary: "Export asked for", expected: "Tried: Export asked for" }
+    ] as const
+  )("$action $outcome is told as an attempt", ({ action, expected, outcome, summary }) => {
+    assert.strictEqual(describeAudit(auditEntry({ action, outcome, summary }), agentNames), expected)
+  })
+
+  it("bluechip's refused pause of an agent", () => {
+    assert.strictEqual(
+      describeAudit(
+        auditEntry({ action: "agent.pause", actor: "system", outcome: "refused", summary: "Momentum: pause" })
+      ),
+      "bluechip tried to pause Momentum"
+    )
+  })
+
+  it.each(
+    [
       { summary: "Sale of Apple: filled", expected: "A sale of Apple filled" },
       { summary: "Switch of Tesla: filled", expected: "A switch out of Tesla filled" },
       { summary: "Something else", expected: "A trade filled" }

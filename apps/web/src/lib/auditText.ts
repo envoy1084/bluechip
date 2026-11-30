@@ -51,13 +51,18 @@ const agentNameOf = (entry: AuditEntry, agentName: AgentNames): string => {
   return (id === null ? undefined : agentName(id)) ?? named(entry, /^(.+): [a-z]+$/) ?? "An agent"
 }
 
-const AGENT: Readonly<Record<string, (name: string, byBluechip: boolean) => string>> = {
-  lock: (name) => `You locked ${name}'s rules with Face ID`,
-  change: (name) => `You changed ${name}'s rules with Face ID`,
-  renew: (name) => `You renewed ${name}'s key with Face ID`,
-  revoke: (name) => `You removed ${name}`,
-  pause: (name, byBluechip) => byBluechip ? `bluechip paused ${name}` : `You paused ${name}`,
-  resume: (name) => `You resumed ${name}`,
+// What you did to an agent, as done and as tried (a refused or failed attempt).
+const AGENT: Readonly<Record<string, (name: string, byBluechip: boolean, tried: boolean) => string>> = {
+  lock: (name, _, tried) => tried ? `You tried to lock ${name}'s rules` : `You locked ${name}'s rules with Face ID`,
+  change: (name, _, tried) =>
+    tried ? `You tried to change ${name}'s rules` : `You changed ${name}'s rules with Face ID`,
+  renew: (name, _, tried) => tried ? `You tried to renew ${name}'s key` : `You renewed ${name}'s key with Face ID`,
+  revoke: (name, _, tried) => tried ? `You tried to remove ${name}` : `You removed ${name}`,
+  pause: (name, byBluechip, tried) =>
+    byBluechip ?
+      (tried ? `bluechip tried to pause ${name}` : `bluechip paused ${name}`) :
+      (tried ? `You tried to pause ${name}` : `You paused ${name}`),
+  resume: (name, _, tried) => tried ? `You tried to resume ${name}` : `You resumed ${name}`,
   expire: (name) => `${name}'s key expired`
 }
 
@@ -88,16 +93,22 @@ const planName = (entry: AuditEntry): string => {
   return name === "" ? "another plan" : `the ${capitalized(name)} plan`
 }
 
-/** One entry in words: what happened, naming the agent, stock, passkey or device it was about. */
+/**
+ * One entry in words: what happened, naming the agent, stock, passkey or device it was about. A refused or failed
+ * action is told as an attempt ("You tried to lock Nimbus's rules"), never as if it happened.
+ */
 export const describeAudit = (entry: AuditEntry, agentName: AgentNames = noNames): string => {
   const [subject, verb] = entry.action.split(".") as [string, string]
+  const tried = entry.outcome !== "allowed"
 
   switch (subject) {
     case "intent":
       return INTENT[verb]?.(tradeOf(entry)) ?? `${capitalized(tradeOf(entry))} changed`
     case "agent":
-      return AGENT[verb]?.(agentNameOf(entry, agentName), entry.actor === "system") ?? entry.summary
+      return AGENT[verb]?.(agentNameOf(entry, agentName), entry.actor === "system", tried) ?? entry.summary
   }
+
+  if (tried) return attemptOf(entry)
 
   switch (entry.action) {
     case "account.create":
@@ -144,6 +155,34 @@ export const describeAudit = (entry: AuditEntry, agentName: AgentNames = noNames
       return "bluechip support looked at your history"
     default:
       return entry.summary
+  }
+}
+
+// A refused or failed action other than a trade's or an agent's, as what was tried.
+const attemptOf = (entry: AuditEntry): string => {
+  switch (entry.action) {
+    case "auth.signIn":
+      return `Someone tried to sign in on ${named(entry, / on (.+)$/) ?? "a device"}`
+    case "owner.add":
+      return "Someone tried to add a passkey"
+    case "owner.remove":
+      return `Someone tried to remove ${named(entry, /^(.+) removed as an owner$/) ?? "a passkey"}`
+    case "recoveryKey.add":
+      return "Someone tried to set up a recovery key"
+    case "recoveryKey.remove":
+      return "Someone tried to remove your recovery key"
+    case "recovery.request":
+      return "Someone tried to recover your account with your recovery key"
+    case "recovery.cancel":
+      return "Someone tried to cancel a recovery"
+    case "automation.created":
+      return `You tried to make the automation ${named(entry, /^(.+): created$/) ?? ""}`.trimEnd()
+    case "withdrawal.send":
+      return `You tried to withdraw ${named(entry, /^Withdrew (.+) of USDC$/) ?? "money"} to another wallet`
+    case "channel.link":
+      return "You tried to link Telegram"
+    default:
+      return `Tried: ${entry.summary}`
   }
 }
 
