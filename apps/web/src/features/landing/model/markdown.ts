@@ -12,15 +12,17 @@ export const landingMarkdown = (site: Site, questions: ReadonlyArray<readonly [s
     "1. Sign up with Face ID: your device makes a passkey, and bluechip sets up a smart account on Base that only your " +
     "passkeys control. No password, no seed phrase, no email.",
     "2. Add cash: send USDC on Base to your account's address.",
-    "3. Hire an agent: pick what it may trade and its limits (stocks, trade size, trades a day, the most in one stock, " +
+    "3. Hire an agent: pick what it may trade and its rules (stocks, trade size, trades a day, the most in one stock, " +
     "a cash reserve), then lock them onchain with Face ID.",
-    "4. Let it trade: Base checks every trade it sends against its limits and against Chainlink's price, and a trade " +
+    "4. Let it trade: Base checks every trade it sends against its rules and against Chainlink's price, and a trade " +
     "over its largest trade waits for your approval.",
     "",
     "## What else it does",
     "",
     "- Automations: when something happens (a schedule, a price, your portfolio, the news), check what you asked, then " +
     "trade through an agent or ask you first.",
+    "- Routes: each trade is quoted on Aerodrome (its own pool or a path through other pools), KyberSwap and 0x, " +
+    "wherever its rules allow, and goes where it brings the most after gas.",
     "- The assistant: ask about your money, trade or set up an agent in plain words, in the app or in Telegram. " +
     "Nothing changes until you confirm it.",
     "- Recovery: a recovery key can replace lost passkeys after a 48-hour wait enforced onchain, which you can cancel.",

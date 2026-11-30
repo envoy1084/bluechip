@@ -16,7 +16,7 @@ export const TERMS: LegalDocument = {
   path: "/legal/terms",
   description:
     "The terms of bluechip's early access: what bluechip is, paper and real money, who can use it, agents, fees, and what you agree to.",
-  updated: "2026-11-27",
+  updated: "2026-11-30",
   intro:
     "These are preview terms for bluechip's early access. Reviewed terms will replace them before bluechip opens to everyone, and we will tell you when they do. By creating an account you agree to them and to the risk disclosure.",
   sections: [
@@ -42,7 +42,7 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Tokenized stocks",
-      "The stocks on bluechip are tokens issued by Coinbase that track US shares. Coinbase sets their terms, not bluechip, and bluechip is not affiliated with Coinbase. Trades are swaps in Aerodrome's pools on Base, priced against Chainlink's feed for each stock."
+      "The stocks on bluechip are tokens issued by Coinbase that track US shares. Coinbase sets their terms, not bluechip, and bluechip is not affiliated with Coinbase. Trades are swaps on Base, through Aerodrome's pools or the KyberSwap and 0x aggregators, wherever a trade brings the most after gas and its agent's rules allow, priced against Chainlink's feed for each stock."
     ],
     [
       "Your trades",
@@ -66,7 +66,11 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Fees",
-      "bluechip charges no fee of its own today. Each trade pays the pool's fee and any slippage, shown with the trade and in your activity. bluechip pays the network's gas for your account today; if that changes, gas is paid in ETH from your account. We will tell you before bluechip charges anything."
+      "bluechip charges no fee of its own today. Each trade pays its venues' fees and any slippage, shown with the trade and in your activity. bluechip sponsors your account's gas up to your plan's monthly budget. Past it, an agent's trades pay their gas in USDC from your cash, through Circle's paymaster, or wait for the next month, as your gas setting says. Your own trades, approvals, withdrawals and safety actions stay sponsored, and on paper money all gas is sponsored. We will tell you before bluechip charges anything."
+    ],
+    [
+      "Plans and limits",
+      "Each account is on a plan that sets how many agents and active automations it may have, how many trades its agents may ask for and automations may run in a day, its sponsored gas, its assistant use and how long chats are kept. When something reaches a limit, bluechip says so, and a trade it stops waits or ends without moving money. Your own trades and safety actions (pausing or removing an agent, cancelling a recovery, withdrawing) are never limited. We will tell you before a plan's limits get smaller."
     ],
     [
       "Market hours",
@@ -78,7 +82,7 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Availability and changes",
-      "Early access may change, pause or stop, and bluechip, Base or the services it uses can be unavailable. Your money stays in your account whatever happens to bluechip, but while bluechip is down you may not be able to trade or withdraw through it."
+      "Early access may change, pause or stop, and bluechip, Base or the services it uses can be unavailable. While we fix something, we may switch off trading, sponsored gas, automations, the assistant or Telegram for everyone, and the app says so in a banner; pausing an agent, cancelling a recovery and withdrawing stay on. Your money stays in your account whatever happens to bluechip, but while bluechip is down you may not be able to trade or withdraw through it."
     ],
     [
       "Responsibility",
@@ -96,7 +100,7 @@ export const PRIVACY: LegalDocument = {
   path: "/legal/privacy",
   description:
     "What bluechip keeps about you, why, who else sees it and for how long. bluechip never asks for your name, email or phone number.",
-  updated: "2026-11-27",
+  updated: "2026-11-30",
   intro:
     "What bluechip keeps about you, why, and who else sees it. bluechip never asks for your email or phone number, shows no ads and never sells your data.",
   sections: [
@@ -150,7 +154,7 @@ export const PRIVACY: LegalDocument = {
     ],
     [
       "Who else sees it",
-      "Some work is done by services on our behalf. Anthropic runs the assistant's models and its web search, and sees what you send in chat, what the assistant reads to answer you, and the news stories automations ask about. Voyage turns the text of memories, conversations and help articles into search vectors. Alchemy sends your account's operations to Base and pays their gas, so it sees your address and each operation. Our Base node provider sees the addresses bluechip reads. Alpaca provides market prices and news, and gets nothing about you. PostHog (in the US) and Axiom handle analytics and telemetry as above. Your browser's push service (from Apple, Google or Mozilla) delivers push notifications, Telegram delivers messages if you link it, and Contabo hosts our servers and database."
+      "Some work is done by services on our behalf. Anthropic runs the assistant's models and its web search, and sees what you send in chat, what the assistant reads to answer you, and the news stories automations ask about. Voyage turns the text of memories, conversations and help articles into search vectors. Alchemy sends your account's operations to Base and pays sponsored gas, so it sees your address and each operation; Circle's paymaster sees the operations whose gas you pay in USDC. KyberSwap and 0x quote trades their routes may carry, so they see your account's address and the trade. Our Base node provider sees the addresses bluechip reads. Alpaca provides market prices and news, and gets nothing about you. PostHog (in the US) and Axiom handle analytics and telemetry as above. Your browser's push service (from Apple, Google or Mozilla) delivers push notifications, Telegram delivers messages if you link it, Contabo hosts our servers and database, and Cloudflare stores the exports you ask for and the history we archive."
     ],
     [
       "Cookies and storage",
@@ -158,11 +162,11 @@ export const PRIVACY: LegalDocument = {
     ],
     [
       "How long we keep it",
-      "We keep your account's data while your account exists. Deleting a memory or a chat removes it from the assistant at once, and the assistant's guesses you never confirm are dropped after 30 days. Replays are deleted after 30 days, and telemetry after 30 days. What is on Base stays there, as on any public chain."
+      "We keep your account's data while your account exists. Chats are kept as long as your plan says (90 days on the free plan), and your account's events and audit log move to archived storage after 13 months. Deleting a memory or a chat removes it from the assistant at once, and the assistant's guesses you never confirm are dropped after 30 days. Replays are deleted after 30 days, and telemetry after 30 days. What is on Base stays there, as on any public chain."
     ],
     [
       "Your choices",
-      "You can see what we keep in the app, download your audit log, export your memories, delete chats and memories, unlink Telegram, turn push off and sign out any device."
+      "You can see what we keep in the app, export your trades, transfers, realised profit and audit log (each export's link lasts 7 days), export your memories, delete chats and memories, unlink Telegram, turn push off and sign out any device."
     ],
     [
       "Closing your account",
@@ -184,7 +188,7 @@ export const RISK: LegalDocument = {
   path: "/legal/risk",
   description:
     "The risks of investing in tokenized US stocks on Base with AI agents: prices, pools, smart contracts and outages. Read this before you add cash.",
-  updated: "2026-11-27",
+  updated: "2026-11-30",
   intro:
     "Investing can lose money, and doing it onchain with software agents adds risks of its own. Read this before you add cash.",
   sections: [
@@ -210,7 +214,7 @@ export const RISK: LegalDocument = {
     ],
     [
       "Trading onchain",
-      "Trades are swaps in Aerodrome pools on Base. Each pays the pool's fee, and a large trade or a thin pool moves the price against you (slippage). bluechip refuses trades too far from the reference price, but can't remove this risk, and a trade can fail and need trying again."
+      "Trades are swaps on Base, through Aerodrome's pools or the KyberSwap and 0x aggregators. Each pays its venues' fees, and a large trade or a thin pool moves the price against you (slippage). An aggregator's route can pass through pools bluechip doesn't list; bluechip checks its route and the least it accepts, and refuses trades too far from the reference price, but can't remove this risk, and a trade can fail and need trying again."
     ],
     [
       "Agents act on their own",
@@ -226,15 +230,15 @@ export const RISK: LegalDocument = {
     ],
     [
       "Smart contracts can fail",
-      "Your account is a Kernel smart account. Agents' rules are enforced by Namera v2 and by bluechip's own policy contracts, which have had internal reviews but no external audit yet. Trades also rely on Aerodrome's, Chainlink's, Coinbase's and Circle's contracts. A bug in any of them could lose funds."
+      "Your account is a Kernel smart account. Agents' rules are enforced by Namera v2 and by bluechip's own policy contracts, which have had internal reviews but no external audit yet. Trades also rely on Aerodrome's, KyberSwap's, 0x's, Chainlink's, Coinbase's and Circle's contracts. A bug in any of them could lose funds."
     ],
     [
       "Bundlers and gas",
-      "Your account's operations reach Base through Alchemy's bundler, and bluechip pays their gas today through Alchemy. If either stops working, trades wait or fail, and gas may have to be paid in ETH from your account."
+      "Your account's operations reach Base through Alchemy's bundler. bluechip sponsors their gas through Alchemy up to your plan's monthly budget; past it, agents' trades pay gas in USDC through Circle's paymaster, or wait. If any of these stops working, trades wait or fail. While the bundler is down, only safety actions such as pausing go out."
     ],
     [
       "Outages",
-      "bluechip, Base or a service it relies on (Alchemy, Alpaca, Anthropic) can be slow or down. Then trades, automations and approvals can wait or fail, and prices on the screen can be out of date. Your money stays in your account, but you may not be able to trade or withdraw through bluechip until it's back."
+      "bluechip, Base or a service it relies on (Alchemy, Circle, KyberSwap, 0x, Alpaca, Anthropic) can be slow or down. Then trades, automations and approvals can wait or fail, and prices on the screen can be out of date. Your money stays in your account, but you may not be able to trade or withdraw through bluechip until it's back."
     ],
     [
       "Your passkey is your key",

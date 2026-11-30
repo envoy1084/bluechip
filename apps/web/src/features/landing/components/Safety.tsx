@@ -27,8 +27,8 @@ const GUARANTEES: ReadonlyArray<Guarantee> = [
   {
     art: "fence",
     wash: "bg-[radial-gradient(circle_at_50%_60%,var(--color-loss-line),var(--color-loss-wash)_70%)]",
-    title: "Limits hold onchain",
-    text: "A trade past an agent's limits is refused by Base, not by a promise.",
+    title: "Rules hold onchain",
+    text: "A trade past an agent's rules is refused by Base, not by a promise.",
     proof: <StatusPill tone="negative" icon="stop-sign">Blocked by Max in one stock</StatusPill>
   },
   {

@@ -86,7 +86,8 @@ export default defineConfig(({ mode }) => {
   const pages: ReadonlyArray<SitemapPage> = [
     { path: "/", updated: new Date().toISOString().slice(0, 10), priority: 1 },
     ...helpSitemapPages(groups),
-    ...LEGAL_DOCUMENTS.map((legal) => ({ path: legal.path, updated: legal.updated, priority: 0.3 }))
+    ...LEGAL_DOCUMENTS.map((legal) => ({ path: legal.path, updated: legal.updated, priority: 0.3 })),
+    { path: "/brand", updated: new Date().toISOString().slice(0, 10), priority: 0.3 }
   ]
 
   const agentFiles = aiFiles(site, {

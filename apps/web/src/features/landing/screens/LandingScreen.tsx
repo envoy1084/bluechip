@@ -9,6 +9,7 @@ import { LandingFooter } from "../components/LandingFooter.tsx"
 import { LandingNav } from "../components/LandingNav.tsx"
 import { Limits } from "../components/Limits.tsx"
 import type { GlanceView, SpecEditorView } from "../components/LimitsDemo.tsx"
+import { Routes } from "../components/Routes.tsx"
 import { Safety } from "../components/Safety.tsx"
 import { TickerBand } from "../components/TickerBand.tsx"
 
@@ -30,6 +31,7 @@ export function LandingScreen(
         <Limits Editor={Editor} Glance={Glance} />
         <AgentsShowcase />
         <Automations />
+        <Routes />
         <Safety />
         <Assistant />
         <Faq />

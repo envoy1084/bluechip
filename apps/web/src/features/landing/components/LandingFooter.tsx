@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { AppLink } from "../../../components/AppLink.tsx"
 import { track } from "../../../lib/analytics.ts"
 import { LANDING_SECTIONS } from "./LandingNav.tsx"
+import { SystemPulse } from "./SystemPulse.tsx"
 
 const link = "rounded-sm text-body-sm text-g-600 transition-colors duration-base hover:text-ink"
 
@@ -22,7 +23,7 @@ export function LandingFooter() {
             <nav aria-label="Product" className="grid content-start gap-2.5">
               <b className="text-label-sm font-semibold text-g-500">Product</b>
               {LANDING_SECTIONS.map((section) => (
-                <a key={section.id} href={`#${section.id}`} className={link}>{section.label}</a>
+                <a key={section.id} href={`/#${section.id}`} className={link}>{section.label}</a>
               ))}
             </nav>
             <nav aria-label="Account" className="grid content-start gap-2.5">
@@ -41,6 +42,7 @@ export function LandingFooter() {
               <Link to="/help" className={link}>Help center</Link>
               <Link to="/help/$slug" params={{ slug: "getting-started" }} className={link}>Getting started</Link>
               <Link to="/help/$slug" params={{ slug: "policies" }} className={link}>Agent rules</Link>
+              <Link to="/brand" className={link}>Brand</Link>
             </nav>
             <nav aria-label="Legal" className="grid content-start gap-2.5">
               <b className="text-label-sm font-semibold text-g-500">Legal</b>
@@ -49,6 +51,13 @@ export function LandingFooter() {
               <Link to="/legal/privacy" className={link}>Privacy policy</Link>
             </nav>
           </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-g-200/70 pt-6">
+          <SystemPulse />
+          <p className="max-w-[60ch] text-caption text-g-500">
+            Not available to people in the United States. bluechip is not affiliated with Coinbase, Base or any token
+            named BLUECHIP.
+          </p>
         </div>
       </div>
     </footer>

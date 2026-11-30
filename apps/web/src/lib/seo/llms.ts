@@ -52,7 +52,8 @@ const llmsTxt = (site: Site, pages: PublicPages): string =>
     "",
     ...siteNote(site),
     "bluechip is a web app at its own site: you sign in with a passkey (Face ID), hold USDC and Coinbase's tokenized US " +
-    "stocks in a smart account on Base, and hire AI agents whose limits are enforced onchain. It is not available to " +
+    "stocks in a smart account on Base, and hire AI agents whose rules are enforced onchain. Each trade goes through Aerodrome, KyberSwap or 0x, wherever it " +
+    "brings the most after gas. It is not available to " +
     "people in the United States, and nothing on it is investment advice. Every page below is plain Markdown; " +
     `${canonicalUrl("/llms-full.txt", site)} has all of them in one file.`,
     "",

@@ -34,7 +34,7 @@ const HAPPENINGS: ReadonlyArray<Happening> = [
   {
     kind: "blocked",
     agent: "Tech picker",
-    title: "Your limit stopped a trade",
+    title: "A rule stopped a trade",
     detail: "$90 of Tesla would be 34% of your money, over its 30%"
   },
   { kind: "deposit", title: "Cash arrived", detail: "$500.00 in USDC on Base" },
