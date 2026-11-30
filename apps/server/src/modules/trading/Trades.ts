@@ -1,7 +1,9 @@
+import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { routeCalls } from "@bluechip/chain/market/Calls"
 import { shapeOf } from "@bluechip/chain/market/Candidates"
 import { SHAPE_GAS } from "@bluechip/chain/market/Gas"
+import { readEthPrice } from "@bluechip/chain/market/Prices"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import {
   Conflict,
@@ -43,7 +45,7 @@ import { MarketPrices } from "../market/MarketPrices.ts"
 import { Quoter } from "../market/Quoter.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { RoutePlanner } from "../routing/RoutePlanner.ts"
-import { OwnerOperations, type OwnerPasskey, shareOf } from "../signing/OwnerOperations.ts"
+import { OwnerOperations, type OwnerPasskey, type Receipt, shareOf } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { trades } from "./tables.ts"
 import { toTrade, TradeLedger, type TradeRow } from "./TradeLedger.ts"
@@ -115,6 +117,7 @@ export class Trades extends Context.Service<Trades, {
   static readonly layer = Layer.effect(
     Trades,
     Effect.gen(function*() {
+      const chain = yield* ChainClient
       const db = yield* Database
       const owners = yield* Accounts
       const balances = yield* AccountBalances
@@ -159,20 +162,30 @@ export class Trades extends Context.Service<Trades, {
       const track = Effect.fnUntraced(
         function*(rows: ReadonlyArray<TradeRow>, owner: Owner, passkey: OwnerPasskey) {
           const outcome = yield* operations.wait(passkey, rows[0]!.userOpHash as Hex, "trade").pipe(Effect.result)
-          for (const [index, row] of rows.entries()) {
-            const settled = yield* ledger.settle(
-              row,
-              owner.account as Hex,
-              outcome._tag === "Success" ? shareOf(outcome.success, index, rows.length) : undefined
-            )
-            if (settled === undefined || settled.intentId === null) continue
+          const receipt = outcome._tag === "Success" ? outcome.success : undefined
+          const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
 
-            const intent = yield* intents.find(settled.intentId)
-            if (intent === undefined) continue
-            yield* intents.advance(intent, { _tag: settled.status === "filled" ? "Filled" : "Failed" }).pipe(
-              Effect.ignore
-            )
-          }
+          // Each trade, its intent's end and its event, in one transaction.
+          const settled = yield* db.transaction((tx) =>
+            Effect.gen(function*() {
+              const settled: Array<{ readonly trade: TradeRow; readonly receipt: Receipt | undefined }> = []
+              for (const [index, row] of rows.entries()) {
+                const share = receipt && shareOf(receipt, index, rows.length)
+                const saved = yield* ledger.settle(tx, row, owner.account as Hex, share, ethUsd)
+                if (saved === undefined) continue
+                settled.push({ trade: saved, receipt: share })
+                if (saved.intentId === null) continue
+
+                const intent = yield* intents.find(saved.intentId)
+                if (intent === undefined) continue
+                yield* intents.advance(intent, { _tag: saved.status === "filled" ? "Filled" : "Failed" }).pipe(
+                  Effect.catchTag("Conflict", () => Effect.void)
+                )
+              }
+              return settled
+            })
+          ).pipe(Effect.orDie)
+          for (const { receipt: share, trade } of settled) yield* ledger.told(trade, owner.account as Hex, share)
         },
         Effect.forkIn(scope),
         Effect.asVoid

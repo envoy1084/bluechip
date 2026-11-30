@@ -6,7 +6,7 @@ import { refusalFrom } from "@bluechip/chain/policies/Refusals"
 import { Conflict, NotFound, SignatureRejected, Unavailable } from "@bluechip/domain/Errors"
 import { maxCostWei, usdOfWei } from "@bluechip/domain/gas/Costs"
 import type { Payer } from "@bluechip/domain/gas/Gas"
-import type { Address, IntentId, SigningRequestId, TradeId, UserId } from "@bluechip/domain/Ids"
+import type { Address, IntentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { type IntentStatus, isEnded, type WaitReason } from "@bluechip/domain/intents/Intent"
 import { Trade } from "@bluechip/domain/trading/Trade"
 import { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
@@ -33,7 +33,7 @@ import type { SessionRow } from "../agents/AgentSessions.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
 import { GasPolicy } from "../gas/GasPolicy.ts"
 import { Sender } from "../sending/Sender.ts"
-import { shareOf } from "../signing/OwnerOperations.ts"
+import { type Receipt, shareOf } from "../signing/OwnerOperations.ts"
 import type { TradeRow } from "../trading/TradeLedger.ts"
 import { TradeLedger } from "../trading/TradeLedger.ts"
 import { Trades } from "../trading/Trades.ts"
@@ -138,45 +138,46 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     const followed = yield* sender.follow(first.userOpHash as Hex)
     const receipt = followed._tag === "Included" ? followed.receipt : undefined
 
-    // What its gas cost, against its payer's month, before its trades settle with their share of it.
-    if (followed._tag === "Included") {
-      const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
-      const payer = followed.included.actualGasCost === BigInt(0) ? "sponsored" : "usdc"
-      yield* gas.record(db, {
-        userId: first.userId as UserId,
-        key: gasKeyOf(first),
-        userOpHash: first.userOpHash!,
-        payer,
-        usd: usdOfWei(followed.receipt.gas.wei, ethUsd),
-        gasUsed: followed.included.actualGasUsed
-      })
-    } else {
-      yield* gas.release(gasKeyOf(first))
-    }
+    // What its gas cost against its payer's month, each trade with its share of it, and each intent's end, in one
+    // transaction: a restart never finds a trade settled without its event or its gas.
+    const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
+    const settled = yield* db.transaction((tx) =>
+      Effect.gen(function*() {
+        if (followed._tag === "Included") {
+          yield* gas.record(tx, {
+            userId: first.userId as UserId,
+            key: gasKeyOf(first),
+            userOpHash: first.userOpHash!,
+            payer: followed.included.actualGasCost === BigInt(0) ? "sponsored" : "usdc",
+            usd: usdOfWei(followed.receipt.gas.wei, ethUsd),
+            gasUsed: followed.included.actualGasUsed
+          })
+        } else {
+          yield* gas.release(gasKeyOf(first))
+        }
 
-    for (const [index, sent] of operation.entries()) {
-      if (isEnded(sent.status)) continue
-      let row = sent
-      // Stopped between sending and saving that the bundler took it: a receipt says it did.
-      if (row.status === "sending" && receipt !== undefined) row = yield* intents.advance(row, { _tag: "Accepted" })
-      const trade = yield* ledger.row(row.tradeId!)
-      const settled = trade === undefined ?
-        undefined :
-        yield* ledger.settle(trade, account, receipt && shareOf(receipt, index, operation.length))
-      const status = settled?.status ?? (receipt?.success === true ? "filled" : "failed")
-      yield* intents.advance(row, { _tag: status === "filled" ? "Filled" : "Failed" })
-      if (settled !== undefined && status === "filled") {
-        const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
-        yield* events.append(db, {
-          _tag: "IntentSettled",
-          intentId: row.id as IntentId,
-          tradeId: settled.id as TradeId,
-          amountIn: settled.side === "buy" ? settled.usdc : settled.shares,
-          amountOut: settled.side === "buy" ? settled.shares : settled.usdc,
-          gasUsd: usdOfWei(settled.gasWei ?? BigInt(0), ethUsd)
-        }, { userId: row.userId as UserId, account: account as Address })
-      }
-      yield* reservations.release(row.id as IntentId)
+        const settled: Array<{ readonly trade: TradeRow; readonly receipt: Receipt | undefined }> = []
+        for (const [index, sent] of operation.entries()) {
+          if (isEnded(sent.status)) continue
+          let row = sent
+          // Stopped between sending and saving that the bundler took it: a receipt says it did.
+          if (row.status === "sending" && receipt !== undefined) {
+            row = yield* intents.advance(row, { _tag: "Accepted" })
+          }
+          const share = receipt && shareOf(receipt, index, operation.length)
+          const trade = yield* ledger.row(row.tradeId!)
+          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, share, ethUsd)
+          const status = saved?.status ?? (receipt?.success === true ? "filled" : "failed")
+          yield* intents.advance(row, { _tag: status === "filled" ? "Filled" : "Failed" })
+          if (saved !== undefined) settled.push({ trade: saved, receipt: share })
+        }
+        return settled
+      })
+    ).pipe(Effect.catchTag("SqlError", Effect.die))
+
+    for (const { receipt: share, trade } of settled) yield* ledger.told(trade, account, share)
+    for (const sent of operation) {
+      if (!isEnded(sent.status)) yield* reservations.release(sent.id as IntentId)
     }
     yield* events.wake
   })
@@ -303,14 +304,22 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         sent.failure
       )
       yield* reservations.release(first.id as IntentId)
-      for (const { row, trade } of recorded) {
-        yield* ledger.settle(trade, context.address, undefined)
-        yield* intents.advance(
-          row,
-          { _tag: "Failed" },
-          refusal === undefined ? {} : { decision: { _tag: "Refused", ...refusal } }
-        )
-      }
+      const failed = yield* db.transaction((tx) =>
+        Effect.gen(function*() {
+          const failed: Array<TradeRow> = []
+          for (const { row, trade } of recorded) {
+            const saved = yield* ledger.settle(tx, trade, context.address, undefined, BigInt(0))
+            if (saved !== undefined) failed.push(saved)
+            yield* intents.advance(
+              row,
+              { _tag: "Failed" },
+              refusal === undefined ? {} : { decision: { _tag: "Refused", ...refusal } }
+            )
+          }
+          return failed
+        })
+      ).pipe(Effect.catchTag("SqlError", Effect.die))
+      for (const trade of failed) yield* ledger.told(trade, context.address, undefined)
       return done
     }
 
