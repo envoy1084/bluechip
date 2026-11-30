@@ -2,11 +2,13 @@
 // KyberSwap and 0x, shaped by the trade's size so every kind of route shows (the pool for small trades, a path, an
 // aggregator, then a split for the largest), with the candidates it compared and why the winner won.
 import { NotTradable, QuoteUnavailable } from "@bluechip/domain/Errors"
+import type { Leg } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import { Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
+import { type Price, Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import type { Asset } from "@bluechip/domain/policies/Rebalance"
 import type { Venue } from "@bluechip/domain/policies/Venues"
 import { Candidate, type Choice, Route, RouteLeg, RoutePlan, type RouteToken } from "@bluechip/domain/trading/Route"
+import type { Trade } from "@bluechip/domain/trading/Trade"
 import * as Result from "effect/Result"
 import type { MarketSlice } from "./model.ts"
 import { utc } from "./records.ts"
@@ -42,19 +44,20 @@ const pathOf = (tokenIn: Asset, tokenOut: Asset, via: RouteToken | null): Readon
 
 /**
  * The route the planner would send `amountIn` of `tokenIn` for `tokenOut` with now, every candidate it compared (0x
- * always left out: it settles without its slippage terms) and why the winner won.
+ * always left out: it settles without its slippage terms) and why the winner won, at Chainlink's prices (or
+ * `referenceOf`'s, for a trade of the past).
  */
 export const routePlanOf = (
   market: MarketSlice,
   now: number,
-  trade: { readonly tokenIn: Asset; readonly tokenOut: Asset; readonly amountIn: bigint }
+  trade: { readonly tokenIn: Asset; readonly tokenOut: Asset; readonly amountIn: bigint },
+  referenceAt: (symbol: StockSymbol) => Price | null = (symbol) => referenceOf(market, symbol, now)?.price ?? null
 ): Result.Result<RoutePlan, NotTradable | QuoteUnavailable> => {
   const { amountIn, tokenIn, tokenOut } = trade
-  const priceOf = (asset: Asset) => {
-    if (asset === "USDC") return { price: null, symbol: null }
-    const reference = referenceOf(market, asset, now)
-    return { price: reference?.price ?? null, symbol: asset as StockSymbol }
-  }
+  const priceOf = (asset: Asset) =>
+    asset === "USDC" ?
+      { price: null, symbol: null } :
+      { price: referenceAt(asset as StockSymbol), symbol: asset as StockSymbol }
   const from = priceOf(tokenIn)
   const to = priceOf(tokenOut)
   if (from.symbol === null && to.symbol === null) return Result.fail(new NotTradable({ symbol: tokenOut }))
@@ -120,4 +123,32 @@ export const routePlanOf = (
       choice
     })
   )
+}
+
+/** What `leg` sends in and wants out, and how much goes in: a buy's USDC, a sale's or a switch's shares. */
+export const routeInputOf = (leg: Leg) => ({
+  tokenIn: leg.side === "buy" ? "USDC" as const : leg.symbol,
+  tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC" as const,
+  amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares
+})
+
+/** The route a trade of the past went out with, at the Chainlink price it was checked against. */
+export const routeOfTrade = (market: MarketSlice, trade: Trade, leg: Leg): RoutePlan | null => {
+  const at = trade.createdAt.epochMilliseconds
+  const plan = routePlanOf(
+    market,
+    at,
+    routeInputOf(leg),
+    (symbol) => symbol === trade.symbol ? trade.reference : referenceOf(market, symbol, at)?.price ?? null
+  )
+  return Result.isSuccess(plan) ? plan.success : null
+}
+
+/** What sending `plan`'s route cost in gas, in dollars: its gas is counted in what comes out. */
+export const gasUsdOf = (market: MarketSlice, plan: RoutePlan, now: number): number => {
+  const gas = plan.candidates[plan.chosen]?.gasCost ?? BigInt(0)
+  const out = plan.route.tokenOut
+  if (out === "USDC") return Number(gas) / DOLLAR
+  const price = referenceOf(market, out, now)?.price
+  return price === undefined ? 0 : Number(valueOf(Shares.make(gas), price)) / DOLLAR
 }

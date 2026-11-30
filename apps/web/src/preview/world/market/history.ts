@@ -29,6 +29,8 @@ const REASONS: Readonly<Record<CastAgent["template"], string>> = {
   stopLossGuard: "The price fell under your floor."
 }
 
+const SWITCH_REASON = "Moving into the stock with the stronger outlook."
+
 /** The automation an agent's trades run under, when it has one that trades. */
 export const automationOfAgent = (cast: Cast, agent: CastAgent): AutomationId | null =>
   agent.template === "stockPicker" ?
@@ -44,6 +46,8 @@ interface PlannedFill {
   readonly agent: CastAgent | null
   readonly gapBps: number
   batch: { readonly id: string; readonly wave: number } | null
+  /** A sale whose dollars went straight into this stock: a switch. */
+  readonly switchTo?: StockSymbol
 }
 
 interface Slot {
@@ -125,7 +129,14 @@ const roundTrips = (cast: Cast, now: number): Array<PlannedFill> => {
     cast.agents.find((agent) =>
       agent.stocks.includes(symbol) && hasTraded(agent) && agent.ageDays > oldest && agent.template !== "rebalancer"
     ) ?? null
-  const trip = (symbol: StockSymbol, shares: number, boughtDaysAgo: number, soldDaysAgo: number, gapBps: number) => {
+  const trip = (
+    symbol: StockSymbol,
+    shares: number,
+    boughtDaysAgo: number,
+    soldDaysAgo: number,
+    gapBps: number,
+    switchTo?: StockSymbol
+  ) => {
     const agent = agentFor(symbol, boughtDaysAgo)
     const units = BigInt(Math.round(shares * SHARE))
     return [
@@ -137,14 +148,17 @@ const roundTrips = (cast: Cast, now: number): Array<PlannedFill> => {
         shares: units,
         agent,
         gapBps: gapBps + 2,
-        batch: null
+        batch: null,
+        ...(switchTo === undefined ? {} : { switchTo })
       }
     ] satisfies Array<PlannedFill>
   }
 
-  if (cast.scenario === "typical") return trip("NVDA", 2, 20, 8, 4)
+  // A switch's shares bought are left out of the ledger here: the holdings stay the cast's.
+  if (cast.scenario === "typical") return [...trip("NVDA", 2, 20, 8, 4), ...trip("AAPL", 0.8, 16, 3, 3, "MSFT")]
   if (cast.scenario !== "heavy") return []
   return [
+    ...trip("NVDA", 3, 50, 2, 5, "MSFT"),
     ...trip("INTC", 400, 160, 96, 6),
     ...trip("NVDA", 20, 190, 130, 3),
     ...trip("TSLA", 6, 182, 120, 9),
@@ -211,7 +225,9 @@ export const makeHistory = (
     const source: IntentSource = fill.agent === null ? "owner" : automationId === null ? "assistant" : "automation"
     const leg: Leg = fill.side === "buy" ?
       { symbol: fill.symbol, side: "buy", amount: { usdc: trade.usdc } } :
-      { symbol: fill.symbol, side: "sell", amount: { shares: trade.shares } }
+      fill.switchTo === undefined ?
+      { symbol: fill.symbol, side: "sell", amount: { shares: trade.shares } } :
+      { symbol: fill.symbol, side: "switch", to: fill.switchTo, amount: { shares: trade.shares } }
 
     trades.push({ trade, automationId })
     intents.push({
@@ -219,9 +235,12 @@ export const makeHistory = (
       intent: makeIntent({
         n: number,
         agentId,
+        lane: fill.agent === null ? null : cast.agents.indexOf(fill.agent) + 1,
         source,
         leg,
-        ...(fill.agent === null ? {} : { reason: REASONS[fill.agent.template] }),
+        ...(fill.agent === null ?
+          {} :
+          { reason: fill.switchTo === undefined ? REASONS[fill.agent.template] : SWITCH_REASON }),
         status: "filled",
         decision: fill.agent === null ? null : { _tag: "Passes", callGasLimit: BigInt(380_000 + number * 1_700) },
         batch: fill.batch,

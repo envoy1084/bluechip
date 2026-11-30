@@ -1,8 +1,8 @@
 // The mock API's own parts: the contract and sign-in middleware (always signed in, unless the panel signs you out or
-// marks this build outdated), the live event stream, and the server's version.
+// marks this build outdated), the live event stream, the server's version, and what the world has switched off.
 import { BluechipApi } from "@bluechip/domain/Api"
 import { RpcBodyLimit } from "@bluechip/domain/api/RpcApi"
-import { ServerVersion, SystemStatus } from "@bluechip/domain/api/SystemApi"
+import { ServerVersion, SwitchedOff, SystemStatus } from "@bluechip/domain/api/SystemApi"
 import {
   AdminAuthentication,
   Authentication,
@@ -78,13 +78,23 @@ export const SystemHandlers = HttpApiBuilder.group(
   BluechipApi,
   "system",
   Effect.fn(function*(handlers) {
+    const preview = yield* Preview
+
     return handlers.handleAll({
       version: () =>
         Effect.map(
           DateTime.now,
           (serverTime) => new ServerVersion({ version: "preview", contract: ContractVersion, network, serverTime })
         ),
-      status: () => Effect.succeed(new SystemStatus({ off: [], bundlerHealthy: true }))
+      status: () =>
+        Effect.sync(() =>
+          new SystemStatus({
+            off: preview.world.plan.switches
+              .filter((each) => !each.on)
+              .map((each) => new SwitchedOff({ name: each.name, stocks: each.stocks, reason: each.reason })),
+            bundlerHealthy: preview.world.plan.bundlerHealthy
+          })
+        )
     })
   })
 )

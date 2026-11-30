@@ -13,6 +13,7 @@ import {
 import { BluechipApi } from "@bluechip/domain/Api"
 import { Conflict, InvalidSpec, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
+import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { AgentId, SigningRequestId } from "@bluechip/domain/Ids"
 import { checkSpec, complete } from "@bluechip/domain/policies/Catalog"
 import { TemplateId } from "@bluechip/domain/policies/Templates"
@@ -21,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { record as recordAudit } from "../../world/account/changes.ts"
 import { type AgentsSlice, findAgent } from "../../world/agents.ts"
 import {
   type AgentRecord,
@@ -31,6 +33,7 @@ import {
   usageOf
 } from "../../world/agents/AgentRecord.ts"
 import { addSession, land, prepareSession, send } from "../../world/agents/AgentStates.ts"
+import { settleGas } from "../../world/usage.ts"
 import { Preview } from "../Preview.ts"
 import { afterLanding, ceremonyOptions, expiresAt } from "./signing.ts"
 
@@ -58,6 +61,14 @@ export const AgentsHandlers = HttpApiBuilder.group(
       preview.emit(LiveEvent.cases.AgentChanged.make(said === undefined ? { agent } : { agent, change: said }))
       return agent
     }
+
+    // What the server's `AgentStore` writes to the audit log for a change to the agent.
+    const audited = (record: AgentRecord, action: "lock" | "change" | "renew" | "revoke" | "pause" | "resume") =>
+      recordAudit(preview.world.account, {
+        action: `agent.${action}`,
+        target: { type: "agent", id: record.id },
+        summary: `${record.name}: ${action}`
+      })
 
     const owned = (id: AgentId) => {
       const record = findAgent(preview.world.agents, id)
@@ -119,6 +130,10 @@ export const AgentsHandlers = HttpApiBuilder.group(
           const record = findAgent(slice, id)
           if (record === undefined || record.status !== status || record.pendingSessionId !== pending) return
           const landed = land(record, DateTime.nowUnsafe())
+          audited(
+            record,
+            landed === "removed" ? "revoke" : landed === "renewed" ? "renew" : status === "locking" ? "lock" : "change"
+          )
           told(record, landed === "renewed" ? "renewed" : undefined)
         })
       )
@@ -149,6 +164,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
         if (record.paused === paused) return toAgent(record)
         return change(() => {
           record.paused = paused
+          audited(record, paused ? "pause" : "resume")
           return told(record, paused ? "paused" : undefined)
         })
       })
@@ -160,6 +176,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
             const running = ["locking", "active", "updating", "removing"].includes(record.status)
             if (!running || record.paused === paused) continue
             record.paused = paused
+            audited(record, paused ? "pause" : "resume")
             told(record, paused ? "paused" : undefined)
           }
           return slice.agents.filter((record) => record.status !== "removed").map(toAgent)
@@ -177,14 +194,20 @@ export const AgentsHandlers = HttpApiBuilder.group(
       usage: ({ params }) =>
         Effect.gen(function*() {
           const record = yield* owned(params.id)
-          const month = DateTime.startOf(yield* DateTime.now, "month")
-          const settled = preview.world.market.trades.filter(({ trade }) =>
-            trade.agentId === record.id && trade.settledAt !== null &&
-            DateTime.isGreaterThanOrEqualTo(trade.settledAt, month)
-          )
-          // The made-up world's trades each cost what Base's gas does, all of it sponsored.
-          const sponsoredUsd = settled.reduce((sum, { trade }) => sum + 0.003 + trade.gapBps / 100_000, 0)
-          return usageOf(record, new AgentGas({ sponsoredUsd, usdcUsd: 0 }))
+          const now = yield* DateTime.now
+          const month = DateTime.startOf(now, "month")
+          settleGas(preview.world, DateTime.toEpochMillis(now))
+          // What its trades this month paid, as the gas meters of the operations on its lane count it.
+          const paid = (payer: Payer) =>
+            preview.world.market.trades.reduce(
+              (sum, { gas, trade }) =>
+                trade.agentId === record.id && gas?.payer === payer && trade.settledAt !== null &&
+                  DateTime.isGreaterThanOrEqualTo(trade.settledAt, month) ?
+                  sum + gas.usd :
+                  sum,
+              0
+            )
+          return usageOf(record, new AgentGas({ sponsoredUsd: paid("sponsored"), usdcUsd: paid("usdc") }))
         }),
       journal: ({ params, query }) =>
         Effect.map(owned(params.id), (record) => {
@@ -218,13 +241,17 @@ export const AgentsHandlers = HttpApiBuilder.group(
 
           const now = yield* DateTime.now
           return change((slice) => {
+            const id = nextId(slice.ids, "agent") as AgentId
+            // A new agent gets the account's next lane.
+            const lanes = preview.world.market.lanes
+            lanes.set(id, Math.max(0, ...lanes.values()) + 1)
             const record: AgentRecord = {
-              id: nextId(slice.ids, "agent") as AgentId,
+              id,
               name: payload.name,
               template: payload.template,
               status: "draft",
               paused: false,
-              lane: slice.ids.next,
+              lane: lanes.get(id)!,
               createdAt: now,
               sessions: [],
               currentSessionId: null,

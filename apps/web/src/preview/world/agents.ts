@@ -131,7 +131,11 @@ const savedTemplates = (cast: Cast, now: DateTime.Utc): Array<SavedTemplate> => 
 }
 
 /** The agents slice of `cast` as of `now`, its trades the market's (`market`): the same ones every page counts. */
-export const makeAgents = (cast: Cast, now: Date, market: Pick<MarketSlice, "intents" | "trades">): AgentsSlice => {
+export const makeAgents = (
+  cast: Cast,
+  now: Date,
+  market: Pick<MarketSlice, "intents" | "trades" | "lanes">
+): AgentsSlice => {
   const at = DateTime.fromDateUnsafe(now)
   const ids: IdCounter = { next: 700_000 }
   const agents = cast.agents.map((agent) => castAgent(ids, agent, at, market))

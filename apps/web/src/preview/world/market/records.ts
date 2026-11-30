@@ -73,6 +73,8 @@ export interface IntentInput {
   readonly agentId: AgentId | null
   readonly source: IntentSource
   readonly executor?: Executor
+  /** The agent's lane; `null` for your own trades. */
+  readonly lane: number | null
   readonly leg: Leg
   readonly reason?: string
   readonly status: IntentStatus
@@ -91,7 +93,7 @@ export const makeIntent = (input: IntentInput): Intent =>
     agentId: input.agentId,
     source: input.source,
     executor: input.executor ?? (input.agentId === null ? "owner" : "agent"),
-    lane: input.agentId === null ? null : 1,
+    lane: input.lane,
     leg: input.leg,
     reason: input.reason ?? (input.agentId === null ? "You traded." : "You asked this agent to trade."),
     status: input.status,

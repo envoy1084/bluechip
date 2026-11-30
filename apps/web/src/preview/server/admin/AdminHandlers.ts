@@ -1,28 +1,29 @@
 // The mock API's admin console: signed in as an admin (or as support with `?adminRole=support`, kept for the tab until
-// `?adminRole=admin`), finding the cast's user, their free plan with the overrides set here, plan changes, the
-// switches, and their audit log with each look written to it. Support's changes are `Forbidden`, as on the server.
+// `?adminRole=admin`), finding the cast's user, their free plan with the world's overrides (the user's plan page reads
+// the same), plan changes, the world's switches (the app's banners follow them), and the user's audit log with each
+// look and change written to it. Support's changes are `Forbidden`, as on the server.
 import { BluechipApi } from "@bluechip/domain/Api"
 import { AdminUser } from "@bluechip/domain/api/AdminApi"
 import { Admin } from "@bluechip/domain/api/AdminAuthApi"
-import { AuditEntry } from "@bluechip/domain/audit/Audit"
 import { Conflict, Forbidden, NotFound, SignatureRejected } from "@bluechip/domain/Errors"
-import type { Address, AdminId, AuditEventId, OverrideId, UserId } from "@bluechip/domain/Ids"
-import { METERS, MeterUsage } from "@bluechip/domain/plans/Meters"
-import { FREE_PLAN, Override, resolve } from "@bluechip/domain/plans/Plan"
-import { Switch, SwitchName } from "@bluechip/domain/plans/Switches"
-import { PlanUsage } from "@bluechip/domain/plans/Usage"
+import type { Address, OverrideId, UserId } from "@bluechip/domain/Ids"
+import { Override } from "@bluechip/domain/plans/Plan"
+import { Switch } from "@bluechip/domain/plans/Switches"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Layer from "effect/Layer"
+import type { AuditDraft } from "../../world/account/audit.ts"
+import { accountAgeDays } from "../../world/account/security.ts"
+import { auditLog } from "../../world/audit.ts"
 import { ACCOUNT_ADDRESS, USER_ID } from "../../world/cast.ts"
 import { previewId } from "../../world/ids.ts"
+import { ADMIN_ID } from "../../world/plan.ts"
+import { planUsageOf } from "../../world/usage.ts"
 import { pageOf } from "../account/pages.ts"
-import { scenarioPlanUsage } from "../account/plan.ts"
 import { Preview } from "../Preview.ts"
 
 const ROLE_KEY = "bluechip.preview.adminRole"
-const ADMIN_ID = previewId("admin", 1) as AdminId
 
 // The role from the page's `?adminRole`, kept for the tab; an admin unless asked otherwise.
 const currentRole = Effect.sync((): Admin["role"] => {
@@ -44,40 +45,21 @@ const AdminHandlers = HttpApiBuilder.group(
   "admin",
   Effect.fn(function*(handlers) {
     const preview = yield* Preview
-    let overrides: Array<Override> = []
-    let switches = SwitchName.literals.map((name) =>
-      new Switch({ name, on: true, stocks: [], reason: null, changedBy: null, changedAt: null })
-    )
-    // Support's looks and admins' changes, newest first, on top of the world's own log.
-    const written: Array<AuditEntry> = []
 
-    const write = (fields: Pick<AuditEntry, "actor" | "action" | "target" | "reason" | "summary" | "changes">) =>
-      Effect.map(DateTime.now, (at) => {
-        const n = preview.world.account.audit.length + written.length + 1
-        written.unshift(
-          new AuditEntry({
-            id: previewId("audit", 10_000 + n) as AuditEventId,
-            at,
-            userId: USER_ID,
-            actorId: ADMIN_ID,
-            via: "admin",
-            outcome: "allowed",
-            requestId: null,
-            traceId: null,
-            client: null,
-            prevHash: (n - 1).toString(16).padStart(64, "0"),
-            hash: n.toString(16).padStart(64, "0"),
-            ...fields
-          })
-        )
-      })
+    // An admin's change or support's look, in the user's audit log as the server writes it.
+    const write = (fields: Pick<AuditDraft, "actor" | "action" | "target" | "reason" | "summary" | "changes">) =>
+      Effect.sync(() =>
+        preview.update((world) => {
+          world.account.audit.push({ ...fields, actorId: ADMIN_ID, via: "admin", at: DateTime.nowUnsafe() })
+        })
+      )
 
     const user = Effect.map(DateTime.now, (now) =>
       new AdminUser({
         id: USER_ID,
         displayName: preview.world.cast.displayName,
         address: ACCOUNT_ADDRESS as Address,
-        createdAt: DateTime.subtract(now, { days: 30 })
+        createdAt: DateTime.subtract(now, { days: accountAgeDays(preview.world.cast) })
       }))
 
     return handlers.handleAll({
@@ -91,26 +73,15 @@ const AdminHandlers = HttpApiBuilder.group(
       usage: ({ params }) =>
         Effect.gen(function*() {
           yield* userExists(params.id)
-          const base = yield* scenarioPlanUsage(preview)
-          const now = yield* DateTime.now
-          const entitlements = resolve(FREE_PLAN, overrides, now)
-          return new PlanUsage({
-            ...base,
-            entitlements,
-            overrides,
-            meters: base.meters.map((meter) => {
-              const key = METERS[meter.meter].limit
-              const limit = key === null ? null : entitlements[key]
-              return new MeterUsage({ ...meter, limit: typeof limit === "number" ? limit : null })
-            })
-          })
+          return planUsageOf(preview.world, Date.now())
         }),
       setOverride: ({ params, payload }) =>
         Effect.gen(function*() {
           yield* mayChange
           yield* userExists(params.id)
+          const plan = preview.world.plan
           const override = new Override({
-            id: previewId("override", overrides.length + 1) as OverrideId,
+            id: previewId("override", plan.overrides.length + 100) as OverrideId,
             userId: params.id,
             key: payload.key,
             value: payload.value,
@@ -119,7 +90,7 @@ const AdminHandlers = HttpApiBuilder.group(
             until: payload.until,
             createdAt: yield* DateTime.now
           })
-          overrides = [override, ...overrides.filter((each) => each.key !== payload.key)]
+          plan.overrides = [override, ...plan.overrides.filter((each) => each.key !== payload.key)]
           yield* write({
             actor: "admin",
             action: "override.set",
@@ -133,9 +104,10 @@ const AdminHandlers = HttpApiBuilder.group(
       removeOverride: ({ params, payload }) =>
         Effect.gen(function*() {
           yield* mayChange
-          const override = overrides.find((each) => each.id === params.id)
+          const plan = preview.world.plan
+          const override = plan.overrides.find((each) => each.id === params.id)
           if (override === undefined) return yield* new NotFound({ resource: "override", id: params.id })
-          overrides = overrides.filter((each) => each.id !== params.id)
+          plan.overrides = plan.overrides.filter((each) => each.id !== params.id)
           yield* write({
             actor: "admin",
             action: "override.removed",
@@ -152,7 +124,7 @@ const AdminHandlers = HttpApiBuilder.group(
           yield* userExists(params.id)
           return yield* new Conflict({ reason: "samePlan" })
         }),
-      switches: () => Effect.sync(() => switches),
+      switches: () => Effect.sync(() => preview.world.plan.switches),
       setSwitch: ({ params, payload }) =>
         Effect.gen(function*() {
           yield* mayChange
@@ -160,28 +132,30 @@ const AdminHandlers = HttpApiBuilder.group(
             name: params.name,
             on: payload.on,
             stocks: payload.on ? [] : payload.stocks,
-            reason: payload.reason,
+            reason: payload.on ? null : payload.reason,
             changedBy: ADMIN_ID,
             changedAt: yield* DateTime.now
           })
-          switches = switches.map((each) => each.name === params.name ? changed : each)
+          preview.update((world) => {
+            world.plan.switches = world.plan.switches.map((each) => each.name === params.name ? changed : each)
+          })
           return changed
         }),
       audit: ({ params, query }) =>
         Effect.gen(function*() {
           yield* userExists(params.id)
+          const role = yield* currentRole
           yield* write({
-            actor: (yield* currentRole) === "admin" ? "admin" : "support",
+            actor: role,
             action: "support.view",
             target: { type: "user", id: params.id },
             reason: query.reason,
-            summary: "Support opened this account's history.",
+            summary: role === "support" ?
+              "Support opened this account's history." :
+              "An admin opened this account's history.",
             changes: null
           })
-          return pageOf([...written, ...preview.world.account.audit], {
-            pageSize: query.pageSize ?? 50,
-            pageToken: query.pageToken
-          })
+          return pageOf(auditLog(preview.world), { pageSize: query.pageSize ?? 50, pageToken: query.pageToken })
         })
     })
   })

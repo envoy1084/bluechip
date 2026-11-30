@@ -90,7 +90,7 @@ export const castAgent = (
   ids: IdCounter,
   cast: CastAgent,
   now: DateTime.Utc,
-  market: Pick<MarketSlice, "intents" | "trades">
+  market: Pick<MarketSlice, "intents" | "trades" | "lanes">
 ): AgentRecord => {
   const spec: AgentSpec = draftSpec(cast)
   const earlier = draftSpec({ ...cast, preset: EARLIER[cast.preset] })
@@ -101,7 +101,7 @@ export const castAgent = (
     template: cast.template,
     status: "active",
     paused: false,
-    lane: ids.next,
+    lane: market.lanes.get(cast.id)!,
     createdAt,
     sessions: [],
     currentSessionId: null,

@@ -3,17 +3,17 @@
 import { BluechipApi } from "@bluechip/domain/Api"
 import { Conflict, NotFound } from "@bluechip/domain/Errors"
 import type { Intent, IntentStatus } from "@bluechip/domain/intents/Intent"
-import { Shares, valueOf } from "@bluechip/domain/market/Units"
 import { SentRoute } from "@bluechip/domain/trading/Route"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import { chatTrade } from "../../world/assistant.ts"
-import type { MarketWorld } from "../../world/market/model.ts"
 import { routePlanOf } from "../../world/market/routes.ts"
 import { confirmPlan, prepareIntents, prepareTrade } from "../../world/market/signing.ts"
 import { addIntent, advanceIntent, agentOf, canTrade, checkFunds, decide } from "../../world/market/trading.ts"
+import { pausedBy, settleGas } from "../../world/usage.ts"
+import type { World } from "../../world/World.ts"
 import { Preview } from "../Preview.ts"
 import { decideLater, followTrade, inWorld } from "./flows.ts"
 import { pageOf } from "./reads.ts"
@@ -24,7 +24,7 @@ const WAITING_FOR_YOU: ReadonlyArray<IntentStatus> = ["needsApproval", "awaiting
 const newestFirst = (a: Intent, b: Intent) =>
   b.createdAt.epochMilliseconds - a.createdAt.epochMilliseconds || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
 
-const intentOf = (world: MarketWorld, id: string) => world.market.intents.find((record) => record.intent.id === id)
+const intentOf = (world: World, id: string) => world.market.intents.find((record) => record.intent.id === id)
 
 const TradesHandlers = HttpApiBuilder.group(
   BluechipApi,
@@ -39,6 +39,8 @@ const TradesHandlers = HttpApiBuilder.group(
         inWorld(preview, (world, now) =>
           Result.gen(function*() {
             const leg = { symbol: payload.symbol, side: payload.side, amount: payload.amount }
+            const paused = pausedBy(preview.world, "trading", [leg.symbol])
+            if (paused !== null) return yield* Result.fail(paused)
             yield* checkFunds(world.market, leg)
             return [yield* prepareTrade(world.market, leg, now), []] as const
           })),
@@ -72,28 +74,15 @@ const IntentsHandlers = HttpApiBuilder.group(
     const preview = yield* Preview
 
     return handlers.handleAll({
-      // The route of an intent's trade, from what it moved; an intent not yet sent has none.
+      // The route an intent's trade went out with, every candidate compared, and its gas once paid; an intent not yet
+      // sent has none.
       route: ({ params }) =>
         Effect.suspend(() => {
-          const intent = intentOf(preview.world, params.id)?.intent
-          const trade = preview.world.market.trades.find((record) => record.trade.id === intent?.tradeId)?.trade
-          if (trade === undefined) return Effect.fail(new NotFound({ resource: "route", id: params.id }))
-          const buy = trade.side === "buy"
-          const plan = routePlanOf(preview.world.market, trade.createdAt.epochMilliseconds, {
-            tokenIn: buy ? "USDC" : trade.symbol,
-            tokenOut: buy ? trade.symbol : "USDC",
-            amountIn: buy ? trade.usdc : trade.shares
-          })
-          // Filled, its gas was paid: the chosen route's, sponsored, in dollars.
-          const sent = Result.map(plan, (plan) => {
-            const gasCost = plan.candidates[plan.chosen]?.gasCost ?? BigInt(0)
-            const usdc = buy ? valueOf(Shares.make(gasCost), trade.price) : gasCost
-            const gas = trade.status === "filled"
-              ? { usd: Number(usdc) / 1_000_000, payer: "sponsored" as const }
-              : null
-            return new SentRoute({ plan, gas })
-          })
-          return Effect.fromResult(Result.mapError(sent, () => new NotFound({ resource: "route", id: params.id })))
+          const record = intentOf(preview.world, params.id)
+          if (record?.plan === undefined) return Effect.fail(new NotFound({ resource: "route", id: params.id }))
+          settleGas(preview.world, Date.now())
+          const gas = preview.world.market.trades.find((trade) => trade.trade.id === record.intent.tradeId)?.gas
+          return Effect.succeed(new SentRoute({ plan: record.plan, gas: gas ?? null }))
         }),
       preview: ({ payload }) =>
         inWorld(preview, (world, now) =>
@@ -110,6 +99,8 @@ const IntentsHandlers = HttpApiBuilder.group(
           if (agentId === null) {
             return yield* inWorld(preview, (world, now) =>
               Result.gen(function*() {
+                const paused = pausedBy(world, "trading", leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol])
+                if (paused !== null) return yield* Result.fail(paused)
                 yield* checkFunds(world.market, leg)
                 const { intent } = addIntent(world.market, {
                   agentId: null,

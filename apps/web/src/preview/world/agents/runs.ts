@@ -12,6 +12,7 @@ import {
 } from "@bluechip/domain/automations/Run"
 import type { SkipReason } from "@bluechip/domain/automations/Settings"
 import type { AutomationRunId, JudgmentId, NewsItemId } from "@bluechip/domain/Ids"
+import { ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
 import { limitSentence } from "@bluechip/domain/plans/Limits"
 import { formatPrice } from "@bluechip/domain/policies/Format"
 import * as DateTime from "effect/DateTime"
@@ -39,8 +40,19 @@ const SKIPPED: Readonly<Record<Extract<SkipReason, RunSkip>, string>> = {
   marketClosed: "The market is closed."
 }
 
-// The plan's daily runs, used up, as the runner's `LimitReached` says it.
-const RUNS_LIMIT = { key: "automations.runsPerDay", limit: 50, used: 50 } as const
+/** What held a run back before it counted, as the world has it: its agent's name, the switch's reason, the plan's runs. */
+export interface RunHold {
+  readonly agentName: string
+  readonly switchReason: string | null
+  readonly runs: { readonly limit: number; readonly used: number }
+}
+
+// The free plan's daily runs, used up, unless the world says otherwise.
+const HOLD: RunHold = {
+  agentName: "Its agent",
+  switchReason: "Prices are late from our data provider.",
+  runs: { limit: ENTITLEMENTS["automations.runsPerDay"].free as number, used: 50 }
+}
 
 const HEADLINES: ReadonlyArray<string> = [
   "Regulators open a probe into the company's driver-assist claims",
@@ -117,6 +129,7 @@ export const addRun = (
     readonly skip?: RunSkip | undefined
     /** How the model answers a judgment in it. */
     readonly answer?: keyof typeof ANSWERS | undefined
+    readonly hold?: RunHold | undefined
     readonly at: DateTime.Utc
     readonly now: DateTime.Utc
   }
@@ -128,6 +141,13 @@ export const addRun = (
   const gated = skip === "cooldown" || skip === "quietHours" || skip === "marketClosed" || skip === "agent" ||
     skip === "limit" || skip === "switch"
   const failing = skip === "condition" ? Math.max(0, record.automation.conditions.length - 1) : -1
+  const hold = options.hold ?? HOLD
+  const agentId = record.automation.agentId
+  const limited = {
+    key: "automations.runsPerDay" as const,
+    ...hold.runs,
+    resetsAt: DateTime.add(DateTime.startOf(options.at, "day"), { days: 1 })
+  }
 
   // The conditions in order, up to the first that fails; none when a setting, the agent, the plan's limit or a switch
   // stopped it first.
@@ -170,10 +190,10 @@ export const addRun = (
       case "failed":
         return "Something went wrong on bluechip's side, so nothing was traded."
       case "skipped":
-        if (skip === "agent") return "Its agent is paused or can't trade."
         // As the runner says them.
+        if (skip === "agent") return `${hold.agentName} is paused, so nothing was traded.`
         if (skip === "switch") return "bluechip paused automations for now, so nothing was traded."
-        if (skip === "limit") return limitSentence({ ...RUNS_LIMIT, resetsAt: null }, null)
+        if (skip === "limit") return limitSentence(limited, null)
         if (skip === "nothing" || (skip === "condition" && conditions.length === 0)) {
           return "There was nothing to trade."
         }
@@ -196,12 +216,11 @@ export const addRun = (
     result: options.outcome === "proposed" ? "traded" : options.outcome,
     blockedBy: [],
     skip: skip === "limit" ?
-      RunSkips.cases.Limited.make({
-        ...RUNS_LIMIT,
-        resetsAt: DateTime.add(DateTime.startOf(options.at, "day"), { days: 1 })
-      }) :
+      RunSkips.cases.Limited.make(limited) :
       skip === "switch" ?
-      RunSkips.cases.Switched.make({ name: "automations", reason: "Prices are late from our data provider." }) :
+      RunSkips.cases.Switched.make({ name: "automations", reason: hold.switchReason }) :
+      skip === "agent" && agentId !== null ?
+      RunSkips.cases.AgentPaused.make({ agentId }) :
       null
   })
   record.runs = [run, ...record.runs].sort((a, b) =>

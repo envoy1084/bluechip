@@ -136,11 +136,10 @@ export const newDeviceSignsIn = defineAction("account.newDevice", (world) => {
   })
   account.devices.splice(1, 0, device)
   record(account, {
-    actor: "owner",
-    action: "device.signedIn",
-    subjectType: "session",
-    subjectId: device.id,
-    data: { device: device.device }
+    action: "auth.signIn",
+    target: { type: "session", id: device.id },
+    summary: `Signed in on ${device.device}`,
+    browser: "Edge"
   })
   return [accountChanged(), notify(account, notificationOfDevice(device))]
 })
@@ -157,11 +156,11 @@ export const setTelegram = defineAction("account.telegram", (world, linked) => {
   const link = telegramLink(new Date(), 0, world.cast.displayName, nextNumber(account))
   account.links = [link]
   record(account, {
-    actor: "owner",
-    action: "channel.linked",
-    subjectType: "channelLink",
-    subjectId: link.id,
-    data: { platform: link.platform }
+    via: "telegram",
+    action: "channel.link",
+    target: { type: "channelLink", id: link.id },
+    summary: "Telegram linked",
+    browser: null
   })
   return [notify(account, notificationOfChatLink(link, "linked"))]
 })
