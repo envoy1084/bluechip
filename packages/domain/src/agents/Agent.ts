@@ -130,13 +130,16 @@ export const transition = (status: AgentStatus, event: AgentEvent): Result.Resul
 export const MAX_NAME_LENGTH = 40
 
 /**
- * An agent's name: what you call it, 1 to 40 characters without leading or trailing spaces.
+ * An agent's name: what you call it, 1 to 40 characters without leading or trailing spaces, its problems in words.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const AgentName = Schema.Trimmed.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_NAME_LENGTH))
+export const AgentName = Schema.Trimmed.check(
+  Schema.isMinLength(1, { message: "Give it a name." }),
+  Schema.isMaxLength(MAX_NAME_LENGTH, { message: `Keep it to ${MAX_NAME_LENGTH} characters.` })
+)
 
 /**
  * How long a session lasts before the agent needs your Face ID again: 90 days.
