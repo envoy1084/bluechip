@@ -4,6 +4,7 @@ import { BUNDLER_KEYS } from "@bluechip/devnet/Accounts"
 import { Anvil } from "@bluechip/devnet/Anvil"
 import * as Clock from "@bluechip/devnet/Clock"
 import { BASE_FEE_WEI } from "@bluechip/devnet/Fees"
+import { chromium } from "@playwright/test"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import { type ChildProcess, execFileSync, spawn } from "node:child_process"
@@ -278,6 +279,17 @@ export const startStack = async (): Promise<Stack> => {
       logLevel: "warn"
     })
     await web.listen()
+
+    // Vite builds the app's modules on the first request: four workers opening it at once could load a page while
+    // they're still being built (a script that doesn't parse). One page loaded to its first screen builds them first.
+    const browser = await chromium.launch()
+    try {
+      const page = await browser.newPage()
+      await page.goto(`${urls.web}/welcome`)
+      await page.getByRole("button", { name: "Create account with Face ID" }).waitFor({ timeout: 120_000 })
+    } finally {
+      await browser.close()
+    }
     return { stop }
   } catch (error) {
     await stop()
