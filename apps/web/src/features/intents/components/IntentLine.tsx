@@ -14,7 +14,7 @@ import { INTENT_STATUS } from "../../../lib/intentStatus.ts"
 import { intentAtom } from "../atoms/intents.ts"
 import { useLatestIntent } from "../hooks/useLatestIntent.ts"
 import { shownDecision } from "../model/intentText.ts"
-import { DecisionLine } from "./DecisionLine.tsx"
+import { DecisionNote } from "./DecisionNote.tsx"
 
 function Line({ intent: fetched }: Readonly<{ intent: Intent }>) {
   const intent = useLatestIntent(fetched)
@@ -46,12 +46,12 @@ function Line({ intent: fetched }: Readonly<{ intent: Intent }>) {
           ) :
           null}
       </div>
-      {decision === null ? null : <DecisionLine decision={decision} />}
+      {decision === null ? null : <DecisionNote decision={decision} />}
     </div>
   )
 }
 
-/** One trade by its id, as it stands now: the trade in words, where it is, and what its policies decided. */
+/** One trade by its id, as it stands now: the trade in words, where it is, and what its rules decided. */
 export function IntentLine({ id }: Readonly<{ id: IntentId }>) {
   const intent = useAtomValue(intentAtom(id))
   const refresh = useAtomRefresh(intentAtom(id))

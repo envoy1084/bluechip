@@ -4,8 +4,8 @@ import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useDebouncedValue } from "@tanstack/react-pacer/debouncer"
 import * as Exit from "effect/Exit"
 import { useEffect, useState } from "react"
+import type { TradeSide } from "../../../lib/tradeAmount.ts"
 import { tradeRouteAtom } from "../atoms/trading.ts"
-import type { TradeSide } from "../model/tradeAmount.ts"
 
 type RouteState =
   | { readonly status: "idle" }

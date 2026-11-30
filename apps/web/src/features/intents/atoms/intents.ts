@@ -26,6 +26,11 @@ export const intentAtom = Atom.family((id: IntentId) =>
   BluechipApiClient.query("intents", "intent", { params: { id }, reactivityKeys })
 )
 
+/** The route an intent was sent with, every candidate compared, and the gas it paid. */
+export const intentRouteAtom = Atom.family((id: IntentId) =>
+  BluechipApiClient.query("intents", "route", { params: { id }, reactivityKeys })
+)
+
 /** The trade an intent carried out: what it filled at. */
 export const tradeAtom = Atom.family((id: TradeId) =>
   BluechipApiClient.query("trades", "trade", { params: { id }, reactivityKeys })

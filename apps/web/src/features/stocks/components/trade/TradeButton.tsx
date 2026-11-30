@@ -4,7 +4,7 @@ import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { ButtonCheck } from "@bluechip/ui/motion/button-check"
-import type { TradeSide } from "../../model/tradeAmount.ts"
+import type { TradeSide } from "../../../../lib/tradeAmount.ts"
 
 /** Where signing stands: nothing yet, the price checked, Face ID asked, or signed. */
 export type SigningStep = "idle" | "preparing" | "signing" | "signed"

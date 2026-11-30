@@ -8,10 +8,6 @@ import { portfolioAtom } from "../../../atoms/portfolio.ts"
 import { useQuote } from "../../../hooks/useQuote.ts"
 import { track } from "../../../lib/analytics.ts"
 import { routePreview } from "../../../lib/routePreview.ts"
-import { gasSettingAtom } from "../atoms/trading.ts"
-import { useRoutePreview } from "../hooks/useRoutePreview.ts"
-import { useTrade } from "../hooks/useTrade.ts"
-import { amountHint } from "../model/amountHint.ts"
 import {
   amountOf,
   type AmountProblem,
@@ -21,7 +17,11 @@ import {
   type TradeFunds,
   type TradeSide,
   type TradeUnit
-} from "../model/tradeAmount.ts"
+} from "../../../lib/tradeAmount.ts"
+import { gasSettingAtom } from "../atoms/trading.ts"
+import { useRoutePreview } from "../hooks/useRoutePreview.ts"
+import { useTrade } from "../hooks/useTrade.ts"
+import { amountHint } from "../model/amountHint.ts"
 import { TradeAmount } from "./trade/TradeAmount.tsx"
 import { TradeButton } from "./trade/TradeButton.tsx"
 import { TradeChecks } from "./trade/TradeChecks.tsx"

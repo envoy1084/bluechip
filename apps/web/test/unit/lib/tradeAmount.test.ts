@@ -7,7 +7,7 @@ import {
   textInUnit,
   tradeAmountSchema,
   type TradeFunds
-} from "../../../../../src/features/stocks/model/tradeAmount.ts"
+} from "../../../src/lib/tradeAmount.ts"
 
 // $150.00 a share; $1,000.00 of cash; 2 shares held.
 const price = Price.make(BigInt(15_000_000_000))

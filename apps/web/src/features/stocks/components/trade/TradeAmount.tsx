@@ -9,7 +9,7 @@ import { cashDialogAtom } from "../../../../atoms/cashDialog.ts"
 import { AmountInput } from "../../../../components/fields/AmountInput.tsx"
 import { shareCount, usdcDollars } from "../../../../lib/amounts.ts"
 import { track } from "../../../../lib/analytics.ts"
-import type { TradeFunds, TradeUnit } from "../../model/tradeAmount.ts"
+import type { TradeFunds, TradeUnit } from "../../../../lib/tradeAmount.ts"
 
 /**
  * The amount to buy or sell, typed in dollars or shares (the unit pill switches), with what there is to spend, quick

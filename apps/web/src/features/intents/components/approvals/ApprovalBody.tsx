@@ -17,6 +17,7 @@ import type { useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { useLatestIntents } from "../../hooks/useLatestIntent.ts"
 import { decisionText } from "../../model/decisionText.ts"
 import { clockTime, expiresIn, sentLeg } from "../../model/intentText.ts"
+import { IntentRoute } from "../IntentRoute.tsx"
 import { LegChips } from "../LegChips.tsx"
 
 type Approval = ReturnType<typeof useApproveIntent>
@@ -63,7 +64,7 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
   )
 }
 
-/** After Face ID: one outcome for everything it sent, until each trade lands. */
+/** After Face ID: one outcome for everything it sent, until each trade lands, then how each filled one was routed. */
 function Sent(
   { trades, onDone }: Readonly<{ trades: ReadonlyArray<Intent>; onDone?: (() => void) | undefined }>
 ) {
@@ -76,14 +77,28 @@ function Sent(
   const settled = stages.every((stage) => stage === "filled" || stage === "failed")
 
   return (
-    <Outcome
-      tone={text.tone}
-      title={text.title}
-      description={text.description}
-      actions={settled && onDone !== undefined ?
-        <Button variant="secondary" className="w-full" onClick={onDone}>Done</Button> :
-        undefined}
-    />
+    <div className="grid gap-3">
+      <Outcome
+        tone={text.tone}
+        title={text.title}
+        description={text.description}
+        actions={settled && onDone !== undefined ?
+          <Button variant="secondary" className="w-full" onClick={onDone}>Done</Button> :
+          undefined}
+      />
+      {latest.map((intent) =>
+        intent.status === "filled" && intent.tradeId !== null ?
+          (
+            <div key={intent.id} className="grid gap-1.5">
+              {latest.length > 1 ?
+                <p className="text-label-sm font-semibold text-g-600">How {nameOf(intent.leg.symbol)} was routed</p> :
+                null}
+              <IntentRoute id={intent.id} tradeId={intent.tradeId} />
+            </div>
+          ) :
+          null
+      )}
+    </div>
   )
 }
 

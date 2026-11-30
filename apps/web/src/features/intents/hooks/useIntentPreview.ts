@@ -3,6 +3,7 @@ import type { Decision } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, Usdc } from "@bluechip/domain/market/Units"
 import { useAtomSet } from "@effect/atom-react/Hooks"
+import { useDebouncedValue } from "@tanstack/react-pacer/debouncer"
 import * as Cause from "effect/Cause"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
@@ -16,11 +17,11 @@ type PreviewState =
   | { readonly status: "ready"; readonly decision: Decision }
   | { readonly status: "failed"; readonly message: string }
 
-const DEBOUNCE_MS = 400
+const SETTLE_MS = 400
 
 /**
- * What the agent's policies would decide for a trade (USDC to spend on a buy, shares to sell), asked once someone
- * pauses typing.
+ * What the agent's rules would decide for a trade (USDC to spend on a buy, shares to sell), asked once the amount
+ * stays the same for a moment.
  */
 export function useIntentPreview(
   agentId: AgentId,
@@ -31,37 +32,29 @@ export function useIntentPreview(
   const preview = useAtomSet(previewIntentAtom, { mode: "promiseExit" })
   const [state, setState] = useState<PreviewState>({ status: "idle" })
 
-  useEffect(() => {
-    if (symbol === null || amount === null) {
-      setState({ status: "idle" })
-      return
-    }
+  const question = symbol === null || amount === null ? "" : `${agentId} ${symbol} ${side} ${amount}`
+  const [settled] = useDebouncedValue(question, { wait: SETTLE_MS })
 
-    setState({ status: "loading" })
+  useEffect(() => {
+    setState(question === "" ? { status: "idle" } : { status: "loading" })
+  }, [question])
+
+  useEffect(() => {
+    if (question === "" || settled !== question || symbol === null || amount === null) return
     let current = true
-    const debounce = setTimeout(async () => {
-      const leg = {
-        symbol,
-        side,
-        amount: side === "buy" ? { usdc: Usdc.make(amount) } : { shares: Shares.make(amount) }
-      }
-      const exit = await preview({ payload: { agentId, leg } })
+    const leg = { symbol, side, amount: side === "buy" ? { usdc: Usdc.make(amount) } : { shares: Shares.make(amount) } }
+    void preview({ payload: { agentId, leg } }).then((exit) => {
       if (!current) return
       setState(
         Exit.isSuccess(exit) ?
           { status: "ready", decision: exit.value } :
-          {
-            status: "failed",
-            message: intentProblem(Option.getOrUndefined(Cause.findErrorOption(exit.cause)), side)
-          }
+          { status: "failed", message: intentProblem(Option.getOrUndefined(Cause.findErrorOption(exit.cause)), side) }
       )
-    }, DEBOUNCE_MS)
-
+    })
     return () => {
       current = false
-      clearTimeout(debounce)
     }
-  }, [agentId, symbol, side, amount, preview])
+  }, [preview, question, settled, agentId, symbol, side, amount])
 
   return state
 }

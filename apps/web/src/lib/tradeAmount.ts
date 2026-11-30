@@ -4,7 +4,7 @@ import type { Price } from "@bluechip/domain/market/Units"
 import { Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import { MINIMUM_BUY } from "@bluechip/domain/trading/Trade"
 import * as Schema from "effect/Schema"
-import { parseShares, parseUsdc, shareCount, usdcDollars } from "../../../lib/amounts.ts"
+import { parseShares, parseUsdc, shareCount, usdcDollars } from "./amounts.ts"
 
 export type TradeSide = "buy" | "sell"
 export type TradeUnit = "usd" | "shares"
