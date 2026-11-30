@@ -6,9 +6,10 @@ import { Switches } from "../../platform/switches/Switches.ts"
 import { SupportAccess } from "../audit/SupportAccess.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import { AdminActions } from "./AdminActions.ts"
+import { AdminUsers } from "./AdminUsers.ts"
 
-// Admins' and support's routes, behind the admin cookie: changes need a reason and the `admin` role; reading a user's
-// audit trail is recorded on it as support's look.
+// Admins' and support's routes, behind the admin cookie: finding users and reading their usage is open to both;
+// changes need a reason and the `admin` role; reading a user's audit trail is recorded on it as support's look.
 export const AdminHandlers = HttpApiBuilder.group(
   BluechipApi,
   "admin",
@@ -17,8 +18,10 @@ export const AdminHandlers = HttpApiBuilder.group(
     const entitlements = yield* Entitlements
     const switches = yield* Switches
     const support = yield* SupportAccess
+    const directory = yield* AdminUsers
 
     return handlers.handleAll({
+      users: ({ query }) => directory.search({ q: query.q, size: query.pageSize ?? 25, before: query.pageToken }),
       usage: ({ params }) => entitlements.usage(params.id),
       setOverride: ({ params, payload }) => CurrentAdmin.use((admin) => actions.setOverride(admin, params.id, payload)),
       removeOverride: ({ params, payload }) =>

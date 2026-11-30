@@ -3,6 +3,7 @@
 // (`AdminPasskeys`). A session is a random token in the `bluechip_admin` cookie, its SHA-256 stored with a short life
 // (`ADMIN_SESSION_MINUTES`, 30), opened by a passkey's sign-in or, in an emergency, from the command line. A user's
 // session never reaches an admin route, and an admin's never a user's: separate cookies, separate middleware.
+import { Admin } from "@bluechip/domain/api/AdminAuthApi"
 import { AdminAuthentication, CurrentAdmin } from "@bluechip/domain/Auth"
 import { NotFound, Unauthenticated } from "@bluechip/domain/Errors"
 import type { AdminId } from "@bluechip/domain/Ids"
@@ -35,6 +36,8 @@ export class AdminAuth extends Context.Service<AdminAuth, {
   readonly open: (adminId: AdminId) => Effect.Effect<{ readonly token: string; readonly expiresAt: DateTime.Utc }>
   /** The admin a live session's token belongs to. */
   readonly admin: (token: string) => Effect.Effect<CurrentAdmin["Service"] | undefined>
+  /** A signed-in admin as the console shows them: their name and role. */
+  readonly profile: (admin: CurrentAdmin["Service"]) => Effect.Effect<Admin>
   /** Ends the session of a token. */
   readonly revoke: (token: string) => Effect.Effect<void>
 }>()("@bluechip/server/AdminAuth") {
@@ -95,6 +98,12 @@ export class AdminAuth extends Context.Service<AdminAuth, {
               isNull(admins.removedAt)
             )).pipe(Effect.orDie)
           return row === undefined ? undefined : { id: row.id as AdminId, role: row.role }
+        }),
+        profile: Effect.fn("AdminAuth.profile")(function*(admin) {
+          // The session was live a moment ago, so the admin's row is there.
+          const [row] = yield* db.select({ name: admins.name }).from(admins)
+            .where(eq(admins.id, admin.id as `admin_${string}`)).pipe(Effect.orDie)
+          return new Admin({ id: admin.id, name: row?.name ?? "", role: admin.role })
         }),
         revoke: Effect.fn("AdminAuth.revoke")(function*(token) {
           yield* db.delete(adminSessions).where(eq(adminSessions.tokenHash, hashOf(token))).pipe(Effect.orDie)

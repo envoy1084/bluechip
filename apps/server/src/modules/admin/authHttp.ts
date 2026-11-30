@@ -1,5 +1,5 @@
 import { BluechipApi } from "@bluechip/domain/Api"
-import { adminCookie } from "@bluechip/domain/Auth"
+import { adminCookie, CurrentAdmin } from "@bluechip/domain/Auth"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -35,6 +35,7 @@ export const AdminAuthHandlers = HttpApiBuilder.group(
         passkeys.enroll(payload.code, payload.challengeId, payload.credential).pipe(Effect.flatMap(setCookie)),
       signInOptions: () => passkeys.signInOptions,
       signIn: ({ payload }) => passkeys.signIn(payload.challengeId, payload.credential).pipe(Effect.flatMap(setCookie)),
+      me: () => CurrentAdmin.use(auth.profile),
       signOut: Effect.fn(function*() {
         const request = yield* HttpServerRequest.HttpServerRequest
         const token = request.cookies[adminCookie.key]

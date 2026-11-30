@@ -37,8 +37,9 @@ export const InviteCode = Schema.String.check(Schema.isMinLength(1), Schema.isMa
 
 /**
  * Enrollment and sign-in for admins, each ceremony two calls as the users' (`options`, then the passkey's answer),
- * the second setting the `bluechip_admin` cookie; `signOut` revokes the session and clears it. A wrong or used code,
- * or a passkey that isn't an admin's, is `SignatureRejected`.
+ * the second setting the `bluechip_admin` cookie; `me` is the signed-in admin, whose role the console follows;
+ * `signOut` revokes the session and clears it. A wrong or used code, or a passkey that isn't an admin's, is
+ * `SignatureRejected`.
  *
  * @stability unstable
  * @category groups
@@ -61,6 +62,7 @@ export class AdminAuthApi extends HttpApiGroup.make("adminAuth").add(
     success: Admin,
     error: SignatureRejected
   }),
+  HttpApiEndpoint.get("me", "/admin/auth/me", { success: Admin }).middleware(AdminAuthentication),
   HttpApiEndpoint.post("signOut", "/admin/auth/sign-out", { success: HttpApiSchema.NoContent })
     .middleware(AdminAuthentication)
 ) {}

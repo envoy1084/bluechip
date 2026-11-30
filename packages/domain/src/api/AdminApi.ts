@@ -1,5 +1,5 @@
 /**
- * bluechip's admin console: a user's plan and usage, overrides with their reasons, plan changes, the global switches,
+ * bluechip's admin console: finding a user, a user's plan and usage, overrides with their reasons, plan changes, the global switches,
  * and support's read-only view of a user's audit log. Every change needs a reason and writes an `actor: admin` audit
  * entry; support never acts as the user.
  *
@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema"
 import { AuditEntry } from "../audit/Audit.ts"
 import { AdminAuthentication } from "../Auth.ts"
 import { Conflict, Forbidden, NotFound } from "../Errors.ts"
-import { OverrideId, RequestId, UserId } from "../Ids.ts"
+import { Address, OverrideId, RequestId, UserId } from "../Ids.ts"
 import { StockSymbol } from "../market/Market.ts"
 import { Page, PageQuery } from "../Page.ts"
 import { EntitlementKey, EntitlementValue } from "../plans/Entitlements.ts"
@@ -29,11 +29,41 @@ import { PlanUsage } from "../plans/Usage.ts"
 export const AdminReason = Schema.Trimmed.check(Schema.isMinLength(3), Schema.isMaxLength(500))
 
 /**
+ * A user as the console finds them: their id, the name they gave, their account's address (`null` before it's made)
+ * and when they joined.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export class AdminUser extends Schema.Class<AdminUser>("@bluechip/domain/api/AdminApi/AdminUser")({
+  id: UserId,
+  displayName: Schema.NullOr(Schema.String),
+  address: Schema.NullOr(Address),
+  createdAt: Schema.DateTimeUtc
+}) {}
+
+/**
+ * What finds a user: their id, their account's address (any case), or the start of their display name (any case).
+ * Spaces around it are ignored; empty or left out, everyone. Newest first.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const AdminUserQuery = Schema.String.check(Schema.isMaxLength(200))
+
+/**
  * @stability unstable
  * @category groups
  * @since 0.0.0
  */
 export class AdminApi extends HttpApiGroup.make("admin").add(
+  HttpApiEndpoint.get("users", "/admin/users", {
+    /** Admins and support both search; a search reads no one's history, so it isn't in anyone's audit log. */
+    query: { ...PageQuery, q: Schema.optionalKey(AdminUserQuery) },
+    success: Page(AdminUser)
+  }),
   HttpApiEndpoint.get("usage", "/admin/users/:id/usage", {
     params: { id: UserId },
     success: PlanUsage,
