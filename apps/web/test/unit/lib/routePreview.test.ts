@@ -2,7 +2,7 @@ import { Price } from "@bluechip/domain/market/Units"
 import { Candidate, Route, RouteLeg, type RoutePlan } from "@bluechip/domain/trading/Route"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
-import { routePreview } from "../../../../../src/features/stocks/model/routePreview.ts"
+import { routePreview } from "../../../src/lib/routePreview.ts"
 
 const price = Price.make(BigInt(15_000_000_000))
 const deadline = DateTime.makeUnsafe("2026-11-30T10:02:00Z")

@@ -7,11 +7,11 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { portfolioAtom } from "../../../atoms/portfolio.ts"
 import { useQuote } from "../../../hooks/useQuote.ts"
 import { track } from "../../../lib/analytics.ts"
+import { routePreview } from "../../../lib/routePreview.ts"
 import { gasSettingAtom } from "../atoms/trading.ts"
 import { useRoutePreview } from "../hooks/useRoutePreview.ts"
 import { useTrade } from "../hooks/useTrade.ts"
 import { amountHint } from "../model/amountHint.ts"
-import { routePreview } from "../model/routePreview.ts"
 import {
   amountOf,
   type AmountProblem,

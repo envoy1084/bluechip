@@ -5,8 +5,8 @@ import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { QuoteSummary, QuoteSummarySkeleton } from "../../../../components/trading/QuoteSummary.tsx"
 import type { useQuote } from "../../../../hooks/useQuote.ts"
+import { type GasStanding, routePreview } from "../../../../lib/routePreview.ts"
 import type { useRoutePreview } from "../../hooks/useRoutePreview.ts"
-import { type GasStanding, routePreview } from "../../model/routePreview.ts"
 
 const ROUTE_ROWS = ["Route", "Gas"]
 

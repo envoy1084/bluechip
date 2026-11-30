@@ -5,9 +5,9 @@ import type { Quote } from "@bluechip/domain/market/Market"
 import { Shares, valueOf } from "@bluechip/domain/market/Units"
 import type { RoutePlan } from "@bluechip/domain/trading/Route"
 import { formatMoney } from "@bluechip/ui/lib/format"
-import { usdcDollars } from "../../../lib/amounts.ts"
-import { PAYER_WORDS } from "../../../lib/gasWords.ts"
-import { CHOICE_WORDS, routeText } from "../../../lib/routeWords.ts"
+import { usdcDollars } from "./amounts.ts"
+import { PAYER_WORDS } from "./gasWords.ts"
+import { CHOICE_WORDS, routeText } from "./routeWords.ts"
 
 /** Your gas setting, as far as the preview needs it: the mode, and whether this month's sponsored gas has some left. */
 export interface GasStanding {
