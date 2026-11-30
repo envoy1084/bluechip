@@ -13,7 +13,7 @@ export const journalEntry = (
   kind: JournalEntry["kind"] = "intent"
 ): JournalEntry =>
   new JournalEntry({
-    id: `journal_${id.padStart(26, "0")}` as JournalEntry["id"],
+    id: `journal_01kbz7m3qa7x48m2q5r9t1v3${id.padStart(2, "0")}` as JournalEntry["id"],
     agentId: AGENT_ID as JournalEntry["agentId"],
     at: DateTime.makeUnsafe(Date.UTC(2026, 10, 30, 9, minutes)),
     kind,
