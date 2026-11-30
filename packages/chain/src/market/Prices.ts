@@ -55,3 +55,21 @@ export const readPrices = (chain: ChainClient["Service"]) =>
     )
     return { asOf: new Date(Number(block.timestamp) * 1000), prices }
   })
+
+/**
+ * ETH's price in dollars (8 decimals) from WETH's Chainlink feed, which the route planner and gas costs price gas
+ * with; 0 when the feed answers nothing usable.
+ *
+ * @stability unstable
+ * @category reads
+ * @since 0.0.0
+ */
+export const readEthPrice = (chain: ChainClient["Service"]) =>
+  chain.use("read ETH's price", async (client) => {
+    const [, answer] = await client.readContract({
+      address: chain.deployment.hopTokens.weth.feed,
+      abi: aggregatorAbi,
+      functionName: "latestRoundData"
+    })
+    return answer > BigInt(0) ? answer : BigInt(0)
+  })
