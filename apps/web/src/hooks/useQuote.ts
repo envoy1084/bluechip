@@ -2,6 +2,7 @@ import { NotFound, NotTradable, QuoteUnavailable } from "@bluechip/domain/Errors
 import type { Quote, StockSymbol } from "@bluechip/domain/market/Market"
 import type { Shares, Usdc } from "@bluechip/domain/market/Units"
 import { useAtomSet } from "@effect/atom-react/Hooks"
+import { useDebouncedValue } from "@tanstack/react-pacer/debouncer"
 import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Exit from "effect/Exit"
@@ -35,8 +36,8 @@ const failureMessage = (error: unknown): string => {
 }
 
 /**
- * Quotes what a trade would do for an amount (USDC to spend, or shares to sell), once someone pauses typing. A quote is only good for a few
- * seconds, so a shown one is requested again when it expires.
+ * Quotes what a trade would do for an amount (USDC to spend, or shares to sell), once someone pauses typing. A quote
+ * is only good for a few seconds, so a shown one is requested again when it expires.
  */
 export function useQuote(symbol: StockSymbol, side: QuoteSide, amount: Usdc | Shares | null): QuoteState {
   const requestQuote = useAtomSet(quoteAtom, { mode: "promiseExit" })
@@ -47,33 +48,40 @@ export function useQuote(symbol: StockSymbol, side: QuoteSide, amount: Usdc | Sh
   const shares = !isBuy && amount !== null && amount > BigInt(0) ? amount as Shares : null
   const hasAmount = usdc !== null || shares !== null
 
+  // The question, as one value: it's asked once it has stayed the same for a moment.
+  const question = hasAmount ? `${symbol} ${side} ${usdc ?? shares}` : ""
+  const [settled] = useDebouncedValue(question, { wait: DEBOUNCE_MS })
+
   // Anything that changes the question makes the shown answer wrong straight away.
   useEffect(() => {
-    setState(hasAmount ? { status: "loading" } : { status: "idle" })
-  }, [symbol, side, usdc, shares, hasAmount])
+    setState(question === "" ? { status: "idle" } : { status: "loading" })
+  }, [question])
 
   useEffect(() => {
-    if (usdc === null && shares === null) return
+    if (question === "" || settled !== question) return
     let current = true
     let expiry: ReturnType<typeof setTimeout> | undefined
-    const debounce = setTimeout(async () => {
-      const amount = usdc === null ? { shares: shares! } : { usdc }
-      const exit = await requestQuote({ payload: { symbol, side, amount } })
-      if (!current) return
-      if (Exit.isSuccess(exit)) {
-        setState({ status: "ready", quote: exit.value })
-        const lifetime = DateTime.toEpochMillis(exit.value.expiresAt) - Date.now()
-        expiry = setTimeout(() => setRenewals((count) => count + 1), Math.max(lifetime, DEBOUNCE_MS))
-        return
+    void requestQuote({ payload: { symbol, side, amount: usdc === null ? { shares: shares! } : { usdc } } }).then(
+      (exit) => {
+        if (!current) return
+        if (Exit.isSuccess(exit)) {
+          setState({ status: "ready", quote: exit.value })
+          // A shown quote is asked for again when it expires.
+          const lifetime = DateTime.toEpochMillis(exit.value.expiresAt) - Date.now()
+          expiry = setTimeout(() => setRenewals((count) => count + 1), Math.max(lifetime, DEBOUNCE_MS))
+          return
+        }
+        setState({
+          status: "failed",
+          message: failureMessage(Option.getOrUndefined(Cause.findErrorOption(exit.cause)))
+        })
       }
-      setState({ status: "failed", message: failureMessage(Option.getOrUndefined(Cause.findErrorOption(exit.cause))) })
-    }, DEBOUNCE_MS)
+    )
     return () => {
       current = false
-      clearTimeout(debounce)
       clearTimeout(expiry)
     }
-  }, [requestQuote, symbol, side, usdc, shares, renewals])
+  }, [requestQuote, question, settled, symbol, side, usdc, shares, renewals])
 
   return state
 }
