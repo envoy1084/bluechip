@@ -13,7 +13,7 @@ import {
   type Via
 } from "@bluechip/domain/audit/Audit"
 import type { AuditEventId, UserId } from "@bluechip/domain/Ids"
-import { and, desc, eq, gte, inArray, lt, lte, type SQL, sql } from "drizzle-orm"
+import { and, desc, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -47,7 +47,9 @@ export interface AuditQuery {
   readonly actorId?: string | undefined
   /** An action's subject (`agent`, `trade`): the part before its dot. */
   readonly subject?: string | undefined
+  /** From this moment, inclusive. */
   readonly from?: DateTime.Utc | undefined
+  /** Until this moment, exclusive: a day's range ends at the next day's midnight. */
   readonly to?: DateTime.Utc | undefined
   readonly actions?: ReadonlyArray<string> | undefined
 }
@@ -171,7 +173,7 @@ export class AuditLog extends Context.Service<AuditLog, {
         query.actorId === undefined ? undefined : eq(auditLog.actorId, query.actorId),
         query.subject === undefined ? undefined : sql`split_part(${auditLog.action}, '.', 1) = ${query.subject}`,
         query.from === undefined ? undefined : gte(auditLog.at, query.from),
-        query.to === undefined ? undefined : lte(auditLog.at, query.to),
+        query.to === undefined ? undefined : lt(auditLog.at, query.to),
         query.actions === undefined ? undefined : inArray(auditLog.action, [...query.actions])
       ]
 

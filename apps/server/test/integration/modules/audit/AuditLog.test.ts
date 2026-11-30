@@ -193,6 +193,22 @@ layer(TestAudit)("AuditLog", (it) => {
         assert.deepStrictEqual(security.items.map((entry) => entry.action), ["agent.lock"])
       }))
 
+    it.effect("from is inclusive and to exclusive: an entry at the range's end is left out", () =>
+      Effect.gen(function*() {
+        const db = yield* Database
+        const audit = yield* AuditLog
+        const user = newUser()
+        const entry = yield* audit.record(db, pause(user))
+
+        const ending = yield* audit.page(user, { to: entry.at, size: 10 })
+        const starting = yield* audit.page(user, { from: entry.at, size: 10 })
+
+        assert.deepStrictEqual(
+          [ending.items.map((found) => found.id), starting.items.map((found) => found.id)],
+          [[], [entry.id]]
+        )
+      }))
+
     it.effect("newest first, a page at a time", () =>
       Effect.gen(function*() {
         const db = yield* Database
@@ -216,12 +232,30 @@ layer(TestAudit)("AuditLog", (it) => {
         const admin = AdminId.make(typeid("admin").toString())
         const user = newUser()
 
-        const opened = yield* (yield* SupportAccess).open(admin, user, "Ticket 4411: a trade the user didn't expect.")
+        const opened = yield* (yield* SupportAccess).open(
+          { id: admin, role: "support" },
+          user,
+          "Ticket 4411: a trade the user didn't expect."
+        )
 
         const [entry] = opened.audit.items
         assert.deepStrictEqual(
           [entry?.actor, entry?.actorId, entry?.action, entry?.reason],
           ["support", admin, "support.view", "Ticket 4411: a trade the user didn't expect."]
+        )
+      }))
+
+    it.effect("an admin's opening is recorded as an admin's, not support's", () =>
+      Effect.gen(function*() {
+        const admin = AdminId.make(typeid("admin").toString())
+        const user = newUser()
+
+        const opened = yield* (yield* SupportAccess).open({ id: admin, role: "admin" }, user, "Checking a refund.")
+
+        const [entry] = opened.audit.items
+        assert.deepStrictEqual(
+          [entry?.actor, entry?.actorId, entry?.summary],
+          ["admin", admin, "An admin opened this account's history."]
         )
       }))
   })

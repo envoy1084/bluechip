@@ -9,7 +9,7 @@ import { AdminActions } from "./AdminActions.ts"
 import { AdminUsers } from "./AdminUsers.ts"
 
 // Admins' and support's routes, behind the admin cookie: finding users and reading their usage is open to both;
-// changes need a reason and the `admin` role; reading a user's audit trail is recorded on it as support's look.
+// changes need a reason and the `admin` role; reading a user's audit trail is recorded on it, in the reader's role.
 export const AdminHandlers = HttpApiBuilder.group(
   BluechipApi,
   "admin",
@@ -32,7 +32,7 @@ export const AdminHandlers = HttpApiBuilder.group(
       setSwitch: ({ params, payload }) => CurrentAdmin.use((admin) => actions.setSwitch(admin, params.name, payload)),
       audit: ({ params, query }) =>
         CurrentAdmin.use((admin) =>
-          support.open(admin.id, params.id, query.reason).pipe(
+          support.open(admin, params.id, query.reason).pipe(
             Effect.map(({ audit }) => ({ items: audit.items, nextPageToken: audit.nextPageToken }))
           )
         )
