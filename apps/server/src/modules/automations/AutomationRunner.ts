@@ -9,6 +9,7 @@ import { waves } from "@bluechip/domain/intents/Batch"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Price, Shares } from "@bluechip/domain/market/Units"
+import { limitSentence } from "@bluechip/domain/plans/Limits"
 import { complete } from "@bluechip/domain/policies/Catalog"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -23,6 +24,7 @@ import { Analytics } from "../analytics/Analytics.ts"
 import { Intents } from "../intents/Intents.ts"
 import { marketStatus } from "../market/Calendar.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { valueHoldings } from "../portfolio/Valuation.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
@@ -62,6 +64,7 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
     Effect.gen(function*() {
       const automations = yield* Automations
       const runs = yield* AutomationRuns
+      const entitlements = yield* Entitlements
       const analytics = yield* Analytics
       const agentStore = yield* AgentStore
       const accounts = yield* Accounts
@@ -220,6 +223,21 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
 
         const started = yield* runs.start({ automationId, userId: row.userId, windowKey, trigger })
         if (started.row.outcome !== "running") return
+
+        // Past the day's runs, the run is recorded as skipped and nothing is traded.
+        const limited = yield* entitlements.consume(row.userId as UserId, "automations.runs", 1, {
+          fact: started.row.id
+        })
+          .pipe(Effect.flip, Effect.option)
+        if (limited._tag === "Some") {
+          yield* runs.finish(started.row.id, {
+            outcome: "skipped",
+            reason: limitSentence(limited.value, null),
+            conditions: [],
+            intentIds: []
+          })
+          return
+        }
 
         // A failed run's reason is read after the fact, maybe once the automation has ended: it says what went
         // wrong, never that it will try again.

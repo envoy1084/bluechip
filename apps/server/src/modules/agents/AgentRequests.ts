@@ -17,7 +17,14 @@ import {
   SESSION_DAYS,
   transition
 } from "@bluechip/domain/agents/Agent"
-import { Conflict, InvalidSpec, type NotFound, type SignatureRejected, type Unavailable } from "@bluechip/domain/Errors"
+import {
+  Conflict,
+  InvalidSpec,
+  type LimitReached,
+  type NotFound,
+  type SignatureRejected,
+  type Unavailable
+} from "@bluechip/domain/Errors"
 import type { AgentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { checkSpec, complete } from "@bluechip/domain/policies/Catalog"
@@ -34,6 +41,7 @@ import type { Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { IntentStore } from "../intents/IntentStore.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import { SavedTemplates } from "../policies/SavedTemplates.ts"
 import { OwnerOperations, type OwnerPasskey } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
@@ -58,22 +66,22 @@ export class AgentRequests extends Context.Service<AgentRequests, {
   readonly create: (
     owner: Owner,
     input: AgentInput
-  ) => Effect.Effect<AgentRequest, InvalidSpec | Conflict | NotFound | Unavailable>
+  ) => Effect.Effect<AgentRequest, LimitReached | InvalidSpec | Conflict | NotFound | Unavailable>
   readonly lock: (
     owner: Owner,
     id: AgentId,
     requestId: string
-  ) => Effect.Effect<AgentRequest, NotFound | Conflict | Unavailable>
+  ) => Effect.Effect<AgentRequest, LimitReached | NotFound | Conflict | Unavailable>
   readonly change: (
     owner: Owner,
     id: AgentId,
     input: { readonly requestId: string; readonly spec: AgentSpec }
-  ) => Effect.Effect<AgentRequest, InvalidSpec | NotFound | Conflict | Unavailable>
+  ) => Effect.Effect<AgentRequest, LimitReached | InvalidSpec | NotFound | Conflict | Unavailable>
   readonly renew: (
     owner: Owner,
     id: AgentId,
     requestId: string
-  ) => Effect.Effect<AgentRequest, NotFound | Conflict | Unavailable>
+  ) => Effect.Effect<AgentRequest, LimitReached | NotFound | Conflict | Unavailable>
   readonly remove: (
     owner: Owner,
     id: AgentId,
@@ -104,6 +112,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
       const deployment = yield* ChainDeployment
       const owners = yield* Accounts
       const store = yield* AgentStore
+      const entitlements = yield* Entitlements
       const sessions = yield* AgentSessions
       const templates = yield* SavedTemplates
       const intents = yield* IntentStore
@@ -149,6 +158,10 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           readonly calls: ReadonlyArray<{ readonly to: Hex; readonly data: Hex }>
         }
       ) {
+        // Locks, changes and renewals are sponsored owner operations: the month's installs count them.
+        if (request.action !== "remove") {
+          yield* entitlements.consume(owner.id, "sessions.installs", 1, { fact: request.requestId })
+        }
         const created = yield* signing.create(owner, {
           requestId: request.requestId,
           kind: "agent",
@@ -362,7 +375,10 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           requestId,
           action: "remove",
           calls: revokeCalls(Grant.parse(current.grant!))
-        })
+        }).pipe(
+          // A removal isn't an install: never counted, never refused.
+          Effect.catchTag("LimitReached", Effect.die)
+        )
       })
 
       const confirm = Effect.fn("AgentRequests.confirm")(function*(

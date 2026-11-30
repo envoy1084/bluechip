@@ -2,6 +2,7 @@ import {
   Conflict,
   type InsufficientCash,
   type InsufficientShares,
+  type LimitReached,
   NotFound,
   type NotTradable,
   type PriceCheckFailed,
@@ -18,6 +19,7 @@ import * as Layer from "effect/Layer"
 import * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 import type { Hex } from "viem"
 import { AgentStore } from "../agents/AgentStore.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { type TradeLink, Trades } from "../trading/Trades.ts"
 import { AgentExecutor } from "./AgentExecutor.ts"
@@ -25,6 +27,7 @@ import { AccountDesk, deskOf, ExecuteIntent } from "./Desk.ts"
 import { type IntentInput, type IntentRow, IntentStore, toIntent } from "./IntentStore.ts"
 
 type TradeError =
+  | LimitReached
   | InsufficientCash
   | InsufficientShares
   | NotTradable
@@ -68,6 +71,7 @@ export class Intents extends Context.Service<Intents, {
     Effect.gen(function*() {
       const agentStore = yield* AgentStore
       const store = yield* IntentStore
+      const entitlements = yield* Entitlements
       const trades = yield* Trades
       const executor = yield* AgentExecutor
       const engine = yield* WorkflowEngine.WorkflowEngine
@@ -157,6 +161,10 @@ export class Intents extends Context.Service<Intents, {
         }
 
         yield* tradingAgent(owner, input.agentId)
+        // Counted once per intent, however often its request is replayed.
+        yield* entitlements.consume(owner.id, "intents.agent", 1, {
+          fact: input.dedupeKey ?? `request:${input.requestId}`
+        })
         const { created, row } = yield* store.insert(owner, input)
         // Started once: the workflow is keyed by the intent.
         if (created) {

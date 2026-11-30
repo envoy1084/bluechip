@@ -12,7 +12,7 @@ export { channelLinkCodes, channelLinks } from "../../modules/channels/tables.ts
 export { exports } from "../../modules/exports/tables.ts"
 export { faucetGrants } from "../../modules/faucet/tables.ts"
 export { transfers } from "../../modules/funding/tables.ts"
-export { gasDays, gasMonths, gasReservations, gasSettings } from "../../modules/gas/tables.ts"
+export { gasDays, gasReservations, gasSettings } from "../../modules/gas/tables.ts"
 export { intentRoutes, intents, reservations } from "../../modules/intents/tables.ts"
 export { agentJournal } from "../../modules/journal/tables.ts"
 export { chunks, documents } from "../../modules/knowledge/tables.ts"

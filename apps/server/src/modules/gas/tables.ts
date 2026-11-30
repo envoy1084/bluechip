@@ -1,5 +1,5 @@
 import { GasMode, Payer } from "@bluechip/domain/gas/Gas"
-import { doublePrecision, index, pgTable, primaryKey, text } from "drizzle-orm/pg-core"
+import { doublePrecision, index, pgTable, text } from "drizzle-orm/pg-core"
 import { dateTimeUtc, typeId } from "../../platform/db/columns.ts"
 import { users } from "../accounts/tables.ts"
 
@@ -9,14 +9,6 @@ export const gasSettings = pgTable("gas_settings", {
   mode: text("mode", { enum: GasMode.literals }).notNull(),
   updatedAt: dateTimeUtc("updated_at").notNull()
 })
-
-/** What each user's gas cost in a month (UTC, `2026-11`), sponsored and paid in USDC, in dollars. */
-export const gasMonths = pgTable("gas_months", {
-  userId: typeId("user")("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  month: text("month").notNull(),
-  sponsoredUsd: doublePrecision("sponsored_usd").notNull().default(0),
-  usdcUsd: doublePrecision("usdc_usd").notNull().default(0)
-}, (table) => [primaryKey({ columns: [table.userId, table.month] })])
 
 /** What bluechip sponsored in a day (UTC, `2026-11-30`), everyone's together, in dollars: the global cap's count. */
 export const gasDays = pgTable("gas_days", {

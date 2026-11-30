@@ -12,7 +12,7 @@ import { AutomationDetail } from "@bluechip/domain/automations/Run"
 import { defaultAutomations } from "@bluechip/domain/automations/Templates"
 import { EMPTY_STATE, sameState, type Step, type Watcher, type WatchState } from "@bluechip/domain/automations/Trigger"
 import { nextRun } from "@bluechip/domain/automations/triggers/Schedule"
-import { Conflict, InvalidAutomation, NotFound } from "@bluechip/domain/Errors"
+import { Conflict, InvalidAutomation, type LimitReached, NotFound } from "@bluechip/domain/Errors"
 import type { AgentId, AutomationId, MessageId, UserId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
@@ -29,6 +29,7 @@ import { AutomationsCreated, count } from "../../platform/telemetry/Metrics.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { AutomationRuns } from "./AutomationRuns.ts"
 import { automations, automationState } from "./tables.ts"
@@ -56,12 +57,12 @@ export class Automations extends Context.Service<Automations, {
   readonly create: (
     owner: Owner,
     input: { readonly requestId: string; readonly draft: AutomationDraft } & Origin
-  ) => Effect.Effect<Automation, InvalidAutomation | NotFound | Conflict>
+  ) => Effect.Effect<Automation, InvalidAutomation | NotFound | Conflict | LimitReached>
   /** Pauses, resumes or edits an automation that hasn't ended; its agent stays the same. */
   readonly update: (owner: Owner, id: AutomationId, changes: {
     readonly status?: "active" | "paused" | undefined
     readonly draft?: AutomationDraft | undefined
-  }) => Effect.Effect<Automation, InvalidAutomation | NotFound | Conflict>
+  }) => Effect.Effect<Automation, InvalidAutomation | NotFound | Conflict | LimitReached>
   readonly remove: (owner: Owner, id: AutomationId) => Effect.Effect<void, NotFound>
   /** The owner's automations not deleted, newest first; only one agent's with `agentId`. */
   readonly list: (owner: Owner, agentId?: AgentId | undefined) => Effect.Effect<ReadonlyArray<Automation>>
@@ -91,6 +92,7 @@ export class Automations extends Context.Service<Automations, {
     Automations,
     Effect.gen(function*() {
       const db = yield* Database
+      const entitlements = yield* Entitlements
       const agents = yield* Agents
       const runs = yield* AutomationRuns
       const audit = yield* AuditLog
@@ -165,6 +167,15 @@ export class Automations extends Context.Service<Automations, {
           subjectId: row.id
         })
 
+      // One more active automation must stay within the plan's.
+      const activeWithin = Effect.fnUntraced(function*(owner: Owner) {
+        const [active] = yield* db.select({ count: countRows() }).from(automations).where(and(
+          eq(automations.userId, owner.id as `user_${string}`),
+          eq(automations.status, "active")
+        )).pipe(Effect.orDie)
+        yield* entitlements.check(owner.id, "automations.maxActive", active?.count ?? 0)
+      })
+
       const create = Effect.fn("Automations.create")(function*(
         owner: Owner,
         input: { readonly requestId: string; readonly draft: AutomationDraft } & Origin
@@ -177,6 +188,7 @@ export class Automations extends Context.Service<Automations, {
         if (existing !== undefined) return toAutomation(existing)
 
         yield* valid(owner, input.draft)
+        yield* activeWithin(owner)
         const now = yield* DateTime.now
         const { draft } = input
         const [row] = yield* db.insert(automations).values({
@@ -240,6 +252,7 @@ export class Automations extends Context.Service<Automations, {
           yield* valid(owner, draft)
         }
         const resumed = changes.status === "active" && row.status === "paused"
+        if (resumed) yield* activeWithin(owner)
         const [updated] = yield* db.update(automations).set({
           ...(draft === undefined ? {} : {
             name: draft.name.trim(),

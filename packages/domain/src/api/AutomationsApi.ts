@@ -8,7 +8,7 @@ import { Authentication } from "../Auth.ts"
 import { Automation, AutomationDraft } from "../automations/Automation.ts"
 import { AutomationCheck, EntryInfo } from "../automations/Catalog.ts"
 import { AutomationDetail } from "../automations/Run.ts"
-import { Conflict, InvalidAutomation, NotFound } from "../Errors.ts"
+import { Conflict, InvalidAutomation, LimitReached, NotFound } from "../Errors.ts"
 import { AgentId, AutomationId, RequestId } from "../Ids.ts"
 
 /**
@@ -54,7 +54,8 @@ export class AutomationsApi extends HttpApiGroup.make("automations").add(
       createdBy: Schema.optionalKey(Schema.Literals(["owner", "template"]))
     }),
     success: Automation,
-    error: [InvalidAutomation, NotFound, Conflict]
+    /** `LimitReached`: the plan's active automations (`automations.maxActive`). */
+    error: [InvalidAutomation, NotFound, Conflict, LimitReached]
   }),
   HttpApiEndpoint.patch("update", "/automations/:id", {
     params: { id: AutomationId },
@@ -65,7 +66,8 @@ export class AutomationsApi extends HttpApiGroup.make("automations").add(
       draft: Schema.optionalKey(AutomationDraft)
     }),
     success: Automation,
-    error: [InvalidAutomation, NotFound, Conflict]
+    /** `LimitReached`: the plan's active automations (`automations.maxActive`). */
+    error: [InvalidAutomation, NotFound, Conflict, LimitReached]
   }),
   HttpApiEndpoint.delete("remove", "/automations/:id", {
     params: { id: AutomationId },

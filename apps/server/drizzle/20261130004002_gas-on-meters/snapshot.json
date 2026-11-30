@@ -1,0 +1,59 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2ccc65d3-396b-4c54-a932-dd954f7ca7ab",
+  "prevIds": [
+    "89d28147-a6b4-4a55-b81d-cd0942f493fa"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "gas_months"
+      ],
+      "writes": [
+        "s|tbl|public.gas_months",
+        "n|tbl|public.gas_months",
+        "e|tbl|public.gas_months",
+        "n|rel|public.gas_months",
+        "n|type|public.gas_months"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"gas_months\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"gas_months\",\"user_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"gas_months\",\"month\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"gas_months\",\"sponsored_usd\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"gas_months\",\"usdc_usd\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"gas_months\",\"gas_months_user_id_users_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"gas_months\",\"gas_months_pkey\"]"
+    }
+  ]
+}

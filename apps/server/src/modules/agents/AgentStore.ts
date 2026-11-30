@@ -23,6 +23,7 @@ import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { automations } from "../automations/tables.ts"
 import { NotificationOutbox } from "../notifications/Outbox.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { AgentSessions, type SessionRow } from "./AgentSessions.ts"
 import { agents, agentSessions } from "./tables.ts"
@@ -108,6 +109,7 @@ export class AgentStore extends Context.Service<AgentStore, {
     Effect.gen(function*() {
       const db = yield* Database
       const events = yield* EventLog
+      const entitlements = yield* Entitlements
       const live = yield* LiveEvents
       const outbox = yield* NotificationOutbox
       const audit = yield* AuditLog
@@ -129,6 +131,9 @@ export class AgentStore extends Context.Service<AgentStore, {
             const [last] = yield* tx.select({ lane: max(agents.lane) }).from(agents)
               .where(eq(agents.userId, owner.id as `user_${string}`))
             const lane = last?.lane === null || last?.lane === undefined ? 0 : last.lane + 1
+            const [live] = yield* tx.select({ count: countRows() }).from(agents)
+              .where(and(eq(agents.userId, owner.id as `user_${string}`), ne(agents.status, "removed")))
+            yield* entitlements.check(owner.id, "agents.max", live?.count ?? 0)
             if (!isLane(lane)) return yield* Effect.die(new Error(`account ${owner.id} has no lane left`))
 
             yield* tx.insert(agents).values({

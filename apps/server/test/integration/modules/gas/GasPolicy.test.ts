@@ -5,20 +5,18 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { GasPolicy } from "../../../../src/modules/gas/GasPolicy.ts"
+import { Entitlements } from "../../../../src/modules/plans/Entitlements.ts"
 import { Database } from "../../../../src/platform/db/Database.ts"
 import { EventLog } from "../../../../src/platform/eventlog/EventLog.ts"
 import { Switches } from "../../../../src/platform/switches/Switches.ts"
 import { TestAccounts } from "../../../utils/TestAccounts.ts"
 import { TestEventLog } from "../../../utils/TestEventLog.ts"
 
-// A $5 month and a $500 day; Base's deployment, where Circle's paymaster takes USDC.
+// `free`'s $2 month, a $500 day; Base's deployment, where Circle's paymaster takes USDC.
 layer(
   Layer.mergeAll(GasPolicy.layer, TestAccounts.layer).pipe(
-    Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({
-      SPONSORED_GAS_USD_MONTH: "5",
-      SPONSORED_GAS_USD_DAY: "500"
-    }))),
-    Layer.provideMerge(Switches.layer),
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ SPONSORED_GAS_USD_DAY: "500" }))),
+    Layer.provideMerge(Layer.mergeAll(Switches.layer, Entitlements.layer)),
     Layer.provide(ChainDeployment.layerFor("local")),
     Layer.provideMerge(TestEventLog)
   )
@@ -40,8 +38,8 @@ layer(
         const gas = yield* GasPolicy
         const until = DateTime.add(yield* DateTime.now, { minutes: 10 })
 
-        const first = yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 3, until })
-        const second = yield* gas.decide({ userId, key: `${userId}:b`, kind: "trade", maxUsd: 3, until })
+        const first = yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 1.5, until })
+        const second = yield* gas.decide({ userId, key: `${userId}:b`, kind: "trade", maxUsd: 1.5, until })
 
         assert.deepStrictEqual([first, second], [{ _tag: "Pay", payer: "sponsored" }, { _tag: "Pay", payer: "usdc" }])
       }))
@@ -95,9 +93,9 @@ layer(
         const { userId } = yield* (yield* TestAccounts).make()
         const gas = yield* GasPolicy
         const until = DateTime.add(yield* DateTime.now, { minutes: 10 })
-        yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 3, until })
+        yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 1.5, until })
 
-        const again = yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 3, until })
+        const again = yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 1.5, until })
 
         assert.deepStrictEqual(again, { _tag: "Pay", payer: "sponsored" })
       }))
@@ -110,7 +108,7 @@ layer(
         const gas = yield* GasPolicy
         const db = yield* Database
         const until = DateTime.add(yield* DateTime.now, { minutes: 10 })
-        yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 3, until })
+        yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 1.5, until })
 
         yield* gas.record(db, {
           userId,
@@ -121,7 +119,7 @@ layer(
           gasUsed: 277_249n
         })
         const setting = yield* gas.setting(userId)
-        const next = yield* gas.decide({ userId, key: `${userId}:b`, kind: "trade", maxUsd: 3.75, until })
+        const next = yield* gas.decide({ userId, key: `${userId}:b`, kind: "trade", maxUsd: 0.75, until })
         const events = yield* (yield* EventLog).read({ userId, types: ["GasPaid"], limit: 10 })
 
         assert.deepStrictEqual(setting.sponsored.usedUsd, 1.25)
@@ -145,7 +143,7 @@ layer(
 
         assert.deepStrictEqual(
           [setting.mode, setting.modes, setting.sponsored.usedUsd, setting.sponsored.limitUsd],
-          ["sponsoredFirst", ["sponsoredFirst", "usdcOnly", "sponsoredOnly"], 0, 5]
+          ["sponsoredFirst", ["sponsoredFirst", "usdcOnly", "sponsoredOnly"], 0, 2]
         )
       }))
   })
@@ -154,7 +152,7 @@ layer(
 layer(
   GasPolicy.layer.pipe(
     Layer.provideMerge(TestAccounts.layer),
-    Layer.provide(Switches.layer),
+    Layer.provide(Layer.mergeAll(Switches.layer, Entitlements.layer)),
     Layer.provide(ChainDeployment.layerFor("sepolia")),
     Layer.provideMerge(TestEventLog)
   )

@@ -4,7 +4,7 @@
 // (`gas_reservations`), so operations in flight can't overspend it together; at the receipt its cost is recorded
 // (`GasPaid`) and the hold let go. Alchemy's Gas Manager policy limits sit behind this as the backstop.
 //
-// The monthly budget comes from `SPONSORED_GAS_USD_MONTH` until phase 13's plans set it per user.
+// The month's budget is the user's plan's (`gas.sponsoredUsdPerMonth`), the spend its meter (`gas.sponsoredUsd`).
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import {
   DEFAULT_GAS_MODE,
@@ -25,7 +25,9 @@ import * as Layer from "effect/Layer"
 import { Database, type Executor } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
-import { gasDays, gasMonths, gasReservations, gasSettings } from "./tables.ts"
+import { users } from "../accounts/tables.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
+import { gasDays, gasReservations, gasSettings } from "./tables.ts"
 
 /** What `decide` answers: who pays, or wait until the budget resets. */
 export type GasDecision =
@@ -42,7 +44,6 @@ export interface GasPaid {
   readonly gasUsed: bigint
 }
 
-const monthOf = (at: DateTime.Utc) => DateTime.formatIso(at).slice(0, 7)
 const dayOf = (at: DateTime.Utc) => DateTime.formatIso(at).slice(0, 10)
 const nextMonth = (at: DateTime.Utc) => DateTime.add(DateTime.startOf(at, "month"), { months: 1 })
 
@@ -73,7 +74,7 @@ export class GasPolicy extends Context.Service<GasPolicy, {
       const events = yield* EventLog
       const switches = yield* Switches
       const deployment = yield* ChainDeployment
-      const monthlyUsd = yield* Config.Number("SPONSORED_GAS_USD_MONTH").pipe(Config.withDefault(5))
+      const entitlements = yield* Entitlements
       const dailyUsd = yield* Config.Number("SPONSORED_GAS_USD_DAY").pipe(Config.withDefault(500))
       const circle = yield* Config.Boolean("CIRCLE_PAYMASTER").pipe(Config.withDefault(true))
       // Paper money's test USDC can't pay Circle's paymaster.
@@ -97,16 +98,15 @@ export class GasPolicy extends Context.Service<GasPolicy, {
           Effect.as(true),
           Effect.orElseSucceed(() => false)
         )
+        const monthlyUsd = yield* entitlements.limitOf(input.userId, "gas.sponsoredUsdPerMonth")
+        const spent = yield* entitlements.used(input.userId, "gas.sponsoredUsd")
+        const allowed = yield* modesOf(input.userId)
 
         return yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            // The user's month, locked: two lanes deciding at once see each other's holds.
-            yield* tx.insert(gasMonths).values({ userId: input.userId as `user_${string}`, month: monthOf(now) })
-              .onConflictDoNothing()
-            const [month] = yield* tx.select().from(gasMonths).where(and(
-              eq(gasMonths.userId, input.userId as `user_${string}`),
-              eq(gasMonths.month, monthOf(now))
-            )).for("update")
+            // The user's row, locked: two lanes deciding at once see each other's holds.
+            yield* tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId as `user_${string}`))
+              .for("update")
             const [held] = yield* tx.select({ usd: sum(gasReservations.usd) }).from(gasReservations).where(and(
               eq(gasReservations.userId, input.userId as `user_${string}`),
               eq(gasReservations.payer, "sponsored"),
@@ -118,10 +118,13 @@ export class GasPolicy extends Context.Service<GasPolicy, {
               eq(gasDays.day, dayOf(now))
             )
             const sponsoredLeft = sponsoring &&
-              (month?.sponsoredUsd ?? 0) + Number(held?.usd ?? 0) + input.maxUsd <= monthlyUsd &&
+              spent + Number(held?.usd ?? 0) + input.maxUsd <= monthlyUsd &&
               (day?.usd ?? 0) + input.maxUsd <= dailyUsd
 
-            const payer = payerFor(input.kind, yield* modeOf(tx, input.userId), { sponsoredLeft, usdcAllowed })
+            const payer = payerFor(input.kind, yield* modeOf(tx, input.userId), {
+              sponsoredLeft,
+              usdcAllowed: allowed.includes("usdcOnly")
+            })
             if (payer === "wait") {
               return { _tag: "Wait", reason: "sponsoredGas", until: nextMonth(now) } satisfies GasDecision
             }
@@ -148,19 +151,16 @@ export class GasPolicy extends Context.Service<GasPolicy, {
       const record = Effect.fn("GasPolicy.record")(function*(tx: Executor, paid: GasPaid) {
         const now = yield* DateTime.now
         const sponsored = paid.payer === "sponsored" ? paid.usd : 0
-        const usdc = paid.payer === "usdc" ? paid.usd : 0
-        yield* tx.insert(gasMonths).values({
-          userId: paid.userId as `user_${string}`,
-          month: monthOf(now),
-          sponsoredUsd: sponsored,
-          usdcUsd: usdc
-        }).onConflictDoUpdate({
-          target: [gasMonths.userId, gasMonths.month],
-          set: {
-            sponsoredUsd: sql`${gasMonths.sponsoredUsd} + ${sponsored}`,
-            usdcUsd: sql`${gasMonths.usdcUsd} + ${usdc}`
+        yield* entitlements.consume(
+          paid.userId,
+          paid.payer === "sponsored" ? "gas.sponsoredUsd" : "gas.usdcUsd",
+          paid.usd,
+          {
+            fact: paid.userOpHash,
+            limited: false,
+            tx
           }
-        }).pipe(Effect.orDie)
+        ).pipe(Effect.orDie)
         if (sponsored > 0) {
           yield* tx.insert(gasDays).values({ day: dayOf(now), sponsoredUsd: sponsored }).onConflictDoUpdate({
             target: gasDays.day,
@@ -177,17 +177,24 @@ export class GasPolicy extends Context.Service<GasPolicy, {
         }, { userId: paid.userId, account: null })
       })
 
+      // The modes a user may choose: paying in USDC needs Circle here and the plan's `usdc` gas setting.
+      const modesOf = Effect.fnUntraced(function*(userId: UserId) {
+        const offered = (yield* entitlements.resolve(userId)).entitlements["gas.modes"]
+        const usdc = usdcAllowed && Array.isArray(offered) && offered.includes("usdc")
+        return usdc ? [...GasModes.literals] : (["sponsoredOnly"] as Array<GasMode>)
+      })
+
       const setting = Effect.fn("GasPolicy.setting")(function*(userId: UserId) {
         const now = yield* DateTime.now
         const mode = yield* modeOf(db, userId).pipe(Effect.orDie)
-        const [month] = yield* db.select().from(gasMonths).where(and(
-          eq(gasMonths.userId, userId as `user_${string}`),
-          eq(gasMonths.month, monthOf(now))
-        )).pipe(Effect.orDie)
         return new GasSetting({
           mode,
-          modes: usdcAllowed ? [...GasModes.literals] : ["sponsoredOnly"],
-          sponsored: { usedUsd: month?.sponsoredUsd ?? 0, limitUsd: monthlyUsd, resetsAt: nextMonth(now) }
+          modes: yield* modesOf(userId),
+          sponsored: {
+            usedUsd: yield* entitlements.used(userId, "gas.sponsoredUsd"),
+            limitUsd: yield* entitlements.limitOf(userId, "gas.sponsoredUsdPerMonth"),
+            resetsAt: nextMonth(now)
+          }
         })
       })
 
