@@ -43,6 +43,14 @@ export const describeLeg = (leg: Leg, name: (symbol: StockSymbol) => string): st
 /**
  * What the pipeline decided, as a sentence.
  *
+ * **Example** (An agent's trade within its rules)
+ *
+ * ```ts import.meta.vitest
+ * import { describeDecision } from "@bluechip/domain/intents/Describe"
+ *
+ * describeDecision({ _tag: "Passes", callGasLimit: 300_000n }) // => "Within its rules, so it sends it itself."
+ * ```
+ *
  * @stability unstable
  * @category formatting
  * @since 0.0.0
@@ -50,7 +58,7 @@ export const describeLeg = (leg: Leg, name: (symbol: StockSymbol) => string): st
 export const describeDecision = (decision: Decision): string => {
   switch (decision._tag) {
     case "Passes":
-      return "Within its policies, so it sends it itself."
+      return "Within its rules, so it sends it itself."
     case "OverLargestTrade":
       return `Over its ${formatDollars(decision.maxPerTrade)} limit, so it needs your approval.`
     case "Ask":
@@ -68,7 +76,7 @@ export const describeDecision = (decision: Decision): string => {
         unavailable: "Base isn't answering",
         cash: "the money it needs is promised to another trade still on its way",
         shares: "the shares it sells are promised to another trade still on its way",
-        sponsoredGas: "this month's free gas is used and your gas setting doesn't pay in USDC"
+        sponsoredGas: "this month's sponsored gas is spent and your gas setting doesn't pay from your cash"
       }
       return `Waiting: ${reasons[decision.reason]}.`
     }

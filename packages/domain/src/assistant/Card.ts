@@ -227,7 +227,7 @@ const tradeOutcome = (intent: Intent): string => {
       return `${decided}Nothing was sent.`
     case "sending":
     case "confirming":
-      return "Within its policies, so it is being sent now; it isn't filled yet."
+      return "Within its rules, so it is being sent now; it isn't filled yet."
     case "filled":
       return "It is filled (getActivity has the fill)."
     case "failed":
