@@ -37,13 +37,15 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
         const stock = stockOf(intent.leg.symbol)
         const price = stock?.price?.price ?? stock?.reference?.price ?? null
         const { amount, side } = intent.leg
-        // "You get about 0.26 shares at $190.62 a share", what a sale brings in, or what a switch moves.
+        // "You get about 0.26 shares at $190.62 a share", what a sale brings in, or how much of a stock a switch moves.
         const estimate = price === null ?
           null :
           "usdc" in amount ?
           `You get about ${formatShareCount(shareCount(sharesFor(Usdc.make(amount.usdc), price)))}` :
           side === "switch" ?
-          `About ${formatMoney(usdcDollars(valueOf(Shares.make(amount.shares), price)))} moves` :
+          `About ${formatMoney(usdcDollars(valueOf(Shares.make(amount.shares), price)))} of ${
+            nameOf(intent.leg.symbol)
+          }` :
           `You receive about ${formatMoney(usdcDollars(valueOf(Shares.make(amount.shares), price)))}`
         const atPrice = price === null ? null : `${estimate} at ${formatMoney(priceDollars(price))} a share`
         // A plan can trade one stock twice, in two steps: the step tells them apart.
