@@ -22,11 +22,13 @@ import {TradePolicy} from "../../src/TradePolicy.sol";
 import {TradeConfig} from "../../src/lib/TradeConfig.sol";
 import {Agents} from "./Agents.sol";
 import {Base} from "./Base.sol";
+import {BytecodeFixtures} from "./BytecodeFixtures.sol";
 import {IEntryPoint, IKernel, IKernelFactory} from "./IEntryPoint.sol";
 import {TradeCalls} from "./TradeCalls.sol";
 
 /// @notice A real Kernel 3.3 account on the real EntryPoint v0.7 with Namera's Smart Sessions installed, the code Base
-/// runs (`BytecodeFixtures` offline, or the chain itself on a fork), and an agent's session whose user operation policy
+/// runs (`BytecodeFixtures` offline; on a fork the chain itself, with what it doesn't have yet from the fixtures), and
+/// an agent's session whose user operation policy
 /// is `TradePolicy` and whose calls pass `AllowPolicy`, as `packages/chain` compiles bluechip's sessions.
 abstract contract AccountTest is Test {
     uint256 internal constant MODULE_TYPE_VALIDATOR = 1;
@@ -47,6 +49,7 @@ abstract contract AccountTest is Test {
     /// @dev Deploys `TradePolicy` and the account, its owner Kernel's ECDSA validator, Smart Sessions installed for
     /// `execute`. The account stack must already be at its addresses.
     function setUpAccount() internal {
+        BytecodeFixtures.installMissing();
         policy = new TradePolicy(Base.USDC);
         owner = makeAddr("owner");
         (agent, agentKey) = makeAddrAndKey("agent");
@@ -57,6 +60,7 @@ abstract contract AccountTest is Test {
     /// @dev As `setUpAccount`, with `SessionHook` bound to Smart Sessions' validation, so the account runs a session's
     /// execution policies around its operations.
     function setUpGuardedAccount() internal {
+        BytecodeFixtures.installMissing();
         policy = new TradePolicy(Base.USDC);
         owner = makeAddr("owner");
         (agent, agentKey) = makeAddrAndKey("agent");

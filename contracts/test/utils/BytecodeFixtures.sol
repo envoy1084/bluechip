@@ -12,6 +12,16 @@ library BytecodeFixtures {
     string private constant DIR = "test/fixtures/bytecode/";
 
     function install() internal {
+        etch(false);
+    }
+
+    /// @dev On a fork: only the contracts the forked block doesn't have yet (Namera's release before it's deployed on
+    /// Base), so everything Base already runs stays as it is.
+    function installMissing() internal {
+        etch(true);
+    }
+
+    function etch(bool missingOnly) private {
         string[9] memory fixtures = [
             "entrypoint-0.7@0x0000000071727De22E5E9d8BAf0edAc6f37da032",
             "entrypoint-0.7-sender-creator@0xEFC2c1444eBCC4Db75e7613d20C6a62fF67A167C",
@@ -26,6 +36,7 @@ library BytecodeFixtures {
         for (uint256 i; i < fixtures.length; ++i) {
             string[] memory nameAndAddress = VM.split(fixtures[i], "@");
             address target = VM.parseAddress(nameAndAddress[1]);
+            if (missingOnly && target.code.length > 0) continue;
             VM.etch(target, VM.parseBytes(VM.trim(VM.readFile(string.concat(DIR, fixtures[i], ".hex")))));
             VM.label(target, nameAndAddress[0]);
         }
