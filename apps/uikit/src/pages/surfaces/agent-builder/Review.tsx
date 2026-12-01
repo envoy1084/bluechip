@@ -9,7 +9,7 @@ import { cn } from "@bluechip/ui/lib/cn"
 import { useState } from "react"
 import { TEMPLATE_AUTOMATIONS } from "./examples.ts"
 
-/** The most it could do on its worst day, from its policies, its money cap first. */
+/** The most it could do on its worst day, from its rules, its money cap first. */
 export function WorstCase() {
   return (
     <WorstCaseCard>

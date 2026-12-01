@@ -123,7 +123,7 @@ export function AgentAlerts({ agent, state }: { readonly agent: ExampleAgent; re
       return (
         <Alert variant="info" icon="hand">
           <AlertTitle>1 trade waits for your approval</AlertTitle>
-          <AlertDescription>It's over this agent's largest trade.</AlertDescription>
+          <AlertDescription>It's over what this agent may trade at once.</AlertDescription>
           <AlertAction>
             <Button size="sm">Review</Button>
           </AlertAction>

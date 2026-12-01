@@ -106,7 +106,7 @@ export function SliderSection() {
       <InContext frame="sheet">
         <div className="grid gap-2">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13.5px] font-medium text-g-700">Largest trade</span>
+            <span className="text-[13.5px] font-medium text-g-700">Most at once</span>
             <output className="text-body-sm font-semibold tabular-nums">{formatMoney(shown)}</output>
           </div>
           <Slider
@@ -115,7 +115,7 @@ export function SliderSection() {
             step={10}
             value={amount}
             onValueChange={setAmount}
-            thumbLabels={["Largest trade"]}
+            thumbLabels={["Most at once"]}
             format={{ style: "currency", currency: "USD", maximumFractionDigits: 0 }}
             showValues={false}
             showScale={false}

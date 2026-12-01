@@ -93,7 +93,7 @@ export function AgentCardSection() {
                   layout="glance"
                   stocks={NIMBUS.stocks}
                   direction="Buys and sells"
-                  stats={[{ label: "A day", value: "$250" }, { label: "Per trade", value: "$100" }, {
+                  stats={[{ label: "A day", value: "$250" }, { label: "At once", value: "$100" }, {
                     label: "Trades a day",
                     value: "12"
                   }]}

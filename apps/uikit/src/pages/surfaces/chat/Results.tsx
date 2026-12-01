@@ -175,7 +175,7 @@ function RebalanceResult() {
           { id: "cash", label: "Cash", before: 22, after: 22 }
         ]}
       />
-      <ChatCardNote icon="shield">Each trade is decided by its policies, in its own card below.</ChatCardNote>
+      <ChatCardNote icon="shield">Each trade is decided by its rules, in its own card below.</ChatCardNote>
     </ChatResult>
   )
 }

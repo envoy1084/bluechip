@@ -78,13 +78,16 @@ export const STOCKS: ReadonlyArray<{ readonly symbol: string; readonly name: str
 
 /** Which way it trades, with what each choice means. */
 export const DIRECTIONS = [
-  { value: "both", label: "Buy and sell", help: "It may buy and sell the stocks you pick." },
-  { value: "buy", label: "Buy only", help: "It only ever buys. It can never sell what you hold." },
-  { value: "sell", label: "Sell only", help: "It only ever sells, so it never spends your cash." },
   {
-    value: "rebalance",
-    label: "Rebalance only",
-    help: "It only trades to bring you back to your target mix, so it comes with one."
+    value: "both",
+    label: "Buy and sell",
+    help: "It may buy and sell the stocks you pick. It comes with a weekly loss limit."
+  },
+  { value: "buy", label: "Buy only", help: "It only ever buys. It can never sell what you hold." },
+  {
+    value: "sell",
+    label: "Sell only",
+    help: "It only ever sells, so it never spends your cash. It comes with a weekly loss limit."
   }
 ] as const
 
@@ -113,20 +116,23 @@ export interface PolicyExample {
 
 export const LIMIT_POLICIES: ReadonlyArray<PolicyExample> = [
   {
-    id: "venues",
-    title: "Where it trades",
+    id: "tradeSize",
+    title: "Most at once",
     required: true,
     on: true,
-    summary: "Trade through Aerodrome, KyberSwap and 0x."
+    summary: "Up to $100 at once. Anything bigger asks you.",
+    field: { label: "Most at once", unit: "dollars", value: 100, max: 1000, step: 10 },
+    change: "tighter"
   },
   {
-    id: "tradeSize",
-    title: "Trade size",
+    id: "slippageBudget",
+    title: "Weekly loss limit",
     required: true,
     on: true,
-    summary: "Trade up to $100 at a time, and ask you before anything bigger.",
-    field: { label: "Ask you above", unit: "dollars", value: 100, max: 1000, step: 10 },
-    change: "tighter"
+    summary: "Never lose more than $17.50 to prices in a week.",
+    help:
+      "What it may lose to prices, its fills against Chainlink's, over any seven days. It frees up as the week ages.",
+    field: { label: "Weekly loss limit", unit: "dollars", value: 17.5, max: 100, step: 0.5 }
   },
   {
     id: "stockCap",
@@ -164,6 +170,14 @@ export const LIMIT_POLICIES: ReadonlyArray<PolicyExample> = [
     offSummary: "Sells a stock only at or under the floor you set."
   },
   {
+    id: "unitLimits",
+    title: "Share limits",
+    required: false,
+    on: false,
+    summary: "Never move more than 10 shares of Tesla at once, or 25 a day.",
+    offSummary: "The most shares of a stock it may move at once and in a day, whatever the price."
+  },
+  {
     id: "gasBudget",
     title: "Gas a day",
     required: true,
@@ -174,23 +188,19 @@ export const LIMIT_POLICIES: ReadonlyArray<PolicyExample> = [
 
 export const FINE_TUNING: ReadonlyArray<PolicyExample> = [
   {
+    id: "venues",
+    title: "Where it trades",
+    required: true,
+    on: true,
+    summary: "Trade through Aerodrome, KyberSwap and 0x."
+  },
+  {
     id: "fairPrice",
     title: "Fair price",
-    required: true,
+    required: false,
     on: true,
     summary: "Never trade more than 1% away from Chainlink's price.",
     field: { label: "Furthest from Chainlink's price", unit: "percent", value: 1, max: 3, step: 0.25 }
-  },
-  {
-    id: "slippageBudget",
-    title: "Weekly slippage",
-    required: false,
-    on: true,
-    summary: "Never lose more than $17.50 to prices in a week.",
-    offSummary: "The most it may lose to prices in a week, in dollars.",
-    help:
-      "What it may lose to prices, its fills against Chainlink's, over any seven days. It frees up as the week ages.",
-    field: { label: "Weekly slippage", unit: "dollars", value: 17.5, max: 100, step: 0.5 }
   },
   {
     id: "tradesPerDay",
@@ -213,13 +223,15 @@ export const TEMPLATE_AUTOMATIONS = [
 export const CAN_NOW = [
   "Buy and sell Nvidia, Apple and Microsoft",
   "Spend up to $250 a day on buys",
-  "Trade up to $100 at a time, and ask you before anything bigger"
+  "Up to $100 at once. Anything bigger asks you"
 ] as const
 
-/** Where an agent may trade, as its venues field offers them. */
+/** Where an agent may trade, as its venues field offers it. */
 export const VENUES = [
-  { value: "single", label: "Aerodrome pool" },
-  { value: "paths", label: "Aerodrome path (multi-hop)" },
-  { value: "kyber", label: "KyberSwap" },
-  { value: "zeroEx", label: "0x" }
+  {
+    value: "bestPrice",
+    label: "Best price",
+    help: "It trades wherever the price is best: Aerodrome, KyberSwap or 0x. It comes with a weekly loss limit."
+  },
+  { value: "aerodrome", label: "Aerodrome only", help: "It trades only in Aerodrome's pools." }
 ] as const

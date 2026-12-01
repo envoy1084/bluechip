@@ -108,7 +108,7 @@ export const WORDS: ReadonlyArray<readonly [engineering: string, say: string]> =
   ["Paymaster, sponsorship", "Gas, in dollars"],
   ["Allowlist, token whitelist", "Stocks and direction"],
   ["maxPositionBps", "Max in one stock"],
-  ["dailyCap, rate limit", "Trade size, $250 a day"],
+  ["dailyCap, rate limit", "Most at once, $250 a day"],
   ["Reserve balance", "Cash reserve"],
   ["Threshold approval", "Over its $100 limit, so it needs your approval"],
   ["Reverted, failed", "Didn't go through"],

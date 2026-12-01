@@ -93,7 +93,7 @@ const RUNS: ReadonlyArray<Run> = [
     tone: "negative",
     node: "close",
     nodeTone: "bg-loss text-white",
-    reason: "Its trades were blocked by Trade size, so nothing was traded.",
+    reason: "Its trades were blocked by Most at once, so nothing was traded.",
     reasonIcon: "shield"
   },
   {

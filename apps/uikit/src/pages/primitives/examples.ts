@@ -46,7 +46,7 @@ export const AGENTS: ReadonlyArray<ExampleAgent> = [
 /** An agent's limits as its page lists them. */
 export const LIMITS: ReadonlyArray<readonly [label: string, value: string]> = [
   ["Stocks and direction", "Buys Nvidia, Apple and Microsoft"],
-  ["Trade size", "Up to $100, $250 a day"],
+  ["Most at once", "Up to $100, $250 a day"],
   ["Trades a day", "12"],
   ["Max in one stock", "25%"],
   ["Cash reserve", "$200"],
