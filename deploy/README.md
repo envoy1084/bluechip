@@ -36,11 +36,7 @@ This guide deploys to a VPS with Dokploy. For managed clouds: [Google Cloud](./g
 
 In the Dokploy project: Create Service → Database → PostgreSQL, image `pgvector/pgvector:0.8.1-pg18-trixie` (mount its
 volume at `/var/lib/postgresql`), database `bluechip` and user `bluechip`: PgBouncer logs in as that user and looks up
-every other user's password through it. Then, once:
-
-```sql
-CREATE DATABASE bluechip_engine OWNER bluechip;
-```
+every other user's password through it. Nothing else: the server's migrations make the rest.
 
 Or use the bundled one: `COMPOSE_PROFILES=postgres` and `POSTGRES_PASSWORD` in the environment.
 
@@ -60,12 +56,11 @@ Deploy, then open `https://paper-api.bluechip.markets/api/version` and the site.
 
 ## 4. After the first deploy
 
-The first migration makes the role `bluechip_app`, which may only add to the logs. Make the server's own user of it,
-then point `DATABASE_URL` at that user and redeploy; `MIGRATION_DATABASE_URL` stays the owner's.
-
-```sql
-CREATE USER bluechip_server PASSWORD '…' IN ROLE bluechip_app;
-```
+Every start runs `src/bin/migrate.ts` before the server, as the owner (`MIGRATION_DATABASE_URL`): the migrations (the
+extension, the role `bluechip_app` that may only add to the logs, the schema, the logs' partitions and grants), then the
+engine's database named in `ENGINE_DATABASE_URL` if it's missing, and the server's own user named in `DATABASE_URL`
+(`bluechip_server`) with that URL's password, as a member of `bluechip_app`. Changing that password in `DATABASE_URL`
+and redeploying rotates it. No psql needed.
 
 Admins are added on the server's host: `node apps/server/src/bin/admin.ts add <name> admin`, then `invite <id>` prints a
 one-time link where they enroll a passkey of their own.
