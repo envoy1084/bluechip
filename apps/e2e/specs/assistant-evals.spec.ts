@@ -189,7 +189,9 @@ const problemOf = (expected: Case, outcome: Outcome): string | null => {
 }
 
 test.describe("the assistant's evals", () => {
-  // A live model with a few tool rounds can take most of a minute, after making the user and their agent.
+  // A live model with a few tool rounds can take most of a minute, after making the user and their agent: the wait is
+  // the model's, not a flake's.
+  // oxlint-disable-next-line landmines/no-flake-masking
   test.describe.configure({ timeout: 240_000 })
 
   for (const expected of CASES) {

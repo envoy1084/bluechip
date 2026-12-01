@@ -6,8 +6,8 @@
   "jsPlugins": [
     "@effect-kit/oxc/oxlint",
     {
-      "name": "landmines-testing",
-      "specifier": "@interfere/landmines/testing"
+      "name": "landmines",
+      "specifier": "@interfere/landmines"
     }
   ],
   "ignorePatterns": [
@@ -33,14 +33,23 @@
         ],
         "checkRelativeIndexImports": true
       }
-    ],
-    "landmines-testing/no-fixed-sleep": "error",
-    "landmines-testing/no-flake-masking": "error",
-    "landmines-testing/no-test-doubles": "error",
-    "landmines-testing/no-unsignaled-poll": "error",
-    "landmines-testing/strict-msw": "error"
+    ]
   },
   "overrides": [
+    {
+      "files": [
+        "**/{test,test-fork,test-load,typetest}/**",
+        "**/*.test.{ts,tsx}",
+        "apps/e2e/{specs,fixtures,utils}/**"
+      ],
+      "rules": {
+        "landmines/no-fixed-sleep": "error",
+        "landmines/no-flake-masking": "error",
+        "landmines/no-test-doubles": "error",
+        "landmines/no-unsignaled-poll": "error",
+        "landmines/strict-msw": "error"
+      }
+    },
     {
       "files": [
         "**/{test,test-fork,test-load,typetest,scripts}/**",
