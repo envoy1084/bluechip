@@ -71,7 +71,14 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache: pnpm
-      - uses: foundry-rs/foundry-toolchain@v1
+      # Foundry's release downloads fail now and then (GitHub's CDN answering an unknown status): one retry.
+      - id: foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        continue-on-error: true
+        with:
+          version: v1.9.0
+      - if: steps.foundry.outcome == 'failure'
+        uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.9.0
       - run: pnpm contracts:test
@@ -93,8 +100,15 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           cache: pnpm
-      # Anvil for the devnet (chain and server tests), on Base's hardforks, as `compose.yaml` pins it.
-      - uses: foundry-rs/foundry-toolchain@v1
+      # Anvil for the devnet (chain and server tests), on Base's hardforks, as `compose.yaml` pins it; one retry, as
+      # in the contracts job.
+      - id: foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        continue-on-error: true
+        with:
+          version: v1.9.0
+      - if: steps.foundry.outcome == 'failure'
+        uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.9.0
       # Chromium for the UI tests (Vitest browser mode).
