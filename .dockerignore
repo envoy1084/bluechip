@@ -14,8 +14,11 @@
 **/*.tsbuildinfo
 **/coverage
 
-# Local state, tooling and history.
+# Local state, tooling and history; of git only what names the commit, which the images read as their release.
 .git
+!.git/HEAD
+!.git/refs
+!.git/packed-refs
 .github
 .claude
 .vscode

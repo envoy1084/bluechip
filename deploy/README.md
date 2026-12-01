@@ -68,7 +68,8 @@ one-time link where they enroll a passkey of their own.
 ## 5. Running it
 
 - **Telegram**: the server registers its webhook (`API_ORIGIN/telegram/webhook`) at start. One bot per deployment.
-- **Releases**: set `APP_VERSION` to the commit and redeploy; `/health` and `/api/version` report it. Migrations run
+- **Releases**: redeploy; each image reads the commit it's built from (only `.git`'s HEAD and refs reach the build),
+  and `/health` and `/api/version` report it. Set `APP_VERSION` only to override it. Migrations run
   on every start; one that fails stops the container, so old code never serves a new schema.
 - **Backups**: the database's Backups tab to an S3 destination, daily. Keep `AGENT_KEY_ENCRYPTION_KEY`, the VAPID keys
   and the operator key outside the VPS: a restore is useless without the first.
