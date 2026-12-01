@@ -214,7 +214,7 @@ const AGENT_TRADES: ReadonlyArray<AgentTrade> = [
     status: "Waiting",
     tone: "attention",
     icon: "clock",
-    line: "Waiting: prices are paused and this agent doesn't trade on them. It tries again at 14:30.",
+    line: "Waiting: markets are closed, and it waits for them to open. It tries again at 14:30.",
     lineTone: "text-warn"
   },
   {

@@ -13,11 +13,11 @@ export interface PermissionCardProps extends Omit<ComponentProps<"div">, "childr
   readonly resetsAt?: string
   /** The day the Face ID lock runs out: "21 Feb". Without it the card is a draft, not locked yet. */
   readonly lockedUntil?: string
-  /** The agent was removed: its limits no longer apply, so the card says so instead of when they're locked until. */
+  /** The agent was removed: its rules no longer apply, so the card says so instead of when they're locked until. */
   readonly removed?: boolean
   /** `full` puts the rules in two columns when there is room; `compact` always stacks them. */
   readonly size?: "full" | "compact"
-  /** Shows an "Edit limits" button in the footer. */
+  /** Shows an "Edit rules" button in the footer. */
   readonly onEditLimits?: () => void
 }
 
@@ -98,14 +98,14 @@ export function PermissionCard(
         <span className="inline-flex items-center gap-1.5 text-label-sm text-g-500">
           <Icon name="lock" size={14} />
           {removed ?
-            "Removed, so these limits no longer apply" :
+            "Removed, so these rules no longer apply" :
             locked ?
             `Locked with Face ID until ${lockedUntil}` :
             "Not locked yet"}
         </span>
         {onEditLimits && (
           <Button variant="secondary" size="sm" onClick={onEditLimits}>
-            <Icon name="edit" size={14} />Edit limits
+            <Icon name="edit" size={14} />Edit rules
           </Button>
         )}
       </div>

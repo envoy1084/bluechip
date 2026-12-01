@@ -21,7 +21,7 @@ describe("AgentCard", () => {
             maxPerTrade: 100,
             maxInOneStock: 25,
             cashReserve: 10,
-            approveAbove: 100
+            weeklyLoss: 50
           },
           spentToday: 40,
           lockedUntil: "21 Feb"

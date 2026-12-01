@@ -47,7 +47,7 @@ const REASONS: Readonly<
     line: "This month's sponsored gas is spent, and your gas setting doesn't pay from your cash.",
     icon: "zap"
   },
-  prices: { title: "Waiting for prices", line: "Prices are paused or out of date.", icon: "chart-line" },
+  prices: { title: "Waiting for prices", line: "Markets are closed, or prices are out of date.", icon: "chart-line" },
   gas: {
     title: "Waiting for gas",
     line: "Gas costs more right now than this agent's gas budget allows.",

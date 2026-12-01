@@ -22,7 +22,7 @@ const NIMBUS_CARD = {
     maxPerTrade: 100,
     maxInOneStock: 30,
     cashReserve: 10,
-    approveAbove: 100
+    weeklyLoss: 50
   },
   spentToday: 140,
   lockedUntil: "22 Feb"
