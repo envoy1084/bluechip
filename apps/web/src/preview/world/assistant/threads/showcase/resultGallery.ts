@@ -182,7 +182,7 @@ export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
     turn("How was my day?", [
       getPortfolio(mint),
       getActivity(mint, 3),
-      shows(mint, "proposeTrade", {}, tradeCard(mint, agent, "asking"))
+      shows(mint, "proposeTrades", {}, tradeCard(mint, agent, "asking"))
     ]),
     turn("A quiet day", [getPortfolio(mint), getActivity(mint, 0)]),
     turn("A rebalance, with the mix before and after", [

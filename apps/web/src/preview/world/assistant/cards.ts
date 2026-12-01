@@ -131,7 +131,7 @@ export const makeCard = (mint: Mint, kind: CardKind, status: CardStatus, focus: 
     const card = tradeCard(mint, cast, outcome)
     const leg = card._tag === "Trade" ? card.intent.leg : null
     return made(card, lead, {
-      name: "proposeTrade",
+      name: "proposeTrades",
       params: { agentId: cast.id, symbol: leg?.symbol, side: "buy", dollars: 50, shares: null, reason: "You asked." }
     })
   }
@@ -153,7 +153,14 @@ export const makeCard = (mint: Mint, kind: CardKind, status: CardStatus, focus: 
       return made(
         approvalCard(mint, { symbol, dollars: 75, expired: kind === "approvalExpired" }),
         `Here's $75 of ${nameOf(symbol)} for you to approve. Nothing happens until you do.`,
-        { name: "proposeTrade", params: { agentId: null, symbol, side: "buy", dollars: 75, shares: null } }
+        {
+          name: "proposeTrades",
+          params: {
+            agentId: null,
+            trades: [{ symbol, side: "buy", dollars: 75, shares: null, all: false, to: null }],
+            reason: "You asked."
+          }
+        }
       )
     }
     case "draftAgent":

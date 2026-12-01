@@ -105,8 +105,25 @@ const agentIdOf = (params: unknown): AgentId | null =>
 
 const symbolOf = (read: ReadOf<"getStock" | "getStockFacts" | "getStockPerformance">): StockSymbol => read.value.symbol
 
-/** The result cards of `turn`, in the order its tools were called. */
+// Cards that act: a trade, an agent drafted or changed, an automation, a template. A turn with one is about that, so
+// what it read to get there stays in its tool rows ("Read your portfolio $1,000.37") rather than as cards of its own.
+const ACTING: ReadonlySet<string> = new Set([
+  "Trade",
+  "Approval",
+  "DraftAgent",
+  "PolicyChange",
+  "AgentControl",
+  "SaveTemplate",
+  "Automation",
+  "AutomationControl"
+])
+
+/**
+ * The result cards of `turn`, in the order its tools were called. A turn that acts shows none but a rebalance's plan:
+ * its reads were the way to the action, and the tool rows already say what they found.
+ */
 export const resultCardsOf = (turn: BluechipTurn): ReadonlyArray<ResultCard> => {
+  const acts = turn.cards.some(({ card }) => ACTING.has(card._tag))
   const done = turn.tools.flatMap((row) => {
     if (row.state !== "done") return []
     const read = readResult(row.name, row.result)
@@ -129,6 +146,7 @@ export const resultCardsOf = (turn: BluechipTurn): ReadonlyArray<ResultCard> => 
   const stocks = new Map<StockSymbol, number>()
   for (const row of turn.tools) {
     if (!isReadTool(row.name)) continue
+    if (acts && row.name !== "proposeRebalance") continue
     if (row.state === "running") {
       cards.push({ _tag: "Loading", id: row.id, tool: row.name })
       continue

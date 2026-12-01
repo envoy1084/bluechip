@@ -48,6 +48,26 @@ describe("chatCard", () => {
     })
   })
 
+  it("a plan of your own trades lists each, for one Face ID", () => {
+    const intentOf = (symbol: string) => ({
+      status: "awaitingSignature",
+      decision: null,
+      leg: { symbol, side: "buy", amount: { usdc: Usdc.make(125_000_000n) } }
+    })
+    const card = {
+      _tag: "Approval",
+      id: "card_01",
+      intent: intentOf("AAPL"),
+      request: { together: [{ intent: intentOf("NVDA") }] }
+    } as unknown as Card
+
+    assert.deepStrictEqual(chatCard(card, context), {
+      markdown: "**2 trades, one Face ID**\n- Buy $125.00 of Apple\n- Buy $125.00 of NVIDIA\nThey go together, all " +
+        "or nothing, once you approve them in bluechip.",
+      actions: [{ _tag: "Open", label: "Open in bluechip", path: "/chat/conversation_01" }]
+    })
+  })
+
   it("a resume of an agent whose name has Markdown in it", () => {
     const reply = chatCard(
       {

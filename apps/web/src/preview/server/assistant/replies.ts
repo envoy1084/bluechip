@@ -15,14 +15,7 @@ import { approvalCard, tradeCard } from "../../world/assistant/cards/tradeCards.
 import { draftedAgent, nameOf, priceOf, specOf } from "../../world/assistant/castRecords.ts"
 import { memoryOf } from "../../world/assistant/memories.ts"
 import type { Mint } from "../../world/assistant/mint.ts"
-import {
-  checkSpec,
-  getQuote,
-  listAgents,
-  listMemories,
-  listTemplates,
-  searchHelp
-} from "../../world/assistant/reads.ts"
+import { checkSpec, listAgents, listMemories, listTemplates, searchHelp } from "../../world/assistant/reads.ts"
 import { own, type Round, say, searched, shows } from "../../world/assistant/rounds.ts"
 import type { CastAgent, CastAgentState } from "../../world/cast.ts"
 
@@ -93,13 +86,17 @@ const tradeReply = (mint: Mint, text: string, focus: CastAgent | null): Reply =>
   const dollars = dollarsIn(text) ?? 50
   const named = mint.cast.agents.find((agent) => text.toLowerCase().includes(agent.name.toLowerCase()))
   const agent = named ?? focus
-  const params = { agentId: agent?.id ?? null, symbol, side: "buy", dollars, shares: null, reason: "You asked." }
+  const params = {
+    agentId: agent?.id ?? null,
+    trades: [{ symbol, side: "buy", dollars, shares: null, all: false, to: null }],
+    reason: "You asked."
+  }
 
   if (agent === null || agent === undefined) {
     return {
-      rounds: [[getQuote(mint, symbol, dollars)], [
+      rounds: [[
         say(`Here's **$${dollars} of ${nameOf(symbol)}** as your own trade. Nothing happens until you approve it.`),
-        shows(mint, "proposeTrade", params, approvalCard(mint, { symbol, dollars, expired: false }))
+        shows(mint, "proposeTrades", params, approvalCard(mint, { symbol, dollars, expired: false }))
       ]],
       memories: []
     }
@@ -108,10 +105,10 @@ const tradeReply = (mint: Mint, text: string, focus: CastAgent | null): Reply =>
   const largest = Number(limitsOf(specOf(agent))?.maxPerTrade ?? BigInt(100_000_000)) / 1e6
   const over = dollars > largest
   return {
-    rounds: [[getQuote(mint, symbol, dollars)], [
+    rounds: [[
       shows(
         mint,
-        "proposeTrade",
+        "proposeTrades",
         params,
         tradeCard(mint, agent, over ? "asking" : "sent", { symbol, dollars })
       )

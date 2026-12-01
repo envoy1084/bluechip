@@ -103,12 +103,21 @@ export const chatCard = (
         open("Approve in bluechip", APPROVALS_LINK)
       )
     }
-    case "Approval":
-      return reply(
-        `**${describeLeg(card.intent.leg, context.stock)}**\nReady for your Face ID. Nothing is sent until you ` +
-          "approve it in bluechip.",
-        inApp
+    case "Approval": {
+      const legs = [card.intent, ...card.request.together.map((other) => other.intent)].map((intent) =>
+        describeLeg(intent.leg, context.stock)
       )
+      return legs.length === 1 ?
+        reply(
+          `**${legs[0]}**\nReady for your Face ID. Nothing is sent until you approve it in bluechip.`,
+          inApp
+        ) :
+        reply(
+          `**${legs.length} trades, one Face ID**\n${legs.map((leg) => `- ${leg}`).join("\n")}\nThey go together, ` +
+            "all or nothing, once you approve them in bluechip.",
+          inApp
+        )
+    }
     case "DraftAgent": {
       const name = escapeMarkdown(card.agent.name)
       const automations = card.automations ?? []

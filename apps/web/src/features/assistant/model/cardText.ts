@@ -2,6 +2,8 @@
 import type { AgentStatus } from "@bluechip/domain/agents/Agent"
 import type { MemoryKind } from "@bluechip/domain/assistant/Memory"
 import { Conflict, InvalidAutomation, InvalidSpec, Unavailable } from "@bluechip/domain/Errors"
+import type { Leg } from "@bluechip/domain/intents/Intent"
+import type { StockSymbol } from "@bluechip/domain/market/Market"
 import * as DateTime from "effect/DateTime"
 import { passkeyProblem } from "../../../lib/passkeyProblem.ts"
 import { unavailableProblem } from "../../../lib/unavailableProblem.ts"
@@ -21,6 +23,21 @@ export const signingProblem = (error: unknown): string => {
   if (error instanceof Conflict) return "This agent has another change on its way. Try again once it lands."
   if (error instanceof Unavailable) return unavailableProblem(error)
   return passkeyProblem(error, "Nothing changed.").text
+}
+
+const nameList = new Intl.ListFormat("en-GB", { type: "conjunction" })
+
+/**
+ * What a plan of the user's own trades does, as its card's title: "Buy Strategy, Intel and Nvidia", "Sell Strategy,
+ * then buy Apple" (sales go first in the same transaction).
+ */
+export const planTitle = (legs: ReadonlyArray<Leg>, nameOf: (symbol: StockSymbol) => string): string => {
+  const names = (side: "buy" | "sell") =>
+    nameList.format(legs.filter((leg) => (leg.side === "buy") === (side === "buy")).map((leg) => nameOf(leg.symbol)))
+  const buys = legs.some((leg) => leg.side === "buy")
+  const sells = legs.some((leg) => leg.side !== "buy")
+  if (buys && sells) return `Sell ${names("sell")}, then buy ${names("buy")}`
+  return buys ? `Buy ${names("buy")}` : `Sell ${names("sell")}`
 }
 
 /** Whether a prepared request has run out (they last two minutes), so it must be prepared again before signing. */
