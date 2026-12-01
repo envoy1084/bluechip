@@ -20,10 +20,11 @@ Aerodrome. You can trade yourself, or hand the work to agents that trade for you
   phrase, no email: you sign with Face ID, your fingerprint or your device's screen lock, and the key never leaves
   your device.
 - **Agents with rules that live onchain.** An agent is a session key on your account carrying rules: the stocks it
-  may trade and where, its daily budget, its largest trade, how much of one stock you may hold, the cash it must
-  leave, a stop-loss floor, a weekly slippage budget, trades and gas per day. Base checks every operation it sends
-  against them, so nothing bluechip's server does can take an agent past them. An agent can never send money out of
-  your account or change its own rules; changing them takes your Face ID.
+  may trade and those it only holds, whether it buys, sells or both, where it trades (the best price, or Aerodrome
+  only), the most it spends at once and in a day, a weekly loss limit, how much of one stock you may hold, the cash it
+  must leave, a stop-loss floor, share limits, whether it trades while markets are closed, trades and gas per day.
+  Base checks every operation it sends against them, so nothing bluechip's server does can take an agent past them.
+  An agent can never send money out of your account or change its own rules; changing them takes your Face ID.
 - **Routed trades.** Each trade goes through the exchange's own pool, a path through other pools, a split across
   venues or an aggregator (KyberSwap, 0x), whichever the agent's rules allow and brings the most after gas; you see the
   route before you sign.
@@ -62,9 +63,10 @@ flowchart LR
   bundler --> base
   subgraph base["Base"]
     account["Your Kernel smart account<br/>(Namera validators and sessions)"]
-    account --> policies["TradePolicy<br/>TradeGuard + rules<br/>RecoveryDelayPolicy"]
+    account --> policies["TradeGuard + StandardRules<br/>RecoveryDelayPolicy"]
+    policies --> catalog["The chain's catalog<br/>(stocks, feeds, venues)"]
     policies --> chainlink["Chainlink feeds"]
-    policies --> venues["Aerodrome pools and paths,<br/>KyberSwap, 0x"]
+    policies --> venues["Venue adapters: Aerodrome,<br/>KyberSwap, 0x"]
   end
 ```
 
@@ -90,32 +92,34 @@ ended. An agent's intent goes through one path, one at a time on its lane:
    best, and the aggregators the agent may use, and picks the most after gas.
 3. **Simulate as the agent and decide.** bluechip simulates the operation as the agent's session key and reads the
    chain's answer; it never keeps a TypeScript copy of a contract's rule. The operation passes and is sent by the
-   agent's key. Or it is over the agent's largest trade and waits for your approval. Or a rule refuses it, and it is
+   agent's key. Or it is over the most the agent may trade at once and waits for your approval. Or a rule refuses it, and it is
    blocked with that rule in words ("Blocked by Max in one stock"). Or it waits (for fresh prices, cash held for
    another trade, gas, the plan's limit or the end of the day) and says why.
 4. **Settle.** The fill goes to the ledger with its costs (the pool's fee, slippage against Chainlink, gas), and your
    positions and results are rebuilt from it.
 
-The onchain side lives in `contracts/`: `TradePolicy` validates what an agent may call, `TradeGuard` measures
-what moved after the swap, values the portfolio and runs the session's rules (`contracts/src/rules/`), and
-`RecoveryDelayPolicy` makes a recovery key's owner changes wait 48 hours.
+The onchain side lives in `contracts/`. `TradeGuard` sits in both of an agent's session slots with one
+configuration: before the operation it reads each leg through its venue's adapter (Aerodrome's pools and paths,
+KyberSwap, 0x) against the chain's catalog of stocks, feeds and venues; after it, it measures what moved, values the
+portfolio at Chainlink's prices and runs the agent's rules (`StandardRules`, `contracts/src/rules/`). It has no owner
+and no admin key. `RecoveryDelayPolicy` makes a recovery key's owner changes wait 48 hours.
 
 ## Repository layout
 
-| Path              | What it is                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------- |
-| `apps/web`        | The TanStack Start web app: landing, help center and the app itself, feature-first                |
-| `apps/server`     | The Effect HTTP server: API, durable workflows and crons, chain watch, Telegram bot, Drizzle      |
-| `apps/uikit`      | A single-page app showing every `@bluechip/ui` component with its states (port 4000)              |
-| `apps/e2e`        | The browser end-to-end suite (Playwright) against the real server and its own devnet              |
-| `packages/domain` | Shared ids, errors, events, the rule, automation and plan catalogs and the HTTP API contract      |
-| `packages/chain`  | Base from Effect: the viem client, deployments, ABIs, sessions, owners, recovery, routes, gas     |
-| `packages/devnet` | A local Base for tests: Anvil and Alto per Vitest worker, from a captured state of a fork         |
-| `packages/ui`     | The design system: Tailwind v4 theme, components on Base UI, motion and illustrations             |
-| `contracts`       | bluechip's onchain policies and rules in Solidity (Foundry), and paper money's exchange and feeds |
-| `content/help`    | The help center's articles, one Markdown file each, also searched by the assistant                |
-| `scripts`         | The repository's tooling, one Effect CLI (`node scripts/bin.ts <command>`)                        |
-| `deploy`          | Compose files, deploy guides (a VPS with Dokploy, Google Cloud, AWS) and every setting's name     |
+| Path              | What it is                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `apps/web`        | The TanStack Start web app: landing, help center and the app itself, feature-first             |
+| `apps/server`     | The Effect HTTP server: API, durable workflows and crons, chain watch, Telegram bot, Drizzle   |
+| `apps/uikit`      | A single-page app showing every `@bluechip/ui` component with its states (port 4000)           |
+| `apps/e2e`        | The browser end-to-end suite (Playwright) against the real server and its own devnet           |
+| `packages/domain` | Shared ids, errors, events, the rule, automation and plan catalogs and the HTTP API contract   |
+| `packages/chain`  | Base from Effect: the viem client, deployments, ABIs, sessions, owners, recovery, routes, gas  |
+| `packages/devnet` | A local Base for tests: Anvil and Alto per Vitest worker, from a captured state of a fork      |
+| `packages/ui`     | The design system: Tailwind v4 theme, components on Base UI, motion and illustrations          |
+| `contracts`       | TradeGuard, its rules, catalogs and venue adapters in Solidity (Foundry), and paper's exchange |
+| `content/help`    | The help center's articles, one Markdown file each, also searched by the assistant             |
+| `scripts`         | The repository's tooling, one Effect CLI (`node scripts/bin.ts <command>`)                     |
+| `deploy`          | Compose files, deploy guides (a VPS with Dokploy, Google Cloud, AWS) and every setting's name  |
 
 [AGENTS.md](./AGENTS.md) is the full guide to the codebase: its conventions, and how to add a rule, an automation
 trigger, a notification or a chat platform.

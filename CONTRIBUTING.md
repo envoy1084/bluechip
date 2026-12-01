@@ -22,6 +22,10 @@ pnpm install
 Code, install the recommended extensions (dprint, Oxc, Vitest and TypeScript Native Preview). To run the app, see
 [Getting started](./README.md#getting-started) in the README.
 
+Tests start Docker Compose's services under the folder's name. In a second checkout (a `git worktree`), set
+`COMPOSE_PROJECT_NAME=bluechip` so they reuse the running Postgres and Valkey instead of starting another set on the
+same ports.
+
 ## Checks
 
 Run everything CI runs before you push or open a pull request:

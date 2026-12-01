@@ -14,7 +14,7 @@ already up:
 
 ```sh
 cp .env.example .env.local        # then fill in the keys (below)
-pnpm --filter @bluechip/server db:migrate
+pnpm --filter @bluechip/server db:migrate   # migrations, the engine's database and the server's own user, no psql
 pnpm --filter @bluechip/server dev
 curl localhost:8080/health
 curl localhost:8080/api/version

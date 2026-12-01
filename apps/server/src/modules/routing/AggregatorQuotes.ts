@@ -1,6 +1,6 @@
 // The aggregators' routes, from their APIs: KyberSwap's (`/routes`, then `/route/build` for the account) and 0x's
 // (`/swap/allowance-holder/quote`, with `ZEROEX_API_KEY`). Each answers what the route returns and the calldata that
-// makes it, built for the account and the tolerance; the planner checks the calldata the way `TradePolicy` will, and
+// makes it, built for the account and the tolerance; the planner checks the calldata the way their venue adapters will, and
 // bounds how long it waits. Only on Base: paper money's network has neither.
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { tokenOf } from "@bluechip/chain/market/Calls"

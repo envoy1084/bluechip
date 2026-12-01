@@ -22,9 +22,10 @@ Redact API keys, tokens, credentials and personal data.
 
 - An account is a Kernel smart account whose owners are passkeys on Namera's `WebAuthnValidator`. Only an owner's
   signature sends money out of the account or changes an agent's rules.
-- An agent is a session key whose rules are enforced onchain: `TradePolicy` decides which venues, pairs and amounts it
-  may call, and `TradeGuard` measures what moved and runs its rules (`contracts/src/rules/`). The server can't take it
-  past them, and it can never send money out of the account.
+- An agent is a session key whose rules are enforced onchain by `TradeGuard`, in both of its session's slots: it reads
+  each leg through its venue's adapter against the chain's catalog, then measures what moved and runs the agent's
+  rules (`StandardRules`, `contracts/src/rules/`). It has no owner or admin key. The server can't take an agent past
+  its rules, and an agent can never send money out of the account.
 - A recovery key may only ask for owner changes, and `RecoveryDelayPolicy` makes them wait 48 hours onchain. Only
   Smart Sessions may consume a request, and a request lapses 14 days after it is due.
   bluechip's guard key may only cancel a pending recovery, never start or speed one.
@@ -35,8 +36,8 @@ Redact API keys, tokens, credentials and personal data.
 
 In scope:
 
-- **Contracts** (`contracts/`): `TradePolicy`, `TradeGuard` and its rules, `RecoveryDelayPolicy`, and how bluechip
-  compiles an agent's session from them. For example, an agent's session key doing anything outside its rules, a
+- **Contracts** (`contracts/`): `TradeGuard`, `StandardRules`, `Catalogs`, the venue adapters,
+  `RecoveryDelayPolicy`, and how bluechip compiles an agent's configuration and session from them. For example, an agent's session key doing anything outside its rules, a
   recovery that skips or shortens its 48-hour delay, or a trade that escapes the Chainlink price check.
 - **The server** (`apps/server`): authentication and sessions, passkey verification, access to another user's data,
   sealed agent keys, the guard key doing more than cancel a recovery, editing the append-only logs, the admin console
