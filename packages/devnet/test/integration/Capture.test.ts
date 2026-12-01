@@ -4,6 +4,8 @@ import { localDeployment } from "@bluechip/chain/deployments/Base"
 import { tokenOf } from "@bluechip/chain/market/Calls"
 import { gasPriceOracleAbi } from "@bluechip/chain/market/L1Fee"
 import { quoteExactIn } from "@bluechip/chain/market/Quotes"
+import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
+import { catalogsAbi } from "@bluechip/chain/policies/Deployed"
 import { Devnet } from "@bluechip/devnet/Devnet"
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import { poolsOf } from "@bluechip/devnet/Pools"
@@ -19,9 +21,7 @@ layer(DevnetTest.layer)("the captured devnet", (it) => {
       const { anvil } = yield* Devnet
       const deployment = yield* ChainDeployment
       const addresses = {
-        tradePolicy: deployment.policies.tradePolicy,
-        tradeGuard: deployment.policies.tradeGuard,
-        recoveryDelayPolicy: deployment.policies.recoveryDelayPolicy,
+        ...deployment.contracts,
         kyber: deployment.aggregators.kyber!.router,
         allowanceHolder: deployment.aggregators.zeroEx!.allowanceHolder,
         settler: deployment.aggregators.zeroEx!.settler,
@@ -38,6 +38,22 @@ layer(DevnetTest.layer)("the captured devnet", (it) => {
         ))
 
       assert.deepStrictEqual(missing.map(([name]) => name), [])
+    }))
+
+  it.effect("Base's catalog is published where its bytes say", () =>
+    Effect.gen(function*() {
+      const chain = yield* ChainClient
+      const deployment = yield* ChainDeployment
+
+      const published = yield* chain.use("Catalogs.isCatalog", (client) =>
+        client.readContract({
+          address: deployment.contracts.catalogs,
+          abi: catalogsAbi,
+          functionName: "isCatalog",
+          args: [catalogOf(deployment)]
+        }))
+
+      assert.isTrue(published)
     }))
 
   it.effect.each(poolsOf(localDeployment))(

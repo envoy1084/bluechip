@@ -497,16 +497,18 @@ export class Assistant extends Context.Service<Assistant, {
           // The turn's context is kept with its message: later turns give it again as it was.
           yield* conversations.setContext(context.userMessage.id, system.context)
           const prompt = Prompt.concat(
-            // The instructions are the same for every user on a surface, so the cache keeps them (with the tools) across
-            // turns and users. The history after them only grows (each turn's context follows its message, as a system
-            // message), so earlier turns' thinking stays valid and the history's cache (the request's last breakpoint)
-            // carries over to the next turn; only a new summary changes what comes first.
+            // The instructions are the same for every user and surface, so the cache keeps them (with the tools) across
+            // turns, users, the web and chats; the surface's part follows the breakpoint. The history after them only
+            // grows (each turn's context follows its message, as a system message), so earlier turns' thinking stays
+            // valid and the history's cache (the request's last breakpoint) carries over to the next turn; only a new
+            // summary changes what comes first.
             Prompt.make([
               {
                 role: "system",
                 content: system.instructions,
                 options: { anthropic: { cacheControl: { type: "ephemeral" } } }
               },
+              { role: "system", content: system.surface },
               ...(system.earlier === null ? [] : [{ role: "system" as const, content: system.earlier }])
             ]),
             promptOf(sent, {

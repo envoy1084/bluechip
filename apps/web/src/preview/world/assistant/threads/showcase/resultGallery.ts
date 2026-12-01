@@ -128,7 +128,7 @@ export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
       getAgentJournal(mint, agent, [
         `Bought $50.00 of its first stock within its rules. Why: you asked for it.`,
         "Its weekly buy ran: nothing drifted past the trigger, so it skipped.",
-        "Asked you to approve a $400.00 buy, over its largest trade of $100."
+        "Asked you to approve a $400.00 buy, over the $100 it may trade at once."
       ])
     ]),
     turn("An empty journal", [getAgentJournal(mint, agent)]),
@@ -141,10 +141,10 @@ export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
       )
     ]),
     turn("Why one waits", [
-      explainDecision(mint, waiting, "Prices are paused and this agent doesn't trade on them. It tries again later.")
+      explainDecision(mint, waiting, "Markets are closed, and it waits for them to open. It tries again later.")
     ]),
     turn("Why one needs you", [
-      explainDecision(mint, asking, "It's over the agent's largest trade, so it waits for your approval.")
+      explainDecision(mint, asking, "It's over what the agent may trade at once, so it waits for your approval.")
     ]),
     turn("A decision that couldn't be looked into", [
       fails(mint, "explainDecision", { intentId: blocked.id }, "No such trade.")
@@ -172,7 +172,7 @@ export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
           "approvals",
           "Approvals",
           "When you're asked",
-          "A trade over the agent's largest trade waits for your Face ID. Nothing moves until you approve it."
+          "A trade over what the agent may trade at once waits for your Face ID. Nothing moves until you approve it."
         ],
         ["agents", "How agents work", "Setting its rules", "Every agent carries rules locked onchain."]
       ])

@@ -1,5 +1,6 @@
 import type { Executor, IntentSource } from "@bluechip/domain/intents/Intent"
 import type { Venue } from "@bluechip/domain/policies/Venues"
+import { venueOfRoute } from "@bluechip/domain/trading/Route"
 import type { Route } from "@bluechip/domain/trading/Route"
 import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -91,9 +92,10 @@ export const sourceOf = (source: IntentSource, executor: Executor): string => {
   }
 }
 
-/** Where a route went, as the dashboards group it: its one venue, or `split` when it is spread over two. */
+/** Where a route went, as the dashboards group it: its one venue (Aerodrome's pools as one), or `split` when it is
+ * spread over two. */
 export const venueOf = (route: Pick<Route, "legs">): Venue | "split" =>
-  route.legs.length === 1 ? route.legs[0]!.venue : "split"
+  route.legs.length === 1 ? venueOfRoute(route.legs[0]!.venue) : "split"
 
 /** Why a model call failed, as the models' error metric groups it, from the error's tag and message. */
 export const modelErrorKind = (error: unknown): "overloaded" | "rate_limited" | "timeout" | "invalid" | "other" => {

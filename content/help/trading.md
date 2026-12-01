@@ -35,9 +35,9 @@ its History, and every filled trade shows it when you open it in Activity.
 
 ## Where an agent trades
 
-An agent trades only where its rules say, under Where it trades: Aerodrome pool, Aerodrome path, KyberSwap and 0x, as
-its template set them or you picked. An aggregator needs the Fair price, Weekly slippage and Trade size rules, because
-they bound what a route can lose. Agent rules explains each of them.
+An agent trades only where its rules say, under Where it trades: Best price (Aerodrome, KyberSwap and 0x) or Aerodrome
+only, as its template set it or you picked. Best price comes with a weekly loss limit, because an aggregator's route is
+checked by what arrived. Agent rules explains each of them.
 
 ## The fair price check
 
@@ -49,7 +49,7 @@ Chainlink are more than 1% apart, the quote warns you: Prices disagree.
 
 Prices move from Sunday evening to Friday evening, New York time. On weekends and market holidays Chainlink's prices are
 paused at the last price, the pools may move meanwhile, and the stock page says Prices are paused. Your trades are held
-to the tighter check, and agents whose Fair price rule doesn't trade on paused prices wait until they move again.
+to the tighter check, and agents that don't trade while markets are closed wait until they open.
 
 ## What a trade costs
 

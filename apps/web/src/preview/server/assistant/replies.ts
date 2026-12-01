@@ -118,7 +118,7 @@ const tradeReply = (mint: Mint, text: string, focus: CastAgent | null): Reply =>
     ], [
       say(
         over ?
-          `$${dollars} is more than ${agent.name}'s largest trade of $${largest}, so it's waiting for your approval ` +
+          `$${dollars} is more than the $${largest} ${agent.name} may trade at once, so it's waiting for your approval ` +
           "with Face ID on the card." :
           `${agent.name} sent it within its rules: about ${(dollars / (Number(priceOf(symbol)) / 1e8)).toFixed(2)} ` +
           `shares of [[${symbol}]]. Follow it on the card.`
@@ -302,13 +302,18 @@ export const replyTo = (
     rounds: [
       [searchHelp(mint, text, [
         ["agents", "How agents work", "Policies", "An agent can only do what its policies allow, checked onchain."],
-        ["approvals", "Approvals", "When you're asked", "Trades over an agent's largest trade wait for your Face ID."]
+        [
+          "approvals",
+          "Approvals",
+          "When you're asked",
+          "Trades over what an agent may trade at once wait for your Face ID."
+        ]
       ])],
       [
         say(
           "Good question. In short:\n\n" +
-            "1. **Agents trade inside rules you lock.** Each one has policies onchain, like a daily budget, a cap " +
-            "per stock and a largest trade.\n" +
+            "1. **Agents trade inside rules you lock.** Each one has rules onchain, like a daily budget, a cap " +
+            "per stock and the most at once.\n" +
             "2. **Anything outside them is refused**, by Base itself, not just by bluechip.\n" +
             "3. **Bigger trades ask you first**, with Face ID.\n\n" +
             "More in [How agents work](/help/agents#policies) and [Approvals](/help/approvals#when-youre-asked)."

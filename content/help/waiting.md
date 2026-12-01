@@ -8,8 +8,9 @@ an hour tells you, with A trade waits too long, unless you turned that off.
 
 ## Prices
 
-Waiting for prices: Chainlink's price for the stock is too old to trade on, or prices are paused (on weekends and market
-holidays) and the agent doesn't trade on paused prices. It goes on once the price moves again. Your own trades are held
+Waiting for prices: Chainlink's price for the stock is too old to trade on, or markets are closed (on weekends and
+market holidays) and the agent waits for them to open, as its closed markets setting says. It goes on once the price
+moves again. Your own trades are held
 to a tighter check while prices are paused.
 
 ## Cash or shares promised elsewhere
@@ -37,7 +38,7 @@ back.
 
 ## Waiting for you
 
-Waiting for your OK is different: the trade is bigger than the agent's largest trade, so it needs your Face ID. It
+Waiting for your OK is different: the trade is bigger than what the agent may trade at once, so it needs your Face ID. It
 waits in Approvals until you decide, and for at most 6 hours.
 
 ## When your plan or bluechip stops a trade

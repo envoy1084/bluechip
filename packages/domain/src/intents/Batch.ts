@@ -1,17 +1,30 @@
 /**
- * A plan of several trades sent as few operations as its agent's policies allow: one operation (a wave) carries at
- * most one leg per stock, since the agent's onchain rules judge each stock's net move in an operation, and two pieces
- * of one split trade would net past its largest trade.
+ * A plan of several trades sent as few operations as its agent's rules allow: one operation (a wave) carries at most
+ * one leg per stock, since the agent's onchain rules judge each stock's net move in an operation and two pieces of one
+ * split trade would net past its most at once; at most `MAX_WAVE_LEGS` trades, since `TradeGuard` reads at most 8
+ * venue calls an operation and a route can split in two; and buys within the cash one operation may spend.
  *
  * @since 0.0.0
  */
 import type { Leg } from "./Intent.ts"
 
 /**
- * `legs` in waves, one operation each, in order: each leg joins the first wave without its stock, and each wave lists
- * its sells before its buys, so their cash is there for the buys. Grouping a wave's legs again gives the same waves.
+ * The most trades in one wave: `TradeGuard` reads at most 8 venue calls an operation, and a trade's route can be split
+ * across two venues.
  *
- * **Example** (A rebalance split through a largest trade)
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const MAX_WAVE_LEGS = 4
+
+/**
+ * `legs` in waves, one operation each, in order: each leg joins the first wave without its stock, with room for one
+ * more trade, and (given `maxBuyCash`) whose buys it keeps within it; a buy of a number of shares counts as the whole
+ * of it, since its cost isn't known. Each wave lists its sells before its buys, so their cash is there for the buys.
+ * Grouping a wave's legs again gives the same waves.
+ *
+ * **Example** (A rebalance split through its most at once)
  *
  * ```ts import.meta.vitest
  * import { waves } from "@bluechip/domain/intents/Batch"
@@ -25,13 +38,24 @@ import type { Leg } from "./Intent.ts"
  * @category planning
  * @since 0.0.0
  */
-export const waves = (legs: ReadonlyArray<Leg>): ReadonlyArray<ReadonlyArray<Leg>> => {
+export const waves = (
+  legs: ReadonlyArray<Leg>,
+  options?: { readonly maxBuyCash?: bigint | undefined }
+): ReadonlyArray<ReadonlyArray<Leg>> => {
+  const most = options?.maxBuyCash
+  const cashOf = (leg: Leg): bigint =>
+    leg.side !== "buy" ? BigInt(0) : "usdc" in leg.amount ? leg.amount.usdc : most ?? BigInt(0)
+  const cash = (wave: ReadonlyArray<Leg>) => wave.reduce((sum, leg) => sum + cashOf(leg), BigInt(0))
+
   const grouped: Array<Array<Leg>> = []
   for (const leg of legs) {
-    const wave = grouped.find((candidate) => !candidate.some((other) => other.symbol === leg.symbol))
+    const wave = grouped.find((candidate) =>
+      candidate.length < MAX_WAVE_LEGS && !candidate.some((other) => other.symbol === leg.symbol) &&
+      (most === undefined || cash(candidate) + cashOf(leg) <= most)
+    )
     if (wave === undefined) grouped.push([leg])
     else wave.push(leg)
   }
   const side = (wave: ReadonlyArray<Leg>, wanted: Leg["side"]) => wave.filter((leg) => leg.side === wanted)
-  return grouped.map((wave) => [...side(wave, "sell"), ...side(wave, "buy")])
+  return grouped.map((wave) => [...side(wave, "sell"), ...side(wave, "switch"), ...side(wave, "buy")])
 }

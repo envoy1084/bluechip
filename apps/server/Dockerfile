@@ -3,7 +3,9 @@
 # (/app/packages/*, /app/apps/server) and its pnpm symlinks, whose real paths stay outside node_modules (Node refuses
 # to strip types there, which rules out `pnpm deploy`). Build from the repository root:
 #
-#   docker build -f apps/server/Dockerfile --build-arg APP_VERSION=$(git rev-parse --short HEAD) -t bluechip-server .
+#   docker build -f apps/server/Dockerfile -t bluechip-server .
+#
+# Its release is the commit checked out (the `release` stage), or the APP_VERSION build arg.
 #
 # Run it with the server's environment (apps/server/.env.example, deploy/README.md). It applies pending migrations,
 # then serves on PORT (8080).
@@ -45,6 +47,26 @@ RUN --mount=type=bind,from=fetch,source=/pnpm,target=/pnpm,rw \
   --public-hoist-pattern effect --public-hoist-pattern viem \
   --filter "@bluechip/server..." --filter "!@bluechip/devnet"
 
+# The release: the APP_VERSION build arg, else the commit checked out (its first 8 characters), read from the context's
+# `.git` (only HEAD and the refs are sent); empty when neither is there.
+FROM ${NODE_IMAGE} AS release
+ARG APP_VERSION=
+RUN --mount=type=bind,target=/context <<'SH'
+version="$APP_VERSION"
+if [ -z "$version" ] && [ -f /context/.git/HEAD ]; then
+  head=$(cat /context/.git/HEAD)
+  case "$head" in
+    ref:*)
+      ref=${head#ref: }
+      if [ -f "/context/.git/$ref" ]; then version=$(cat "/context/.git/$ref")
+      elif [ -f /context/.git/packed-refs ]; then version=$(grep " $ref\$" /context/.git/packed-refs | cut -d' ' -f1)
+      fi ;;
+    *) version=$head ;;
+  esac
+fi
+printf '%s' "$(printf '%s' "$version" | cut -c1-8)" > /release
+SH
+
 FROM ${NODE_IMAGE} AS runtime
 # tini forwards signals and reaps children: the server shuts down gracefully (2 s) on SIGTERM.
 RUN apk add --no-cache tini
@@ -61,10 +83,9 @@ COPY content content
 COPY apps/server/drizzle apps/server/drizzle
 COPY apps/server/src apps/server/src
 
-# The release `/health` and `/api/version` report (deploy/README.md): the commit deployed. Last, so a new one rebuilds
-# no layer above.
-ARG APP_VERSION=
-ENV APP_VERSION=${APP_VERSION}
+# The release `/health` and `/api/version` report: the commit deployed (the `release` stage). Last, so a new one
+# rebuilds no layer above.
+COPY --from=release /release /app/RELEASE
 
 USER node
 WORKDIR /app/apps/server
@@ -77,4 +98,4 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=4 \
 ENTRYPOINT ["/sbin/tini", "--"]
 # Migrations first, then the server as tini's only child. A one-off command replaces this
 # (`docker run … node src/bin/migrate.ts`).
-CMD ["sh", "-c", "node src/bin/migrate.ts && exec node src/main.ts"]
+CMD ["sh", "-c", "export APP_VERSION=\"${APP_VERSION:-$(cat /app/RELEASE)}\" && node src/bin/migrate.ts && exec node src/main.ts"]

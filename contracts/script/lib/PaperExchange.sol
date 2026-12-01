@@ -3,6 +3,8 @@ pragma solidity 0.8.38;
 
 import {LibString} from "solady/utils/LibString.sol";
 
+import {Catalog} from "../../src/lib/Catalog.sol";
+import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
 import {PaperFactory} from "../../src/paper/PaperFactory.sol";
 import {PaperFeed} from "../../src/paper/PaperFeed.sol";
@@ -57,7 +59,7 @@ library PaperExchange {
         paper = _addresses(specs(operator));
     }
 
-    /// @notice Paper's network: its USDC and its sequencer stub, which `TradePolicy` and `TradeGuard` are built over.
+    /// @notice Paper's network: its USDC and its sequencer stub.
     function network(address operator) internal view returns (Network memory) {
         PaperAddresses memory paper = predict(operator);
         return Network(Contracts.BASE_SEPOLIA, paper.usdc, paper.sequencerFeed, Contracts.SEQUENCER_GRACE);

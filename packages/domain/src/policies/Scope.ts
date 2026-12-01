@@ -6,7 +6,9 @@
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
-import type { Entries } from "./Policy.ts"
+import { isPriced } from "../market/Market.ts"
+import * as Policy from "./Policy.ts"
+import { trade } from "./Trade.ts"
 
 /**
  * @stability unstable
@@ -46,5 +48,20 @@ export const PORTFOLIO_RULES = ["stockCap", "cashReserve", "rebalance"] as const
  * @category getters
  * @since 0.0.0
  */
-export const scopeOf = (policies: Entries): GuardScope =>
+export const scopeOf = (policies: Policy.Entries): GuardScope =>
   policies.some((entry) => (PORTFOLIO_RULES as ReadonlyArray<string>).includes(entry.id)) ? "portfolio" : "traded"
+
+/**
+ * Why a rule that values the whole portfolio can't run for an agent: a stock it trades or holds has no price.
+ *
+ * @stability unstable
+ * @category validation
+ * @since 0.0.0
+ */
+export const unpricedProblems = (policies: Policy.Entries): ReadonlyArray<Policy.FieldProblem> => {
+  const config = Policy.configOf(policies, trade)
+  const stocks = [...(config?.stocks ?? []), ...(config?.held ?? [])]
+  return stocks.every(isPriced)
+    ? []
+    : [{ field: null, message: "Needs every stock it trades and holds to have a price." }]
+}

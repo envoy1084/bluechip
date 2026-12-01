@@ -3,12 +3,10 @@
 import { AllocationEditor, type AllocationTarget } from "@bluechip/ui/bluechip/allocation-editor"
 import { PolicyGroup } from "@bluechip/ui/bluechip/policy-row"
 import { PresetPicker } from "@bluechip/ui/bluechip/preset-picker"
-import { CheckListField } from "@bluechip/ui/components/fields/check-list-field"
 import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { NumberField } from "@bluechip/ui/components/fields/number-field"
 import { RadioGroup } from "@bluechip/ui/components/radio-group"
 import type { LimitPresetName } from "@bluechip/ui/lib/agent-limits"
-import { AerodromeLogo, KyberSwapLogo, ZeroExLogo } from "@bluechip/ui/logos/venues"
 import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
@@ -19,13 +17,6 @@ import { Facts, TemplateAutomations, WorstCase } from "./Review.tsx"
 import { RuleRow } from "./RuleRow.tsx"
 import { StockField } from "./StockField.tsx"
 import { TemplateCard } from "./TemplateCard.tsx"
-
-const VENUE_LOGOS = {
-  single: <AerodromeLogo />,
-  paths: <AerodromeLogo />,
-  kyber: <KyberSwapLogo />,
-  zeroEx: <ZeroExLogo />
-} as const
 
 export function TemplateCardSection() {
   const [picked, setPicked] = useState("stockPicker")
@@ -93,7 +84,7 @@ export function PolicyRowSection() {
                   <RuleRow
                     policy={policy("tradeSize")}
                     marked={false}
-                    problem="Can't be more than the daily budget ($250)."
+                    problem="Can't be more than the most a day ($250)."
                   />
                 </PolicyGroup>
               </InContext>
@@ -129,8 +120,8 @@ function FieldsDemo() {
   const [direction, setDirection] = useState<(typeof DIRECTIONS)[number]["value"]>("both")
   const [preset, setPreset] = useState<LimitPresetName | null>("balanced")
   const [budget, setBudget] = useState(250)
-  const [askAbove, setAskAbove] = useState(300)
-  const [venues, setVenues] = useState<ReadonlyArray<(typeof VENUES)[number]["value"]>>(["single", "paths"])
+  const [atOnce, setAtOnce] = useState(300)
+  const [venue, setVenue] = useState<(typeof VENUES)[number]["value"]>("bestPrice")
 
   return (
     <InContext className="grid max-w-[560px] gap-5">
@@ -150,7 +141,7 @@ function FieldsDemo() {
         }}
       />
       <NumberField
-        label="Daily budget"
+        label="Most a day"
         help="The most it spends on buys in a day."
         value={budget}
         onChange={(next) => {
@@ -164,28 +155,22 @@ function FieldsDemo() {
         unit="dollars"
       />
       <NumberField
-        label="Ask you above"
-        value={askAbove}
-        onChange={setAskAbove}
+        label="Most at once"
+        help={`Up to $${atOnce} at once. Anything bigger asks you.`}
+        value={atOnce}
+        onChange={setAtOnce}
         min={0}
         max={1000}
         step={10}
         unit="dollars"
-        problem={askAbove > budget ? `Can't be more than the daily budget ($${budget}).` : undefined}
+        problem={atOnce > budget ? `Can't be more than the most a day ($${budget}).` : undefined}
       />
-      <CheckListField
+      <ChoiceField
         label="Where it trades"
-        value={venues}
-        options={VENUES.map((venue) => ({
-          ...venue,
-          icon: VENUE_LOGOS[venue.value],
-          note: venue.value === "kyber" && !venues.includes("kyber") ?
-            "Adds fair price, weekly slippage and trade size too." :
-            undefined,
-          disabled: venues.length === 1 && venues.includes(venue.value)
-        }))}
-        onChange={(venue, checked) =>
-          setVenues((current) => checked ? [...current, venue] : current.filter((each) => each !== venue))}
+        options={VENUES}
+        value={venue}
+        onChange={setVenue}
+        help={VENUES.find((option) => option.value === venue)?.help}
       />
     </InContext>
   )
@@ -204,11 +189,11 @@ export function PolicyFieldsSection() {
         when="Props"
         props={[
           ["NumberField unit", "dollars, percent, count or ether."],
-          ["CheckListField", "Several of a few choices, each with its mark and what picking it adds."],
+          ["ChoiceField", "One of a few choices, its help saying what the picked one means."],
           ["ceiling", "Above the slider's max: Custom amount types it."],
           ["problem", "Shown under the field, never behind the (i)."]
         ]}
-        copy={["Labels are the catalog's: “Daily budget”, “Ask you above”."]}
+        copy={["Labels are the catalog's: “Most a day”, “Most at once”."]}
       />
     </KitSection>
   )

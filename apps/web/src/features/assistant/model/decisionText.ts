@@ -19,14 +19,15 @@ export interface DecisionFacts {
 }
 
 const WOULD_PASS: Readonly<Partial<Record<PolicyId, string>>> = {
-  trade: "A trade in a stock it may trade, its way, within today's budget.",
-  tradeSize: "A trade between its smallest and largest trade.",
+  trade: "A trade in a stock it may trade, its way, within what it may spend at once and today.",
+  tradeSize: "A trade between its smallest and its most at once.",
   fairPrice: "The same trade once the pool's price is back near Chainlink's.",
   stockCap: "A smaller buy, keeping the stock under its share of your money.",
   cashReserve: "A smaller buy, keeping your cash reserve.",
   rebalance: "A trade back toward its target mix.",
   stopLossFloor: "A sale at a price above its floor.",
   slippageBudget: "The same trade once the week's losses to prices age out.",
+  unitLimits: "Fewer shares, within its share limits.",
   tradesPerDay: "The same trade tomorrow, once its count starts again at midnight UTC.",
   gasBudget: "The same trade once gas costs less."
 }
@@ -41,7 +42,7 @@ export const decisionFacts = (decision: Decision, timeZone = localTimeZone()): D
     case "OverLargestTrade":
       return {
         policy: policyOf("tradeSize").title,
-        limit: `Its largest trade on its own is ${dollars(decision.maxPerTrade)}.`,
+        limit: `It trades up to ${dollars(decision.maxPerTrade)} at once on its own.`,
         wouldPass: `A trade of ${dollars(decision.maxPerTrade)} or less goes without asking you.`
       }
     case "Ask":

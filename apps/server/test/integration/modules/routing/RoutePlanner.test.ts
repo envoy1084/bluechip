@@ -11,7 +11,7 @@ import { TestAggregators } from "../../../utils/TestAggregators.ts"
 import { TestValkey } from "../../../utils/TestStores.ts"
 
 const account = "0x00000000000000000000000000000000000b1c01" as const
-const everyVenue = ["single", "paths", "kyber", "zeroEx"] as const
+const everyVenue = ["pools", "kyber", "zeroEx"] as const
 
 layer(
   RoutePlanner.layer.pipe(
@@ -119,7 +119,7 @@ layer(
         assert.isBelow(Duration.toMillis(took), 3_000)
       }))
 
-    it.effect("an agent allowed only the single pool: nothing else asked", () =>
+    it.effect("an agent on the pools only: no aggregator asked", () =>
       Effect.gen(function*() {
         yield* (yield* Devnet).alignPools
 
@@ -128,11 +128,14 @@ layer(
           tokenOut: "NVDA",
           amountIn: 1_000_000_000n,
           account,
-          venues: ["single"],
+          venues: ["pools"],
           collarBps: 100
         })
 
-        assert.deepStrictEqual([plan.candidates.length, plan.choice], [1, "onlyCandidate"])
+        assert.deepStrictEqual(
+          [...new Set(plan.candidates.flatMap((candidate) => candidate.legs.map((leg) => leg.venue)))].sort(),
+          ["paths", "single"]
+        )
       }))
 
     it.effect("a sale of NVDA under a 0.2% collar: the least out within the collar, not the 0.5% default", () =>
@@ -144,7 +147,7 @@ layer(
           tokenOut: "USDC",
           amountIn: 100_000_000n,
           account,
-          venues: ["single"],
+          venues: ["pools"],
           collarBps: 20
         })
 

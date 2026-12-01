@@ -79,7 +79,7 @@ export function AgentAtAGlance(
           value={trading === undefined || trading.dailyBudget === BigInt(0) ? "No buys" : dollars(trading.dailyBudget)}
         />
         <StatTile
-          label="Per trade"
+          label="At once"
           value={size === undefined ? "Any" : dollars(size.maxPerTrade)}
         />
         <StatTile

@@ -60,7 +60,7 @@ test.describe("saved templates", () => {
     await page.getByRole("button", { name: "Continue" }).click()
 
     await expect(page.getByRole("button", { name: "AAPL Apple" })).toHaveAttribute("aria-pressed", "true")
-    await expect(page.getByRole("textbox", { name: "Daily budget" })).toHaveValue("400")
+    await expect(page.getByRole("textbox", { name: "Most a day" })).toHaveValue("400")
     await expect(
       page.getByRole("region", { name: "Its rules at a glance" }).getByRole("list", { name: "Its stocks" })
         .getByRole("listitem")

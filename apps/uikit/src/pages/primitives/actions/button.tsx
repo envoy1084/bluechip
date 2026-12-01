@@ -149,7 +149,7 @@ export function ButtonGroupSection() {
             <Icon name="share" />Share
           </Button>
         </ButtonGroup>
-        <ButtonGroup aria-label="Trade size">
+        <ButtonGroup aria-label="Most at once">
           <Button variant="secondary" size="icon" aria-label="$25 less" onClick={() => step(-25)}>
             <Icon name="minus" />
           </Button>

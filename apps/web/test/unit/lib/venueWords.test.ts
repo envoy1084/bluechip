@@ -1,23 +1,15 @@
 import { assert, describe, it } from "@effect/vitest"
-import { VENUE_WORDS, venueList } from "../../../src/lib/venueWords.ts"
+import { venueChoiceOf, venueList } from "../../../src/lib/venueWords.ts"
 
-describe("VENUE_WORDS", () => {
-  it("says every venue, and which need the rules that bound a route", () => {
-    assert.deepStrictEqual(VENUE_WORDS, {
-      single: {
-        name: "Aerodrome pool",
-        needsRules: false
-      },
-      paths: {
-        name: "Aerodrome path",
-        needsRules: false
-      },
-      kyber: {
-        name: "KyberSwap",
-        needsRules: true
-      },
-      zeroEx: { name: "0x", needsRules: true }
-    })
+describe("venueChoiceOf", () => {
+  it.each(
+    [
+      { name: "Aerodrome alone", venues: ["pools"], expected: "aerodrome" },
+      { name: "every venue", venues: ["pools", "kyber", "zeroEx"], expected: "bestPrice" },
+      { name: "one aggregator", venues: ["pools", "kyber"], expected: "bestPrice" }
+    ] as const
+  )("$name", ({ expected, venues }) => {
+    assert.strictEqual(venueChoiceOf(venues), expected)
   })
 })
 
@@ -25,13 +17,8 @@ describe("venueList", () => {
   it.each(
     [
       { name: "none", venues: [], expected: "Nowhere" },
-      { name: "one", venues: ["single"], expected: "Aerodrome pool" },
-      { name: "two", venues: ["single", "paths"], expected: "Aerodrome pool and Aerodrome path" },
-      {
-        name: "every venue",
-        venues: ["single", "paths", "kyber", "zeroEx"],
-        expected: "Aerodrome pool, Aerodrome path, KyberSwap and 0x"
-      }
+      { name: "one", venues: ["pools"], expected: "Aerodrome" },
+      { name: "every venue", venues: ["pools", "kyber", "zeroEx"], expected: "Aerodrome, KyberSwap and 0x" }
     ] as const
   )("$name", ({ expected, venues }) => {
     assert.strictEqual(venueList(venues), expected)

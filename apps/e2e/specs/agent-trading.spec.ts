@@ -4,7 +4,7 @@ import { agentActivity, askToBuy, createAgentWithBudget, tradeCard, typeBuy } fr
 
 test.describe("asking an agent for a trade", () => {
   test("the preview says a trade within its rules is sent by the agent itself", async ({ page, funded: _funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
 
     await typeBuy(page, 50)
 
@@ -12,7 +12,7 @@ test.describe("asking an agent for a trade", () => {
   })
 
   test("the preview says a trade over its largest trade needs your Face ID", async ({ page, funded: _funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await expect(tradeCard(page).getByRole("button", { name: "Ask Stock picker to buy" })).toBeDisabled()
 
     await typeBuy(page, 150)
@@ -24,7 +24,7 @@ test.describe("asking an agent for a trade", () => {
   })
 
   test("a trade within its rules is sent and fills", async ({ page, funded: _funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
 
     await askToBuy(page, 50)
 
@@ -33,7 +33,7 @@ test.describe("asking an agent for a trade", () => {
   })
 
   test("its history tells a filled trade by day, newest first, after its rules were locked", async ({ page, funded: _funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await askToBuy(page, 50)
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $50.00 of NVIDIA" })).toBeVisible()
 
@@ -51,7 +51,7 @@ test.describe("asking an agent for a trade", () => {
   })
 
   test("a filled trade shows in its history, its usage, the stock's holdings and Activity", async ({ page, funded: _funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await askToBuy(page, 50)
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $50.00 of NVIDIA" })).toBeVisible()
 
@@ -60,7 +60,7 @@ test.describe("asking an agent for a trade", () => {
     await expect(row.getByText("Filled", { exact: true })).toBeVisible()
     await page.getByRole("link", { name: "Usage" }).click()
     await expect(
-      page.getByRole("region", { name: "Room left today" }).getByRole("heading", { name: "$200 left to spend today" })
+      page.getByRole("region", { name: "Room left today" }).getByRole("heading", { name: "$450 left to spend today" })
     )
       .toBeVisible()
 
@@ -74,7 +74,7 @@ test.describe("asking an agent for a trade", () => {
   })
 
   test("a buy that would put over 30% in one stock is blocked, with the rule in words", async ({ page, funded: _funded }) => {
-    await createAgentWithBudget(page, { dailyBudget: 500, askAbove: 400 })
+    await createAgentWithBudget(page, { dailyBudget: 500, atOnce: 400 })
 
     await askToBuy(page, 350)
 
@@ -84,7 +84,7 @@ test.describe("asking an agent for a trade", () => {
   })
 
   test("a paused agent can't be asked to trade", async ({ page, funded: _funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await expect(tradeCard(page)).toBeVisible()
 
     await page.getByRole("button", { name: "Pause", exact: true }).click()

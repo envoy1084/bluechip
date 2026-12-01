@@ -5,9 +5,11 @@
 import { SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import type { JournalEntryId } from "@bluechip/domain/Ids"
 import { JournalEntry, journalOfIntent } from "@bluechip/domain/journal/Journal"
+import { Shares } from "@bluechip/domain/market/Units"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { complete } from "@bluechip/domain/policies/Catalog"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { addPolicy, withConfig } from "@bluechip/domain/policies/SpecEdits"
 import { draftSpec, type Preset } from "@bluechip/domain/policies/Templates"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradesPerDay } from "@bluechip/domain/policies/TradesPerDay"
@@ -34,6 +36,18 @@ const usageFor = (template: string | null): Record<UsageLimit, number> =>
     { trade: 0, tradesPerDay: 0, gasBudget: 0.1, slippageBudget: 0.2 }
 
 const DAY = 86_400_000
+
+const SHARE = BigInt(100_000_000)
+
+// The cast's share limits on top of its template's rules.
+const withShareLimits = (cast: CastAgent, spec: AgentSpec): AgentSpec =>
+  cast.shareLimits === undefined ? spec : withConfig(addPolicy(spec, "unitLimits"), "unitLimits", {
+    limits: cast.shareLimits.map(({ perDay, perOperation, symbol }) => ({
+      symbol,
+      perOperation: Shares.make(BigInt(perOperation) * SHARE),
+      perDay: Shares.make(BigInt(perDay) * SHARE)
+    }))
+  })
 
 // Today's share of its daily budget and trades, from its trades that filled since midnight UTC.
 const usedToday = (
@@ -92,8 +106,8 @@ export const castAgent = (
   now: DateTime.Utc,
   market: Pick<MarketSlice, "intents" | "trades" | "lanes">
 ): AgentRecord => {
-  const spec: AgentSpec = draftSpec(cast)
-  const earlier = draftSpec({ ...cast, preset: EARLIER[cast.preset] })
+  const spec: AgentSpec = withShareLimits(cast, draftSpec(cast))
+  const earlier = withShareLimits(cast, draftSpec({ ...cast, preset: EARLIER[cast.preset] }))
   const createdAt = DateTime.subtract(now, { days: cast.ageDays, hours: 3 })
   const record: AgentRecord = {
     id: cast.id,

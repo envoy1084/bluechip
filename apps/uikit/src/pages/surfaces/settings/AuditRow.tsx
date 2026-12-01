@@ -71,7 +71,7 @@ export const DAYS: ReadonlyArray<readonly [string, ReadonlyArray<AuditEntry>]> =
       whoName: "You",
       icon: "agent",
       tone: "plain",
-      what: "You changed Nimbus's policies with Face ID",
+      what: "You changed Nimbus's rules with Face ID",
       about: "Nimbus"
     },
     {
@@ -82,7 +82,7 @@ export const DAYS: ReadonlyArray<readonly [string, ReadonlyArray<AuditEntry>]> =
       whoName: "bluechip",
       icon: "agent",
       tone: "gain",
-      what: "Nimbus's policies are in force onchain",
+      what: "Nimbus's rules are in force onchain",
       about: "Nimbus"
     }
   ]]

@@ -50,7 +50,7 @@ export const createAgentInChat = ({ mint }: ThreadContext): ReadonlyArray<Turn> 
         [checkSpec(mint, specOf(edited))],
         [
           say(
-            "Done: a **$100** daily budget and **$50** largest trade, and the Nvidia buy is left out. You can switch " +
+            "Done: a **$100** daily budget and **$50** at once, and the Nvidia buy is left out. You can switch " +
               "it back on before you lock it."
           ),
           shows(mint, "draftAgent", { name: edited.name, draft: { preset: "conservative" } }, leftOut)

@@ -23,7 +23,7 @@ import {
 import { Act, Group, Pick, Row, Segmented, usePreview } from "../controls.tsx"
 
 const LIMITS: ReadonlyArray<{ readonly limit: UsageLimit; readonly label: string }> = [
-  { limit: "trade", label: "Daily budget" },
+  { limit: "trade", label: "Spent today" },
   { limit: "tradesPerDay", label: "Trades today" },
   { limit: "gasBudget", label: "Gas today" },
   { limit: "slippageBudget", label: "Lost to prices this week" }

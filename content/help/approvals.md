@@ -2,7 +2,7 @@
 
 ## When a trade needs your approval
 
-A trade over an agent's largest trade isn't sent by the agent. It waits for you, with the price now, what the trade
+A trade over what an agent may trade at once isn't sent by the agent. It waits for you, with the price now, what the trade
 gets and why the agent wants it. So does a trade from an automation set to Ask me first, or a trade on news that you
 didn't let go ahead on its own.
 

@@ -58,6 +58,10 @@ export interface CastAgent {
   /** A rebalancer's target mix in basis points, cash as `USDC`. */
   readonly targets: ReadonlyArray<{ readonly asset: StockSymbol | "USDC"; readonly weight: number }>
   readonly state: CastAgentState
+  /** Share limits it carries on top of its template, in whole shares. */
+  readonly shareLimits?: ReadonlyArray<
+    { readonly symbol: StockSymbol; readonly perOperation: number; readonly perDay: number }
+  >
   /** How many days ago it was created. */
   readonly ageDays: number
 }
@@ -197,6 +201,7 @@ const heavy: Cast = {
       stocks: ["TSLA"],
       targets: [],
       state: "paused",
+      shareLimits: [{ symbol: "TSLA", perOperation: 10, perDay: 25 }],
       ageDays: 60
     },
     {

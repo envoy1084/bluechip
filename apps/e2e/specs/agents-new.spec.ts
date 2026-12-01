@@ -72,8 +72,8 @@ test.describe("new agent: from each template to live", () => {
     await expect(glance.getByRole("list", { name: "Its stocks" }).getByRole("listitem")).toHaveText(["NVDA"])
   })
 
-  test("a Stock picker locked with one venue and a $400 budget trades only there, up to $400 a day", async ({ page, funded: _funded }) => {
-    await createAgent(page, { venues: ["Aerodrome pool"], dailyBudget: 400 })
+  test("a Stock picker locked on Aerodrome only and $400 a day trades only there, up to $400 a day", async ({ page, funded: _funded }) => {
+    await createAgent(page, { where: "Aerodrome only", dailyBudget: 400 })
 
     const glance = page.getByRole("region", { name: "Its rules at a glance" })
     await expect(glance.getByRole("definition")).toHaveText(["$400", "$100", "No limit"])
@@ -164,7 +164,7 @@ test.describe("new agent: from each template to live", () => {
 })
 
 test.describe("new agent: review", () => {
-  test("the worst case of a Stock picker is its budget and its trade size", async ({ page, user: _ }) => {
+  test("the worst case of a Stock picker is its most a day, at once and its weekly loss", async ({ page, user: _ }) => {
     await startAgent(page, "Stock picker")
     await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
 
@@ -172,7 +172,7 @@ test.describe("new agent: review", () => {
 
     await expect(page.getByText("The worst case")).toBeVisible()
     await expect(page.getByText(/^On its worst day/)).toHaveText(
-      "On its worst day, this agent could spend at most $250 on buys, up to $100 a trade, only in NVIDIA. It can never move money out of your account."
+      "On its worst day, this agent could spend at most $500 on buys, up to $100 at once, only in NVIDIA. In a week it can lose at most $35 to prices. It can never move money out of your account."
     )
   })
 
@@ -186,7 +186,7 @@ test.describe("new agent: review", () => {
     await page.getByRole("button", { name: "Review" }).click()
 
     await expect(page.getByText(/^On its worst day/)).toHaveText(
-      "On its worst day, this agent could spend at most $250 on buys, up to $100 a trade, in at most 3 trades, only in NVIDIA. It can never move money out of your account."
+      "On its worst day, this agent could spend at most $500 on buys, up to $100 at once, in at most 3 trades, only in NVIDIA. In a week it can lose at most $35 to prices. It can never move money out of your account."
     )
   })
 
@@ -198,29 +198,29 @@ test.describe("new agent: review", () => {
     await page.getByRole("button", { name: "Review" }).click()
 
     await expect(page.getByText(/^On its worst day/)).toHaveText(
-      "On its worst day, this agent could sell up to $100 a trade, only in Apple. It never buys, and it can never move money out of your account."
+      "On its worst day, this agent could sell up to $100 at once, only in Apple. In a week it can lose at most $7 to prices. It never buys, and it can never move money out of your account."
     )
   })
 
   test("it runs for 90 days and asks before trades over its limit", async ({ page, user: _user }) => {
     await startAgent(page, "Stock picker")
     await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
-    await openRule(page, "Trade size")
-    await page.getByRole("textbox", { name: "Ask you above" }).fill("60")
+    await openRule(page, "Most at once")
+    await page.getByRole("textbox", { name: "Most at once" }).fill("60")
 
     await page.getByRole("button", { name: "Review" }).click()
 
     // The rules at a glance's three numbers come first.
     await expect(page.getByRole("term")).toHaveText([
       "A day",
-      "Per trade",
+      "At once",
       "Trades a day",
       "Runs for",
       "Asks you",
       "You can"
     ])
     await expect(page.getByRole("definition")).toHaveText([
-      "$250",
+      "$500",
       "$60",
       "No limit",
       `90 days, until ${dayFromNow(90)}`,
@@ -267,13 +267,13 @@ test.describe("new agent: review", () => {
   test("Back to rules goes back to the rules as they were set", async ({ page, user: _user }) => {
     await startAgent(page, "Stock picker")
     await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("400")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("400")
     await page.getByRole("button", { name: "Review" }).click()
 
     await page.getByRole("button", { name: "Back to rules" }).click()
 
     await expect(page.getByRole("heading", { name: "Its limits" })).toBeVisible()
-    await expect(page.getByRole("textbox", { name: "Daily budget" })).toHaveValue("400")
+    await expect(page.getByRole("textbox", { name: "Most a day" })).toHaveValue("400")
     await expect(page.getByRole("button", { name: "NVDA NVIDIA" })).toHaveAttribute("aria-pressed", "true")
   })
 })

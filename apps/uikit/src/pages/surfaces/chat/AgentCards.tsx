@@ -71,7 +71,7 @@ const GLANCE = (
     layout="glance"
     stocks={["NVDA", "AAPL"]}
     direction="Buys and sells"
-    stats={[{ label: "A day", value: "$250" }, { label: "Per trade", value: "$100" }, {
+    stats={[{ label: "A day", value: "$250" }, { label: "At once", value: "$100" }, {
       label: "Trades a day",
       value: "5"
     }]}
@@ -121,9 +121,9 @@ function DraftAgent() {
 
 const CHANGES: ReadonlyArray<PolicyRuleChange> = [
   {
-    title: "Trade size",
+    title: "Most at once",
     change: "looser",
-    fields: [{ label: "Largest trade", before: "$100", after: "$150" }]
+    fields: [{ label: "Most at once", before: "$100", after: "$150" }]
   },
   {
     title: "Stocks and direction",

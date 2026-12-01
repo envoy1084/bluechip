@@ -28,18 +28,15 @@ This guide deploys to a VPS with Dokploy. For managed clouds: [Google Cloud](./g
 - A VPS with 4 GB of memory or more (the web build needs it) and Docker; [Dokploy](https://dokploy.com) installed.
 - DNS `A` records to the VPS: `paper.bluechip.markets` and `paper-api.bluechip.markets` (production: `bluechip.markets`
   and `api.bluechip.markets`).
-- Paper's contracts deployed from a workstation: `node scripts/bin.ts contracts deploy --network sepolia`. Not yet:
-  bluechip's contracts are deployed only after the internal audit.
+- Paper's contracts are deployed and verified on Base Sepolia (`packages/chain/src/deployments/Sepolia.ts`); a new
+  network's come from a workstation: `node scripts/bin.ts contracts deploy --network sepolia`. Base's wait on the
+  internal audit.
 
 ## 2. Postgres
 
 In the Dokploy project: Create Service → Database → PostgreSQL, image `pgvector/pgvector:0.8.1-pg18-trixie` (mount its
 volume at `/var/lib/postgresql`), database `bluechip` and user `bluechip`: PgBouncer logs in as that user and looks up
-every other user's password through it. Then, once:
-
-```sql
-CREATE DATABASE bluechip_engine OWNER bluechip;
-```
+every other user's password through it. Nothing else: the server's migrations make the rest.
 
 Or use the bundled one: `COMPOSE_PROFILES=postgres` and `POSTGRES_PASSWORD` in the environment.
 
@@ -59,12 +56,11 @@ Deploy, then open `https://paper-api.bluechip.markets/api/version` and the site.
 
 ## 4. After the first deploy
 
-The first migration makes the role `bluechip_app`, which may only add to the logs. Make the server's own user of it,
-then point `DATABASE_URL` at that user and redeploy; `MIGRATION_DATABASE_URL` stays the owner's.
-
-```sql
-CREATE USER bluechip_server PASSWORD '…' IN ROLE bluechip_app;
-```
+Every start runs `src/bin/migrate.ts` before the server, as the owner (`MIGRATION_DATABASE_URL`): the migrations (the
+extension, the role `bluechip_app` that may only add to the logs, the schema, the logs' partitions and grants), then the
+engine's database named in `ENGINE_DATABASE_URL` if it's missing, and the server's own user named in `DATABASE_URL`
+(`bluechip_server`) with that URL's password, as a member of `bluechip_app`. Changing that password in `DATABASE_URL`
+and redeploying rotates it. No psql needed.
 
 Admins are added on the server's host: `node apps/server/src/bin/admin.ts add <name> admin`, then `invite <id>` prints a
 one-time link where they enroll a passkey of their own.
@@ -72,7 +68,8 @@ one-time link where they enroll a passkey of their own.
 ## 5. Running it
 
 - **Telegram**: the server registers its webhook (`API_ORIGIN/telegram/webhook`) at start. One bot per deployment.
-- **Releases**: set `APP_VERSION` to the commit and redeploy; `/health` and `/api/version` report it. Migrations run
+- **Releases**: redeploy; each image reads the commit it's built from (only `.git`'s HEAD and refs reach the build),
+  and `/health` and `/api/version` report it. Set `APP_VERSION` only to override it. Migrations run
   on every start; one that fails stops the container, so old code never serves a new schema.
 - **Backups**: the database's Backups tab to an S3 destination, daily. Keep `AGENT_KEY_ENCRYPTION_KEY`, the VAPID keys
   and the operator key outside the VPS: a restore is useless without the first.

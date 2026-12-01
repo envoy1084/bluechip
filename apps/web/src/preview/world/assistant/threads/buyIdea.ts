@@ -1,4 +1,4 @@
-// "Buy some Nvidia": a quote, a trade the agent sent, one over its largest trade waiting for you, your own trade whose
+// "Buy some Nvidia": a quote, a trade the agent sent, one over what it may trade at once waiting for you, your own trade whose
 // Face ID request ran out and, for a heavy user, one its Max in one stock policy refused.
 import { agentFor } from "../cards.ts"
 import { approvalCard, tradeCard } from "../cards/tradeCards.ts"
@@ -52,8 +52,8 @@ export const buyIdea = ({ mint, conversation }: ThreadContext): ReadonlyArray<Tu
         }, asking)
       ], [
         say(
-          `$400 is more than ${agent.name}'s largest trade of $100, so it can't send it alone. It's waiting for ` +
-            "your approval with Face ID on the card. If you'd rather it could, raise its largest trade on the " +
+          `$400 is more than the $100 ${agent.name} may trade at once, so it can't send it alone. It's waiting for ` +
+            "your approval with Face ID on the card. If you'd rather it could, raise its most at once on the " +
             "agent's page."
         )
       ]]

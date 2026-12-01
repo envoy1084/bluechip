@@ -6,16 +6,14 @@ import * as DateTime from "effect/DateTime"
 export const DIRECTION_LABELS: Readonly<Record<Direction, string>> = {
   both: "Buy and sell",
   buy: "Buy only",
-  sell: "Sell only",
-  rebalance: "Rebalance only"
+  sell: "Sell only"
 }
 
 /** Which way an agent trades, said of it: on its card, its tag and its rules at a glance. */
 export const DIRECTION_WORDS: Readonly<Record<Direction, string>> = {
   both: "Buys and sells",
   buy: "Only buys",
-  sell: "Only sells",
-  rebalance: "Only rebalances"
+  sell: "Only sells"
 }
 
 /** USDC units as dollars, for inputs and meters. */

@@ -34,13 +34,14 @@ export const SHAPE_GAS: Readonly<Record<RouteShape, bigint>> = {
 
 /**
  * The guard's own gas around an operation, by what it reads: the traded stocks only, or the whole portfolio
- * (`snapshots/TradeGuardForkTest.json`, with room for more held stocks).
+ * (`contracts/snapshots/TradeGuardForkTest.json`: 135k for a trader's buy, 233k over 13 stocks; with room for more
+ * held stocks).
  *
  * @stability unstable
  * @category constants
  * @since 0.0.0
  */
-export const GUARD_GAS = { traded: BigInt(130_000), portfolio: BigInt(260_000) } as const
+export const GUARD_GAS = { traded: BigInt(150_000), portfolio: BigInt(260_000) } as const
 
 /**
  * The least call gas an agent's operation asks for: each swap's measured gas, doubled for the swap hook's headroom,

@@ -21,7 +21,9 @@ import type { CheckContext, FieldProblem } from "./Entry.ts"
  */
 export interface AgentLimits {
   readonly stocks: ReadonlyArray<StockSymbol>
-  readonly direction: "buy" | "sell" | "both" | "rebalance"
+  readonly direction: "buy" | "sell" | "both"
+  /** Whether it keeps a target mix, so it only trades back toward it. */
+  readonly rebalances: boolean
   readonly dailyBudget: bigint
   readonly maxPerTrade: bigint | null
   readonly minPerTrade: bigint | null
@@ -42,6 +44,7 @@ export const limitsOf = (spec: AgentSpec | null): AgentLimits | null => {
   return {
     stocks: trading?.stocks ?? [],
     direction: trading?.direction ?? "both",
+    rebalances: spec.policies.some((entry) => entry.id === "rebalance"),
     dailyBudget: trading?.dailyBudget ?? BigInt(0),
     maxPerTrade: size?.maxPerTrade ?? null,
     minPerTrade: size?.minPerTrade ?? null,
@@ -77,9 +80,10 @@ export const stockProblems = (
  */
 export const directionProblems = (side: "buy" | "sell", context: CheckContext): ReadonlyArray<FieldProblem> => {
   const limits = limitsOf(context.spec)
-  if (limits === null || limits.direction === "both" || limits.direction === side) return []
-  if (limits.direction === "rebalance") {
+  if (limits === null) return []
+  if (limits.rebalances) {
     return [{ field: null, message: "This agent only trades back to its target mix: use rebalance." }]
   }
+  if (limits.direction === "both" || limits.direction === side) return []
   return [{ field: null, message: side === "buy" ? "This agent only sells." : "This agent only buys." }]
 }

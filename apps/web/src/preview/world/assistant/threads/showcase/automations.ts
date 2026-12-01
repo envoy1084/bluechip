@@ -48,11 +48,11 @@ export const everyAutomationCard = (context: ThreadContext): ReadonlyArray<Turn>
           mint,
           "createAutomation",
           { draft: { name: "Hourly Nvidia", amount: 5000 }, automationId: null },
-          "Its buy of $5,000 is more than the agent's largest trade of $100, and schedules run at most daily."
+          "Its buy of $5,000 is more than the $100 the agent may trade at once, and schedules run at most daily."
         )
       ], [
         say(
-          "I can't set that up: $5,000 is over the agent's largest trade, and schedules run at most once a day. " +
+          "I can't set that up: $5,000 is over what the agent may trade at once, and schedules run at most once a day. " +
             "Want $100 every weekday instead?"
         )
       ]]

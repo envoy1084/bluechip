@@ -31,7 +31,7 @@ layer(
           tokenOut: "NVDA",
           amountIn: 3_000_000_000n,
           account: "0x00000000000000000000000000000000000b1c01",
-          venues: ["single", "paths"],
+          venues: ["pools"],
           collarBps: 100
         })
 

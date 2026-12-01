@@ -3,19 +3,26 @@
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { policyOf, type SpecChanges } from "@bluechip/domain/policies/Catalog"
-import { formatDollars, formatEther, formatPercent, formatPrice, listNames } from "@bluechip/domain/policies/Format"
+import {
+  formatDollars,
+  formatEther,
+  formatPercent,
+  formatPrice,
+  formatShareCount,
+  listNames
+} from "@bluechip/domain/policies/Format"
 import type { Field } from "@bluechip/domain/policies/Policy"
 import type { Target } from "@bluechip/domain/policies/Rebalance"
 import type { Floor } from "@bluechip/domain/policies/StopLossFloor"
 import type { Direction } from "@bluechip/domain/policies/Trade"
+import type { ShareLimit } from "@bluechip/domain/policies/UnitLimits"
 import type { Venue } from "@bluechip/domain/policies/Venues"
 import { venueList } from "./venueWords.ts"
 
 const DIRECTION: Readonly<Record<Direction, string>> = {
   both: "Buy and sell",
   buy: "Buy only",
-  sell: "Sell only",
-  rebalance: "Rebalance only"
+  sell: "Sell only"
 }
 
 type NameOf = (symbol: StockSymbol) => string
@@ -49,6 +56,14 @@ export const fieldValueText = (field: Field, value: unknown, nameOf: NameOf): st
       return formatEther(value as bigint)
     case "venues":
       return venueList(value as ReadonlyArray<Venue>)
+    case "shareLimits":
+      return listNames(
+        (value as ReadonlyArray<ShareLimit>).map((limit) =>
+          `${nameOf(limit.symbol)} ${formatShareCount(Number(limit.perOperation) / 1e8)} at once, ${
+            formatShareCount(Number(limit.perDay) / 1e8)
+          } a day`
+        )
+      )
   }
 }
 

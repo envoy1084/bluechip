@@ -22,7 +22,7 @@ export function ToggleSection() {
     >
       <InContext frame="sheet">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[13.5px] font-medium text-g-700">Largest trade</span>
+          <span className="text-[13.5px] font-medium text-g-700">Most at once</span>
           <Toggle
             variant="outline"
             size="sm"
@@ -35,7 +35,7 @@ export function ToggleSection() {
           </Toggle>
         </div>
         <p className="mt-2 text-label-sm text-g-500">
-          {custom ? "Type any amount up to your trade size." : "Drag the slider, or press the keyboard to type it."}
+          {custom ? "Type any amount up to its most a day." : "Drag the slider, or press the keyboard to type it."}
         </p>
       </InContext>
       <StateSwitch

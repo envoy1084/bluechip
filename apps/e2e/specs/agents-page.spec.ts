@@ -34,7 +34,7 @@ test.describe("agents list", () => {
     await expect(card).toContainText("Tuesday buysActive")
     await expect(card).toContainText(/Only buys\s*[A-Z]+/)
     await expect(card.getByRole("meter", { name: "Spent today" })).toBeVisible()
-    await expect(card).toContainText("$0 of $250 today")
+    await expect(card).toContainText("$0 of $500 today")
   })
 
   test("a draft's card says it isn't locked yet", async ({ page, authenticator, funded: _ }) => {
@@ -138,10 +138,9 @@ test.describe("agent page", () => {
     const glance = page.getByRole("region", { name: "Its rules at a glance" })
     await expect(glance).toContainText("Only sells")
     await expect(glance.getByRole("definition")).toHaveText(["No buys", "$100", "No limit"])
-    // The suite's server quotes no aggregators, so a locked agent trades through Aerodrome alone.
+    // Every agent starts at the best price, whichever venues the suite's server quotes.
     await expect(canRules(page)).toHaveText([
-      "Trade through Aerodrome and Aerodrome through other pools",
-      "Trade on weekends and holidays, with a tighter price limit",
+      "Trade through Aerodrome, KyberSwap and 0x",
       "Spend up to 0.038 ETH on gas a day"
     ])
     await expect(neverRules(page)).toHaveText([
@@ -169,10 +168,10 @@ test.describe("agent page", () => {
     await page.getByRole("link", { name: "Usage" }).click()
 
     const usage = page.getByRole("region", { name: "Today's usage" })
-    await expect(usage.getByRole("heading", { name: "$250 left to spend today" })).toBeVisible()
-    await expect(usage.getByRole("figure", { name: /^Daily budget: \$0 of \$250 used\./ })).toBeVisible()
-    await expect(usage.getByRole("region", { name: "Weekly slippage" })).toContainText(
-      "What it lost to prices over the last 7 days; it stops at $17.50."
+    await expect(usage.getByRole("heading", { name: "$500 left to spend today" })).toBeVisible()
+    await expect(usage.getByRole("figure", { name: /^Spent today: \$0 of \$500 used\./ })).toBeVisible()
+    await expect(usage.getByRole("region", { name: "Lost to prices this week" })).toContainText(
+      "What it lost to prices over the last 7 days; it stops at $35."
     )
     await expect(usage.getByRole("region", { name: "Trades today" })).toContainText(
       "No limit of its own: its budget stops it first."
@@ -187,7 +186,7 @@ test.describe("agent page", () => {
 
     const usage = page.getByRole("region", { name: "Today's usage" })
     await expect(usage.getByRole("region", { name: "Trades today" })).toBeVisible()
-    await expect(usage.getByRole("figure", { name: /^Daily budget/ })).toBeHidden()
+    await expect(usage.getByRole("figure", { name: /^Spent today/ })).toBeHidden()
   })
 
   test("its history starts with its first rules, in force", async ({ page, funded: _funded }) => {

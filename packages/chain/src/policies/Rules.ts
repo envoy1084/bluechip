@@ -1,11 +1,13 @@
 /**
- * The catalog's rules as `TradeGuard` runs them, compiled into the guard: each rule's kind, its configuration from the
- * spec (`abi.encode` of the rule library's `Config`, as the owner signs it) and the bytes the guard packs it into, and a
- * sentence for each error it reverts with. A new rule is a library in `contracts/src/rules/`, a domain policy and one
- * entry here.
+ * The catalog's rules as `StandardRules` runs them: each rule's kind, the body the owner signs for it (each field
+ * big-endian at its own width, values in USD × 1e18, one entry per agent asset in the agent's order for the rules about
+ * each stock), and a sentence for each error it reverts with. The rules an agent keeps are packed one after another
+ * (`[kind][length][body]`) into its configuration's rule set. A new rule is a library in `contracts/src/rules/`, a case
+ * in `StandardRules`, a domain policy and one entry here.
  *
  * @since 0.0.0
  */
+import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec, PolicyId } from "@bluechip/domain/policies/AgentSpec"
 import { cashReserve } from "@bluechip/domain/policies/CashReserve"
 import { fairPrice, pausedCollar } from "@bluechip/domain/policies/FairPrice"
@@ -15,9 +17,9 @@ import { SLIPPAGE_WINDOW_SECONDS, slippageBudget } from "@bluechip/domain/polici
 import { stockCap } from "@bluechip/domain/policies/StockCap"
 import { stopLossFloor } from "@bluechip/domain/policies/StopLossFloor"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
+import { unitLimits } from "@bluechip/domain/policies/UnitLimits"
 import type * as Schema from "effect/Schema"
-import { concat, decodeAbiParameters, encodeAbiParameters, encodePacked, type Hex } from "viem"
-import type { Stock } from "../Deployment.ts"
+import { concat, encodePacked, type Hex, size } from "viem"
 
 /**
  * The configuration of `policy` in `spec`; throws when the spec doesn't carry it, which `checkSpec` rules out for the
@@ -34,71 +36,32 @@ export const required = <S extends Schema.Top>(spec: AgentSpec, policy: PolicyTy
 }
 
 /**
- * A rule as the guard's `Init` lists it: its kind and `abi.encode` of its library's `Config`.
- *
- * @stability unstable
- * @category models
- * @since 0.0.0
- */
-export interface CompiledRule {
-  readonly kind: number
-  readonly config: Hex
-}
-
-/**
- * Each kind's `Config`, as its library declares it.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.0
- */
-export const RULE_CONFIGS: Readonly<Record<number, ReadonlyArray<{ readonly type: string; readonly name: string }>>> = {
-  1: [{ type: "uint64", name: "minTrade" }, { type: "uint64", name: "maxTrade" }],
-  2: [{ type: "uint16", name: "collarBps" }, { type: "uint16", name: "pausedCollarBps" }],
-  3: [{ type: "uint16", name: "maxBps" }],
-  4: [{ type: "uint16", name: "minBps" }],
-  5: [{ type: "uint64[]", name: "floors" }],
-  6: [
-    { type: "uint16", name: "cashTargetBps" },
-    { type: "uint16[]", name: "targetBps" },
-    { type: "uint16", name: "bandBps" },
-    { type: "uint16", name: "overshootBps" },
-    { type: "uint16", name: "progressBps" },
-    { type: "uint16", name: "collarBps" }
-  ],
-  7: [{ type: "uint64", name: "budgetUsdc" }, { type: "uint32", name: "window" }]
-}
-
-/**
- * The bytes the guard packs a rule's configuration into, after its kind: each field at its own width, in its
- * `Config`'s order, but a Rebalancer's targets last (one per market).
+ * USDC (6 decimals) to USD × 1e18, the unit every value rule reads.
  *
  * @stability unstable
  * @category encoding
  * @since 0.0.0
  */
-export const ruleBody = (rule: CompiledRule): Hex => {
-  const components = RULE_CONFIGS[rule.kind]
-  if (components === undefined) throw new Error(`no rule of kind ${rule.kind}`)
-  const [value] = decodeAbiParameters([{ type: "tuple", components }] as never, rule.config) as unknown as [
-    Readonly<Record<string, number | bigint | ReadonlyArray<number | bigint>>>
-  ]
-  const field = (type: string, name: string): ReadonlyArray<Hex> => {
-    const item = value[name]!
-    const width = type.replace("[]", "")
-    return Array.isArray(item)
-      ? item.map((entry) => encodePacked([width], [entry]))
-      : [encodePacked([width], [item as never])]
-  }
-  const scalars = components.filter((component) => !component.type.endsWith("[]"))
-  const lists = components.filter((component) => component.type.endsWith("[]"))
-  return concat([...scalars, ...lists].flatMap((component) => field(component.type, component.name)))
-}
+export const USDC_TO_USD18 = BigInt(1e12)
 
 /**
- * A rule policy: its kind in `GuardConfig`, its compilation from the spec (rules about each stock list one value per
- * market, in the guard's market order), and what each of its errors means (`stock`: the stock's name, when the error
- * names one).
+ * A Chainlink price (USD × 1e8 per share) to USD × 1e18 per whole token.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const PRICE_TO_USD18 = BigInt(1e10)
+
+/**
+ * No limit, for a stock a unit limit doesn't name: the most a limit can be.
+ */
+const UNLIMITED = (BigInt(1) << BigInt(128)) - BigInt(1)
+
+/**
+ * A rule policy: its kind in `StandardRules`, its body from the spec for an agent whose assets are `assets` (rules
+ * about each stock list one value per asset, in that order), and what each of its errors means (`stock`: the stock's
+ * name, when the error names one).
  *
  * @stability unstable
  * @category models
@@ -107,17 +70,15 @@ export const ruleBody = (rule: CompiledRule): Hex => {
 export interface RuleBinding {
   readonly policy: PolicyId
   readonly kind: number
-  readonly compile: (spec: AgentSpec, markets: ReadonlyArray<Stock>) => CompiledRule
+  readonly body: (spec: AgentSpec, assets: ReadonlyArray<StockSymbol>) => Hex
   readonly errors: Readonly<Record<string, (stock: string) => string>>
 }
 
-const rule = (kind: number, value: object): CompiledRule => ({
-  kind,
-  config: encodeAbiParameters([{ type: "tuple", components: RULE_CONFIGS[kind]! }] as never, [value] as never)
-})
+const u16 = (value: number): Hex => encodePacked(["uint16"], [value])
+const u128 = (value: bigint): Hex => encodePacked(["uint128"], [value])
 
 /**
- * Every rule, in the order `TradeGuard` runs them (the catalog's), with `GuardConfig`'s kinds.
+ * Every rule, in the order `StandardRules` runs them (its kinds).
  *
  * @stability unstable
  * @category constants
@@ -127,62 +88,64 @@ export const RULES: ReadonlyArray<RuleBinding> = [
   {
     policy: "tradeSize",
     kind: 1,
-    compile: (spec) => {
+    body: (spec) => {
       const { maxPerTrade, minPerTrade } = required(spec, tradeSize)
-      return rule(1, { minTrade: minPerTrade, maxTrade: maxPerTrade })
+      return concat([u128(minPerTrade * USDC_TO_USD18), u128(maxPerTrade * USDC_TO_USD18)])
     },
     errors: {
       TooSmall: () => "Smaller than the smallest trade it makes.",
-      OverTradeSize: () => "Bigger than the largest trade it makes on its own."
+      OverTradeSize: (stock) => `More ${stock} at once than it trades on its own.`
     }
   },
   {
     policy: "fairPrice",
     kind: 2,
-    compile: (spec) => {
+    body: (spec) => {
       const config = required(spec, fairPrice)
-      return rule(2, { collarBps: config.collarBps, pausedCollarBps: pausedCollar(config) })
+      return concat([u16(config.collarBps), u16(pausedCollar(config))])
     },
     errors: { UnfairPrice: () => "Too far from Chainlink's price." }
   },
   {
     policy: "stockCap",
     kind: 3,
-    compile: (spec) => rule(3, { maxBps: required(spec, stockCap).maxBps }),
+    body: (spec) => u16(required(spec, stockCap).maxBps),
     errors: { OverStockCap: (stock) => `Would put too much of your money in ${stock}.` }
   },
   {
     policy: "cashReserve",
     kind: 4,
-    compile: (spec) => rule(4, { minBps: required(spec, cashReserve).minBps }),
+    body: (spec) => u16(required(spec, cashReserve).minBps),
     errors: { UnderCashReserve: () => "Would leave too little in cash." }
   },
   {
     policy: "stopLossFloor",
     kind: 5,
-    compile: (spec, markets) => {
+    body: (spec, assets) => {
       const { floors } = required(spec, stopLossFloor)
-      // One per market: a stock without a floor (0) is never sold.
-      return rule(5, {
-        floors: markets.map((stock) => floors.find((floor) => floor.symbol === stock.symbol)?.price ?? BigInt(0))
-      })
+      // One per asset: a stock without a floor (0) is never sold.
+      return concat(
+        assets.map((symbol) =>
+          u128((floors.find((floor) => floor.symbol === symbol)?.price ?? BigInt(0)) * PRICE_TO_USD18)
+        )
+      )
     },
     errors: { AboveFloor: (stock) => `Would sell ${stock} above the floor you set.` }
   },
   {
     policy: "rebalance",
     kind: 6,
-    compile: (spec, markets) => {
+    body: (spec, assets) => {
       const config = required(spec, rebalance)
       const weight = (asset: string) => config.targets.find((target) => target.asset === asset)?.weight ?? 0
-      return rule(6, {
-        cashTargetBps: weight("USDC"),
-        targetBps: markets.map((stock) => weight(stock.symbol)),
-        bandBps: band(config),
-        overshootBps: OVERSHOOT_BPS,
-        progressBps: PROGRESS_BPS,
-        collarBps: required(spec, fairPrice).collarBps
-      })
+      return concat([
+        u16(weight("USDC")),
+        u16(band(config)),
+        u16(OVERSHOOT_BPS),
+        u16(PROGRESS_BPS),
+        u16(required(spec, fairPrice).collarBps),
+        ...assets.map((symbol) => u16(weight(symbol)))
+      ])
     },
     errors: {
       NotNeeded: () => "Your mix is already on target.",
@@ -195,8 +158,43 @@ export const RULES: ReadonlyArray<RuleBinding> = [
   {
     policy: "slippageBudget",
     kind: 7,
-    compile: (spec) =>
-      rule(7, { budgetUsdc: required(spec, slippageBudget).budgetUsdc, window: SLIPPAGE_WINDOW_SECONDS }),
-    errors: { OverSlippageBudget: () => "Would lose more to prices than this week's budget allows." }
+    body: (spec) =>
+      concat([
+        u128(required(spec, slippageBudget).budgetUsdc * USDC_TO_USD18),
+        encodePacked(["uint32"], [SLIPPAGE_WINDOW_SECONDS])
+      ]),
+    errors: { OverSlippageBudget: () => "Would lose more to prices than this week's loss limit allows." }
+  },
+  {
+    policy: "unitLimits",
+    kind: 8,
+    body: (spec, assets) => {
+      const { limits } = required(spec, unitLimits)
+      const of = (symbol: StockSymbol) => limits.find((limit) => limit.symbol === symbol)
+      return concat([
+        ...assets.map((symbol) => u128(of(symbol)?.perOperation ?? UNLIMITED)),
+        ...assets.map((symbol) => u128(of(symbol)?.perDay ?? UNLIMITED))
+      ])
+    },
+    errors: {
+      OverOperationUnits: (stock) => `More ${stock} shares at once than its share limit.`,
+      OverDailyUnits: (stock) => `More ${stock} shares today than its share limit.`
+    }
   }
 ]
+
+/**
+ * The rules `spec` keeps, packed as `StandardRules` reads them: per rule its kind (1 byte), its body's length (2) and
+ * its body.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const packRules = (spec: AgentSpec, assets: ReadonlyArray<StockSymbol>): Hex =>
+  concat(
+    RULES.filter((binding) => spec.policies.some((entry) => entry.id === binding.policy)).map((binding) => {
+      const body = binding.body(spec, assets)
+      return concat([encodePacked(["uint8", "uint16"], [binding.kind, size(body)]), body])
+    })
+  )

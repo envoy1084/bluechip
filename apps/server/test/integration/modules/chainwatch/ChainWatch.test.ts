@@ -205,7 +205,7 @@ layer(
         const accounts = yield* TestAccounts
         const { address, userId } = yield* accounts.make()
         const callHash: Hex = `0x${"5e".repeat(32)}`
-        const policy = deployment.policies.recoveryDelayPolicy
+        const policy = deployment.contracts.recoveryDelayPolicy
         const started = yield* DateTime.now
         yield* Effect.forkScoped(watch)
         yield* accounts.awaitWatch(started)

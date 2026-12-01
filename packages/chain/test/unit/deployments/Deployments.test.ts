@@ -9,7 +9,7 @@ describe("deployments", () => {
       deployment.exchange.factory,
       deployment.exchange.router,
       deployment.exchange.quoter,
-      ...Object.values(deployment.policies),
+      ...Object.values(deployment.contracts),
       ...[deployment.hopTokens.weth, deployment.hopTokens.cbBtc].flatMap((hop) => [hop.token, hop.usdcPool.address]),
       ...deployment.stocks.flatMap((stock) => [
         stock.token,

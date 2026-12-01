@@ -9,7 +9,6 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { useNow } from "../../../../hooks/useNow.ts"
 import { dailyResetText } from "../../../../lib/localTime.ts"
 import { policySummary } from "../../model/policySections.ts"
-import { heldByVenues } from "../../model/venueRules.ts"
 import { type ChangeKind, ChangeMark } from "./ChangeMark.tsx"
 import { PolicyEditor } from "./editors/PolicyEditor.tsx"
 import type { FieldContext } from "./fields/FieldEditor.tsx"
@@ -33,6 +32,8 @@ const sideEffect = (spec: AgentSpec, id: PolicyId, on: boolean): string | undefi
 // What a rule whose one field is named by its title means, said beside that title rather than over the field.
 const helpOf = (id: PolicyId, now: Date): string | undefined => {
   switch (id) {
+    case "venues":
+      return "Best price trades wherever the price is best, on Aerodrome, KyberSwap or 0x, and comes with a weekly loss limit. Aerodrome only trades only in Aerodrome's pools."
     case "slippageBudget":
       return "What it may lose to prices, its fills against Chainlink's, over any seven days. It frees up as the week ages."
     case "tradesPerDay":
@@ -69,7 +70,7 @@ export function RuleRow(
   const { spec } = context
   const policy = policyOf(id)
   const on = hasPolicy(spec, id)
-  const blocked = on ? cantRemove(spec, id) ?? heldByVenues(spec, id) : cantAdd(spec, id)
+  const blocked = on ? cantRemove(spec, id) : cantAdd(spec, id)
   const note = policy.required ? undefined : blocked ?? sideEffect(spec, id, on)
 
   return (

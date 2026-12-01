@@ -1,6 +1,7 @@
 /**
  * What bluechip uses on one network: its chain, USDC, the entry point, the exchange, the stocks and their feeds,
- * bluechip's own policies, the explorer, and on paper the operator. Code reads addresses from a network's
+ * bluechip's own contracts, the explorer, and on paper the operator. The network's catalog is built from it
+ * (`policies/CatalogConfig.ts`), so its address follows from what the deployment lists. Code reads addresses from a network's
  * {@link Deployment} (`ChainDeployment`), never from module constants; the ABIs are the same everywhere.
  *
  * @since 0.0.0
@@ -85,15 +86,20 @@ export interface Exchange {
 }
 
 /**
- * bluechip's contracts, as `contracts build` (Base) or paper's deploy placed them.
+ * bluechip's contracts, as `contracts build` (Base) or paper's deploy placed them: where catalogs are published, the
+ * guard every agent's session runs in both slots, the standard rules, the venue adapters, and the recovery delay.
  *
  * @stability unstable
  * @category models
  * @since 0.0.0
  */
-export interface Policies {
-  readonly tradePolicy: Address
+export interface Contracts {
+  readonly catalogs: Address
   readonly tradeGuard: Address
+  readonly standardRules: Address
+  readonly slipstreamVenue: Address
+  readonly kyberVenue: Address
+  readonly zeroExVenue: Address
   readonly recoveryDelayPolicy: Address
 }
 
@@ -124,9 +130,9 @@ export interface Deployment {
    * `GasPriceOracle`, which prices an operation's L1 data.
    */
   readonly gas: { readonly circlePaymaster: Address | null; readonly gasPriceOracle: Address }
-  /** Every stock, in the order `TradeGuard` values them (the same symbols, in the same order, on every network). */
+  /** Every stock, in the order its catalog lists them (the same symbols, in the same order, on every network). */
   readonly stocks: ReadonlyArray<Stock>
-  readonly policies: Policies
+  readonly contracts: Contracts
   /**
    * The block explorer's base URL (`<url>/tx/<hash>`, `<url>/token/<address>`). The local chain links to BaseScan,
    * as its addresses are Base's.

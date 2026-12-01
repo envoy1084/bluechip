@@ -71,7 +71,7 @@ export const everyToolRow = (context: ThreadContext): ReadonlyArray<Turn> => {
             new PolicyProblem({
               policy: "tradeSize",
               field: "maxPerTrade",
-              message: "The largest trade is over the budget."
+              message: "The most at once is over the most a day."
             })
           ])
         ],
@@ -86,7 +86,7 @@ export const everyToolRow = (context: ThreadContext): ReadonlyArray<Turn> => {
         ],
         [
           searchHelp(mint, "approvals", [
-            ["approvals", "Approvals", "When you're asked", "Trades over the largest trade wait for you."]
+            ["approvals", "Approvals", "When you're asked", "Trades over what an agent may trade at once wait for you."]
           ]),
           searched(mint, "bluechip tokenized stocks Base", [
             { url: "https://www.base.org/ecosystem", title: "Base ecosystem" }

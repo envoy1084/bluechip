@@ -50,7 +50,7 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Agents",
-      "You choose what each agent may do and lock its rules with Face ID; Base checks every trade it sends against them. Inside them an agent trades without asking you; a trade over its largest trade waits for your approval. A lock lasts 90 days. Pausing an agent stops bluechip sending its trades. You are responsible for the rules you set and for the trades agents make within them."
+      "You choose what each agent may do and lock its rules with Face ID; Base checks every trade it sends against them. Inside them an agent trades without asking you; a trade over what it may trade at once waits for your approval. A lock lasts 90 days. Pausing an agent stops bluechip sending its trades. You are responsible for the rules you set and for the trades agents make within them."
     ],
     [
       "Approvals and automations",

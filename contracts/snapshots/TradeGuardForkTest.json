@@ -1,7 +1,8 @@
 {
-  "enableStockPicker": "213686",
-  "stockPickerBuy": "191715",
-  "stockPickerPathBuy": "236762",
-  "stockPickerSwitch": "191284",
-  "traderBuy": "106915"
+  "enableStockPicker": "177396",
+  "enableStockPickerBothSlots": "224110",
+  "stockPickerBuy": "232746",
+  "stockPickerPathBuy": "278550",
+  "stockPickerSwitch": "226624",
+  "traderBuy": "134880"
 }

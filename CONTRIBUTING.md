@@ -41,8 +41,8 @@ It runs, in order: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm cir
 | Docs only                         | `pnpm format`                                                                |
 
 A change to a contract's bytecode moves its address: rebuild, then `pnpm devnet:capture`, and update the gas snapshot
-(`node scripts/bin.ts contracts snapshot`). Never broadcast the contracts to Base Sepolia or Base: they wait on an
-internal audit.
+(`node scripts/bin.ts contracts snapshot`). Paper money's contracts on Base Sepolia are deployed by the maintainer, with
+the operator's key; never broadcast to Base: it waits on an internal audit.
 
 The Git hooks format and lint staged files on commit, check the commit message, and run lint, type checking and the fast
 tests (`pnpm test:fast`) before a push. CI runs on pushes to `main` and by hand (`workflow_dispatch`), not on pull

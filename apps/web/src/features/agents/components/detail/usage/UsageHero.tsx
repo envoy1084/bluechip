@@ -71,7 +71,7 @@ export function UsageHero(
       {dialed === undefined ? null : (
         <UsageMeter
           variant="dial"
-          label={dialed.policy === "trade" ? "Daily budget" : "Trades today"}
+          label={dialed.policy === "trade" ? "Spent today" : "Trades today"}
           used={amount(dialed.used)}
           limit={dialed.limit === null ? null : amount(dialed.limit)}
           dayGone={dayGone(now)}

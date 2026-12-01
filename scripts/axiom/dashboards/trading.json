@@ -133,7 +133,7 @@
     {
       "id": "refusals",
       "type": "TimeSeries",
-      "name": "Refusals by rule",
+      "name": "Refusals by kind",
       "query": {
         "mpl": "`${METRICS_DATASET}`:`bluechip.intents.decided`\n| where `deployment.environment` == $env\n| where `decision` == \"refused\"\n| align to $__interval using sum\n| group by `reason` using sum"
       }

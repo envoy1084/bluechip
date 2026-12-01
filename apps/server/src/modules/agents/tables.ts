@@ -1,5 +1,5 @@
 import { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
-import { boolean, index, integer, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core"
+import { boolean, index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
 import { dateTimeUtc, jsonbSchema, typeId } from "../../platform/db/columns.ts"
 import { users } from "../accounts/tables.ts"
 
@@ -37,6 +37,10 @@ export const agentSessions = pgTable("agent_sessions", {
   id: typeId("agentsession")("id").primaryKey(),
   agentId: typeId("agent")("agent_id").notNull().references(() => agents.id, { onDelete: "cascade" }),
   spec: jsonbSchema(AgentSpec)("spec").notNull(),
+  /** The catalog it was locked with: a renewal keeps it, a change can move it to a newer one. */
+  catalog: text("catalog").notNull(),
+  /** Where `TradeGuard` stores the configuration its owner signed, to check against what the chain has. */
+  configPointer: text("config_pointer").notNull(),
   sessionKey: text("session_key").notNull(),
   permissionId: text("permission_id"),
   grant: text("grant"),
@@ -48,23 +52,6 @@ export const agentSessions = pgTable("agent_sessions", {
   installedAt: dateTimeUtc("installed_at"),
   endedAt: dateTimeUtc("ended_at")
 }, (table) => [index("agent_sessions_agent_created_at_idx").on(table.agentId, table.createdAt)])
-
-/**
- * Each session's policies, one row each, with where each is enforced: to find the sessions carrying a policy or a
- * contract. Their configurations are in the session's spec.
- */
-export const sessionPolicies = pgTable("session_policies", {
-  sessionId: typeId("agentsession")("session_id").notNull().references(() => agentSessions.id, {
-    onDelete: "cascade"
-  }),
-  position: integer("position").notNull(),
-  policy: text("policy").notNull(),
-  kind: text("kind", { enum: ["userOp", "action", "execution", "rule"] }).notNull(),
-  contract: text("contract").notNull()
-}, (table) => [
-  primaryKey({ columns: [table.sessionId, table.position] }),
-  index("session_policies_policy_idx").on(table.policy)
-])
 
 /**
  * Agents' session keys by address, encrypted (AES-256-GCM under `AGENT_KEY_ENCRYPTION_KEY`, the agent's id as

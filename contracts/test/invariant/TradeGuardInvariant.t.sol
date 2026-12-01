@@ -1,72 +1,101 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {Test} from "forge-std/Test.sol";
+import {PolicyStorage} from "namera/policies/lib/PolicyStorage.sol";
 
-import {TradeGuard} from "../../src/TradeGuard.sol";
-import {GuardConfig} from "../../src/lib/GuardConfig.sol";
-import {Outcome} from "../../src/lib/Outcome.sol";
-import {FairPrice} from "../../src/rules/FairPrice.sol";
-import {SlippageBudget} from "../../src/rules/SlippageBudget.sol";
-import {TradeSize} from "../../src/rules/TradeSize.sol";
-import {TestFeed, TestToken} from "../utils/StandIns.sol";
+import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {LegTest} from "../utils/LegTest.sol";
+import {Rules} from "../utils/Rules.sol";
+import {SetupCalls} from "../utils/SetupCalls.sol";
+import {TestToken} from "../utils/StandIns.sol";
 import {GuardHandler} from "./handlers/GuardHandler.sol";
 
-/// @notice What holds for an agent with $40 of slippage a week, whatever it trades, whenever, through whichever of its
-/// sessions.
-contract TradeGuardInvariantTest is Test {
-    uint256 internal constant BUDGET = 40e6;
-    uint256 internal constant WINDOW = 7 days;
+/// @notice Whatever an agent's operations do, at any rate and over any days, through Slipstream or Permit2 with any
+/// setup (through the lax adapter, which accepts any, so the guard alone keeps these): the cash it spends in a day
+/// stays within its daily budget, what it loses to prices within its slippage budget, no operation leaves an allowance
+/// (an ERC-20's or Permit2's), and nothing reaches a stranger.
+contract TradeGuardInvariantTest is LegTest {
+    uint128 internal constant DAILY_CASH = 3000e6;
+    uint128 internal constant SLIPPAGE = 50e18;
 
     GuardHandler internal handler;
+    address internal stranger = makeAddr("stranger");
 
-    function setUp() public {
-        vm.warp(1_796_040_000);
-        TestToken usdc = new TestToken("USDC", 6);
-        TestFeed sequencer = new TestFeed();
-        sequencer.set(0, block.timestamp - 2 hours, block.timestamp - 2 hours);
-        TradeGuard guard = new TradeGuard(address(usdc), address(sequencer), 1 hours);
-        TestToken stock = new TestToken("STOCK", 8);
-        TestFeed feed = new TestFeed();
-        feed.set(100e8, block.timestamp - 60, block.timestamp - 60);
-
-        GuardConfig.Init memory init;
-        init.version = GuardConfig.VERSION;
-        init.mode = Outcome.BOTH;
-        init.scope = GuardConfig.TRADED;
-        init.prices = Outcome.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
-        init.markets = new GuardConfig.Market[](1);
-        init.markets[0] = GuardConfig.Market(address(stock), address(feed), true);
-        // The budget under test; the fair price and trade size every agent carries, set wide open.
-        init.rules = new GuardConfig.Rule[](3);
-        init.rules[0] = GuardConfig.Rule(GuardConfig.TRADE_SIZE, abi.encode(TradeSize.Config(0, type(uint64).max)));
-        init.rules[1] = GuardConfig.Rule(GuardConfig.FAIR_PRICE, abi.encode(FairPrice.Config(10_000, 10_000)));
-        init.rules[2] = GuardConfig.Rule(
-            GuardConfig.SLIPPAGE_BUDGET, abi.encode(SlippageBudget.Config(uint64(BUDGET), uint32(WINDOW)))
+    function setUp() public override {
+        super.setUp();
+        SetupCalls.Parts memory parts = SetupCalls.Parts({
+            input: address(usdc),
+            cost: 0,
+            otherAsset: address(stocks[1]),
+            foreignToken: address(new TestToken("FOREIGN", 18)),
+            permit2: address(permit2),
+            router: address(permitRouter),
+            stranger: stranger,
+            expiry: EXPIRY
+        });
+        handler = new GuardHandler(guard, router, usdc, [stocks[0], stocks[1]], SESSION, parts);
+        AgentConfig.Init memory init = agent(LAX);
+        init.hook = address(handler);
+        // Stocks 0 and 1 only: the handler never trades the vault's unpriced shares.
+        init.tradable = 0x3;
+        init.dailyCash = DAILY_CASH;
+        init.maxCashIn = 2000e6;
+        init.ruleSets[0].rules = abi.encodePacked(
+            Rules.tradeSize(1e18, 2000e18), Rules.fairPrice(500, 500), Rules.slippageBudget(SLIPPAGE, 7 days)
         );
-        init.agent = keccak256("agent");
+        handler.configure(abi.encode(init));
+        usdc.mint(address(handler), 1_000_000e6);
 
-        address multiplexer = makeAddr("session hook");
-        address account = makeAddr("account");
-        bytes32 session = keccak256("session");
-        vm.prank(multiplexer);
-        guard.initializeWithMultiplexer(account, session, abi.encode(init));
-
-        handler = new GuardHandler(guard, multiplexer, account, usdc, stock, feed, session, abi.encode(init));
         targetContract(address(handler));
+        bytes4[] memory actions = new bytes4[](4);
+        (actions[0], actions[1], actions[2], actions[3]) =
+        (handler.buy.selector, handler.sell.selector, handler.leg.selector, handler.wait.selector);
+        targetSelector(FuzzSelector(address(handler), actions));
     }
 
-    /// @dev The budget frees up at most `BUDGET / WINDOW` a second, so the losses accepted from one buy to a later one
-    /// are at most the budget and what time freed between them.
-    function invariant_noStretchOfTimeLosesMoreThanTheBudgetAndWhatTimeFreed() public view {
-        uint256 count = handler.acceptedCount();
-        for (uint256 first = 0; first < count; ++first) {
-            uint256 lost = 0;
-            for (uint256 last = first; last < count; ++last) {
-                lost += handler.losses(last);
-                uint256 freed = BUDGET * (handler.times(last) - handler.times(first)) / WINDOW;
-                assertLe(lost, BUDGET + freed, "losses accepted between two buys");
-            }
+    function invariant_aDaysCashStaysWithinItsBudget() public view {
+        assertLe(guard.spent(AGENT, address(handler), address(handler), block.timestamp), DAILY_CASH);
+    }
+
+    function invariant_lossesStayWithinTheSlippageBudget() public view {
+        (uint256 used,) =
+            rules.slippageLedger(address(guard), PolicyStorage.configKey(AGENT, address(handler)), address(handler));
+        assertLe(used, SLIPPAGE);
+    }
+
+    function invariant_noAllowanceIsLeft() public view {
+        address[4] memory spenders = [address(router), address(permit2), address(permitRouter), stranger];
+        for (uint256 i; i < spenders.length; ++i) {
+            assertEq(usdc.allowance(address(handler), spenders[i]), 0, "USDC");
+            assertEq(stocks[0].allowance(address(handler), spenders[i]), 0, "stock 0");
+            assertEq(stocks[1].allowance(address(handler), spenders[i]), 0, "stock 1");
         }
+        (uint160 toRouter,,) = permit2.allowance(address(handler), address(usdc), address(permitRouter));
+        (uint160 toStranger,,) = permit2.allowance(address(handler), address(usdc), stranger);
+        assertEq(toRouter + toStranger, 0, "Permit2");
+    }
+
+    function invariant_nothingReachesAStranger() public view {
+        assertEq(usdc.balanceOf(stranger) + stocks[0].balanceOf(stranger) + stocks[1].balanceOf(stranger), 0);
+    }
+
+    function invariant_aStockTheAgentOnlyHoldsNeverMoves() public view {
+        assertEq(TestToken(stocks[2]).balanceOf(address(handler)), 0);
+    }
+
+    /// @dev The handler's own path: a fair buy is included and one 10% over is refused, so the runs above judge
+    /// both outcomes.
+    function test_theHandlerIncludesAFairBuyAndRefusesAnUnfairOne() public {
+        handler.buy(0, 100e6, 1000);
+        handler.buy(0, 100e6, 0);
+        assertEq(abi.encode(handler.included(), handler.refused()), abi.encode(uint256(1), uint256(1)));
+    }
+
+    /// @dev And a Permit2 leg: the honest setup (the low bit) is included; a setup of one call transferring the input
+    /// to a stranger (kind 4) fails validation.
+    function test_theHandlerIncludesAnHonestLegAndDropsAnInvalidOne() public {
+        handler.leg(1, 100e6);
+        handler.leg(2 | (4 << 8), 100e6);
+        assertEq(abi.encode(handler.included(), handler.invalid()), abi.encode(uint256(1), uint256(1)));
     }
 }

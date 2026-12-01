@@ -2,7 +2,7 @@
 pragma solidity 0.8.38;
 
 import {PaperListing} from "../../../script/config/PaperListing.sol";
-import {Leg} from "../../../src/lib/calls/CallArgs.sol";
+import {Swap} from "../../../src/lib/calls/CallArgs.sol";
 import {MintableToken} from "../../../src/paper/MintableToken.sol";
 import {PaperAggregator} from "../../../src/paper/PaperAggregator.sol";
 import {PaperPaths} from "../../../src/paper/PaperPaths.sol";
@@ -80,10 +80,10 @@ contract PaperAggregatorTest is PaperTest {
     function test_itsCalldataReadsAsKybersDoesForTheAgentsCheck() public {
         CallsHarness calls = new CallsHarness();
 
-        (bool ok, Leg memory read) = calls.kyber(swapData(description(10_000e6, 1), splitLegs()), trader);
+        (bool ok, Swap memory read) = calls.kyber(swapData(description(10_000e6, 1), splitLegs()), trader);
 
         assertTrue(ok);
-        assertEq(abi.encode(read), abi.encode(Leg(paper.usdc, 10_000e6, stock(NVDA))));
+        assertEq(abi.encode(read), abi.encode(Swap(paper.usdc, 10_000e6, stock(NVDA))));
     }
 
     function splitLegs() internal view returns (PaperPaths.Leg[] memory legs) {

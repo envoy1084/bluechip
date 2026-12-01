@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {CallArgs, Leg} from "./CallArgs.sol";
+import {CallArgs, Swap} from "./CallArgs.sol";
 
 /// @notice 0x's `AllowanceHolder.exec` handing the tokens to its Settler's `execute`, read at the outer layer: the
 /// Settler's actions are opaque, so only the operator and target, the token and amount, and `execute`'s slippage terms
@@ -18,7 +18,11 @@ library ZeroExCalls {
 
     /// @notice The leg of an `exec` call, if both its operator and target are `settler`, its data is the Settler's
     /// `execute`, and that pays `account` and asks a minimum out.
-    function exec(bytes memory data, address account, address settler) internal pure returns (bool ok, Leg memory leg) {
+    function exec(bytes memory data, address account, address settler)
+        internal
+        pure
+        returns (bool ok, Swap memory leg)
+    {
         bool read;
         bool fieldOk;
         address operator;

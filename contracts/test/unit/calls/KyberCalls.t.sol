@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 
-import {Leg} from "../../../src/lib/calls/CallArgs.sol";
+import {Swap} from "../../../src/lib/calls/CallArgs.sol";
 import {Agents} from "../../utils/Agents.sol";
 import {Base} from "../../utils/Base.sol";
 import {CallsHarness} from "../../utils/CallsHarness.sol";
@@ -20,23 +20,23 @@ contract KyberCallsTest is Test {
 
     function setUp() public {
         calls = new CallsHarness();
-        calls.configure(Agents.encode(Agents.momentum()), Base.USDC);
+        calls.configure(Agents.momentumPools());
     }
 
     // Kyber's API's own routes.
 
     function test_aBuiltRouteBuyingAaplReadsAsItsLeg() public view {
-        (bool ok, Leg memory leg) = calls.kyber(fixture("kyber-buy-aapl.json"), RECIPIENT);
+        (bool ok, Swap memory leg) = calls.kyber(fixture("kyber-buy-aapl.json"), RECIPIENT);
 
         assertTrue(ok);
-        assertEq(abi.encode(leg), abi.encode(Leg(Base.USDC, 100e6, Base.AAPL)));
+        assertEq(abi.encode(leg), abi.encode(Swap(Base.USDC, 100e6, Base.AAPL)));
     }
 
     function test_aBuiltRouteSellingAaplReadsAsItsLeg() public view {
-        (bool ok, Leg memory leg) = calls.kyber(fixture("kyber-sell-aapl.json"), RECIPIENT);
+        (bool ok, Swap memory leg) = calls.kyber(fixture("kyber-sell-aapl.json"), RECIPIENT);
 
         assertTrue(ok);
-        assertEq(abi.encode(leg), abi.encode(Leg(Base.AAPL, 1e8, Base.USDC)));
+        assertEq(abi.encode(leg), abi.encode(Swap(Base.AAPL, 1e8, Base.USDC)));
     }
 
     function test_aBuiltRoutePayingAnotherAccountFails() public view {

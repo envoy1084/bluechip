@@ -1,258 +1,202 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {VmSafe} from "forge-std/Vm.sol";
+import {ERC4337} from "solady/accounts/ERC4337.sol";
 
-import {IPolicy} from "namera/policies/interfaces/IPolicy.sol";
+import {IExecutionPolicy} from "namera/hooks/interfaces/IExecutionPolicy.sol";
+import {IPolicy, IUserOpPolicy} from "namera/policies/interfaces/IPolicy.sol";
 
-import {GuardConfig} from "../../../src/lib/GuardConfig.sol";
-import {FairPrice} from "../../../src/rules/FairPrice.sol";
-import {Rebalance} from "../../../src/rules/Rebalance.sol";
-import {SlippageBudget} from "../../../src/rules/SlippageBudget.sol";
-import {StockCap} from "../../../src/rules/StockCap.sol";
-import {StopLossFloor} from "../../../src/rules/StopLossFloor.sol";
-import {TradeSize} from "../../../src/rules/TradeSize.sol";
-import {TradeGuardTest} from "../../utils/TradeGuardTest.sol";
+import {TradeGuard} from "../../../src/TradeGuard.sol";
+import {IRuleSet, NEEDS_ALL_PRICED, NEEDS_PORTFOLIO, NEEDS_TRADABLE_PRICED} from "../../../src/interfaces/IRuleSet.sol";
+import {AgentConfig} from "../../../src/lib/AgentConfig.sol";
+import {StandardRules} from "../../../src/rules/StandardRules.sol";
+import {GuardTest} from "../../utils/GuardTest.sol";
+import {Rules} from "../../utils/Rules.sol";
 
-/// @notice What the owner may sign for the guard, refused at configure rather than on a trade, and how each
-/// configuration is stored once by its bytes.
-contract TradeGuardConfigureTest is TradeGuardTest {
-    // The configuration's shape.
+/// @notice Configuring an agent in both of its session's slots: stored once, checked against its catalog, and given
+/// what its rule sets need.
+contract ConfigureTest is GuardTest {
+    function test_bothSlotsReadOneStoredConfiguration() public {
+        vm.expectEmit(address(guard));
+        emit IPolicy.PolicySet(SESSION, SMART_SESSIONS, account);
+        configure(trader());
 
-    function test_anotherVersionIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.version = 2;
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.UnsupportedVersion.selector, uint8(2)));
+        address validation = guard.configOf(SESSION, SMART_SESSIONS, account);
+        assertTrue(validation != address(0), "stored");
+        assertEq(guard.configOf(SESSION, hook, account), validation, "the same data contract for both");
     }
 
-    function test_anUnknownModeIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.mode = 4;
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidMode.selector, uint8(4)));
+    function test_theGuardIsBothKindsOfPolicy() public view {
+        assertTrue(guard.supportsInterface(type(IUserOpPolicy).interfaceId), "user operation policy");
+        assertTrue(guard.supportsInterface(type(IExecutionPolicy).interfaceId), "execution policy");
+        assertTrue(guard.supportsInterface(type(IPolicy).interfaceId), "policy");
+        assertTrue(guard.supportsInterface(0x01ffc9a7), "ERC-165");
+        assertFalse(guard.supportsInterface(0xdeadbeef), "anything else");
     }
 
-    function test_anUnknownScopeIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.scope = 2;
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidScope.selector, uint8(2)));
+    function test_anUnpublishedCatalogIsRefused() public {
+        AgentConfig.Init memory init = trader();
+        init.catalog = makeAddr("not published");
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.CatalogNotPublished.selector, init.catalog));
     }
 
-    function test_aLivePriceAgeOverThePausedOneIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.prices.liveAge = init.prices.pausedAge + 1;
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidPriceAges.selector));
+    function test_anAssetOutsideTheCatalogIsRefused() public {
+        AgentConfig.Init memory init = trader();
+        init.assets[2] = 5;
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.NotInCatalog.selector, 5));
     }
 
-    function test_moreThan32MarketsAreRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.markets = new GuardConfig.Market[](33);
-        for (uint256 i = 0; i < init.markets.length; ++i) {
-            init.markets[i] = GuardConfig.Market(address(uint160(0x1000 + i)), address(feeds[0]), true);
-        }
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.TooManyMarkets.selector));
+    function test_aVenueOutsideTheCatalogIsRefused() public {
+        AgentConfig.Init memory init = trader();
+        init.venues[0] = 3;
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.NotInCatalog.selector, 3));
     }
 
-    function test_usdcAsAMarketIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.markets[1].token = address(usdc);
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidMarket.selector, address(usdc)));
-    }
-
-    function test_aMarketWithoutAFeedIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.markets[1].feed = address(0);
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidMarket.selector, address(stocks[1])));
-    }
-
-    function test_aMarketListedTwiceIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.markets[3].token = address(stocks[0]);
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidMarket.selector, address(stocks[0])));
-    }
-
-    function test_marketsOutOfTokenOrderAreRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        (init.markets[1], init.markets[2]) = (init.markets[2], init.markets[1]);
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidMarket.selector, address(stocks[1])));
-    }
-
-    // Rules.
-
-    function test_aRuleListedTwiceIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.rules[2] = init.rules[0];
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidRule.selector, GuardConfig.TRADE_SIZE));
-    }
-
-    function test_anUnknownRuleIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.rules[0] = GuardConfig.Rule(8, "");
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidRule.selector, uint8(8)));
-    }
-
-    function test_aSmallestTradeOverTheLargestIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.rules[0] = GuardConfig.Rule(GuardConfig.TRADE_SIZE, abi.encode(TradeSize.Config(100e6, 99e6)));
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidRule.selector, GuardConfig.TRADE_SIZE));
-    }
-
-    function test_aCollarOverAllOfTheTradeIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.rules[1] = GuardConfig.Rule(GuardConfig.FAIR_PRICE, abi.encode(FairPrice.Config(10_001, 50)));
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidRule.selector, GuardConfig.FAIR_PRICE));
-    }
-
-    function test_aSlippageWindowOfZeroIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.rules[2] = GuardConfig.Rule(GuardConfig.SLIPPAGE_BUDGET, abi.encode(SlippageBudget.Config(40e6, 0)));
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidRule.selector, GuardConfig.SLIPPAGE_BUDGET));
-    }
-
-    function test_floorsForFewerStocksThanTheMarketsAreRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.rules[0] =
-            GuardConfig.Rule(GuardConfig.STOP_LOSS_FLOOR, abi.encode(StopLossFloor.Config(new uint64[](STOCKS - 1))));
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidRule.selector, GuardConfig.STOP_LOSS_FLOOR));
-    }
-
-    function test_targetsForFewerStocksThanTheMarketsAreRefused() public {
-        GuardConfig.Init memory init = portfolio();
-        Rebalance.Config memory targets;
-        targets.targetBps = new uint16[](STOCKS - 1);
-        init.rules[2] = GuardConfig.Rule(GuardConfig.REBALANCE, abi.encode(targets));
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.InvalidRule.selector, GuardConfig.REBALANCE));
-    }
-
-    // Scope.
-
-    function test_theTradedScopeWithAStockCapIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        init.rules[0] = GuardConfig.Rule(GuardConfig.STOCK_CAP, abi.encode(StockCap.Config(3000)));
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.ScopeTooNarrow.selector, GuardConfig.STOCK_CAP));
-    }
-
-    function test_theTradedScopeWithACashReserveIsRefused() public {
-        GuardConfig.Init memory init = portfolio();
-        init.scope = GuardConfig.TRADED;
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.ScopeTooNarrow.selector, GuardConfig.STOCK_CAP));
-    }
-
-    function test_theTradedScopeWithARebalanceIsRefused() public {
-        GuardConfig.Init memory init = tradeRules();
-        Rebalance.Config memory targets;
-        targets.targetBps = new uint16[](STOCKS);
-        init.rules[0] = GuardConfig.Rule(GuardConfig.REBALANCE, abi.encode(targets));
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.ScopeTooNarrow.selector, GuardConfig.REBALANCE));
-    }
-
-    // Aggregators.
-
-    function test_anAggregatorWithoutTheFairPriceRuleIsRefused() public {
-        expectRefused(
-            without(GuardConfig.FAIR_PRICE),
-            abi.encodeWithSelector(GuardConfig.MissingRule.selector, GuardConfig.FAIR_PRICE)
+    function test_portfolioRulesInTheTradedScopeAreRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.stockCap(3000));
+        assertRefused(
+            init,
+            abi.encodeWithSelector(TradeGuard.NeedsNotMet.selector, address(rules), NEEDS_PORTFOLIO | NEEDS_ALL_PRICED)
         );
     }
 
-    function test_anAggregatorWithoutTheSlippageBudgetIsRefused() public {
-        expectRefused(
-            without(GuardConfig.SLIPPAGE_BUDGET),
-            abi.encodeWithSelector(GuardConfig.MissingRule.selector, GuardConfig.SLIPPAGE_BUDGET)
+    function test_portfolioRulesOverAnUnpricedAssetAreRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.cashReserve(1000));
+        init.scope = AgentConfig.PORTFOLIO;
+        init.assets[2] = UNPRICED;
+        assertRefused(
+            init,
+            abi.encodeWithSelector(TradeGuard.NeedsNotMet.selector, address(rules), NEEDS_PORTFOLIO | NEEDS_ALL_PRICED)
         );
     }
 
-    function test_anAggregatorWithoutTheTradeSizeRuleIsRefused() public {
-        expectRefused(
-            without(GuardConfig.TRADE_SIZE),
-            abi.encodeWithSelector(GuardConfig.MissingRule.selector, GuardConfig.TRADE_SIZE)
+    function test_aStopLossOverATradableUnpricedAssetIsRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.stopLossFloor(new uint128[](3)));
+        init.assets[2] = UNPRICED;
+        init.tradable = 0x7;
+        assertRefused(
+            init, abi.encodeWithSelector(TradeGuard.NeedsNotMet.selector, address(rules), NEEDS_TRADABLE_PRICED)
         );
     }
 
-    function test_noAggregatorNeedsNoSlippageBudget() public {
-        GuardConfig.Init memory init = without(GuardConfig.SLIPPAGE_BUDGET);
-        init.opaqueSpenders = new address[](0);
-
-        configure(SESSION, init);
+    function test_aStopLossWithAnUnpricedAssetHeldOnlyIsAccepted() public {
+        AgentConfig.Init memory init = withRules(
+            trader(), abi.encodePacked(Rules.stopLossFloor(new uint128[](3)), Rules.slippageBudget(40e18, 7 days))
+        );
+        init.assets[2] = UNPRICED;
+        configure(init);
     }
 
-    function test_withoutAnAggregatorTheFairPriceRuleIsStillRequired() public {
-        GuardConfig.Init memory init = without(GuardConfig.FAIR_PRICE);
-        init.opaqueSpenders = new address[](0);
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.MissingRule.selector, GuardConfig.FAIR_PRICE));
+    function test_anOpaqueVenueWithoutALossBoundIsRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.tradeSize(5e18, 1000e18));
+        init.venues = venues(SLIPSTREAM, KYBER);
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.LossUnbounded.selector));
     }
 
-    function test_withoutAnAggregatorTheTradeSizeRuleIsStillRequired() public {
-        GuardConfig.Init memory init = without(GuardConfig.TRADE_SIZE);
-        init.opaqueSpenders = new address[](0);
-
-        expectRefused(init, abi.encodeWithSelector(GuardConfig.MissingRule.selector, GuardConfig.TRADE_SIZE));
+    function test_anOpaqueVenueWithASlippageBudgetIsAccepted() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.slippageBudget(40e18, 7 days));
+        init.venues = venues(SLIPSTREAM, ZEROX);
+        configure(init);
     }
 
-    // Storing configurations.
-
-    function test_anUnconfiguredSessionReverts() public {
-        bytes32 unknown = keccak256("never configured");
-        vm.expectRevert(abi.encodeWithSelector(IPolicy.PolicyNotInitialized.selector, unknown, multiplexer, account));
-        begin(unknown, approval(address(usdc)));
+    /// @dev A fair-price collar judges one operation; an agent repeats operations as often as it likes.
+    function test_anOpaqueVenueWithOnlyAFairPriceCollarIsRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.fairPrice(100, 50));
+        init.venues = venues(SLIPSTREAM, KYBER);
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.LossUnbounded.selector));
     }
 
-    function test_aRenewalWithTheSameConfigurationDeploysNothing() public {
-        configure(SESSION, tradeRules());
-        address first = guard.configOf(SESSION, multiplexer, account);
-        bytes32 renewal = keccak256("session, renewed");
-
-        vm.startStateDiffRecording();
-        configure(renewal, tradeRules());
-        VmSafe.AccountAccess[] memory accesses = vm.stopAndReturnStateDiff();
-
-        assertEq(guard.configOf(renewal, multiplexer, account), first, "the same data contract");
-        for (uint256 i = 0; i < accesses.length; ++i) {
-            assertTrue(accesses[i].kind != VmSafe.AccountAccessKind.Create, "no contract created");
-        }
+    /// @dev Buys spend cash, which the cash limits bound.
+    function test_aBuyOnlyAgentWithNoRulesAtAllIsAccepted() public {
+        AgentConfig.Init memory init = trader();
+        init.mode = AgentConfig.BUY;
+        init.ruleSets = new AgentConfig.RuleSet[](0);
+        configure(init);
     }
 
-    function test_aChangedConfigurationGetsItsOwnDataContract() public {
-        configure(SESSION, tradeRules());
-        address before = guard.configOf(SESSION, multiplexer, account);
-        configure(SESSION, portfolio());
-
-        assertTrue(guard.configOf(SESSION, multiplexer, account) != before);
+    function test_anAgentThatSellsWithNoBoundIsRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.fairPrice(100, 50));
+        init.mode = AgentConfig.SELL;
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.SalesUnbounded.selector));
     }
 
-    function expectRefused(GuardConfig.Init memory init, bytes memory reason) internal {
-        vm.expectRevert(reason);
-        vm.prank(multiplexer);
-        guard.initializeWithMultiplexer(account, keccak256("refused"), abi.encode(init));
+    function test_anAgentThatSellsWithUnitLimitsIsAccepted() public {
+        configure(withRules(trader(), Rules.unitLimits(units(10e8), units(50e8))));
     }
 
-    /// @dev The trade-rules agent, allowed an aggregator, without the rule of `kind`.
-    function without(uint8 kind) internal view returns (GuardConfig.Init memory init) {
-        init = tradeRules();
-        GuardConfig.Rule[] memory rules = new GuardConfig.Rule[](init.rules.length - 1);
-        uint256 kept = 0;
-        for (uint256 i = 0; i < init.rules.length; ++i) {
-            if (init.rules[i].kind != kind) rules[kept++] = init.rules[i];
-        }
-        init.rules = rules;
+    function test_anAgentThatSellsAnUnpricedAssetOnASlippageBudgetIsRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.slippageBudget(40e18, 7 days));
+        init.assets[2] = UNPRICED;
+        init.tradable = 0x7;
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.SalesUnbounded.selector));
+    }
+
+    function test_anAgentThatSellsAnUnpricedAssetWithUnitLimitsIsAccepted() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.unitLimits(units(10e8), units(50e8)));
+        init.assets[2] = UNPRICED;
+        init.tradable = 0x7;
+        configure(init);
+    }
+
+    function test_aRuleSetRefusingItsRulesRevertsWithItsError() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.fairPrice(10_001, 50));
+        assertRefused(init, abi.encodeWithSelector(StandardRules.InvalidRule.selector, 2));
+    }
+
+    function test_anUnconfiguredSessionIsNotInitialized() public {
+        ERC4337.PackedUserOperation memory op;
+        op.sender = account;
+        vm.expectRevert(abi.encodeWithSelector(IPolicy.PolicyNotInitialized.selector, SESSION, SMART_SESSIONS, account));
+        vm.prank(SMART_SESSIONS);
+        guard.checkUserOpPolicy(SESSION, op);
+
+        vm.expectRevert(abi.encodeWithSelector(IPolicy.PolicyNotInitialized.selector, SESSION, hook, account));
+        vm.prank(hook);
+        guard.preCheck(SESSION, account, "");
+    }
+
+    function test_configuringAgainWithTheSameSettingsStoresNothingNew() public {
+        configure(trader());
+        address first = guard.configOf(SESSION, SMART_SESSIONS, account);
+
+        vm.prank(SMART_SESSIONS);
+        guard.initializeWithMultiplexer(account, keccak256("renewed"), abi.encode(trader()));
+
+        assertEq(guard.configOf(keccak256("renewed"), SMART_SESSIONS, account), first);
+    }
+
+    function test_aConfigurationAlreadyStoredIsntCheckedAgain() public {
+        vm.prank(SMART_SESSIONS);
+        guard.initializeWithMultiplexer(account, SESSION, abi.encode(trader()));
+
+        vm.expectCall(address(rules), abi.encodeWithSelector(IRuleSet.validate.selector), 0);
+        vm.prank(hook);
+        guard.initializeWithMultiplexer(account, SESSION, abi.encode(trader()));
+    }
+
+    function assertRefused(AgentConfig.Init memory init, bytes memory expected) internal {
+        vm.expectRevert(expected);
+        vm.prank(SMART_SESSIONS);
+        guard.initializeWithMultiplexer(account, SESSION, abi.encode(init));
+    }
+
+    function withRules(AgentConfig.Init memory init, bytes memory list)
+        internal
+        view
+        returns (AgentConfig.Init memory)
+    {
+        init.ruleSets[0] = AgentConfig.RuleSet(address(rules), list);
+        return init;
+    }
+
+    /// @dev The same limit for each of the trader's three assets.
+    function units(uint128 amount) internal pure returns (uint128[] memory list) {
+        list = new uint128[](3);
+        (list[0], list[1], list[2]) = (amount, amount, amount);
+    }
+
+    function venues(uint8 a, uint8 b) internal pure returns (uint8[] memory list) {
+        list = new uint8[](2);
+        (list[0], list[1]) = (a, b);
     }
 }

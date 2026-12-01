@@ -1,6 +1,8 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import type { Deployment } from "@bluechip/chain/Deployment"
-import { agentKey, agentSession, placements } from "@bluechip/chain/policies/Session"
+import { agentConfigPointer, agentInit } from "@bluechip/chain/policies/AgentConfig"
+import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
+import { agentKey, agentSession } from "@bluechip/chain/policies/Session"
 import { AgentSession, type SessionAuthor } from "@bluechip/domain/agents/Agent"
 import type { AgentSessionId } from "@bluechip/domain/Ids"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
@@ -16,7 +18,7 @@ import { privateKeyToAccount } from "viem/accounts"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
 import { decryptKey, newAgentKey } from "../../platform/keys/Sealing.ts"
-import { agentSessions, sessionKeys, sessionPolicies } from "./tables.ts"
+import { agentSessions, sessionKeys } from "./tables.ts"
 
 export type SessionRow = typeof agentSessions.$inferSelect
 
@@ -98,6 +100,8 @@ export class AgentSessions extends Context.Service<AgentSessions, {
           id,
           agentId: session.agentId,
           spec: session.spec,
+          catalog: catalogOf(deployment),
+          configPointer: agentConfigPointer(deployment, agentInit(deployment, session.spec, agentKey(session.agentId))),
           sessionKey: session.sessionKey,
           permissionId: session.permissionId,
           validUntil: session.validUntil,
@@ -106,15 +110,6 @@ export class AgentSessions extends Context.Service<AgentSessions, {
           createdAt: session.now
         }).returning()
 
-        yield* tx.insert(sessionPolicies).values(
-          placements(deployment, session.spec).map((placement, position) => ({
-            sessionId: id,
-            position,
-            policy: placement.policy,
-            kind: placement.kind,
-            contract: placement.contract
-          }))
-        )
         return row!
       })
 

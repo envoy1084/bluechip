@@ -32,9 +32,9 @@ export interface RuleChange {
   readonly change: ChangeKind
 }
 
-/** Example changes: a tighter trade size, a new stock cap, a bigger daily budget. */
+/** Example changes: a tighter most at once, a new stock cap, a bigger daily budget. */
 export const CHANGES: ReadonlyArray<RuleChange> = [
-  { title: "Trade size", label: "Ask you above", from: "$150", to: "$100", change: "tighter" },
+  { title: "Most at once", label: "Most at once", from: "$150", to: "$100", change: "tighter" },
   { title: "Max in one stock", label: "Max in one stock", from: null, to: "30%", change: "added" },
   { title: "Daily budget", label: "Daily budget", from: "$250", to: "$400", change: "looser" }
 ]

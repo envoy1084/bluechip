@@ -15,12 +15,13 @@ library Preflight {
 
     address internal constant ENTRY_POINT_V07 = 0x0000000071727De22E5E9d8BAf0edAc6f37da032;
     address internal constant KERNEL_FACTORY = 0x2577507b78c2008Ff367261CB6285d44ba5eF2E9;
-    /// @dev Namera v2's Smart Sessions, `SessionHook`, ECDSA session validator, `AllowPolicy` and WebAuthn validator,
-    /// at the same address on every chain Namera deploys to.
-    address internal constant SMART_SESSION = 0x26e62071c25F003BA503898e0d716Cd98CEF6e80;
+    /// @dev Namera 2.0.0-rc.1's Smart Sessions (the multiplexer `RecoveryDelayPolicy` trusts), `SessionHook`, ECDSA
+    /// session validator, `AllowPolicy` and WebAuthn validator, at the same address on every chain Namera deploys to
+    /// (`dependencies/namera-2.0.0-rc.1/contracts/deployments/`).
+    address internal constant SMART_SESSION = Contracts.SMART_SESSION;
     address internal constant SESSION_HOOK = 0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519;
-    address internal constant ECDSA_SESSION_VALIDATOR = 0xee0a318cE5B01D2867a90fc216890Ab96cA6490F;
-    address internal constant ALLOW_POLICY = 0xD7FFA7B9537E8E566E0BD261A6E55F36e09D51B4;
+    address internal constant ECDSA_SESSION_VALIDATOR = 0xd26719b4D7F8E6D9De598A70AE73e864C114ca72;
+    address internal constant ALLOW_POLICY = 0xd2d2fb17d1893f632cBE0a41c2478029F7Cb1a5c;
     address internal constant WEBAUTHN_VALIDATOR = 0x2E041Cf8D0374D339EBaa86774baEEA36Af241a0;
     /// @dev NVIDIA's B20 token on Base, a precompile: its code is the B20 marker.
     address internal constant BASE_B20_STOCK = 0xb20000000000000000000078ee7ce2fE4908108C;

@@ -5,7 +5,7 @@
  * @since 0.0.0
  */
 import type { Venue } from "@bluechip/domain/policies/Venues"
-import type { RouteToken } from "@bluechip/domain/trading/Route"
+import type { RouteToken, RouteVenue } from "@bluechip/domain/trading/Route"
 import type { Deployment } from "../Deployment.ts"
 import { poolBetween } from "./Calls.ts"
 import type { RouteShape } from "./Gas.ts"
@@ -25,8 +25,8 @@ export interface PoolRoute {
 const HOPS: ReadonlyArray<RouteToken> = ["USDC", "WETH", "cbBTC"]
 
 /**
- * Every route through the exchange's pools from `tokenIn` to `tokenOut` that `venues` allow: the single pool first,
- * then two-hop paths, then three-hop paths, each in the order of `USDC`, `WETH`, `cbBTC`.
+ * Every route through the exchange's pools from `tokenIn` to `tokenOut`, when `venues` allow Aerodrome's pools: the
+ * single pool first, then two-hop paths, then three-hop paths, each in the order of `USDC`, `WETH`, `cbBTC`.
  *
  * **Example** (A buy of NVDA, which also trades against WETH)
  *
@@ -34,7 +34,7 @@ const HOPS: ReadonlyArray<RouteToken> = ["USDC", "WETH", "cbBTC"]
  * import { baseDeployment } from "@bluechip/chain/deployments/Base"
  * import { poolRoutes } from "@bluechip/chain/market/Candidates"
  *
- * poolRoutes(baseDeployment, "USDC", "NVDA", ["single", "paths"]).map((route) => route.path)
+ * poolRoutes(baseDeployment, "USDC", "NVDA", ["pools"]).map((route) => route.path)
  * // => [["USDC", "NVDA"], ["USDC", "WETH", "NVDA"]]
  * ```
  *
@@ -53,10 +53,8 @@ export const poolRoutes = (
   const middles = HOPS.filter((hop) => hop !== tokenIn && hop !== tokenOut)
 
   const routes: Array<PoolRoute> = []
-  if (venues.includes("single") && connected([tokenIn, tokenOut])) {
-    routes.push({ venue: "single", path: [tokenIn, tokenOut] })
-  }
-  if (!venues.includes("paths")) return routes
+  if (!venues.includes("pools")) return routes
+  if (connected([tokenIn, tokenOut])) routes.push({ venue: "single", path: [tokenIn, tokenOut] })
 
   for (const hop of middles) {
     if (connected([tokenIn, hop, tokenOut])) routes.push({ venue: "paths", path: [tokenIn, hop, tokenOut] })
@@ -78,7 +76,7 @@ export const poolRoutes = (
  * @category routes
  * @since 0.0.0
  */
-export const shapeOf = (leg: { readonly venue: Venue; readonly path: ReadonlyArray<RouteToken> }): RouteShape => {
+export const shapeOf = (leg: { readonly venue: RouteVenue; readonly path: ReadonlyArray<RouteToken> }): RouteShape => {
   if (leg.venue === "kyber" || leg.venue === "zeroEx") return leg.venue
   if (leg.path.length === 2) return "single"
   const [first, middle, last] = leg.path

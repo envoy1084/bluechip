@@ -20,7 +20,7 @@ const DEADLINE = 2n ** 40n
 const NVDA_POOL = localDeployment.stocks.find((stock) => stock.symbol === "NVDA")!.pool!.address
 
 // Agents' operations through the worker's Alto in safe mode, which traces validation against ERC-7562 as the shared
-// mempool does: `TradePolicy` reads each agent's configuration from its data contract there.
+// mempool does: `TradeGuard` reads each agent's configuration from its data contract there.
 layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
   describe("an agent's trade", () => {
     it.effect("a buy in NVDA's pool fills at its quote", () =>
@@ -29,7 +29,7 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
         const chain = yield* ChainClient
         yield* devnet.alignPools
         const agent = yield* (yield* TestAgents).make({
-          spec: agentSpec({ stocks: ["NVDA"], venues: ["single"] }),
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["pools"] }),
           funds: { USDC: 1_000_000_000n }
         })
         const quoted = yield* quoteExactIn(chain, {
@@ -60,7 +60,7 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
         const chain = yield* ChainClient
         yield* devnet.alignPools
         const agent = yield* (yield* TestAgents).make({
-          spec: agentSpec({ stocks: ["MSTR"], venues: ["paths"] }),
+          spec: agentSpec({ stocks: ["MSTR"], venues: ["pools"] }),
           funds: { USDC: 1_000_000_000n }
         })
         const path = ["USDC", "cbBTC", "MSTR"] as const
@@ -126,7 +126,7 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
         const chain = yield* ChainClient
         yield* devnet.alignPools
         const agent = yield* (yield* TestAgents).make({
-          spec: agentSpec({ stocks: ["NVDA"], venues: ["single"] }),
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["pools"] }),
           funds: { USDC: 1_000_000_000n }
         })
         const quoted = yield* quoteExactIn(chain, {
@@ -156,7 +156,7 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
         const chain = yield* ChainClient
         yield* devnet.alignPools
         const agent = yield* (yield* TestAgents).make({
-          spec: agentSpec({ stocks: ["NVDA"], venues: ["single"] }),
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["pools"] }),
           lane: 7,
           funds: { USDC: 1_000_000_000n }
         })
@@ -188,12 +188,12 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
         const agents = yield* TestAgents
         yield* devnet.alignPools
         const first = yield* agents.make({
-          spec: agentSpec({ stocks: ["NVDA"], venues: ["single"] }),
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["pools"] }),
           lane: 1,
           funds: { USDC: 1_000_000_000n }
         })
         const second = yield* agents.make({
-          spec: agentSpec({ stocks: ["NVDA"], venues: ["single"] }),
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["pools"] }),
           lane: 2,
           on: first
         })
@@ -228,12 +228,12 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
   })
 
   describe("refusals", () => {
-    it.effect("over its largest trade: TradePolicy refuses it in validation", () =>
+    it.effect("over its most at once: TradeGuard refuses it in validation", () =>
       Effect.gen(function*() {
         const devnet = yield* Devnet
         yield* devnet.alignPools
         const agent = yield* (yield* TestAgents).make({
-          spec: agentSpec({ stocks: ["NVDA"], venues: ["single"], maxPerTrade: 100_000_000n }),
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["pools"], maxPerTrade: 100_000_000n }),
           funds: { USDC: 1_000_000_000n }
         })
 
@@ -258,7 +258,7 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
           error: null,
           stock: null,
           message:
-            "Not a trade it may make: another stock or venue, the other direction, or over its budget or largest trade."
+            "Not a trade it may make: another stock or venue, the other direction, or over its most at once or a day."
         })
       }))
 
@@ -270,7 +270,7 @@ layer(DevnetTest.layer, { timeout: "60 seconds" })("TestAgents", (it) => {
         const agent = yield* (yield* TestAgents).make({
           spec: agentSpec({
             stocks: ["NVDA"],
-            venues: ["single"],
+            venues: ["pools"],
             rules: [{ id: "stockCap", config: { maxBps: 1000 } }]
           }),
           funds: { USDC: 1_000_000_000n }

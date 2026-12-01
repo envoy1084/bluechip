@@ -23,7 +23,7 @@ const HAPPENINGS: ReadonlyArray<Happening> = [
     kind: "approval",
     agent: "Tech picker",
     title: "Wants to buy $250 of Apple",
-    detail: "Over its largest trade, so it asks you"
+    detail: "Over its most at once, so it asks you"
   },
   {
     kind: "trade",

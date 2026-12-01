@@ -1,12 +1,13 @@
 /**
  * The `cashReserve` policy: the smallest share of the portfolio the agent's trades may leave in cash. Enforced by
- * `CashReserveRule`.
+ * `StandardRules`' cash reserve.
  *
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
 import { formatPercent } from "./Format.ts"
 import * as Policy from "./Policy.ts"
+import { unpricedProblems } from "./Scope.ts"
 import { stockCap } from "./StockCap.ts"
 
 /**
@@ -46,9 +47,12 @@ export const cashReserve = Policy.make({
   defaults: { minBps: 1000 },
   validate: (config, policies) => {
     const cap = Policy.configOf(policies, stockCap)?.maxBps ?? 0
-    return config.minBps + cap > 10_000 ?
-      [{ field: "minBps", message: "Cash reserve plus max in one stock can't pass 100%." }] :
-      []
+    return [
+      ...(config.minBps + cap > 10_000 ?
+        [{ field: "minBps", message: "Cash reserve plus max in one stock can't pass 100%." }] :
+        []),
+      ...unpricedProblems(policies)
+    ]
   },
   describe: (config) => ({
     can: [],

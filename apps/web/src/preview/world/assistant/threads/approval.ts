@@ -28,7 +28,7 @@ export const approval = ({ mint, conversation }: ThreadContext): ReadonlyArray<T
         [
           say(
             "Amazon went through. Microsoft waits for prices, since the market is closed. Nvidia is bigger than the " +
-              "agent's largest trade, so it's waiting for your Face ID."
+              "what the agent may trade at once, so it's waiting for your Face ID."
           )
         ]
       ]
@@ -37,7 +37,7 @@ export const approval = ({ mint, conversation }: ThreadContext): ReadonlyArray<T
       you: "Why does the Nvidia one need me?",
       rounds: [[
         say(
-          `Nvidia fell the furthest behind, so bringing it back means an **$820** buy, and ${agent.name}'s largest trade is ` +
+          `Nvidia fell the furthest behind, so bringing it back means an **$820** buy, and ${agent.name} trades at most ` +
             "$500. Anything over that waits for you.\n\n" +
             "| Stock | Target | Now | Trade |\n| --- | ---: | ---: | ---: |\n" +
             "| [[NVDA]] | 20% | 13.1% | buy $820 |\n| [[AMZN]] | 20% | 18.6% | buy $140 |\n" +

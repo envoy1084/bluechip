@@ -9,6 +9,7 @@ import type { Target } from "@bluechip/domain/policies/Rebalance"
 import { stockCap } from "@bluechip/domain/policies/StockCap"
 import type { Floor } from "@bluechip/domain/policies/StopLossFloor"
 import { type Direction, trade } from "@bluechip/domain/policies/Trade"
+import type { ShareLimit } from "@bluechip/domain/policies/UnitLimits"
 import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { NumberField } from "@bluechip/ui/components/fields/number-field"
 import { ToggleField } from "@bluechip/ui/components/fields/toggle-field"
@@ -17,6 +18,7 @@ import { toDollars, toEther } from "../../../model/fieldText.ts"
 import { DirectionField } from "./DirectionField.tsx"
 import { FloorsField } from "./FloorsField.tsx"
 import { MixField } from "./MixField.tsx"
+import { ShareLimitsField } from "./ShareLimitsField.tsx"
 
 /** What a field's editor may read besides its own value: the whole draft, the stocks bluechip lists. */
 export interface FieldContext {
@@ -162,6 +164,17 @@ export function FieldEditor(
           value={value as ReadonlyArray<Floor>}
           symbols={configOf(context.spec.policies, trade)?.stocks ?? []}
           stocks={context.stocks}
+          nameOf={context.nameOf}
+          onChange={onChange}
+        />
+      )
+    case "shareLimits":
+      return (
+        <ShareLimitsField
+          label={field.label}
+          problem={problem}
+          value={value as ReadonlyArray<ShareLimit>}
+          symbols={configOf(context.spec.policies, trade)?.stocks ?? []}
           nameOf={context.nameOf}
           onChange={onChange}
         />

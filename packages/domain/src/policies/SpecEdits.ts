@@ -1,6 +1,7 @@
 /**
  * Editing a draft of policies the way the form and the assistant do: adding and removing optional policies with what
- * they need, keeping the trade direction and the target mix in step, and applying a template's presets. `checkSpec`
+ * they need, keeping the trade direction, the target mix and the weekly loss limit in step, and applying a template's
+ * presets. `checkSpec`
  * still decides what can be locked; these only keep the draft coherent as one field changes.
  *
  * @since 0.0.0
@@ -14,10 +15,12 @@ import { complete, policyOf } from "./Catalog.ts"
 import { gasBudget } from "./GasBudget.ts"
 import { configOf, type PolicyType } from "./Policy.ts"
 import { rebalance, type Target } from "./Rebalance.ts"
+import { proposedBudget } from "./SlippageBudget.ts"
 import { stockCap } from "./StockCap.ts"
 import { draftSpec, type Preset, type TemplateId } from "./Templates.ts"
 import { type Direction, trade } from "./Trade.ts"
 import { tradeSize } from "./TradeSize.ts"
+import { usesAggregator, type Venue, venues } from "./Venues.ts"
 
 /**
  * The policies people see and set, in the catalog's order; hidden ones are bluechip's alone.
@@ -104,9 +107,26 @@ const insert = (spec: AgentSpec, id: PolicyId): AgentSpec =>
 const drop = (spec: AgentSpec, id: PolicyId): AgentSpec =>
   new AgentSpec({ policies: spec.policies.filter((entry) => entry.id !== id) })
 
+// Why `spec` must keep a weekly loss limit, if it must: an agent that sells with no share limits (a sale brings cash
+// in, so no cash limit counts it), or one that trades through an aggregator.
+const lossLimitNeededFor = (spec: AgentSpec): string | undefined => {
+  if (usesAggregator(configOf(spec.policies, venues) ?? venues.defaults)) return "The best price needs it."
+  const selling = (configOf(spec.policies, trade)?.direction ?? "buy") !== "buy"
+  return selling && !hasPolicy(spec, "unitLimits") ? "An agent that sells needs it." : undefined
+}
+
+const withLossLimit = (spec: AgentSpec): AgentSpec =>
+  lossLimitNeededFor(spec) === undefined || hasPolicy(spec, "slippageBudget") ?
+    spec :
+    complete(
+      new AgentSpec({
+        policies: [...spec.policies, { id: "slippageBudget", config: { budgetUsdc: proposedBudget(spec.policies) } }]
+      })
+    )
+
 /**
- * The direction it trades. Rebalancing comes with a target mix; any other direction drops
- * the mix. An agent that only sells never spends, and one that stops only selling gets the standard budget back.
+ * The direction it trades. Only an agent that buys and sells keeps a target mix; one that sells gets a weekly loss
+ * limit; one that only sells never spends, and one that stops only selling gets the standard budget back.
  *
  * @stability unstable
  * @category edits
@@ -120,33 +140,40 @@ export const setDirection = (spec: AgentSpec, direction: Direction): AgentSpec =
     trade.defaults.dailyBudget :
     before.dailyBudget
   const next = update(spec, trade, (config) => ({ ...config, direction, dailyBudget: budget }))
-
-  if (direction !== "rebalance") return drop(next, "rebalance")
-  return resetTargets(insert(next, "rebalance"))
+  return withLossLimit(direction === "both" ? next : drop(next, "rebalance"))
 }
 
 /**
- * Adds an optional policy with its defaults and every policy it needs; a target mix also makes it rebalance.
+ * The venues it trades through; the best price across exchanges comes with a weekly loss limit.
+ *
+ * @stability unstable
+ * @category edits
+ * @since 0.0.0
+ */
+export const setVenues = (spec: AgentSpec, chosen: ReadonlyArray<Venue>): AgentSpec =>
+  withLossLimit(update(spec, venues, () => ({ venues: chosen })))
+
+/**
+ * Adds an optional policy with its defaults and every policy it needs; a target mix also makes it buy and sell.
  *
  * @stability unstable
  * @category edits
  * @since 0.0.0
  */
 export const addPolicy = (spec: AgentSpec, id: PolicyId): AgentSpec => {
-  if (id === "rebalance") return setDirection(spec, "rebalance")
-  const withNeeds = policyOf(id).requires.reduce((next, needed) => insert(next, needed as PolicyId), spec)
-  return insert(withNeeds, id)
+  const base = id === "rebalance" ? setDirection(spec, "both") : spec
+  const withNeeds = policyOf(id).requires.reduce((next, needed) => insert(next, needed as PolicyId), base)
+  return id === "rebalance" ? resetTargets(insert(withNeeds, id)) : insert(withNeeds, id)
 }
 
 /**
- * Removes an optional policy; without its target mix a Rebalancer buys and sells instead.
+ * Removes an optional policy (`cantRemove` says when it can't be).
  *
  * @stability unstable
  * @category edits
  * @since 0.0.0
  */
-export const removePolicy = (spec: AgentSpec, id: PolicyId): AgentSpec =>
-  id === "rebalance" ? setDirection(spec, "both") : drop(spec, id)
+export const removePolicy = (spec: AgentSpec, id: PolicyId): AgentSpec => drop(spec, id)
 
 const titleOf = (id: string) => policyOf(id as PolicyId).title.toLowerCase()
 
@@ -174,24 +201,28 @@ export const cantAdd = (spec: AgentSpec, id: PolicyId): string | undefined => {
  */
 export const cantRemove = (spec: AgentSpec, id: PolicyId): string | undefined => {
   if (policyOf(id).required) return "Every agent has this."
+  if (id === "slippageBudget" && lossLimitNeededFor(spec) !== undefined) return lossLimitNeededFor(spec)
   const needs = spec.policies.find((entry) => policyOf(entry.id).requires.includes(id))
   return needs === undefined ? undefined : `Your ${titleOf(needs.id)} needs it.`
 }
 
 /**
- * A new agent built from nothing: every policy an agent needs, at its defaults.
+ * A new agent built from nothing: every policy an agent needs, at its defaults, with the fair price check and the
+ * weekly loss limit its trading needs.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.0
  */
 export const scratchSpec = (): AgentSpec =>
-  complete(
-    new AgentSpec({
-      policies: POLICIES.filter((policy) => policy.required && !policy.hidden).map((policy) =>
-        ({ id: policy.id, config: policy.defaults }) as PolicyEntry
-      )
-    })
+  withLossLimit(
+    complete(
+      new AgentSpec({
+        policies: [...POLICIES.filter((policy) => policy.required && !policy.hidden), policyOf("fairPrice")].map((
+          policy
+        ) => ({ id: policy.id, config: policy.defaults }) as PolicyEntry)
+      })
+    )
   )
 
 /**

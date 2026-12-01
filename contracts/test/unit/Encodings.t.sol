@@ -2,131 +2,135 @@
 pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
+import {SSTORE2} from "solady/utils/SSTORE2.sol";
 
-import {GuardConfig} from "../../src/lib/GuardConfig.sol";
-import {Outcome} from "../../src/lib/Outcome.sol";
-import {TradeConfig} from "../../src/lib/TradeConfig.sol";
-import {CashReserve} from "../../src/rules/CashReserve.sol";
-import {FairPrice} from "../../src/rules/FairPrice.sol";
-import {Rebalance} from "../../src/rules/Rebalance.sol";
-import {SlippageBudget} from "../../src/rules/SlippageBudget.sol";
-import {StockCap} from "../../src/rules/StockCap.sol";
-import {StopLossFloor} from "../../src/rules/StopLossFloor.sol";
-import {TradeSize} from "../../src/rules/TradeSize.sol";
+import {ContractSpec, Contracts} from "../../script/config/Contracts.sol";
+import {Catalogs} from "../../src/Catalogs.sol";
+import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {Catalog} from "../../src/lib/Catalog.sol";
 import {Agents} from "../utils/Agents.sol";
 import {Base} from "../utils/Base.sol";
-import {EncodingsHarness} from "../utils/EncodingsHarness.sol";
+import {AgentConfigHarness} from "../utils/Harnesses.sol";
+import {Rules} from "../utils/Rules.sol";
+import {TestFeed, TestToken} from "../utils/StandIns.sol";
 
-/// @notice Writes `test/encodings.json`: agents' configurations as the owner signs them, the bytes the policies pack
-/// them into and where they store them, from the contracts' own code. `packages/chain`'s encoders must give the same
-/// bytes for the same configurations, so neither side can drift from the other.
+/// @notice Writes `test/encodings.json`: catalogs and agents' configurations as they're signed (`initData`), the bytes
+/// they're packed into, and where they're stored (a catalog by `Catalogs`, a configuration by the guard), from the contracts' own code at their deployed addresses.
+/// `packages/chain`'s encoders must give the same bytes for the same inputs, so neither side can drift from the other.
+/// @dev Base's tokens and feeds are stand-ins at their addresses, so the decimals the catalog reads are Base's: USDC
+/// 6, stocks 8, feeds 8.
 contract EncodingsTest is Test {
-    address internal constant TRADE_POLICY = address(0x1D9021C28eD76f0F8aA3B4Db35F80aEb4E5C1e1D);
-    address internal constant TRADE_GUARD = address(0x8D78FA2e59eF67208033d6Ff1c7C61EFdf62819d);
-    /// @dev Base's NVDA, TSLA and AAPL feeds.
+    /// @dev Base's NVDA, MSTR, AAPL and TSLA feeds.
     address internal constant NVDA_FEED = 0x04689a41629776563E6822F76f2e57D148d28513;
-    address internal constant TSLA_FEED = 0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4;
+    address internal constant MSTR_FEED = 0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a;
     address internal constant AAPL_FEED = 0x787f13dEa48Db0897CbCDD985de77809D837F988;
+    address internal constant TSLA_FEED = 0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4;
 
-    EncodingsHarness internal harness = new EncodingsHarness();
+    AgentConfigHarness internal harness = new AgentConfigHarness();
+    ContractSpec[] internal specs;
+    address internal guard;
+
+    function setUp() public {
+        ContractSpec[] memory all = Contracts.all();
+        for (uint256 i; i < all.length; ++i) {
+            Contracts.deploy(all[i]);
+            specs.push(all[i]);
+        }
+        guard = Contracts.addressOf(all[1]);
+        vm.etch(Base.USDC, address(new TestToken("USDC", 6)).code);
+        address[4] memory stocks = [Base.NVDA, Base.MSTR, Base.AAPL, Base.TSLA];
+        address[4] memory feeds = [NVDA_FEED, MSTR_FEED, AAPL_FEED, TSLA_FEED];
+        for (uint256 i; i < 4; ++i) {
+            vm.etch(stocks[i], address(new TestToken("STOCK", 8)).code);
+            vm.etch(feeds[i], address(new TestFeed()).code);
+            vm.store(feeds[i], 0, bytes32(uint256(8)));
+        }
+    }
 
     function test_writesTheSharedEncodings() public {
-        string memory trade = "trade";
-        _trade(trade, "momentum", Agents.momentum());
-        string memory trades = _trade(trade, "seller", seller());
+        Catalog.Init memory catalogInit = catalog();
+        bytes memory catalogData = abi.encode(catalogInit);
+        address published = Catalogs(Contracts.addressOf(specs[0])).publish(catalogData);
 
-        string memory guard = "guard";
-        _guard(guard, "everyRule", everyRule());
-        string memory guards = _guard(guard, "trader", trader());
+        string memory catalogs = "catalogs";
+        string memory catalogsJson = _case(catalogs, "momentum", catalogData, _stored(published), published);
+
+        string memory agents = "agents";
+        _agent(agents, "momentum", Agents.momentum(published, rules(), Base.SESSION_HOOK));
+        string memory agentsJson = _agent(agents, "everyRule", everyRule(published));
 
         string memory root = "encodings";
-        vm.serializeString(root, "trade", trades);
-        vm.writeJson(vm.serializeString(root, "guard", guards), "test/encodings.json");
+        vm.serializeAddress(root, "guard", guard);
+        vm.serializeAddress(root, "catalogsAddress", Contracts.addressOf(specs[0]));
+        vm.serializeString(root, "catalogs", catalogsJson);
+        vm.writeJson(vm.serializeString(root, "agents", agentsJson), "test/encodings.json");
     }
 
-    /// @dev A Stop-loss guard's trading: sells of NVDA in its pool, nothing else.
-    function seller() internal pure returns (TradeConfig.Init memory init) {
-        init.version = TradeConfig.VERSION;
-        init.settings = TradeConfig.Settings({mode: TradeConfig.SELL, maxPairs: 1, maxUsdcIn: 100e6, dailyBudget: 0});
-        init.agent = keccak256("agent: seller");
-        init.stocks = new address[](1);
-        init.stocks[0] = Base.NVDA;
-        init.pools = new TradeConfig.Pool[](1);
-        init.pools[0] = TradeConfig.Pool(Base.USDC, Base.NVDA, Base.STOCK_USDC_SPACING);
-        init.venues = new TradeConfig.Venue[](1);
-        init.venues[0] = TradeConfig.Venue(TradeConfig.SLIPSTREAM, TradeConfig.SINGLE, Base.METADEX_ROUTER, address(0));
+    /// @dev Momentum's catalog over the deployed adapters, on Base's sequencer feed.
+    function catalog() internal view returns (Catalog.Init memory) {
+        Agents.Adapters memory adapters = Agents.Adapters(
+            Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4]), Contracts.addressOf(specs[5])
+        );
+        return Agents.catalog(adapters, Base.SEQUENCER_UPTIME_FEED, [NVDA_FEED, MSTR_FEED, AAPL_FEED, TSLA_FEED]);
     }
 
-    /// @dev Three markets by ascending token (TSLA, NVDA, AAPL), every rule kind, an aggregator: the portfolio scope.
-    function everyRule() internal pure returns (GuardConfig.Init memory init) {
-        init.version = GuardConfig.VERSION;
-        init.mode = Outcome.REBALANCE;
-        init.scope = GuardConfig.PORTFOLIO;
-        init.prices = Outcome.Prices({tradeWhilePaused: true, liveAge: 26 hours, pausedAge: 80 hours});
-        init.markets = new GuardConfig.Market[](3);
-        init.markets[0] = GuardConfig.Market(Base.TSLA, TSLA_FEED, true);
-        init.markets[1] = GuardConfig.Market(Base.NVDA, NVDA_FEED, true);
-        init.markets[2] = GuardConfig.Market(Base.AAPL, AAPL_FEED, false);
-        uint64[] memory floors = new uint64[](3);
-        floors[1] = 90e8;
-        uint16[] memory targets = new uint16[](3);
-        (targets[0], targets[1], targets[2]) = (2500, 2500, 3000);
-        init.rules = new GuardConfig.Rule[](7);
-        init.rules[0] = GuardConfig.Rule(GuardConfig.TRADE_SIZE, abi.encode(TradeSize.Config(5e6, 400e6)));
-        init.rules[1] = GuardConfig.Rule(GuardConfig.FAIR_PRICE, abi.encode(FairPrice.Config(100, 50)));
-        init.rules[2] = GuardConfig.Rule(GuardConfig.STOCK_CAP, abi.encode(StockCap.Config(3000)));
-        init.rules[3] = GuardConfig.Rule(GuardConfig.CASH_RESERVE, abi.encode(CashReserve.Config(1000)));
-        init.rules[4] = GuardConfig.Rule(GuardConfig.STOP_LOSS_FLOOR, abi.encode(StopLossFloor.Config(floors)));
-        init.rules[5] =
-            GuardConfig.Rule(GuardConfig.REBALANCE, abi.encode(Rebalance.Config(2000, targets, 100, 5, 10, 100)));
-        init.rules[6] =
-            GuardConfig.Rule(GuardConfig.SLIPPAGE_BUDGET, abi.encode(SlippageBudget.Config(17_500_000, 7 days)));
-        init.opaqueSpenders = new address[](1);
-        init.opaqueSpenders[0] = Base.KYBER_ROUTER;
-        init.agent = keccak256("agent: rebalancer");
+    /// @dev Every standard rule, in the portfolio scope, NVDA, MSTR and AAPL tradable and TSLA held.
+    function everyRule(address published) internal view returns (AgentConfig.Init memory init) {
+        init = Agents.momentum(published, rules(), Base.SESSION_HOOK);
+        init.agent = keccak256("agent: every rule");
+        init.scope = AgentConfig.PORTFOLIO;
+        init.tradable = 0x7;
+        uint128[] memory floors = new uint128[](4);
+        (floors[0], floors[1], floors[2], floors[3]) = (150e18, 300e18, 200e18, 0);
+        uint16[] memory targets = new uint16[](4);
+        (targets[0], targets[1], targets[2], targets[3]) = (2500, 2500, 2500, 1500);
+        uint128[] memory perOperation = new uint128[](4);
+        uint128[] memory perDay = new uint128[](4);
+        for (uint256 i; i < 4; ++i) {
+            (perOperation[i], perDay[i]) = (10e8, 50e8);
+        }
+        init.ruleSets[0].rules = abi.encodePacked(
+            Rules.tradeSize(5e18, 1000e18),
+            Rules.fairPrice(100, 50),
+            Rules.stockCap(3000),
+            Rules.cashReserve(1000),
+            Rules.stopLossFloor(floors),
+            Rules.rebalance(1000, targets, 500, 200, 10, 100),
+            Rules.slippageBudget(40e18, 7 days),
+            Rules.unitLimits(perOperation, perDay)
+        );
     }
 
-    /// @dev Trade rules only, two markets, no aggregator: the traded scope.
-    function trader() internal pure returns (GuardConfig.Init memory init) {
-        init.version = GuardConfig.VERSION;
-        init.mode = Outcome.BOTH;
-        init.scope = GuardConfig.TRADED;
-        init.prices = Outcome.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
-        init.markets = new GuardConfig.Market[](2);
-        init.markets[0] = GuardConfig.Market(Base.TSLA, TSLA_FEED, false);
-        init.markets[1] = GuardConfig.Market(Base.NVDA, NVDA_FEED, true);
-        init.rules = new GuardConfig.Rule[](2);
-        init.rules[0] = GuardConfig.Rule(GuardConfig.TRADE_SIZE, abi.encode(TradeSize.Config(5e6, 100e6)));
-        init.rules[1] = GuardConfig.Rule(GuardConfig.FAIR_PRICE, abi.encode(FairPrice.Config(100, 50)));
-        init.agent = keccak256("agent: trader");
+    function rules() internal view returns (address) {
+        return Contracts.addressOf(specs[2]);
     }
 
-    function _trade(string memory group, string memory name, TradeConfig.Init memory init)
+    function _agent(string memory group, string memory name, AgentConfig.Init memory init)
         internal
         returns (string memory)
     {
         bytes memory initData = abi.encode(init);
-        return
-            vm.serializeString(group, name, _case(name, initData, harness.packTrade(initData, Base.USDC), TRADE_POLICY));
+        bytes memory packed = harness.pack(initData);
+        return _case(group, name, initData, packed, _pointer(packed));
     }
 
-    function _guard(string memory group, string memory name, GuardConfig.Init memory init)
+    function _case(string memory group, string memory name, bytes memory initData, bytes memory packed, address pointer)
         internal
         returns (string memory)
     {
-        bytes memory initData = abi.encode(init);
-        return
-            vm.serializeString(group, name, _case(name, initData, harness.packGuard(initData, Base.USDC), TRADE_GUARD));
-    }
-
-    function _case(string memory name, bytes memory initData, bytes memory packed, address policy)
-        internal
-        returns (string memory)
-    {
-        string memory key = string.concat("case.", name);
+        string memory key = string.concat(group, ".", name);
         vm.serializeBytes(key, "initData", initData);
         vm.serializeBytes(key, "packed", packed);
-        vm.serializeAddress(key, "policy", policy);
-        return vm.serializeAddress(key, "pointer", harness.pointer(packed, policy));
+        return vm.serializeString(group, name, vm.serializeAddress(key, "pointer", pointer));
+    }
+
+    /// @dev Where the guard stores `packed`.
+    function _pointer(bytes memory packed) internal view returns (address) {
+        return address(uint160(uint256(uint160(SSTORE2.predictCounterfactualAddress(packed, 0, guard)))));
+    }
+
+    /// @dev The bytes a stored data contract holds.
+    function _stored(address pointer) internal view returns (bytes memory) {
+        return SSTORE2.read(pointer);
     }
 }

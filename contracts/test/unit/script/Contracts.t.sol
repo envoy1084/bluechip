@@ -6,23 +6,25 @@ import {VmSafe} from "forge-std/Vm.sol";
 
 import {Status} from "../../../script/Status.s.sol";
 import {ContractSpec, Contracts} from "../../../script/config/Contracts.sol";
+import {RecoveryDelayPolicy} from "../../../src/RecoveryDelayPolicy.sol";
 import {TradeGuard} from "../../../src/TradeGuard.sol";
-import {TradePolicy} from "../../../src/TradePolicy.sol";
 
-/// @notice bluechip's contracts go where their label, artifact and network's arguments say, once.
+/// @notice bluechip's contracts go where their label and artifact say, once, the same on every network.
 contract ContractsTest is Test {
-    function test_eachContractIsDeployedAtItsPredictedAddressOverTheNetworksArguments() public {
-        ContractSpec[] memory specs = Contracts.all(Contracts.base());
+    function test_eachContractIsDeployedAtItsPredictedAddress() public {
+        ContractSpec[] memory specs = Contracts.all();
 
         for (uint256 i = 0; i < specs.length; ++i) {
             assertEq(Contracts.deploy(specs[i]), Contracts.addressOf(specs[i]), specs[i].label);
         }
-        assertEq(TradePolicy(Contracts.addressOf(specs[0])).USDC(), Contracts.BASE_USDC);
-        assertEq(TradeGuard(Contracts.addressOf(specs[1])).SEQUENCER_FEED(), Contracts.BASE_SEQUENCER_FEED);
+        assertEq(
+            address(TradeGuard(Contracts.addressOf(specs[1])).CATALOGS()), Contracts.addressOf(specs[0]), "the guard"
+        );
+        assertEq(RecoveryDelayPolicy(Contracts.addressOf(specs[6])).MULTIPLEXER(), Contracts.SMART_SESSION);
     }
 
     function test_aSecondRunDeploysNothing() public {
-        ContractSpec[] memory specs = Contracts.all(Contracts.base());
+        ContractSpec[] memory specs = Contracts.all();
         for (uint256 i = 0; i < specs.length; ++i) {
             Contracts.deploy(specs[i]);
         }
@@ -38,19 +40,21 @@ contract ContractsTest is Test {
         }
     }
 
-    function test_anotherNetworksArgumentsGiveAnotherAddress() public {
-        ContractSpec memory onBase = Contracts.all(Contracts.base())[0];
-        ContractSpec memory elsewhere = Contracts.all(Contracts.base())[0];
-        elsewhere.args = abi.encode(makeAddr("another usdc"));
-
-        assertTrue(Contracts.addressOf(onBase) != Contracts.addressOf(elsewhere));
+    function test_noContractTakesANetworksAddress() public view {
+        ContractSpec[] memory specs = Contracts.all();
+        bytes32 catalogs = keccak256(abi.encode(Contracts.addressOf(specs[0])));
+        bytes32 smartSessions = keccak256(abi.encode(Contracts.SMART_SESSION));
+        for (uint256 i = 0; i < specs.length; ++i) {
+            bytes32 args = keccak256(specs[i].args);
+            assertTrue(specs[i].args.length == 0 || args == catalogs || args == smartSessions, specs[i].label);
+        }
     }
 
     function test_predictWritesBasesAddresses() public {
         new Status().predict();
 
         string memory json = vm.readFile("out/predicted/8453.json");
-        ContractSpec[] memory specs = Contracts.all(Contracts.base());
+        ContractSpec[] memory specs = Contracts.all();
         for (uint256 i = 0; i < specs.length; ++i) {
             assertEq(
                 vm.parseJsonAddress(json, string.concat(".['", specs[i].label, "'].address")),

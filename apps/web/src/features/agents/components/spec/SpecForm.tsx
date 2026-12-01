@@ -170,7 +170,8 @@ export function SpecForm(
           <span className="grid gap-0.5">
             <span className="text-[14px] font-semibold">Fine-tuning</span>
             <span className="text-label text-g-500">
-              Where it trades, price checks, slippage, trades and gas a day. Most people leave these.
+              Closed markets, stocks it only holds, where it trades, the price check, trades and gas a day. Most people
+              leave these.
             </span>
           </span>
           <Icon
@@ -180,7 +181,18 @@ export function SpecForm(
           />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="border-t border-g-100">{fineTuning.map(row)}</div>
+          <div className="border-t border-g-100">
+            <div className="border-b border-g-100 px-[18px] py-4">
+              <TradeEditor
+                id="trade"
+                parts={["markets", "held"]}
+                context={context}
+                problemOf={(field) => problemOf("trade", field)}
+                onSpecChange={onChange}
+              />
+            </div>
+            {fineTuning.map(row)}
+          </div>
         </CollapsibleContent>
       </Collapsible>
     </div>

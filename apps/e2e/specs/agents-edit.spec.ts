@@ -24,7 +24,7 @@ test.describe("edit rules: the rules step", () => {
   test("a change is marked on its rule and read back as the rules it would have", async ({ page, funded: _ }) => {
     await editAgent(page)
 
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
 
     // The daily budget is part of the trade policy, marked under its limits, where the field is.
     await expect(page.getByRole("region", { name: "Its limits" })).toContainText("Tighter")
@@ -36,11 +36,11 @@ test.describe("edit rules: the rules step", () => {
 
   test("Undo changes puts back the rules in force", async ({ page, funded: _funded }) => {
     await editAgent(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
 
     await page.getByRole("button", { name: "Undo changes" }).click()
 
-    await expect(page.getByRole("textbox", { name: "Daily budget" })).toHaveValue("250")
+    await expect(page.getByRole("textbox", { name: "Most a day" })).toHaveValue("500")
     await expect(page.getByRole("button", { name: "Review changes" })).toBeDisabled()
   })
 
@@ -66,12 +66,12 @@ test.describe("edit rules: the rules step", () => {
 test.describe("edit rules: review", () => {
   test("a lower budget is tighter and only narrows what it can do", async ({ page, funded: _funded }) => {
     await editAgent(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
 
     await page.getByRole("button", { name: "Review changes" }).click()
 
     await expect(page.getByText("1 tighter")).toBeVisible()
-    await expect(changeRows(page)).toHaveText([/^Daily budget\s*\$250\s*\$100\s*Tighter$/])
+    await expect(changeRows(page)).toHaveText([/^Most a day\s*\$500\s*\$100\s*Tighter$/])
     await expect(page.getByText(
       "Overall this only narrows what it can do. Every change is locked on Base with Face ID and applies once it lands."
     )).toBeVisible()
@@ -85,7 +85,9 @@ test.describe("edit rules: review", () => {
     await page.getByRole("button", { name: "Review changes" }).click()
 
     await expect(page.getByText("1 looser")).toBeVisible()
-    await expect(changeRows(page)).toHaveText([/^Stocks and direction\s*Stocks\s*NVIDIA\s*Apple and NVIDIA\s*Looser$/])
+    await expect(changeRows(page)).toHaveText([
+      /^Stocks and direction\s*Can trade\s*NVIDIA\s*Apple and NVIDIA\s*Looser$/
+    ])
     await expect(page.getByText(
       "Overall this gives Edited one more room. Every change is locked on Base with Face ID and applies once it lands."
     )).toBeVisible()
@@ -95,30 +97,30 @@ test.describe("edit rules: review", () => {
     await editAgent(page, "Stop-loss guard", ["AAPL Apple"])
     await page.getByRole("switch", { name: "Max in one stock" }).click()
     await openFineTuning(page)
-    await page.getByRole("switch", { name: "Weekly slippage" }).click()
+    await page.getByRole("switch", { name: "Fair price" }).click()
 
     await page.getByRole("button", { name: "Review changes" }).click()
 
     await expect(page.getByText("1 tighter, 1 looser")).toBeVisible()
     await expect(changeRows(page)).toHaveText([
-      /^Max in one stock\s*30%\s*New$/,
-      /^Weekly slippage\s*\$[\d.]+\s*Removed$/
+      /^Fair price.*1%\s*Removed$/,
+      /^Max in one stock\s*30%\s*New$/
     ])
   })
 
   test("Back to rules keeps the change", async ({ page, funded: _funded }) => {
     await editAgent(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
     await page.getByRole("button", { name: "Review changes" }).click()
 
     await page.getByRole("button", { name: "Back to rules" }).click()
 
-    await expect(page.getByRole("textbox", { name: "Daily budget" })).toHaveValue("100")
+    await expect(page.getByRole("textbox", { name: "Most a day" })).toHaveValue("100")
   })
 
   test("the close button goes back to the rules", async ({ page, funded: _funded }) => {
     await editAgent(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
     await page.getByRole("button", { name: "Review changes" }).click()
 
     await page.getByRole("button", { name: "Back to the rules" }).click()
@@ -130,7 +132,7 @@ test.describe("edit rules: review", () => {
 test.describe("edit rules: lock with Face ID", () => {
   test("the new rules land and the agent's page shows them", async ({ page, funded: _funded }) => {
     const { id } = await editAgent(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
     await page.getByRole("button", { name: "Review changes" }).click()
 
     await page.getByRole("button", { name: "Lock new rules with Face ID" }).click()
@@ -143,7 +145,7 @@ test.describe("edit rules: lock with Face ID", () => {
 
   test("the history gains a session that says what changed", async ({ page, funded: _funded }) => {
     await editAgent(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
     await page.getByRole("button", { name: "Review changes" }).click()
     await page.getByRole("button", { name: "Lock new rules with Face ID" }).click()
 
@@ -157,7 +159,7 @@ test.describe("edit rules: lock with Face ID", () => {
 
   test("a cancelled Face ID changes nothing and says so", async ({ page, authenticator, funded: _ }) => {
     await editAgent(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
     await page.getByRole("button", { name: "Review changes" }).click()
     await authenticator.setVerified(false)
 
@@ -167,12 +169,12 @@ test.describe("edit rules: lock with Face ID", () => {
       .toBeVisible()
     await expect(page.getByRole("button", { name: "Try Face ID again" })).toBeVisible()
     await page.getByRole("main").getByRole("link", { name: "Edited one" }).click()
-    await expect(aDay(page)).toHaveText(/\$250/)
+    await expect(aDay(page)).toHaveText(/\$500/)
   })
 
   test("after a cancelled Face ID, trying again locks the change", async ({ page, authenticator, funded: _ }) => {
     const { id } = await editAgent(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("100")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("100")
     await page.getByRole("button", { name: "Review changes" }).click()
     await authenticator.setVerified(false)
     await page.getByRole("button", { name: "Lock new rules with Face ID" }).click()

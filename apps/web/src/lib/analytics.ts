@@ -1,7 +1,7 @@
 // Product analytics (PostHog), loaded only when `analyticsSetup` says this page reports. Until then, and always when
 // it doesn't, every call here does nothing; events sent while PostHog loads wait for it.
 import { toCapture } from "@bluechip/domain/analytics/Events"
-import type { CommonProperties } from "@bluechip/domain/analytics/Properties"
+import { type CommonProperties, RELEASE } from "@bluechip/domain/analytics/Properties"
 import type { WebEvent } from "@bluechip/domain/analytics/WebEvents"
 import type { PostHog } from "posthog-js"
 import { type AnalyticsSetup, posthogConfig } from "./analyticsSetup.ts"
@@ -22,7 +22,8 @@ const withPostHog = (use: (posthog: PostHog) => void) => {
 const commonProperties = (setup: AnalyticsSetup): CommonProperties => ({
   network: setup.network,
   environment: setup.environment,
-  app_version: setup.appVersion
+  app_version: setup.appVersion,
+  release: RELEASE
 })
 
 let previousPathname: string | undefined

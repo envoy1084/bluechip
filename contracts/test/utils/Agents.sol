@@ -1,61 +1,93 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {TradeConfig} from "../../src/lib/TradeConfig.sol";
+import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {Catalog} from "../../src/lib/Catalog.sol";
+import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
 import {Base} from "./Base.sol";
+import {Rules} from "./Rules.sol";
 
-/// @notice Agents' trading configurations for the tests, built as the owner signs them (`TradeConfig.Init`).
-/// `momentum` is the worked example of `research/v1/03-trade-policy.md`.
+/// @notice Momentum, the worked example of `research/v1/03-trade-policy.md`, on Base's addresses: its catalog and its
+/// configuration, as the integration and fork tests use them.
 library Agents {
     bytes32 internal constant MOMENTUM = keccak256("agent: momentum");
 
-    /// @notice Mode both; at most $500 of one stock per operation and $2,000 of buys a day; 4 pairs; NVDA, MSTR, AAPL
-    /// and TSLA; their USDC pools, USDC/cbBTC and cbBTC/MSTR; MetaDEX (single and paths), Kyber and 0x.
-    function momentum() internal pure returns (TradeConfig.Init memory init) {
-        init.version = TradeConfig.VERSION;
-        init.settings =
-            TradeConfig.Settings({mode: TradeConfig.BOTH, maxPairs: 4, maxUsdcIn: 500e6, dailyBudget: 2000e6});
-        init.agent = MOMENTUM;
+    /// @notice What the catalog's venues are, by index.
+    uint8 internal constant METADEX = 0;
+    uint8 internal constant KYBER = 1;
+    uint8 internal constant ZEROX = 2;
 
-        init.stocks = new address[](4);
-        init.stocks[0] = Base.NVDA;
-        init.stocks[1] = Base.MSTR;
-        init.stocks[2] = Base.AAPL;
-        init.stocks[3] = Base.TSLA;
+    /// @notice The contracts a catalog lists for each venue.
+    struct Adapters {
+        address slipstream;
+        address kyber;
+        address zeroEx;
+    }
 
-        init.pools = new TradeConfig.Pool[](5);
-        init.pools[0] = TradeConfig.Pool(Base.USDC, Base.NVDA, Base.STOCK_USDC_SPACING);
-        init.pools[1] = TradeConfig.Pool(Base.USDC, Base.MSTR, Base.STOCK_USDC_SPACING);
-        init.pools[2] = TradeConfig.Pool(Base.USDC, Base.AAPL, Base.STOCK_USDC_SPACING);
-        init.pools[3] = TradeConfig.Pool(Base.USDC, Base.CBBTC, Base.USDC_CBBTC_SPACING);
-        init.pools[4] = TradeConfig.Pool(Base.CBBTC, Base.MSTR, Base.CBBTC_MSTR_SPACING);
-
-        init.venues = new TradeConfig.Venue[](3);
-        init.venues[0] = TradeConfig.Venue(
-            TradeConfig.SLIPSTREAM, TradeConfig.SINGLE | TradeConfig.PATH, Base.METADEX_ROUTER, address(0)
+    /// @notice Momentum's Slipstream pools: NVDA, MSTR and AAPL against USDC, USDC/cbBTC and cbBTC/MSTR, 16 bytes each,
+    /// as `SlipstreamVenue`'s settings list them after their shapes byte.
+    function momentumPools() internal pure returns (bytes memory) {
+        return abi.encodePacked(
+            SlipstreamCalls.poolKey(Base.USDC, Base.NVDA, Base.STOCK_USDC_SPACING),
+            SlipstreamCalls.poolKey(Base.USDC, Base.MSTR, Base.STOCK_USDC_SPACING),
+            SlipstreamCalls.poolKey(Base.USDC, Base.AAPL, Base.STOCK_USDC_SPACING),
+            SlipstreamCalls.poolKey(Base.USDC, Base.CBBTC, Base.USDC_CBBTC_SPACING),
+            SlipstreamCalls.poolKey(Base.CBBTC, Base.MSTR, Base.CBBTC_MSTR_SPACING)
         );
-        init.venues[1] = TradeConfig.Venue(TradeConfig.KYBER, 0, Base.KYBER_ROUTER, address(0));
-        init.venues[2] = TradeConfig.Venue(TradeConfig.ZEROX, 0, Base.ALLOWANCE_HOLDER, Base.SETTLER);
     }
 
-    /// @notice Momentum in another direction.
-    function withMode(TradeConfig.Init memory init, uint8 mode) internal pure returns (TradeConfig.Init memory) {
-        init.settings.mode = mode;
-        return init;
-    }
-
-    /// @notice Momentum with only MetaDEX, allowing `shapes`.
-    function slipstreamOnly(TradeConfig.Init memory init, uint8 shapes)
+    /// @notice A catalog of Base's USDC and NVDA, MSTR, AAPL and TSLA (each a US equity on its Chainlink feed, in
+    /// `feeds`' order), with MetaDEX (single pools and paths, Momentum's pools), Kyber and 0x.
+    function catalog(Adapters memory adapters, address sequencerFeed, address[4] memory feeds)
         internal
         pure
-        returns (TradeConfig.Init memory)
+        returns (Catalog.Init memory init)
     {
-        init.venues = new TradeConfig.Venue[](1);
-        init.venues[0] = TradeConfig.Venue(TradeConfig.SLIPSTREAM, shapes, Base.METADEX_ROUTER, address(0));
-        return init;
+        init.version = Catalog.VERSION;
+        init.cash = Base.USDC;
+        init.sequencerFeed = sequencerFeed;
+        init.sequencerGrace = 1 hours;
+        address[4] memory stocks = [Base.NVDA, Base.MSTR, Base.AAPL, Base.TSLA];
+        init.assets = new Catalog.Asset[](4);
+        for (uint256 i; i < 4; ++i) {
+            init.assets[i] = Catalog.Asset(stocks[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, feeds[i]));
+        }
+        init.venues = new Catalog.Venue[](3);
+        init.venues[METADEX] =
+            Catalog.Venue(adapters.slipstream, Base.METADEX_ROUTER, abi.encodePacked(uint8(3), momentumPools()));
+        init.venues[KYBER] = Catalog.Venue(adapters.kyber, Base.KYBER_ROUTER, "");
+        init.venues[ZEROX] = Catalog.Venue(adapters.zeroEx, Base.ALLOWANCE_HOLDER, abi.encodePacked(Base.SETTLER));
     }
 
-    function encode(TradeConfig.Init memory init) internal pure returns (bytes memory) {
-        return abi.encode(init);
+    /// @notice Momentum on `catalog`: both ways over its four stocks, every venue, at most $500 of cash per
+    /// operation and $2,000 of buys a day, 4 legs; trades of $5 to $1,000, a 1% collar (0.5% paused) and $40 of
+    /// slippage a week (opaque venues need a loss bound), in the traded scope.
+    function momentum(address catalogAddress, address ruleSet, address hook)
+        internal
+        pure
+        returns (AgentConfig.Init memory init)
+    {
+        init.version = AgentConfig.VERSION;
+        init.catalog = catalogAddress;
+        init.hook = hook;
+        init.agent = MOMENTUM;
+        init.mode = AgentConfig.BOTH;
+        init.scope = AgentConfig.TRADED;
+        init.prices = AgentConfig.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
+        init.maxLegs = 4;
+        init.assets = new uint8[](4);
+        (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) = (0, 1, 2, 3);
+        init.tradable = 0xf;
+        init.venues = new uint8[](3);
+        (init.venues[0], init.venues[1], init.venues[2]) = (METADEX, KYBER, ZEROX);
+        init.maxCashIn = 500e6;
+        init.dailyCash = 2000e6;
+        init.ruleSets = new AgentConfig.RuleSet[](1);
+        init.ruleSets[0] = AgentConfig.RuleSet(
+            ruleSet,
+            abi.encodePacked(
+                Rules.tradeSize(5e18, 1000e18), Rules.fairPrice(100, 50), Rules.slippageBudget(40e18, 7 days)
+            )
+        );
     }
 }

@@ -3,13 +3,12 @@ import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { DIRECTION_LABELS } from "../../../model/fieldText.ts"
 
 const HELP: Readonly<Record<Direction, string>> = {
-  both: "It may buy and sell the stocks you pick.",
+  both: "It may buy and sell the stocks you pick. It comes with a weekly loss limit.",
   buy: "It only ever buys. It can never sell what you hold.",
-  sell: "It only ever sells, so it never spends your cash.",
-  rebalance: "It only trades to bring you back to your target mix, so it comes with one."
+  sell: "It only ever sells, so it never spends your cash. It comes with a weekly loss limit."
 }
 
-/** Which way it trades; rebalancing comes with a target mix. */
+/** Which way it trades; one that sells comes with a weekly loss limit. */
 export function DirectionField(
   { label, value, problem, onChange }: Readonly<{
     label: string

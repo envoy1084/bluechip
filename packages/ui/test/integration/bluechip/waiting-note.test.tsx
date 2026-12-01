@@ -25,7 +25,10 @@ describe("WaitingNote", () => {
         expected:
           "Waiting for sponsored gasThis month's sponsored gas is spent, and your gas setting doesn't pay from your cash. It tries again at 2:15 PM."
       },
-      { reason: "prices", expected: "Waiting for pricesPrices are paused or out of date. It tries again at 2:15 PM." },
+      {
+        reason: "prices",
+        expected: "Waiting for pricesMarkets are closed, or prices are out of date. It tries again at 2:15 PM."
+      },
       {
         reason: "gas",
         expected:

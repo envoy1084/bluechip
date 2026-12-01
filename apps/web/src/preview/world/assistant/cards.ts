@@ -142,7 +142,7 @@ export const makeCard = (mint: Mint, kind: CardKind, status: CardStatus, focus: 
     case "tradeSent":
       return trade("sent", `Done. ${cast.name} bought it within its rules.`)
     case "tradeAsking":
-      return trade("asking", `That's over ${cast.name}'s largest trade, so it needs your approval.`)
+      return trade("asking", `That's over what ${cast.name} may trade at once, so it needs your approval.`)
     case "tradeBlocked":
       return trade("blocked", `${cast.name}'s rules refused this one.`)
     case "tradeWaiting":
@@ -193,7 +193,7 @@ export const makeCard = (mint: Mint, kind: CardKind, status: CardStatus, focus: 
       return made(
         policyChangeCard(mint, cast, target, action),
         action === "update" ?
-          `Here's ${cast.name} with a smaller budget and largest trade.` :
+          `Here's ${cast.name} with less to spend a day and at once.` :
           action === "renew" ?
           `This renews ${cast.name} for another 90 days.` :
           `This removes ${target.name}. Your stocks and cash stay where they are.`,

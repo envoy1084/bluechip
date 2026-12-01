@@ -20,7 +20,7 @@ export interface PresetPickerProps {
    * spend lower. `onValueChange` still reports the preset.
    */
   readonly amounts?: Readonly<Record<LimitPresetName, PresetAmounts>>
-  /** Shows only the daily spend, for tight spaces like the limit editor. */
+  /** Shows only the daily spend, for tight spaces. */
   readonly compact?: boolean
   readonly className?: string
 }
@@ -68,7 +68,7 @@ export function PresetPicker(
                   <PresetValue value={formatDollars(shown.dailySpend)} unit="a day" />}
                 {!compact && (
                   <>
-                    <PresetValue value={formatDollars(shown.maxPerTrade)} unit="per trade" />
+                    <PresetValue value={formatDollars(shown.maxPerTrade)} unit="at once" />
                     {shown.maxInOneStock === undefined ?
                       null :
                       <PresetValue value={`${shown.maxInOneStock}%`} unit="max in one" />}

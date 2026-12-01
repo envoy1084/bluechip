@@ -89,7 +89,7 @@ export const batchApproval = (page: Page) => page.getByRole("region", { name: /^
  * the agent's id.
  */
 export const fireBatch = async (page: Page) => {
-  const agent = await createAgent(page, { stocks: ["NVDA NVIDIA", "AAPL Apple"], askAbove: 50 })
+  const agent = await createAgent(page, { stocks: ["NVDA NVIDIA", "AAPL Apple"], atOnce: 50 })
   const automation = await saveAskingBuy(page, {
     agentId: agent.id,
     name: "Split buy",

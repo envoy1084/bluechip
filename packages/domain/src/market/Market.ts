@@ -38,6 +38,25 @@ export const StockSymbol = Schema.Literals([
 export type StockSymbol = typeof StockSymbol.Type
 
 /**
+ * The stocks a catalog lists without a price feed: an agent may only buy or sell them against cash, never through an
+ * aggregator, and no rule that needs a price judges them. None today: every listed stock has a Chainlink feed.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const UNPRICED_STOCKS: ReadonlyArray<StockSymbol> = []
+
+/**
+ * Whether `symbol` has a price onchain, so the rules that value trades can judge it.
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.0
+ */
+export const isPriced = (symbol: StockSymbol): boolean => !UNPRICED_STOCKS.includes(symbol)
+
+/**
  * Where the US market's trading day stands. The stock tokens trade around the clock; this is about prices:
  * `regular`, `preMarket`, `afterHours` and `overnight` prices keep moving (Sunday 8 pm to Friday 8 pm New York),
  * `paused` ones don't (weekends and NYSE holidays), so a pool can drift from the last price.

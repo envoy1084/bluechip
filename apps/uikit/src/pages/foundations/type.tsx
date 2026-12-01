@@ -21,7 +21,7 @@ const SCALE = [
   ["body-lg", "16 / 1.55", "text-body-lg", "Base checks every trade against its limits before it happens."],
   ["body", "15 / 1.55", "text-body", "It can never send money out of your account."],
   ["body-sm", "14 / 1.5", "text-body-sm", "0.8268 shares at $181.42"],
-  ["label", "13 / 1.4", "text-label font-[550]", "Trade size"],
+  ["label", "13 / 1.4", "text-label font-[550]", "Most at once"],
   ["label-sm", "12.5 / 1.4", "text-label-sm text-g-500", "Only you see this."],
   ["caption", "12 / 1.4", "text-caption text-g-500", "2 min ago"],
   ["caption-sm", "11 / 1.35", "text-caption-sm text-g-500", "Prices from Chainlink"]

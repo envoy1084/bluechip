@@ -4,6 +4,7 @@ import type { Agent } from "@bluechip/domain/agents/Agent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { listNames } from "@bluechip/domain/policies/Format"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { hasPolicy } from "@bluechip/domain/policies/SpecEdits"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import type { IconName } from "@bluechip/ui/icons/icon"
@@ -71,10 +72,10 @@ export const agentIdeas = (agent: Agent, nameOf: (symbol: StockSymbol) => string
   const name = first === undefined ? null : nameOf(first)
   const tradeIdea: StartIdea | null = trading === undefined || name === null ?
     null :
+    hasPolicy(agent.spec, "rebalance") ?
+    { icon: "scales", ask: "Bring my mix back to its targets", hint: "Through its rules" } :
     trading.direction === "sell" ?
     { icon: "stocks", ask: `Sell $50 of ${name}`, hint: "Through its rules" } :
-    trading.direction === "rebalance" ?
-    { icon: "scales", ask: "Bring my mix back to its targets", hint: "Through its rules" } :
     { icon: "stocks", ask: `Buy $50 of ${name}`, hint: "Through its rules" }
 
   return [
@@ -96,5 +97,5 @@ export const agentRulesLine = (agent: Agent, nameOf: (symbol: StockSymbol) => st
   if (trading === undefined || trading.stocks.length === 0) return "It trades nothing yet."
 
   const what = `${DIRECTION[trading.direction]} ${listNames(trading.stocks.map(nameOf))}`
-  return size === undefined ? `${what}.` : `${what}, up to ${dollars(size.maxPerTrade)} a trade on its own.`
+  return size === undefined ? `${what}.` : `${what}, up to ${dollars(size.maxPerTrade)} at once on its own.`
 }

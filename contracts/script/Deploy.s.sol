@@ -20,7 +20,7 @@ contract Deploy is Script {
         }
         if (!Preflight.ok(Preflight.run(), block.chainid)) revert PreflightFailed(block.chainid);
 
-        ContractSpec[] memory specs = Contracts.all(Contracts.base());
+        ContractSpec[] memory specs = Contracts.all();
         vm.startBroadcast();
         for (uint256 i = 0; i < specs.length; ++i) {
             console2.log(specs[i].label, Contracts.deploy(specs[i]));

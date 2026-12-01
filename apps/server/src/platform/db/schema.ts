@@ -2,7 +2,7 @@
 export { accounts, passkeys, users } from "../../modules/accounts/tables.ts"
 export { activityItems } from "../../modules/activity/tables.ts"
 export { adminInvites, adminPasskeys, admins, adminSessions } from "../../modules/admin/tables.ts"
-export { agents, agentSessions, sessionKeys, sessionPolicies } from "../../modules/agents/tables.ts"
+export { agents, agentSessions, sessionKeys } from "../../modules/agents/tables.ts"
 export { assistantCards, conversations, messages, usageBudgets } from "../../modules/assistant/tables.ts"
 export { auditHeads } from "../../modules/audit/tables.ts"
 export { authChallenges, sessions } from "../../modules/auth/tables.ts"

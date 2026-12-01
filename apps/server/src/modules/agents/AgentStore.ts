@@ -6,15 +6,19 @@ import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { AgentId, UserId } from "@bluechip/domain/Ids"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { compareSpecs } from "@bluechip/domain/policies/Catalog"
+import { configOf } from "@bluechip/domain/policies/Policy"
 import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { TEMPLATES } from "@bluechip/domain/policies/Templates"
-import type { Venue } from "@bluechip/domain/policies/Venues"
+import { trade } from "@bluechip/domain/policies/Trade"
+import { tradeSize } from "@bluechip/domain/policies/TradeSize"
+import { usesAggregator, venues } from "@bluechip/domain/policies/Venues"
 import * as Grant from "@namera-ai/sdk/Grant"
 import { and, asc, count as countRows, eq, inArray, lt, max, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Struct from "effect/Struct"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
@@ -72,17 +76,19 @@ const templateOf = (template: string | null) =>
 
 // A spec as analytics sees it: its policies' ids, and its limits as ranges.
 const specFacts = (spec: AgentSpec) => {
-  const config = (id: string) =>
-    spec.policies.find((entry) => entry.id === id)?.config as Readonly<Record<string, unknown>> | undefined
-  const dollars = (value: unknown) => typeof value === "bigint" ? Number(value) / 1e6 : 0
-  const stocks = config("trade")?.["stocks"]
-  const venues = config("venues")?.["venues"]
+  const trading = configOf(spec.policies, trade)
+  const size = configOf(spec.policies, tradeSize)
+  const where = configOf(spec.policies, venues)?.venues ?? []
+  const dollars = (value: bigint | undefined) => value === undefined ? 0 : Number(value) / 1e6
   return {
     policies: spec.policies.map((entry) => entry.id),
-    venues: Array.isArray(venues) ? venues as ReadonlyArray<Venue> : [],
-    max_per_trade_bucket: usdBucket(dollars(config("tradeSize")?.["maxPerTrade"])),
-    daily_budget_bucket: usdBucket(dollars(config("trade")?.["dailyBudget"])),
-    stocks_count: Array.isArray(stocks) ? stocks.length : 0
+    venues: where,
+    direction: trading?.direction ?? "buy",
+    where: usesAggregator({ venues: where }) ? "best_price" as const : "aerodrome" as const,
+    trades_while_closed: trading?.tradeWhilePaused ?? false,
+    max_per_trade_bucket: usdBucket(dollars(size?.maxPerTrade)),
+    daily_budget_bucket: usdBucket(dollars(trading?.dailyBudget)),
+    stocks_count: trading?.stocks.length ?? 0
   }
 }
 
@@ -294,8 +300,13 @@ export class AgentStore extends Context.Service<AgentStore, {
           yield* analytics.capture(userId, {
             _tag: "agent_locked",
             template,
-            policies: session.spec.policies.map((entry) => entry.id),
-            venues: specFacts(session.spec).venues,
+            ...Struct.pick(specFacts(session.spec), [
+              "policies",
+              "venues",
+              "direction",
+              "where",
+              "trades_while_closed"
+            ]),
             is_first: (counts?.everLocked ?? 0) <= 1,
             seconds_from_created: Math.max(
               0,

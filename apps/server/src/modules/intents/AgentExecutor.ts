@@ -11,6 +11,7 @@ import type { Quote } from "@bluechip/domain/market/Market"
 import { fairPrice } from "@bluechip/domain/policies/FairPrice"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { scopeOf } from "@bluechip/domain/policies/Scope"
+import { trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { venues } from "@bluechip/domain/policies/Venues"
 import * as Grant from "@namera-ai/sdk/Grant"
@@ -203,7 +204,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
           return { decision: { _tag: "OverLargestTrade", maxPerTrade: largest } } satisfies Decided
         }
 
-        const tradesWhilePaused = configOf(spec.policies, fairPrice)?.tradeWhilePaused ?? false
+        const tradesWhilePaused = configOf(spec.policies, trade)?.tradeWhilePaused ?? false
         if (quotes.some((quote) => quote.reference.status === "stale")) {
           return waitFor("pricesStale", DateTime.addDuration(now, RETRY.pricesStale))
         }
@@ -220,7 +221,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         }
 
         // Each leg's route across the venues the agent may use, never looser than its collar.
-        const allowed = configOf(spec.policies, venues)?.venues ?? ["single"]
+        const allowed = configOf(spec.policies, venues)?.venues ?? ["pools"]
         const collarBps = configOf(spec.policies, fairPrice)?.collarBps ?? DEFAULT_COLLAR_BPS
         const planned = yield* Effect.forEach(options.legs, (leg) =>
           planner.plan({

@@ -31,7 +31,7 @@ contract Status is Script {
         console2.log("  namera v2         ", checks.namera);
         console2.log("  b20 stocks        ", checks.b20);
 
-        ContractSpec[] memory specs = Contracts.all(network(operator));
+        ContractSpec[] memory specs = Contracts.all();
         uint256 missing = 0;
         for (uint256 i = 0; i < specs.length; ++i) {
             address target = Contracts.addressOf(specs[i]);
@@ -51,7 +51,7 @@ contract Status is Script {
     function record(address operator) external {
         string memory contracts = "contracts";
         string memory json = "";
-        ContractSpec[] memory specs = Contracts.all(network(operator));
+        ContractSpec[] memory specs = Contracts.all();
         for (uint256 i = 0; i < specs.length; ++i) {
             json = _record(contracts, json, specs[i]);
         }
@@ -73,7 +73,7 @@ contract Status is Script {
     function predict() external {
         string memory contracts = "predicted";
         string memory json = "";
-        ContractSpec[] memory specs = Contracts.all(Contracts.base());
+        ContractSpec[] memory specs = Contracts.all();
         for (uint256 i = 0; i < specs.length; ++i) {
             string memory key = specs[i].label;
             vm.serializeString(key, "artifact", specs[i].artifact);
@@ -90,7 +90,7 @@ contract Status is Script {
     function predictPaper(address operator) external {
         string memory contracts = "contracts";
         string memory json = "";
-        ContractSpec[] memory specs = Contracts.all(PaperExchange.network(operator));
+        ContractSpec[] memory specs = Contracts.all();
         for (uint256 i = 0; i < specs.length; ++i) {
             string memory key = specs[i].label;
             json =

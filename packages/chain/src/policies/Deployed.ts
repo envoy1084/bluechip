@@ -7,6 +7,171 @@
 import type { Address } from "viem"
 
 /**
+ * `Catalogs` (`bluechip.catalogs.v1`): its address on Base and the devnet.
+ *
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.0
+ */
+export const catalogs: Address = "0x4F5e6f738B4B6d07745ca59bb4fF9Bee2474994c"
+
+/**
+ * `Catalogs`'s ABI.
+ *
+ * @stability unstable
+ * @category abis
+ * @since 0.0.0
+ */
+export const catalogsAbi = [
+  {
+    "type": "function",
+    "name": "addressOf",
+    "inputs": [{ "name": "initData", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [{ "name": "catalog", "type": "address", "internalType": "address" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isCatalog",
+    "inputs": [{ "name": "catalog", "type": "address", "internalType": "address" }],
+    "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "publish",
+    "inputs": [{ "name": "initData", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [{ "name": "catalog", "type": "address", "internalType": "address" }],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "event",
+    "name": "CatalogPublished",
+    "inputs": [{ "name": "catalog", "type": "address", "indexed": true, "internalType": "address" }],
+    "anonymous": false
+  },
+  {
+    "type": "error",
+    "name": "InvalidAsset",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidDecimals",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidPrice",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidVenue",
+    "inputs": [{ "name": "target", "type": "address", "internalType": "address" }]
+  },
+  { "type": "error", "name": "TooManyEntries", "inputs": [] },
+  {
+    "type": "error",
+    "name": "UnsupportedVersion",
+    "inputs": [{ "name": "version", "type": "uint8", "internalType": "uint8" }]
+  }
+] as const
+
+/**
+ * `KyberVenue` (`bluechip.kyber-venue.v1`): its address on Base and the devnet.
+ *
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.0
+ */
+export const kyberVenue: Address = "0xf25067a26e125CaF78f85beF08376DBb9B863711"
+
+/**
+ * `KyberVenue`'s ABI.
+ *
+ * @stability unstable
+ * @category abis
+ * @since 0.0.0
+ */
+export const kyberVenueAbi = [{
+  "type": "function",
+  "name": "allowances",
+  "inputs": [
+    { "name": "", "type": "address", "internalType": "address" },
+    {
+      "name": "",
+      "type": "tuple[]",
+      "internalType": "struct IVenue.Call[]",
+      "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+        "name": "data",
+        "type": "bytes",
+        "internalType": "bytes"
+      }]
+    },
+    { "name": "", "type": "address", "internalType": "address" },
+    { "name": "", "type": "bytes", "internalType": "bytes" }
+  ],
+  "outputs": [{
+    "name": "",
+    "type": "tuple[]",
+    "internalType": "struct IVenue.Allowance[]",
+    "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+      "name": "query",
+      "type": "bytes",
+      "internalType": "bytes"
+    }]
+  }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "opaque",
+  "inputs": [],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "read",
+  "inputs": [
+    { "name": "target", "type": "address", "internalType": "address" },
+    {
+      "name": "setup",
+      "type": "tuple[]",
+      "internalType": "struct IVenue.Call[]",
+      "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+        "name": "data",
+        "type": "bytes",
+        "internalType": "bytes"
+      }]
+    },
+    { "name": "data", "type": "bytes", "internalType": "bytes" },
+    { "name": "account", "type": "address", "internalType": "address" },
+    { "name": "", "type": "bytes", "internalType": "bytes" }
+  ],
+  "outputs": [{ "name": "ok", "type": "bool", "internalType": "bool" }, {
+    "name": "leg",
+    "type": "tuple",
+    "internalType": "struct IVenue.Leg",
+    "components": [{ "name": "tokenIn", "type": "address", "internalType": "address" }, {
+      "name": "tokenOut",
+      "type": "address",
+      "internalType": "address"
+    }, { "name": "amountIn", "type": "uint256", "internalType": "uint256" }]
+  }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "validateSettings",
+  "inputs": [{ "name": "", "type": "address", "internalType": "address" }, {
+    "name": "settings",
+    "type": "bytes",
+    "internalType": "bytes"
+  }],
+  "outputs": [],
+  "stateMutability": "pure"
+}, { "type": "error", "name": "InvalidSettings", "inputs": [] }] as const
+
+/**
  * `RecoveryDelayPolicy` (`bluechip.recovery-delay-policy.v1`): its address on Base and the devnet.
  *
  * @stability unstable
@@ -174,103 +339,248 @@ export const recoveryDelayPolicyAbi = [
 ] as const
 
 /**
- * `TradeGuard` (`bluechip.trade-guard.v1`): its address on Base and the devnet.
+ * `SlipstreamVenue` (`bluechip.slipstream-venue.v1`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0x7813220c951b38E0AB79b14a58eD7Da38E06A082"
+export const slipstreamVenue: Address = "0xA7aDb2CFD25218fA242139461049b4ca2558a665"
 
 /**
- * `TradeGuard`'s ABI.
+ * `SlipstreamVenue`'s ABI.
  *
  * @stability unstable
  * @category abis
  * @since 0.0.0
  */
-export const tradeGuardAbi = [
-  {
-    "type": "constructor",
-    "inputs": [{ "name": "usdc", "type": "address", "internalType": "address" }, {
-      "name": "sequencerFeed",
+export const slipstreamVenueAbi = [{
+  "type": "function",
+  "name": "MAX_POOLS",
+  "inputs": [],
+  "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+  "stateMutability": "view"
+}, {
+  "type": "function",
+  "name": "PATH",
+  "inputs": [],
+  "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
+  "stateMutability": "view"
+}, {
+  "type": "function",
+  "name": "SINGLE",
+  "inputs": [],
+  "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
+  "stateMutability": "view"
+}, {
+  "type": "function",
+  "name": "allowances",
+  "inputs": [
+    { "name": "", "type": "address", "internalType": "address" },
+    {
+      "name": "",
+      "type": "tuple[]",
+      "internalType": "struct IVenue.Call[]",
+      "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+        "name": "data",
+        "type": "bytes",
+        "internalType": "bytes"
+      }]
+    },
+    { "name": "", "type": "address", "internalType": "address" },
+    { "name": "", "type": "bytes", "internalType": "bytes" }
+  ],
+  "outputs": [{
+    "name": "",
+    "type": "tuple[]",
+    "internalType": "struct IVenue.Allowance[]",
+    "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+      "name": "query",
+      "type": "bytes",
+      "internalType": "bytes"
+    }]
+  }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "opaque",
+  "inputs": [],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "poolKey",
+  "inputs": [{ "name": "tokenA", "type": "address", "internalType": "address" }, {
+    "name": "tokenB",
+    "type": "address",
+    "internalType": "address"
+  }, { "name": "tickSpacing", "type": "int24", "internalType": "int24" }],
+  "outputs": [{ "name": "", "type": "bytes16", "internalType": "bytes16" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "read",
+  "inputs": [
+    { "name": "target", "type": "address", "internalType": "address" },
+    {
+      "name": "setup",
+      "type": "tuple[]",
+      "internalType": "struct IVenue.Call[]",
+      "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+        "name": "data",
+        "type": "bytes",
+        "internalType": "bytes"
+      }]
+    },
+    { "name": "data", "type": "bytes", "internalType": "bytes" },
+    { "name": "account", "type": "address", "internalType": "address" },
+    { "name": "settings", "type": "bytes", "internalType": "bytes" }
+  ],
+  "outputs": [{ "name": "ok", "type": "bool", "internalType": "bool" }, {
+    "name": "leg",
+    "type": "tuple",
+    "internalType": "struct IVenue.Leg",
+    "components": [{ "name": "tokenIn", "type": "address", "internalType": "address" }, {
+      "name": "tokenOut",
       "type": "address",
       "internalType": "address"
-    }, { "name": "sequencerGrace", "type": "uint256", "internalType": "uint256" }],
-    "stateMutability": "nonpayable"
-  },
+    }, { "name": "amountIn", "type": "uint256", "internalType": "uint256" }]
+  }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "validateSettings",
+  "inputs": [{ "name": "", "type": "address", "internalType": "address" }, {
+    "name": "settings",
+    "type": "bytes",
+    "internalType": "bytes"
+  }],
+  "outputs": [],
+  "stateMutability": "pure"
+}, { "type": "error", "name": "InvalidSettings", "inputs": [] }] as const
+
+/**
+ * `StandardRules` (`bluechip.standard-rules.v1`): its address on Base and the devnet.
+ *
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.0
+ */
+export const standardRules: Address = "0xDD2F5C13f43c6196Cf81c75E296e2d11AF373ddD"
+
+/**
+ * `StandardRules`'s ABI.
+ *
+ * @stability unstable
+ * @category abis
+ * @since 0.0.0
+ */
+export const standardRulesAbi = [
   {
     "type": "function",
-    "name": "SEQUENCER_FEED",
+    "name": "CASH_RESERVE",
     "inputs": [],
-    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
+    "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "SEQUENCER_GRACE",
+    "name": "FAIR_PRICE",
     "inputs": [],
-    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "USDC",
+    "name": "REBALANCE",
     "inputs": [],
-    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
+    "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "configOf",
-    "inputs": [{ "name": "id", "type": "bytes32", "internalType": "bytes32" }, {
-      "name": "multiplexer",
-      "type": "address",
-      "internalType": "address"
-    }, { "name": "account", "type": "address", "internalType": "address" }],
-    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
+    "name": "SLIPPAGE_BUDGET",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
     "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "initializeWithMultiplexer",
-    "inputs": [{ "name": "account", "type": "address", "internalType": "address" }, {
-      "name": "id",
-      "type": "bytes32",
-      "internalType": "bytes32"
-    }, { "name": "initData", "type": "bytes", "internalType": "bytes" }],
+    "name": "STOCK_CAP",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "STOP_LOSS_FLOOR",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "TRADE_SIZE",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "UNIT_LIMITS",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint8", "internalType": "uint8" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "check",
+    "inputs": [
+      { "name": "key", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "account", "type": "address", "internalType": "address" },
+      { "name": "rules", "type": "bytes", "internalType": "bytes" },
+      {
+        "name": "outcome",
+        "type": "tuple",
+        "internalType": "struct Outcome",
+        "components": [
+          { "name": "cashBefore", "type": "uint256", "internalType": "uint256" },
+          { "name": "cashAfter", "type": "uint256", "internalType": "uint256" },
+          { "name": "cashDecimals", "type": "uint256", "internalType": "uint256" },
+          { "name": "cashPrice", "type": "uint256", "internalType": "uint256" },
+          {
+            "name": "holdings",
+            "type": "tuple[]",
+            "internalType": "struct Holding[]",
+            "components": [
+              { "name": "index", "type": "uint256", "internalType": "uint256" },
+              { "name": "token", "type": "address", "internalType": "address" },
+              { "name": "decimals", "type": "uint256", "internalType": "uint256" },
+              { "name": "before", "type": "uint256", "internalType": "uint256" },
+              { "name": "afterward", "type": "uint256", "internalType": "uint256" },
+              { "name": "price", "type": "uint256", "internalType": "uint256" }
+            ]
+          },
+          { "name": "priced", "type": "bool", "internalType": "bool" },
+          { "name": "totalBefore", "type": "uint256", "internalType": "uint256" },
+          { "name": "totalAfter", "type": "uint256", "internalType": "uint256" },
+          { "name": "lost", "type": "uint256", "internalType": "uint256" },
+          { "name": "traded", "type": "uint256", "internalType": "uint256" },
+          { "name": "paused", "type": "bool", "internalType": "bool" },
+          { "name": "time", "type": "uint256", "internalType": "uint256" }
+        ]
+      }
+    ],
     "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "postCheck",
-    "inputs": [{ "name": "id", "type": "bytes32", "internalType": "bytes32" }, {
-      "name": "account",
-      "type": "address",
-      "internalType": "address"
-    }, { "name": "context", "type": "bytes", "internalType": "bytes" }],
-    "outputs": [],
-    "stateMutability": "nonpayable"
-  },
-  {
-    "type": "function",
-    "name": "preCheck",
-    "inputs": [{ "name": "id", "type": "bytes32", "internalType": "bytes32" }, {
-      "name": "account",
-      "type": "address",
-      "internalType": "address"
-    }, { "name": "execData", "type": "bytes", "internalType": "bytes" }],
-    "outputs": [{ "name": "context", "type": "bytes", "internalType": "bytes" }],
     "stateMutability": "nonpayable"
   },
   {
     "type": "function",
     "name": "slippageLedger",
-    "inputs": [{ "name": "agent", "type": "bytes32", "internalType": "bytes32" }, {
-      "name": "multiplexer",
-      "type": "address",
-      "internalType": "address"
+    "inputs": [{ "name": "guard", "type": "address", "internalType": "address" }, {
+      "name": "key",
+      "type": "bytes32",
+      "internalType": "bytes32"
     }, { "name": "account", "type": "address", "internalType": "address" }],
     "outputs": [{ "name": "used", "type": "uint256", "internalType": "uint256" }, {
       "name": "updatedAt",
@@ -281,60 +591,56 @@ export const tradeGuardAbi = [
   },
   {
     "type": "function",
-    "name": "supportsInterface",
-    "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
-    "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
-    "stateMutability": "pure"
+    "name": "unitsMoved",
+    "inputs": [
+      { "name": "guard", "type": "address", "internalType": "address" },
+      { "name": "key", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "token", "type": "address", "internalType": "address" },
+      { "name": "account", "type": "address", "internalType": "address" },
+      { "name": "day", "type": "uint256", "internalType": "uint256" }
+    ],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
   },
   {
-    "type": "event",
-    "name": "PolicySet",
-    "inputs": [{ "name": "id", "type": "bytes32", "indexed": false, "internalType": "bytes32" }, {
-      "name": "multiplexer",
-      "type": "address",
-      "indexed": false,
-      "internalType": "address"
-    }, { "name": "account", "type": "address", "indexed": false, "internalType": "address" }],
-    "anonymous": false
+    "type": "function",
+    "name": "validate",
+    "inputs": [{ "name": "rules", "type": "bytes", "internalType": "bytes" }, {
+      "name": "assets",
+      "type": "tuple[]",
+      "internalType": "struct IRuleSet.AssetInfo[]",
+      "components": [{ "name": "priced", "type": "bool", "internalType": "bool" }, {
+        "name": "tradable",
+        "type": "bool",
+        "internalType": "bool"
+      }]
+    }, { "name": "", "type": "uint8", "internalType": "uint8" }],
+    "outputs": [{ "name": "needs", "type": "uint256", "internalType": "uint256" }, {
+      "name": "bounds",
+      "type": "uint256",
+      "internalType": "uint256"
+    }],
+    "stateMutability": "pure"
   },
   {
     "type": "error",
     "name": "AboveFloor",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
-  {
-    "type": "error",
-    "name": "AllowanceLeft",
-    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }, {
-      "name": "spender",
-      "type": "address",
-      "internalType": "address"
-    }]
-  },
-  { "type": "error", "name": "CashWithoutStock", "inputs": [] },
-  {
-    "type": "error",
-    "name": "InvalidMarket",
-    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
-  },
-  { "type": "error", "name": "InvalidMode", "inputs": [{ "name": "mode", "type": "uint8", "internalType": "uint8" }] },
-  { "type": "error", "name": "InvalidPriceAges", "inputs": [] },
   { "type": "error", "name": "InvalidRule", "inputs": [{ "name": "kind", "type": "uint8", "internalType": "uint8" }] },
-  {
-    "type": "error",
-    "name": "InvalidScope",
-    "inputs": [{ "name": "scope", "type": "uint8", "internalType": "uint8" }]
-  },
   { "type": "error", "name": "LosesValue", "inputs": [] },
-  { "type": "error", "name": "MissingRule", "inputs": [{ "name": "kind", "type": "uint8", "internalType": "uint8" }] },
-  { "type": "error", "name": "NoCashSide", "inputs": [] },
   { "type": "error", "name": "NoProgress", "inputs": [] },
+  { "type": "error", "name": "NotNeeded", "inputs": [] },
   {
     "type": "error",
-    "name": "NotAllowedStock",
+    "name": "OverDailyUnits",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
-  { "type": "error", "name": "NotNeeded", "inputs": [] },
+  {
+    "type": "error",
+    "name": "OverOperationUnits",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
   { "type": "error", "name": "OverSlippageBudget", "inputs": [] },
   {
     "type": "error",
@@ -353,81 +659,42 @@ export const tradeGuardAbi = [
   },
   {
     "type": "error",
-    "name": "PausedTradingOff",
-    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
-  },
-  {
-    "type": "error",
-    "name": "PolicyNotInitialized",
-    "inputs": [{ "name": "id", "type": "bytes32", "internalType": "bytes32" }, {
-      "name": "multiplexer",
-      "type": "address",
-      "internalType": "address"
-    }, { "name": "account", "type": "address", "internalType": "address" }]
-  },
-  {
-    "type": "error",
-    "name": "PricesStale",
-    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
-  },
-  {
-    "type": "error",
-    "name": "ReadFailed",
-    "inputs": [{ "name": "target", "type": "address", "internalType": "address" }]
-  },
-  {
-    "type": "error",
-    "name": "ScopeTooNarrow",
-    "inputs": [{ "name": "kind", "type": "uint8", "internalType": "uint8" }]
-  },
-  { "type": "error", "name": "SequencerDown", "inputs": [] },
-  { "type": "error", "name": "TooManyMarkets", "inputs": [] },
-  {
-    "type": "error",
     "name": "TooSmall",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
   { "type": "error", "name": "UnderCashReserve", "inputs": [] },
   { "type": "error", "name": "UnfairPrice", "inputs": [] },
-  {
-    "type": "error",
-    "name": "UnsupportedCallType",
-    "inputs": [{ "name": "callType", "type": "bytes1", "internalType": "bytes1" }]
-  },
-  {
-    "type": "error",
-    "name": "UnsupportedVersion",
-    "inputs": [{ "name": "version", "type": "uint8", "internalType": "uint8" }]
-  },
-  {
-    "type": "error",
-    "name": "WrongDirection",
-    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
-  },
   { "type": "error", "name": "WrongWay", "inputs": [{ "name": "asset", "type": "address", "internalType": "address" }] }
 ] as const
 
 /**
- * `TradePolicy` (`bluechip.trade-policy.v1`): its address on Base and the devnet.
+ * `TradeGuard` (`bluechip.trade-guard.v1`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const tradePolicy: Address = "0x1D9021C28eD76f0F8aA3B4Db35F80aEb4E5C1e1D"
+export const tradeGuard: Address = "0x308bcb62c14e6AFC9612fB42cA896ac5e1bDd0E8"
 
 /**
- * `TradePolicy`'s ABI.
+ * `TradeGuard`'s ABI.
  *
  * @stability unstable
  * @category abis
  * @since 0.0.0
  */
-export const tradePolicyAbi = [
+export const tradeGuardAbi = [
   {
     "type": "constructor",
-    "inputs": [{ "name": "usdc", "type": "address", "internalType": "address" }],
+    "inputs": [{ "name": "catalogs", "type": "address", "internalType": "contract Catalogs" }],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "CATALOGS",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "address", "internalType": "contract Catalogs" }],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -438,9 +705,9 @@ export const tradePolicyAbi = [
   },
   {
     "type": "function",
-    "name": "USDC",
+    "name": "MAX_SETUP",
     "inputs": [],
-    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
     "stateMutability": "view"
   },
   {
@@ -463,7 +730,7 @@ export const tradePolicyAbi = [
       ]
     }],
     "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
-    "stateMutability": "nonpayable"
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -489,10 +756,32 @@ export const tradePolicyAbi = [
   },
   {
     "type": "function",
+    "name": "postCheck",
+    "inputs": [{ "name": "", "type": "bytes32", "internalType": "bytes32" }, {
+      "name": "account",
+      "type": "address",
+      "internalType": "address"
+    }, { "name": "context", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "preCheck",
+    "inputs": [{ "name": "id", "type": "bytes32", "internalType": "bytes32" }, {
+      "name": "account",
+      "type": "address",
+      "internalType": "address"
+    }, { "name": "execData", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [{ "name": "context", "type": "bytes", "internalType": "bytes" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "spent",
     "inputs": [
-      { "name": "id", "type": "bytes32", "internalType": "bytes32" },
-      { "name": "multiplexer", "type": "address", "internalType": "address" },
+      { "name": "agent", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "hook", "type": "address", "internalType": "address" },
       { "name": "account", "type": "address", "internalType": "address" },
       { "name": "time", "type": "uint256", "internalType": "uint256" }
     ],
@@ -519,30 +808,70 @@ export const tradePolicyAbi = [
   },
   {
     "type": "error",
-    "name": "InvalidMaxPairs",
-    "inputs": [{ "name": "maxPairs", "type": "uint8", "internalType": "uint8" }]
+    "name": "AllowanceLeft",
+    "inputs": [{ "name": "target", "type": "address", "internalType": "address" }, {
+      "name": "query",
+      "type": "bytes",
+      "internalType": "bytes"
+    }]
+  },
+  { "type": "error", "name": "CashWithoutAsset", "inputs": [] },
+  {
+    "type": "error",
+    "name": "CatalogNotPublished",
+    "inputs": [{ "name": "catalog", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidMaxLegs",
+    "inputs": [{ "name": "maxLegs", "type": "uint8", "internalType": "uint8" }]
   },
   { "type": "error", "name": "InvalidMode", "inputs": [{ "name": "mode", "type": "uint8", "internalType": "uint8" }] },
+  { "type": "error", "name": "InvalidPriceAges", "inputs": [] },
   {
     "type": "error",
-    "name": "InvalidPool",
-    "inputs": [{ "name": "tokenA", "type": "address", "internalType": "address" }, {
-      "name": "tokenB",
-      "type": "address",
-      "internalType": "address"
-    }, { "name": "tickSpacing", "type": "int24", "internalType": "int24" }]
+    "name": "InvalidRuleSet",
+    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }]
   },
   {
     "type": "error",
-    "name": "InvalidStock",
-    "inputs": [{ "name": "stock", "type": "address", "internalType": "address" }]
+    "name": "InvalidScope",
+    "inputs": [{ "name": "scope", "type": "uint8", "internalType": "uint8" }]
   },
   {
     "type": "error",
-    "name": "InvalidVenue",
-    "inputs": [{ "name": "target", "type": "address", "internalType": "address" }]
+    "name": "InvalidTradable",
+    "inputs": [{ "name": "tradable", "type": "uint32", "internalType": "uint32" }]
   },
-  { "type": "error", "name": "LimitTooLarge", "inputs": [] },
+  { "type": "error", "name": "LossUnbounded", "inputs": [] },
+  {
+    "type": "error",
+    "name": "NeedsNotMet",
+    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }, {
+      "name": "needs",
+      "type": "uint256",
+      "internalType": "uint256"
+    }]
+  },
+  { "type": "error", "name": "NoCashSide", "inputs": [] },
+  { "type": "error", "name": "NotAscending", "inputs": [] },
+  {
+    "type": "error",
+    "name": "NotInCatalog",
+    "inputs": [{ "name": "index", "type": "uint256", "internalType": "uint256" }]
+  },
+  {
+    "type": "error",
+    "name": "NotTradable",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  { "type": "error", "name": "OverDailyCash", "inputs": [] },
+  { "type": "error", "name": "OverMaxCash", "inputs": [] },
+  {
+    "type": "error",
+    "name": "PausedTradingOff",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
   {
     "type": "error",
     "name": "PolicyNotInitialized",
@@ -552,7 +881,34 @@ export const tradePolicyAbi = [
       "internalType": "address"
     }, { "name": "account", "type": "address", "internalType": "address" }]
   },
+  {
+    "type": "error",
+    "name": "PriceUnavailable",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "PricesStale",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "ReadFailed",
+    "inputs": [{ "name": "target", "type": "address", "internalType": "address" }]
+  },
+  { "type": "error", "name": "SalesUnbounded", "inputs": [] },
+  { "type": "error", "name": "SequencerDown", "inputs": [] },
   { "type": "error", "name": "TooManyEntries", "inputs": [] },
+  {
+    "type": "error",
+    "name": "UnpricedMove",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "UnreadableLeg",
+    "inputs": [{ "name": "call", "type": "uint256", "internalType": "uint256" }]
+  },
   {
     "type": "error",
     "name": "UnsupportedCallType",
@@ -562,5 +918,103 @@ export const tradePolicyAbi = [
     "type": "error",
     "name": "UnsupportedVersion",
     "inputs": [{ "name": "version", "type": "uint8", "internalType": "uint8" }]
+  },
+  {
+    "type": "error",
+    "name": "WrongDirection",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   }
 ] as const
+
+/**
+ * `ZeroExVenue` (`bluechip.zerox-venue.v1`): its address on Base and the devnet.
+ *
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.0
+ */
+export const zeroExVenue: Address = "0xA6F71F2D37567031204bBE7F6CCF51035538fb59"
+
+/**
+ * `ZeroExVenue`'s ABI.
+ *
+ * @stability unstable
+ * @category abis
+ * @since 0.0.0
+ */
+export const zeroExVenueAbi = [{
+  "type": "function",
+  "name": "allowances",
+  "inputs": [
+    { "name": "", "type": "address", "internalType": "address" },
+    {
+      "name": "",
+      "type": "tuple[]",
+      "internalType": "struct IVenue.Call[]",
+      "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+        "name": "data",
+        "type": "bytes",
+        "internalType": "bytes"
+      }]
+    },
+    { "name": "", "type": "address", "internalType": "address" },
+    { "name": "", "type": "bytes", "internalType": "bytes" }
+  ],
+  "outputs": [{
+    "name": "",
+    "type": "tuple[]",
+    "internalType": "struct IVenue.Allowance[]",
+    "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+      "name": "query",
+      "type": "bytes",
+      "internalType": "bytes"
+    }]
+  }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "opaque",
+  "inputs": [],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "read",
+  "inputs": [
+    { "name": "target", "type": "address", "internalType": "address" },
+    {
+      "name": "setup",
+      "type": "tuple[]",
+      "internalType": "struct IVenue.Call[]",
+      "components": [{ "name": "target", "type": "address", "internalType": "address" }, {
+        "name": "data",
+        "type": "bytes",
+        "internalType": "bytes"
+      }]
+    },
+    { "name": "data", "type": "bytes", "internalType": "bytes" },
+    { "name": "account", "type": "address", "internalType": "address" },
+    { "name": "settings", "type": "bytes", "internalType": "bytes" }
+  ],
+  "outputs": [{ "name": "ok", "type": "bool", "internalType": "bool" }, {
+    "name": "leg",
+    "type": "tuple",
+    "internalType": "struct IVenue.Leg",
+    "components": [{ "name": "tokenIn", "type": "address", "internalType": "address" }, {
+      "name": "tokenOut",
+      "type": "address",
+      "internalType": "address"
+    }, { "name": "amountIn", "type": "uint256", "internalType": "uint256" }]
+  }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "validateSettings",
+  "inputs": [{ "name": "", "type": "address", "internalType": "address" }, {
+    "name": "settings",
+    "type": "bytes",
+    "internalType": "bytes"
+  }],
+  "outputs": [],
+  "stateMutability": "pure"
+}, { "type": "error", "name": "InvalidSettings", "inputs": [] }] as const

@@ -54,7 +54,7 @@ export const Preset = Schema.Literals(["conservative", "balanced", "active"])
 export type Preset = typeof Preset.Type
 
 /**
- * What a template sets: its direction and trade count, whether it trades while prices are paused, the most it spends
+ * What a template sets: its direction and trade count, whether it trades while markets are closed, the most it spends
  * a day whatever the preset, the optional rules it carries, and the ones the editor offers it without adding them.
  *
  * @stability unstable
@@ -71,7 +71,7 @@ export interface Template {
   readonly maxDailyBudget: bigint
   readonly rules: ReadonlyArray<PolicyId>
   readonly options: ReadonlyArray<PolicyId>
-  /** Where it trades: every template uses MetaDEX's pools and paths, and the aggregators where size can need them. */
+  /** Where it trades: every template uses Aerodrome's pools, and the aggregators where size can need them. */
   readonly venues: ReadonlyArray<Venue>
   /**
    * The stocks the assistant drafts it with when you name none: a mix needs some to be a mix. The builder never picks
@@ -94,13 +94,13 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     id: "rebalancer",
     title: "Rebalancer",
     summary: "Keeps your target mix, trading only to bring you back to it.",
-    direction: "rebalance",
+    direction: "both",
     tradesPerDay: NO_TRADE_LIMIT,
     tradeWhilePaused: true,
     maxDailyBudget: dollars(5000),
     rules: ["stockCap", "cashReserve", "rebalance", "slippageBudget"],
     options: [],
-    venues: ["single", "paths", "kyber"],
+    venues: ["pools", "kyber", "zeroEx"],
     defaultStocks: ["AAPL", "MSFT", "NVDA", "AMZN"],
     // A rebalance moves a share of everything at once: room for it in a day, in a few trades.
     presets: {
@@ -119,7 +119,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: dollars(2000),
     rules: ["stockCap", "cashReserve", "slippageBudget"],
     options: [],
-    venues: ["single", "paths", "kyber", "zeroEx"],
+    venues: ["pools", "kyber", "zeroEx"],
     defaultStocks: []
   },
   weeklyBuyer: {
@@ -132,7 +132,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: dollars(500),
     rules: ["stockCap", "cashReserve", "slippageBudget"],
     options: [],
-    venues: ["single", "paths"],
+    venues: ["pools", "kyber", "zeroEx"],
     defaultStocks: []
   },
   stopLossGuard: {
@@ -145,7 +145,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: BigInt(0),
     rules: ["slippageBudget"],
     options: ["stopLossFloor"],
-    venues: ["single", "paths"],
+    venues: ["pools", "kyber", "zeroEx"],
     defaultStocks: []
   }
 }
@@ -167,14 +167,14 @@ export const PRESETS: Readonly<
   }>
 > = {
   conservative: {
-    dailyBudget: dollars(100),
+    dailyBudget: dollars(200),
     maxPerTrade: dollars(50),
     stockCapBps: 2000,
     cashReserveBps: 2000,
     gasTrades: 10
   },
   balanced: {
-    dailyBudget: dollars(250),
+    dailyBudget: dollars(500),
     maxPerTrade: dollars(100),
     stockCapBps: 3000,
     cashReserveBps: 1000,
@@ -182,7 +182,7 @@ export const PRESETS: Readonly<
   },
   active: {
     dailyBudget: dollars(1000),
-    maxPerTrade: dollars(400),
+    maxPerTrade: dollars(250),
     stockCapBps: 4000,
     cashReserveBps: 500,
     gasTrades: 60
@@ -202,7 +202,8 @@ const min = (a: bigint, b: bigint) => (a < b ? a : b)
  * import { draftSpec } from "@bluechip/domain/policies/Templates"
  *
  * const spec = draftSpec({ template: "weeklyBuyer", preset: "active", stocks: ["NVDA"], targets: [] })
- * spec.policies[0] // => { id: "trade", config: { stocks: ["NVDA"], direction: "buy", dailyBudget: 500000000n } }
+ * spec.policies[0]?.config
+ * // => { stocks: ["NVDA"], held: [], direction: "buy", dailyBudget: 500000000n, tradeWhilePaused: true }
  * ```
  *
  * @stability unstable
@@ -222,9 +223,15 @@ export const draftSpec = (options: {
 
   const tradeEntry: PolicyEntry = {
     id: "trade",
-    config: { stocks: options.stocks, direction: template.direction, dailyBudget }
+    config: {
+      stocks: options.stocks,
+      held: [],
+      direction: template.direction,
+      dailyBudget,
+      tradeWhilePaused: template.tradeWhilePaused
+    }
   }
-  const tradeSizeEntry: PolicyEntry = { id: "tradeSize", config: { maxPerTrade, minPerTrade: Usdc.make(dollars(5)) } }
+  const tradeSizeEntry: PolicyEntry = { id: "tradeSize", config: { maxPerTrade, minPerTrade: Usdc.make(dollars(1)) } }
   const rules: Record<string, PolicyEntry> = {
     stockCap: { id: "stockCap", config: { maxBps: preset.stockCapBps } },
     cashReserve: { id: "cashReserve", config: { minBps: preset.cashReserveBps } },
@@ -238,7 +245,7 @@ export const draftSpec = (options: {
         tradeEntry,
         { id: "venues", config: { venues: template.venues } },
         tradeSizeEntry,
-        { id: "fairPrice", config: { collarBps: 100, tradeWhilePaused: template.tradeWhilePaused } },
+        { id: "fairPrice", config: { collarBps: 100 } },
         ...template.rules.map((id) => rules[id]!),
         { id: "tradesPerDay", config: { count: template.tradesPerDay } },
         { id: "gasBudget", config: { weiPerDay: gasPerDay(Math.min(preset.gasTrades, template.tradesPerDay)) } }

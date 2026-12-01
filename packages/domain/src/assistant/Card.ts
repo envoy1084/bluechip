@@ -252,7 +252,7 @@ const quoteOf = (quote: Quote): string =>
   } than Chainlink's ${price(quote.reference.price)}`
 
 const WARNINGS: Readonly<Record<TradeWarning, string>> = {
-  pricesPaused: "The market is closed, so prices are paused and it trades at the pool's price.",
+  pricesPaused: "Markets are closed, so prices are paused and it trades at the pool's price.",
   marketApart: "The pool's price is further from Chainlink's than usual."
 }
 

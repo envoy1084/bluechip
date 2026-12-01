@@ -34,7 +34,7 @@ export const research = ({ mint }: ThreadContext): ReadonlyArray<Turn> => {
         [
           say(
             `That's your call, but ${picker.name} can already buy Microsoft. If you'd like it to go slower while ` +
-              "spending is this high, here's a tighter version: a smaller daily budget and largest trade."
+              "spending is this high, here's a tighter version: less to spend a day and at once."
           ),
           shows(
             mint,

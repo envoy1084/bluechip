@@ -8,6 +8,8 @@
 import * as Schema from "effect/Schema"
 import { ExportFormat, ExportKind } from "../exports/Export.ts"
 import { GasMode } from "../gas/Gas.ts"
+import { RefusalKind } from "../intents/RefusalKind.ts"
+import { Direction } from "../policies/Trade.ts"
 import { Venue } from "../policies/Venues.ts"
 import { Choice } from "../trading/Route.ts"
 import { UsdBucket } from "./Buckets.ts"
@@ -16,6 +18,13 @@ import { Executor, Side, Surface, TradeSource } from "./Properties.ts"
 const Seconds = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
 const Usd = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+// How an agent trades, as people set it: which way, where (the best price, or Aerodrome only) and on closed markets.
+const AgentShape = {
+  direction: Direction,
+  where: Schema.Literals(["best_price", "aerodrome"]),
+  trades_while_closed: Schema.Boolean
+}
+
 const AgentBy = Schema.Literals(["you", "pause_all", "telegram", "expiry"])
 
 const agentLifecycle = <const Tag extends string>(tag: Tag) =>
@@ -94,6 +103,7 @@ export const SERVER_EVENTS = [
     template: Schema.String,
     policies: Schema.Array(Schema.String),
     venues: Schema.Array(Venue),
+    ...AgentShape,
     max_per_trade_bucket: UsdBucket,
     daily_budget_bucket: UsdBucket,
     stocks_count: Count
@@ -102,6 +112,7 @@ export const SERVER_EVENTS = [
     template: Schema.String,
     policies: Schema.Array(Schema.String),
     venues: Schema.Array(Venue),
+    ...AgentShape,
     is_first: Schema.Boolean,
     seconds_from_created: Seconds
   }),
@@ -125,6 +136,9 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("intent_decided", {
     decision: Schema.Literals(["passes", "over_largest_trade", "asks_you", "refused", "waits", "limited", "switched"]),
     policy: Schema.NullOr(Schema.String),
+    /** A refusal's kind and the guard's or rule's error, when it was refused. */
+    refusal_kind: Schema.NullOr(RefusalKind),
+    error: Schema.NullOr(Schema.String),
     wait_reason: Schema.NullOr(Schema.String),
     entitlement: Schema.NullOr(Schema.String)
   }),

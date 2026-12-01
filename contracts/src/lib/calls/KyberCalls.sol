@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {CallArgs, Leg} from "./CallArgs.sol";
+import {CallArgs, Swap} from "./CallArgs.sol";
 
 /// @notice KyberSwap's `MetaAggregationRouterV2.swap`, read at its outer layer: the route itself (`targetData`) is
 /// opaque, so only the tokens, the amount, who receives the output, the minimum out, fees, permit and flags are checked.
@@ -33,7 +33,7 @@ library KyberCalls {
 
     /// @notice The leg of a `swap` call, if it pays `account` (or `msg.sender`, the account, with a receiver of 0),
     /// asks a minimum return, takes no fee, carries no permit and sets no forbidden flag.
-    function swap(bytes memory data, address account) internal pure returns (bool ok, Leg memory leg) {
+    function swap(bytes memory data, address account) internal pure returns (bool ok, Swap memory leg) {
         (bool read, uint256 execution) = CallArgs.tail(data, 4, 4);
         if (!read) return (false, leg);
         uint256 desc;

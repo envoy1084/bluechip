@@ -14,9 +14,9 @@ import { StandingPill } from "./StandingPill.tsx"
 const LIMIT: Partial<
   Record<PolicyUsage["policy"], { readonly title: string; readonly illustration: IllustrationName }>
 > = {
-  trade: { title: "Daily budget", illustration: "wallet" },
+  trade: { title: "Spent today", illustration: "wallet" },
   tradesPerDay: { title: "Trades today", illustration: "tally" },
-  slippageBudget: { title: "Weekly slippage", illustration: "receipt" },
+  slippageBudget: { title: "Lost to prices this week", illustration: "receipt" },
   gasBudget: { title: "Gas today", illustration: "bolt" }
 }
 

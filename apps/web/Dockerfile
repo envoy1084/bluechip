@@ -5,8 +5,9 @@
 # build args. From the repository root:
 #
 #   docker build -f apps/web/Dockerfile --build-arg VITE_NETWORK=sepolia \
-#     --build-arg VITE_API_URL=https://paper-api.bluechip.markets \
-#     --build-arg APP_VERSION=$(git rev-parse --short HEAD) -t bluechip-web .
+#     --build-arg VITE_API_URL=https://paper-api.bluechip.markets -t bluechip-web .
+#
+# Its release is the commit checked out (the `release` stage), or the APP_VERSION build arg.
 #
 # With VITE_APP_URL (and no VITE_API_URL) it is the landing alone, the app on that site (deploy/README.md):
 #
@@ -33,6 +34,26 @@ RUN pnpm fetch --store-dir /pnpm/store --cache-dir /pnpm/cache
 # The web app and the workspace packages it builds from, with their build tools. Every manifest is copied so pnpm
 # sees the workspace the lockfile describes (a new workspace member adds its line here). The devnet is only the chain
 # package's test dependency.
+# The release: the APP_VERSION build arg, else the commit checked out (its first 8 characters), read from the context's
+# `.git` (only HEAD and the refs are sent); empty when neither is there.
+FROM ${NODE_IMAGE} AS release
+ARG APP_VERSION=
+RUN --mount=type=bind,target=/context <<'SH'
+version="$APP_VERSION"
+if [ -z "$version" ] && [ -f /context/.git/HEAD ]; then
+  head=$(cat /context/.git/HEAD)
+  case "$head" in
+    ref:*)
+      ref=${head#ref: }
+      if [ -f "/context/.git/$ref" ]; then version=$(cat "/context/.git/$ref")
+      elif [ -f /context/.git/packed-refs ]; then version=$(grep " $ref\$" /context/.git/packed-refs | cut -d' ' -f1)
+      fi ;;
+    *) version=$head ;;
+  esac
+fi
+printf '%s' "$(printf '%s' "$version" | cut -c1-8)" > /release
+SH
+
 FROM pnpm AS install
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches patches
@@ -65,10 +86,9 @@ COPY content/help content/help
 
 # The deployment's settings, written into the bundle (apps/web/.env.example). Only public values: the bundle is
 # public (PostHog's project key too, so the secrets check is skipped above). VITE_NETWORK picks the chain, the site's
-# origin and whether search engines index it; VITE_API_URL is the server's origin (empty: this one). APP_VERSION is
-# the release analytics and telemetry report, the commit deployed (deploy/README.md). VITE_APP_URL makes this build
-# the landing alone, with the app on that site.
-ARG APP_VERSION=
+# origin and whether search engines index it; VITE_API_URL is the server's origin (empty: this one); the release
+# analytics and telemetry report is the `release` stage's. VITE_APP_URL makes this build the landing alone, with the app
+# on that site.
 ARG VITE_NETWORK=local
 ARG VITE_API_URL=
 ARG VITE_APP_URL=
@@ -77,7 +97,6 @@ ARG VITE_POSTHOG_PROJECT_API_KEY=
 ARG VITE_POSTHOG_HOST=
 ARG VITE_DEPLOYMENT_ENVIRONMENT=
 ENV NODE_ENV=production \
-  VITE_APP_VERSION=${APP_VERSION} \
   VITE_NETWORK=${VITE_NETWORK} \
   VITE_API_URL=${VITE_API_URL} \
   VITE_APP_URL=${VITE_APP_URL} \
@@ -88,7 +107,8 @@ ENV NODE_ENV=production \
 
 WORKDIR /app/apps/web
 # Vite directly: `pnpm run` checks the whole workspace's install, and this one is filtered.
-RUN node_modules/.bin/vite build
+RUN --mount=type=bind,from=release,source=/release,target=/release \
+  VITE_APP_VERSION="$(cat /release)" node_modules/.bin/vite build
 # Compressed once here, so Caddy serves text files without compressing them on every request.
 RUN find dist/client -type f -size +1k \
   \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.json' -o -name '*.txt' -o -name '*.md' \

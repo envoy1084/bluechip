@@ -261,7 +261,7 @@ export function SettingsPage() {
         </InContext>
         <UsageNote
           when="On the audit log page"
-          copy={["Entries read as what happened: You changed Nimbus's policies with Face ID."]}
+          copy={["Entries read as what happened: You changed Nimbus's rules with Face ID."]}
         />
       </KitSection>
 

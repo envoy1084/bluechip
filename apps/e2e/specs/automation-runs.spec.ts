@@ -6,7 +6,7 @@ import { createAgentWithBudget } from "../utils/intents.ts"
 
 test.describe("an automation's runs", () => {
   test("a run whose trade fills says it traded", async ({ page, funded: _funded }) => {
-    const agent = await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    const agent = await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     const automation = await saveAgentBuy(page, {
       agentId: agent.id,
       name: "Small buy",
@@ -26,7 +26,7 @@ test.describe("an automation's runs", () => {
 
   test("a run whose trades were all blocked says so, and by which rule", async ({ page, funded: _funded }) => {
     // $350 of $1,000 would put over 30% in NVIDIA, past its max in one stock.
-    await createAgentWithBudget(page, { dailyBudget: 500, askAbove: 400 })
+    await createAgentWithBudget(page, { dailyBudget: 500, atOnce: 400 })
     const agentId = new URL(page.url()).pathname.split("/").at(-1)!
     const automation = await saveAgentBuy(page, { agentId, name: "Too much", dollars: 350, symbols: ["NVDA"] })
 
@@ -41,7 +41,7 @@ test.describe("an automation's runs", () => {
   })
 
   test("a run past the plan's runs for the day is skipped, and says so with the way to your plan", async ({ page, request, funded }) => {
-    const agent = await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    const agent = await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     const automation = await saveAgentBuy(page, {
       agentId: agent.id,
       name: "Over the limit",

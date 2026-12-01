@@ -25,7 +25,8 @@ import {
   type Rejection,
   Route,
   RouteLeg,
-  RoutePlan
+  RoutePlan,
+  type RouteVenue
 } from "@bluechip/domain/trading/Route"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
@@ -108,8 +109,12 @@ export class RoutePlanner extends Context.Service<RoutePlanner, {
         .pipe(Effect.provide(CircuitBreaker.layerStoreMemory()))
       const { deployment } = chain
 
-      const leg = (venue: Venue, path: ReadonlyArray<Asset | "WETH" | "cbBTC">, amountIn: bigint, quotedOut: bigint) =>
-        new RouteLeg({ venue, path: [...path], amountIn, quotedOut })
+      const leg = (
+        venue: RouteVenue,
+        path: ReadonlyArray<Asset | "WETH" | "cbBTC">,
+        amountIn: bigint,
+        quotedOut: bigint
+      ) => new RouteLeg({ venue, path: [...path], amountIn, quotedOut })
 
       // The exchange's routes at the whole amount, then splits of the two best.
       const poolCandidates = Effect.fnUntraced(function*(request: PlanRequest) {

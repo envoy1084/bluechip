@@ -12,8 +12,20 @@ import {SSTORE2} from "solady/utils/SSTORE2.sol";
 library ConfigStore {
     /// @notice The data contract holding `data`, deployed now if it doesn't exist yet.
     function store(bytes memory data) internal returns (address pointer) {
+        bool stored;
+        (pointer, stored) = find(data);
+        if (!stored) SSTORE2.writeCounterfactual(data, 0);
+    }
+
+    /// @notice Where `data` is (or would be) stored, and whether it already is.
+    function find(bytes memory data) internal view returns (address pointer, bool stored) {
         pointer = _clean(SSTORE2.predictCounterfactualAddress(data, 0));
-        if (pointer.code.length == 0) SSTORE2.writeCounterfactual(data, 0);
+        stored = pointer.code.length != 0;
+    }
+
+    /// @notice Stores `data` at `pointer`, where `find` said it goes.
+    function write(bytes memory data) internal {
+        SSTORE2.writeCounterfactual(data, 0);
     }
 
     /// @notice The bytes `pointer` holds.

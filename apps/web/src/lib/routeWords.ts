@@ -2,7 +2,7 @@
 // each venue's share for `RouteBreakdown`.
 import type { Choice, Rejection, Route } from "@bluechip/domain/trading/Route"
 import type { RouteVenue } from "@bluechip/ui/bluechip/route-breakdown"
-import { VENUE_WORDS } from "./venueWords.ts"
+import { ROUTE_VENUE_NAMES } from "./venueWords.ts"
 
 /** Why the planner chose the route it sent, as a sentence. */
 export const CHOICE_WORDS: Readonly<Record<Choice, string>> = {
@@ -27,7 +27,7 @@ export const REJECTION_WORDS: Readonly<Record<Rejection, string>> = {
 export const routeVenues = (route: Pick<Route, "legs" | "amountIn">): ReadonlyArray<RouteVenue> => {
   const byName = new Map<string, { amountIn: bigint; paths: Array<ReadonlyArray<string>> }>()
   for (const leg of route.legs) {
-    const name = VENUE_WORDS[leg.venue].name
+    const name = ROUTE_VENUE_NAMES[leg.venue]
     const venue = byName.get(name) ?? { amountIn: BigInt(0), paths: [] }
     byName.set(name, { amountIn: venue.amountIn + leg.amountIn, paths: [...venue.paths, leg.path] })
   }

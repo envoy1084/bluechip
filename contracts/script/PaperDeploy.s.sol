@@ -12,9 +12,10 @@ interface IChainlinkFeed {
     function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80);
 }
 
-/// @notice Deploys paper money on Base Sepolia for the broadcasting operator: the paper exchange, then `TradePolicy`,
-/// `TradeGuard` and `RecoveryDelayPolicy` over paper's USDC and sequencer stub. Feeds never written start at Chainlink's
-/// price on Base (read from a fork of Base, `BASE_RPC_URL`); the server's `PaperFeeds` moves them after. Safe to re-run.
+/// @notice Deploys paper money on Base Sepolia for the broadcasting operator: the paper exchange, then bluechip's
+/// contracts (the same on every network); its catalog is published after by `PublishCatalog.s.sol`.
+/// Feeds never written start at Chainlink's price on Base (read from a fork of Base, `BASE_RPC_URL`); the server's
+/// `PaperFeeds` moves them after. Safe to re-run.
 /// Usage: OPERATOR_PRIVATE_KEY=… PAPER_RPC_URL=… BASE_RPC_URL=… forge script script/PaperDeploy.s.sol --rpc-url paper
 ///        [--broadcast] [--sig "run(bool)" true] (Base's measured depth). `node scripts/bin.ts contracts deploy
 ///        --network sepolia` sets the environment from `deploy/.env.paper`, keeping the key off the command line; without
@@ -37,7 +38,7 @@ contract PaperDeploy is Script {
         else vm.startBroadcast(key);
         (, address operator,) = vm.readCallers();
         PaperAddresses memory paper = PaperExchange.deploy(operator, prices, measuredDepth);
-        ContractSpec[] memory specs = Contracts.all(PaperExchange.network(operator));
+        ContractSpec[] memory specs = Contracts.all();
         for (uint256 i = 0; i < specs.length; ++i) {
             console2.log(specs[i].label, Contracts.deploy(specs[i]));
         }

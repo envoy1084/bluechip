@@ -156,7 +156,7 @@ export const decide = (
   }
 
   const outside = stocks.find((symbol) => !agent.stocks.includes(symbol))
-  if (outside !== undefined) return Result.succeed(refusal("trade", "NotAllowedStock", outside))
+  if (outside !== undefined) return Result.succeed(refusal("trade", "NotTradable", outside))
   if (agent.state === "doneForToday") return Result.succeed(refusal("tradesPerDay", null, null))
 
   const market = world.market

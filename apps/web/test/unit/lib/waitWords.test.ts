@@ -41,7 +41,7 @@ describe("waitNote", () => {
         reason: "pricesPaused",
         expected: {
           reason: "prices",
-          detail: "Prices are paused, and this agent doesn't trade on them.",
+          detail: "Markets are closed, and it waits for them to open.",
           retryAt: "14:30"
         }
       },
@@ -76,7 +76,7 @@ describe("waitSentence", () => {
     [
       {
         reason: "pricesPaused",
-        expected: "Waiting: prices are paused, and this agent doesn't trade on them. It tries again at 14:30."
+        expected: "Waiting: markets are closed, and it waits for them to open. It tries again at 14:30."
       },
       {
         reason: "pricesStale",

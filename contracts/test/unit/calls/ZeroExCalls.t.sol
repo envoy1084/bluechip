@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 
-import {Leg} from "../../../src/lib/calls/CallArgs.sol";
+import {Swap} from "../../../src/lib/calls/CallArgs.sol";
 import {Agents} from "../../utils/Agents.sol";
 import {Base} from "../../utils/Base.sol";
 import {CallsHarness} from "../../utils/CallsHarness.sol";
@@ -20,21 +20,21 @@ contract ZeroExCallsTest is Test {
 
     function setUp() public {
         calls = new CallsHarness();
-        calls.configure(Agents.encode(Agents.momentum()), Base.USDC);
+        calls.configure(Agents.momentumPools());
     }
 
     function test_aBuiltRouteBuyingAaplReadsAsItsLeg() public view {
-        (bool ok, Leg memory leg) = calls.zeroEx(fixture("zerox-buy-aapl.json"), RECIPIENT, Base.SETTLER);
+        (bool ok, Swap memory leg) = calls.zeroEx(fixture("zerox-buy-aapl.json"), RECIPIENT, Base.SETTLER);
 
         assertTrue(ok);
-        assertEq(abi.encode(leg), abi.encode(Leg(Base.USDC, 100e6, Base.AAPL)));
+        assertEq(abi.encode(leg), abi.encode(Swap(Base.USDC, 100e6, Base.AAPL)));
     }
 
     function test_aBuiltRouteSellingAaplReadsAsItsLeg() public view {
-        (bool ok, Leg memory leg) = calls.zeroEx(fixture("zerox-sell-aapl.json"), RECIPIENT, Base.SETTLER);
+        (bool ok, Swap memory leg) = calls.zeroEx(fixture("zerox-sell-aapl.json"), RECIPIENT, Base.SETTLER);
 
         assertTrue(ok);
-        assertEq(abi.encode(leg), abi.encode(Leg(Base.AAPL, 1e8, Base.USDC)));
+        assertEq(abi.encode(leg), abi.encode(Swap(Base.AAPL, 1e8, Base.USDC)));
     }
 
     /// @dev A route filled on Aerodrome: its actions pay the taker directly and leave the Settler's slippage terms zero,
@@ -70,10 +70,10 @@ contract ZeroExCallsTest is Test {
     }
 
     function test_anExecReadsAsItsLeg() public view {
-        (bool ok, Leg memory leg) = calls.zeroEx(sell(account, Base.USDC, 297e6), account, Base.SETTLER);
+        (bool ok, Swap memory leg) = calls.zeroEx(sell(account, Base.USDC, 297e6), account, Base.SETTLER);
 
         assertTrue(ok);
-        assertEq(abi.encode(leg), abi.encode(Leg(Base.TSLA, 0.752e8, Base.USDC)));
+        assertEq(abi.encode(leg), abi.encode(Swap(Base.TSLA, 0.752e8, Base.USDC)));
     }
 
     function test_anotherOperatorFails() public {

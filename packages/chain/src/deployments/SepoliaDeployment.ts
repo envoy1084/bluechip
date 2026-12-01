@@ -67,7 +67,7 @@ export const sepoliaDeployment: Deployment = {
       logoUrl: stock?.logoUrl ?? null
     }
   }),
-  policies: sepoliaAddresses.policies,
+  contracts: sepoliaAddresses.contracts,
   explorerUrl: "https://sepolia.basescan.org",
   paper: {
     operator: sepoliaAddresses.operator,

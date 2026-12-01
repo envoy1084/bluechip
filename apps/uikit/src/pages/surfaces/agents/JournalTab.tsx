@@ -109,7 +109,7 @@ function Lines({ agent, filter }: { readonly agent: ExampleAgent; readonly filte
               <TradeRow lead={<IllustrationTile name="lock" />} title="Rules changed" time="10:12">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-600">
                   <WhoChip source="owner">You</WhoChip>
-                  <span className="min-w-0">Trade size tighter, Max in one stock added, until 22 Feb.</span>
+                  <span className="min-w-0">Most at once tighter, Max in one stock added, until 22 Feb.</span>
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {agent.stocks.map((symbol) => <TickerChip key={symbol} symbol={symbol} size="sm" />)}

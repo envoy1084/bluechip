@@ -16,6 +16,7 @@ import {
   type Leg,
   transition
 } from "@bluechip/domain/intents/Intent"
+import { refusalKind } from "@bluechip/domain/intents/RefusalKind"
 import { journalOfIntent } from "@bluechip/domain/journal/Journal"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { type RoutePlan, SentRoute } from "@bluechip/domain/trading/Route"
@@ -59,19 +60,68 @@ export type IntentRow = typeof intents.$inferSelect
 const decisionFacts = (decision: Decision) => {
   switch (decision._tag) {
     case "Passes":
-      return { decision: "passes", policy: null, wait_reason: null, entitlement: null } as const
+      return {
+        decision: "passes",
+        policy: null,
+        refusal_kind: null,
+        error: null,
+        wait_reason: null,
+        entitlement: null
+      } as const
     case "OverLargestTrade":
-      return { decision: "over_largest_trade", policy: null, wait_reason: null, entitlement: null } as const
+      return {
+        decision: "over_largest_trade",
+        policy: null,
+        refusal_kind: null,
+        error: null,
+        wait_reason: null,
+        entitlement: null
+      } as const
     case "Ask":
-      return { decision: "asks_you", policy: null, wait_reason: null, entitlement: null } as const
+      return {
+        decision: "asks_you",
+        policy: null,
+        refusal_kind: null,
+        error: null,
+        wait_reason: null,
+        entitlement: null
+      } as const
     case "Refused":
-      return { decision: "refused", policy: decision.policy, wait_reason: null, entitlement: null } as const
+      return {
+        decision: "refused",
+        policy: decision.policy,
+        refusal_kind: refusalKind(decision.policy, decision.error),
+        error: decision.error,
+        wait_reason: null,
+        entitlement: null
+      } as const
     case "Wait":
-      return { decision: "waits", policy: null, wait_reason: decision.reason, entitlement: null } as const
+      return {
+        decision: "waits",
+        policy: null,
+        refusal_kind: null,
+        error: null,
+        wait_reason: decision.reason,
+        entitlement: null
+      } as const
     case "Limited":
-      return { decision: "limited", policy: null, wait_reason: null, entitlement: decision.key } as const
+      return {
+        decision: "limited",
+        policy: null,
+        refusal_kind: null,
+        error: null,
+        wait_reason: null,
+        entitlement: decision.key
+      } as const
     case "Switched":
-      return { decision: "switched", policy: null, wait_reason: null, entitlement: null } as const
+      return {
+        decision: "switched",
+        policy: null,
+        refusal_kind: null,
+        error: null,
+        wait_reason: null,
+        entitlement: null
+      } as const
   }
 }
 
@@ -351,7 +401,7 @@ export class IntentStore extends Context.Service<IntentStore, {
           const facts = decisionFacts(decision)
           yield* count(IntentsDecided, {
             decision: facts.decision,
-            reason: facts.policy ?? facts.wait_reason ?? facts.entitlement ?? "none",
+            reason: facts.refusal_kind ?? facts.wait_reason ?? facts.entitlement ?? "none",
             source
           })
         }

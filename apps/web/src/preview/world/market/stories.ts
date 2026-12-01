@@ -86,7 +86,7 @@ const STORIES: ReadonlyArray<Story> = [
     to: "AMZN",
     dollars: 300,
     status: "blocked",
-    decision: refused("trade", "NotAllowedStock", "AMZN"),
+    decision: refused("trade", "NotTradable", "AMZN"),
     daysAgo: 5,
     heavyOnly: true,
     source: "assistant"

@@ -5,12 +5,9 @@
  *
  * @since 0.0.0
  */
-import type { AgentSpec, PolicyId } from "@bluechip/domain/policies/AgentSpec"
+import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { gasBudget } from "@bluechip/domain/policies/GasBudget"
 import { tradesPerDay } from "@bluechip/domain/policies/TradesPerDay"
-import * as AllowPolicy from "@namera-ai/contracts/AllowPolicy"
-import * as GasPolicy from "@namera-ai/contracts/GasPolicy"
-import * as RateLimitPolicy from "@namera-ai/contracts/RateLimitPolicy"
 import * as SmartSession from "@namera-ai/contracts/SmartSession"
 import type * as SmartAccount from "@namera-ai/sdk/accounts/SmartAccount"
 import * as Grant from "@namera-ai/sdk/Grant"
@@ -21,14 +18,13 @@ import * as Effect from "effect/Effect"
 import { type Address, encodeFunctionData, type Hex, keccak256, stringToHex } from "viem"
 import { ChainClient } from "../ChainClient.ts"
 import type { Deployment } from "../Deployment.ts"
-import { encodeGuardInit, guardInit } from "./GuardConfig.ts"
-import { required, RULES } from "./Rules.ts"
-import { encodeTradeInit, tradeInit } from "./TradeConfig.ts"
+import { agentInit, encodeAgentInit } from "./AgentConfig.ts"
+import { required } from "./Rules.ts"
 
 /**
- * The agent as its sessions name it onchain: what `TradePolicy` keys the day's spending by and `TradeGuard` its
- * slippage ledger by, the same in every session of the agent (its lock, each change and each renewal), so a new key
- * starts from what the agent already spent. Another agent's differs, so each has its own budget.
+ * The agent as its sessions name it onchain: what `TradeGuard` keys the day's cash by and `StandardRules` its ledgers
+ * by, the same in every session of the agent (its lock, each change and each renewal), so a new key starts from what
+ * the agent already spent. Another agent's differs, so each has its own budget.
  *
  * **Example** (An agent's key)
  *
@@ -44,44 +40,6 @@ import { encodeTradeInit, tradeInit } from "./TradeConfig.ts"
  * @since 0.0.0
  */
 export const agentKey = (agentId: string): Hex => keccak256(stringToHex(`bluechip.agent:${agentId}`))
-
-/**
- * Where a policy of the spec is enforced: the session's user operation policy, its fallback action, its execution
- * policy, or a rule the execution policy runs; and the contract that does it.
- *
- * @stability unstable
- * @category models
- * @since 0.0.0
- */
-export interface Placement {
-  readonly policy: PolicyId
-  readonly kind: "userOp" | "action" | "execution" | "rule"
-  readonly contract: Address
-}
-
-/**
- * Where each policy of `spec` is enforced on `deployment`, in the spec's order.
- *
- * @stability unstable
- * @category getters
- * @since 0.0.0
- */
-export const placements = (deployment: Deployment, spec: AgentSpec): ReadonlyArray<Placement> =>
-  spec.policies.map((entry): Placement => {
-    const rule = RULES.find((candidate) => candidate.policy === entry.id)
-    if (rule !== undefined) return { policy: entry.id, kind: "rule", contract: deployment.policies.tradeGuard }
-    switch (entry.id) {
-      case "trade":
-      case "venues":
-        return { policy: entry.id, kind: "userOp", contract: deployment.policies.tradePolicy }
-      case "tradesPerDay":
-        return { policy: entry.id, kind: "userOp", contract: RateLimitPolicy.addressV1 }
-      case "gasBudget":
-        return { policy: entry.id, kind: "userOp", contract: GasPolicy.addressV1 }
-      default:
-        return { policy: entry.id, kind: "action", contract: AllowPolicy.addressV1 }
-    }
-  })
 
 /**
  * The EIP-712 types of an EIP-2612 permit, which Circle's paymaster takes as payment in USDC.
@@ -111,10 +69,12 @@ export const MAX_GAS_PERMIT = BigInt(1_000_000)
 
 /**
  * The Namera policies of a session for `spec`, for the agent `agent` (`agentKey`):
- * - calls pass Namera's `AllowPolicy` (`Policy.anyCall`): `TradePolicy` checks every call of every operation more
- *   strictly than an allowlist would;
- * - `TradePolicy` validates each operation with the agent's stocks, pools, venues and limits;
- * - `TradeGuard` runs around each operation through `SessionHook`, with the agent's rules;
+ * - calls pass Namera's `AllowPolicy` (`Policy.anyCall`): `TradeGuard` checks every call of every operation more
+ *   strictly than an allowlist would (its fallback action refuses a call whose calldata ends with the account's
+ *   address, which no venue bluechip lists makes);
+ * - `TradeGuard` in both slots with one configuration (`AgentConfig`): it validates each operation (the agent's stocks
+ *   and venues from its catalog, its direction and cash limits), then runs around it through `SessionHook`, measuring
+ *   what moved and running the agent's rules (`StandardRules`);
  * - the daily trade count and gas budget (Namera's), counted under the agent's key (`usageKey`), so every session of
  *   the agent shares them and a renewal keeps what it used today;
  * - on a network with Circle's paymaster, the key may sign USDC's permit to it for at most `MAX_GAS_PERMIT`, so the
@@ -129,12 +89,12 @@ export const compileSession = (deployment: Deployment, spec: AgentSpec, agent: H
   Policy.anyCall({ unsafe: true }),
   Policy.custom({
     kind: "limit",
-    address: deployment.policies.tradePolicy,
-    initData: encodeTradeInit(tradeInit(deployment, spec, agent))
+    address: deployment.contracts.tradeGuard,
+    initData: encodeAgentInit(agentInit(deployment, spec, agent))
   }),
   Policy.execution({
-    address: deployment.policies.tradeGuard,
-    initData: encodeGuardInit(guardInit(deployment, spec, agent))
+    address: deployment.contracts.tradeGuard,
+    initData: encodeAgentInit(agentInit(deployment, spec, agent))
   }),
   Policy.rateLimit({ count: required(spec, tradesPerDay).count, period: "day", usageKey: agent }),
   Policy.gas({ maxCost: required(spec, gasBudget).weiPerDay, period: "day", usageKey: agent }),

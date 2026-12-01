@@ -1,7 +1,7 @@
 /**
- * The `tradeSize` policy: the smallest and largest trade an agent's key may sign. Bigger trades are yours to approve
- * with Face ID. Enforced by `TradeSizeRule` (any trade's value at Chainlink's price) and by `AerodromeTradePolicy`'s
- * most USDC per buy.
+ * The `tradeSize` policy: the most an agent's key may trade at once, and the smallest trade. Bigger trades are yours
+ * to approve with Face ID. Enforced by `TradeGuard`'s most cash per operation (buys) and `StandardRules`' trade size
+ * (each stock moved, valued at its price, so sales are bounded too).
  *
  * @since 0.0.0
  */
@@ -12,7 +12,7 @@ import * as Policy from "./Policy.ts"
 import { trade } from "./Trade.ts"
 
 /**
- * The largest and smallest trade, in USDC units.
+ * The most at once and the smallest trade, in USDC units.
  *
  * @stability unstable
  * @category schemas
@@ -38,14 +38,14 @@ export type TradeSizeConfig = typeof TradeSizeConfig.Type
 export const tradeSize = Policy.make({
   id: "tradeSize",
   kind: "rule",
-  title: "Trade size",
-  summary: "The largest trade it makes on its own; anything bigger waits for your Face ID.",
-  aliases: ["max per trade", "ask me above", "approval threshold", "trade limit", "minimum trade"],
+  title: "Most at once",
+  summary: "The most it trades at once on its own; anything bigger waits for your Face ID.",
+  aliases: ["max per trade", "ask me above", "approval threshold", "trade limit", "trade size", "minimum trade"],
   examples: ["Ask me before any trade over $100", "Never trade more than $50 at once"],
   config: TradeSizeConfig,
   fields: {
     maxPerTrade: new Policy.Field({
-      label: "Ask you above",
+      label: "Most at once",
       unit: "usd",
       min: Number(dollars(10)),
       sliderMax: Number(dollars(1000)),
@@ -62,23 +62,23 @@ export const tradeSize = Policy.make({
   },
   required: true,
   hidden: false,
-  defaults: { maxPerTrade: Usdc.make(dollars(100)), minPerTrade: Usdc.make(dollars(5)) },
+  defaults: { maxPerTrade: Usdc.make(dollars(100)), minPerTrade: Usdc.make(dollars(1)) },
   validate: (config, policies) => {
     const problems: Array<Policy.FieldProblem> = []
     if (config.minPerTrade > config.maxPerTrade) {
-      problems.push({ field: "minPerTrade", message: "Can't be more than the largest trade." })
+      problems.push({ field: "minPerTrade", message: "Can't be more than the most at once." })
     }
     const budget = Policy.configOf(policies, trade)?.dailyBudget ?? BigInt(0)
     if (budget > BigInt(0) && config.maxPerTrade > budget) {
       problems.push({
         field: "maxPerTrade",
-        message: `Can't be more than the daily budget (${formatDollars(budget)}).`
+        message: `Can't be more than the most a day (${formatDollars(budget)}).`
       })
     }
     return problems
   },
   describe: (config) => ({
-    can: [`Trade up to ${formatDollars(config.maxPerTrade)} at a time, and ask you before anything bigger`],
+    can: [`Trade up to ${formatDollars(config.maxPerTrade)} at once, and ask you before anything bigger`],
     never: [`Make a trade under ${formatDollars(config.minPerTrade)}`]
   }),
   compare: (before, after) =>

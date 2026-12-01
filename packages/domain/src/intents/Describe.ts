@@ -67,7 +67,7 @@ export const describeDecision = (decision: Decision): string => {
       return `Blocked by ${policyOf(decision.policy).title}. ${decision.message}`
     case "Wait": {
       const reasons: Readonly<Record<WaitReason, string>> = {
-        pricesPaused: "prices are paused and this agent doesn't trade on them",
+        pricesPaused: "markets are closed and this agent waits for them to open",
         pricesStale: "Chainlink's price is too old to trade on",
         noGas: "your account needs a little ETH for gas",
         gasPrice: "gas costs more right now than this agent's daily gas budget allows",

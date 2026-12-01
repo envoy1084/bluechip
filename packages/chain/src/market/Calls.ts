@@ -1,7 +1,7 @@
 /**
- * The calls of an agent's or your trade, in the shapes `TradePolicy` accepts: each a pair, an approval of exactly the
- * input to the venue, then its swap (MetaDEX in one pool or along a path of up to three, Kyber's built route, 0x's
- * quote). A route of several legs is several pairs in one operation.
+ * The calls of an agent's or your trade, in the shapes `TradeGuard`'s venue adapters read: each leg a pair, an approval
+ * of exactly the input to the venue, then its swap (MetaDEX in one pool or along a path of up to three, Kyber's built
+ * route, 0x's quote). A route of several legs is several pairs in one operation.
  *
  * @since 0.0.0
  */

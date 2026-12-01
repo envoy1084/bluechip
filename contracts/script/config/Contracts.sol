@@ -5,8 +5,9 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {DeterministicDeployer} from "../lib/DeterministicDeployer.sol";
 
-/// @param label Versioned name; the CREATE2 salt is `keccak256(label)`. A new version gets a new label and so a new
-/// address: never reuse a label for changed code.
+/// @param label Versioned name; the CREATE2 salt is `keccak256(label)`. The address also follows the bytecode and
+/// arguments, so changed code always lands at a new address. Labels stay `v1` until Base mainnet; after it, a change
+/// gets a new label, so a version names one deployed code for good.
 /// @param artifact Foundry artifact identifier, e.g. "TradeGuard.sol:TradeGuard".
 /// @param args The ABI-encoded constructor arguments, which differ by network.
 struct ContractSpec {
@@ -15,8 +16,8 @@ struct ContractSpec {
     bytes args;
 }
 
-/// @notice What bluechip's contracts are built over on one network: its USDC and Chainlink's sequencer uptime feed
-/// (with the grace after the sequencer comes back).
+/// @notice What one network's catalog is built over: its USDC and Chainlink's sequencer uptime feed (with the grace
+/// after the sequencer comes back).
 struct Network {
     uint256 chainId;
     address usdc;
@@ -24,8 +25,7 @@ struct Network {
     uint256 sequencerGrace;
 }
 
-/// @notice bluechip's contracts, in deployment order, and where each goes. Base and the devnet (a copy of Base) share
-/// the arguments, so the addresses; paper's are built over paper's USDC and sequencer stub, so they differ.
+/// @notice bluechip's contracts, in deployment order, and where each goes: the same address on every network.
 library Contracts {
     uint256 internal constant BASE = 8453;
     uint256 internal constant BASE_SEPOLIA = 84_532;
@@ -47,15 +47,17 @@ library Contracts {
         return Network(BASE, BASE_USDC, BASE_SEQUENCER_FEED, SEQUENCER_GRACE);
     }
 
-    function all(Network memory network) internal pure returns (ContractSpec[] memory specs) {
-        specs = new ContractSpec[](3);
-        specs[0] = ContractSpec("bluechip.trade-policy.v1", "TradePolicy.sol:TradePolicy", abi.encode(network.usdc));
-        specs[1] = ContractSpec(
-            "bluechip.trade-guard.v1",
-            "TradeGuard.sol:TradeGuard",
-            abi.encode(network.usdc, network.sequencerFeed, network.sequencerGrace)
-        );
-        specs[2] = ContractSpec(
+    /// @notice bluechip's contracts, `Catalogs` first. None takes a network's address (the guard takes `Catalogs'`, the
+    /// same everywhere), so each is at the same address on every network: what differs by network is a catalog.
+    function all() internal view returns (ContractSpec[] memory specs) {
+        specs = new ContractSpec[](7);
+        specs[0] = ContractSpec("bluechip.catalogs.v1", "Catalogs.sol:Catalogs", "");
+        specs[1] = ContractSpec("bluechip.trade-guard.v1", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[0])));
+        specs[2] = ContractSpec("bluechip.standard-rules.v1", "StandardRules.sol:StandardRules", "");
+        specs[3] = ContractSpec("bluechip.slipstream-venue.v1", "SlipstreamVenue.sol:SlipstreamVenue", "");
+        specs[4] = ContractSpec("bluechip.kyber-venue.v1", "KyberVenue.sol:KyberVenue", "");
+        specs[5] = ContractSpec("bluechip.zerox-venue.v1", "ZeroExVenue.sol:ZeroExVenue", "");
+        specs[6] = ContractSpec(
             "bluechip.recovery-delay-policy.v1",
             "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
             abi.encode(SMART_SESSION)

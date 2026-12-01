@@ -33,9 +33,13 @@ export const sepoliaAddresses = {
     allowanceHolder: "0x18762E4304D14217cBF33141cC2513272ef3F670",
     settler: "0x9A021d7ae6941c24d033d6E3Ddb85E922B2ba814"
   },
-  policies: {
-    tradePolicy: "0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D",
-    tradeGuard: "0x4542d34C60f4e5B9e7a182d4FeDbDF2C128Af77f",
+  contracts: {
+    catalogs: "0x4F5e6f738B4B6d07745ca59bb4fF9Bee2474994c",
+    tradeGuard: "0x308bcb62c14e6AFC9612fB42cA896ac5e1bDd0E8",
+    standardRules: "0xDD2F5C13f43c6196Cf81c75E296e2d11AF373ddD",
+    slipstreamVenue: "0xA7aDb2CFD25218fA242139461049b4ca2558a665",
+    kyberVenue: "0xf25067a26e125CaF78f85beF08376DBb9B863711",
+    zeroExVenue: "0xA6F71F2D37567031204bBE7F6CCF51035538fb59",
     recoveryDelayPolicy: "0x9Cf73BB9379466B08fA25f727a7cEAc37200e173"
   },
   stocks: [
