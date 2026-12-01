@@ -58,6 +58,25 @@ export const Surface = Schema.Literals(["web", "telegram"])
 export const Environment = Schema.Literals(["paper", "production"])
 
 /**
+ * The release of bluechip's data that events are told under: a new one starts the dashboards afresh without a new
+ * PostHog project (bump it, add it to {@link COUNTED_RELEASES} or replace them, then `posthog apply`).
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const RELEASE = "v1"
+
+/**
+ * The releases the dashboards count, summed: every tile filters its events to these.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const COUNTED_RELEASES: ReadonlyArray<string> = [RELEASE]
+
+/**
  * The properties every event carries, set by whoever sends it (the server's `Analytics`, the web's `track`), not by
  * the place that says what happened.
  *
@@ -69,6 +88,8 @@ export const CommonProperties = Schema.Struct({
   network: Schema.Literals(["sepolia", "base"]),
   environment: Environment,
   app_version: Schema.String,
+  /** The data's release ({@link RELEASE}), which the dashboards filter on. */
+  release: Schema.String,
   /** The server's trace, so an event opens its trace in Axiom. Server events only. */
   trace_id: Schema.optionalKey(Schema.String)
 })

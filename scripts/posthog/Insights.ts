@@ -147,9 +147,14 @@ export const agents: ReadonlyArray<InsightSpec> = [
     () => trends([event("agent_locked")], { breakdown: { by: "template" }, display: "ActionsPie" })
   ),
   insight(
-    "Agents by venues",
-    "Agents locked by the venues their rules allow.",
-    () => trends([event("agent_locked")], { breakdown: { by: "venues" }, display: "ActionsTable" })
+    "Agents by where they trade",
+    "Agents locked at the best price across exchanges, or on Aerodrome only.",
+    () => trends([event("agent_locked")], { breakdown: { by: "where" }, display: "ActionsPie" })
+  ),
+  insight(
+    "Agents by direction",
+    "Agents locked to buy, sell, or both.",
+    () => trends([event("agent_locked")], { breakdown: { by: "direction" }, display: "ActionsPie" })
   ),
   insight(
     "People with an active agent",
@@ -165,6 +170,15 @@ export const agents: ReadonlyArray<InsightSpec> = [
     "Refused by rule",
     "Intents a rule refused, by the rule.",
     () => trends([event("intent_decided", { where: [where("decision", "refused")] })], { breakdown: { by: "policy" } })
+  ),
+  insight(
+    "Refused by kind",
+    "Intents refused, by kind: over its limits, a price check, prices or markets, not allowed, or a route that didn't add up.",
+    () =>
+      trends([event("intent_decided", { where: [where("decision", "refused")] })], {
+        breakdown: { by: "refusal_kind" },
+        display: "ActionsBar"
+      })
   ),
   insight(
     "Waits by reason",

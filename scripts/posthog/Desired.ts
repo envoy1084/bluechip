@@ -90,15 +90,18 @@ export const desired = (): PostHogDesired => {
     },
     {
       name: "bluechip: Agents",
-      description: "Agents made and locked, their templates and venues, decisions, refusals, waits and approvals.",
+      description:
+        "Agents made and locked, their templates, direction and where they trade, decisions, refusals, waits and approvals.",
       insights: [
         ...names(top.agents),
         "Agents created and locked",
         "People with an active agent",
         "Agents by template",
-        "Agents by venues",
+        "Agents by where they trade",
+        "Agents by direction",
         "Decisions",
         "Intents ended by outcome",
+        "Refused by kind",
         "Refused by rule",
         "Waits by reason",
         "Time to approve",

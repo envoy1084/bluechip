@@ -1,4 +1,5 @@
 import type { PersonProperties } from "@bluechip/domain/analytics/Person"
+import { RELEASE } from "@bluechip/domain/analytics/Properties"
 import type { ServerEvent } from "@bluechip/domain/analytics/ServerEvents"
 import type { UserId } from "@bluechip/domain/Ids"
 import * as Config from "effect/Config"
@@ -32,6 +33,7 @@ interface CommonProperties {
   readonly network: string
   readonly environment: string
   readonly app_version: string
+  readonly release: string
 }
 
 /** Where `make` sends what it built. */
@@ -151,7 +153,12 @@ export class Analytics extends Context.Service<Analytics, {
           send,
           deletePerson,
           captureText,
-          common: { network: telemetry.network, environment: telemetry.environment, app_version: telemetry.release }
+          common: {
+            network: telemetry.network,
+            environment: telemetry.environment,
+            app_version: telemetry.release,
+            release: RELEASE
+          }
         })
       })
     )

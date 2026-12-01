@@ -1,3 +1,4 @@
+import { COUNTED_RELEASES } from "@bluechip/domain/analytics/Properties"
 import { Effect, Predicate, Redacted } from "effect"
 
 import { ToolFailed } from "../errors.ts"
@@ -132,7 +133,11 @@ export const applyPostHog = Effect.fn("posthog.apply")(function*(
           // Tagged by deployment, so the dashboards list filters to paper's or production's.
           tags: [dashboard.environment],
           filters: {
-            properties: [{ key: "environment", value: [dashboard.environment], operator: "exact", type: "event" }]
+            properties: [
+              { key: "environment", value: [dashboard.environment], operator: "exact", type: "event" },
+              // The releases counted, summed; data from any other stays out of view.
+              { key: "release", value: [...COUNTED_RELEASES], operator: "exact", type: "event" }
+            ]
           }
         })
       }
