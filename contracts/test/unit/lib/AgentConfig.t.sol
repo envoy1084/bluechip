@@ -14,7 +14,7 @@ contract AgentConfigTest is GuardTest {
             uint8 mode,
             uint8 scope,
             AgentConfig.Prices memory prices,
-            uint256 maxPairs,
+            uint256 maxLegs,
             address readCatalog,
             address readHook,
             bytes32 agent,
@@ -24,7 +24,7 @@ contract AgentConfigTest is GuardTest {
         ) = harness.read(abi.encode(trader()));
 
         assertEq(
-            abi.encode(mode, scope, prices, maxPairs, readCatalog, readHook, agent, tradable, maxCashIn, dailyCash),
+            abi.encode(mode, scope, prices, maxLegs, readCatalog, readHook, agent, tradable, maxCashIn, dailyCash),
             abi.encode(
                 AgentConfig.BOTH,
                 AgentConfig.TRADED,
@@ -92,14 +92,14 @@ contract AgentConfigTest is GuardTest {
 
     function test_noPairsAreRefused() public {
         AgentConfig.Init memory init = trader();
-        init.maxPairs = 0;
-        assertRefused(init, abi.encodeWithSelector(AgentConfig.InvalidMaxPairs.selector, 0));
+        init.maxLegs = 0;
+        assertRefused(init, abi.encodeWithSelector(AgentConfig.InvalidMaxLegs.selector, 0));
     }
 
     function test_morePairsThanTheGuardReadsAreRefused() public {
         AgentConfig.Init memory init = trader();
-        init.maxPairs = 9;
-        assertRefused(init, abi.encodeWithSelector(AgentConfig.InvalidMaxPairs.selector, 9));
+        init.maxLegs = 9;
+        assertRefused(init, abi.encodeWithSelector(AgentConfig.InvalidMaxLegs.selector, 9));
     }
 
     function test_moreThan32AssetsAreRefused() public {

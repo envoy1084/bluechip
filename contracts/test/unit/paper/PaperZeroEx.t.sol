@@ -2,7 +2,7 @@
 pragma solidity 0.8.38;
 
 import {PaperListing} from "../../../script/config/PaperListing.sol";
-import {Leg} from "../../../src/lib/calls/CallArgs.sol";
+import {Swap} from "../../../src/lib/calls/CallArgs.sol";
 import {MintableToken} from "../../../src/paper/MintableToken.sol";
 import {PaperAllowanceHolder} from "../../../src/paper/PaperAllowanceHolder.sol";
 import {PaperPaths} from "../../../src/paper/PaperPaths.sol";
@@ -72,10 +72,10 @@ contract PaperZeroExTest is PaperTest {
     function test_itsCalldataReadsAs0xsDoesForTheAgentsCheck() public {
         CallsHarness calls = new CallsHarness();
 
-        (bool ok, Leg memory read) = calls.zeroEx(execData(slippage(trader, 199e6), 1e8), trader, paper.settler);
+        (bool ok, Swap memory read) = calls.zeroEx(execData(slippage(trader, 199e6), 1e8), trader, paper.settler);
 
         assertTrue(ok);
-        assertEq(abi.encode(read), abi.encode(Leg(stock(AAPL), 1e8, paper.usdc)));
+        assertEq(abi.encode(read), abi.encode(Swap(stock(AAPL), 1e8, paper.usdc)));
     }
 
     function slippage(address recipient, uint256 minOut) internal view returns (ISettler.AllowedSlippage memory) {

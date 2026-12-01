@@ -60,7 +60,13 @@ contract ExecutionTest is GuardTest {
         calls[0] = TradeCalls.approve(address(usdc), address(router), 150e6);
 
         bytes memory context = pre(calls);
-        vm.expectRevert(abi.encodeWithSelector(TradeGuard.AllowanceLeft.selector, address(usdc), address(router)));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                TradeGuard.AllowanceLeft.selector,
+                address(usdc),
+                abi.encodeWithSelector(usdc.allowance.selector, account, address(router))
+            )
+        );
         post(context);
     }
 

@@ -60,7 +60,7 @@ library Agents {
     }
 
     /// @notice Momentum on `catalog`: both ways over its four stocks, every venue, at most $500 of one stock per
-    /// operation and $2,000 of buys a day, 4 pairs; trades of $5 to $1,000, a 1% collar (0.5% paused) and $40 of
+    /// operation and $2,000 of buys a day, 4 legs; trades of $5 to $1,000, a 1% collar (0.5% paused) and $40 of
     /// slippage a week (opaque venues need a loss bound), in the traded scope.
     function momentum(address catalogAddress, address ruleSet, address hook)
         internal
@@ -74,7 +74,7 @@ library Agents {
         init.mode = AgentConfig.BOTH;
         init.scope = AgentConfig.TRADED;
         init.prices = AgentConfig.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
-        init.maxPairs = 4;
+        init.maxLegs = 4;
         init.assets = new uint8[](4);
         (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) = (0, 1, 2, 3);
         init.tradable = 0xf;

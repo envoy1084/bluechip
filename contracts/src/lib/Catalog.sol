@@ -212,15 +212,50 @@ library Catalog {
         });
     }
 
+    /// @notice The catalog's asset count.
+    function assetCount(address catalog) internal view returns (uint256) {
+        return _u8(read(catalog, 1, 1), 0);
+    }
+
     /// @notice The `index`th venue: its adapter, its target, whether it's opaque, and where its settings are, given
     /// the catalog's asset count.
-    function venue(address catalog, uint256 assetCount, uint256 index)
+    function venue(address catalog, uint256 catalogAssets, uint256 index)
         internal
         view
         returns (address adapter, address target, bool opaque, uint256 settingsAt, uint256 settingsLength)
     {
-        bytes memory data = read(catalog, HEADER + assetCount * ASSET + index * VENUE, VENUE);
-        return (_address(data, 0), _address(data, 20), _u8(data, 40) == 1, _u32(data, 41), _u16(data, 45));
+        return venueAt(venues(catalog, catalogAssets, index, index), 0);
+    }
+
+    /// @notice The venue entries from the `first`th to the `last`th, given the catalog's asset count, copied in one
+    /// read: `venueAt` and `targetAt` read each, at `(index - first) * VENUE`.
+    function venues(address catalog, uint256 catalogAssets, uint256 first, uint256 last)
+        internal
+        view
+        returns (bytes memory)
+    {
+        return read(catalog, HEADER + catalogAssets * ASSET + first * VENUE, (last - first + 1) * VENUE);
+    }
+
+    /// @notice The target of the venue entry at `offset` of `data`.
+    function targetAt(bytes memory data, uint256 offset) internal pure returns (address) {
+        return _address(data, offset + 20);
+    }
+
+    /// @notice The venue entry at `offset` of `data`: its adapter, its target, whether it's opaque, and where its
+    /// settings are.
+    function venueAt(bytes memory data, uint256 offset)
+        internal
+        pure
+        returns (address adapter, address target, bool opaque, uint256 settingsAt, uint256 settingsLength)
+    {
+        return (
+            _address(data, offset),
+            _address(data, offset + 20),
+            _u8(data, offset + 40) == 1,
+            _u32(data, offset + 41),
+            _u16(data, offset + 45)
+        );
     }
 
     /// @notice `length` bytes of the catalog from `start`: the data after SSTORE2's leading `STOP` byte.
@@ -243,11 +278,11 @@ library Catalog {
         }
     }
 
-    function _checkVenue(Venue[] memory venues, uint256 i) private pure {
-        Venue memory listed = venues[i];
+    function _checkVenue(Venue[] memory all, uint256 i) private pure {
+        Venue memory listed = all[i];
         if (listed.adapter == address(0) || listed.target == address(0)) revert InvalidVenue(listed.target);
         for (uint256 j; j < i; ++j) {
-            if (venues[j].target == listed.target && venues[j].adapter == listed.adapter) {
+            if (all[j].target == listed.target && all[j].adapter == listed.adapter) {
                 revert InvalidVenue(listed.target);
             }
         }

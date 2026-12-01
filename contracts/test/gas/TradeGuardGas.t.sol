@@ -113,7 +113,7 @@ contract TradeGuardGasTest is Test {
         init.mode = AgentConfig.BOTH;
         init.scope = AgentConfig.TRADED;
         init.prices = AgentConfig.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
-        init.maxPairs = 4;
+        init.maxLegs = 4;
         init.assets = new uint8[](stockCount());
         for (uint256 i; i < stockCount(); ++i) {
             init.assets[i] = uint8(i);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {CallArgs, Leg} from "./CallArgs.sol";
+import {CallArgs, Swap} from "./CallArgs.sol";
 
 /// @notice Aerodrome Slipstream's router calls an agent may make: `exactInputSingle` in one listed pool, and
 /// `exactInput` along a path of up to `MAX_HOPS` listed pools, each paying the account and asking a minimum out.
@@ -24,7 +24,7 @@ library SlipstreamCalls {
     function single(bytes memory data, address account, bytes memory pools)
         internal
         pure
-        returns (bool ok, Leg memory leg)
+        returns (bool ok, Swap memory leg)
     {
         if (data.length != SINGLE_LENGTH) return (false, leg);
 
@@ -55,7 +55,7 @@ library SlipstreamCalls {
     function path(bytes memory data, address account, bytes memory pools)
         internal
         pure
-        returns (bool ok, Leg memory leg)
+        returns (bool ok, Swap memory leg)
     {
         // The one argument is a tuple with a dynamic member, so its head holds its offset.
         (bool read, uint256 params) = CallArgs.tail(data, 4, 4);
@@ -86,10 +86,10 @@ library SlipstreamCalls {
     }
 
     /// @dev Every hop's pool listed and no token twice; fills the leg's tokens from the path's ends.
-    function _checkHops(bytes memory data, uint256 start, uint256 hops, bytes memory pools, Leg memory leg)
+    function _checkHops(bytes memory data, uint256 start, uint256 hops, bytes memory pools, Swap memory leg)
         private
         pure
-        returns (bool, Leg memory)
+        returns (bool, Swap memory)
     {
         address[MAX_HOPS + 1] memory tokens;
         tokens[0] = _token(data, start);

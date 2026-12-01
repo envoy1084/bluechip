@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {Leg} from "../../src/lib/calls/CallArgs.sol";
+import {Swap} from "../../src/lib/calls/CallArgs.sol";
 import {KyberCalls} from "../../src/lib/calls/KyberCalls.sol";
 import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
 import {ZeroExCalls} from "../../src/lib/calls/ZeroExCalls.sol";
@@ -15,19 +15,19 @@ contract CallsHarness {
         pools = listed;
     }
 
-    function single(bytes calldata data, address account) external view returns (bool, Leg memory) {
+    function single(bytes calldata data, address account) external view returns (bool, Swap memory) {
         return SlipstreamCalls.single(data, account, pools);
     }
 
-    function path(bytes calldata data, address account) external view returns (bool, Leg memory) {
+    function path(bytes calldata data, address account) external view returns (bool, Swap memory) {
         return SlipstreamCalls.path(data, account, pools);
     }
 
-    function kyber(bytes calldata data, address account) external pure returns (bool, Leg memory) {
+    function kyber(bytes calldata data, address account) external pure returns (bool, Swap memory) {
         return KyberCalls.swap(data, account);
     }
 
-    function zeroEx(bytes calldata data, address account, address settler) external pure returns (bool, Leg memory) {
+    function zeroEx(bytes calldata data, address account, address settler) external pure returns (bool, Swap memory) {
         return ZeroExCalls.exec(data, account, settler);
     }
 }

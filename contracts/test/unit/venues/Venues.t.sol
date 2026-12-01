@@ -13,8 +13,8 @@ import {Base} from "../../utils/Base.sol";
 import {TradeCalls} from "../../utils/TradeCalls.sol";
 
 /// @notice The venue adapters as `TradeGuard` calls them: what settings each accepts, whether it's opaque, and the
-/// swap it reads from a call (the call libraries' own cases are in `test/unit/calls/`). The spender is always the
-/// call's target, the contract the account approves.
+/// leg it reads from a setup and a call (the call libraries' own cases are in `test/unit/calls/`). Each takes one exact
+/// approval of the input to the call's target, and lists no other allowance.
 contract VenuesTest is Test {
     SlipstreamVenue internal slipstream = new SlipstreamVenue();
     KyberVenue internal kyber = new KyberVenue();
@@ -78,10 +78,12 @@ contract VenuesTest is Test {
         )
         .data;
 
-        (bool ok, IVenue.Swap memory swap) = slipstream.decode(Base.METADEX_ROUTER, data, account, settings(1));
+        (bool ok, IVenue.Leg memory leg) = slipstream.read(
+            Base.METADEX_ROUTER, approval(Base.USDC, Base.METADEX_ROUTER, 400e6), data, account, settings(1)
+        );
 
         assertTrue(ok);
-        assertEq(abi.encode(swap), abi.encode(IVenue.Swap(Base.USDC, Base.NVDA, 400e6, Base.METADEX_ROUTER)));
+        assertEq(abi.encode(leg), abi.encode(expected(Base.USDC, Base.NVDA, 400e6)));
     }
 
     function test_slipstreamReadsAPath() public view {
@@ -89,10 +91,12 @@ contract VenuesTest is Test {
             TradeCalls.path(Base.USDC, Base.USDC_CBBTC_SPACING, Base.CBBTC, Base.CBBTC_MSTR_SPACING, Base.MSTR);
         bytes memory data = TradeCalls.exactInput(Base.METADEX_ROUTER, route, account, 400e6, 1).data;
 
-        (bool ok, IVenue.Swap memory swap) = slipstream.decode(Base.METADEX_ROUTER, data, account, settings(2));
+        (bool ok, IVenue.Leg memory leg) = slipstream.read(
+            Base.METADEX_ROUTER, approval(Base.USDC, Base.METADEX_ROUTER, 400e6), data, account, settings(2)
+        );
 
         assertTrue(ok);
-        assertEq(abi.encode(swap), abi.encode(IVenue.Swap(Base.USDC, Base.MSTR, 400e6, Base.METADEX_ROUTER)));
+        assertEq(abi.encode(leg), abi.encode(expected(Base.USDC, Base.MSTR, 400e6)));
     }
 
     function test_slipstreamRefusesAShapeItsSettingsDontAllow() public view {
@@ -102,13 +106,17 @@ contract VenuesTest is Test {
         )
         .data;
 
-        (bool ok,) = slipstream.decode(Base.METADEX_ROUTER, data, account, settings(2));
+        (bool ok,) = slipstream.read(
+            Base.METADEX_ROUTER, approval(Base.USDC, Base.METADEX_ROUTER, 400e6), data, account, settings(2)
+        );
 
         assertFalse(ok);
     }
 
     function test_slipstreamRefusesAnotherSelector() public view {
-        (bool ok,) = slipstream.decode(Base.METADEX_ROUTER, hex"12345678", account, settings(3));
+        (bool ok,) = slipstream.read(
+            Base.METADEX_ROUTER, approval(Base.USDC, Base.METADEX_ROUTER, 400e6), hex"12345678", account, settings(3)
+        );
         assertFalse(ok);
     }
 
@@ -137,14 +145,16 @@ contract VenuesTest is Test {
         )
         .data;
 
-        (bool ok, IVenue.Swap memory swap) = kyber.decode(Base.KYBER_ROUTER, data, account, "");
+        (bool ok, IVenue.Leg memory leg) =
+            kyber.read(Base.KYBER_ROUTER, approval(Base.USDC, Base.KYBER_ROUTER, 500e6), data, account, "");
 
         assertTrue(ok);
-        assertEq(abi.encode(swap), abi.encode(IVenue.Swap(Base.USDC, Base.AAPL, 500e6, Base.KYBER_ROUTER)));
+        assertEq(abi.encode(leg), abi.encode(expected(Base.USDC, Base.AAPL, 500e6)));
     }
 
     function test_kyberRefusesAnotherSelector() public view {
-        (bool ok,) = kyber.decode(Base.KYBER_ROUTER, hex"12345678", account, "");
+        (bool ok,) =
+            kyber.read(Base.KYBER_ROUTER, approval(Base.USDC, Base.KYBER_ROUTER, 500e6), hex"12345678", account, "");
         assertFalse(ok);
     }
 
@@ -164,20 +174,97 @@ contract VenuesTest is Test {
         bytes memory data =
             TradeCalls.zeroExExec(Base.ALLOWANCE_HOLDER, Base.SETTLER, Base.AAPL, 2e8, account, Base.USDC, 1).data;
 
-        (bool ok, IVenue.Swap memory swap) =
-            zeroEx.decode(Base.ALLOWANCE_HOLDER, data, account, abi.encodePacked(Base.SETTLER));
+        (bool ok, IVenue.Leg memory leg) = zeroEx.read(
+            Base.ALLOWANCE_HOLDER,
+            approval(Base.AAPL, Base.ALLOWANCE_HOLDER, 2e8),
+            data,
+            account,
+            abi.encodePacked(Base.SETTLER)
+        );
 
         assertTrue(ok);
-        assertEq(abi.encode(swap), abi.encode(IVenue.Swap(Base.AAPL, Base.USDC, 2e8, Base.ALLOWANCE_HOLDER)));
+        assertEq(abi.encode(leg), abi.encode(expected(Base.AAPL, Base.USDC, 2e8)));
     }
 
     function test_zeroExRefusesAnotherSettler() public {
         bytes memory data =
             TradeCalls.zeroExExec(Base.ALLOWANCE_HOLDER, Base.SETTLER, Base.AAPL, 2e8, account, Base.USDC, 1).data;
 
-        (bool ok,) = zeroEx.decode(Base.ALLOWANCE_HOLDER, data, account, abi.encodePacked(makeAddr("another settler")));
+        (bool ok,) = zeroEx.read(
+            Base.ALLOWANCE_HOLDER,
+            approval(Base.AAPL, Base.ALLOWANCE_HOLDER, 2e8),
+            data,
+            account,
+            abi.encodePacked(makeAddr("another settler"))
+        );
 
         assertFalse(ok);
+    }
+
+    // The setup: one exact approval of the input to the target.
+
+    function test_aLegWithoutItsApprovalIsRefused() public view {
+        bytes memory data = singleSwap();
+        (bool ok,) = slipstream.read(Base.METADEX_ROUTER, new IVenue.Call[](0), data, account, settings(1));
+        assertFalse(ok);
+    }
+
+    function test_anApprovalOfAnotherAmountIsRefused() public view {
+        (bool ok,) = slipstream.read(
+            Base.METADEX_ROUTER, approval(Base.USDC, Base.METADEX_ROUTER, 400e6 + 1), singleSwap(), account, settings(1)
+        );
+        assertFalse(ok);
+    }
+
+    function test_anApprovalOfAnotherTokenIsRefused() public view {
+        (bool ok,) = slipstream.read(
+            Base.METADEX_ROUTER, approval(Base.NVDA, Base.METADEX_ROUTER, 400e6), singleSwap(), account, settings(1)
+        );
+        assertFalse(ok);
+    }
+
+    function test_anApprovalToAnotherSpenderIsRefused() public view {
+        (bool ok,) = slipstream.read(
+            Base.METADEX_ROUTER, approval(Base.USDC, Base.KYBER_ROUTER, 400e6), singleSwap(), account, settings(1)
+        );
+        assertFalse(ok);
+    }
+
+    function test_anApprovalWithADirtySpenderWordIsRefused() public view {
+        IVenue.Call[] memory setup = approval(Base.USDC, Base.METADEX_ROUTER, 400e6);
+        setup[0].data = abi.encodeWithSelector(
+            bytes4(0x095ea7b3), uint256(uint160(Base.METADEX_ROUTER)) | (1 << 200), uint256(400e6)
+        );
+        (bool ok,) = slipstream.read(Base.METADEX_ROUTER, setup, singleSwap(), account, settings(1));
+        assertFalse(ok);
+    }
+
+    function test_aSecondSetupCallIsRefused() public view {
+        IVenue.Call[] memory setup = new IVenue.Call[](2);
+        setup[0] = approval(Base.USDC, Base.METADEX_ROUTER, 400e6)[0];
+        setup[1] = setup[0];
+        (bool ok,) = slipstream.read(Base.METADEX_ROUTER, setup, singleSwap(), account, settings(1));
+        assertFalse(ok);
+    }
+
+    function singleSwap() internal view returns (bytes memory) {
+        return TradeCalls.exactInputSingle(
+            Base.METADEX_ROUTER, Base.USDC, Base.NVDA, Base.STOCK_USDC_SPACING, account, 400e6, 1
+        )
+        .data;
+    }
+
+    function approval(address token, address spender, uint256 amount)
+        internal
+        pure
+        returns (IVenue.Call[] memory setup)
+    {
+        setup = new IVenue.Call[](1);
+        setup[0] = IVenue.Call(token, abi.encodeWithSelector(bytes4(0x095ea7b3), spender, amount));
+    }
+
+    function expected(address tokenIn, address tokenOut, uint256 amountIn) internal pure returns (IVenue.Leg memory) {
+        return IVenue.Leg(tokenIn, tokenOut, amountIn);
     }
 
     function settings(uint8 shapes) internal pure returns (bytes memory) {

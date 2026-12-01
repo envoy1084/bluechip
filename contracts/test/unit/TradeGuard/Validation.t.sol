@@ -12,9 +12,9 @@ import {Rules} from "../../utils/Rules.sol";
 import {RevertingVenue} from "../../utils/StandIns.sol";
 import {TradeCalls} from "../../utils/TradeCalls.sol";
 
-/// @notice Validation, as Smart Sessions runs it: the calls' shape (price updates, then exact approve and swap pairs),
-/// the venues, the kind of each trade and the cash limits. A refusal fails validation (the bundler drops it, at no
-/// cost); it never reverts.
+/// @notice Validation, as Smart Sessions runs it: the calls' shape (price updates, then legs, each its setup calls and
+/// a venue call), the venues, the kind of each trade and the cash limits. A refusal fails validation (the bundler
+/// drops it, at no cost); it never reverts.
 contract ValidationTest is GuardTest {
     function setUp() public override {
         super.setUp();
@@ -197,7 +197,7 @@ contract ValidationTest is GuardTest {
         assertEq(validate(calls), VALIDATION_FAILED);
     }
 
-    function test_anUnpairedCallFails() public {
+    function test_anApprovalWithNoVenueCallFails() public {
         UserOpCalls.Call[] memory calls = new UserOpCalls.Call[](1);
         calls[0] = TradeCalls.approve(address(usdc), address(router), 100e6);
         assertEq(validate(calls), VALIDATION_FAILED);
@@ -207,8 +207,8 @@ contract ValidationTest is GuardTest {
         assertEq(validate(new UserOpCalls.Call[](0)), VALIDATION_FAILED);
     }
 
-    function test_morePairsThanTheAgentsMostFail() public {
-        configure(withMaxPairs(trader(), 1));
+    function test_moreLegsThanTheAgentsMostFail() public {
+        configure(withMaxLegs(trader(), 1));
         assertEq(validate(pairs(buy(address(stocks[0]), 100e6, 1e8), buy(address(stocks[1]), 100e6, 0.5e8))), 1);
     }
 
@@ -266,12 +266,8 @@ contract ValidationTest is GuardTest {
         return init;
     }
 
-    function withMaxPairs(AgentConfig.Init memory init, uint8 maxPairs)
-        internal
-        pure
-        returns (AgentConfig.Init memory)
-    {
-        init.maxPairs = maxPairs;
+    function withMaxLegs(AgentConfig.Init memory init, uint8 maxLegs) internal pure returns (AgentConfig.Init memory) {
+        init.maxLegs = maxLegs;
         return init;
     }
 

@@ -6,7 +6,7 @@ pragma solidity 0.8.38;
 /// agent's assets and venues from it by index; its rule sets judge the outcome.
 /// @dev Layout, in bytes:
 /// - 0: `VERSION`; 1: mode; 2: scope; 3: flags (bit 0: trade on paused prices); 4–7: live price age; 8–11: paused price
-///   age; 12: most pairs per operation; 13: asset count; 14: venue count; 15: rule set count; 16–35: catalog; 36–55:
+///   age; 12: most legs per operation; 13: asset count; 14: venue count; 15: rule set count; 16–35: catalog; 36–55:
 ///   the hook whose budget ledger validation reads; 56–87: the agent (`agentKey`); 88–91: tradable assets (bit `i`: the
 ///   agent's `i`th asset); 92–107: most cash per asset per operation; 108–123: daily cash budget;
 /// - one byte per asset: its index in the catalog, ascending;
@@ -29,7 +29,7 @@ library AgentConfig {
     uint256 internal constant MAX_ASSETS = 32;
     uint256 internal constant MAX_VENUES = 16;
     uint256 internal constant MAX_RULE_SETS = 4;
-    uint256 internal constant MAX_PAIRS = 8;
+    uint256 internal constant MAX_LEGS = 8;
     uint256 internal constant HEADER = 124;
 
     /// @notice How old a price may be: live, and paused (a closed market, a stale feed), and whether the agent trades
@@ -55,7 +55,7 @@ library AgentConfig {
         uint8 mode;
         uint8 scope;
         Prices prices;
-        uint8 maxPairs;
+        uint8 maxLegs;
         uint8[] assets;
         uint32 tradable;
         uint8[] venues;
@@ -69,8 +69,8 @@ library AgentConfig {
     error InvalidScope(uint8 scope);
     /// @notice A live price may not be older than a paused one may.
     error InvalidPriceAges();
-    /// @notice The most pairs per operation is 0 or above `MAX_PAIRS`.
-    error InvalidMaxPairs(uint8 maxPairs);
+    /// @notice The most legs per operation is 0 or above `MAX_LEGS`.
+    error InvalidMaxLegs(uint8 maxLegs);
     /// @notice More assets, venues or rule sets than the guard reads, or a rule set's rules too long.
     error TooManyEntries();
     /// @notice Assets or venues aren't strictly ascending catalog indices.
@@ -88,7 +88,7 @@ library AgentConfig {
         if (init.mode > BOTH) revert InvalidMode(init.mode);
         if (init.scope > PORTFOLIO) revert InvalidScope(init.scope);
         if (init.prices.liveAge > init.prices.pausedAge) revert InvalidPriceAges();
-        if (init.maxPairs == 0 || init.maxPairs > MAX_PAIRS) revert InvalidMaxPairs(init.maxPairs);
+        if (init.maxLegs == 0 || init.maxLegs > MAX_LEGS) revert InvalidMaxLegs(init.maxLegs);
         if (init.assets.length > MAX_ASSETS || init.venues.length > MAX_VENUES || init.ruleSets.length > MAX_RULE_SETS) revert TooManyEntries();
         _checkAscending(init.assets);
         _checkAscending(init.venues);
@@ -104,7 +104,7 @@ library AgentConfig {
                 init.prices.tradeWhilePaused ? uint8(1) : uint8(0),
                 init.prices.liveAge,
                 init.prices.pausedAge,
-                init.maxPairs,
+                init.maxLegs,
                 uint8(init.assets.length),
                 uint8(init.venues.length),
                 uint8(init.ruleSets.length)
@@ -148,7 +148,7 @@ library AgentConfig {
         return Prices({tradeWhilePaused: _u8(packed, 3) & 1 == 1, liveAge: _u32(packed, 4), pausedAge: _u32(packed, 8)});
     }
 
-    function maxPairs(bytes memory packed) internal pure returns (uint256) {
+    function maxLegs(bytes memory packed) internal pure returns (uint256) {
         return _u8(packed, 12);
     }
 

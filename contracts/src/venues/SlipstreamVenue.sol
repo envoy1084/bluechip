@@ -2,7 +2,8 @@
 pragma solidity 0.8.38;
 
 import {IVenue} from "../interfaces/IVenue.sol";
-import {CallArgs, Leg} from "../lib/calls/CallArgs.sol";
+import {ApproveCalls} from "../lib/calls/ApproveCalls.sol";
+import {CallArgs, Swap} from "../lib/calls/CallArgs.sol";
 import {SlipstreamCalls} from "../lib/calls/SlipstreamCalls.sol";
 
 /// @title SlipstreamVenue
@@ -10,7 +11,8 @@ import {SlipstreamCalls} from "../lib/calls/SlipstreamCalls.sol";
 /// listed pool, or along a path of up to three listed pools, paying the account and asking a minimum out. Every pool
 /// is read from the calldata, so its routes are never opaque.
 /// @dev Settings: the shapes allowed (1 byte: `SINGLE`, `PATH` or both), then the pools, 16 bytes each
-/// (`SlipstreamCalls.poolKey`), at most `MAX_POOLS`, none twice.
+/// (`SlipstreamCalls.poolKey`), at most `MAX_POOLS`, none twice. The setup is one exact approval of the input to the
+/// router.
 contract SlipstreamVenue is IVenue {
     uint8 public constant SINGLE = 1;
     uint8 public constant PATH = 2;
@@ -38,27 +40,34 @@ contract SlipstreamVenue is IVenue {
     }
 
     /// @inheritdoc IVenue
-    function decode(address target, bytes calldata data, address account, bytes calldata settings)
+    function read(address target, Call[] calldata setup, bytes calldata data, address account, bytes calldata settings)
         external
         pure
-        returns (bool ok, Swap memory swap)
+        returns (bool ok, Leg memory leg)
     {
         uint8 shapes = uint8(settings[0]);
         bytes memory pools = settings[1:];
         bytes memory call = data;
         bytes4 selector = CallArgs.selector(call);
 
-        Leg memory leg;
+        Swap memory swap;
         if (selector == SlipstreamCalls.EXACT_INPUT_SINGLE && shapes & SINGLE != 0) {
-            (ok, leg) = SlipstreamCalls.single(call, account, pools);
+            (ok, swap) = SlipstreamCalls.single(call, account, pools);
         } else if (selector == SlipstreamCalls.EXACT_INPUT && shapes & PATH != 0) {
-            (ok, leg) = SlipstreamCalls.path(call, account, pools);
+            (ok, swap) = SlipstreamCalls.path(call, account, pools);
         }
-        if (ok) swap = Swap(leg.tokenIn, leg.tokenOut, leg.amountIn, target);
+        ok = ok && ApproveCalls.onlyExact(setup, swap.tokenIn, target, swap.amountIn);
+        if (ok) leg = Leg(swap.tokenIn, swap.tokenOut, swap.amountIn);
     }
 
     /// @notice A pool's key, as the settings list it.
     function poolKey(address tokenA, address tokenB, int24 tickSpacing) external pure returns (bytes16) {
         return bytes16(SlipstreamCalls.poolKey(tokenA, tokenB, tickSpacing));
+    }
+
+    /// @inheritdoc IVenue
+    /// @dev The setup is one ERC-20 approval, which the guard checks itself.
+    function allowances(address, Call[] calldata, address, bytes calldata) external pure returns (Allowance[] memory) {
+        return new Allowance[](0);
     }
 }

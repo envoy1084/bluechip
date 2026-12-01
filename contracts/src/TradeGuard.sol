@@ -26,16 +26,17 @@ import {Judge} from "./lib/Judge.sol";
 import {Outcome} from "./lib/Outcome.sol";
 import {Prices} from "./lib/Prices.sol";
 import {TokenReads} from "./lib/TokenReads.sol";
+import {ApproveCalls} from "./lib/calls/ApproveCalls.sol";
 
 /// @title TradeGuard
 /// @notice bluechip's policy for an agent's session, in both of its slots: Smart Sessions' user operation policy
 /// (validation) and `SessionHook`'s execution policy (around the calls). An agent may only trade its assets against
-/// its catalog's cash or each other, through its venues, with exact approvals, every output paid to the account,
-/// within the most cash per asset per operation and per UTC day; after the calls, the guard measures what moved,
-/// values it when every asset that moved is priced, and runs the agent's rule sets.
+/// its catalog's cash or each other, in legs its venues' adapters read, every output paid to the account and every
+/// allowance used up, within the most cash per asset per operation and per UTC day; after the calls, the guard
+/// measures what moved, values it when every asset that moved is priced, and runs the agent's rule sets.
 /// @dev Everything that varies is outside this contract: a catalog (published once in `Catalogs`) lists a chain's
-/// cash, assets, prices and venues; venue adapters read swap calls; price sources price what Chainlink doesn't; rule
-/// sets judge outcomes. An agent's configuration (`AgentConfig`, signed by the account's owner when the agent is
+/// cash, assets, prices and venues; venue adapters read legs (a venue's setup calls and its trade); price sources price
+/// what Chainlink doesn't; rule sets judge outcomes. An agent's configuration (`AgentConfig`, signed by the account's owner when the agent is
 /// locked: no admin key) pins all of them by address. Configurations are content-addressed (`ConfigStore`), as
 /// catalogs are by `Catalogs`: deploying one is execution-only, so sessions are configured by owner operations, never in enable
 /// mode; validation only reads them.
@@ -48,9 +49,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     /// @notice One UTC day: the daily cash budget's period.
     uint256 public constant DAY = 1 days;
 
-    bytes4 internal constant APPROVE = 0x095ea7b3;
-    /// @dev `approve(address,uint256)`: a selector and two words.
-    uint256 internal constant APPROVE_LENGTH = 4 + 2 * 32;
+    /// @notice The most calls that set up one leg before its call to the venue (approvals, Permit2's, ...).
+    uint256 public constant MAX_SETUP = 3;
 
     /// @dev An agent's assets: its configuration, and the catalog's entries for them copied in one read of the range
     /// they span, from the catalog's `first` index; `_at` is where the agent's `i`th asset's entry starts.
@@ -58,6 +58,17 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         bytes config;
         bytes table;
         uint256 first;
+        uint256 count;
+    }
+
+    /// @dev An agent's venues, as `Assets` holds its assets: the catalog's entries for them copied in one read of the
+    /// range they span, from the catalog's `first` index, and where the configuration lists their indices (`listAt`);
+    /// `_venueAt` is where the agent's `i`th venue's entry starts. Settings are read only when an adapter is asked.
+    struct Venues {
+        bytes config;
+        bytes table;
+        uint256 first;
+        uint256 listAt;
         uint256 count;
     }
 
@@ -76,8 +87,12 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     error NeedsNotMet(address ruleSet, uint256 needs);
     /// @notice A venue's routes are opaque, and no rule set bounds what the agent loses.
     error LossUnbounded();
-    /// @notice The operation left an allowance of `token` to `spender`: a route took less than it was approved for.
-    error AllowanceLeft(address token, address spender);
+    /// @notice The operation left an allowance, read by `query` on `target` (an ERC-20's `allowance`, Permit2's): a
+    /// venue took less than it was allowed.
+    error AllowanceLeft(address target, bytes query);
+    /// @notice A leg that passed validation can't be read before its calls run: its adapter answers differently, or
+    /// lists an allowance whose query is over 65,535 bytes.
+    error UnreadableLeg(uint256 call);
     /// @notice Cash left the account and no asset moved: a route paid someone else.
     error CashWithoutAsset();
     /// @notice The agent spent more cash today than its daily budget.
@@ -137,8 +152,9 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // ---------------------------------------------------------------------------------------------
 
     /// @inheritdoc IUserOpPolicy
-    /// @dev The calls: price updates for the agent's sourced assets first (no value, `IPriceSource.update`), then
-    /// approve and swap pairs. Anything else fails. Fails rather than reverts, so the bundler drops it at no cost.
+    /// @dev The calls: price updates for the agent's sourced assets first (no value, `IPriceSource.update`), then legs,
+    /// each its setup calls and a call to one of the agent's venues, read by that venue's adapter. Anything else fails.
+    /// Fails rather than reverts, so the bundler drops it at no cost.
     function checkUserOpPolicy(bytes32 id, ERC4337.PackedUserOperation calldata userOp)
         external
         view
@@ -149,25 +165,44 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         address catalog = AgentConfig.catalog(config);
         Catalog.Header memory header = Catalog.header(catalog);
         Assets memory assets = _assets(config, catalog);
+        Venues memory venues = _venues(config, catalog, header.assets);
 
         UserOpCalls.Call[] memory calls = UserOpCalls.decode(userOp.callData, account);
-        uint256 first = 0;
-        while (first < calls.length && _isUpdate(calls[first], assets)) ++first;
-        uint256 rest = calls.length - first;
-        if (first > assets.count || rest == 0 || rest % 2 != 0 || rest / 2 > AgentConfig.maxPairs(config)) {
-            return VALIDATION_FAILED;
-        }
+        uint256 start = 0;
+        while (start < calls.length && _isUpdate(calls[start], assets)) ++start;
+        if (start > assets.count || start == calls.length) return VALIDATION_FAILED;
 
         uint256[] memory bought = new uint256[](assets.count);
         uint256 total = 0;
-        for (uint256 i = first; i < calls.length; i += 2) {
-            (bool ok, uint256 index, uint256 cashIn) =
-                _checkPair(config, header, catalog, assets, calls[i], calls[i + 1], account);
+        uint256 legs = 0;
+        uint256 maxLegs = AgentConfig.maxLegs(config);
+        for (uint256 i = start; i < calls.length; ++i) {
+            if (calls[i].value != 0) return VALIDATION_FAILED;
+            // An approval only ever sets a leg up.
+            bool isVenueCall = false;
+            uint256 first = 0;
+            if (!ApproveCalls.isApprove(calls[i].data)) (isVenueCall, first) = _venueOf(venues, calls[i].target);
+            if (!isVenueCall) {
+                if (i - start == MAX_SETUP) return VALIDATION_FAILED;
+                continue;
+            }
+            if (++legs > maxLegs) return VALIDATION_FAILED;
+
+            (bool found, uint256 venue,, IVenue.Leg memory leg) =
+                _read(venues, first, catalog, calls, start, i, account);
+            if (!found || !_setupStaysOnInput(calls, start, i, leg.tokenIn, header.cash.token, assets)) {
+                return VALIDATION_FAILED;
+            }
+            (,, bool opaque,,) = Catalog.venueAt(venues.table, _venueAt(venues, venue));
+            (bool ok, uint256 index, uint256 cashIn) = _checkKind(config, header.cash.token, assets, leg, opaque);
             if (!ok) return VALIDATION_FAILED;
+            start = i + 1;
             if (cashIn == 0) continue;
             bought[index] += cashIn;
             total += cashIn;
         }
+        // Setup calls with no venue call after them.
+        if (start != calls.length) return VALIDATION_FAILED;
 
         uint256 maxCashIn = AgentConfig.maxCashIn(config);
         for (uint256 i; i < bought.length; ++i) {
@@ -182,7 +217,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
 
     /// @inheritdoc IExecutionPolicy
     /// @dev The context: the configuration's pointer (20 bytes), a word per balance before the calls (cash, then each
-    /// of the agent's assets; 0 for one the scope doesn't measure), then a word per approved token and per spender.
+    /// of the agent's assets; 0 for one the scope doesn't measure), then the allowances to check after them, each its
+    /// target (20 bytes), its query's length (2) and its query.
     function preCheck(bytes32 id, address account, bytes calldata execData)
         external
         view
@@ -201,10 +237,10 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
             balances[i + 1] = TokenReads.balanceOf(Catalog.tokenAt(assets.table, _at(assets, i)), account);
         }
 
-        (address[] memory tokens, address[] memory spenders) = _approvals(execData, account);
+        bytes memory allowances = _allowances(config, catalog, assets, UserOpCalls.decode(execData, account), account);
         // A layout only `postCheck` reads back, never hashed for its parts.
         // forge-lint: disable-next-line(encode-packed-collision)
-        return abi.encodePacked(pointer, balances, tokens, spenders);
+        return abi.encodePacked(pointer, balances, allowances);
     }
 
     /// @inheritdoc IExecutionPolicy
@@ -213,11 +249,11 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         address catalog = AgentConfig.catalog(config);
         Catalog.Header memory header = Catalog.header(catalog);
         Assets memory assets = _assets(config, catalog);
-        uint256 approvalsAt = 20 + 32 * (assets.count + 1);
+        uint256 allowancesAt = 20 + 32 * (assets.count + 1);
 
-        _checkAllowances(context[approvalsAt:], account);
+        _checkAllowances(context[allowancesAt:]);
 
-        Judge.Input memory input = _measure(config, header, assets, context[20:approvalsAt], account);
+        Judge.Input memory input = _measure(config, header, assets, context[20:allowancesAt], account);
         (uint256 moved, bool priced) = Judge.checkMoves(input);
         // An operation that moved no asset has nothing for the rules to judge, unless cash left: no agent operation
         // pays out cash for nothing (gas paid in cash is the paymaster's, after the operation), so a route that did,
@@ -327,70 +363,113 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         return false;
     }
 
-    /// @dev An exact approve and the swap it pays for. Returns the agent's asset a buy buys and the cash it spends
-    /// (0 for a sell or a switch).
-    function _checkPair(
-        bytes memory config,
-        Catalog.Header memory header,
-        address catalog,
-        Assets memory assets,
-        UserOpCalls.Call memory approval,
-        UserOpCalls.Call memory swapCall,
-        address account
-    ) private view returns (bool ok, uint256 index, uint256 cashIn) {
-        if (approval.value != 0 || swapCall.value != 0) return (false, 0, 0);
-        if (approval.data.length != APPROVE_LENGTH || _selector(approval.data) != APPROVE) return (false, 0, 0);
-
-        (bool found, bool opaque, IVenue.Swap memory swap) = _decode(config, header, catalog, swapCall, account);
-        if (!found) return (false, 0, 0);
-        (address spender, uint256 approved) = abi.decode(_args(approval.data), (address, uint256));
-        if (approval.target != swap.tokenIn || spender != swap.spender || approved != swap.amountIn) {
-            return (false, 0, 0);
-        }
-        return _checkKind(config, header.cash.token, assets, swap, opaque);
+    function _venues(bytes memory config, address catalog, uint256 catalogAssets)
+        private
+        view
+        returns (Venues memory venues)
+    {
+        venues.config = config;
+        venues.count = AgentConfig.venueCount(config);
+        if (venues.count == 0) return venues;
+        venues.listAt = AgentConfig.HEADER + AgentConfig.assetCount(config);
+        venues.first = AgentConfig.venueAt(config, 0);
+        venues.table =
+            Catalog.venues(catalog, catalogAssets, venues.first, AgentConfig.venueAt(config, venues.count - 1));
     }
 
-    /// @dev The swap one of the agent's venues reads `swapCall` as: the first venue whose target it calls and whose
-    /// adapter accepts it.
-    function _decode(
-        bytes memory config,
-        Catalog.Header memory header,
+    /// @dev Where the agent's `i`th venue's entry starts in its table: `AgentConfig.venueAt` without working out where
+    /// the list is each time, as matching every call against every venue would.
+    function _venueAt(Venues memory venues, uint256 i) private pure returns (uint256 entryAt) {
+        bytes memory config = venues.config;
+        uint256 position = venues.listAt + i;
+        uint256 index;
+        assembly ("memory-safe") {
+            index := byte(0, mload(add(add(config, 0x20), position)))
+        }
+        // Indices ascend from `first` (checked when the configuration was packed).
+        unchecked {
+            entryAt = (index - venues.first) * Catalog.VENUE;
+        }
+    }
+
+    /// @dev The first of the agent's venues whose target is `target`, if any: a call to one ends a leg.
+    function _venueOf(Venues memory venues, address target) private pure returns (bool, uint256) {
+        for (uint256 i; i < venues.count; ++i) {
+            if (Catalog.targetAt(venues.table, _venueAt(venues, i)) == target) return (true, i);
+        }
+        return (false, 0);
+    }
+
+    /// @dev The leg `calls[start:end]` set up and `calls[end]` makes, as the first of the agent's venues at that call's
+    /// target (from the `first`th, the first there) whose adapter accepts it reads it, and that venue's position.
+    function _read(
+        Venues memory venues,
+        uint256 first,
         address catalog,
-        UserOpCalls.Call memory swapCall,
+        UserOpCalls.Call[] memory calls,
+        uint256 start,
+        uint256 end,
         address account
-    ) private view returns (bool found, bool opaque, IVenue.Swap memory swap) {
-        uint256 venues = AgentConfig.venueCount(config);
-        for (uint256 i; i < venues; ++i) {
-            (address adapter, address target, bool venueOpaque, uint256 settingsAt, uint256 length) =
-                Catalog.venue(catalog, header.assets, AgentConfig.venueAt(config, i));
-            if (target != swapCall.target) continue;
-            // An adapter that fails to read the call refuses it, as any other venue's would.
-            try IVenue(adapter)
-                .decode(target, swapCall.data, account, Catalog.read(catalog, settingsAt, length)) returns (
-                bool ok, IVenue.Swap memory decoded
+    ) private view returns (bool found, uint256 venue, IVenue.Call[] memory setup, IVenue.Leg memory leg) {
+        setup = new IVenue.Call[](end - start);
+        for (uint256 i; i < setup.length; ++i) {
+            setup[i] = IVenue.Call(calls[start + i].target, calls[start + i].data);
+        }
+
+        UserOpCalls.Call memory venueCall = calls[end];
+        for (uint256 i = first; i < venues.count; ++i) {
+            (address adapter, address target,, uint256 settingsAt, uint256 settingsLength) =
+                Catalog.venueAt(venues.table, _venueAt(venues, i));
+            if (target != venueCall.target) continue;
+            bytes memory settings = Catalog.read(catalog, settingsAt, settingsLength);
+            // An adapter that fails to read the leg refuses it, as any other venue's would.
+            try IVenue(adapter).read(target, setup, venueCall.data, account, settings) returns (
+                bool ok, IVenue.Leg memory read
             ) {
-                if (ok) return (true, venueOpaque, decoded);
+                if (ok) return (true, i, setup, read);
             } catch {}
         }
     }
 
+    /// @dev Whether a leg's setup leaves the agent's tokens alone, whatever its adapter accepts: an ERC-20 approval is
+    /// of the leg's input, and no other setup call is to cash or to one of the agent's assets. Any approval the venue
+    /// doesn't use up fails after the calls, so a setup can't hand the input to anyone else.
+    function _setupStaysOnInput(
+        UserOpCalls.Call[] memory calls,
+        uint256 start,
+        uint256 end,
+        address tokenIn,
+        address cash,
+        Assets memory assets
+    ) private pure returns (bool) {
+        for (uint256 i = start; i < end; ++i) {
+            address target = calls[i].target;
+            if (ApproveCalls.isApprove(calls[i].data)) {
+                if (target != tokenIn) return false;
+            } else if (target == cash || _isAsset(assets, target)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /// @dev A buy (cash to an asset), a sell (an asset to cash) or a switch (an asset to another, both priced), of
     /// tradable assets, allowed by the mode; an opaque venue only for priced assets, whose loss the rules can bound.
-    function _checkKind(bytes memory config, address cash, Assets memory assets, IVenue.Swap memory swap, bool opaque)
+    function _checkKind(bytes memory config, address cash, Assets memory assets, IVenue.Leg memory leg, bool opaque)
         private
         pure
         returns (bool ok, uint256 index, uint256 cashIn)
     {
         uint256 tradable = AgentConfig.tradable(config);
         uint8 mode = AgentConfig.mode(config);
-        (bool inIsAsset,, bool inPriced) = _indexOf(assets, swap.tokenIn, tradable);
-        (bool outIsAsset, uint256 outIndex, bool outPriced) = _indexOf(assets, swap.tokenOut, tradable);
+        (bool inIsAsset,, bool inPriced) = _indexOf(assets, leg.tokenIn, tradable);
+        (bool outIsAsset, uint256 outIndex, bool outPriced) = _indexOf(assets, leg.tokenOut, tradable);
 
-        if (swap.tokenIn == cash && outIsAsset) {
+        if (leg.tokenIn == cash && outIsAsset) {
             if (mode == AgentConfig.SELL || (opaque && !outPriced)) return (false, 0, 0);
-            return (true, outIndex, swap.amountIn);
+            return (true, outIndex, leg.amountIn);
         }
-        if (inIsAsset && swap.tokenOut == cash) return (mode != AgentConfig.BUY && !(opaque && !inPriced), 0, 0);
+        if (inIsAsset && leg.tokenOut == cash) return (mode != AgentConfig.BUY && !(opaque && !inPriced), 0, 0);
         if (inIsAsset && outIsAsset) return (mode == AgentConfig.BOTH && inPriced && outPriced, 0, 0);
         return (false, 0, 0);
     }
@@ -513,44 +592,92 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         }
     }
 
-    function _checkAllowances(bytes calldata approvals, address account) private view {
-        uint256 count = approvals.length / 64;
-        for (uint256 i = 0; i < count; ++i) {
-            address token = address(bytes20(approvals[32 * i + 12:32 * i + 32]));
-            address spender = address(bytes20(approvals[32 * (count + i) + 12:32 * (count + i) + 32]));
-            if (TokenReads.allowance(token, account, spender) != 0) revert AllowanceLeft(token, spender);
+    /// @dev Every allowance the context lists is used up.
+    function _checkAllowances(bytes calldata allowances) private view {
+        uint256 offset = 0;
+        while (offset < allowances.length) {
+            address target = address(bytes20(allowances[offset:offset + 20]));
+            uint256 length = uint16(bytes2(allowances[offset + 20:offset + 22]));
+            bytes memory query = allowances[offset + 22:offset + 22 + length];
+            if (TokenReads.firstWord(target, query) != 0) revert AllowanceLeft(target, query);
+            offset += 22 + length;
         }
     }
 
-    /// @dev The tokens and spenders of every `approve` the operation makes. A stock's allowances change only by the
-    /// account's own `approve` (a smart account can't give `permit`'s ECDSA signatures). USDC's `permit` also takes
-    /// ERC-1271 signatures: the agent's session may sign one only for Circle's paymaster, capped at a dollar
-    /// (`packages/chain`'s sessions), so those allowances stay outside this check by design; widening what a session
-    /// may sign widens this guard's trust boundary.
-    function _approvals(bytes calldata execData, address account)
-        private
-        pure
-        returns (address[] memory tokens, address[] memory spenders)
-    {
-        UserOpCalls.Call[] memory calls = UserOpCalls.decode(execData, account);
-        tokens = new address[](calls.length);
-        spenders = new address[](calls.length);
-        uint256 count = 0;
-        for (uint256 i = 0; i < calls.length; ++i) {
-            bytes memory data = calls[i].data;
-            if (data.length != APPROVE_LENGTH || _selector(data) != APPROVE) continue;
-            address spender;
-            assembly ("memory-safe") {
-                // The word after the selector, cut to an address as the token's ABI decoder reads it.
-                spender := and(mload(add(data, 0x24)), 0xffffffffffffffffffffffffffffffffffffffff)
+    /// @dev The allowances the operation gives, packed for the context: every ERC-20 `approve` it makes, wherever it
+    /// is, and those its legs' adapters list. Only a leg whose setup does more than approve can list any, so only such
+    /// a leg's adapter is asked. A stock's allowances change only by the account's own `approve` (a smart account
+    /// can't give `permit`'s ECDSA signatures). USDC's `permit` also takes ERC-1271 signatures: the agent's session
+    /// may sign one only for Circle's paymaster, capped at a dollar (`packages/chain`'s sessions), so those allowances
+    /// stay outside this check by design; widening what a session may sign widens this guard's trust boundary.
+    function _allowances(
+        bytes memory config,
+        address catalog,
+        Assets memory assets,
+        UserOpCalls.Call[] memory calls,
+        address account
+    ) private view returns (bytes memory packed) {
+        uint256 start = 0;
+        while (start < calls.length && _isUpdate(calls[start], assets)) ++start;
+
+        uint256 others = 0;
+        for (uint256 i = start; i < calls.length; ++i) {
+            if (!ApproveCalls.isApprove(calls[i].data)) {
+                ++others;
+                continue;
             }
-            tokens[count] = calls[i].target;
-            spenders[count++] = spender;
+            packed = _pack(packed, calls[i].target, ApproveCalls.allowanceQuery(calls[i].data, account));
         }
-        assembly ("memory-safe") {
-            mstore(tokens, count)
-            mstore(spenders, count)
+        // Validation passed, so the last call is a venue's: with no other call that isn't an approval, the operation
+        // is one leg set up by approvals only.
+        if (others < 2) return packed;
+
+        Venues memory venues = _venues(config, catalog, Catalog.assetCount(catalog));
+        bool needsAdapter = false;
+        for (uint256 i = start; i < calls.length; ++i) {
+            if (ApproveCalls.isApprove(calls[i].data)) continue;
+            (bool isVenueCall, uint256 first) = _venueOf(venues, calls[i].target);
+            if (!isVenueCall) {
+                needsAdapter = true;
+                continue;
+            }
+            if (needsAdapter) packed = _packLegAllowances(packed, venues, first, catalog, calls, start, i, account);
+            needsAdapter = false;
+            start = i + 1;
         }
+    }
+
+    /// @dev `packed` with the allowances the leg `calls[start:end]` set up and `calls[end]` makes gives beyond
+    /// approvals, as the adapter that reads it lists them.
+    function _packLegAllowances(
+        bytes memory packed,
+        Venues memory venues,
+        uint256 first,
+        address catalog,
+        UserOpCalls.Call[] memory calls,
+        uint256 start,
+        uint256 end,
+        address account
+    ) private view returns (bytes memory) {
+        (bool found, uint256 venue, IVenue.Call[] memory setup,) =
+            _read(venues, first, catalog, calls, start, end, account);
+        if (!found) revert UnreadableLeg(end);
+        (address adapter, address target,, uint256 settingsAt, uint256 settingsLength) =
+            Catalog.venueAt(venues.table, _venueAt(venues, venue));
+        IVenue.Allowance[] memory listed =
+            IVenue(adapter).allowances(target, setup, account, Catalog.read(catalog, settingsAt, settingsLength));
+        for (uint256 i; i < listed.length; ++i) {
+            if (listed[i].query.length > type(uint16).max) revert UnreadableLeg(end);
+            packed = _pack(packed, listed[i].target, listed[i].query);
+        }
+        return packed;
+    }
+
+    function _pack(bytes memory packed, address target, bytes memory query) private pure returns (bytes memory) {
+        // A layout only `postCheck` reads back, never hashed; a query's length fits in 2 bytes (an ERC-20's is 68, an
+        // adapter's is checked).
+        // forge-lint: disable-next-line(unsafe-typecast, encode-packed-collision)
+        return abi.encodePacked(packed, target, uint16(query.length), query);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -571,15 +698,18 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         return (false, 0, false);
     }
 
+    /// @dev Whether `token` is one of the agent's assets, tradable or not.
+    function _isAsset(Assets memory assets, address token) private pure returns (bool) {
+        for (uint256 i; i < assets.count; ++i) {
+            if (Catalog.tokenAt(assets.table, _at(assets, i)) == token) return true;
+        }
+        return false;
+    }
+
     function _selector(bytes memory data) private pure returns (bytes4 value) {
         assembly ("memory-safe") {
             value := mload(add(data, 0x20))
         }
-    }
-
-    /// @dev A call's arguments: its data after the selector.
-    function _args(bytes memory data) private pure returns (bytes memory args) {
-        return _slice(data, 4, data.length - 4);
     }
 
     function _slice(bytes memory data, uint256 start, uint256 length) private pure returns (bytes memory part) {

@@ -154,7 +154,15 @@ contract RevertingVenue is IVenue {
 
     function validateSettings(address, bytes calldata) external pure {}
 
-    function decode(address, bytes calldata, address, bytes calldata) external pure returns (bool, Swap memory) {
+    function read(address, Call[] calldata, bytes calldata, address, bytes calldata)
+        external
+        pure
+        returns (bool, Leg memory)
+    {
+        revert("broken");
+    }
+
+    function allowances(address, Call[] calldata, address, bytes calldata) external pure returns (Allowance[] memory) {
         revert("broken");
     }
 }

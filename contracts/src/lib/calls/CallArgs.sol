@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 /// @notice What one swap call moves out of the account and into it: the input token and amount, and the output token.
 /// Decoders return it only for a call they accept.
-struct Leg {
+struct Swap {
     address tokenIn;
     uint256 amountIn;
     address tokenOut;

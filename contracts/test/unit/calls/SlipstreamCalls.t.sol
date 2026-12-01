@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 
-import {Leg} from "../../../src/lib/calls/CallArgs.sol";
+import {Swap} from "../../../src/lib/calls/CallArgs.sol";
 import {Agents} from "../../utils/Agents.sol";
 import {Base} from "../../utils/Base.sol";
 import {CallsHarness} from "../../utils/CallsHarness.sol";
@@ -23,10 +23,10 @@ contract SlipstreamCallsTest is Test {
     // `exactInputSingle`.
 
     function test_aSinglePoolSwapReadsAsItsLeg() public view {
-        (bool ok, Leg memory leg) = calls.single(single(Base.USDC, Base.NVDA, 10, account, 400e6, 1), account);
+        (bool ok, Swap memory leg) = calls.single(single(Base.USDC, Base.NVDA, 10, account, 400e6, 1), account);
 
         assertTrue(ok);
-        assertEq(abi.encode(leg), abi.encode(Leg(Base.USDC, 400e6, Base.NVDA)));
+        assertEq(abi.encode(leg), abi.encode(Swap(Base.USDC, 400e6, Base.NVDA)));
     }
 
     function test_aSinglePoolSwapPayingAnotherAccountFails() public {
@@ -71,20 +71,20 @@ contract SlipstreamCallsTest is Test {
     // `exactInput`.
 
     function test_aOneHopPathReadsAsItsLeg() public view {
-        (bool ok, Leg memory leg) =
+        (bool ok, Swap memory leg) =
             calls.path(path(TradeCalls.path(Base.NVDA, 10, Base.USDC), account, 1e8, 1), account);
 
         assertTrue(ok);
-        assertEq(abi.encode(leg), abi.encode(Leg(Base.NVDA, 1e8, Base.USDC)));
+        assertEq(abi.encode(leg), abi.encode(Swap(Base.NVDA, 1e8, Base.USDC)));
     }
 
     function test_aThreeHopPathReadsFromItsFirstTokenToItsLast() public view {
         bytes memory route = TradeCalls.path(Base.AAPL, 10, Base.USDC, 50, Base.CBBTC, 10, Base.MSTR);
 
-        (bool ok, Leg memory leg) = calls.path(path(route, account, 7e8, 1), account);
+        (bool ok, Swap memory leg) = calls.path(path(route, account, 7e8, 1), account);
 
         assertTrue(ok);
-        assertEq(abi.encode(leg), abi.encode(Leg(Base.AAPL, 7e8, Base.MSTR)));
+        assertEq(abi.encode(leg), abi.encode(Swap(Base.AAPL, 7e8, Base.MSTR)));
     }
 
     function test_aFourHopPathFails() public view {
