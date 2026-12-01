@@ -47,7 +47,11 @@ export const everyTrade = ({ mint, conversation }: ThreadContext): ReadonlyArray
       "Base didn't take this one, so nothing moved. Trying again usually works.",
       { symbol: "MSFT", sellShares: 2 }
     ),
-    trade("asking", "Buy $400 more Nvidia", `That's over ${agent.name}'s largest trade, so it waits for your Face ID.`),
+    trade(
+      "asking",
+      "Buy $400 more Nvidia",
+      `That's over what ${agent.name} may trade at once, so it waits for your Face ID.`
+    ),
     trade("approved", "I said yes to that one", "Approved: it's ready to sign with Face ID.", { dollars: 300 }),
     trade("declined", "Skip the next big one", "Declined. Nothing was sent.", { dollars: 350 }),
     trade("expired", "What happened to yesterday's?", "It waited a day without an answer, so it ran out.", {

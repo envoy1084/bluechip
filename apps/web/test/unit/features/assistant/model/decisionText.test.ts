@@ -13,11 +13,11 @@ describe("decisionFacts", () => {
         expected: { policy: null, limit: null, wouldPass: null }
       },
       {
-        name: "over its largest trade",
+        name: "over its most at once",
         decision: { _tag: "OverLargestTrade", maxPerTrade: Usdc.make(BigInt(100_000_000)) },
         expected: {
-          policy: "Trade size",
-          limit: "Its largest trade on its own is $100.",
+          policy: "Most at once",
+          limit: "It trades up to $100 at once on its own.",
           wouldPass: "A trade of $100 or less goes without asking you."
         }
       },

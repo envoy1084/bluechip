@@ -41,7 +41,7 @@ const TRADES: ReadonlyArray<readonly [TradeOutcome, string]> = [
   ["confirming", "confirming on Base"],
   ["sent", "filled"],
   ["failed", "failed on Base"],
-  ["asking", "over its largest trade"],
+  ["asking", "over what it may trade at once"],
   ["approved", "approved, to sign"],
   ["declined", "declined"],
   ["expired", "run out"],

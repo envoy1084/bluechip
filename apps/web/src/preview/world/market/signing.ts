@@ -211,7 +211,7 @@ const planLegs = (world: MarketWorld, agent: CastAgent, count: number, now: numb
 }
 
 /**
- * Adds a trade of `agent` waiting for your approval: one over its largest trade, or a plan of `legs` trades its
+ * Adds a trade of `agent` waiting for your approval: one over what it may trade at once, or a plan of `legs` trades its
  * automation asks you about.
  */
 export const addApproval = (

@@ -12,7 +12,6 @@ import { trade } from "@bluechip/domain/policies/Trade"
 export const FINE_TUNING: ReadonlyArray<PolicyId> = [
   "venues",
   "fairPrice",
-  "slippageBudget",
   "tradesPerDay",
   "gasBudget"
 ]

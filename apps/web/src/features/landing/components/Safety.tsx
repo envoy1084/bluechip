@@ -42,7 +42,7 @@ const GUARANTEES: ReadonlyArray<Guarantee> = [
     art: "bell",
     wash: "bg-[radial-gradient(circle_at_50%_60%,var(--color-yellow-soft),var(--color-warn-wash)_70%)]",
     title: "You approve the big ones",
-    text: "Over an agent's largest trade, it waits for you. Unanswered, it expires.",
+    text: "Over what an agent may trade at once, it asks you. Unanswered, it expires.",
     proof: <StatusPill tone="pending" dot="live">Waiting for your Face ID</StatusPill>
   },
   {

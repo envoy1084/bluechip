@@ -12,10 +12,10 @@ export const landingMarkdown = (site: Site, questions: ReadonlyArray<readonly [s
     "1. Sign up with Face ID: your device makes a passkey, and bluechip sets up a smart account on Base that only your " +
     "passkeys control. No password, no seed phrase, no email.",
     "2. Add cash: send USDC on Base to your account's address.",
-    "3. Hire an agent: pick what it may trade and its rules (stocks, trade size, trades a day, the most in one stock, " +
-    "a cash reserve), then lock them onchain with Face ID.",
+    "3. Hire an agent: pick what it may trade and its rules (stocks, the most at once and a day, a weekly loss limit, the most in " +
+    "one stock, a cash reserve), then lock them onchain with Face ID.",
     "4. Let it trade: Base checks every trade it sends against its rules and against Chainlink's price, and a trade " +
-    "over its largest trade waits for your approval.",
+    "over its most at once waits for your approval.",
     "",
     "## What else it does",
     "",

@@ -42,7 +42,7 @@ describe("runResultText", () => {
       {
         name: "blocked by two rules",
         run: { result: "blocked", blockedBy: ["tradeSize", "cashReserve"] },
-        expected: "Its trades were blocked by Trade size and Cash reserve, so nothing was traded."
+        expected: "Its trades were blocked by Most at once and Cash reserve, so nothing was traded."
       },
       {
         name: "blocked, no rule named",

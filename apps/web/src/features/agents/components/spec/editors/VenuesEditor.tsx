@@ -1,45 +1,32 @@
 import { configOf } from "@bluechip/domain/policies/Policy"
-import { Venue, venues } from "@bluechip/domain/policies/Venues"
-import { CheckListField } from "@bluechip/ui/components/fields/check-list-field"
-import { AerodromeLogo, KyberSwapLogo, ZeroExLogo } from "@bluechip/ui/logos/venues"
-import type { ReactNode } from "react"
-import { VENUE_WORDS } from "../../../../../lib/venueWords.ts"
-import { isLastVenue, pickVenue, venueNote } from "../../../model/venueRules.ts"
+import { setVenues } from "@bluechip/domain/policies/SpecEdits"
+import { venues } from "@bluechip/domain/policies/Venues"
+import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
+import { network } from "../../../../../lib/network.ts"
+import { VENUE_CHOICES, type VenueChoice, venueChoiceOf } from "../../../../../lib/venueWords.ts"
 import type { EditorProps } from "./editorProps.ts"
 
-// Each venue's own mark: the exchange's pool and its paths are both Aerodrome's.
-const VENUE_LOGOS: Readonly<Record<Venue, ReactNode>> = {
-  single: <AerodromeLogo />,
-  paths: <AerodromeLogo />,
-  kyber: <KyberSwapLogo />,
-  zeroEx: <ZeroExLogo />
+const HELP: Readonly<Record<VenueChoice, string>> = {
+  bestPrice: "It trades wherever the price is best: Aerodrome, KyberSwap or 0x. It comes with a weekly loss limit.",
+  aerodrome: "It trades only in Aerodrome's pools."
 }
 
-/**
- * Where it may trade: the exchange's pool and paths, and the aggregators, each with its mark. Picking an
- * aggregator adds the rules that bound its routes; the last venue can't be dropped.
- */
+// Paper money has no aggregators: its agents trade on Aerodrome.
+const CHOICES: ReadonlyArray<VenueChoice> = network === "sepolia" ? ["aerodrome"] : ["bestPrice", "aerodrome"]
+
+/** Where it trades: the best price across exchanges, or Aerodrome only. The best price brings a weekly loss limit. */
 export function VenuesEditor({ context, problemOf, onSpecChange }: EditorProps) {
-  const picked = configOf(context.spec.policies, venues)?.venues ?? []
+  const choice = venueChoiceOf(configOf(context.spec.policies, venues)?.venues ?? venues.defaults.venues)
 
   return (
-    <CheckListField
+    <ChoiceField
       label={venues.fields.venues.label}
       labelHidden
-      value={picked}
-      options={Venue.literals.map((venue) => {
-        const note = venueNote(context.spec, venue)
-        return {
-          value: venue,
-          // Its path is the one with hops to say: through other tokens before the stock.
-          label: venue === "paths" ? `${VENUE_WORDS[venue].name} (multi-hop)` : VENUE_WORDS[venue].name,
-          icon: VENUE_LOGOS[venue],
-          note,
-          disabled: isLastVenue(context.spec, venue)
-        }
-      })}
+      help={HELP[choice]}
+      value={choice}
+      options={CHOICES.map((value) => ({ value, label: VENUE_CHOICES[value].label }))}
       problem={problemOf("venues")}
-      onChange={(venue, checked) => onSpecChange(pickVenue(context.spec, venue, checked))}
+      onChange={(value) => onSpecChange(setVenues(context.spec, VENUE_CHOICES[value].venues))}
     />
   )
 }

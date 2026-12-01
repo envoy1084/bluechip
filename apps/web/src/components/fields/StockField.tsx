@@ -1,11 +1,13 @@
 import type { Stock, StockSymbol } from "@bluechip/domain/market/Market"
 import { TickerToggle } from "@bluechip/ui/bluechip/ticker-chip"
+import { FieldHelp } from "@bluechip/ui/components/fields/field-help"
 import { useId } from "react"
 
 /** The stocks it may trade. Stocks without a pool can't be picked, unless it already trades them. */
 export function StockField(
-  { label, value, stocks, problem, onChange }: Readonly<{
+  { label, help, value, stocks, problem, onChange }: Readonly<{
     label: string
+    help?: string | undefined
     value: ReadonlyArray<StockSymbol>
     stocks: ReadonlyArray<Stock>
     problem?: string | undefined
@@ -24,7 +26,10 @@ export function StockField(
 
   return (
     <div className="grid gap-1.5">
-      <span id={id} className="text-[13.5px] font-medium text-g-700">{label}</span>
+      <span className="inline-flex items-center gap-1.5">
+        <span id={id} className="text-[13.5px] font-medium text-g-700">{label}</span>
+        <FieldHelp label={label} help={help} />
+      </span>
       <fieldset aria-labelledby={id} className="flex flex-wrap gap-1.5">
         {pickable.map((stock) => (
           <TickerToggle

@@ -1,7 +1,6 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import { configOf } from "@bluechip/domain/policies/Policy"
-import { trade } from "@bluechip/domain/policies/Trade"
+import { hasPolicy } from "@bluechip/domain/policies/SpecEdits"
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -32,7 +31,7 @@ export function AgentOverviewScreen({ Trade }: Readonly<{ Trade: Section }>) {
   const state = useAgentState(agent)
   const now = useNow(60_000)
   const read = usage !== undefined && AsyncResult.isSuccess(usage) ? usage.value : undefined
-  const rebalances = configOf(agent.spec.policies, trade)?.direction === "rebalance"
+  const rebalances = hasPolicy(agent.spec, "rebalance")
   const side = state === "active" || state === "needs-approval" ?
     (rebalances ? <RebalanceNow agent={agent} /> : <Trade agent={agent} nameOf={nameOf} />) :
     state === "stopped" ?

@@ -9,7 +9,6 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { useNow } from "../../../../hooks/useNow.ts"
 import { dailyResetText } from "../../../../lib/localTime.ts"
 import { policySummary } from "../../model/policySections.ts"
-import { heldByVenues } from "../../model/venueRules.ts"
 import { type ChangeKind, ChangeMark } from "./ChangeMark.tsx"
 import { PolicyEditor } from "./editors/PolicyEditor.tsx"
 import type { FieldContext } from "./fields/FieldEditor.tsx"
@@ -69,7 +68,7 @@ export function RuleRow(
   const { spec } = context
   const policy = policyOf(id)
   const on = hasPolicy(spec, id)
-  const blocked = on ? cantRemove(spec, id) ?? heldByVenues(spec, id) : cantAdd(spec, id)
+  const blocked = on ? cantRemove(spec, id) : cantAdd(spec, id)
   const note = policy.required ? undefined : blocked ?? sideEffect(spec, id, on)
 
   return (

@@ -16,7 +16,7 @@ describe("decisionText", () => {
         expected: "Within its rules, so it sends it itself."
       },
       {
-        name: "over its largest trade",
+        name: "over its most at once",
         decision: { _tag: "OverLargestTrade", maxPerTrade: Usdc.make(BigInt(100_000_000)) },
         besideStatus: false,
         expected: "Over its $100 limit, so it needs your approval."
@@ -34,10 +34,10 @@ describe("decisionText", () => {
           policy: "tradeSize",
           error: null,
           stock: null,
-          message: "Its largest trade is $100."
+          message: "More at once than it trades on its own."
         },
         besideStatus: false,
-        expected: "Blocked by Trade size. Its largest trade is $100."
+        expected: "Blocked by Most at once. More at once than it trades on its own."
       },
       {
         name: "refused, beside a Blocked status",
@@ -46,10 +46,10 @@ describe("decisionText", () => {
           policy: "tradeSize",
           error: null,
           stock: null,
-          message: "Its largest trade is $100."
+          message: "More at once than it trades on its own."
         },
         besideStatus: true,
-        expected: "Trade size: Its largest trade is $100."
+        expected: "Most at once: More at once than it trades on its own."
       },
       {
         name: "waiting",

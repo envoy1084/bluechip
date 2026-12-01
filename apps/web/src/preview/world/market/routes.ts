@@ -6,8 +6,15 @@ import type { Leg } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { type Price, Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import type { Asset } from "@bluechip/domain/policies/Rebalance"
-import type { Venue } from "@bluechip/domain/policies/Venues"
-import { Candidate, type Choice, Route, RouteLeg, RoutePlan, type RouteToken } from "@bluechip/domain/trading/Route"
+import {
+  Candidate,
+  type Choice,
+  Route,
+  RouteLeg,
+  RoutePlan,
+  type RouteToken,
+  type RouteVenue
+} from "@bluechip/domain/trading/Route"
 import type { Trade } from "@bluechip/domain/trading/Trade"
 import * as Result from "effect/Result"
 import type { MarketSlice } from "./model.ts"
@@ -18,7 +25,7 @@ const DOLLAR = 1_000_000
 
 interface Shape {
   /** Each leg's venue, the hop between (or none), and its share of what goes in, in basis points. */
-  readonly legs: ReadonlyArray<{ readonly venue: Venue; readonly via: RouteToken | null; readonly bps: number }>
+  readonly legs: ReadonlyArray<{ readonly venue: RouteVenue; readonly via: RouteToken | null; readonly bps: number }>
   /** Worse than Chainlink, in basis points: the pool's fee and its price impact. */
   readonly costBps: number
   /** Gas to send it, in dollars. */

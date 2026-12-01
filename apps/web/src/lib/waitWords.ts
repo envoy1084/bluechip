@@ -11,12 +11,12 @@ interface WaitWords {
   readonly note: WaitingReason
   /** Why, as the end of "Waiting: …", and the note's own line when it says more than the note's. */
   readonly why: string
-  /** Whether `why` replaces the note's line: the note's is general ("Prices are paused or out of date."). */
+  /** Whether `why` replaces the note's line: the note's is general ("Markets are closed, or prices are out of date."). */
   readonly ownLine: boolean
 }
 
 export const WAIT_WORDS: Readonly<Record<WaitReason, WaitWords>> = {
-  pricesPaused: { note: "prices", why: "prices are paused, and this agent doesn't trade on them", ownLine: true },
+  pricesPaused: { note: "prices", why: "markets are closed, and it waits for them to open", ownLine: true },
   pricesStale: { note: "prices", why: "Chainlink's price is too old to trade on", ownLine: true },
   noGas: { note: "gas", why: "your account needs a little ETH for gas", ownLine: true },
   gasPrice: { note: "gas", why: "gas costs more right now than this agent's gas budget allows", ownLine: false },

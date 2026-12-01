@@ -26,7 +26,7 @@ const DIRECTION: Readonly<Record<string, string>> = {
 const dollars = (units: bigint) => formatMoney(usdcDollars(units)).replace(/\.00$/u, "")
 
 /**
- * `spec`'s stocks, direction, and its daily budget, largest trade and trades a day ("Any" when nothing caps one, "No
+ * `spec`'s stocks, direction, and what it may spend a day and at once, and its trades a day ("Any" when nothing caps one, "No
  * limit" for a count that is no limit of its own, as the agent's page says).
  */
 export const agentGlance = (spec: AgentSpec): AgentGlance => {
@@ -42,7 +42,7 @@ export const agentGlance = (spec: AgentSpec): AgentGlance => {
         label: "A day",
         value: trading === undefined || trading.dailyBudget === BigInt(0) ? "None" : dollars(trading.dailyBudget)
       },
-      { label: "Per trade", value: size === undefined ? "Any" : dollars(size.maxPerTrade) },
+      { label: "At once", value: size === undefined ? "Any" : dollars(size.maxPerTrade) },
       {
         label: "Trades a day",
         value: perDay === undefined ? "Any" : isNoTradeLimit(perDay) ? "No limit" : String(perDay.count)

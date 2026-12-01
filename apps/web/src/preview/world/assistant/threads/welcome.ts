@@ -27,7 +27,7 @@ export const welcome = ({ mint, memories }: ThreadContext): ReadonlyArray<Turn> 
               "- **You hold everything.** Your stocks and cash sit in your own account, and nobody else can move them.\n" +
               "- **Agents can't break their rules.** An agent is a key with rules attached onchain, like a daily " +
               "budget or a cap per stock. If a trade breaks one, Base refuses it.\n" +
-              "- **Anything bigger asks you first.** Trades over an agent's largest trade wait for your Face ID.\n\n" +
+              "- **Anything bigger asks you first.** Trades over what an agent may trade at once wait for your Face ID.\n\n" +
               "You can read more in [How agents work](/help/agents) and [Buying and selling](/help/trading)."
           )
         ]

@@ -1,5 +1,5 @@
 // What a rule says when it refuses a trade, in the chain's own words: the guard's checks and the rules' errors from
-// `@bluechip/chain`, and the session policies' sentences as `refusalOf` words them, so a preview refusal reads as the
+// `@bluechip/chain`, and the session's other policies' sentences as `refusalOf` words them, so a preview refusal reads as the
 // server's would.
 import { GUARD_CHECKS } from "@bluechip/chain/policies/Refusals"
 import { RULES } from "@bluechip/chain/policies/Rules"
@@ -9,7 +9,7 @@ import type { PolicyId } from "@bluechip/domain/policies/AgentSpec"
 
 // The session policies that refuse without an error of their own.
 const SESSION: Readonly<Partial<Record<PolicyId, string>>> = {
-  trade: "Not a trade it may make: another stock or venue, the other direction, or over its budget or largest trade.",
+  trade: "Not a trade it may make: another stock or venue, the other direction, or over its most at once or a day.",
   tradesPerDay: "It has made all of today's trades.",
   gasBudget: "It has used today's gas."
 }
@@ -32,17 +32,21 @@ export const refusal = (
 /** The refusals god mode offers, one per policy that can refuse, each with the error it would revert with. */
 export const REFUSALS: ReadonlyArray<{ readonly policy: PolicyId; readonly error: string | null }> = [
   { policy: "trade", error: null },
-  { policy: "trade", error: "NotAllowedStock" },
+  { policy: "trade", error: "NotTradable" },
+  { policy: "trade", error: "WrongDirection" },
+  { policy: "trade", error: "OverDailyCash" },
+  { policy: "trade", error: "NoCashSide" },
+  { policy: "trade", error: "PricesStale" },
+  { policy: "tradeSize", error: "OverMaxCash" },
   { policy: "tradeSize", error: "TooSmall" },
-  { policy: "tradeSize", error: "OverTradeSize" },
   { policy: "fairPrice", error: "UnfairPrice" },
-  { policy: "fairPrice", error: "PausedTradingOff" },
   { policy: "stockCap", error: "OverStockCap" },
   { policy: "cashReserve", error: "UnderCashReserve" },
   { policy: "rebalance", error: "Overshoots" },
   { policy: "rebalance", error: "NoProgress" },
   { policy: "stopLossFloor", error: "AboveFloor" },
   { policy: "slippageBudget", error: "OverSlippageBudget" },
+  { policy: "unitLimits", error: "OverDailyUnits" },
   { policy: "tradesPerDay", error: null },
   { policy: "gasBudget", error: null }
 ]

@@ -20,7 +20,7 @@ describe("fieldValueText", () => {
       },
       { unit: "floors", value: [{ symbol: "NVDA", price: BigInt(15_000_000_000) }], expected: "Nvidia at $150" },
       { unit: "wei", value: BigInt(37_500_000_000_000_000), expected: "0.0375 ETH" },
-      { unit: "venues", value: ["single", "kyber"], expected: "Aerodrome pool and KyberSwap" }
+      { unit: "venues", value: ["pools", "kyber"], expected: "Aerodrome and KyberSwap" }
     ] as const
   )("$unit: $expected", ({ expected, unit, value }) => {
     assert.strictEqual(fieldValueText(new Field({ label: "Value", unit }), value, nameOf), expected)

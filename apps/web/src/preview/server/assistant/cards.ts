@@ -96,7 +96,7 @@ export const cardAnswers = (preview: PreviewStore) => {
             part: "action",
             index: null,
             field: "amount",
-            message: "It would buy more than the agent's largest trade allows. Lower the amount or raise the limit."
+            message: "It would buy more than the agent may trade at once. Lower the amount or raise the limit."
           })
         ]
       })
@@ -107,7 +107,7 @@ export const cardAnswers = (preview: PreviewStore) => {
           new PolicyProblem({
             policy: "tradeSize",
             field: "maxPerTrade",
-            message: "The largest trade is bigger than the daily budget."
+            message: "The most at once is bigger than the most a day."
           })
         ]
       })
