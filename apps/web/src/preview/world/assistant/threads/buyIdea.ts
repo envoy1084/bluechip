@@ -29,7 +29,7 @@ export const buyIdea = ({ mint, conversation }: ThreadContext): ReadonlyArray<Tu
       you: `Buy $50 of it through ${agent.name}`,
       rounds: [[
         say(`On it. ${agent.name}'s rules decide this one.`),
-        shows(mint, "proposeTrade", {
+        shows(mint, "proposeTrades", {
           agentId: agent.id,
           symbol: "NVDA",
           side: "buy",
@@ -42,7 +42,7 @@ export const buyIdea = ({ mint, conversation }: ThreadContext): ReadonlyArray<Tu
     {
       you: "Buy another $400",
       rounds: [[
-        shows(mint, "proposeTrade", {
+        shows(mint, "proposeTrades", {
           agentId: agent.id,
           symbol: "NVDA",
           side: "buy",
@@ -62,7 +62,7 @@ export const buyIdea = ({ mint, conversation }: ThreadContext): ReadonlyArray<Tu
       you: "Then buy $60 of Apple for me directly",
       rounds: [[
         say("Here it is as your own trade. Nothing happens until you approve it."),
-        shows(mint, "proposeTrade", {
+        shows(mint, "proposeTrades", {
           agentId: null,
           symbol: "AAPL",
           side: "buy",
@@ -75,7 +75,7 @@ export const buyIdea = ({ mint, conversation }: ThreadContext): ReadonlyArray<Tu
     ...(mint.cast.scenario !== "heavy" ? [] : [{
       you: "And put $100 into Microsoft through it too",
       rounds: [[
-        shows(mint, "proposeTrade", {
+        shows(mint, "proposeTrades", {
           agentId: agent.id,
           symbol: "MSFT",
           side: "buy",

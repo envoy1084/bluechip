@@ -11,11 +11,13 @@ import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import type * as KernelAccount from "@namera-ai/sdk/effect/accounts/KernelAccount"
 import { isoBase64URL } from "@simplewebauthn/server/helpers"
 import { eq } from "drizzle-orm"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import { type Hex, hexToBytes, type Log, zeroAddress } from "viem"
+import { randomInt } from "node:crypto"
+import { type Hex, hexToBytes, type Log, parseAbi, zeroAddress } from "viem"
 import {
   formatUserOperation,
   formatUserOperationRequest,
@@ -90,6 +92,16 @@ const paysNoPrefund = (cause: unknown): boolean => {
   return false
 }
 
+// The EntryPoint's nonce for a key: each key of an account counts its own sequence.
+const entryPointNonceAbi = parseAbi(["function getNonce(address sender, uint192 key) view returns (uint256)"])
+
+// Kernel reads the validator from a nonce key's first 22 bytes and leaves its last 2 free, so an account runs that many
+// sequences side by side (agents' lanes are some of them). Each operation its owner prepares takes one at random, so
+// operations prepared before any is signed never share a nonce, whichever is signed first; two picking the same key
+// while both wait is a 1 in 65,535 chance, and then only the later one is refused, as before.
+const PARALLEL_KEYS = 0x10000
+const SEQUENCE_BITS = BigInt(64)
+
 // Any of the account's passkeys may sign what one of them prepared. The bundler estimates call gas with the preparing
 // passkey's stub signature, whose validation warms that passkey's storage; a call reading another passkey's storage
 // (removing it, say) then pays for cold reads the estimate never saw. This covers a few cold slots.
@@ -158,7 +170,7 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
       const sender = yield* Sender
 
       const unavailable = (cause: unknown) =>
-        Effect.logWarning("Owner operation failed", cause).pipe(
+        Effect.logWarning("Owner operation failed", Cause.pretty(Cause.fail(cause))).pipe(
           Effect.andThen(
             Effect.fail(
               new Unavailable({ dependency: paysNoPrefund(cause) ? "gas" : "chain", retryAfterSeconds: null })
@@ -195,10 +207,21 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
         function*(passkey: OwnerPasskey, calls: ReadonlyArray<Call>, minCallGas?: bigint) {
           const account = yield* kernelAccount(passkey)
           const bundler = namera.bundlerClient(account)
+
+          const owned = yield* chain.use("owner nonce", () => account.getNonce()).pipe(Effect.catch(unavailable))
+          const key = ((owned >> SEQUENCE_BITS) & ~BigInt(PARALLEL_KEYS - 1)) | BigInt(randomInt(1, PARALLEL_KEYS))
+          const nonce = yield* chain.use("owner nonce", (client) =>
+            client.readContract({
+              address: deployment.entryPoint,
+              abi: entryPointNonceAbi,
+              functionName: "getNonce",
+              args: [account.address, key]
+            })).pipe(Effect.catch(unavailable))
+
           const prepared = yield* callBundler(
             "prepareUserOperation",
             namera.provider,
-            () => bundler.prepareUserOperation({ account, calls: [...calls] })
+            () => bundler.prepareUserOperation({ account, calls: [...calls], nonce })
           ).pipe(Effect.catch(unavailable))
           const estimated = prepared.callGasLimit + OTHER_SIGNER_CALL_GAS
           const userOperation = {

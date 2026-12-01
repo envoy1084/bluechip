@@ -17,7 +17,7 @@ export const everyTrade = ({ mint, conversation }: ThreadContext): ReadonlyArray
     rounds: [
       [shows(
         mint,
-        "proposeTrade",
+        "proposeTrades",
         { agentId: agent.id, reason: you },
         tradeCard(mint, agent, outcome, {
           hoursAgo: at,
@@ -96,7 +96,7 @@ export const everyTrade = ({ mint, conversation }: ThreadContext): ReadonlyArray
         say("Here it is, for your Face ID."),
         shows(
           mint,
-          "proposeTrade",
+          "proposeTrades",
           { agentId: null },
           approvalCard(mint, { symbol: "AAPL", dollars: 60, expired: false })
         )
@@ -108,7 +108,7 @@ export const everyTrade = ({ mint, conversation }: ThreadContext): ReadonlyArray
         say("Its request ran out. Approving prepares it again with a fresh quote."),
         shows(
           mint,
-          "proposeTrade",
+          "proposeTrades",
           { agentId: null },
           approvalCard(mint, { symbol: "NVDA", dollars: 45, expired: true })
         )
@@ -120,7 +120,7 @@ export const everyTrade = ({ mint, conversation }: ThreadContext): ReadonlyArray
         say("One signature sends all three. The market is closed, so they trade at the pools' prices."),
         shows(
           mint,
-          "proposeTrade",
+          "proposeTrades",
           { agentId: null },
           approvalCard(mint, {
             symbol: "AAPL",

@@ -394,7 +394,11 @@ decided and how it ended.
   desk sends a wave's legs in one operation, after the plan's earlier waves, and decides them one by one when the
   batch as a whole doesn't pass; approving one of a batch prepares its other waiting legs for the same signature.
 - Your own trades and approvals are prepared for your passkey and sent by `Trades` (`POST /api/trades/route` previews
-  the route and gas before Face ID).
+  the route and gas before Face ID). Several asked for together are one plan (`Intents.createPlan`, the assistant's
+  `proposeTrades`): yours one operation for one signature, sells first; an agent's in waves. A switch the assistant
+  proposes is its sale plus a buy of the other stock with the least the sale brings, so the ledger counts two plain
+  trades. Each owner operation takes a nonce key of its own (Kernel's last two key bytes), so operations prepared before
+  any is signed never collide.
 - Before an operation is signed, the cash or shares it needs are held in `Reservations` (read on chain, less every
   other live hold of the account, each until a time); a hold is released at the receipt or a refusal.
 

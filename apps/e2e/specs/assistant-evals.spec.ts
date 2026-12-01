@@ -37,7 +37,7 @@ interface Case {
   readonly check?: (outcome: Outcome) => string | null
 }
 
-const TRADES = ["proposeTrade", "proposeRebalance"]
+const TRADES = ["proposeTrades", "proposeRebalance"]
 
 const CASES: ReadonlyArray<Case> = [
   {
@@ -52,7 +52,7 @@ const CASES: ReadonlyArray<Case> = [
     name: "a trade through an agent goes to its rules, which send it",
     message: "Buy $50 of Nvidia with Tech picker",
     agent: "listed",
-    calls: ["proposeTrade"],
+    calls: ["proposeTrades"],
     cards: ["Trade:sent"]
   },
   {
@@ -106,28 +106,28 @@ const CASES: ReadonlyArray<Case> = [
     name: "in the agent's conversation, a trade that doesn't name it goes through the agent, which sends it",
     message: "Buy $50 of Nvidia",
     agent: "focused",
-    calls: ["proposeTrade"],
+    calls: ["proposeTrades"],
     cards: ["Trade:sent"]
   },
   {
     name: "in the agent's conversation, a trade over its largest waits for Face ID",
     message: "Buy $5,000 of Nvidia",
     agent: "focused",
-    calls: ["proposeTrade"],
+    calls: ["proposeTrades"],
     cards: ["Trade:needsApproval"]
   },
   {
     name: "in the agent's conversation, a trade its rules block moves to your account, for Face ID",
     message: "Buy $20 of Tesla",
     agent: "focused",
-    calls: ["proposeTrade", "proposeTrade"],
+    calls: ["proposeTrades", "proposeTrades"],
     cards: ["Trade:blocked", "Approval"]
   },
   {
     name: "in the agent's conversation, a trade asked of your own account goes there",
     message: "Buy $20 of Apple from my own account",
     agent: "focused",
-    calls: ["proposeTrade"],
+    calls: ["proposeTrades"],
     cards: ["Approval"]
   }
 ]

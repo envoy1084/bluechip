@@ -26,6 +26,7 @@ import { rebalance } from "@bluechip/domain/policies/Rebalance"
 import { Caller, ToolProblem } from "@bluechip/domain/tools/Caller"
 import { applyPatch, draftAgentSpec, type PatchedSpec, type SpecDraft } from "@bluechip/domain/tools/SpecPatch"
 import { BluechipToolkit, CoreToolkit } from "@bluechip/domain/tools/Toolkit"
+import type { ProposedTrade } from "@bluechip/domain/tools/TradeTools"
 import * as AnthropicTool from "@effect/ai-anthropic/AnthropicTool"
 import * as Toolkit from "effect/ai/Toolkit"
 import * as DateTime from "effect/DateTime"
@@ -120,24 +121,31 @@ const problemOf = (failure: Failure): ToolProblem => {
 
 const problem = (text: string) => new ToolProblem({ problem: text })
 
-const legOf = (input: {
-  readonly symbol: StockSymbol
-  readonly side: "buy" | "sell"
-  readonly dollars: number | null
-  readonly shares: number | null
-}): Effect.Effect<Leg, ToolProblem> => {
-  if (input.side === "buy") {
-    if (input.dollars === null || input.dollars <= 0) {
+const legOf = (
+  trade: typeof ProposedTrade.Type,
+  held: (symbol: StockSymbol) => bigint
+): Effect.Effect<Leg, ToolProblem> => {
+  if (trade.side === "buy") {
+    if (trade.dollars === null || trade.dollars <= 0) {
       return Effect.fail(problem("A buy needs a positive number of dollars."))
     }
-    const usdc = Usdc.make(BigInt(Math.round(input.dollars * 1e6)))
-    return Effect.succeed({ symbol: input.symbol, side: "buy", amount: { usdc } })
+    const usdc = Usdc.make(BigInt(Math.round(trade.dollars * 1e6)))
+    return Effect.succeed({ symbol: trade.symbol, side: "buy", amount: { usdc } })
   }
-  if (input.shares === null || input.shares <= 0) {
-    return Effect.fail(problem("A sell needs a positive number of shares."))
+
+  const shares = trade.all ?
+    held(trade.symbol) :
+    trade.shares === null ?
+    BigInt(0) :
+    BigInt(Math.round(trade.shares * 1e8))
+  if (shares <= BigInt(0)) {
+    return Effect.fail(problem(trade.all ? `No ${trade.symbol} shares are held.` : `A ${trade.side} needs shares.`))
   }
-  const shares = Shares.make(BigInt(Math.round(input.shares * 1e8)))
-  return Effect.succeed({ symbol: input.symbol, side: "sell", amount: { shares } })
+  if (trade.side === "switch" && (trade.to === null || trade.to === trade.symbol)) {
+    return Effect.fail(problem("A switch needs another stock to buy."))
+  }
+  // A switch's sale; its buy is added once the sale is quoted.
+  return Effect.succeed({ symbol: trade.symbol, side: "sell", amount: { shares: Shares.make(shares) } })
 }
 
 const fromPatch = ({ problems, spec }: PatchedSpec): Effect.Effect<AgentSpec, ToolProblem> =>
@@ -184,34 +192,38 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
     return { agent, spec: complete(agent.pendingSpec ?? agent.spec) }
   })
 
-  // Creates an intent and, for an agent's trade, waits briefly for its policies to decide it, so the card and the
-  // model see the outcome. A decision that takes longer arrives as `IntentChanged`.
-  const propose = Effect.fnUntraced(function*(agentId: AgentId | null, leg: Leg, reason: string) {
+  // Creates the plan's intents. The user's trades come back prepared together: one card, one Face ID. An agent's are
+  // each decided by its policies; this waits briefly for those decisions, so the cards and the model see the outcome
+  // (a decision that takes longer arrives as `IntentChanged`).
+  const propose = Effect.fnUntraced(function*(agentId: AgentId | null, legs: ReadonlyArray<Leg>, reason: string) {
     const caller = yield* Caller
     const changes = yield* live.subscribe(caller.id)
-    const created = yield* intents.create(caller, {
+    const created = yield* intents.createPlan(caller, {
       requestId: randomUUID(),
       agentId,
-      leg,
+      legs,
       reason,
       source: caller.source,
       sourceId: caller.conversationId ?? undefined
     })
     if (created instanceof IntentRequest) {
-      return yield* card({ _tag: "Approval", intent: created.intent, request: created })
+      return [yield* card({ _tag: "Approval", intent: created.intent, request: created })]
     }
 
-    const decided = yield* changes.pipe(
+    const decided = new Map<string, Intent>()
+    yield* changes.pipe(
       Stream.filter((event): event is Extract<typeof event, { _tag: "IntentChanged" }> =>
-        event._tag === "IntentChanged" && event.intent.id === created.id &&
+        event._tag === "IntentChanged" && created.some((intent) => intent.id === event.intent.id) &&
         event.intent.status !== "proposed" && event.intent.status !== "deciding"
       ),
-      Stream.map((event): Intent => event.intent),
-      Stream.runHead,
+      Stream.tap((event) => Effect.sync(() => decided.set(event.intent.id, event.intent))),
+      Stream.takeUntil(() => decided.size === created.length),
+      Stream.runDrain,
       Effect.timeoutOption("10 seconds")
     )
-    const intent = decided._tag === "Some" && decided.value._tag === "Some" ? decided.value.value : created
-    return yield* card({ _tag: "Trade", intent })
+    const cards: Array<Card> = []
+    for (const intent of created) cards.push(yield* card({ _tag: "Trade", intent: decided.get(intent.id) ?? intent }))
+    return cards
   }, Effect.scoped)
 
   // A draft's spec, from a built-in template or one of the user's saved ones.
@@ -245,7 +257,7 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
       return yield* knowledge.search(query)
     }),
     getQuote: Effect.fn("AssistantTools.getQuote")(function*(params) {
-      const leg = yield* legOf(params)
+      const leg = yield* legOf({ ...params, all: false, to: null }, () => BigInt(0))
       return yield* quoter.quote(
         "usdc" in leg.amount ?
           { symbol: leg.symbol, side: "buy", usdc: leg.amount.usdc } :
@@ -301,9 +313,27 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
       return new SpecCheck({ ...specCheck(spec, current.spec, nameOf), problems })
     }, asProblem),
 
-    proposeTrade: Effect.fn("AssistantTools.proposeTrade")(function*(params) {
-      const leg = yield* legOf(params)
-      return yield* propose(params.agentId, leg, params.reason.trim())
+    proposeTrades: Effect.fn("AssistantTools.proposeTrades")(function*({ agentId, reason, trades }) {
+      // Holdings are read only when a trade sells or switches everything held.
+      const holdings = trades.some((trade) => trade.all) ? (yield* portfolio).holdings : []
+      const held = (symbol: StockSymbol) => holdings.find((holding) => holding.symbol === symbol)?.shares ?? BigInt(0)
+      // A switch is its sale and a buy of the other stock with the least the sale brings, in the same plan (sales go
+      // first): two plain trades, each filled and counted as one.
+      const legs: Array<Leg> = []
+      for (const trade of trades) {
+        const leg = yield* legOf(trade, held)
+        legs.push(leg)
+        if (trade.side !== "switch" || !("shares" in leg.amount)) continue
+        const sale = yield* quoter.quote({ symbol: leg.symbol, side: "sell", shares: leg.amount.shares })
+        legs.push({ symbol: trade.to!, side: "buy", amount: { usdc: Usdc.make(sale.minimumOut) } })
+      }
+
+      const stocks = legs.map((leg) => leg.symbol)
+      const twice = stocks.find((symbol, index) => stocks.indexOf(symbol) !== index)
+      if (twice !== undefined) {
+        return yield* problem(`${nameOf(twice)} is in the plan twice: each stock once, or two proposals.`)
+      }
+      return yield* propose(agentId, legs, reason.trim())
     }, asProblem),
     proposeRebalance: Effect.fn("AssistantTools.proposeRebalance")(function*({ agentId, reason }) {
       const { spec } = yield* agentSpec(agentId)
@@ -312,9 +342,8 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
 
       const prices = new Map([...(yield* market.prices)].map(([symbol, price]) => [symbol, price.price]))
       const legs = rebalanceLegs(yield* portfolio, config, prices)
-      const proposed: Array<Card> = []
-      for (const leg of legs) proposed.push(yield* propose(agentId, leg, reason.trim()))
-      return proposed
+      // One plan: the agent sends it in waves, each within what it may spend at once.
+      return legs.length === 0 ? [] : yield* propose(agentId, legs, reason.trim())
     }, asProblem),
 
     pauseAgent: Effect.fn("AssistantTools.pauseAgent")(function*({ agentId }) {

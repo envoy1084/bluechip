@@ -107,13 +107,13 @@ export const cardGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
   return [
     { you: "Show me every card, one at a time", rounds: [[say("Here they are, starting with trades.")]] },
     ...TRADES.map(([outcome, words]) =>
-      turn(`An agent's trade, ${words}`, card("proposeTrade", tradeCard(mint, cast, outcome)))
+      turn(`An agent's trade, ${words}`, card("proposeTrades", tradeCard(mint, cast, outcome)))
     ),
     ...WAITS.map(([reason, words]) =>
-      turn(`A trade waiting: ${words}`, card("proposeTrade", tradeCard(mint, cast, "waiting", { waitReason: reason })))
+      turn(`A trade waiting: ${words}`, card("proposeTrades", tradeCard(mint, cast, "waiting", { waitReason: reason })))
     ),
-    turn("An agent's sell", card("proposeTrade", tradeCard(mint, cast, "sent", { sellShares: 1.5 }))),
-    turn("Your own trade, once signed", card("proposeTrade", tradeCard(mint, cast, "sent", { yours: true }))),
+    turn("An agent's sell", card("proposeTrades", tradeCard(mint, cast, "sent", { sellShares: 1.5 }))),
+    turn("Your own trade, once signed", card("proposeTrades", tradeCard(mint, cast, "sent", { yours: true }))),
     turn(
       "A plan sent in waves",
       card("proposeRebalance", [
@@ -125,16 +125,16 @@ export const cardGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
     turn("A plan with nothing to trade", [shows(mint, "proposeRebalance", {}, []), say("Nothing drifted: no trades.")]),
     turn(
       "Your trade for Face ID",
-      card("proposeTrade", approvalCard(mint, { symbol: "AAPL", dollars: 60, expired: false }))
+      card("proposeTrades", approvalCard(mint, { symbol: "AAPL", dollars: 60, expired: false }))
     ),
     turn(
       "One whose request ran out",
-      card("proposeTrade", approvalCard(mint, { symbol: "NVDA", dollars: 45, expired: true }))
+      card("proposeTrades", approvalCard(mint, { symbol: "NVDA", dollars: 45, expired: true }))
     ),
     turn(
       "Several stocks, one signature, market closed",
       card(
-        "proposeTrade",
+        "proposeTrades",
         approvalCard(mint, {
           symbol: "AAPL",
           dollars: 25,
@@ -146,7 +146,7 @@ export const cardGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
     ),
     turn(
       "Your first trade, which sets up your account",
-      card("proposeTrade", approvalCard(mint, { symbol: "AAPL", dollars: 20, expired: false, setsUpAccount: true }))
+      card("proposeTrades", approvalCard(mint, { symbol: "AAPL", dollars: 20, expired: false, setsUpAccount: true }))
     ),
     turn(
       "A draft agent with its automations",

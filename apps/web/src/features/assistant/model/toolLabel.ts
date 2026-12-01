@@ -19,7 +19,7 @@ const LABELS: Readonly<Record<string, readonly [running: string, done: string]>>
   listPolicies: ["Reading the rules", "Read the rules"],
   listTemplates: ["Reading your templates", "Read your templates"],
   checkAgentSpec: ["Checking the rules", "Checked the rules"],
-  proposeTrade: ["Preparing the trade", "Prepared the trade"],
+  proposeTrades: ["Preparing the trades", "Prepared the trades"],
   proposeRebalance: ["Preparing the rebalance", "Prepared the rebalance"],
   pauseAgent: ["Preparing to pause the agent", "Ready to pause the agent"],
   resumeAgent: ["Preparing to resume the agent", "Ready to resume the agent"],
@@ -48,11 +48,21 @@ const FALLBACK = ["Working on it", "Done"] as const
 
 const RESUME_AUTOMATION = ["Preparing to resume the automation", "Ready to resume the automation"] as const
 
-// One tool both pauses and resumes an automation; its arguments say which.
-const labelsOf = (row: ToolRow): readonly [running: string, done: string] =>
-  row.name === "pauseAutomation" && Predicate.hasProperty(row.params, "resume") && row.params.resume === true ?
-    RESUME_AUTOMATION :
-    LABELS[row.name] ?? FALLBACK
+const ONE_TRADE = ["Preparing the trade", "Prepared the trade"] as const
+
+// One tool both pauses and resumes an automation, and one proposes a trade or several; their arguments say which.
+const labelsOf = (row: ToolRow): readonly [running: string, done: string] => {
+  if (row.name === "pauseAutomation" && Predicate.hasProperty(row.params, "resume") && row.params.resume === true) {
+    return RESUME_AUTOMATION
+  }
+  if (
+    row.name === "proposeTrades" && Predicate.hasProperty(row.params, "trades") && Array.isArray(row.params.trades) &&
+    row.params.trades.length === 1
+  ) {
+    return ONE_TRADE
+  }
+  return LABELS[row.name] ?? FALLBACK
+}
 
 /** "Reading your portfolio…", "Read your portfolio", or "Didn't finish reading your portfolio". */
 export const toolLabel = (row: ToolRow): string => {

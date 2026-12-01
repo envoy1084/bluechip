@@ -28,7 +28,7 @@ import { GetActivity, GetPortfolio, GetPrices, GetQuote, GetStock } from "./Mark
 import { Forget, ListMemories, Remember, SearchMemory } from "./MemoryTools.ts"
 import { PerformanceToolkit } from "./PerformanceTools.ts"
 import { CheckAgentSpec, ListPolicies, ListTemplates, SaveTemplate } from "./PolicyTools.ts"
-import { ProposeRebalance, ProposeTrade } from "./TradeTools.ts"
+import { ProposeRebalance, ProposeTrades } from "./TradeTools.ts"
 
 /**
  * Every tool but the performance tools ({@link PerformanceToolkit}), which the server implements on their own.
@@ -53,7 +53,7 @@ export const CoreToolkit = Toolkit.make(
   ListPolicies,
   ListTemplates,
   CheckAgentSpec,
-  ProposeTrade,
+  ProposeTrades,
   ProposeRebalance,
   PauseAgent,
   ResumeAgent,

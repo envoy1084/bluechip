@@ -56,6 +56,45 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_own_trade"
         // The challenge is single-use: the same signature never sends twice.
         assert.deepStrictEqual(replayed._tag === "SignatureRejected" && replayed.reason, "challenge")
       }))
+
+    it.effect("two trades prepared before either is signed, signed last first: both fill", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        yield* devnet.fund(user.account, "USDC", 100_000_000n)
+        const filled = (id: string) =>
+          user.client.trades.trade({ params: { id: id as never } }).pipe(
+            Effect.repeat({
+              until: (current) => current.status !== "confirming" && current.status !== "sending",
+              schedule: Schedule.spaced("250 millis")
+            }),
+            Effect.map((trade) => trade.status)
+          )
+        const buy = (usdc: bigint) =>
+          user.client.trades.prepare({
+            payload: {
+              requestId: crypto.randomUUID() as never,
+              symbol: "NVDA",
+              side: "buy",
+              amount: { usdc: Usdc.make(usdc) }
+            }
+          })
+        const confirm = (request: { readonly id: string; readonly options: Record<string, unknown> }) =>
+          user.client.trades.confirm({
+            params: { id: request.id as never },
+            payload: { credential: user.passkey.assert(request.options["challenge"] as string) }
+          })
+        // A first trade deploys the account: operations that deploy it can't be signed in any order.
+        yield* filled((yield* confirm(yield* buy(5_000_000n))).id)
+
+        const first = yield* buy(10_000_000n)
+        const second = yield* buy(15_000_000n)
+        const sentSecond = yield* confirm(second)
+        const sentFirst = yield* confirm(first)
+
+        assert.deepStrictEqual([yield* filled(sentSecond.id), yield* filled(sentFirst.id)], ["filled", "filled"])
+      }))
   })
 
   describe("GET /api/activity", () => {

@@ -31,7 +31,7 @@ export const howToStart = ({ mint }: ThreadContext): ReadonlyArray<Turn> => [
       // A day and a half on, it's the trade you signed: the card shows how it ended, not the Face ID it asked for.
       shows(
         mint,
-        "proposeTrade",
+        "proposeTrades",
         { agentId: null, symbol: "AAPL", dollars: 20 },
         tradeCard(mint, agentFor(mint, null), "sent", { symbol: "AAPL", dollars: 20, yours: true, hoursAgo: 40 })
       )
