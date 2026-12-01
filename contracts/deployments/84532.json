@@ -1,6 +1,48 @@
 {
   "chainId": 84532,
   "contracts": {
+    "bluechip.catalogs.v1": {
+      "artifact": "Catalogs.sol:Catalogs",
+      "args": "0x",
+      "address": "0x4F5e6f738B4B6d07745ca59bb4fF9Bee2474994c",
+      "salt": "0x67c774a1ac9237b7556a9483a9a1dd79ca97e8dfb6cdf18119f0e7cdb73c034f",
+      "initcodeHash": "0x29c63451f553f0d93066468e45853c09d17efe5e0890b4f3030f4745d7caa5cf",
+      "runtimeCodeHash": "0xfb5feb120feb25416d93f4a19298b368e184c8fa65148b83b445d430a72f3b2a",
+      "transaction": {
+        "transactionHash": "0xa30d92bcf3dfe67b45abe05ea1a3d98354ceb35756565acc8ca21b00cc974f53",
+        "blockNumber": 65878917,
+        "blockHash": "0xa5ee5d1e33e7b72abd947ba8e5b80000c4648880af5dda4f494f1f4975c6c5a6",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "ac1226b68b28172f6456addd0e38a8e147661d54",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.kyber-venue.v1": {
+      "artifact": "KyberVenue.sol:KyberVenue",
+      "args": "0x",
+      "address": "0xf25067a26e125CaF78f85beF08376DBb9B863711",
+      "salt": "0xd8e23623a2ddd8546a52973283d878dfaea26d716cf37fe883d55b6d517f108c",
+      "initcodeHash": "0x3118dcd6d4455ddb9464a16dc615c68a0e9cf514806819d430f64b650d526824",
+      "runtimeCodeHash": "0xb0f7ee8f07dc16fd89762e5f0c9fbde24bb00c7f530591724c6e32c7c44edb9b",
+      "transaction": {
+        "transactionHash": "0xddbdb6a64493cf7b16d9fcbd0aa21f20e14da0f72115f7a904e4844e096b2f03",
+        "blockNumber": 65878932,
+        "blockHash": "0xfa88009106ec1c1689201d158b9518b1e7e12ab0e528299f102ae82f099824f8",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "ac1226b68b28172f6456addd0e38a8e147661d54",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
     "bluechip.paper.aggregator.v1": {
       "artifact": "PaperAggregator.sol:PaperAggregator",
       "args": "0x0000000000000000000000001b4e5cd396b1c98593761f76f01f10309d5fec9d",
@@ -619,30 +661,84 @@
         "viaIR": true
       }
     },
-    "bluechip.trade-guard.v1": {
-      "artifact": "TradeGuard.sol:TradeGuard",
-      "args": "0x000000000000000000000000eb49f8cbabd12a82133f5a98455069c7bf26421b0000000000000000000000006657557760862c1aaff3c9d163b96b78ffdf800e0000000000000000000000000000000000000000000000000000000000000e10",
-      "address": "0x4542d34C60f4e5B9e7a182d4FeDbDF2C128Af77f",
-      "salt": "0xbb0c294790c92c63721b8f6fc0d38639a42aba601122de2a0f3ad67ed46a96df",
-      "initcodeHash": "0xece13197b3cbdecbdd4192ee58d1b7b0497014eeb5666cba7e2c5f325632971d",
-      "runtimeCodeHash": "0x11783280023404702db16556027b16e4ece4e6fdbb1ff618099404dba34c09e1",
+    "bluechip.slipstream-venue.v1": {
+      "artifact": "SlipstreamVenue.sol:SlipstreamVenue",
+      "args": "0x",
+      "address": "0xA7aDb2CFD25218fA242139461049b4ca2558a665",
+      "salt": "0x76fdddd6d7edc44014af8d684fe5791646c56310f7c2bb5e81e52b7e4111f2d5",
+      "initcodeHash": "0x23566ced137353084a2d4314bf3f04303646db19c024ca7d81a28ee8db0f89e0",
+      "runtimeCodeHash": "0x4d67dfb0321f1f055d647c7752bf123345bd705c5381894b8ddb23f2ab84d630",
+      "transaction": {
+        "transactionHash": "0x0e24056adb5f687e44f36a92ea8fc1472efef778302c874110318dbcc974a3fd",
+        "blockNumber": 65878928,
+        "blockHash": "0xd29cb33032101849af2288fe7edd40e97e1581cccffe8142590e307d4c0a384b",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
       "source": {
-        "commit": "fd1672859abd5a3ce640e6edbfe07ebae1443947",
+        "commit": "ac1226b68b28172f6456addd0e38a8e147661d54",
         "compiler": "0.8.38+commit.1835d247",
         "evmVersion": "cancun",
         "optimizerRuns": 1000000,
         "viaIR": true
       }
     },
-    "bluechip.trade-policy.v1": {
-      "artifact": "TradePolicy.sol:TradePolicy",
-      "args": "0x000000000000000000000000eb49f8cbabd12a82133f5a98455069c7bf26421b",
-      "address": "0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D",
-      "salt": "0x73ed2cd29af2f83d62100ec4eb1af39d924a4bcd76be334040eb41b3a0779fee",
-      "initcodeHash": "0x3af27f7579bcc7093a13684d765a2182c43c7d9dbaa59dfeed5ff4fea7b41ebe",
-      "runtimeCodeHash": "0x306891c815fcad8fe980c30120c8b9b09888c62baedf57d5d65d230fd6686808",
+    "bluechip.standard-rules.v1": {
+      "artifact": "StandardRules.sol:StandardRules",
+      "args": "0x",
+      "address": "0xDD2F5C13f43c6196Cf81c75E296e2d11AF373ddD",
+      "salt": "0x0217e8fe92a995678e52b97ab98bbbe1aa59f4c01426ed349bef2e137592a84c",
+      "initcodeHash": "0xab1f8086694ee2a5931da861adabc212c6c9ce74735fa9b4706e208fe9affcad",
+      "runtimeCodeHash": "0xe101463ff0573d503d73a58961caa24acf0023daf3ed647c89cef8c140889ac4",
+      "transaction": {
+        "transactionHash": "0x047f7c285b61034208223196c30dc2e325252bb9901e44c80541e731bcf3f4a9",
+        "blockNumber": 65878925,
+        "blockHash": "0x358d483e6f3d552800bdbe524c7c00bd142eb2b8b231b3afab74fe1669694b0d",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
       "source": {
-        "commit": "fd1672859abd5a3ce640e6edbfe07ebae1443947",
+        "commit": "ac1226b68b28172f6456addd0e38a8e147661d54",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.trade-guard.v1": {
+      "artifact": "TradeGuard.sol:TradeGuard",
+      "args": "0x0000000000000000000000004f5e6f738b4b6d07745ca59bb4ff9bee2474994c",
+      "address": "0x308bcb62c14e6AFC9612fB42cA896ac5e1bDd0E8",
+      "salt": "0xbb0c294790c92c63721b8f6fc0d38639a42aba601122de2a0f3ad67ed46a96df",
+      "initcodeHash": "0x69c2ca0077daea4f601a328f5c6b0d2e76359926502a3c8cf797b6f89d18a5c8",
+      "runtimeCodeHash": "0x19f5ba2e4fbd6842ae6ae4301d342c946279b3e1a74abb7b4492d47d13c128f1",
+      "transaction": {
+        "transactionHash": "0xd635fc05aa43b4b73f9845d6f1ffdeb71e06669af94185f6c8bf78f76de35c61",
+        "blockNumber": 65878921,
+        "blockHash": "0x56db8194da8245b1fa0bc459762c88e03ad5745f06d3f2d964835c0bf34f1621",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "ac1226b68b28172f6456addd0e38a8e147661d54",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.zerox-venue.v1": {
+      "artifact": "ZeroExVenue.sol:ZeroExVenue",
+      "args": "0x",
+      "address": "0xA6F71F2D37567031204bBE7F6CCF51035538fb59",
+      "salt": "0x38b345fc26958074ddcc3c52d7500c1f5dc739967f540985ba529ff8c4bfda24",
+      "initcodeHash": "0x274e22fd8e65094b7f5750461ac0aa9303735e65240bc489a6f1462a26586c73",
+      "runtimeCodeHash": "0xa4f2bd5613b9abd9194e0b111f00dcfe76f8a108344da143cc1efacda8aec92c",
+      "transaction": {
+        "transactionHash": "0xe4595b357694b7c0542d322e58acf4fed87cd6aade22850e50044816a4e84e33",
+        "blockNumber": 65878935,
+        "blockHash": "0xf998ebab0edb9db0d72dd03846a80bac8850252f85e3bda5b46efd2b333d8a81",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "ac1226b68b28172f6456addd0e38a8e147661d54",
         "compiler": "0.8.38+commit.1835d247",
         "evmVersion": "cancun",
         "optimizerRuns": 1000000,
