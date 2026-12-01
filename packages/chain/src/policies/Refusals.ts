@@ -151,21 +151,38 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
   return undefined
 }
 
+// `PolicyViolation` and `ExecutionPolicyViolation`'s selectors, with their arguments.
+const SESSION_REFUSAL = /0x(?:3b577361|ee276506)[0-9a-fA-F]*/
+
 /**
  * Why a policy refused an operation, from what the bundler or a receipt said: the first session refusal found in an
- * error's messages (and its causes'), or in a receipt's revert reason.
+ * error's revert data, its messages, and its reasons' and causes'. A bundler may say only "execution reverted" and put
+ * the revert in the error's `data` (Alchemy's does), so the data is read as well as the words.
  *
  * @stability unstable
  * @category refusals
  * @since 0.0.0
  */
 export const refusalFrom = (deployment: Deployment, failure: unknown): Refusal | undefined => {
-  for (let at: unknown = failure; at !== undefined && at !== null; at = (at as { cause?: unknown }).cause) {
-    const text = typeof at === "string" ? at : String((at as { message?: unknown }).message ?? "")
-    // `PolicyViolation` and `ExecutionPolicyViolation`'s selectors, with their arguments.
-    const found = /0x(?:3b577361|ee276506)[0-9a-fA-F]*/.exec(text)?.[0]
-    if (found !== undefined) return refusalOf(deployment, found as Hex)
-    if (typeof at === "string") return undefined
+  const seen = new Set<unknown>()
+  const visit = (at: unknown): Refusal | undefined => {
+    if (at === undefined || at === null || seen.has(at)) return undefined
+    seen.add(at)
+
+    const fields = at as {
+      readonly data?: unknown
+      readonly message?: unknown
+      readonly reason?: unknown
+      readonly cause?: unknown
+    }
+    const texts = typeof at === "string"
+      ? [at]
+      : [fields.data, fields.message].filter((text) => typeof text === "string")
+    for (const text of texts) {
+      const found = SESSION_REFUSAL.exec(text as string)?.[0]
+      if (found !== undefined) return refusalOf(deployment, found as Hex)
+    }
+    return typeof at === "string" ? undefined : visit(fields.reason) ?? visit(fields.cause)
   }
-  return undefined
+  return visit(failure)
 }

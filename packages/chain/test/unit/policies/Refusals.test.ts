@@ -165,6 +165,27 @@ describe("refusalFrom", () => {
     })
   })
 
+  it("finds the refusal in a bundler's revert data when its words only say execution reverted", () => {
+    const data = encodeErrorResult({
+      abi: sessionErrors,
+      errorName: "PolicyViolation",
+      args: [PERMISSION, GasPolicy.addressV1]
+    })
+    const failure = new Error("simulation failed", {
+      cause: {
+        message: "The bundler rejected the user operation with code -32521: execution reverted",
+        reason: { _tag: "Rejected", code: -32521, data, message: "execution reverted" }
+      }
+    })
+
+    assert.deepStrictEqual(refusalFrom(base, failure), {
+      policy: "gasBudget",
+      error: null,
+      stock: null,
+      message: "It has used today's gas."
+    })
+  })
+
   it("an error with no refusal in it", () => {
     assert.strictEqual(refusalFrom(base, new Error("AA21 didn't pay prefund")), undefined)
   })
