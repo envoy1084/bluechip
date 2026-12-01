@@ -12,13 +12,10 @@ test.describe("trade cards", () => {
       to,
       rounds: [
         [{
-          call: "proposeTrade",
+          call: "proposeTrades",
           params: {
             agentId: agent.id,
-            symbol: "NVDA",
-            side: "buy",
-            dollars: 20,
-            shares: null,
+            trades: [{ symbol: "NVDA", side: "buy", dollars: 20, shares: null, all: false, to: null }],
             reason: "You asked for $20 of Nvidia."
           }
         }],
@@ -36,8 +33,12 @@ test.describe("trade cards", () => {
       to,
       rounds: [
         [{
-          call: "proposeTrade",
-          params: { agentId: null, symbol: "NVDA", side: "buy", dollars: 20, shares: null, reason: "You asked." }
+          call: "proposeTrades",
+          params: {
+            agentId: null,
+            trades: [{ symbol: "NVDA", side: "buy", dollars: 20, shares: null, all: false, to: null }],
+            reason: "You asked."
+          }
         }],
         [{ text: "Approve it on the card." }]
       ]
@@ -55,6 +56,57 @@ test.describe("trade cards", () => {
     await page.reload()
     await expect(lastTurn(page).getByText("It's in your portfolio.")).toBeVisible()
     await expect(page.getByRole("button", { name: "Buy with Face ID" })).toHaveCount(0)
+  })
+
+  test("your plan of two buys is one card and one Face ID, and both fill", async ({ page, funded: _funded, replies }) => {
+    const to = unique("Split $40 between Nvidia and Apple")
+    await ask(page, replies, {
+      to,
+      rounds: [
+        [{
+          call: "proposeTrades",
+          params: {
+            agentId: null,
+            trades: [
+              { symbol: "NVDA", side: "buy", dollars: 20, shares: null, all: false, to: null },
+              { symbol: "AAPL", side: "buy", dollars: 20, shares: null, all: false, to: null }
+            ],
+            reason: "You asked to split $40."
+          }
+        }],
+        [{ text: "Both buys go together once you approve them." }]
+      ]
+    })
+    const card = page.getByRole("region", { name: "Your trade" })
+    await expect(card.getByText("Buy NVIDIA and Apple", { exact: true })).toBeVisible()
+    await expect(card.getByRole("listitem")).toHaveCount(2)
+
+    await card.getByRole("button", { name: "Confirm 2 trades with Face ID" }).click()
+
+    await expect(lastTurn(page).getByText("It's in your portfolio.")).toHaveCount(2)
+  })
+
+  test("a turn that trades shows what it read in its tool rows, not as cards", async ({ page, funded: _funded, replies }) => {
+    const to = unique("Put $20 into Nvidia")
+    await ask(page, replies, {
+      to,
+      rounds: [
+        [{ call: "getPortfolio", params: {} }],
+        [{
+          call: "proposeTrades",
+          params: {
+            agentId: null,
+            trades: [{ symbol: "NVDA", side: "buy", dollars: 20, shares: null, all: false, to: null }],
+            reason: "You asked."
+          }
+        }],
+        [{ text: "Here's $20 of Nvidia for your Face ID." }]
+      ]
+    })
+
+    await expect(lastTurn(page).getByRole("region", { name: "Your trade" })).toBeVisible()
+    await expect(lastTurn(page).getByRole("status").filter({ hasText: "Read your portfolio" })).toBeVisible()
+    await expect(lastTurn(page).getByRole("region", { name: "Your portfolio" })).toHaveCount(0)
   })
 })
 
