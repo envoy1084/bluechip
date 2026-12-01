@@ -5,12 +5,9 @@
  *
  * @since 0.0.0
  */
-import type { AgentSpec, PolicyId } from "@bluechip/domain/policies/AgentSpec"
+import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { gasBudget } from "@bluechip/domain/policies/GasBudget"
 import { tradesPerDay } from "@bluechip/domain/policies/TradesPerDay"
-import * as AllowPolicy from "@namera-ai/contracts/AllowPolicy"
-import * as GasPolicy from "@namera-ai/contracts/GasPolicy"
-import * as RateLimitPolicy from "@namera-ai/contracts/RateLimitPolicy"
 import * as SmartSession from "@namera-ai/contracts/SmartSession"
 import type * as SmartAccount from "@namera-ai/sdk/accounts/SmartAccount"
 import * as Grant from "@namera-ai/sdk/Grant"
@@ -22,7 +19,7 @@ import { type Address, encodeFunctionData, type Hex, keccak256, stringToHex } fr
 import { ChainClient } from "../ChainClient.ts"
 import type { Deployment } from "../Deployment.ts"
 import { agentInit, encodeAgentInit } from "./AgentConfig.ts"
-import { required, RULES } from "./Rules.ts"
+import { required } from "./Rules.ts"
 
 /**
  * The agent as its sessions name it onchain: what `TradeGuard` keys the day's cash by and `StandardRules` its ledgers
@@ -43,44 +40,6 @@ import { required, RULES } from "./Rules.ts"
  * @since 0.0.0
  */
 export const agentKey = (agentId: string): Hex => keccak256(stringToHex(`bluechip.agent:${agentId}`))
-
-/**
- * Where a policy of the spec is enforced: the session's user operation policy, its fallback action, its execution
- * policy, or a rule the execution policy runs; and the contract that does it.
- *
- * @stability unstable
- * @category models
- * @since 0.0.0
- */
-export interface Placement {
-  readonly policy: PolicyId
-  readonly kind: "userOp" | "action" | "execution" | "rule"
-  readonly contract: Address
-}
-
-/**
- * Where each policy of `spec` is enforced on `deployment`, in the spec's order.
- *
- * @stability unstable
- * @category getters
- * @since 0.0.0
- */
-export const placements = (deployment: Deployment, spec: AgentSpec): ReadonlyArray<Placement> =>
-  spec.policies.map((entry): Placement => {
-    const rule = RULES.find((candidate) => candidate.policy === entry.id)
-    if (rule !== undefined) return { policy: entry.id, kind: "rule", contract: deployment.contracts.standardRules }
-    switch (entry.id) {
-      case "trade":
-      case "venues":
-        return { policy: entry.id, kind: "userOp", contract: deployment.contracts.tradeGuard }
-      case "tradesPerDay":
-        return { policy: entry.id, kind: "userOp", contract: RateLimitPolicy.addressV1 }
-      case "gasBudget":
-        return { policy: entry.id, kind: "userOp", contract: GasPolicy.addressV1 }
-      default:
-        return { policy: entry.id, kind: "action", contract: AllowPolicy.addressV1 }
-    }
-  })
 
 /**
  * The EIP-712 types of an EIP-2612 permit, which Circle's paymaster takes as payment in USDC.
