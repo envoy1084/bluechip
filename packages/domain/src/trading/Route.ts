@@ -13,7 +13,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { Payer } from "../gas/Gas.ts"
 import { Asset } from "../policies/Rebalance.ts"
-import { Venue } from "../policies/Venues.ts"
+import type { Venue } from "../policies/Venues.ts"
 
 /**
  * A token a route moves through: USDC, a stock, or a hop of a path (WETH, cbBTC).
@@ -32,6 +32,33 @@ export const RouteToken = Schema.Union([Asset, Schema.Literals(["WETH", "cbBTC"]
 export type RouteToken = typeof RouteToken.Type
 
 /**
+ * The venue a leg went through: one of Aerodrome's pools (`single`), a path of up to three of them (`paths`),
+ * KyberSwap or 0x. An agent's `venues` rule allows Aerodrome as a whole (`pools`); how a route uses it is the
+ * planner's choice.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const RouteVenue = Schema.Literals(["single", "paths", "kyber", "zeroEx"])
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type RouteVenue = typeof RouteVenue.Type
+
+/**
+ * The `venues` rule's venue a route's venue belongs to.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const venueOfRoute = (venue: RouteVenue): Venue => venue === "single" || venue === "paths" ? "pools" : venue
+
+/**
  * One leg of a route: a venue, the tokens along its path (two for one pool, up to four for three hops), the input it
  * takes and what its quote said it returns.
  *
@@ -40,7 +67,7 @@ export type RouteToken = typeof RouteToken.Type
  * @since 0.0.0
  */
 export class RouteLeg extends Schema.Class<RouteLeg>("@bluechip/domain/trading/Route/RouteLeg")({
-  venue: Venue,
+  venue: RouteVenue,
   path: Schema.Array(RouteToken).check(Schema.isMinLength(2), Schema.isMaxLength(4)),
   amountIn: Schema.BigInt,
   quotedOut: Schema.BigInt

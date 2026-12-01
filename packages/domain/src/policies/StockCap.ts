@@ -1,12 +1,13 @@
 /**
  * The `stockCap` policy: the largest share of the portfolio one stock may reach through the agent's trades. Enforced by
- * `StockCapRule`.
+ * `StandardRules`' stock cap.
  *
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
 import { formatPercent } from "./Format.ts"
 import * as Policy from "./Policy.ts"
+import { unpricedProblems } from "./Scope.ts"
 
 /**
  * The cap, in basis points of the portfolio.
@@ -43,6 +44,7 @@ export const stockCap = Policy.make({
   required: false,
   hidden: false,
   defaults: { maxBps: 3000 },
+  validate: (_, policies) => unpricedProblems(policies),
   describe: (config) => ({
     can: [],
     never: config.maxBps < 10_000 ? [`Put over ${formatPercent(config.maxBps)} of your money in one stock`] : []

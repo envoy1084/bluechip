@@ -12,7 +12,7 @@ import { ClientOutdated, Internal, NotFound } from "./Errors.ts"
  * @category constants
  * @since 0.0.0
  */
-export const ContractVersion = 1
+export const ContractVersion = 2
 
 /**
  * @stability unstable

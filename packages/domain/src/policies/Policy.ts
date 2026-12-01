@@ -28,7 +28,8 @@ export type PolicyKind = typeof PolicyKind.Type
 
 /**
  * What a configuration field holds, for editors and sentences: dollars (USDC units), basis points, a count, the
- * stocks, the direction, the target mix, a price floor per stock, a switch, wei, or the venues it trades through.
+ * stocks, the direction, the target mix, a price floor per stock, a switch, wei, the venues it trades through, or
+ * share limits per stock.
  *
  * @stability unstable
  * @category schemas
@@ -44,7 +45,8 @@ export const FieldUnit = Schema.Literals([
   "floors",
   "toggle",
   "wei",
-  "venues"
+  "venues",
+  "shareLimits"
 ])
 
 /**

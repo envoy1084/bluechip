@@ -22,11 +22,11 @@ describe("draftSpec", () => {
     }
   )
 
-  it("gives a balanced Weekly buyer the proposed slippage budget: 1% of a week of $250", () => {
+  it("gives a balanced Weekly buyer the proposed weekly loss limit: 1% of a week of $500", () => {
     const spec = draftSpec({ template: "weeklyBuyer", preset: "balanced", stocks: ["NVDA"], targets: [] })
 
     assert.deepStrictEqual(spec.policies.find((entry) => entry.id === "slippageBudget")?.config, {
-      budgetUsdc: 17_500_000n
+      budgetUsdc: 35_000_000n
     })
   })
 
@@ -42,10 +42,10 @@ describe("templateInfos", () => {
     const infos = templateInfos().map(({ id, scope, venues }) => ({ id, scope, venues }))
 
     assert.deepStrictEqual(infos, [
-      { id: "stockPicker", scope: "portfolio", venues: ["single", "paths", "kyber", "zeroEx"] },
-      { id: "weeklyBuyer", scope: "portfolio", venues: ["single", "paths"] },
-      { id: "stopLossGuard", scope: "traded", venues: ["single", "paths"] },
-      { id: "rebalancer", scope: "portfolio", venues: ["single", "paths", "kyber"] }
+      { id: "stockPicker", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] },
+      { id: "weeklyBuyer", scope: "portfolio", venues: ["pools"] },
+      { id: "stopLossGuard", scope: "traded", venues: ["pools"] },
+      { id: "rebalancer", scope: "portfolio", venues: ["pools", "kyber"] }
     ])
   })
 })

@@ -16,10 +16,12 @@ import { stopLossFloor } from "./StopLossFloor.ts"
 import { trade } from "./Trade.ts"
 import { tradeSize } from "./TradeSize.ts"
 import { tradesPerDay } from "./TradesPerDay.ts"
+import { unitLimits } from "./UnitLimits.ts"
 import { venues } from "./Venues.ts"
 
 /**
- * Every policy in the catalog, in the order a session lists them (and `TradeGuard` runs its rules).
+ * Every policy in the catalog, in the order a session lists them: the guard's configuration, then its rules in the
+ * order `StandardRules` runs them (its kinds 1 to 8), then Namera's.
  *
  * @stability unstable
  * @category constants
@@ -32,9 +34,10 @@ export const POLICIES = [
   fairPrice,
   stockCap,
   cashReserve,
-  rebalance,
   stopLossFloor,
+  rebalance,
   slippageBudget,
+  unitLimits,
   tradesPerDay,
   gasBudget,
   anyCall

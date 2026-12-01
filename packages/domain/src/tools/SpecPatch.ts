@@ -21,7 +21,7 @@ import {
   withConfig
 } from "../policies/SpecEdits.ts"
 import { Preset, TemplateId } from "../policies/Templates.ts"
-import { Direction } from "../policies/Trade.ts"
+import { Direction, trade } from "../policies/Trade.ts"
 import { SavedTemplateIdParam } from "./Params.ts"
 
 /**
@@ -57,10 +57,17 @@ export type Setting = typeof Setting.Type
  * @since 0.0.0
  */
 export const SpecPatch = Schema.Struct({
-  direction: Schema.optionalKey(Direction.annotate({ description: "Whether it buys, sells, both, or rebalances." })),
+  direction: Schema.optionalKey(
+    Direction.annotate({ description: "Whether it only buys, only sells, or does both (a rebalancer does both)." })
+  ),
   add: Schema.optionalKey(Schema.Array(PolicyId).annotate({ description: "Policies to add, with their defaults." })),
   remove: Schema.optionalKey(Schema.Array(PolicyId).annotate({ description: "Policies to remove." })),
   stocks: Schema.optionalKey(Schema.Array(StockSymbol).annotate({ description: "Every stock it may trade." })),
+  held: Schema.optionalKey(
+    Schema.Array(StockSymbol).annotate({
+      description: "Stocks it holds but never trades: valued with the portfolio, so its rules see them."
+    })
+  ),
   targets: Schema.optionalKey(
     Schema.Array(Schema.Struct({ asset: Asset, percent: Schema.Finite })).annotate({
       description: "A rebalancer's target mix, in percent, cash (USDC) included; it adds up to 100."
@@ -172,6 +179,10 @@ export const applyPatch = (spec: AgentSpec, patch: SpecPatch): PatchedSpec => {
     else problem(id, null, reason)
   }
   if (patch.stocks !== undefined) next = setStocks(next, patch.stocks)
+  if (patch.held !== undefined) {
+    const held = patch.held
+    next = withConfig(next, "trade", { ...configOf(next.policies, trade)!, held })
+  }
   if (patch.targets !== undefined) {
     const config = configOf(next.policies, rebalance)
     if (config === undefined) problem("rebalance", "targets", "Only a rebalancer has a target mix.")

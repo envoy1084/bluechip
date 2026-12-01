@@ -1,10 +1,12 @@
 /**
- * The `slippageBudget` policy: the most an agent may lose to prices (fills against Chainlink's price) over seven days,
- * in dollars. `TradeGuard` keeps the agent's ledger, which decays linearly over the week, so the budget frees up
- * gradually instead of all at once, and a renewal of the agent keeps what it lost.
+ * The `slippageBudget` policy, the weekly loss limit: the most an agent may lose to prices (fills against Chainlink's
+ * price) over seven days, in dollars. `StandardRules` keeps the agent's ledger, which decays linearly over the week, so
+ * the limit frees up gradually instead of all at once, and a renewal of the agent keeps what it lost.
  *
- * A dollar budget, not a share of the portfolio: it needs no valuation of stocks the agent doesn't trade, so an agent
- * with trade rules only runs in the guard's traded scope, and it doesn't grow with money the agent doesn't manage.
+ * It is the one rule that bounds loss across trades, so `TradeGuard` requires it for an aggregator (whose routes it
+ * can't read) and accepts it as the bound on an agent's sales when every stock it sells has a price. A dollar limit,
+ * not a share of the portfolio: it needs no valuation of stocks the agent doesn't trade, and it doesn't grow with money
+ * the agent doesn't manage.
  *
  * @since 0.0.0
  */
@@ -97,7 +99,10 @@ export const weeklyVolume = (policies: Policy.Entries): bigint => {
  * ```ts import.meta.vitest
  * import { proposedBudget } from "@bluechip/domain/policies/SlippageBudget"
  *
- * proposedBudget([{ id: "trade", config: { stocks: ["NVDA"], direction: "buy", dailyBudget: 250_000_000n } }])
+ * proposedBudget([{
+ *   id: "trade",
+ *   config: { stocks: ["NVDA"], held: [], direction: "buy", dailyBudget: 250_000_000n, tradeWhilePaused: false }
+ * }])
  * // => 17500000n
  * ```
  *
@@ -119,14 +124,14 @@ export const proposedBudget = (policies: Policy.Entries): Usdc => {
 export const slippageBudget = Policy.make({
   id: "slippageBudget",
   kind: "rule",
-  title: "Weekly slippage",
+  title: "Weekly loss limit",
   summary: "The most it may lose to prices in a week, in dollars.",
-  aliases: ["slippage budget", "loss limit", "weekly loss"],
+  aliases: ["slippage budget", "weekly slippage", "loss limit", "weekly loss"],
   examples: ["Don't lose more than $20 a week to bad fills"],
   config: SlippageBudgetConfig,
   fields: {
     budgetUsdc: new Policy.Field({
-      label: "Weekly slippage",
+      label: "Weekly loss limit",
       unit: "usd",
       min: Number(MIN_SLIPPAGE_BUDGET),
       sliderMax: Number(dollars(200)),

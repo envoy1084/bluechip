@@ -1,6 +1,7 @@
 /**
- * The `fairPrice` policy: how far a fill may be from Chainlink's price, and whether the agent trades while prices are
- * paused (weekends and holidays), with half the collar then. Enforced by `FairPriceRule` and `TradeGuard`'s price ages.
+ * The `fairPrice` policy: how far a fill may be from Chainlink's price, with half the collar while prices are paused
+ * (weekends and holidays, when the agent trades then: `trade`'s `tradeWhilePaused`). Judges each operation on its own,
+ * so it bounds no loss across trades: the weekly loss limit does. Enforced by `StandardRules`' fair price.
  *
  * @since 0.0.0
  */
@@ -9,16 +10,13 @@ import { formatPercent } from "./Format.ts"
 import * as Policy from "./Policy.ts"
 
 /**
- * The collar in basis points, and whether it trades while prices are paused.
+ * The collar in basis points.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const FairPriceConfig = Schema.Struct({
-  collarBps: Schema.Int,
-  tradeWhilePaused: Schema.Boolean
-})
+export const FairPriceConfig = Schema.Struct({ collarBps: Schema.Int })
 
 /**
  * @stability unstable
@@ -64,9 +62,9 @@ export const fairPrice = Policy.make({
   id: "fairPrice",
   kind: "rule",
   title: "Fair price",
-  summary: "How far from Chainlink's price a trade may fill, and whether it trades on weekends and holidays.",
-  aliases: ["price protection", "slippage limit", "collar", "weekend trading", "paused prices"],
-  examples: ["Never pay more than 0.5% over the market price", "Don't trade on weekends"],
+  summary: "How far from Chainlink's price a trade may fill.",
+  aliases: ["price protection", "price check", "collar", "market price"],
+  examples: ["Never pay more than 0.5% over the market price"],
   config: FairPriceConfig,
   fields: {
     collarBps: new Policy.Field({
@@ -75,22 +73,14 @@ export const fairPrice = Policy.make({
       min: 10,
       max: 500,
       choices: [50, 100, 200]
-    }),
-    tradeWhilePaused: new Policy.Field({ label: "Trade while prices are paused", unit: "toggle" })
+    })
   },
-  required: true,
+  required: false,
   hidden: false,
-  defaults: { collarBps: 100, tradeWhilePaused: true },
+  defaults: { collarBps: 100 },
   describe: (config) => ({
-    can: config.tradeWhilePaused ? ["Trade on weekends and holidays, with a tighter price limit"] : [],
-    never: [
-      `Trade more than ${formatPercent(config.collarBps)} away from Chainlink's price`,
-      ...(config.tradeWhilePaused ? [] : ["Trade while prices are paused"])
-    ]
+    can: [],
+    never: [`Trade more than ${formatPercent(config.collarBps)} away from Chainlink's price`]
   }),
-  compare: (before, after) =>
-    Policy.combine([
-      Policy.compareNumbers(before.collarBps, after.collarBps, "lower"),
-      Policy.compareNumbers(Number(before.tradeWhilePaused), Number(after.tradeWhilePaused), "lower")
-    ])
+  compare: (before, after) => Policy.compareNumbers(before.collarBps, after.collarBps, "lower")
 })

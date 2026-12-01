@@ -1,7 +1,7 @@
 /**
  * The `rebalance` policy: a target mix the agent may only trade toward, after Index Coop's onchain rebalancer. It
  * starts once the mix drifts past the trigger, sells only what is overweight and buys only what is underweight, never
- * passes a target, gets closer every time and keeps the portfolio's value. Enforced by `RebalanceRule`.
+ * passes a target, gets closer every time and keeps the portfolio's value. Enforced by `StandardRules`' rebalance.
  *
  * @since 0.0.0
  */
@@ -10,6 +10,7 @@ import { StockSymbol } from "../market/Market.ts"
 import { cashReserve } from "./CashReserve.ts"
 import { formatPercent } from "./Format.ts"
 import * as Policy from "./Policy.ts"
+import { unpricedProblems } from "./Scope.ts"
 import { stockCap } from "./StockCap.ts"
 import { trade } from "./Trade.ts"
 
@@ -148,10 +149,11 @@ export const rebalance = Policy.make({
   requires: ["fairPrice"],
   defaults: { targets: [], triggerBps: 500 },
   validate: (config, policies) => [
-    ...(Policy.configOf(policies, trade)?.direction === "rebalance" ?
+    ...(Policy.configOf(policies, trade)?.direction === "both" ?
       [] :
-      [{ field: null, message: "Only an agent that rebalances has a target mix." }]),
-    ...targetProblems(config, policies).map((message) => ({ field: "targets", message }))
+      [{ field: null, message: "Only an agent that buys and sells has a target mix." }]),
+    ...targetProblems(config, policies).map((message) => ({ field: "targets", message })),
+    ...unpricedProblems(policies)
   ],
   describe: (config) => ({
     can: [`Start rebalancing once your mix is ${formatPercent(config.triggerBps)} off target`],

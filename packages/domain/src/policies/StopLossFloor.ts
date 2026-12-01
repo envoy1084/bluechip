@@ -1,11 +1,11 @@
 /**
  * The `stopLossFloor` policy: the agent may sell a stock only while Chainlink's price is at or under the floor you set
- * for it, so a Stop-loss guard never sells at a good price. Buys are not affected. Enforced by `StopLossFloorRule`.
+ * for it, so a Stop-loss guard never sells at a good price. Buys are not affected. Enforced by `StandardRules`' stop-loss floor.
  *
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
-import { StockSymbol } from "../market/Market.ts"
+import { isPriced, StockSymbol } from "../market/Market.ts"
 import { Price } from "../market/Units.ts"
 import { formatPrice } from "./Format.ts"
 import * as Policy from "./Policy.ts"
@@ -49,6 +49,7 @@ const floorProblems = (config: StopLossFloorConfig, policies: Policy.Entries): R
   if (new Set(symbols).size !== symbols.length) return ["Each stock can have one floor."]
   if (symbols.some((symbol) => !stocks.includes(symbol))) return ["Floors can only be set for the stocks it trades."]
   if (stocks.some((symbol) => !symbols.includes(symbol))) return ["Give every stock a floor."]
+  if (!stocks.every(isPriced)) return ["Needs every stock it trades to have a price."]
   return config.floors.some((floor) => floor.price <= BigInt(0)) ? ["A floor has to be more than $0."] : []
 }
 
