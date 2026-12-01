@@ -119,7 +119,7 @@ export const trade = Policy.make({
     held: [],
     direction: "both",
     dailyBudget: Usdc.make(dollars(250)),
-    tradeWhilePaused: false
+    tradeWhilePaused: true
   },
   validate: (config, policies) => {
     const problems: Array<Policy.FieldProblem> = []

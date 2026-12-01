@@ -55,7 +55,7 @@ describe("trade.compare", () => {
 
 describe("trade.describe", () => {
   it("says which stocks it only holds and that it waits for markets to open", () => {
-    const described = trade.describe(config({ direction: "buy", held: ["AAPL"] }), {
+    const described = trade.describe(config({ direction: "buy", held: ["AAPL"], tradeWhilePaused: false }), {
       policies: [],
       name: (symbol) => symbol
     })

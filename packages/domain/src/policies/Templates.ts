@@ -96,7 +96,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     summary: "Keeps your target mix, trading only to bring you back to it.",
     direction: "both",
     tradesPerDay: NO_TRADE_LIMIT,
-    tradeWhilePaused: false,
+    tradeWhilePaused: true,
     maxDailyBudget: dollars(5000),
     rules: ["stockCap", "cashReserve", "rebalance", "slippageBudget"],
     options: [],
@@ -115,7 +115,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     summary: "Buys and sells a few stocks you pick.",
     direction: "both",
     tradesPerDay: NO_TRADE_LIMIT,
-    tradeWhilePaused: false,
+    tradeWhilePaused: true,
     maxDailyBudget: dollars(2000),
     rules: ["stockCap", "cashReserve", "slippageBudget"],
     options: [],
@@ -128,7 +128,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     summary: "Buys the stocks you pick on a schedule.",
     direction: "buy",
     tradesPerDay: NO_TRADE_LIMIT,
-    tradeWhilePaused: false,
+    tradeWhilePaused: true,
     maxDailyBudget: dollars(500),
     rules: ["stockCap", "cashReserve", "slippageBudget"],
     options: [],
@@ -141,7 +141,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     summary: "Only sells, to protect what you hold.",
     direction: "sell",
     tradesPerDay: NO_TRADE_LIMIT,
-    tradeWhilePaused: false,
+    tradeWhilePaused: true,
     maxDailyBudget: BigInt(0),
     rules: ["slippageBudget"],
     options: ["stopLossFloor"],
@@ -203,7 +203,7 @@ const min = (a: bigint, b: bigint) => (a < b ? a : b)
  *
  * const spec = draftSpec({ template: "weeklyBuyer", preset: "active", stocks: ["NVDA"], targets: [] })
  * spec.policies[0]?.config
- * // => { stocks: ["NVDA"], held: [], direction: "buy", dailyBudget: 500000000n, tradeWhilePaused: false }
+ * // => { stocks: ["NVDA"], held: [], direction: "buy", dailyBudget: 500000000n, tradeWhilePaused: true }
  * ```
  *
  * @stability unstable

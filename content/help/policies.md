@@ -72,8 +72,8 @@ limit; a limit typed only one way holds both ways. Optional.
 
 ## Closed markets
 
-Whether it trades while markets are closed, on weekends and holidays, when Chainlink's prices are paused. Off to
-start: its trades wait for markets to open. On, it trades at the last price, held to half its fair price distance.
+Whether it trades while markets are closed, on weekends and holidays, when Chainlink's prices are paused. On to
+start: it trades at the last price, held to half its fair price distance. Off, its trades wait for markets to open.
 
 ## Where it trades
 

@@ -105,7 +105,7 @@ test.describe("rules step: presets", () => {
     }
     await expect(page.getByRole("switch", { name: "Weekly loss limit" })).toBeChecked()
     await expect(page.getByRole("switch", { name: "Fair price" })).toBeChecked()
-    await expect(page.getByRole("switch", { name: "Trades while markets are closed" })).not.toBeChecked()
+    await expect(page.getByRole("switch", { name: "Trades while markets are closed" })).toBeChecked()
   })
 })
 
@@ -542,16 +542,15 @@ test.describe("rules step: fine-tuning", () => {
     await expect(neverRules(page)).toHaveText(NEVER.with(1, "Never trade more than 0.5% away from Chainlink's price"))
   })
 
-  test("trading while markets are closed", async ({ page, user: _user }) => {
+  test("waiting for markets to open", async ({ page, user: _user }) => {
     await stockPickerRules(page)
     await openFineTuning(page)
 
     await page.getByRole("switch", { name: "Trades while markets are closed" }).click()
 
-    await expect(page.getByRole("switch", { name: "Trades while markets are closed" })).toBeChecked()
+    await expect(page.getByRole("switch", { name: "Trades while markets are closed" })).not.toBeChecked()
     await expect(page.getByRole("button", {
-      name:
-        "About trades while markets are closed: On weekends and holidays it trades at the last price, within half its fair price distance."
+      name: "About trades while markets are closed: On weekends and holidays its trades wait for markets to open."
     })).toBeVisible()
   })
 
