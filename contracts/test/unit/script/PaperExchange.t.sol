@@ -3,8 +3,10 @@ pragma solidity 0.8.38;
 
 import {VmSafe} from "forge-std/Vm.sol";
 
+import {ContractSpec, Contracts} from "../../../script/config/Contracts.sol";
 import {PaperListing} from "../../../script/config/PaperListing.sol";
 import {PaperAddresses, PaperExchange, SeedPrices} from "../../../script/lib/PaperExchange.sol";
+import {Catalogs} from "../../../src/Catalogs.sol";
 import {MintableToken} from "../../../src/paper/MintableToken.sol";
 import {PaperFactory} from "../../../src/paper/PaperFactory.sol";
 import {PaperFeed} from "../../../src/paper/PaperFeed.sol";
@@ -24,6 +26,18 @@ contract PaperExchangeTest is PaperTest {
             assertEq(predicted.stocks[i].token, paper.stocks[i].token, paper.stocks[i].symbol);
             assertEq(predicted.stocks[i].feed, paper.stocks[i].feed, paper.stocks[i].symbol);
         }
+    }
+
+    function test_papersCatalogIsFoundOnceItsPublished() public {
+        ContractSpec[] memory specs = Contracts.all();
+        for (uint256 i = 0; i < specs.length; ++i) {
+            Contracts.deploy(specs[i]);
+        }
+        assertEq(PaperExchange.publishedCatalog(paper), address(0), "not yet published");
+
+        address published = Catalogs(Contracts.addressOf(specs[0])).publish(PaperExchange.catalogData(paper));
+
+        assertEq(PaperExchange.publishedCatalog(paper), published, "published");
     }
 
     function test_everyListedPoolExistsAndMayMintBothTokens() public view {

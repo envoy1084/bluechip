@@ -600,10 +600,12 @@ decimals.
 What the guard keeps whatever an adapter or rule set says: a setup touches the agent's tokens only to approve the leg's
 input, and every allowance it gives (ERC-20's, and those the adapter lists) is used up by the end; only tradable assets
 move, in the agent's direction, against cash or (both ways, priced) each other; cash never leaves for nothing; an
-unpriced asset trades only against cash, all one way, never through an opaque venue; the day's cash is charged from what
-was measured; prices are fresh, the sequencer up and US equities closed at the weekend. Smart Sessions' fallback action
-refuses a call whose calldata ends with the account's address (an ERC-2771 sender, to it): a venue whose calls do needs
-an explicit action in the session.
+unpriced asset trades only against cash, all one way, never through an opaque venue; an operation's and a day's cash are
+charged from what was measured; an agent that may sell needs a rule bounding what its sales give away (unit limits, or a
+slippage budget when all it sells is priced), and one with an opaque venue a slippage budget, since a sale brings cash
+in and a fair-price collar judges only one operation; prices are fresh, the sequencer up and US equities closed at the
+weekend. Smart Sessions' fallback action refuses a call whose calldata ends with the account's address (an ERC-2771
+sender, to it): a venue whose calls do needs an explicit action in the session.
 
 To add:
 
@@ -613,7 +615,8 @@ To add:
    change.
 2. **A price source.** An `IPriceSource` (USD × 1e18 per whole token, when it was updated, whether its market is open),
    listed as an asset's `SOURCE` in a catalog.
-3. **A stock, or a chain.** A new catalog (`PaperDeploy` publishes paper's). Agents move to it by their owner's change.
+3. **A stock, or a chain.** A new catalog (`PaperDeploy` publishes paper's, which `contracts record` writes to
+   `Sepolia.ts`; `Catalogs.addressOf` says where a catalog is). Agents move to it by their owner's change.
 4. **A rule.** As [agents and rules](#agents-and-rules) says.
 
 ### Automations

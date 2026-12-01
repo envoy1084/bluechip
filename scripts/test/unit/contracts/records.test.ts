@@ -138,10 +138,12 @@ describe("sepoliaModule", () => {
   const paper: DeploymentFile = {
     chainId: 84_532,
     contracts: {
-      "bluechip.trade-policy.v1": { ...guard, artifact: "TradePolicy.sol:TradePolicy", address: address(1) }
+      "bluechip.trade-guard.v1": { ...guard, address: address(1) },
+      "bluechip.catalogs.v1": { ...guard, artifact: "Catalogs.sol:Catalogs", address: address(25) }
     },
     paper: {
       operator: address(2),
+      catalog: address(26),
       usdc: address(3),
       weth: address(4),
       cbBtc: address(5),
@@ -174,12 +176,19 @@ describe("sepoliaModule", () => {
     assert.throws(() => sepoliaModule(observed, false), /no paper exchange/)
   })
 
-  it("lists paper's stocks by symbol and its policies by name", () => {
+  it("lists paper's stocks by symbol and bluechip's contracts by name, leaving out those not deployed", () => {
     const module = sepoliaModule(paper, false)
 
-    assert.match(module, /tradePolicy: "0x0000000000000000000000000000000000000001"/)
-    assert.notMatch(module, /tradeGuard:/)
+    assert.match(module, /tradeGuard: "0x0000000000000000000000000000000000000001"/)
+    assert.match(module, /catalogs: "0x0000000000000000000000000000000000000019"/)
+    assert.notMatch(module, /standardRules:/)
     assert.isBelow(module.indexOf("\"AAPL\""), module.indexOf("\"TSLA\""))
+  })
+
+  it("names paper's published catalog, null before it is", () => {
+    assert.match(sepoliaModule(paper, false), /catalog: "0x000000000000000000000000000000000000001[aA]"/)
+    const unpublished = { ...paper, paper: { ...paper.paper!, catalog: address(0) } }
+    assert.match(sepoliaModule(unpublished, false), /catalog: null/)
   })
 
   it("lists a stock's hop pools, null where paper has none", () => {

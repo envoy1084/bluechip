@@ -42,6 +42,8 @@ export type DeploymentRecord = typeof DeploymentRecord.Type
 /** Paper's exchange as `Status.s.sol` records it on Base Sepolia. */
 export const PaperRecord = Schema.Struct({
   operator: Address,
+  /** Paper's catalog, as `Catalogs` published it; the zero address before it is. */
+  catalog: Address,
   usdc: Address,
   weth: Address,
   cbBtc: Address,
@@ -151,7 +153,7 @@ export const sepoliaModule = (
   if (paper === undefined) throw new Error("contracts: the record has no paper exchange")
   const pool = (address: string) => isAddressEqual(address as Address, zeroAddress) ? null : getAddress(address)
   // A contract by its name in the label, at its newest version: a changed contract gets a new label (`.v2`).
-  const policy = (name: string): Address | undefined => {
+  const contract = (name: string): Address | undefined => {
     const versions = Object.keys(file.contracts)
       .flatMap((label) => {
         const match = new RegExp(`^bluechip\\.${name}\\.v(\\d+)$`).exec(label)
@@ -170,6 +172,7 @@ export const sepoliaModule = (
     ethFeed: getAddress(paper.ethFeed),
     cbBtcFeed: getAddress(paper.cbBtcFeed),
     operator: getAddress(paper.operator),
+    catalog: pool(paper.catalog),
     predicted,
     usdcWethPool: getAddress(paper.usdcWethPool),
     usdcCbBtcPool: getAddress(paper.usdcCbBtcPool),
@@ -181,10 +184,14 @@ export const sepoliaModule = (
       allowanceHolder: getAddress(paper.allowanceHolder),
       settler: getAddress(paper.settler)
     },
-    policies: {
-      tradePolicy: policy("trade-policy"),
-      tradeGuard: policy("trade-guard"),
-      recoveryDelayPolicy: policy("recovery-delay-policy")
+    contracts: {
+      catalogs: contract("catalogs"),
+      tradeGuard: contract("trade-guard"),
+      standardRules: contract("standard-rules"),
+      slipstreamVenue: contract("slipstream-venue"),
+      kyberVenue: contract("kyber-venue"),
+      zeroExVenue: contract("zerox-venue"),
+      recoveryDelayPolicy: contract("recovery-delay-policy")
     },
     stocks: Object.entries(paper.stocks)
       .sort(([a], [b]) => a.localeCompare(b))

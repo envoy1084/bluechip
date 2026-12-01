@@ -15,6 +15,12 @@ contract Catalogs {
 
     event CatalogPublished(address indexed catalog);
 
+    /// @notice Where the catalog `initData` describes is stored, or would be once published: validated as `publish`
+    /// validates it (reading its tokens' and feeds' decimals, so they must exist).
+    function addressOf(bytes calldata initData) external view returns (address catalog) {
+        (catalog,) = ConfigStore.find(Catalog.pack(initData));
+    }
+
     /// @notice Publishes a catalog: validates `initData` (`abi.encode(Catalog.Init)`) and stores it once.
     function publish(bytes calldata initData) external returns (address catalog) {
         catalog = ConfigStore.store(Catalog.pack(initData));

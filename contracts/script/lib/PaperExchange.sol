@@ -3,6 +3,7 @@ pragma solidity 0.8.38;
 
 import {LibString} from "solady/utils/LibString.sol";
 
+import {Catalogs} from "../../src/Catalogs.sol";
 import {Catalog} from "../../src/lib/Catalog.sol";
 import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
@@ -57,6 +58,22 @@ library PaperExchange {
     /// factory's, so zero here).
     function predict(address operator) internal view returns (PaperAddresses memory paper) {
         paper = _addresses(specs(operator));
+    }
+
+    /// @notice Paper's catalog as `Catalogs` publishes it (`abi.encode(Catalog.Init)`), over bluechip's adapters.
+    function catalogData(PaperAddresses memory paper) internal view returns (bytes memory) {
+        ContractSpec[] memory bluechip = Contracts.all();
+        address[3] memory adapters =
+            [Contracts.addressOf(bluechip[3]), Contracts.addressOf(bluechip[4]), Contracts.addressOf(bluechip[5])];
+        return abi.encode(catalog(paper, adapters));
+    }
+
+    /// @notice Where paper's catalog is published, or 0 before it is (or before its tokens and `Catalogs` exist).
+    function publishedCatalog(PaperAddresses memory paper) internal view returns (address) {
+        Catalogs catalogs = Catalogs(Contracts.addressOf(Contracts.all()[0]));
+        if (address(catalogs).code.length == 0 || paper.usdc.code.length == 0) return address(0);
+        address catalogAddress = catalogs.addressOf(catalogData(paper));
+        return catalogs.isCatalog(catalogAddress) ? catalogAddress : address(0);
     }
 
     /// @notice Paper's catalog: Test USDC; every paper stock, a US equity on its paper feed, in `PaperListing` order;

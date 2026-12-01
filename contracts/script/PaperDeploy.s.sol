@@ -42,10 +42,7 @@ contract PaperDeploy is Script {
         for (uint256 i = 0; i < specs.length; ++i) {
             console2.log(specs[i].label, Contracts.deploy(specs[i]));
         }
-        address[3] memory adapters =
-            [Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4]), Contracts.addressOf(specs[5])];
-        address catalog =
-            Catalogs(Contracts.addressOf(specs[0])).publish(abi.encode(PaperExchange.catalog(paper, adapters)));
+        address catalog = Catalogs(Contracts.addressOf(specs[0])).publish(PaperExchange.catalogData(paper));
         vm.stopBroadcast();
 
         console2.log("paper catalog", catalog);
