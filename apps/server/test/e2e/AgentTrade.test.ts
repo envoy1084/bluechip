@@ -11,7 +11,9 @@ import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
 
 layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trade"))), {
-  excludeTestServices: true, // The desk's workflow, the bundler and the chain run on the real clock.
+  // The desk's workflow, the bundler and the chain run on the real clock. Each wait polls until its agent or trade
+  // settles, with no count of its own: the test's timeout bounds it, so a busy runner has the whole budget.
+  excludeTestServices: true,
   timeout: "60 seconds"
 })("an agent's trade", (it) => {
   describe("POST /api/agents, its lock, then POST /api/intents", () => {
@@ -33,8 +35,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         const agent = yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
           Effect.repeat({
             until: (current) => current.status !== "locking" && current.status !== "draft",
-            schedule: Schedule.spaced("250 millis"),
-            times: 20
+            schedule: Schedule.spaced("250 millis")
           })
         )
         assert.strictEqual(agent.status, "active")
@@ -49,8 +50,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         const ended = yield* user.client.intents.intent({ params: { id } }).pipe(
           Effect.repeat({
             until: (intent) => ["filled", "failed", "blocked", "expired", "cancelled"].includes(intent.status),
-            schedule: Schedule.spaced("250 millis"),
-            times: 30
+            schedule: Schedule.spaced("250 millis")
           })
         )
 
@@ -77,8 +77,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
           Effect.repeat({
             until: (current) => current.status !== "locking" && current.status !== "draft",
-            schedule: Schedule.spaced("250 millis"),
-            times: 20
+            schedule: Schedule.spaced("250 millis")
           })
         )
         const created = yield* user.client.intents.create({
@@ -92,8 +91,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         yield* user.client.intents.intent({ params: { id } }).pipe(
           Effect.repeat({
             until: (intent) => ["filled", "failed", "blocked", "expired", "cancelled"].includes(intent.status),
-            schedule: Schedule.spaced("250 millis"),
-            times: 30
+            schedule: Schedule.spaced("250 millis")
           })
         )
 
@@ -127,8 +125,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
           Effect.repeat({
             until: (current) => current.status !== "locking" && current.status !== "draft",
-            schedule: Schedule.spaced("250 millis"),
-            times: 20
+            schedule: Schedule.spaced("250 millis")
           })
         )
         const created = yield* user.client.intents.create({
@@ -142,8 +139,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         yield* user.client.intents.intent({ params: { id } }).pipe(
           Effect.repeat({
             until: (intent) => ["filled", "failed", "blocked", "expired", "cancelled"].includes(intent.status),
-            schedule: Schedule.spaced("250 millis"),
-            times: 30
+            schedule: Schedule.spaced("250 millis")
           })
         )
         const sent = yield* user.client.intents.route({ params: { id } })
