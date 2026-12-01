@@ -2,8 +2,13 @@
 pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
+import {LibString} from "solady/utils/LibString.sol";
 
-import {PaperAddresses, PaperExchange, SeedPrices} from "../../script/lib/PaperExchange.sol";
+import {Contracts} from "../../script/config/Contracts.sol";
+import {PaperListing} from "../../script/config/PaperListing.sol";
+import {PaperAddresses, PaperExchange, PaperStock, SeedPrices} from "../../script/lib/PaperExchange.sol";
+import {Catalog} from "../../src/lib/Catalog.sol";
+import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
 import {PaperFactory} from "../../src/paper/PaperFactory.sol";
 import {PaperPaths} from "../../src/paper/PaperPaths.sol";
@@ -66,5 +71,50 @@ abstract contract PaperTest is Test {
 
     function balanceOf(address token, address owner) internal view returns (uint256) {
         return MintableToken(token).balanceOf(owner);
+    }
+
+    /// @notice A catalog of paper's exchange for these tests: Test USDC; every paper stock, a US equity on its paper
+    /// feed, in `PaperListing` order; the router as a Slipstream venue over every pool paper lists (single pools and
+    /// paths), the Kyber copy and the 0x copy, read by `adapters` (Slipstream's, Kyber's, 0x's). Paper's real catalog
+    /// is built by `packages/chain` from its deployment.
+    function paperCatalog(address[3] memory adapters) internal view returns (Catalog.Init memory init) {
+        init.version = Catalog.VERSION;
+        init.cash = paper.usdc;
+        init.sequencerFeed = paper.sequencerFeed;
+        init.sequencerGrace = uint32(Contracts.SEQUENCER_GRACE);
+        init.assets = new Catalog.Asset[](paper.stocks.length);
+        bytes memory pools = abi.encodePacked(
+            SlipstreamCalls.poolKey(paper.usdc, paper.weth, PaperListing.USDC_WETH_SPACING),
+            SlipstreamCalls.poolKey(paper.usdc, paper.cbBtc, PaperListing.USDC_CBBTC_SPACING)
+        );
+        for (uint256 i; i < paper.stocks.length; ++i) {
+            PaperStock memory listed = paper.stocks[i];
+            init.assets[i] =
+                Catalog.Asset(listed.token, Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listed.feed));
+            pools = abi.encodePacked(
+                pools, SlipstreamCalls.poolKey(paper.usdc, listed.token, PaperListing.STOCK_USDC_SPACING)
+            );
+            if (_isListed(PaperListing.wethPaired(), listed.symbol)) {
+                pools = abi.encodePacked(
+                    pools, SlipstreamCalls.poolKey(paper.weth, listed.token, PaperListing.STOCK_WETH_SPACING)
+                );
+            }
+            if (_isListed(PaperListing.cbBtcPaired(), listed.symbol)) {
+                pools = abi.encodePacked(
+                    pools, SlipstreamCalls.poolKey(paper.cbBtc, listed.token, PaperListing.STOCK_CBBTC_SPACING)
+                );
+            }
+        }
+        init.venues = new Catalog.Venue[](3);
+        init.venues[0] = Catalog.Venue(adapters[0], paper.router, abi.encodePacked(uint8(3), pools));
+        init.venues[1] = Catalog.Venue(adapters[1], paper.aggregator, "");
+        init.venues[2] = Catalog.Venue(adapters[2], paper.allowanceHolder, abi.encodePacked(paper.settler));
+    }
+
+    function _isListed(string[] memory symbols, string memory symbol) private pure returns (bool) {
+        for (uint256 i; i < symbols.length; ++i) {
+            if (LibString.eq(symbols[i], symbol)) return true;
+        }
+        return false;
     }
 }

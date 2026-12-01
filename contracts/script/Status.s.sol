@@ -42,8 +42,6 @@ contract Status is Script {
         if (block.chainid == Contracts.BASE_SEPOLIA) {
             PaperAddresses memory paper = PaperExchange.predict(operator);
             console2.log("  paper exchange    ", paper.router, paper.router.code.length != 0);
-            address catalog = PaperExchange.publishedCatalog(paper);
-            console2.log("  paper catalog     ", catalog, catalog != address(0));
         }
 
         console2.log("  contracts missing ", missing, "of", specs.length);
@@ -135,7 +133,6 @@ contract Status is Script {
         PaperAddresses memory paper = PaperExchange.predict(operator);
         string memory key = "paper";
         vm.serializeAddress(key, "operator", operator);
-        vm.serializeAddress(key, "catalog", PaperExchange.publishedCatalog(paper));
         vm.serializeAddress(key, "usdc", paper.usdc);
         vm.serializeAddress(key, "weth", paper.weth);
         vm.serializeAddress(key, "cbBtc", paper.cbBtc);

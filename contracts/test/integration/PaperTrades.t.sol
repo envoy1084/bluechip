@@ -45,7 +45,7 @@ contract PaperTradesTest is PaperTest {
         rules = new StandardRules();
         address[3] memory adapters =
             [address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue())];
-        catalog = catalogs.publish(abi.encode(PaperExchange.catalog(paper, adapters)));
+        catalog = catalogs.publish(abi.encode(paperCatalog(adapters)));
         vm.prank(multiplexer);
         guard.initializeWithMultiplexer(address(account), SESSION, abi.encode(agentConfig()));
         account.configure(guard, SESSION, abi.encode(agentConfig()));

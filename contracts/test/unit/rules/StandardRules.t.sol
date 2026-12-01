@@ -46,9 +46,7 @@ contract StandardRulesTest is Test {
     }
 
     function test_aRebalanceBoundsNoLossAcrossOperations() public view {
-        uint16[] memory targets = new uint16[](2);
-        (targets[0], targets[1]) = (5000, 2500);
-        (, uint256 bounds) = rules.validate(Rules.rebalance(2500, targets, 500, 200, 10, 100), assets(), 1);
+        (, uint256 bounds) = rules.validate(Rules.rebalance(2500, targets(5000, 2500), 500, 200, 10, 100), assets(), 1);
         assertEq(bounds, 0);
     }
 

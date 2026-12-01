@@ -61,7 +61,7 @@ contract EncodingsTest is Test {
 
         string memory root = "encodings";
         vm.serializeAddress(root, "guard", guard);
-        vm.serializeAddress(root, "catalogs", Contracts.addressOf(specs[0]));
+        vm.serializeAddress(root, "catalogsAddress", Contracts.addressOf(specs[0]));
         vm.serializeString(root, "catalogs", catalogsJson);
         vm.writeJson(vm.serializeString(root, "agents", agentsJson), "test/encodings.json");
     }

@@ -143,7 +143,6 @@ describe("sepoliaModule", () => {
     },
     paper: {
       operator: address(2),
-      catalog: address(26),
       usdc: address(3),
       weth: address(4),
       cbBtc: address(5),
@@ -183,12 +182,6 @@ describe("sepoliaModule", () => {
     assert.match(module, /catalogs: "0x0000000000000000000000000000000000000019"/)
     assert.notMatch(module, /standardRules:/)
     assert.isBelow(module.indexOf("\"AAPL\""), module.indexOf("\"TSLA\""))
-  })
-
-  it("names paper's published catalog, null before it is", () => {
-    assert.match(sepoliaModule(paper, false), /catalog: "0x000000000000000000000000000000000000001[aA]"/)
-    const unpublished = { ...paper, paper: { ...paper.paper!, catalog: address(0) } }
-    assert.match(sepoliaModule(unpublished, false), /catalog: null/)
   })
 
   it("lists a stock's hop pools, null where paper has none", () => {

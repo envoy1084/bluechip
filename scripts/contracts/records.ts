@@ -42,8 +42,6 @@ export type DeploymentRecord = typeof DeploymentRecord.Type
 /** Paper's exchange as `Status.s.sol` records it on Base Sepolia. */
 export const PaperRecord = Schema.Struct({
   operator: Address,
-  /** Paper's catalog, as `Catalogs` published it; the zero address before it is. */
-  catalog: Address,
   usdc: Address,
   weth: Address,
   cbBtc: Address,
@@ -172,7 +170,6 @@ export const sepoliaModule = (
     ethFeed: getAddress(paper.ethFeed),
     cbBtcFeed: getAddress(paper.cbBtcFeed),
     operator: getAddress(paper.operator),
-    catalog: pool(paper.catalog),
     predicted,
     usdcWethPool: getAddress(paper.usdcWethPool),
     usdcCbBtcPool: getAddress(paper.usdcCbBtcPool),

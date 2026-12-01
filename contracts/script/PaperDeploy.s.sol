@@ -3,7 +3,6 @@ pragma solidity 0.8.38;
 
 import {Script, console2} from "forge-std/Script.sol";
 
-import {Catalogs} from "../src/Catalogs.sol";
 import {ContractSpec, Contracts} from "./config/Contracts.sol";
 import {ListedStock, PaperListing} from "./config/PaperListing.sol";
 import {PaperAddresses, PaperExchange, SeedPrices} from "./lib/PaperExchange.sol";
@@ -14,8 +13,9 @@ interface IChainlinkFeed {
 }
 
 /// @notice Deploys paper money on Base Sepolia for the broadcasting operator: the paper exchange, then bluechip's
-/// contracts (the same on every network) and paper's catalog. Feeds never written start at Chainlink's
-/// price on Base (read from a fork of Base, `BASE_RPC_URL`); the server's `PaperFeeds` moves them after. Safe to re-run.
+/// contracts (the same on every network); its catalog is published after by `PublishCatalog.s.sol`.
+/// Feeds never written start at Chainlink's price on Base (read from a fork of Base, `BASE_RPC_URL`); the server's
+/// `PaperFeeds` moves them after. Safe to re-run.
 /// Usage: OPERATOR_PRIVATE_KEY=… PAPER_RPC_URL=… BASE_RPC_URL=… forge script script/PaperDeploy.s.sol --rpc-url paper
 ///        [--broadcast] [--sig "run(bool)" true] (Base's measured depth). `node scripts/bin.ts contracts deploy
 ///        --network sepolia` sets the environment from `deploy/.env.paper`, keeping the key off the command line; without
@@ -42,10 +42,7 @@ contract PaperDeploy is Script {
         for (uint256 i = 0; i < specs.length; ++i) {
             console2.log(specs[i].label, Contracts.deploy(specs[i]));
         }
-        address catalog = Catalogs(Contracts.addressOf(specs[0])).publish(PaperExchange.catalogData(paper));
         vm.stopBroadcast();
-
-        console2.log("paper catalog", catalog);
 
         console2.log("paper USDC", paper.usdc);
         console2.log("paper router", paper.router);
