@@ -4,23 +4,37 @@ pragma solidity 0.8.38;
 import {PolicyStorage} from "namera/policies/lib/PolicyStorage.sol";
 
 import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {GuardTest} from "../utils/GuardTest.sol";
+import {LegTest} from "../utils/LegTest.sol";
 import {Rules} from "../utils/Rules.sol";
+import {SetupCalls} from "../utils/SetupCalls.sol";
 import {TestToken} from "../utils/StandIns.sol";
 import {GuardHandler} from "./handlers/GuardHandler.sol";
 
-/// @notice Whatever an agent's operations do, at any rate and over any days: the cash it spends in a day stays within
-/// its daily budget, what it loses to prices within its slippage budget, and no operation leaves an allowance.
-contract TradeGuardInvariantTest is GuardTest {
+/// @notice Whatever an agent's operations do, at any rate and over any days, through Slipstream or Permit2 with any
+/// setup (through the lax adapter, which accepts any, so the guard alone keeps these): the cash it spends in a day
+/// stays within its daily budget, what it loses to prices within its slippage budget, no operation leaves an allowance
+/// (an ERC-20's or Permit2's), and nothing reaches a stranger.
+contract TradeGuardInvariantTest is LegTest {
     uint128 internal constant DAILY_CASH = 3000e6;
     uint128 internal constant SLIPPAGE = 50e18;
 
     GuardHandler internal handler;
+    address internal stranger = makeAddr("stranger");
 
     function setUp() public override {
         super.setUp();
-        handler = new GuardHandler(guard, router, usdc, [stocks[0], stocks[1]], SESSION);
-        AgentConfig.Init memory init = trader();
+        SetupCalls.Parts memory parts = SetupCalls.Parts({
+            input: address(usdc),
+            cost: 0,
+            otherAsset: address(stocks[1]),
+            foreignToken: address(new TestToken("FOREIGN", 18)),
+            permit2: address(permit2),
+            router: address(permitRouter),
+            stranger: stranger,
+            expiry: EXPIRY
+        });
+        handler = new GuardHandler(guard, router, usdc, [stocks[0], stocks[1]], SESSION, parts);
+        AgentConfig.Init memory init = agent(LAX);
         init.hook = address(handler);
         init.dailyCash = DAILY_CASH;
         init.maxCashIn = 2000e6;
@@ -31,8 +45,9 @@ contract TradeGuardInvariantTest is GuardTest {
         usdc.mint(address(handler), 1_000_000e6);
 
         targetContract(address(handler));
-        bytes4[] memory actions = new bytes4[](3);
-        (actions[0], actions[1], actions[2]) = (handler.buy.selector, handler.sell.selector, handler.wait.selector);
+        bytes4[] memory actions = new bytes4[](4);
+        (actions[0], actions[1], actions[2], actions[3]) =
+        (handler.buy.selector, handler.sell.selector, handler.leg.selector, handler.wait.selector);
         targetSelector(FuzzSelector(address(handler), actions));
     }
 
@@ -47,9 +62,19 @@ contract TradeGuardInvariantTest is GuardTest {
     }
 
     function invariant_noAllowanceIsLeft() public view {
-        assertEq(usdc.allowance(address(handler), address(router)), 0, "USDC");
-        assertEq(stocks[0].allowance(address(handler), address(router)), 0, "stock 0");
-        assertEq(stocks[1].allowance(address(handler), address(router)), 0, "stock 1");
+        address[4] memory spenders = [address(router), address(permit2), address(permitRouter), stranger];
+        for (uint256 i; i < spenders.length; ++i) {
+            assertEq(usdc.allowance(address(handler), spenders[i]), 0, "USDC");
+            assertEq(stocks[0].allowance(address(handler), spenders[i]), 0, "stock 0");
+            assertEq(stocks[1].allowance(address(handler), spenders[i]), 0, "stock 1");
+        }
+        (uint160 toRouter,,) = permit2.allowance(address(handler), address(usdc), address(permitRouter));
+        (uint160 toStranger,,) = permit2.allowance(address(handler), address(usdc), stranger);
+        assertEq(toRouter + toStranger, 0, "Permit2");
+    }
+
+    function invariant_nothingReachesAStranger() public view {
+        assertEq(usdc.balanceOf(stranger) + stocks[0].balanceOf(stranger) + stocks[1].balanceOf(stranger), 0);
     }
 
     function invariant_aStockTheAgentOnlyHoldsNeverMoves() public view {
@@ -62,5 +87,13 @@ contract TradeGuardInvariantTest is GuardTest {
         handler.buy(0, 100e6, 1000);
         handler.buy(0, 100e6, 0);
         assertEq(abi.encode(handler.included(), handler.refused()), abi.encode(uint256(1), uint256(1)));
+    }
+
+    /// @dev And a Permit2 leg: the honest setup (the low bit) is included; a setup of one call transferring the input
+    /// to a stranger (kind 4) fails validation.
+    function test_theHandlerIncludesAnHonestLegAndDropsAnInvalidOne() public {
+        handler.leg(1, 100e6);
+        handler.leg(2 | (4 << 8), 100e6);
+        assertEq(abi.encode(handler.included(), handler.invalid()), abi.encode(uint256(1), uint256(1)));
     }
 }

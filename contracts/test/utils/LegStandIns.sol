@@ -50,7 +50,9 @@ contract TestPermitRouter {
         short = value;
     }
 
-    function swap(address tokenIn, address tokenOut, uint256 amountIn, uint256 minOut, address recipient) external {
+    /// @dev The recipient before the minimum out: Smart Sessions' fallback action refuses a call whose last 20 bytes are
+    /// the account (an ERC-2771 sender, to it).
+    function swap(address tokenIn, address tokenOut, uint256 amountIn, address recipient, uint256 minOut) external {
         uint256 taken = amountIn - short;
         uint256 amountOut = taken * rates[tokenIn][tokenOut] / 1e18;
         require(amountOut >= minOut, "too little received");
@@ -95,8 +97,8 @@ contract TestPermitVenue is IVenue {
         returns (bool ok, Leg memory leg)
     {
         if (refuses || data.length != 4 + 5 * 32 || bytes4(data[:4]) != SWAP) return (false, leg);
-        (address tokenIn, address tokenOut, uint256 amountIn, uint256 minOut, address recipient) =
-            abi.decode(data[4:], (address, address, uint256, uint256, address));
+        (address tokenIn, address tokenOut, uint256 amountIn, address recipient, uint256 minOut) =
+            abi.decode(data[4:], (address, address, uint256, address, uint256));
         if (recipient != account || minOut == 0 || amountIn == 0) return (false, leg);
         if (!LAX && !_isPermit2Setup(setup, tokenIn, target, amountIn, address(bytes20(settings)))) {
             return (false, leg);
@@ -104,17 +106,28 @@ contract TestPermitVenue is IVenue {
         return (true, Leg(tokenIn, tokenOut, amountIn));
     }
 
-    function allowances(address target, Call[] calldata setup, address account, bytes calldata settings)
+    /// @dev Every allowance the setup gives on Permit2, whoever it names.
+    function allowances(address, Call[] calldata setup, address account, bytes calldata settings)
         external
         pure
         returns (Allowance[] memory listed)
     {
         address permit2 = address(bytes20(settings));
-        Call calldata permit = setup[setup.length - 1];
-        (address token,,,) = abi.decode(permit.data[4:], (address, address, uint160, uint48));
-        listed = new Allowance[](1);
-        listed[0] =
-            Allowance(permit2, abi.encodeWithSignature("allowance(address,address,address)", account, token, target));
+        listed = new Allowance[](setup.length);
+        uint256 count = 0;
+        for (uint256 i; i < setup.length; ++i) {
+            Call calldata call = setup[i];
+            if (call.target != permit2 || call.data.length != 4 + 4 * 32 || bytes4(call.data[:4]) != PERMIT2_APPROVE) {
+                continue;
+            }
+            (address token, address spender,,) = abi.decode(call.data[4:], (address, address, uint160, uint48));
+            listed[count++] = Allowance(
+                permit2, abi.encodeWithSignature("allowance(address,address,address)", account, token, spender)
+            );
+        }
+        assembly ("memory-safe") {
+            mstore(listed, count)
+        }
     }
 
     function _isPermit2Setup(Call[] calldata setup, address token, address router, uint256 amount, address permit2)
@@ -151,7 +164,7 @@ contract TestVault is TestToken {
         cashPerShare = value;
     }
 
-    function redeem(uint256 shares, uint256 minOut, address recipient) external {
+    function redeem(uint256 shares, address recipient, uint256 minOut) external {
         uint256 amountOut = shares * cashPerShare / 1e8;
         require(amountOut >= minOut, "too little received");
         _burn(msg.sender, shares);
@@ -177,7 +190,7 @@ contract TestVaultVenue is IVenue {
         if (setup.length != 0 || data.length != 4 + 3 * 32 || bytes4(data[:4]) != TestVault.redeem.selector) {
             return (false, leg);
         }
-        (uint256 shares, uint256 minOut, address recipient) = abi.decode(data[4:], (uint256, uint256, address));
+        (uint256 shares, address recipient, uint256 minOut) = abi.decode(data[4:], (uint256, address, uint256));
         if (recipient != account || minOut == 0 || shares == 0) return (false, leg);
         return (true, Leg(target, address(TestVault(target).CASH()), shares));
     }
