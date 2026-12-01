@@ -34,8 +34,7 @@ sells has none. Every agent that buys has this limit.
 ## Most at once
 
 The most it may trade in one go on its own: Up to $100 at once, to start. Anything bigger asks you, and goes once you
-approve it with Face ID. It counts buys by what they spend and sales by what they're worth. bluechip also skips trades
-under $5. Every agent has this rule.
+approve it with Face ID. It counts buys by what they spend and sales by what they're worth. bluechip also skips trades under $1. Every agent has this rule.
 
 ## Weekly loss limit
 
@@ -79,9 +78,8 @@ start: it trades at the last price, held to half its fair price distance. Off, i
 
 Best price, across Aerodrome, KyberSwap and 0x, or Aerodrome only. Within Aerodrome, bluechip picks the stock's own pool
 or a path through other pools (such as WETH or cbBTC), whichever brings the most. Best price comes with a weekly loss
-limit, because an aggregator's route is checked by what arrived rather than hop by hop. A Stock picker and a
-Rebalancer start with Best price; a Weekly buyer, a Stop-loss guard and Start from scratch with Aerodrome only. Paper
-money trades on Aerodrome only. How a trade is routed is in Trading.
+limit, because an aggregator's route is checked by what arrived rather than hop by hop. Every new agent starts with
+Best price. Paper money trades on Aerodrome only. How a trade is routed is in Trading.
 
 ## Fair price
 

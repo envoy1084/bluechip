@@ -6,23 +6,23 @@ import { network } from "../../../../../lib/network.ts"
 import { VENUE_CHOICES, type VenueChoice, venueChoiceOf } from "../../../../../lib/venueWords.ts"
 import type { EditorProps } from "./editorProps.ts"
 
-const HELP: Readonly<Record<VenueChoice, string>> = {
-  bestPrice: "It trades wherever the price is best: Aerodrome, KyberSwap or 0x. It comes with a weekly loss limit.",
-  aerodrome: "It trades only in Aerodrome's pools."
-}
+const CHOICES: ReadonlyArray<VenueChoice> = ["bestPrice", "aerodrome"]
 
-// Paper money has no aggregators: its agents trade on Aerodrome.
-const CHOICES: ReadonlyArray<VenueChoice> = network === "sepolia" ? ["aerodrome"] : ["bestPrice", "aerodrome"]
-
-/** Where it trades: the best price across exchanges, or Aerodrome only. The best price brings a weekly loss limit. */
+/**
+ * Where it trades: the best price across exchanges, or Aerodrome only; what each means is beside the rule's title.
+ * Paper money has no aggregators, so its agents trade on Aerodrome whatever they're set to.
+ */
 export function VenuesEditor({ context, problemOf, onSpecChange }: EditorProps) {
+  if (network === "sepolia") {
+    return <p className="text-label-sm text-g-500">Paper money trades on Aerodrome.</p>
+  }
+
   const choice = venueChoiceOf(configOf(context.spec.policies, venues)?.venues ?? venues.defaults.venues)
 
   return (
     <ChoiceField
       label={venues.fields.venues.label}
       labelHidden
-      help={HELP[choice]}
       value={choice}
       options={CHOICES.map((value) => ({ value, label: VENUE_CHOICES[value].label }))}
       problem={problemOf("venues")}

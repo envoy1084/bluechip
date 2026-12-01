@@ -62,7 +62,7 @@ export const tradeSize = Policy.make({
   },
   required: true,
   hidden: false,
-  defaults: { maxPerTrade: Usdc.make(dollars(100)), minPerTrade: Usdc.make(dollars(5)) },
+  defaults: { maxPerTrade: Usdc.make(dollars(100)), minPerTrade: Usdc.make(dollars(1)) },
   validate: (config, policies) => {
     const problems: Array<Policy.FieldProblem> = []
     if (config.minPerTrade > config.maxPerTrade) {

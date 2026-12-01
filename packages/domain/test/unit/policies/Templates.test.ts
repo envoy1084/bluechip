@@ -43,8 +43,8 @@ describe("templateInfos", () => {
 
     assert.deepStrictEqual(infos, [
       { id: "stockPicker", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] },
-      { id: "weeklyBuyer", scope: "portfolio", venues: ["pools"] },
-      { id: "stopLossGuard", scope: "traded", venues: ["pools"] },
+      { id: "weeklyBuyer", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] },
+      { id: "stopLossGuard", scope: "traded", venues: ["pools", "kyber", "zeroEx"] },
       { id: "rebalancer", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] }
     ])
   })

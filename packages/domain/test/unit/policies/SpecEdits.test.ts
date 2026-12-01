@@ -12,7 +12,10 @@ import { draftSpec } from "@bluechip/domain/policies/Templates"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { assert, describe, it } from "@effect/vitest"
 
-const buyer = draftSpec({ template: "weeklyBuyer", preset: "balanced", stocks: ["NVDA"], targets: [] })
+// A Weekly buyer moved to Aerodrome only: the one agent that needs no weekly loss limit.
+const buyer = setVenues(draftSpec({ template: "weeklyBuyer", preset: "balanced", stocks: ["NVDA"], targets: [] }), [
+  "pools"
+])
 const withoutLossLimit = setVenues(
   { ...buyer, policies: buyer.policies.filter((entry) => entry.id !== "slippageBudget") } as typeof buyer,
   ["pools"]

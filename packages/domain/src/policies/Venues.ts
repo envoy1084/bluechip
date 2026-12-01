@@ -90,7 +90,7 @@ export const venues = Policy.make({
   fields: { venues: new Policy.Field({ label: "Where it trades", unit: "venues" }) },
   required: true,
   hidden: false,
-  defaults: { venues: ["pools"] },
+  defaults: { venues: ["pools", "kyber", "zeroEx"] },
   validate: (config, policies) => {
     const problems: Array<Policy.FieldProblem> = []
     if (config.venues.length === 0) problems.push({ field: "venues", message: "Pick at least one venue." })

@@ -132,7 +132,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: dollars(500),
     rules: ["stockCap", "cashReserve", "slippageBudget"],
     options: [],
-    venues: ["pools"],
+    venues: ["pools", "kyber", "zeroEx"],
     defaultStocks: []
   },
   stopLossGuard: {
@@ -145,7 +145,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: BigInt(0),
     rules: ["slippageBudget"],
     options: ["stopLossFloor"],
-    venues: ["pools"],
+    venues: ["pools", "kyber", "zeroEx"],
     defaultStocks: []
   }
 }
@@ -231,7 +231,7 @@ export const draftSpec = (options: {
       tradeWhilePaused: template.tradeWhilePaused
     }
   }
-  const tradeSizeEntry: PolicyEntry = { id: "tradeSize", config: { maxPerTrade, minPerTrade: Usdc.make(dollars(5)) } }
+  const tradeSizeEntry: PolicyEntry = { id: "tradeSize", config: { maxPerTrade, minPerTrade: Usdc.make(dollars(1)) } }
   const rules: Record<string, PolicyEntry> = {
     stockCap: { id: "stockCap", config: { maxBps: preset.stockCapBps } },
     cashReserve: { id: "cashReserve", config: { minBps: preset.cashReserveBps } },
