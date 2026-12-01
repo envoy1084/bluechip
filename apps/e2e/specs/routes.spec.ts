@@ -46,8 +46,8 @@ test.describe("your trade's route", () => {
 })
 
 test.describe("an agent's route", () => {
-  test("an agent that may only trade through paths buys NVIDIA through WETH", async ({ page, funded: _funded }) => {
-    const agent = await createAgent(page, { venues: ["Aerodrome path"] })
+  test("an agent on Aerodrome only buys NVIDIA through Aerodrome", async ({ page, funded: _funded }) => {
+    const agent = await createAgent(page, { where: "Aerodrome only" })
 
     await askToBuy(page, 20)
 
@@ -56,7 +56,7 @@ test.describe("an agent's route", () => {
     const trade = agentActivity(page).getByRole("listitem").filter({ hasText: "Buy $20.00 of NVIDIA" })
     await expect(trade).toContainText("Filled")
     await trade.getByRole("button", { name: /^Filled through/ }).click()
-    await expect(page.getByRole("region", { name: "How it was routed" })).toContainText("WETH")
+    await expect(page.getByRole("region", { name: "How it was routed" })).toContainText("Aerodrome")
   })
 
   test("a switch from NVIDIA to Alphabet goes in one trade, through cash", async ({ page, user }) => {

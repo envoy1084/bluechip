@@ -22,7 +22,7 @@ test.describe("performance", () => {
   })
 
   test("an agent's page shows what it bought and how often its rules blocked it", async ({ page, funded: _ }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await askToBuy(page, 50)
 
     await page.getByRole("link", { name: "Results" }).click()

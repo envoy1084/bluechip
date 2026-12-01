@@ -70,7 +70,7 @@ test.describe("home", () => {
   })
 
   test("a trade waiting for you needs you, and Review opens the approvals", async ({ page, funded: _funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await askToBuy(page, 150)
     await expect(tradeCard(page).getByText("Needs your approval", { exact: true })).toBeVisible()
     await page.goto("/home")

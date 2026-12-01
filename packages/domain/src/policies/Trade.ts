@@ -156,7 +156,9 @@ export const trade = Policy.make({
   },
   describe: (config, context) => {
     const stocks = listNames(config.stocks.map(context.name))
-    const trade = {
+    // A target mix makes an agent that buys and sells trade only back toward it.
+    const rebalances = config.direction === "both" && context.policies.some((entry) => entry.id === "rebalance")
+    const trade = rebalances ? `Trade ${stocks}, only to move you back to your target mix` : {
       buy: `Buy ${stocks}`,
       sell: `Sell ${stocks}`,
       both: `Buy and sell ${stocks}`

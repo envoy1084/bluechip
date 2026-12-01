@@ -11,7 +11,7 @@ test.describe("draft agent cards", () => {
     await expect(card.getByText("Not locked yet", { exact: true })).toBeVisible()
     await expect(card.getByRole("list", { name: "Its stocks" }).getByRole("listitem")).toHaveCount(1)
     await expect(card.getByRole("region", { name: "The worst case" })).toContainText(
-      "On its worst day it could spend $250"
+      "On its worst day it could spend $500"
     )
 
     await card.getByRole("button", { name: "Lock with Face ID" }).click()

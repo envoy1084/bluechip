@@ -8,20 +8,18 @@ interface NewAgent {
   /** The stocks it trades, by symbol and name as the stock buttons read ("NVDA NVIDIA"). */
   readonly stocks?: ReadonlyArray<string>
   readonly name?: string
-  /** "Ask you above": the largest trade it makes without your approval, in dollars. */
-  readonly askAbove?: number
+  /** "Most at once": the most it trades without asking you, in dollars. */
+  readonly atOnce?: number
   /** The most it may spend on buys in a day, in dollars (the template's otherwise). */
   readonly dailyBudget?: number
-  /** Where it may trade, as "Where it trades" names its venues ("Aerodrome pool", "KyberSwap"…); every one otherwise. */
-  readonly venues?: ReadonlyArray<Venue>
+  /** Where it may trade, as "Where it trades" offers it; the template's otherwise. */
+  readonly where?: Where
   /** Turns off "Max in one stock" and "Cash reserve", the rules that value your whole portfolio. */
   readonly anyMix?: boolean
 }
 
-/** The venues "Where it trades" offers. */
-export type Venue = "Aerodrome pool" | "Aerodrome path" | "KyberSwap" | "0x"
-
-const VENUES: ReadonlyArray<Venue> = ["Aerodrome pool", "Aerodrome path", "KyberSwap", "0x"]
+/** The choices "Where it trades" offers. */
+export type Where = "Best price" | "Aerodrome only"
 
 /** Opens the rules step of a new agent from `template`. */
 export const startAgent = async (page: Page, template = "Stock picker") => {
@@ -34,12 +32,12 @@ export const startAgent = async (page: Page, template = "Stock picker") => {
 /** Opens a rule's row on the rules step (folded to a line until opened) so its fields can be set. */
 export const openRule = async (page: Page, title: string) => {
   const trigger = page.locator("[data-slot='policy-row']").getByRole("button", { name: new RegExp(`^${title}`) })
-  // Where it trades, fair price, slippage, trades and gas a day sit in Fine-tuning, folded until opened.
+  // Where it trades, fair price, trades and gas a day sit in Fine-tuning, folded until opened.
   if ((await trigger.count()) === 0) await openFineTuning(page)
   if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
 }
 
-/** Opens the rules step's Fine-tuning: fair price, weekly slippage and trades a day. */
+/** Opens the rules step's Fine-tuning: closed markets, where it trades, fair price, trades and gas a day. */
 export const openFineTuning = async (page: Page) => {
   const trigger = page.getByRole("button", { name: /^Fine-tuning/ })
   if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
@@ -64,25 +62,19 @@ const reviewAgent = async (page: Page, agent: NewAgent) => {
   for (const stock of stocks) await page.getByRole("button", { name: stock }).click()
   if (agent.template === "Stop-loss guard") await setFloors(page, stocks)
   if (agent.dailyBudget !== undefined) {
-    await page.getByRole("textbox", { name: "Daily budget" }).fill(String(agent.dailyBudget))
+    await page.getByRole("textbox", { name: "Most a day" }).fill(String(agent.dailyBudget))
   }
-  if (agent.venues !== undefined) {
+  if (agent.where !== undefined) {
     await openRule(page, "Where it trades")
-    const venues = page.getByRole("group", { name: "Venues" })
-    for (const venue of VENUES) {
-      // A venue is named alone, or with a note after it ("Aerodrome path (multi-hop)").
-      await venues.getByRole("checkbox", { name: new RegExp(`^${venue}( |$)`) }).setChecked(
-        agent.venues.includes(venue)
-      )
-    }
+    await page.getByRole("group", { name: "Where it trades" }).getByRole("button", { name: agent.where }).click()
   }
   if (agent.anyMix === true) {
     await page.getByRole("switch", { name: "Max in one stock" }).setChecked(false)
     await page.getByRole("switch", { name: "Cash reserve" }).setChecked(false)
   }
-  if (agent.askAbove !== undefined) {
-    await openRule(page, "Trade size")
-    await page.getByRole("textbox", { name: "Ask you above" }).fill(String(agent.askAbove))
+  if (agent.atOnce !== undefined) {
+    await openRule(page, "Most at once")
+    await page.getByRole("textbox", { name: "Most at once" }).fill(String(agent.atOnce))
   }
 
   await page.getByRole("button", { name: "Review" }).click()
@@ -127,7 +119,7 @@ const agentIdOf = (page: Page): string => new URL(page.url()).pathname.split("/"
 export const ruleRow = (page: Page, title: string): Locator =>
   page.locator("[data-slot='policy-row']").getByRole("button", { name: new RegExp(`^${title}`) })
 
-/** The three numbers of the rules at a glance: a day, per trade, trades a day. */
+/** The three numbers of the rules at a glance: a day, at once, trades a day. */
 export const glanceNumbers = (page: Page): Locator =>
   page.getByRole("region", { name: "Its rules at a glance" }).getByRole("definition")
 
@@ -179,7 +171,7 @@ export const editAgent = async (page: Page, template = "Stock picker", stocks = 
   return agent
 }
 
-/** The rules at a glance's daily budget ("A day $100"). */
+/** The rules at a glance's most a day ("A day $100"). */
 export const aDay = (page: Page) =>
   page.getByRole("region", { name: "Its rules at a glance" }).getByText(/^A day/).locator("..")
 
@@ -190,7 +182,7 @@ export const changeRows = (page: Page) => page.getByRole("main").getByRole("list
 export const saveTemplate = async (page: Page, name: string) => {
   await startAgent(page, "Stock picker")
   await page.getByRole("button", { name: "AAPL Apple" }).click()
-  await page.getByRole("textbox", { name: "Daily budget" }).fill("400")
+  await page.getByRole("textbox", { name: "Most a day" }).fill("400")
   await page.getByRole("button", { name: "Review" }).click()
 
   await page.getByRole("button", { name: "Save as template" }).click()

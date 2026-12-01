@@ -29,13 +29,13 @@ export const askToBuy = async (page: Page, dollars: number) => {
  */
 export const createAgentWithBudget = async (
   page: Page,
-  rules: { readonly dailyBudget: number; readonly askAbove: number }
+  rules: { readonly dailyBudget: number; readonly atOnce: number }
 ) => {
   await startAgent(page)
   await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
-  await page.getByRole("textbox", { name: "Daily budget" }).fill(String(rules.dailyBudget))
-  await openRule(page, "Trade size")
-  await page.getByRole("textbox", { name: "Ask you above" }).fill(String(rules.askAbove))
+  await page.getByRole("textbox", { name: "Most a day" }).fill(String(rules.dailyBudget))
+  await openRule(page, "Most at once")
+  await page.getByRole("textbox", { name: "Most at once" }).fill(String(rules.atOnce))
 
   await page.getByRole("button", { name: "Review" }).click()
   await page.getByRole("button", { name: "Lock these rules with Face ID" }).click()
@@ -51,7 +51,7 @@ export const approvalRequest = (page: Page) =>
 
 /** A $150 buy through an agent that asks above $100: it waits for your approval. */
 export const askOverLargestTrade = async (page: Page) => {
-  await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+  await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
   await askToBuy(page, 150)
   await expect(tradeCard(page).getByText("Needs your approval", { exact: true })).toBeVisible()
 }

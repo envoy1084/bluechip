@@ -15,10 +15,9 @@ import {
 
 // A Stock picker of NVIDIA at its balanced preset, as the rules at a glance read it back: its three numbers above, then
 // what its other rules let it do and its own limits (what every agent can never do is said once, below).
-const NUMBERS = ["$250", "$100", "No limit"]
+const NUMBERS = ["$500", "$100", "No limit"]
 const CAN = [
-  "Trade through Aerodrome, Aerodrome through other pools, KyberSwap and 0x",
-  "Trade on weekends and holidays, with a tighter price limit",
+  "Trade through Aerodrome, KyberSwap and 0x",
   "Spend up to 0.038 ETH on gas a day"
 ]
 const NEVER = [
@@ -26,7 +25,7 @@ const NEVER = [
   "Never trade more than 1% away from Chainlink's price",
   "Never put over 30% of your money in one stock",
   "Never leave less than 10% in cash",
-  "Never lose more than $17.50 to prices in a week"
+  "Never lose more than $35 to prices in a week"
 ]
 
 test.describe("rules step: presets", () => {
@@ -34,45 +33,43 @@ test.describe("rules step: presets", () => {
     const [template, amounts] of [
       // A rebalance moves a share of everything at once, so its presets have more room.
       ["Rebalancer", [
-        "$500 a day $200 per trade 20% max in one",
-        "$2,000 a day $500 per trade 30% max in one",
-        "$5,000 a day $1,000 per trade 40% max in one"
+        "$500 a day $200 at once 20% max in one",
+        "$2,000 a day $500 at once 30% max in one",
+        "$5,000 a day $1,000 at once 40% max in one"
       ]],
       ["Stock picker", [
-        "$100 a day $50 per trade 20% max in one",
-        "$250 a day $100 per trade 30% max in one",
-        "$1,000 a day $400 per trade 40% max in one"
+        "$200 a day $50 at once 20% max in one",
+        "$500 a day $100 at once 30% max in one",
+        "$1,000 a day $250 at once 40% max in one"
       ]],
-      // The Weekly buyer spends at most $500 a day, so its Active preset is capped there.
       ["Weekly buyer", [
-        "$100 a day $50 per trade 20% max in one",
-        "$250 a day $100 per trade 30% max in one",
-        "$500 a day $400 per trade 40% max in one"
+        "$200 a day $50 at once 20% max in one",
+        "$500 a day $100 at once 30% max in one",
+        "$500 a day $250 at once 40% max in one"
       ]],
-      ["Stop-loss guard", ["No buys $50 per trade", "No buys $100 per trade", "No buys $400 per trade"]]
+      ["Stop-loss guard", ["No buys $50 at once", "No buys $100 at once", "No buys $250 at once"]]
     ] as const
   ) {
     test(`a ${template} offers its three presets, Balanced picked`, async ({ page, user: _user }) => {
       await startAgent(page, template)
 
       const presets = page.getByRole("radiogroup", { name: "Limit presets" }).getByRole("radio")
-      await expect(presets.nth(0)).toHaveAccessibleName(`Conservative Small, careful trades ${amounts[0]}`)
+      await expect(presets.nth(0)).toHaveAccessibleName(`Careful Small, careful trades ${amounts[0]}`)
       await expect(presets.nth(1)).toHaveAccessibleName(`Balanced Most people start here ${amounts[1]}`)
       await expect(presets.nth(2)).toHaveAccessibleName(`Active More room, still capped ${amounts[2]}`)
       await expect(presets.nth(1)).toBeChecked()
     })
   }
 
-  test("Conservative sets its amounts", async ({ page, user: _user }) => {
+  test("Careful sets its amounts", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await page.getByRole("radio", { name: /^Conservative/ }).click()
+    await page.getByRole("radio", { name: /^Careful/ }).click()
 
-    await expect(glanceNumbers(page)).toHaveText(["$100", "$50", "No limit"])
-    await expect(canRules(page)).toHaveText(CAN.with(2, "Spend up to 0.015 ETH on gas a day"))
+    await expect(glanceNumbers(page)).toHaveText(["$200", "$50", "No limit"])
     await expect(neverRules(page)).toHaveText(
       NEVER.with(2, "Never put over 20% of your money in one stock").with(3, "Never leave less than 20% in cash")
-        .with(4, "Never lose more than $7 to prices in a week")
+        .with(4, "Never lose more than $14 to prices in a week")
     )
   })
 
@@ -82,16 +79,16 @@ test.describe("rules step: presets", () => {
 
     await page.getByRole("radio", { name: /^Active/ }).click()
 
-    await expect(page.getByRole("textbox", { name: "Daily budget" })).toHaveValue("500")
-    await openRule(page, "Trade size")
-    await expect(page.getByRole("textbox", { name: "Ask you above" })).toHaveValue("400")
-    await expect(glanceNumbers(page)).toHaveText(["$500", "$400", "No limit"])
+    await expect(page.getByRole("textbox", { name: "Most a day" })).toHaveValue("500")
+    await openRule(page, "Most at once")
+    await expect(page.getByRole("textbox", { name: "Most at once" })).toHaveValue("250")
+    await expect(glanceNumbers(page)).toHaveText(["$500", "$250", "No limit"])
   })
 
   test("an amount changed by hand is custom", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("300")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("300")
 
     await expect(page.getByText("Custom amounts.")).toBeVisible()
     await expect(page.getByRole("radiogroup", { name: "Limit presets" }).getByRole("radio", { checked: true }))
@@ -103,10 +100,12 @@ test.describe("rules step: presets", () => {
 
     await expect(page.getByText("Start from a preset")).toBeHidden()
     await openFineTuning(page)
-    await expect(page.getByRole("switch")).toHaveCount(5)
-    for (const name of ["Max in one stock", "Cash reserve", "Target mix", "Stop-loss floor", "Weekly slippage"]) {
+    for (const name of ["Max in one stock", "Cash reserve", "Target mix", "Stop-loss floor", "Share limits"]) {
       await expect(page.getByRole("switch", { name })).not.toBeChecked()
     }
+    await expect(page.getByRole("switch", { name: "Weekly loss limit" })).toBeChecked()
+    await expect(page.getByRole("switch", { name: "Fair price" })).toBeChecked()
+    await expect(page.getByRole("switch", { name: "Trades while markets are closed" })).not.toBeChecked()
   })
 })
 
@@ -115,15 +114,15 @@ test.describe("rules step: the rules it follows", () => {
     await stockPickerRules(page)
     await openFineTuning(page)
 
-    // Where it trades, trade size and gas a day, then the fair price and trades a day in the fine-tuning.
-    await expect(page.getByRole("img", { name: "Every agent has this rule" })).toHaveCount(5)
+    // Most at once, then where it trades, trades a day and gas a day in the fine-tuning.
+    await expect(page.getByRole("img", { name: "Every agent has this rule" })).toHaveCount(4)
   })
 
   test("each rule reads as what it does now", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await expect(ruleRow(page, "Trade size")).toHaveAccessibleName(
-      "Trade size Trade up to $100 at a time, and ask you before anything bigger."
+    await expect(ruleRow(page, "Most at once")).toHaveAccessibleName(
+      "Most at once Trade up to $100 at once, and ask you before anything bigger."
     )
     await expect(ruleRow(page, "Max in one stock")).toHaveAccessibleName(
       "Max in one stock Never put over 30% of your money in one stock."
@@ -160,26 +159,34 @@ test.describe("rules step: the rules it follows", () => {
     await expect(page.getByRole("textbox", { name: "Cash reserve" })).toBeHidden()
   })
 
-  test("with KyberSwap and 0x, Weekly slippage can't be turned off", async ({ page, user: _user }) => {
+  test("at the best price, the weekly loss limit can't be turned off", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await openFineTuning(page)
-
-    const slippage = page.getByRole("switch", { name: "Weekly slippage" })
-    await expect(slippage).toBeDisabled()
-    await expect(slippage).toHaveAccessibleDescription("KyberSwap and 0x need it.")
+    const limit = page.getByRole("switch", { name: "Weekly loss limit" })
+    await expect(limit).toBeDisabled()
+    await expect(limit).toHaveAccessibleDescription("The best price needs it.")
   })
 
-  test("without KyberSwap and 0x, turning off Weekly slippage drops its rule", async ({ page, user: _user }) => {
+  test("on Aerodrome only, an agent that sells still needs its weekly loss limit", async ({ page, user: _user }) => {
     await stockPickerRules(page)
     await openRule(page, "Where it trades")
-    await page.getByRole("checkbox", { name: /^KyberSwap( |$)/ }).uncheck()
-    await page.getByRole("checkbox", { name: /^0x( |$)/ }).uncheck()
-    await openFineTuning(page)
 
-    await page.getByRole("switch", { name: "Weekly slippage" }).click()
+    await page.getByRole("group", { name: "Where it trades" }).getByRole("button", { name: "Aerodrome only" }).click()
 
-    await expect(canRules(page)).toHaveText(CAN.with(0, "Trade through Aerodrome and Aerodrome through other pools"))
+    await expect(canRules(page)).toHaveText(CAN.with(0, "Trade through Aerodrome"))
+    await expect(page.getByRole("switch", { name: "Weekly loss limit" })).toHaveAccessibleDescription(
+      "An agent that sells needs it."
+    )
+  })
+
+  test("on Aerodrome only and buying only, turning off the weekly loss limit drops its rule", async ({ page, user: _user }) => {
+    await stockPickerRules(page)
+    await page.getByRole("button", { name: "Buy only" }).click()
+    await openRule(page, "Where it trades")
+    await page.getByRole("group", { name: "Where it trades" }).getByRole("button", { name: "Aerodrome only" }).click()
+
+    await page.getByRole("switch", { name: "Weekly loss limit" }).click()
+
     await expect(neverRules(page)).toHaveText(NEVER.toSpliced(4, 1))
   })
 
@@ -192,7 +199,8 @@ test.describe("rules step: the rules it follows", () => {
     await expect(neverRules(page)).toHaveText([
       "Never trade anywhere else",
       "Never trade more than 1% away from Chainlink's price",
-      "Never put over 30% of your money in one stock"
+      "Never put over 30% of your money in one stock",
+      "Never lose more than $17.50 to prices in a week"
     ])
   })
 
@@ -212,28 +220,29 @@ test.describe("rules step: the rules it follows", () => {
     await expect(page.getByRole("button", { name: "Split evenly" })).toBeHidden()
   })
 
-  test("turning Target mix back on makes it rebalance again", async ({ page, user: _user }) => {
+  test("turning Target mix back on brings its targets back", async ({ page, user: _user }) => {
     await rebalancerRules(page)
     await page.getByRole("switch", { name: "Target mix" }).click()
 
     await page.getByRole("switch", { name: "Target mix" }).click()
 
-    await expect(page.getByRole("button", { name: "Rebalance only" })).toHaveAttribute("aria-pressed", "true")
     await expect(page.getByRole("switch", { name: "Target mix" })).toHaveAccessibleDescription(
       "Turning it off lets it buy and sell freely instead."
     )
-    await expect(glanceCard(page)).toContainText("Only rebalances")
     await openRule(page, "Target mix")
     await expect(page.getByRole("textbox", { name: "Apple target, percent" })).toHaveValue("30")
   })
 
-  test("picking Rebalance only turns on Target mix", async ({ page, user: _user }) => {
+  test("a Target mix on an agent that only buys makes it buy and sell", async ({ page, user: _user }) => {
     await stockPickerRules(page)
+    await page.getByRole("button", { name: "Buy only" }).click()
 
-    await page.getByRole("button", { name: "Rebalance only" }).click()
+    await page.getByRole("switch", { name: "Target mix" }).click()
 
-    await expect(page.getByRole("switch", { name: "Target mix" })).toBeChecked()
-    await expect(neverRules(page)).toHaveText(NEVER.toSpliced(4, 0, "Never trade away from your target mix"))
+    await expect(page.getByRole("button", { name: "Buy and sell", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    )
     await openRule(page, "Target mix")
     await expect(page.getByRole("textbox", { name: "Nvidia target, percent" })).toHaveValue("30")
   })
@@ -276,114 +285,104 @@ test.describe("rules step: stocks and direction", () => {
     await page.getByRole("button", { name: "Buy only" }).click()
 
     await expect(
-      page.getByRole("button", { name: "About direction: It only ever buys. It can never sell what you hold." })
+      page.getByRole("button", { name: "About what it does: It only ever buys. It can never sell what you hold." })
     )
       .toBeVisible()
     await expect(glanceCard(page)).toContainText("Only buys")
     await expect(glanceNumbers(page)).toHaveText(NUMBERS)
   })
 
-  test("Sell only sells and has no daily budget", async ({ page, user: _user }) => {
+  test("Sell only sells and never spends", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
     await page.getByRole("button", { name: "Sell only" }).click()
 
     await expect(
-      page.getByRole("button", { name: "About direction: It only ever sells, so it never spends your cash." })
+      page.getByRole("button", {
+        name: "About what it does: It only ever sells, so it never spends your cash. It comes with a weekly loss limit."
+      })
     )
       .toBeVisible()
-    await expect(page.getByText("It only sells, so it has no daily budget.")).toBeVisible()
-    await expect(page.getByRole("textbox", { name: "Daily budget" })).toBeHidden()
+    await expect(page.getByText("It only sells, so it never spends.")).toBeVisible()
+    await expect(page.getByRole("textbox", { name: "Most a day" })).toBeHidden()
     await expect(glanceCard(page)).toContainText("Only sells")
     await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(0, "No buys"))
   })
 
   test("back from Sell only, it buys with the standard $250 a day", async ({ page, user: _user }) => {
     await stockPickerRules(page)
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("400")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("400")
     await page.getByRole("button", { name: "Sell only" }).click()
 
     await page.getByRole("button", { name: "Buy and sell", exact: true }).click()
 
-    await expect(page.getByRole("textbox", { name: "Daily budget" })).toHaveValue("250")
-    await expect(glanceNumbers(page)).toHaveText(NUMBERS)
+    await expect(page.getByRole("textbox", { name: "Most a day" })).toHaveValue("250")
+    await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(0, "$250"))
   })
 })
 
-test.describe("rules step: daily budget", () => {
-  test("a typed budget is what it may spend a day", async ({ page, user: _user }) => {
+test.describe("rules step: most a day", () => {
+  test("a typed amount is what it may spend a day", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("500")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("600")
 
-    await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(0, "$500"))
+    await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(0, "$600"))
   })
 
   test("the slider moves it $10 at a time", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await page.getByRole("slider", { name: "Daily budget" }).focus()
+    await page.getByRole("slider", { name: "Most a day" }).focus()
     await page.keyboard.press("ArrowRight")
 
-    await expect(page.getByRole("textbox", { name: "Daily budget" })).toHaveValue("260")
-    await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(0, "$260"))
+    await expect(page.getByRole("textbox", { name: "Most a day" })).toHaveValue("510")
+    await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(0, "$510"))
   })
 
   test("$0 for an agent that buys can't be reviewed", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await page.getByRole("textbox", { name: "Daily budget" }).fill("0")
+    await page.getByRole("textbox", { name: "Most a day" }).fill("0")
 
     await reviewButton(page).click()
-    await expect(page.getByText("Give it a daily budget to buy with.")).toBeVisible()
+    await expect(page.getByText("Give it an amount a day to buy with.")).toBeVisible()
     await expect(page.getByText("Fix what's marked to review it.")).toBeVisible()
   })
 })
 
-test.describe("rules step: trade size", () => {
-  test("Ask you above is the largest trade it makes alone", async ({ page, user: _user }) => {
+test.describe("rules step: most at once", () => {
+  test("Most at once is the most it trades alone", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await openRule(page, "Trade size")
-    await page.getByRole("textbox", { name: "Ask you above" }).fill("70")
+    await openRule(page, "Most at once")
+    await page.getByRole("textbox", { name: "Most at once" }).fill("70")
 
-    await expect(ruleRow(page, "Trade size")).toHaveAccessibleName(
-      "Trade size Trade up to $70 at a time, and ask you before anything bigger."
+    await expect(ruleRow(page, "Most at once")).toHaveAccessibleName(
+      "Most at once Trade up to $70 at once, and ask you before anything bigger."
     )
     await expect(glanceNumbers(page)).toHaveText(NUMBERS.with(1, "$70"))
   })
 
-  test("Ask you above under $10 can't be reviewed", async ({ page, user: _user }) => {
+  test("Most at once under $10 can't be reviewed", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await openRule(page, "Trade size")
-    await page.getByRole("textbox", { name: "Ask you above" }).fill("5")
+    await openRule(page, "Most at once")
+    await page.getByRole("textbox", { name: "Most at once" }).fill("5")
 
     await reviewButton(page).click()
     await expect(page.getByText("At least $10.")).toBeVisible()
     await expect(page.getByText("Fix what's marked to review it.")).toBeVisible()
   })
 
-  test("Ask you above over the daily budget can't be reviewed", async ({ page, user: _user }) => {
+  test("Most at once over the most a day can't be reviewed", async ({ page, user: _user }) => {
     await stockPickerRules(page)
 
-    await openRule(page, "Trade size")
-    await page.getByRole("textbox", { name: "Ask you above" }).fill("300")
+    await openRule(page, "Most at once")
+    await page.getByRole("textbox", { name: "Most at once" }).fill("600")
 
     await reviewButton(page).click()
-    await expect(page.getByText("Can't be more than the daily budget ($250).")).toBeVisible()
-    await expect(page.getByText("Fix what's marked to review it.")).toBeVisible()
-  })
-
-  test("a smallest trade over Ask you above can't be reviewed", async ({ page, user: _user }) => {
-    await stockPickerRules(page)
-    await openRule(page, "Trade size")
-    await page.getByRole("textbox", { name: "Ask you above" }).fill("50")
-
-    await page.getByRole("textbox", { name: "Smallest trade" }).fill("60")
-
-    await reviewButton(page).click()
-    await expect(page.getByText("Can't be more than the largest trade.")).toBeVisible()
+    await expect(page.getByText("Can't be more than the most a day ($500).")).toBeVisible()
     await expect(page.getByText("Fix what's marked to review it.")).toBeVisible()
   })
 })
@@ -537,39 +536,32 @@ test.describe("rules step: fine-tuning", () => {
     await page.getByRole("button", { name: "Strict, 0.5%" }).click()
 
     await expect(page.getByRole("button", {
-      name: "About furthest from chainlink's price: Every trade stays within 0.5% of Chainlink's price."
+      name:
+        "About furthest from chainlink's price: Every trade stays within 0.5% of Chainlink's price, and half that while markets are closed."
     })).toBeVisible()
     await expect(neverRules(page)).toHaveText(NEVER.with(1, "Never trade more than 0.5% away from Chainlink's price"))
   })
 
-  test("not trading while prices are paused", async ({ page, user: _user }) => {
+  test("trading while markets are closed", async ({ page, user: _user }) => {
     await stockPickerRules(page)
     await openFineTuning(page)
-    await openRule(page, "Fair price")
 
-    await page.getByRole("switch", { name: "Trade while prices are paused" }).click()
+    await page.getByRole("switch", { name: "Trades while markets are closed" }).click()
 
-    await expect(canRules(page)).toHaveText(CAN.toSpliced(1, 1))
-    await expect(neverRules(page)).toHaveText(NEVER.toSpliced(2, 0, "Never trade while prices are paused"))
+    await expect(page.getByRole("switch", { name: "Trades while markets are closed" })).toBeChecked()
+    await expect(page.getByRole("button", {
+      name:
+        "About trades while markets are closed: On weekends and holidays it trades at the last price, within half its fair price distance."
+    })).toBeVisible()
   })
 
-  test("a Rebalancer may trade while prices are paused", async ({ page, user: _user }) => {
-    await rebalancerRules(page)
-    await openFineTuning(page)
-
-    await openRule(page, "Fair price")
-
-    await expect(page.getByRole("switch", { name: "Trade while prices are paused" })).toBeChecked()
-  })
-
-  test("a larger weekly slippage is its rule", async ({ page, user: _user }) => {
+  test("a smaller weekly loss limit is its rule", async ({ page, user: _user }) => {
     await stockPickerRules(page)
-    await openFineTuning(page)
-    await openRule(page, "Weekly slippage")
+    await openRule(page, "Weekly loss limit")
 
-    await page.getByRole("textbox", { name: "Weekly slippage" }).fill("35")
+    await page.getByRole("textbox", { name: "Weekly loss limit" }).fill("20")
 
-    await expect(neverRules(page)).toHaveText(NEVER.with(4, "Never lose more than $35 to prices in a week"))
+    await expect(neverRules(page)).toHaveText(NEVER.with(4, "Never lose more than $20 to prices in a week"))
   })
 
   test("fewer trades a day", async ({ page, user: _user }) => {
@@ -613,7 +605,7 @@ test.describe("rules step: gas a day", () => {
 
     await page.getByRole("textbox", { name: "Gas it may spend a day" }).fill("0.1")
 
-    await expect(canRules(page)).toHaveText(CAN.with(2, "Spend up to 0.1 ETH on gas a day"))
+    await expect(canRules(page)).toHaveText(CAN.with(1, "Spend up to 0.1 ETH on gas a day"))
   })
 
   test("more than 1 ETH of gas a day can't be reviewed", async ({ page, user: _user }) => {

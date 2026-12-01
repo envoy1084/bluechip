@@ -61,7 +61,7 @@ test.describe("notification bell", () => {
   })
 
   test("an approval's notification offers Review, which opens the approvals sheet where you are", async ({ page, funded: _funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await askToBuy(page, 150)
     await page.goto("/portfolio")
     await page.getByRole("button", { name: /^Notifications, \d+ unread$/ }).click()

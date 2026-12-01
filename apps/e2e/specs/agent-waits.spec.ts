@@ -9,7 +9,7 @@ const noGas = /^Your account needs a little ETH for gas\. It tries again at \d{2
 
 test.describe("an agent's trade that waits", () => {
   test("with no ETH for gas, the preview says it would wait and why", async ({ page, chain, funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await chain.setEth(funded.address, BigInt(0))
 
     await typeBuy(page, 50)
@@ -18,7 +18,7 @@ test.describe("an agent's trade that waits", () => {
   })
 
   test("with no ETH for gas, an asked trade waits in the card and its activity", async ({ page, chain, funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await chain.setEth(funded.address, BigInt(0))
 
     await askToBuy(page, 50)
@@ -36,7 +36,7 @@ test.describe("an agent's trade that waits", () => {
   })
 
   test("cancelling a waiting trade ends it with nothing bought", async ({ page, chain, funded }) => {
-    await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await chain.setEth(funded.address, BigInt(0))
     await askToBuy(page, 50)
     await expect(tradeCard(page).getByText(noGas)).toBeVisible()
@@ -56,7 +56,7 @@ test.describe("an agent's trade that waits", () => {
   test(
     "a cancelled trade no longer says it tries again",
     async ({ page, chain, funded }) => {
-      await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+      await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
       await chain.setEth(funded.address, BigInt(0))
       await askToBuy(page, 50)
       await expect(tradeCard(page).getByText(noGas)).toBeVisible()
@@ -71,7 +71,7 @@ test.describe("an agent's trade that waits", () => {
   // Two agents each buy $600 of the account's $1,000 at once: the cash goes to whichever is sent first, and the other
   // waits for it, then goes once more cash has arrived.
   test("a trade whose cash another agent's trade holds waits for it, then goes once cash arrives", async ({ page, funded }) => {
-    const rules = { askAbove: 600, dailyBudget: 1000, anyMix: true }
+    const rules = { atOnce: 600, dailyBudget: 1000, anyMix: true }
     const nvidia = await createAgent(page, { ...rules, name: "Nvidia buyer", stocks: ["NVDA NVIDIA"] })
     const alphabet = await createAgent(page, { ...rules, name: "Alphabet buyer", stocks: ["GOOGL Alphabet"] })
 
@@ -108,7 +108,7 @@ test.describe("an agent's trade that waits", () => {
     "a gas price over its daily gas budget makes it wait",
     { tag: "@chain" },
     async ({ page, chain, funded }) => {
-      await createAgent(page, { stocks: ["NVDA NVIDIA"], askAbove: 100 })
+      await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
       await chain.setEth(funded.address, parseEther("2"))
 
       try {

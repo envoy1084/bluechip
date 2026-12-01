@@ -195,7 +195,7 @@ test.describe("the assistant's evals", () => {
   for (const expected of CASES) {
     test(expected.name, async ({ page, funded: _funded }) => {
       if (expected.agent !== undefined && expected.agent !== "none") {
-        await createAgent(page, { name: "Tech picker", stocks: ["NVDA NVIDIA", "AAPL Apple"], askAbove: 100 })
+        await createAgent(page, { name: "Tech picker", stocks: ["NVDA NVIDIA", "AAPL Apple"], atOnce: 100 })
       }
       if (expected.agent === "focused") await page.getByRole("link", { name: "Ask about this agent" }).click()
       else await page.goto("/chat")
