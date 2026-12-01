@@ -1,4 +1,8 @@
+import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+import { localDeployment } from "@bluechip/chain/deployments/Base"
+import { catalogInit, catalogOf, encodeCatalogInit } from "@bluechip/chain/policies/CatalogConfig"
 import { Anvil } from "@bluechip/devnet/Anvil"
+import { publishCatalog } from "@bluechip/devnet/Catalogs"
 import type { DevnetError } from "@bluechip/devnet/DevnetError"
 import { Console, Effect, FileSystem, Option, Path, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
@@ -204,7 +208,12 @@ const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDept
       yield* forge(["build", "--quiet"])
       if (network === "local") {
         const built: ReadonlyArray<BuiltContract> = yield* builtContracts(process.cwd())
-        return yield* report(yield* onChain("deploy", (node) => deployContracts(node, built))(rpcUrl))
+        const deployed = yield* onChain("deploy", (node) =>
+          Effect.all({ contracts: deployContracts(node, built), catalog: publishCatalog(node, localDeployment) }))(
+            rpcUrl
+          )
+        yield* report(deployed.contracts)
+        return yield* Console.log(`contracts: catalog ${deployed.catalog.catalog} ${deployed.catalog.status}`)
       }
       // Base is deployed when v1's contracts are audited (phase 16): until then only its dry run.
       if (network === "base" && broadcast) {
@@ -226,7 +235,25 @@ const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDept
         ...(broadcast ? ["--broadcast", "--slow"] : []),
         ...(startFresh ? ["--start-fresh"] : [])
       ], env)
-      if (broadcast) yield* Console.log(`contracts: deployed; run contracts record --network ${network}`)
+      // The network's catalog, as packages/chain builds it from the deployment (paper's predicted for this operator by
+      // `contracts predict`), published once the contracts and the exchange it lists are there.
+      const deployment = deploymentOf(network)
+      if (!broadcast) {
+        return yield* Console.log(`contracts: would publish the catalog at ${catalogOf(deployment)}`)
+      }
+      yield* forge([
+        "script",
+        "script/PublishCatalog.s.sol",
+        "--sig",
+        "run(bytes)",
+        encodeCatalogInit(catalogInit(deployment)),
+        "--rpc-url",
+        alias(network),
+        "--broadcast"
+      ], env)
+      yield* Console.log(
+        `contracts: deployed, catalog at ${catalogOf(deployment)}; run contracts record --network ${network}`
+      )
     })
   )
 )

@@ -1,7 +1,7 @@
 /**
  * Calldata for the devnet's KyberSwap and 0x stand-ins (`contracts/src/SlipstreamAggregator.sol`,
  * `SlipstreamSettler.sol`), at Kyber's and 0x's addresses: the outer call is exactly the aggregator's, as
- * `TradePolicy` reads it, and the route inside is legs over the devnet's pools, since the aggregators' live routes
+ * its venue adapter reads it, and the route inside is legs over the devnet's pools, since the aggregators' live routes
  * can't match a captured state. What an aggregator's API would answer, for tests of trades through them.
  *
  * @since 0.0.0

@@ -1,9 +1,9 @@
 /**
  * Builds the devnet's state once: a bare Anvil on Base's hardfork gets every contract bluechip uses at its real
- * address, copied from a fork of Base (the code, and the storage each call reads), plus real B20 stock tokens,
- * WETH and cbBTC, every Slipstream pool the deployment lists with liquidity, settable price feeds, stand-ins for
- * Kyber and 0x, Circle's paymaster, Base's L1 fee oracle and bluechip's policies. The result is Anvil's own state
- * dump, which each test worker's Anvil loads in one call.
+ * address, copied from a fork of Base (the code, and the storage each call reads), plus real B20 stock tokens, WETH and
+ * cbBTC, every Slipstream pool the deployment lists with liquidity, settable price feeds, stand-ins for Kyber and 0x,
+ * Circle's paymaster, Base's L1 fee oracle, bluechip's contracts and Base's catalog, published. The result is Anvil's
+ * own state dump, which each test worker's Anvil loads in one call.
  *
  * @since 0.0.0
  */
@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import { type Address, decodeFunctionResult, encodeFunctionData, type Hex, keccak256, pad, parseAbi, toHex } from "viem"
 import { ADMIN } from "../Accounts.ts"
 import { Anvil } from "../Anvil.ts"
+import { publishCatalog } from "../Catalogs.ts"
 import { DevnetError } from "../DevnetError.ts"
 import * as Instances from "../internal/instances.ts"
 import { POOL_SEEDER, poolsOf } from "../Pools.ts"
@@ -34,6 +35,7 @@ const abi = parseAbi([
   "function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256, uint160, uint32)",
   "function approve(address spender, uint256 amount) returns (bool)",
   "function transfer(address to, uint256 amount) returns (bool)",
+  "function decimals() view returns (uint8)",
   "function approveFactory(address factory, bool approval)",
   "function stake(address entryPoint, uint32 unstakeDelay) payable"
 ])
@@ -69,7 +71,7 @@ export interface CaptureCode {
  * The calls whose reads the devnet needs on Base:
  * - making a pool at each tick spacing, and the factory's swap hook, which every pool calls around a swap and which records the swap only
  *   with enough gas left (so estimates come in short, as on Base);
- * - moving USDC, WETH and cbBTC;
+ * - moving USDC, WETH and cbBTC, and reading their decimals (a catalog reads USDC's when it's published);
  * - a swap on NVDA's pool, with the storage of the hook and what it reads but not the pool's records: those would make
  *   the devnet's own `createPool` revert (`TargetAlreadyRecorded`);
  * - a quote (code only), and Base's L1 fee.
@@ -86,7 +88,8 @@ const samplesOf = (deployment: Deployment, tape: Address): ReadonlyArray<Sample>
   const poolRecords = new Set([factory.toLowerCase(), tape.toLowerCase()])
   const moves = [usdc, deployment.hopTokens.weth.token, deployment.hopTokens.cbBtc.token].flatMap((token) => [
     sample(token, encodeFunctionData({ abi, functionName: "transfer", args: [POOL_SEEDER, amount] })),
-    sample(token, encodeFunctionData({ abi, functionName: "approve", args: [POOL_SEEDER, amount] }))
+    sample(token, encodeFunctionData({ abi, functionName: "approve", args: [POOL_SEEDER, amount] })),
+    sample(token, encodeFunctionData({ abi, functionName: "decimals" }))
   ])
 
   // The factory keeps a fee per tick spacing: a sample per spacing the pools use copies each.
@@ -158,7 +161,7 @@ const stakeKernelFactory = Effect.fnUntraced(function*(bare: Anvil["Service"], e
   })
 })
 
-// bluechip's policies, deployed as on Base (CREATE2 through the deterministic deployer, which Anvil has at genesis),
+// bluechip's contracts, deployed as on Base (CREATE2 through the deterministic deployer, which Anvil has at genesis),
 // and Base's sequencer uptime feed: up (answer 0) since long ago.
 const installPolicies = Effect.fnUntraced(function*(
   bare: Anvil["Service"],
@@ -256,12 +259,15 @@ export const capture = Effect.fnUntraced(function*(options: {
   log("installing Kyber's and 0x's stand-ins")
   yield* installVenues(bare, deployment, options.code.venues)
 
-  log("deploying bluechip's policies and Base's sequencer feed")
+  log("deploying bluechip's contracts and Base's sequencer feed")
   yield* installPolicies(bare, deployment, {
     policies: options.policies,
     create2Deployer: options.create2Deployer,
     mockFeed: options.code.mockFeed
   })
+
+  log("publishing Base's catalog")
+  yield* publishCatalog(bare, deployment)
 
   return yield* bare.dumpState
 }, Effect.scoped)

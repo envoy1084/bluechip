@@ -15,7 +15,7 @@ const LEG = [{ type: "tuple", components: COMPONENTS }] as const
 const LEGS = [{ type: "tuple[]", components: COMPONENTS }] as const
 
 describe("kyberRoute", () => {
-  it("a route TradePolicy reads as Kyber's: the account paid, the swap's tokens and amount", () => {
+  it("a route KyberVenue reads: the account paid, the swap's tokens and amount", () => {
     const data = kyberRoute(local, {
       tokenIn: "USDC",
       tokenOut: "NVDA",
@@ -48,7 +48,7 @@ describe("kyberRoute", () => {
 })
 
 describe("zeroExQuote", () => {
-  it("a quote TradePolicy reads as 0x's: through the listed Settler, against slippage terms", () => {
+  it("a quote ZeroExVenue reads: through the listed Settler, against slippage terms", () => {
     const data = zeroExQuote(local, {
       tokenIn: "USDC",
       tokenOut: "NVDA",

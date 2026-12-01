@@ -1,6 +1,7 @@
 import { localDeployment } from "@bluechip/chain/deployments/Base"
 import { Anvil } from "@bluechip/devnet/Anvil"
 import { capture } from "@bluechip/devnet/capture/Capture"
+import { publishCatalog } from "@bluechip/devnet/Catalogs"
 import { Config, Console, Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { Command } from "effect/cli"
 import { gunzipSync } from "node:zlib"
@@ -111,14 +112,20 @@ const deploy = Command.make("deploy").pipe(
       const anvil = Instance.anvil({ hardfork: "base:Denim" as never, chainId: 8453, loadState: loaded, port: 18_649 })
       yield* Effect.acquireRelease(Effect.promise(() => anvil.start()), () => Effect.promise(() => anvil.stop()))
       const node = Anvil.make("http://localhost:18649")
-      const result = yield* Effect.all({ deployments: deployContracts(node, built), state: node.dumpState }).pipe(
-        Effect.mapError((error) => ToolFailed.make({ tool: "devnet deploy", output: error.message }))
-      )
+      const result = yield* Effect.gen(function*() {
+        const deployments = yield* deployContracts(node, built)
+        // Publishing reads what was just deployed: the catalog after the contracts.
+        const catalog = yield* publishCatalog(node, localDeployment)
+        return { deployments, catalog, state: yield* node.dumpState }
+      }).pipe(Effect.mapError((error) => ToolFailed.make({ tool: "devnet deploy", output: error.message })))
 
       for (const { address, name, status } of result.deployments) {
         yield* Console.log(`devnet: ${name} ${address} ${status}`)
       }
-      if (result.deployments.every((deployment) => deployment.status === "present")) return
+      yield* Console.log(`devnet: catalog ${result.catalog.catalog} ${result.catalog.status}`)
+      const changed = result.deployments.some((deployment) => deployment.status !== "present") ||
+        result.catalog.status !== "present"
+      if (!changed) return
       yield* fs.writeFile(file, result.state)
       yield* Console.log(`devnet: wrote ${DEVNET_STATE} (${Math.round(result.state.length / 1024)} KB)`)
     }).pipe(Effect.scoped)

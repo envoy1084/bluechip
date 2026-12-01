@@ -9,7 +9,7 @@ A local Base for tests. Each Vitest worker gets its own Anvil (Base's `base:Deni
 - Aerodrome Slipstream (factory, router, quoter) and every pool the deployment lists, seeded with about $50,000 a
   side at the feed's price;
 - stand-ins for KyberSwap and 0x over the devnet's pools (`Aggregators`);
-- bluechip's policies (`TradePolicy`, `TradeGuard`, `RecoveryDelayPolicy`);
+- bluechip's contracts (`Catalogs`, `TradeGuard`, `StandardRules`, the venue adapters, `RecoveryDelayPolicy`) and Base's catalog, published;
 - Chainlink feeds replaced by mocks a test sets (`contracts/src/MockFeed.sol`).
 
 Its clock is kept at the real one (`Clock.keep`): on Base's hardfork Anvil dates each block 200 ms after the last.
