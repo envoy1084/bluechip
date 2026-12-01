@@ -87,7 +87,7 @@ const session = Effect.gen(function*() {
   const facts = yield* ChainFacts
   const { chunkSize, url } = yield* settings
   const { usdc } = chain.deployment
-  const policy = chain.deployment.policies.recoveryDelayPolicy
+  const policy = chain.deployment.contracts.recoveryDelayPolicy
 
   const socket = yield* LogSocket.open(url)
   const head = chain.use("read the head", (client) => client.getBlockNumber({ cacheTime: 0 }))

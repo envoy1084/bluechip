@@ -11,6 +11,8 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Price, Shares } from "@bluechip/domain/market/Units"
 import { limitSentence } from "@bluechip/domain/plans/Limits"
 import { complete } from "@bluechip/domain/policies/Catalog"
+import { configOf } from "@bluechip/domain/policies/Policy"
+import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
@@ -183,8 +185,10 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
           return { outcome: "skipped" as RunOutcome, reason: "There was nothing to trade.", conditions, intentIds: [] }
         }
 
-        // Several legs are one plan (the run's), sent wave by wave: each wave in one operation, or one approval.
-        const operations = waves(legs)
+        // Several legs are one plan (the run's), sent wave by wave: each wave in one operation, or one approval, its
+        // buys within the most the agent spends at once.
+        const maxBuyCash = spec === null || asking ? undefined : configOf(spec.policies, tradeSize)?.maxPerTrade
+        const operations = waves(legs, { maxBuyCash })
         if (legs.length > 1) {
           yield* count(BatchesCreated, { legs: sizeBucket(legs.length), waves: sizeBucket(operations.length) })
         }

@@ -63,7 +63,7 @@ const RECENT_TRADE = Duration.minutes(30)
 // The swap's own deadline: past the signing window, so a signed trade can't fill at an old price much later. Counted
 // from the chain's latest block, since the swap checks it against `block.timestamp`, not the server's clock.
 // Your account trades through every venue; the tolerance is the planner's default.
-const ACCOUNT_VENUES = ["single", "paths", "kyber", "zeroEx"] as const
+const ACCOUNT_VENUES = ["pools", "kyber", "zeroEx"] as const
 const ACCOUNT_COLLAR_BPS = LIVE_LIMIT_BPS
 
 /** The intent a trade carries out, and whether it is yours or an agent's trade you approved. */
