@@ -11,8 +11,8 @@ file before changing anything, then load the [skills](#skills) that match the ta
 3. [Validation](#validation)
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
 5. [Domain guides](#domain-guides): trades and intents, venues and routes, gas and sending, lanes, the chain watch,
-   the event log and the audit log, owners and recovery, ledger and performance, agents and rules, automations, plans,
-   limits and switches, notifications, telemetry, product analytics
+   the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the contracts,
+   automations, plans, limits and switches, notifications, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -82,16 +82,17 @@ more detail:
   them; the PNGs are committed).
 - **`apps/e2e`**: the web app in Chromium against the real server and its own devnet, with a virtual passkey
   authenticator (`pnpm test:e2e`, see its README and [below](#chain-and-browser-suites)).
-- **`contracts/`**: `TradePolicy` (validation: which venues, pairs and amounts a session may call, read from a
-  content-addressed configuration contract written when the session is installed), `TradeGuard` (execution: measures
-  what moved, values the portfolio, then runs the session's rules, libraries in `src/rules/*.sol` compiled into the
-  guard and configured by `GuardConfig`), `RecoveryDelayPolicy`
-  (a recovery key's owner changes wait 48 hours), Namera v2 policies, deployed by CREATE2 at the same address
-  everywhere. Paper money's exchange, feeds and tokens are in `src/paper/`.
-  `contracts build` writes their addresses and ABIs to `packages/chain/src/policies/Deployed.ts`. `test/vectors.json`
-  is a frozen fixture of the rules' behaviour. A change to their bytecode moves their addresses: rebuild, then
-  `pnpm devnet:capture`, and update the gas snapshot (`node scripts/bin.ts contracts snapshot`). A new contract alone
-  needs no capture: `pnpm devnet:deploy` adds what's missing to the captured state, as the capture would.
+- **`contracts/`**: `TradeGuard` (an agent's session's policy in both slots, Smart Sessions' validation and
+  `SessionHook`'s execution: [the contracts](#the-contracts)), `Catalogs` (where each chain's catalog is published),
+  the venue adapters (`src/venues/`), `StandardRules` (the rules, `src/rules/`), `RecoveryDelayPolicy` (a recovery
+  key's owner changes wait 48 hours) and Namera v2 policies, all deployed by CREATE2 at the same address everywhere
+  (`script/config/Contracts.sol`), labels `v1` until Base mainnet. Paper money's exchange, feeds and tokens are in
+  `src/paper/`. `contracts build` writes their addresses and ABIs to `packages/chain/src/policies/Deployed.ts`.
+  `test/vectors.json` is a frozen fixture of the rules' behaviour and `test/encodings.json` the catalogs' and agents'
+  configurations as they're signed, which `packages/chain`'s encoders must match. A change to their bytecode moves
+  their addresses: rebuild, then `pnpm devnet:capture`, and update the gas snapshots
+  (`node scripts/bin.ts contracts snapshot`). A new contract alone needs no capture: `pnpm devnet:deploy` adds what's
+  missing to the captured state, as the capture would.
 - **`content/help/`**: one Markdown file per article (`# Title`, then `## Section`s). The server's knowledge
   (`apps/server/src/modules/knowledge/`) chunks them by section for the assistant's `searchHelp`, refreshed at start
   and daily; write only what the app does today.
@@ -400,8 +401,8 @@ Never send money any other way; new sources (the assistant, automations, chat pl
 A trade is routed, and the route is recorded with its intent (`intents.route`, `intent_routes`; the web app's
 `RouteBreakdown`). An agent's `venues` rule says where it may trade: `single` (the exchange's own pool), `paths`
 (through WETH, cbBTC or USDC, up to three hops, where the deployment lists every pool along the way), `kyber` and
-`zeroEx` (aggregators, whose routes `TradePolicy` reads only at their outer layer, so an aggregator needs the fair
-price, weekly slippage and trade size rules: `AGGREGATOR_RULES`).
+`zeroEx` (aggregators, whose routes their venue adapters read only at their outer layer, so an aggregator needs the
+fair price, weekly slippage and trade size rules: `AGGREGATOR_RULES`).
 
 - **Candidates** (`packages/chain/src/market/Candidates.ts`, `poolRoutes`): the pool routes the agent's venues allow,
   each leg with the gas shape of its calls (`shapeOf`, `SHAPE_GAS`).
@@ -542,22 +543,24 @@ by simulating it as the agent (`simulateAsAgent` in `packages/chain/src/policies
 never write a TypeScript copy of a contract's rule.
 
 Every session of one agent (its lock, each change, each renewal with a new key) carries the same `agentKey(agentId)`
-(`packages/chain/src/policies/Session.ts`): `TradePolicy` keys the day's spending by it and `TradeGuard` its
-rules' state and Namera's trade count and gas budget count under it (`usageKey`), so a renewal keeps what the agent
-spent and traded today. Removing
+(`packages/chain/src/policies/Session.ts`): `TradeGuard` keys the day's cash by it, `StandardRules` its rules'
+state, and Namera its trade count and gas budget (`usageKey`), so a renewal keeps what the agent spent and traded
+today. Removing
 an agent deletes its automations and its expiry pauses them, in the transaction of the agent's change
 (`AgentStore.save`).
 
 To add a policy:
 
-1. **Contract.** A rule is a library in `contracts/src/rules/` with a `Config` struct, a `check` over the portfolio's
-   `Valuation`, and its own errors; it gets a kind in `contracts/src/lib/GuardConfig.sol` and a case in
-   `TradeGuard`, with Foundry tests and a gas check. Another kind of policy is its own contract, or one of Namera's.
-   `pnpm contracts:build`, then `pnpm devnet:capture`.
+1. **Contract.** A rule is a library in `contracts/src/rules/` with its settings, a `check` over the operation's
+   `Outcome` (USD × 1e18) and its own errors; `StandardRules` gives it a kind in its encoding, a case in `validate`
+   (its settings' range, what it needs and whether it bounds loss) and one in `check`, with Foundry tests and a gas
+   check. A different family of rules can be a rule set of its own (`IRuleSet`), named in an agent's configuration
+   without changing `TradeGuard` ([the contracts](#the-contracts)). Another kind of policy is its own contract, or one
+   of Namera's. `pnpm contracts:build`, then `pnpm devnet:capture`.
 2. **Domain.** A module in `packages/domain/src/policies/` made with `Policy.make`: id, kind, copy (title, summary,
    aliases and examples for the assistant), a config Schema, a `Field` hint per config field (the web's generic editor
    and the range check use them), defaults, cross-policy `validate`, `describe` and `compare`. Register it in
-   `POLICIES` (`AgentSpec.ts`), in the order `TradeGuard` runs rules. Add it to templates where it belongs.
+   `POLICIES` (`AgentSpec.ts`), in the order `StandardRules` runs them. Add it to templates where it belongs.
 3. **Chain.** A rule's binding in `packages/chain/src/policies/Rules.ts` (its kind and `Config` fields in
    `RULE_CONFIGS`, how the spec compiles to it, a sentence per error); another kind is compiled in `Session.ts`
    (`compileSession`, `placements`), with its usage in `Usage.ts` if it counts something.
@@ -566,6 +569,52 @@ To add a policy:
    `packages/chain/test/integration/policies/Policies.test.ts` and its rules to
    `packages/domain/test/unit/policies/Catalog.test.ts`.
 5. **Web.** A dedicated editor only if the generic one built from its fields isn't enough.
+
+### The contracts
+
+An agent's onchain limits are one contract, `TradeGuard` (`contracts/src/`), installed in both of its session's slots
+with one configuration: Smart Sessions runs `checkUserOpPolicy` before the operation (a refusal fails validation, so
+the bundler drops it at no cost) and `SessionHook` runs `preCheck` and `postCheck` around its calls. It has no owner
+and no admin key. Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
+account's owner signs:
+
+- **A catalog** (`lib/Catalog.sol`, published once through `Catalogs.publish`, content-addressed): one chain's cash
+  token (optionally priced), its sequencer feed and grace, up to 255 assets (token, decimals, price kind `UNPRICED`,
+  `CHAINLINK` or `SOURCE`, market hours `ALWAYS` or `US_EQUITY`) and its venues (adapter, target, settings). Listing a
+  stock or a venue, or another chain, is a new catalog.
+- **A price source** (`IPriceSource`): prices an asset Chainlink doesn't (Pyth, Data Streams, a pool's average). An
+  operation may start with its `update` calls.
+- **A venue adapter** (`IVenue`, `venues/`): reads one **leg**, up to `MAX_SETUP` (3) setup calls then a call to the
+  venue, into what it trades, checking that it pays the account and asks a minimum out, and lists any allowance its
+  setup gives other than by ERC-20 `approve` (Permit2's). Slipstream (single pools and paths, transparent), Kyber and
+  0x (opaque: an agent using them needs a rule that bounds its loss) each take one exact approval (`ApproveCalls`).
+- **A rule set** (`IRuleSet`, `StandardRules`): judges each operation's `Outcome` after the calls; `validate` says what
+  its rules need (portfolio scope, prices) and whether they bound loss.
+
+An **agent's configuration** (`lib/AgentConfig.sol`, signed at its lock and at each change, content-addressed) names its
+catalog and the assets (up to 32, some tradable) and venues (up to 16) it uses from it, its direction (buy, sell or
+both), its scope (what it trades, or the whole portfolio), how old a price may be, the most legs per operation, the most
+cash per asset per operation and per UTC day, and its rule sets. Values are USD × 1e18; amounts are raw in each token's
+decimals.
+
+What the guard keeps whatever an adapter or rule set says: a setup touches the agent's tokens only to approve the leg's
+input, and every allowance it gives (ERC-20's, and those the adapter lists) is used up by the end; only tradable assets
+move, in the agent's direction, against cash or (both ways, priced) each other; cash never leaves for nothing; an
+unpriced asset trades only against cash, all one way, never through an opaque venue; the day's cash is charged from what
+was measured; prices are fresh, the sequencer up and US equities closed at the weekend. Smart Sessions' fallback action
+refuses a call whose calldata ends with the account's address (an ERC-2771 sender, to it): a venue whose calls do needs
+an explicit action in the session.
+
+To add:
+
+1. **A venue.** An adapter in `contracts/src/venues/` (its call library in `src/lib/calls/`, reading calldata as the
+   venue's ABI decoder would, failing rather than reverting) with its tests in `test/unit/venues/` and
+   `test/unit/calls/`, a fork test of a real route (`test/fork/`), then a catalog listing it. `TradeGuard` doesn't
+   change.
+2. **A price source.** An `IPriceSource` (USD × 1e18 per whole token, when it was updated, whether its market is open),
+   listed as an asset's `SOURCE` in a catalog.
+3. **A stock, or a chain.** A new catalog (`PaperDeploy` publishes paper's). Agents move to it by their owner's change.
+4. **A rule.** As [agents and rules](#agents-and-rules) says.
 
 ### Automations
 
