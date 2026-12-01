@@ -49,10 +49,10 @@ When an answer holds an automation back, the A judgment held an automation back 
 
 ## Several trades at once
 
-When an action makes several trades (a rebalance, a buy split across stocks), the agent sends them together in one
-transaction: they land together, all or none, and count as one of its trades for the day. Two trades of the same stock
-go in separate transactions, so each stays within the agent's largest trade. If its rules refuse the transaction as a
-whole, each trade is tried on its own, so one trade doesn't hold back the others.
+When an action makes several trades (a rebalance, a buy split across stocks), the agent sends up to four of them
+together in one transaction, as long as their buys together stay within its most at once: they land together, all or
+none, and count as one of its trades for the day. Two trades of the same stock go in separate transactions. If its
+rules refuse the transaction as a whole, each trade is tried on its own, so one trade doesn't hold back the others.
 
 ## Runs
 

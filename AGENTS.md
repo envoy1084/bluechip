@@ -47,11 +47,13 @@ more detail:
   switches (`plans/`), the rules (`policies/`), automations, events, notifications and the wording the assistant and
   the app share.
 - **`packages/chain`**: `ChainClient` (viem); each network's `Deployment` (`deployments/`: USDC, EntryPoint, the
-  exchange, every stock with its feed and pool, bluechip's policies, the explorer; `local` is Base's, `sepolia`
+  exchange, every stock with its feed and pool, bluechip's contracts, the explorer; `local` is Base's, `sepolia`
   paper's), read through `ChainDeployment` (from `NETWORK`), never module constants; shared ABIs; the account's owners
   and recovery sessions (`account/`); the exchange's candidate routes, the aggregators' calldata checks, route gas
-  shapes and fills (`market/`); the rules' bindings, sessions, simulation and usage (`policies/`); Circle's
-  paymaster (`gas/`); `DevChain` cheatcodes for the local fork.
+  shapes and fills (`market/`); in `policies/`, each network's catalog built from its deployment
+  (`CatalogConfig.ts`: `catalogInit`, its address `catalogOf`), an agent's `TradeGuard` configuration from its spec
+  (`AgentConfig.ts`: `agentInit`, `packAgentConfig`, `agentConfigPointer`), the rules' encodings (`Rules.ts`),
+  sessions, simulation, refusals and usage; Circle's paymaster (`gas/`); `DevChain` cheatcodes for the local fork.
 - **`packages/devnet`**: Effect services over Anvil (`Anvil`, failing `DevnetError`). It starts from a state captured
   once from a fork (`state/devnet.state.gz`, built by `capture/` through `pnpm devnet:capture`) and keeps its clock at
   the real one (`Clock.keep`: on Base's hardfork Anvil dates each block 200 ms after the last). It holds:
@@ -374,7 +376,7 @@ Every trade, yours or an agent's, is an **intent** (`packages/domain/src/intents
 decided and how it ended.
 
 - An agent's intent runs as an `ExecuteIntent` workflow whose steps go through the account's `AccountDesk`, one at a
-  time per lane ([Lanes](#lanes)): over the agent's largest trade it waits for your approval; otherwise it is planned
+  time per lane ([Lanes](#lanes)): over the agent's most at once it waits for your approval; otherwise it is planned
   ([Venues and routes](#venues-and-routes)), simulated as the agent, then sent by the agent's key, or blocked with the
   refusing rule in words, or left waiting. A decision is one of `Passes`, `OverLargestTrade`, `Ask`, `Refused`, `Wait`
   (with a `WaitReason` and the time it tries again), `Limited` (the plan's limit, [below](#plans-limits-and-switches))
@@ -399,10 +401,12 @@ Never send money any other way; new sources (the assistant, automations, chat pl
 ### Venues and routes
 
 A trade is routed, and the route is recorded with its intent (`intents.route`, `intent_routes`; the web app's
-`RouteBreakdown`). An agent's `venues` rule says where it may trade: `single` (the exchange's own pool), `paths`
-(through WETH, cbBTC or USDC, up to three hops, where the deployment lists every pool along the way), `kyber` and
-`zeroEx` (aggregators, whose routes their venue adapters read only at their outer layer, so an aggregator needs the
-fair price, weekly slippage and trade size rules: `AGGREGATOR_RULES`).
+`RouteBreakdown`). An agent's `venues` rule says where it may trade: `pools` (Aerodrome's, through Slipstream's
+venue adapter: the stock's own pool, or a path through WETH, cbBTC or USDC, up to three hops, where the deployment lists
+every pool along the way), `kyber` and `zeroEx` (aggregators, whose routes their venue adapters read only at their outer
+layer, so an agent using one needs a weekly loss limit: `AGGREGATORS`). People pick Best price (all three) or Aerodrome
+only; paper money offers Aerodrome only. A route's legs say which way it went (`RouteVenue`: `single`, `paths`,
+`kyber`, `zeroEx`; `venueOfRoute` maps one to its venue).
 
 - **Candidates** (`packages/chain/src/market/Candidates.ts`, `poolRoutes`): the pool routes the agent's venues allow,
   each leg with the gas shape of its calls (`shapeOf`, `SHAPE_GAS`).
@@ -561,13 +565,14 @@ To add a policy:
    aliases and examples for the assistant), a config Schema, a `Field` hint per config field (the web's generic editor
    and the range check use them), defaults, cross-policy `validate`, `describe` and `compare`. Register it in
    `POLICIES` (`AgentSpec.ts`), in the order `StandardRules` runs them. Add it to templates where it belongs.
-3. **Chain.** A rule's binding in `packages/chain/src/policies/Rules.ts` (its kind and `Config` fields in
-   `RULE_CONFIGS`, how the spec compiles to it, a sentence per error); another kind is compiled in `Session.ts`
-   (`compileSession`, `placements`), with its usage in `Usage.ts` if it counts something.
-4. **Tests.** The conformance tests (`packages/domain/test/unit/policies/Conformance.test.ts`,
-   `packages/chain/test/{unit,integration}/policies/Conformance.test.ts`) check it once registered; add its refusal to
-   `packages/chain/test/integration/policies/Policies.test.ts` and its rules to
-   `packages/domain/test/unit/policies/Catalog.test.ts`.
+3. **Chain.** A rule's entry in `RULES` (`packages/chain/src/policies/Rules.ts`): its kind in `StandardRules`, its
+   body from the spec (each field at its width, USD × 1e18, one value per agent asset for a rule about each stock) and
+   a sentence per error. Another kind of policy is compiled in `Session.ts` (`compileSession`), with its usage in
+   `Usage.ts` if it counts something. The encodings must match the contracts' byte for byte: add the rule to
+   `contracts/test/encodings.json` and `packages/chain/test/unit/policies/Encodings.test.ts`.
+4. **Tests.** The domain's conformance test (`packages/domain/test/unit/policies/Conformance.test.ts`) checks it once
+   registered; add its own table beside it (as `UnitLimits.test.ts`) and its refusal on the devnet to
+   `packages/devnet/test/integration/TestAgents.test.ts`.
 5. **Web.** A dedicated editor only if the generic one built from its fields isn't enough.
 
 ### The contracts
