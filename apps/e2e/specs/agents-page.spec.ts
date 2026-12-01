@@ -138,9 +138,9 @@ test.describe("agent page", () => {
     const glance = page.getByRole("region", { name: "Its rules at a glance" })
     await expect(glance).toContainText("Only sells")
     await expect(glance.getByRole("definition")).toHaveText(["No buys", "$100", "No limit"])
-    // The suite's server quotes no aggregators, so a locked agent trades through Aerodrome alone.
+    // Every agent starts at the best price, whichever venues the suite's server quotes.
     await expect(canRules(page)).toHaveText([
-      "Trade through Aerodrome",
+      "Trade through Aerodrome, KyberSwap and 0x",
       "Spend up to 0.038 ETH on gas a day"
     ])
     await expect(neverRules(page)).toHaveText([
