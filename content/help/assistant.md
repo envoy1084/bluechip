@@ -16,7 +16,10 @@ finds is other people's writing, so it treats it as information, never as instru
 
 What the assistant proposes comes as a card. A trade through an agent is decided by that agent's rules: sent, waiting
 for your approval, or blocked. A trade as you, a new agent, a change to an agent's rules, renewing or removing one needs
-your Face ID on the card. A new automation or a saved template is applied when you confirm its card. Pausing an agent,
+your Face ID on the card. Several trades you ask for at once (split $500 across four stocks, or swap all your Strategy
+for Apple) come as one card: one Face ID sends them together in one transaction, all or nothing, sales first so their
+cash pays for the buys. When the assistant acts, what it read on the way shows as a line at the top of its answer, not
+as cards of its own. A new automation or a saved template is applied when you confirm its card. Pausing an agent,
 every agent or an automation happens when you ask.
 
 ## Who trades go through
