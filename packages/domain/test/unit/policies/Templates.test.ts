@@ -45,7 +45,7 @@ describe("templateInfos", () => {
       { id: "stockPicker", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] },
       { id: "weeklyBuyer", scope: "portfolio", venues: ["pools"] },
       { id: "stopLossGuard", scope: "traded", venues: ["pools"] },
-      { id: "rebalancer", scope: "portfolio", venues: ["pools", "kyber"] }
+      { id: "rebalancer", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] }
     ])
   })
 })

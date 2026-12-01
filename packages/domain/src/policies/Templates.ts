@@ -100,7 +100,7 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: dollars(5000),
     rules: ["stockCap", "cashReserve", "rebalance", "slippageBudget"],
     options: [],
-    venues: ["pools", "kyber"],
+    venues: ["pools", "kyber", "zeroEx"],
     defaultStocks: ["AAPL", "MSFT", "NVDA", "AMZN"],
     // A rebalance moves a share of everything at once: room for it in a day, in a few trades.
     presets: {
