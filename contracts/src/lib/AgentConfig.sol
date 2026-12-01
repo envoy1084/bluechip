@@ -8,7 +8,7 @@ pragma solidity 0.8.38;
 /// - 0: `VERSION`; 1: mode; 2: scope; 3: flags (bit 0: trade on paused prices); 4–7: live price age; 8–11: paused price
 ///   age; 12: most legs per operation; 13: asset count; 14: venue count; 15: rule set count; 16–35: catalog; 36–55:
 ///   the hook whose budget ledger validation reads; 56–87: the agent (`agentKey`); 88–91: tradable assets (bit `i`: the
-///   agent's `i`th asset); 92–107: most cash per asset per operation; 108–123: daily cash budget;
+///   agent's `i`th asset); 92–107: most cash per operation; 108–123: daily cash budget;
 /// - one byte per asset: its index in the catalog, ascending;
 /// - one byte per venue: its index in the catalog, ascending;
 /// - per rule set: its address (20), the length of its rules (2), its rules.
@@ -183,6 +183,7 @@ library AgentConfig {
         return _u32(packed, 88);
     }
 
+    /// @notice The most cash one operation spends, whatever its routes buy.
     function maxCashIn(bytes memory packed) internal pure returns (uint256) {
         return _u128(packed, 92);
     }

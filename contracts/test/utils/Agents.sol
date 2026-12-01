@@ -59,7 +59,7 @@ library Agents {
         init.venues[ZEROX] = Catalog.Venue(adapters.zeroEx, Base.ALLOWANCE_HOLDER, abi.encodePacked(Base.SETTLER));
     }
 
-    /// @notice Momentum on `catalog`: both ways over its four stocks, every venue, at most $500 of one stock per
+    /// @notice Momentum on `catalog`: both ways over its four stocks, every venue, at most $500 of cash per
     /// operation and $2,000 of buys a day, 4 legs; trades of $5 to $1,000, a 1% collar (0.5% paused) and $40 of
     /// slippage a week (opaque venues need a loss bound), in the traded scope.
     function momentum(address catalogAddress, address ruleSet, address hook)

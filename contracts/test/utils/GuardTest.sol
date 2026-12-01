@@ -124,7 +124,8 @@ abstract contract GuardTest is Test {
     }
 
     /// @notice A trader: stocks 0 and 1 to trade, stock 2 held only; Slipstream; both ways; trade rules (a $5 to
-    /// $1,000 trade, a 1% collar, 0.5% paused); $1,000 per stock per operation, $5,000 a day.
+    /// $1,000 trade, a 1% collar, 0.5% paused) and $1,000 of slippage a week, which bounds its sales; $1,000 per
+    /// operation, $5,000 a day.
     function trader() internal view returns (AgentConfig.Init memory init) {
         init.version = AgentConfig.VERSION;
         init.catalog = catalog;
@@ -143,8 +144,22 @@ abstract contract GuardTest is Test {
         init.dailyCash = 5000e6;
         init.ruleSets = new AgentConfig.RuleSet[](1);
         init.ruleSets[0] = AgentConfig.RuleSet(
-            address(rules), abi.encodePacked(Rules.tradeSize(5e18, 1000e18), Rules.fairPrice(100, 50))
+            address(rules),
+            abi.encodePacked(
+                Rules.tradeSize(5e18, 1000e18), Rules.fairPrice(100, 50), Rules.slippageBudget(1000e18, 7 days)
+            )
         );
+    }
+
+    /// @notice `init` with stock 2 swapped for the unpriced asset, tradable, and unit limits (1e20 of each per operation
+    /// and per day), which bound its sales where no price can.
+    function withUnpriced(AgentConfig.Init memory init) internal pure returns (AgentConfig.Init memory) {
+        init.assets[2] = UNPRICED;
+        init.tradable = 0x7;
+        uint128[] memory limits = new uint128[](3);
+        (limits[0], limits[1], limits[2]) = (1e20, 1e20, 1e20);
+        init.ruleSets[0].rules = abi.encodePacked(init.ruleSets[0].rules, Rules.unitLimits(limits, limits));
+        return init;
     }
 
     /// @notice Installs `init` in both slots, as Smart Sessions and `SessionHook` do.

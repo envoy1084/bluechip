@@ -82,7 +82,8 @@ library Judge {
     /// @notice Whether `asset` needs a price for a priced operation: it's held before or after, and, in the traded
     /// scope, it moved.
     function needsPrice(Input memory input, Asset memory asset) internal pure returns (bool) {
-        if (asset.before == 0 && asset.afterward == 0) return false;
+        // An unpriced asset in a priced operation didn't move (`checkMoves`): it has no value to add to the totals.
+        if (!asset.priced || (asset.before == 0 && asset.afterward == 0)) return false;
         return input.portfolio || asset.afterward != asset.before;
     }
 

@@ -36,6 +36,8 @@ contract TradeGuardInvariantTest is LegTest {
         handler = new GuardHandler(guard, router, usdc, [stocks[0], stocks[1]], SESSION, parts);
         AgentConfig.Init memory init = agent(LAX);
         init.hook = address(handler);
+        // Stocks 0 and 1 only: the handler never trades the vault's unpriced shares.
+        init.tradable = 0x3;
         init.dailyCash = DAILY_CASH;
         init.maxCashIn = 2000e6;
         init.ruleSets[0].rules = abi.encodePacked(

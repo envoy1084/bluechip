@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 
 import {
     BOUNDS_LOSS,
+    BOUNDS_UNITS,
     IRuleSet,
     NEEDS_ALL_PRICED,
     NEEDS_PORTFOLIO,
@@ -37,10 +38,18 @@ contract StandardRulesTest is Test {
 
     // validate.
 
-    function test_tradeRulesNeedNothingAndTheCollarBoundsLoss() public view {
+    /// @dev A collar judges one operation, which an agent repeats as often as it likes: no bound across them.
+    function test_tradeRulesNeedNothingAndBoundNoLossAcrossOperations() public view {
         (uint256 needs, uint256 bounds) =
             rules.validate(abi.encodePacked(Rules.tradeSize(5e18, 1000e18), Rules.fairPrice(100, 50)), assets(), 0);
-        assertEq(abi.encode(needs, bounds), abi.encode(uint256(0), BOUNDS_LOSS));
+        assertEq(abi.encode(needs, bounds), abi.encode(uint256(0), uint256(0)));
+    }
+
+    function test_aRebalanceBoundsNoLossAcrossOperations() public view {
+        uint16[] memory targets = new uint16[](2);
+        (targets[0], targets[1]) = (5000, 2500);
+        (, uint256 bounds) = rules.validate(Rules.rebalance(2500, targets, 500, 200, 10, 100), assets(), 1);
+        assertEq(bounds, 0);
     }
 
     function test_aTradeSizeAloneBoundsNoLoss() public view {
@@ -63,10 +72,10 @@ contract StandardRulesTest is Test {
         assertEq(needs, NEEDS_TRADABLE_PRICED);
     }
 
-    function test_unitLimitsNeedNothing() public view {
+    function test_unitLimitsNeedNothingAndBoundUnits() public view {
         (uint256 needs, uint256 bounds) =
             rules.validate(Rules.unitLimits(units(1e8, 1e8), units(5e8, 5e8)), assets(), 0);
-        assertEq(abi.encode(needs, bounds), abi.encode(uint256(0), uint256(0)));
+        assertEq(abi.encode(needs, bounds), abi.encode(uint256(0), BOUNDS_UNITS));
     }
 
     function test_noRulesAreValid() public view {
@@ -202,7 +211,17 @@ contract StandardRulesTest is Test {
 
     function test_unitsMovedAreChargedToTheDay() public {
         rules.check(KEY, account, Rules.unitLimits(units(2e8, 2e8), units(5e8, 5e8)), buy(100e6));
-        assertEq(rules.unitsMoved(address(this), KEY, 0, account, NOW / 1 days), 1e8);
+        assertEq(rules.unitsMoved(address(this), KEY, STOCK, account, NOW / 1 days), 1e8);
+    }
+
+    /// @dev The owner changed the agent's assets: STOCK is now its second. Its day's units follow the token.
+    function test_aTokensUnitsFollowItAcrossAChangeOfTheAssetList() public {
+        rules.check(KEY, account, Rules.unitLimits(units(2e8, 2e8), units(1e8, 1e8)), buy(100e6));
+        Outcome memory again = buy(100e6);
+        (again.holdings[0].index, again.holdings[1].index) = (1, 0);
+
+        vm.expectRevert(abi.encodeWithSelector(UnitLimits.OverDailyUnits.selector, STOCK));
+        rules.check(KEY, account, Rules.unitLimits(units(2e8, 2e8), units(1e8, 1e8)), again);
     }
 
     function test_unitsOverOneOperationAreRefused() public {

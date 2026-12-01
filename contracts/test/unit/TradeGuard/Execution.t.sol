@@ -80,7 +80,9 @@ contract ExecutionTest is GuardTest {
     }
 
     function test_anOperationMovingNothingRunsNoRule() public {
-        configure(withRules(trader(), Rules.tradeSize(1e30, 1e30)));
+        AgentConfig.Init memory init = withRules(trader(), Rules.tradeSize(1e30, 1e30));
+        init.mode = AgentConfig.BUY;
+        configure(init);
         UserOpCalls.Call[] memory calls = new UserOpCalls.Call[](1);
         calls[0] = TradeCalls.approve(address(usdc), address(router), 0);
         run(calls);
@@ -158,6 +160,17 @@ contract ExecutionTest is GuardTest {
         assertEq(guard.spent(AGENT, hook, account, NOW), 1000e6, "the day charged");
     }
 
+    /// @dev Validation reads the legs' buys as their adapters read them; an opaque route may spend more on one asset
+    /// than it names, so execution checks the cash that left. Two buys that validation would refuse together, run.
+    function test_cashOverTheMostPerOperationIsRefusedWhateverTheRoutesBought() public {
+        UserOpCalls.Call[] memory a = buy(address(stocks[0]), 600e6, 6e8);
+        UserOpCalls.Call[] memory b = buy(address(stocks[1]), 600e6, 3e8);
+
+        bytes memory context = pre(TradeCalls.pairs(a[0], a[1], b[0], b[1]));
+        vm.expectRevert(TradeGuard.OverMaxCash.selector);
+        post(context);
+    }
+
     function test_anUnpricedBuyIsStillBoundedByTheDay() public {
         configure(withDailyCash(withUnpriced(trader()), 500e6));
         bytes memory context = pre(buy(address(unpriced), 501e6, 1e8));
@@ -201,12 +214,6 @@ contract ExecutionTest is GuardTest {
 
     function withSourced(AgentConfig.Init memory init) internal pure returns (AgentConfig.Init memory) {
         init.assets[2] = SOURCED;
-        init.tradable = 0x7;
-        return init;
-    }
-
-    function withUnpriced(AgentConfig.Init memory init) internal pure returns (AgentConfig.Init memory) {
-        init.assets[2] = UNPRICED;
         init.tradable = 0x7;
         return init;
     }

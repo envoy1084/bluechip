@@ -80,7 +80,9 @@ contract ConfigureTest is GuardTest {
     }
 
     function test_aStopLossWithAnUnpricedAssetHeldOnlyIsAccepted() public {
-        AgentConfig.Init memory init = withRules(trader(), Rules.stopLossFloor(new uint128[](3)));
+        AgentConfig.Init memory init = withRules(
+            trader(), abi.encodePacked(Rules.stopLossFloor(new uint128[](3)), Rules.slippageBudget(40e18, 7 days))
+        );
         init.assets[2] = UNPRICED;
         configure(init);
     }
@@ -97,9 +99,42 @@ contract ConfigureTest is GuardTest {
         configure(init);
     }
 
-    function test_anAgentWithNoRulesAtAllIsAccepted() public {
+    /// @dev A fair-price collar judges one operation; an agent repeats operations as often as it likes.
+    function test_anOpaqueVenueWithOnlyAFairPriceCollarIsRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.fairPrice(100, 50));
+        init.venues = venues(SLIPSTREAM, KYBER);
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.LossUnbounded.selector));
+    }
+
+    /// @dev Buys spend cash, which the cash limits bound.
+    function test_aBuyOnlyAgentWithNoRulesAtAllIsAccepted() public {
         AgentConfig.Init memory init = trader();
+        init.mode = AgentConfig.BUY;
         init.ruleSets = new AgentConfig.RuleSet[](0);
+        configure(init);
+    }
+
+    function test_anAgentThatSellsWithNoBoundIsRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.fairPrice(100, 50));
+        init.mode = AgentConfig.SELL;
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.SalesUnbounded.selector));
+    }
+
+    function test_anAgentThatSellsWithUnitLimitsIsAccepted() public {
+        configure(withRules(trader(), Rules.unitLimits(units(10e8), units(50e8))));
+    }
+
+    function test_anAgentThatSellsAnUnpricedAssetOnASlippageBudgetIsRefused() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.slippageBudget(40e18, 7 days));
+        init.assets[2] = UNPRICED;
+        init.tradable = 0x7;
+        assertRefused(init, abi.encodeWithSelector(TradeGuard.SalesUnbounded.selector));
+    }
+
+    function test_anAgentThatSellsAnUnpricedAssetWithUnitLimitsIsAccepted() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.unitLimits(units(10e8), units(50e8)));
+        init.assets[2] = UNPRICED;
+        init.tradable = 0x7;
         configure(init);
     }
 
@@ -152,6 +187,12 @@ contract ConfigureTest is GuardTest {
     {
         init.ruleSets[0] = AgentConfig.RuleSet(address(rules), list);
         return init;
+    }
+
+    /// @dev The same limit for each of the trader's three assets.
+    function units(uint128 amount) internal pure returns (uint128[] memory list) {
+        list = new uint128[](3);
+        (list[0], list[1], list[2]) = (amount, amount, amount);
     }
 
     function venues(uint8 a, uint8 b) internal pure returns (uint8[] memory list) {

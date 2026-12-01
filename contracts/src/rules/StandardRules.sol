@@ -3,6 +3,7 @@ pragma solidity 0.8.38;
 
 import {
     BOUNDS_LOSS,
+    BOUNDS_UNITS,
     IRuleSet,
     NEEDS_ALL_PRICED,
     NEEDS_PORTFOLIO,
@@ -49,8 +50,8 @@ contract StandardRules is IRuleSet {
 
     /// @dev Each slippage ledger: `updatedAt << 128 | used`.
     mapping(address guard => mapping(bytes32 key => mapping(address account => uint256))) internal $slippage;
-    /// @dev Each asset's unit ledger: `day << 128 | used`.
-    mapping(address guard => mapping(bytes32 key => mapping(uint256 index => mapping(address account => uint256))))
+    /// @dev Each asset's unit ledger, by its token (a change of the agent's asset list keeps it): `day << 128 | used`.
+    mapping(address guard => mapping(bytes32 key => mapping(address token => mapping(address account => uint256))))
         internal $units;
 
     /// @inheritdoc IRuleSet
@@ -77,7 +78,10 @@ contract StandardRules is IRuleSet {
                 needs |= NEEDS_PORTFOLIO | NEEDS_ALL_PRICED;
             }
             if (kind == STOP_LOSS_FLOOR) needs |= NEEDS_TRADABLE_PRICED;
-            if (kind == FAIR_PRICE || kind == SLIPPAGE_BUDGET || kind == REBALANCE) bounds |= BOUNDS_LOSS;
+            // Fair price and rebalance judge one operation at a time, which an agent repeats as often as it likes; only
+            // the slippage budget's ledger bounds loss across operations.
+            if (kind == SLIPPAGE_BUDGET) bounds |= BOUNDS_LOSS;
+            if (kind == UNIT_LIMITS) bounds |= BOUNDS_UNITS;
             offset = body + length;
         }
     }
@@ -107,13 +111,13 @@ contract StandardRules is IRuleSet {
         return (uint128(word), word >> 128);
     }
 
-    /// @notice How much of the agent's `index`th asset it has moved on the UTC day `day`.
-    function unitsMoved(address guard, bytes32 key, uint256 index, address account, uint256 day)
+    /// @notice How much of `token` the agent has moved on the UTC day `day`.
+    function unitsMoved(address guard, bytes32 key, address token, address account, uint256 day)
         external
         view
         returns (uint256)
     {
-        uint256 word = $units[guard][key][index][account];
+        uint256 word = $units[guard][key][token][account];
         // The low half of a ledger word is the amount.
         // forge-lint: disable-next-line(unsafe-typecast)
         return word >> 128 == day ? uint128(word) : 0;
@@ -157,7 +161,7 @@ contract StandardRules is IRuleSet {
             uint256 amount = UnitLimits.moved(outcome, i);
             if (amount == 0) continue;
             uint256 index = outcome.holdings[i].index;
-            mapping(address => uint256) storage ledger = $units[msg.sender][key][index];
+            mapping(address => uint256) storage ledger = $units[msg.sender][key][outcome.holdings[i].token];
             ledger[account] = UnitLimits.charge(
                 ledger[account],
                 amount,

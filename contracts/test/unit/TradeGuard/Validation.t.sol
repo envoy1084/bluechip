@@ -31,8 +31,12 @@ contract ValidationTest is GuardTest {
         assertEq(validate(sell(address(stocks[0]), 1e8, 100e6)), VALIDATION_SUCCESS);
     }
 
-    function test_buysOfTwoStocksEachWithinTheirLimitPass() public {
-        assertEq(validate(pairs(buy(address(stocks[0]), 1000e6, 10e8), buy(address(stocks[1]), 1000e6, 5e8))), 0);
+    function test_buysOfTwoStocksTogetherWithinTheMostPerOperationPass() public {
+        assertEq(validate(pairs(buy(address(stocks[0]), 500e6, 5e8), buy(address(stocks[1]), 500e6, 2.5e8))), 0);
+    }
+
+    function test_buysOfTwoStocksTogetherOverTheMostPerOperationFail() public {
+        assertEq(validate(pairs(buy(address(stocks[0]), 600e6, 6e8), buy(address(stocks[1]), 500e6, 2.5e8))), 1);
     }
 
     function test_aSwitchBetweenTradableStocksPasses() public {
@@ -105,28 +109,19 @@ contract ValidationTest is GuardTest {
     }
 
     function test_aSwitchInvolvingAnUnpricedAssetFails() public {
-        AgentConfig.Init memory init = trader();
-        init.assets[2] = UNPRICED;
-        init.tradable = 0x7;
-        configure(init);
+        configure(withUnpriced(trader()));
         assertEq(validate(switchCall(address(stocks[0]), address(unpriced), 1e8)), VALIDATION_FAILED);
     }
 
     function test_anUnpricedBuyThroughATransparentVenuePasses() public {
-        AgentConfig.Init memory init = trader();
-        init.assets[2] = UNPRICED;
-        init.tradable = 0x7;
-        configure(init);
+        configure(withUnpriced(trader()));
         assertEq(validate(buy(address(unpriced), 100e6, 1e8)), VALIDATION_SUCCESS);
     }
 
     function test_anUnpricedBuyThroughAnOpaqueVenueFails() public {
-        AgentConfig.Init memory init = trader();
-        init.assets[2] = UNPRICED;
-        init.tradable = 0x7;
+        AgentConfig.Init memory init = withUnpriced(trader());
         init.venues = new uint8[](2);
         (init.venues[0], init.venues[1]) = (SLIPSTREAM, KYBER);
-        init.ruleSets[0].rules = abi.encodePacked(init.ruleSets[0].rules, Rules.slippageBudget(40e18, 7 days));
         configure(init);
 
         UserOpCalls.Call[] memory calls = TradeCalls.pair(
@@ -232,6 +227,27 @@ contract ValidationTest is GuardTest {
         UserOpCalls.Call[] memory calls = new UserOpCalls.Call[](3);
         (calls[0], calls[1], calls[2]) = (trade[0], trade[1], update(address(source)));
         assertEq(validate(calls), VALIDATION_FAILED);
+    }
+
+    function test_aCashPriceUpdateBeforeTheTradePasses() public {
+        Catalog.Init memory catalogInit_ = catalogInit();
+        catalogInit_.cashPrice = Catalog.Price(Catalog.SOURCE, Catalog.ALWAYS, address(source));
+        source.set(address(usdc), 1e18, NOW, true);
+        AgentConfig.Init memory init = trader();
+        init.catalog = catalogs.publish(abi.encode(catalogInit_));
+        configure(init);
+
+        UserOpCalls.Call memory cashUpdate = UserOpCalls.Call(
+            address(source), 0, abi.encodeCall(IPriceSource.update, (abi.encode(address(usdc), 1e18, NOW)))
+        );
+        assertEq(validate(prepend(cashUpdate, buy(address(stocks[0]), 100e6, 1e8))), VALIDATION_SUCCESS);
+    }
+
+    function test_aCashPriceUpdateWhenCashIsntSourcedFails() public {
+        UserOpCalls.Call memory cashUpdate = UserOpCalls.Call(
+            address(source), 0, abi.encodeCall(IPriceSource.update, (abi.encode(address(usdc), 1e18, NOW)))
+        );
+        assertEq(validate(prepend(cashUpdate, buy(address(stocks[0]), 100e6, 1e8))), VALIDATION_FAILED);
     }
 
     function test_morePriceUpdatesThanAssetsFail() public {

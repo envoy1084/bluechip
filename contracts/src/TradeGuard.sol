@@ -13,6 +13,7 @@ import {Catalogs} from "./Catalogs.sol";
 import {IPriceSource} from "./interfaces/IPriceSource.sol";
 import {
     BOUNDS_LOSS,
+    BOUNDS_UNITS,
     IRuleSet,
     NEEDS_ALL_PRICED,
     NEEDS_PORTFOLIO,
@@ -32,7 +33,7 @@ import {ApproveCalls} from "./lib/calls/ApproveCalls.sol";
 /// @notice bluechip's policy for an agent's session, in both of its slots: Smart Sessions' user operation policy
 /// (validation) and `SessionHook`'s execution policy (around the calls). An agent may only trade its assets against
 /// its catalog's cash or each other, in legs its venues' adapters read, every output paid to the account and every
-/// allowance used up, within the most cash per asset per operation and per UTC day; after the calls, the guard
+/// allowance used up, within the most cash per operation and per UTC day; after the calls, the guard
 /// measures what moved, values it when every asset that moved is priced, and runs the agent's rule sets.
 /// @dev Everything that varies is outside this contract: a catalog (published once in `Catalogs`) lists a chain's
 /// cash, assets, prices and venues; venue adapters read legs (a venue's setup calls and its trade); price sources price
@@ -42,7 +43,8 @@ import {ApproveCalls} from "./lib/calls/ApproveCalls.sol";
 /// mode; validation only reads them.
 ///
 /// Both slots read the same stored configuration, so what validation allows and what the guard measures can't
-/// disagree. State is mappings whose innermost key is the account (associated with it under ERC-7562): the
+/// disagree. The execution checks run only through `SessionHook`: a session that lists this guard must list
+/// `SessionHook` with it, running the guard (`packages/chain` compiles every agent's session so). State is mappings whose innermost key is the account (associated with it under ERC-7562): the
 /// configuration pointers, and each agent's daily cash ledger, keyed by the agent under the hook that writes it, so no
 /// other caller of `postCheck` can charge it.
 contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
@@ -85,8 +87,11 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     error NotInCatalog(uint256 index);
     /// @notice A rule set needs what the configuration doesn't give it (`IRuleSet`'s `NEEDS_*` bits).
     error NeedsNotMet(address ruleSet, uint256 needs);
-    /// @notice A venue's routes are opaque, and no rule set bounds what the agent loses.
+    /// @notice A venue's routes are opaque, and no rule set bounds what the agent loses across operations.
     error LossUnbounded();
+    /// @notice The agent may sell, and no rule set bounds what its sales give away: a sale brings cash in, so the cash
+    /// limits never count it.
+    error SalesUnbounded();
     /// @notice The operation left an allowance, read by `query` on `target` (an ERC-20's `allowance`, Permit2's): a
     /// venue took less than it was allowed.
     error AllowanceLeft(address target, bytes query);
@@ -97,6 +102,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     error CashWithoutAsset();
     /// @notice The agent spent more cash today than its daily budget.
     error OverDailyCash();
+    /// @notice One operation spent more cash than the agent's most per operation.
+    error OverMaxCash();
 
     // Deployed only by `contracts deploy`, with `Catalogs`' address, the same on every network.
     // forge-lint: disable-next-line(missing-zero-check)
@@ -168,11 +175,13 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         Venues memory venues = _venues(config, catalog, header.assets);
 
         UserOpCalls.Call[] memory calls = UserOpCalls.decode(userOp.callData, account);
+        address cashSource = _cashSource(header);
         uint256 start = 0;
-        while (start < calls.length && _isUpdate(calls[start], assets)) ++start;
-        if (start > assets.count || start == calls.length) return VALIDATION_FAILED;
+        while (start < calls.length && _isUpdate(calls[start], assets, cashSource)) ++start;
+        // At most one update per price the agent reads: each asset's, and cash's when a source prices it.
+        uint256 updatable = cashSource == address(0) ? assets.count : assets.count + 1;
+        if (start > updatable || start == calls.length) return VALIDATION_FAILED;
 
-        uint256[] memory bought = new uint256[](assets.count);
         uint256 total = 0;
         uint256 legs = 0;
         uint256 maxLegs = AgentConfig.maxLegs(config);
@@ -194,20 +203,17 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
                 return VALIDATION_FAILED;
             }
             (,, bool opaque,,) = Catalog.venueAt(venues.table, _venueAt(venues, venue));
-            (bool ok, uint256 index, uint256 cashIn) = _checkKind(config, header.cash.token, assets, leg, opaque);
+            (bool ok, uint256 cashIn) = _checkKind(config, header.cash.token, assets, leg, opaque);
             if (!ok) return VALIDATION_FAILED;
             start = i + 1;
-            if (cashIn == 0) continue;
-            bought[index] += cashIn;
             total += cashIn;
         }
         // Setup calls with no venue call after them.
         if (start != calls.length) return VALIDATION_FAILED;
 
-        uint256 maxCashIn = AgentConfig.maxCashIn(config);
-        for (uint256 i; i < bought.length; ++i) {
-            if (bought[i] > maxCashIn) return VALIDATION_FAILED;
-        }
+        // The legs' buys, as their adapters read them: what the operation means to spend. An opaque route may buy other
+        // assets than it names, so execution checks the cash that actually left against the same limits.
+        if (total > AgentConfig.maxCashIn(config)) return VALIDATION_FAILED;
         return _withinDailyCash(config, userOp, total) ? VALIDATION_SUCCESS : VALIDATION_FAILED;
     }
 
@@ -227,17 +233,19 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         address pointer = _pointer(id, msg.sender, account);
         bytes memory config = ConfigStore.load(pointer);
         address catalog = AgentConfig.catalog(config);
+        Catalog.Header memory header = Catalog.header(catalog);
         Assets memory assets = _assets(config, catalog);
 
         uint256 measured = _measured(config);
         uint256[] memory balances = new uint256[](assets.count + 1);
-        balances[0] = TokenReads.balanceOf(Catalog.cash(catalog), account);
+        balances[0] = TokenReads.balanceOf(header.cash.token, account);
         for (uint256 i; i < assets.count; ++i) {
             if ((measured >> i) & 1 == 0) continue;
             balances[i + 1] = TokenReads.balanceOf(Catalog.tokenAt(assets.table, _at(assets, i)), account);
         }
 
-        bytes memory allowances = _allowances(config, catalog, assets, UserOpCalls.decode(execData, account), account);
+        bytes memory allowances =
+            _allowances(config, catalog, header, assets, UserOpCalls.decode(execData, account), account);
         // A layout only `postCheck` reads back, never hashed for its parts.
         // forge-lint: disable-next-line(encode-packed-collision)
         return abi.encodePacked(pointer, balances, allowances);
@@ -312,6 +320,12 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
             bounds |= setBounds;
         }
         if (opaque && bounds & BOUNDS_LOSS == 0) revert LossUnbounded();
+        // A sale or a switch spends no cash, so only a rule bounds it: units for any asset, or loss across operations
+        // when every asset it can sell is priced.
+        if (init.mode != AgentConfig.BUY) {
+            bool bounded = bounds & BOUNDS_UNITS != 0 || (tradablePriced && bounds & BOUNDS_LOSS != 0);
+            if (!bounded) revert SalesUnbounded();
+        }
     }
 
     function _pointer(bytes32 id, address multiplexer, address account) private view returns (address pointer) {
@@ -346,11 +360,22 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // Internal: validation
     // ---------------------------------------------------------------------------------------------
 
-    /// @dev A price update: no value, `IPriceSource.update`, to the source of one of the agent's sourced assets.
-    function _isUpdate(UserOpCalls.Call memory call, Assets memory assets) private pure returns (bool) {
+    /// @dev The source of the catalog's cash price, when cash is priced by one; 0 otherwise.
+    function _cashSource(Catalog.Header memory header) private pure returns (address) {
+        return header.cash.kind == Catalog.SOURCE ? header.cash.source : address(0);
+    }
+
+    /// @dev A price update: no value, `IPriceSource.update`, to the source of cash's price or of one of the agent's
+    /// sourced assets.
+    function _isUpdate(UserOpCalls.Call memory call, Assets memory assets, address cashSource)
+        private
+        pure
+        returns (bool)
+    {
         if (call.value != 0 || call.data.length < 4 || _selector(call.data) != IPriceSource.update.selector) {
             return false;
         }
+        if (cashSource != address(0) && call.target == cashSource) return true;
         for (uint256 i; i < assets.count; ++i) {
             uint256 entryAt = _at(assets, i);
             if (
@@ -455,23 +480,24 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
 
     /// @dev A buy (cash to an asset), a sell (an asset to cash) or a switch (an asset to another, both priced), of
     /// tradable assets, allowed by the mode; an opaque venue only for priced assets, whose loss the rules can bound.
+    /// Returns the cash a buy spends (0 for a sell or a switch).
     function _checkKind(bytes memory config, address cash, Assets memory assets, IVenue.Leg memory leg, bool opaque)
         private
         pure
-        returns (bool ok, uint256 index, uint256 cashIn)
+        returns (bool ok, uint256 cashIn)
     {
         uint256 tradable = AgentConfig.tradable(config);
         uint8 mode = AgentConfig.mode(config);
-        (bool inIsAsset,, bool inPriced) = _indexOf(assets, leg.tokenIn, tradable);
-        (bool outIsAsset, uint256 outIndex, bool outPriced) = _indexOf(assets, leg.tokenOut, tradable);
+        (bool inIsAsset, bool inPriced) = _tradableAsset(assets, leg.tokenIn, tradable);
+        (bool outIsAsset, bool outPriced) = _tradableAsset(assets, leg.tokenOut, tradable);
 
         if (leg.tokenIn == cash && outIsAsset) {
-            if (mode == AgentConfig.SELL || (opaque && !outPriced)) return (false, 0, 0);
-            return (true, outIndex, leg.amountIn);
+            if (mode == AgentConfig.SELL || (opaque && !outPriced)) return (false, 0);
+            return (true, leg.amountIn);
         }
-        if (inIsAsset && leg.tokenOut == cash) return (mode != AgentConfig.BUY && !(opaque && !inPriced), 0, 0);
-        if (inIsAsset && outIsAsset) return (mode == AgentConfig.BOTH && inPriced && outPriced, 0, 0);
-        return (false, 0, 0);
+        if (inIsAsset && leg.tokenOut == cash) return (mode != AgentConfig.BUY && !(opaque && !inPriced), 0);
+        if (inIsAsset && outIsAsset) return (mode == AgentConfig.BOTH && inPriced && outPriced, 0);
+        return (false, 0);
     }
 
     /// @dev Whether the operation's buys fit what's left of the agent's day, read from the hook's ledger. Only when the
@@ -549,10 +575,12 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         }
     }
 
-    /// @dev Charges the cash the operation spent to the agent's day, reverting past its daily budget.
+    /// @dev Charges the cash the operation spent to the agent's day, reverting past its most per operation or its
+    /// daily budget: measured, whatever the routes bought.
     function _chargeDailyCash(bytes memory config, bytes32 key, address account, Judge.Input memory input) private {
         if (input.cashAfter >= input.cashBefore) return;
         uint256 cost = input.cashBefore - input.cashAfter;
+        if (cost > AgentConfig.maxCashIn(config)) revert OverMaxCash();
         uint256 day = input.time / DAY;
         uint256 word = $spent[key][account];
         // The low half of a ledger word is the amount.
@@ -613,12 +641,13 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     function _allowances(
         bytes memory config,
         address catalog,
+        Catalog.Header memory header,
         Assets memory assets,
         UserOpCalls.Call[] memory calls,
         address account
     ) private view returns (bytes memory packed) {
         uint256 start = 0;
-        while (start < calls.length && _isUpdate(calls[start], assets)) ++start;
+        while (start < calls.length && _isUpdate(calls[start], assets, _cashSource(header))) ++start;
 
         uint256 others = 0;
         for (uint256 i = start; i < calls.length; ++i) {
@@ -632,7 +661,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         // is one leg set up by approvals only.
         if (others < 2) return packed;
 
-        Venues memory venues = _venues(config, catalog, Catalog.assetCount(catalog));
+        Venues memory venues = _venues(config, catalog, header.assets);
         bool needsAdapter = false;
         for (uint256 i = start; i < calls.length; ++i) {
             if (ApproveCalls.isApprove(calls[i].data)) continue;
@@ -684,18 +713,14 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // Internal: bytes
     // ---------------------------------------------------------------------------------------------
 
-    /// @dev Whether `token` is one of the agent's tradable assets, its position, and whether it's priced.
-    function _indexOf(Assets memory assets, address token, uint256 tradable)
-        private
-        pure
-        returns (bool, uint256, bool)
-    {
+    /// @dev Whether `token` is one of the agent's tradable assets, and whether it's priced.
+    function _tradableAsset(Assets memory assets, address token, uint256 tradable) private pure returns (bool, bool) {
         for (uint256 i; i < assets.count; ++i) {
             uint256 entryAt = _at(assets, i);
             if (Catalog.tokenAt(assets.table, entryAt) != token) continue;
-            return ((tradable >> i) & 1 == 1, i, Catalog.kindAt(assets.table, entryAt) != Catalog.UNPRICED);
+            return ((tradable >> i) & 1 == 1, Catalog.kindAt(assets.table, entryAt) != Catalog.UNPRICED);
         }
-        return (false, 0, false);
+        return (false, false);
     }
 
     /// @dev Whether `token` is one of the agent's assets, tradable or not.

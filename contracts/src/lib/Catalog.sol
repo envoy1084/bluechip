@@ -175,11 +175,6 @@ library Catalog {
         return read(catalog, HEADER + first * ASSET, (last - first + 1) * ASSET);
     }
 
-    /// @notice The catalog's cash token.
-    function cash(address catalog) internal view returns (address) {
-        return _address(read(catalog, 3, 20), 0);
-    }
-
     /// @notice The token of the asset entry at `offset` of `data`.
     function tokenAt(bytes memory data, uint256 offset) internal pure returns (address) {
         return _address(data, offset);
@@ -210,11 +205,6 @@ library Catalog {
             source: _address(data, offset + 23),
             feedDecimals: _u8(data, offset + 43)
         });
-    }
-
-    /// @notice The catalog's asset count.
-    function assetCount(address catalog) internal view returns (uint256) {
-        return _u8(read(catalog, 1, 1), 0);
     }
 
     /// @notice The `index`th venue: its adapter, its target, whether it's opaque, and where its settings are, given

@@ -8,7 +8,8 @@ import {TradeMath} from "../lib/TradeMath.sol";
 /// @notice What the agent loses to prices, decaying linearly over its window, stays within a budget. The rule set
 /// keeps each agent's ledger; this decides its next value.
 /// @dev A dollar budget, not a share of the portfolio: it needs no valuation of assets that didn't move, so it runs in
-/// the traded scope, and it can't grow with money the agent doesn't manage.
+/// the traded scope, and it can't grow with money the agent doesn't manage. The ledger refills as it decays: an agent
+/// that keeps it full loses up to about twice the budget over one window, and never more than the budget at once.
 library SlippageBudget {
     /// @notice The budget (USD × 1e18) and the window losses decay over, in seconds.
     struct Config {

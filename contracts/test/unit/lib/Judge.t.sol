@@ -232,6 +232,8 @@ contract JudgeTest is Test {
         assertTrue(judge.needsPrice(i, moved), "moved");
         i.portfolio = true;
         assertTrue(judge.needsPrice(i, heldStill), "held still, portfolio scope");
+        heldStill.priced = false;
+        assertFalse(judge.needsPrice(i, heldStill), "unpriced, held still, portfolio scope");
     }
 
     /// @dev Cash before and after, and STOCK's balance before and after, both ways, every price live and open.

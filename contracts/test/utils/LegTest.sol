@@ -7,6 +7,7 @@ import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {Catalog} from "../../src/lib/Catalog.sol";
 import {GuardTest} from "./GuardTest.sol";
 import {TestPermit2, TestPermitRouter, TestPermitVenue, TestVault, TestVaultVenue} from "./LegStandIns.sol";
+import {Rules} from "./Rules.sol";
 import {TradeCalls} from "./TradeCalls.sol";
 
 /// @notice `GuardTest` with a catalog listing legs of every shape beside its own: a router that pulls through Permit2
@@ -63,6 +64,10 @@ abstract contract LegTest is GuardTest {
         init.tradable = 0xB;
         init.venues = new uint8[](2);
         (init.venues[0], init.venues[1]) = (SLIPSTREAM, venue);
+        // The vault's shares are unpriced: unit limits bound their sales.
+        uint128[] memory limits = new uint128[](4);
+        (limits[0], limits[1], limits[2], limits[3]) = (1e20, 1e20, 1e20, 1e20);
+        init.ruleSets[0].rules = abi.encodePacked(init.ruleSets[0].rules, Rules.unitLimits(limits, limits));
     }
 
     /// @dev Buying stock 0 with `cost` USDC through Permit2: approving Permit2, allowing the router, the swap.

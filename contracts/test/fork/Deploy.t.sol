@@ -11,7 +11,7 @@ import {Preflight} from "../../script/lib/Preflight.sol";
 /// @notice `Deploy.s.sol` against Base itself (a fork at the fixtures' block), as a dry run of the mainnet deploy: its
 /// pre-flight checks pass on the real node, and it deploys every contract at its predicted address, once.
 contract DeployForkTest is Test {
-    uint256 internal constant BLOCK = 63_237_720;
+    uint256 internal constant BLOCK = 64_095_120;
 
     function setUp() public {
         vm.createSelectFork("base", BLOCK);

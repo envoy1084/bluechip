@@ -9,8 +9,12 @@ uint256 constant NEEDS_PORTFOLIO = 1;
 uint256 constant NEEDS_ALL_PRICED = 2;
 /// @dev The rules value what the agent trades: each tradable asset must be priced.
 uint256 constant NEEDS_TRADABLE_PRICED = 4;
-/// @dev The rules bound what the agent loses to prices, across trades or per trade: what an opaque venue needs.
+/// @dev The rules bound what the agent loses to prices across operations (a ledger over time, not a share of each
+/// trade, which an agent repeats as often as it likes): what an opaque venue needs, and what bounds a priced sale.
 uint256 constant BOUNDS_LOSS = 1;
+/// @dev The rules bound how much of each of the agent's assets moves in a day, in its own units: what bounds a sale
+/// without a price.
+uint256 constant BOUNDS_UNITS = 2;
 
 /// @notice A set of rules an agent's operations must keep: `TradeGuard` hands it each operation's outcome after the
 /// calls ran. Immutable and without an owner; an agent's configuration names the set and its rules' settings, signed

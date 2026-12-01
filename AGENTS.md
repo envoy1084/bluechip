@@ -594,7 +594,7 @@ account's owner signs:
 An **agent's configuration** (`lib/AgentConfig.sol`, signed at its lock and at each change, content-addressed) names its
 catalog and the assets (up to 32, some tradable) and venues (up to 16) it uses from it, its direction (buy, sell or
 both), its scope (what it trades, or the whole portfolio), how old a price may be, the most legs per operation, the most
-cash per asset per operation and per UTC day, and its rule sets. Values are USD × 1e18; amounts are raw in each token's
+cash per operation and per UTC day, and its rule sets. Values are USD × 1e18; amounts are raw in each token's
 decimals.
 
 What the guard keeps whatever an adapter or rule set says: a setup touches the agent's tokens only to approve the leg's
