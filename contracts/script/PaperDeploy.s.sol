@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {Script, console2} from "forge-std/Script.sol";
 
-import {TradeGuard} from "../src/TradeGuard.sol";
+import {Catalogs} from "../src/Catalogs.sol";
 import {ContractSpec, Contracts} from "./config/Contracts.sol";
 import {ListedStock, PaperListing} from "./config/PaperListing.sol";
 import {PaperAddresses, PaperExchange, SeedPrices} from "./lib/PaperExchange.sol";
@@ -43,9 +43,9 @@ contract PaperDeploy is Script {
             console2.log(specs[i].label, Contracts.deploy(specs[i]));
         }
         address[3] memory adapters =
-            [Contracts.addressOf(specs[2]), Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4])];
+            [Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4]), Contracts.addressOf(specs[5])];
         address catalog =
-            TradeGuard(Contracts.addressOf(specs[0])).publish(abi.encode(PaperExchange.catalog(paper, adapters)));
+            Catalogs(Contracts.addressOf(specs[0])).publish(abi.encode(PaperExchange.catalog(paper, adapters)));
         vm.stopBroadcast();
 
         console2.log("paper catalog", catalog);

@@ -96,7 +96,7 @@ library Judge {
         outcome.priced = priced;
         outcome.time = input.time;
 
-        Holding[] memory holdings = new Holding[](input.assets.length);
+        Holding[] memory holdings = _room(input.assets.length);
         uint256 count = 0;
         if (!priced) {
             for (uint256 i; i < input.assets.length; ++i) {
@@ -153,6 +153,16 @@ library Judge {
             Asset memory asset = input.assets[i];
             if (asset.afterward == asset.before) continue;
             if (asset.priced || !(allUp || allDown) || !cashOpposite) revert UnpricedMove(asset.token);
+        }
+    }
+
+    /// @dev Room for `length` pointers, without the zeroed struct `new` builds for each: every slot used is set before
+    /// it's read, and `_cut` sets the length to those.
+    function _room(uint256 length) private pure returns (Holding[] memory holdings) {
+        assembly ("memory-safe") {
+            holdings := mload(0x40)
+            mstore(holdings, length)
+            mstore(0x40, add(holdings, shl(5, add(length, 1))))
         }
     }
 

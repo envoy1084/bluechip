@@ -20,6 +20,7 @@ import {ISessionValidator} from "namera/smart-sessions/interfaces/ISessionValida
 
 import {SessionHook} from "namera/hooks/SessionHook.sol";
 
+import {Catalogs} from "../../src/Catalogs.sol";
 import {TradeGuard} from "../../src/TradeGuard.sol";
 import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {Catalog} from "../../src/lib/Catalog.sol";
@@ -46,6 +47,7 @@ abstract contract AccountTest is Test {
 
     IEntryPoint internal entryPoint = IEntryPoint(Base.ENTRY_POINT);
     ISmartSession internal smartSession = ISmartSession(Base.SMART_SESSION);
+    Catalogs internal catalogs;
     TradeGuard internal guard;
     StandardRules internal rules;
     SlipstreamVenue internal slipstream;
@@ -82,7 +84,8 @@ abstract contract AccountTest is Test {
     }
 
     function deployContracts() internal {
-        guard = new TradeGuard();
+        catalogs = new Catalogs();
+        guard = new TradeGuard(catalogs);
         rules = new StandardRules();
         slipstream = new SlipstreamVenue();
         kyber = new KyberVenue();
@@ -90,7 +93,7 @@ abstract contract AccountTest is Test {
     }
 
     function publish(Catalog.Init memory init) internal returns (address) {
-        return guard.publish(abi.encode(init));
+        return catalogs.publish(abi.encode(init));
     }
 
     function createAccount(address accountOwner) internal returns (address) {

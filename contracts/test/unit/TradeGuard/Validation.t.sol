@@ -165,7 +165,7 @@ contract ValidationTest is GuardTest {
         Catalog.Init memory init = catalogInit();
         init.venues[SLIPSTREAM].adapter = address(new RevertingVenue());
         AgentConfig.Init memory agent = trader();
-        agent.catalog = guard.publish(abi.encode(init));
+        agent.catalog = catalogs.publish(abi.encode(init));
         configure(agent);
 
         assertEq(validate(buy(address(stocks[0]), 100e6, 1e8)), VALIDATION_FAILED);

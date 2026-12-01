@@ -233,10 +233,10 @@ library Catalog {
         }
     }
 
-    function _checkTokens(Asset[] memory listed, address cash) private pure {
+    function _checkTokens(Asset[] memory listed, address cashToken) private pure {
         for (uint256 i; i < listed.length; ++i) {
             address token = listed[i].token;
-            if (token == address(0) || token == cash) revert InvalidAsset(token);
+            if (token == address(0) || token == cashToken) revert InvalidAsset(token);
             for (uint256 j; j < i; ++j) {
                 if (listed[j].token == token) revert InvalidAsset(token);
             }

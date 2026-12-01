@@ -9,6 +9,7 @@ import {VALIDATION_FAILED, VALIDATION_SUCCESS} from "namera/policies/lib/PolicyB
 import {PolicyStorage} from "namera/policies/lib/PolicyStorage.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
+import {Catalogs} from "./Catalogs.sol";
 import {IPriceSource} from "./interfaces/IPriceSource.sol";
 import {
     BOUNDS_LOSS,
@@ -32,11 +33,11 @@ import {TokenReads} from "./lib/TokenReads.sol";
 /// its catalog's cash or each other, through its venues, with exact approvals, every output paid to the account,
 /// within the most cash per asset per operation and per UTC day; after the calls, the guard measures what moved,
 /// values it when every asset that moved is priced, and runs the agent's rule sets.
-/// @dev Everything that varies is outside this contract: a catalog (published once through `publish`) lists a chain's
+/// @dev Everything that varies is outside this contract: a catalog (published once in `Catalogs`) lists a chain's
 /// cash, assets, prices and venues; venue adapters read swap calls; price sources price what Chainlink doesn't; rule
 /// sets judge outcomes. An agent's configuration (`AgentConfig`, signed by the account's owner when the agent is
-/// locked: no admin key) pins all of them by address. Configurations and catalogs are content-addressed
-/// (`ConfigStore`): deploying one is execution-only, so sessions are configured by owner operations, never in enable
+/// locked: no admin key) pins all of them by address. Configurations are content-addressed (`ConfigStore`), as
+/// catalogs are by `Catalogs`: deploying one is execution-only, so sessions are configured by owner operations, never in enable
 /// mode; validation only reads them.
 ///
 /// Both slots read the same stored configuration, so what validation allows and what the guard measures can't
@@ -65,10 +66,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     /// @dev Each agent's cash spent in its latest charged day, per account: `day << 128 | spent`.
     mapping(bytes32 key => mapping(address account => uint256 word)) internal $spent;
 
-    /// @notice Whether a catalog was published here, so agents may point at it.
-    mapping(address catalog => bool) public isCatalog;
-
-    event CatalogPublished(address indexed catalog);
+    /// @notice Where catalogs are published: an agent may only point at one published there.
+    Catalogs public immutable CATALOGS;
 
     error CatalogNotPublished(address catalog);
     /// @notice An agent's asset or venue index isn't in its catalog.
@@ -84,6 +83,12 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     /// @notice The agent spent more cash today than its daily budget.
     error OverDailyCash();
 
+    // Deployed only by `contracts deploy`, with `Catalogs`' address, the same on every network.
+    // forge-lint: disable-next-line(missing-zero-check)
+    constructor(Catalogs catalogs) {
+        CATALOGS = catalogs;
+    }
+
     /// @inheritdoc IPolicy
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
         return interfaceId == type(IUserOpPolicy).interfaceId || interfaceId == type(IExecutionPolicy).interfaceId
@@ -94,24 +99,15 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // Catalogs and configurations
     // ---------------------------------------------------------------------------------------------
 
-    /// @notice Publishes a catalog: validates `initData` (`abi.encode(Catalog.Init)`), stores it once, and lets agents
-    /// point at it. Anyone may publish; publishing the same catalog again changes nothing.
-    function publish(bytes calldata initData) external returns (address catalog) {
-        catalog = ConfigStore.store(Catalog.pack(initData));
-        if (isCatalog[catalog]) return catalog;
-        isCatalog[catalog] = true;
-        emit CatalogPublished(catalog);
-    }
-
     /// @inheritdoc IPolicy
     /// @dev `initData` is `abi.encode(AgentConfig.Init)`, checked against its catalog and its rule sets. Both slots
     /// are initialized with the same configuration, which is stored once.
     function initializeWithMultiplexer(address account, bytes32 configId, bytes calldata initData) external {
         (bytes memory packed, AgentConfig.Init memory init) = AgentConfig.pack(initData);
         (address pointer, bool stored) = ConfigStore.find(packed);
-        // Only this contract deploys at its content addresses, and it stores an agent's configuration only once
-        // checked here (a catalog's bytes start with another version byte): bytes already stored were checked, against
-        // a catalog, adapters and rule sets that never change, so the other slot and an unchanged renewal skip it.
+        // Only this contract deploys at its content addresses, and it stores a configuration only once checked here:
+        // bytes already stored were checked, against a catalog, adapters and rule sets that never change, so the other
+        // slot and an unchanged renewal skip it.
         if (!stored) {
             _checkAgainstCatalog(init);
             ConfigStore.write(packed);
@@ -131,6 +127,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     /// @notice What `account`'s agent has spent in cash on the UTC day containing `time`, as `hook` charged it.
     function spent(bytes32 agent, address hook, address account, uint256 time) external view returns (uint256) {
         uint256 word = $spent[PolicyStorage.configKey(agent, hook)][account];
+        // The low half of a ledger word is the amount.
+        // forge-lint: disable-next-line(unsafe-typecast)
         return word >> 128 == time / DAY ? uint128(word) : 0;
     }
 
@@ -243,7 +241,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     /// @dev The configuration's catalog is published, its indices are in it, its rule sets accept their rules and get
     /// what they need, and an opaque venue comes with a rule bounding loss.
     function _checkAgainstCatalog(AgentConfig.Init memory init) private view {
-        if (!isCatalog[init.catalog]) revert CatalogNotPublished(init.catalog);
+        if (!CATALOGS.isCatalog(init.catalog)) revert CatalogNotPublished(init.catalog);
         Catalog.Header memory header = Catalog.header(init.catalog);
 
         IRuleSet.AssetInfo[] memory infos = new IRuleSet.AssetInfo[](init.assets.length);
@@ -385,7 +383,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     {
         uint256 tradable = AgentConfig.tradable(config);
         uint8 mode = AgentConfig.mode(config);
-        (bool inIsAsset, uint256 inIndex, bool inPriced) = _indexOf(assets, swap.tokenIn, tradable);
+        (bool inIsAsset,, bool inPriced) = _indexOf(assets, swap.tokenIn, tradable);
         (bool outIsAsset, uint256 outIndex, bool outPriced) = _indexOf(assets, swap.tokenOut, tradable);
 
         if (swap.tokenIn == cash && outIsAsset) {
@@ -409,6 +407,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         if (!hasTime) return true;
         bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), AgentConfig.hook(config));
         uint256 word = $spent[key][userOp.sender];
+        // The low half of a ledger word is the amount.
+        // forge-lint: disable-next-line(unsafe-typecast)
         uint256 used = word >> 128 == time / DAY ? uint128(word) : 0;
         return used + buys <= AgentConfig.dailyCash(config);
     }
@@ -435,7 +435,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
 
         uint256 measured = _measured(config);
         uint256 tradable = AgentConfig.tradable(config);
-        input.assets = new Judge.Asset[](assets.count);
+        input.assets = _room(assets.count);
         uint256 count = 0;
         for (uint256 i; i < assets.count; ++i) {
             if ((measured >> i) & 1 == 0) continue;
@@ -460,12 +460,24 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         }
     }
 
+    /// @dev Room for `length` pointers, without the zeroed struct `new` builds for each: `_measure` sets every slot it
+    /// keeps and cuts the length to those.
+    function _room(uint256 length) private pure returns (Judge.Asset[] memory list) {
+        assembly ("memory-safe") {
+            list := mload(0x40)
+            mstore(list, length)
+            mstore(0x40, add(list, shl(5, add(length, 1))))
+        }
+    }
+
     /// @dev Charges the cash the operation spent to the agent's day, reverting past its daily budget.
     function _chargeDailyCash(bytes memory config, bytes32 key, address account, Judge.Input memory input) private {
         if (input.cashAfter >= input.cashBefore) return;
         uint256 cost = input.cashBefore - input.cashAfter;
         uint256 day = input.time / DAY;
         uint256 word = $spent[key][account];
+        // The low half of a ledger word is the amount.
+        // forge-lint: disable-next-line(unsafe-typecast)
         uint256 used = (word >> 128 == day ? uint128(word) : 0) + cost;
         if (used > AgentConfig.dailyCash(config)) revert OverDailyCash();
         // At most the daily budget, a `uint128` (checked above).

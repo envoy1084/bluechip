@@ -18,6 +18,8 @@ contract ZeroExVenue is IVenue {
 
     /// @inheritdoc IVenue
     function validateSettings(address, bytes calldata settings) external pure {
+        // Twenty bytes, an address (checked just here).
+        // forge-lint: disable-next-line(unsafe-typecast)
         if (settings.length != 20 || address(bytes20(settings)) == address(0)) revert InvalidSettings();
     }
 
@@ -30,6 +32,8 @@ contract ZeroExVenue is IVenue {
         bytes memory call = data;
         if (CallArgs.selector(call) != ZeroExCalls.EXEC) return (false, swap);
         Leg memory leg;
+        // The settings are the Settler's 20 bytes (checked at publish).
+        // forge-lint: disable-next-line(unsafe-typecast)
         (ok, leg) = ZeroExCalls.exec(call, account, address(bytes20(settings)));
         if (ok) swap = Swap(leg.tokenIn, leg.tokenOut, leg.amountIn, target);
     }

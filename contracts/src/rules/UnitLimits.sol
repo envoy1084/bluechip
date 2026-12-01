@@ -36,6 +36,8 @@ library UnitLimits {
     {
         if (amount > perOperation) revert OverOperationUnits(token);
         uint256 day = time / DAY;
+        // The low half of a ledger word is the amount.
+        // forge-lint: disable-next-line(unsafe-typecast)
         uint256 used = word >> 128 == day ? uint128(word) : 0;
         if (used + amount > perDay) revert OverDailyUnits(token);
         return day << 128 | (used + amount);

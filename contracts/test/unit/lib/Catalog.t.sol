@@ -9,7 +9,7 @@ import {GuardTest} from "../../utils/GuardTest.sol";
 import {CatalogHarness} from "../../utils/Harnesses.sol";
 import {TestFeed} from "../../utils/StandIns.sol";
 
-/// @notice Publishing a catalog through `TradeGuard.publish`: what it reads back, and what it refuses.
+/// @notice Publishing a catalog through `Catalogs.publish`: what it reads back, and what it refuses.
 contract CatalogTest is GuardTest {
     CatalogHarness internal reader = new CatalogHarness();
 
@@ -67,20 +67,20 @@ contract CatalogTest is GuardTest {
         Catalog.Init memory init = catalogInit();
         feeds[0].setDecimals(6);
 
-        address published = guard.publish(abi.encode(init));
+        address published = catalogs.publish(abi.encode(init));
 
         assertEq(reader.asset(published, STOCK0).feedDecimals, 6);
     }
 
     function test_publishingMarksTheCatalog() public {
-        assertTrue(guard.isCatalog(catalog), "published");
-        assertFalse(guard.isCatalog(makeAddr("anything else")), "anything else");
+        assertTrue(catalogs.isCatalog(catalog), "published");
+        assertFalse(catalogs.isCatalog(makeAddr("anything else")), "anything else");
     }
 
     function test_publishingTheSameCatalogAgainChangesNothing() public {
         vm.recordLogs();
 
-        address again = guard.publish(abi.encode(catalogInit()));
+        address again = catalogs.publish(abi.encode(catalogInit()));
 
         assertEq(again, catalog, "the same address");
         Vm.Log[] memory logs = vm.getRecordedLogs();
@@ -92,7 +92,7 @@ contract CatalogTest is GuardTest {
         init.version = 1;
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.UnsupportedVersion.selector, 1));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_noCashTokenIsRefused() public {
@@ -100,7 +100,7 @@ contract CatalogTest is GuardTest {
         init.cash = address(0);
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidAsset.selector, address(0)));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_cashListedAsAnAssetIsRefused() public {
@@ -108,7 +108,7 @@ contract CatalogTest is GuardTest {
         init.assets[2].token = address(usdc);
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidAsset.selector, address(usdc)));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_anAssetListedTwiceIsRefused() public {
@@ -116,7 +116,7 @@ contract CatalogTest is GuardTest {
         init.assets[4].token = address(stocks[0]);
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidAsset.selector, address(stocks[0])));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_aPricedAssetWithoutAFeedIsRefused() public {
@@ -124,7 +124,7 @@ contract CatalogTest is GuardTest {
         init.assets[0].price.source = address(0);
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidPrice.selector, address(stocks[0])));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_anUnpricedAssetWithASourceIsRefused() public {
@@ -132,7 +132,7 @@ contract CatalogTest is GuardTest {
         init.assets[UNPRICED].price.source = address(source);
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidPrice.selector, address(unpriced)));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_anUnknownPriceKindIsRefused() public {
@@ -140,7 +140,7 @@ contract CatalogTest is GuardTest {
         init.assets[0].price.kind = 3;
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidPrice.selector, address(stocks[0])));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_unknownMarketHoursAreRefused() public {
@@ -148,7 +148,7 @@ contract CatalogTest is GuardTest {
         init.assets[0].price.marketHours = 2;
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidPrice.selector, address(stocks[0])));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_aFeedWithMoreThan18DecimalsIsRefused() public {
@@ -156,7 +156,7 @@ contract CatalogTest is GuardTest {
         feeds[1].setDecimals(19);
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidPrice.selector, address(stocks[1])));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_aTokenWithoutDecimalsIsRefused() public {
@@ -165,7 +165,7 @@ contract CatalogTest is GuardTest {
         init.assets[0].token = noToken;
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidDecimals.selector, noToken));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_aVenueWithoutAnAdapterIsRefused() public {
@@ -173,7 +173,7 @@ contract CatalogTest is GuardTest {
         init.venues[1].adapter = address(0);
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidVenue.selector, kyberRouter));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_theSameVenueListedTwiceIsRefused() public {
@@ -181,7 +181,7 @@ contract CatalogTest is GuardTest {
         init.venues[2] = init.venues[1];
 
         vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidVenue.selector, kyberRouter));
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_settingsTheAdapterRefusesAreRefused() public {
@@ -189,7 +189,7 @@ contract CatalogTest is GuardTest {
         init.venues[2].settings = "";
 
         vm.expectRevert(IVenue.InvalidSettings.selector);
-        guard.publish(abi.encode(init));
+        catalogs.publish(abi.encode(init));
     }
 
     function test_aCatalogPricingCashReadsBackItsFeed() public {
@@ -197,7 +197,7 @@ contract CatalogTest is GuardTest {
         TestFeed cashFeed = new TestFeed();
         init.cashPrice = Catalog.Price(Catalog.CHAINLINK, Catalog.ALWAYS, address(cashFeed));
 
-        Catalog.Header memory header = reader.header(guard.publish(abi.encode(init)));
+        Catalog.Header memory header = reader.header(catalogs.publish(abi.encode(init)));
 
         assertEq(header.cash.kind, Catalog.CHAINLINK, "cash on a feed");
         assertEq(header.cash.source, address(cashFeed), "its feed");

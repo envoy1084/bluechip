@@ -143,8 +143,8 @@ contract AgentConfigTest is GuardTest {
         assertRefused(init, abi.encodeWithSelector(AgentConfig.InvalidRuleSet.selector, address(rules)));
     }
 
-    function assertRefused(AgentConfig.Init memory init, bytes memory error) internal {
-        vm.expectRevert(error);
+    function assertRefused(AgentConfig.Init memory init, bytes memory expected) internal {
+        vm.expectRevert(expected);
         harness.pack(abi.encode(init));
     }
 

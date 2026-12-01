@@ -6,6 +6,7 @@ import {ERC4337} from "solady/accounts/ERC4337.sol";
 
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
+import {Catalogs} from "../../src/Catalogs.sol";
 import {TradeGuard} from "../../src/TradeGuard.sol";
 import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {Catalog} from "../../src/lib/Catalog.sol";
@@ -31,13 +32,19 @@ contract TradeGuardGasTest is Test {
     uint256 internal constant NOW = 1_796_040_000;
     bytes32 internal constant SESSION = keccak256("session");
 
-    TradeGuard internal guard = new TradeGuard();
+    Catalogs internal catalogs = new Catalogs();
+    TradeGuard internal guard = new TradeGuard(catalogs);
     StandardRules internal rules = new StandardRules();
     TestRouter internal swapRouter = new TestRouter();
     TestToken internal usdc = new TestToken("USDC", 6);
-    TestToken[4] internal stocks;
+    TestToken[] internal stocks;
     GuardRunner internal runner;
     address internal catalog;
+
+    /// @dev How many stocks the catalog lists and the stock picker values.
+    function stockCount() internal pure virtual returns (uint256) {
+        return 4;
+    }
 
     function setUp() public {
         vm.warp(NOW);
@@ -51,10 +58,10 @@ contract TradeGuardGasTest is Test {
         sequencer.set(0, NOW - 2 hours, NOW - 2 hours);
         init.sequencerFeed = address(sequencer);
         init.sequencerGrace = 1 hours;
-        init.assets = new Catalog.Asset[](4);
+        init.assets = new Catalog.Asset[](stockCount());
         bytes memory pools = abi.encodePacked(uint8(3));
-        for (uint256 i; i < 4; ++i) {
-            stocks[i] = new TestToken(string.concat("STOCK", vm.toString(i)), 8);
+        for (uint256 i; i < stockCount(); ++i) {
+            stocks.push(new TestToken(string.concat("STOCK", vm.toString(i)), 8));
             TestFeed feed = new TestFeed();
             feed.set(100e8, NOW - 60, NOW - 60);
             init.assets[i] =
@@ -64,28 +71,32 @@ contract TradeGuardGasTest is Test {
         init.venues = new Catalog.Venue[](2);
         init.venues[0] = Catalog.Venue(address(new SlipstreamVenue()), address(swapRouter), pools);
         init.venues[1] = Catalog.Venue(address(new KyberVenue()), makeAddr("kyber router"), "");
-        catalog = guard.publish(abi.encode(init));
+        catalog = catalogs.publish(abi.encode(init));
 
         usdc.mint(address(runner), 1000e6);
         stocks[0].mint(address(runner), 2e8);
         stocks[1].mint(address(runner), 1e8);
+        // Beyond the baseline's four, every stock is held: the portfolio scope prices each.
+        for (uint256 i = 4; i < stockCount(); ++i) {
+            stocks[i].mint(address(runner), 1e8);
+        }
         swapRouter.setRate(address(usdc), address(stocks[0]), 1e8, 100e6);
     }
 
-    function test_aTradersBuy() public {
+    function test_aTradersBuy() public virtual {
         measureBuy("traderBuy", trader());
     }
 
-    function test_aStockPickersBuy() public {
+    function test_aStockPickersBuy() public virtual {
         measureBuy("stockPickerBuy", stockPicker());
     }
 
-    function test_enablingAStockPicker() public {
+    function test_enablingAStockPicker() public virtual {
         vm.snapshotValue("enableStockPicker", runner.configure(guard, SESSION, abi.encode(stockPicker())));
     }
 
     /// @dev Both of a session's slots, as enabling a session installs them: the second finds the configuration stored.
-    function test_enablingAStockPickerInBothSlots() public {
+    function test_enablingAStockPickerInBothSlots() public virtual {
         bytes memory init = abi.encode(stockPicker());
         uint256 validation = runner.configure(guard, SESSION, init);
         uint256 execution = runner.configure(guard, keccak256("execution slot"), init);
@@ -103,8 +114,10 @@ contract TradeGuardGasTest is Test {
         init.scope = AgentConfig.TRADED;
         init.prices = AgentConfig.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
         init.maxPairs = 4;
-        init.assets = new uint8[](4);
-        (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) = (0, 1, 2, 3);
+        init.assets = new uint8[](stockCount());
+        for (uint256 i; i < stockCount(); ++i) {
+            init.assets[i] = uint8(i);
+        }
         init.tradable = 0x7;
         init.venues = new uint8[](2);
         (init.venues[0], init.venues[1]) = (0, 1);
@@ -154,6 +167,20 @@ contract TradeGuardGasTest is Test {
     }
 }
 
+/// @notice The same stock picker valuing 13 stocks, each held, as Base lists them: what the portfolio scope costs per
+/// asset. Recorded in `snapshots/PortfolioGasTest.json`.
+contract PortfolioGasTest is TradeGuardGasTest {
+    function stockCount() internal pure override returns (uint256) {
+        return 13;
+    }
+
+    function test_aTradersBuy() public override {}
+
+    function test_enablingAStockPicker() public override {}
+
+    function test_enablingAStockPickerInBothSlots() public override {}
+}
+
 /// @notice `TradeGuard`'s validation gas per shape for Momentum (`Agents.momentum`), from cold storage as in an
 /// operation (each test is its own transaction: `--isolate`), as the baseline before the v1 rewrite measured
 /// `TradePolicy` (`research/gas-baseline/TradePolicyGasTest.json`). Recorded in `snapshots/ValidationGasTest.json`.
@@ -163,7 +190,8 @@ contract ValidationGasTest is Test {
     bytes32 internal constant SESSION = keccak256("session");
     address internal constant SMART_SESSIONS = 0x32651a86C9da0C494f6DE9F0A681c5f083f999f4;
 
-    TradeGuard internal guard = new TradeGuard();
+    Catalogs internal catalogs = new Catalogs();
+    TradeGuard internal guard = new TradeGuard(catalogs);
     address internal account = makeAddr("account");
 
     function setUp() public {
@@ -177,7 +205,7 @@ contract ValidationGasTest is Test {
         }
         Agents.Adapters memory adapters =
             Agents.Adapters(address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue()));
-        address catalog = guard.publish(abi.encode(Agents.catalog(adapters, address(0), feeds)));
+        address catalog = catalogs.publish(abi.encode(Agents.catalog(adapters, address(0), feeds)));
         bytes memory momentum = abi.encode(Agents.momentum(catalog, address(new StandardRules()), makeAddr("hook")));
         vm.prank(SMART_SESSIONS);
         guard.initializeWithMultiplexer(account, SESSION, momentum);

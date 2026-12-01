@@ -6,6 +6,7 @@ import {ERC4337} from "solady/accounts/ERC4337.sol";
 
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
+import {Catalogs} from "../../src/Catalogs.sol";
 import {TradeGuard} from "../../src/TradeGuard.sol";
 import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {Catalog} from "../../src/lib/Catalog.sol";
@@ -39,6 +40,7 @@ abstract contract GuardTest is Test {
     uint8 internal constant KYBER = 1;
     uint8 internal constant ZEROX = 2;
 
+    Catalogs internal catalogs;
     TradeGuard internal guard;
     StandardRules internal rules;
     SlipstreamVenue internal slipstream;
@@ -63,7 +65,8 @@ abstract contract GuardTest is Test {
 
     function setUp() public virtual {
         vm.warp(NOW);
-        guard = new TradeGuard();
+        catalogs = new Catalogs();
+        guard = new TradeGuard(catalogs);
         rules = new StandardRules();
         slipstream = new SlipstreamVenue();
         kyber = new KyberVenue();
@@ -84,7 +87,7 @@ abstract contract GuardTest is Test {
         sequencer = new TestFeed();
         sequencer.set(0, NOW - 2 hours, NOW - 2 hours);
 
-        catalog = guard.publish(abi.encode(catalogInit()));
+        catalog = catalogs.publish(abi.encode(catalogInit()));
         usdc.mint(account, 10_000e6);
     }
 

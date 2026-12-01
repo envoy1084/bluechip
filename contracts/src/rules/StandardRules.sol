@@ -102,6 +102,8 @@ contract StandardRules is IRuleSet {
         returns (uint256 used, uint256 updatedAt)
     {
         uint256 word = $slippage[guard][key][account];
+        // The low half of a ledger word is the amount.
+        // forge-lint: disable-next-line(unsafe-typecast)
         return (uint128(word), word >> 128);
     }
 
@@ -112,6 +114,8 @@ contract StandardRules is IRuleSet {
         returns (uint256)
     {
         uint256 word = $units[guard][key][index][account];
+        // The low half of a ledger word is the amount.
+        // forge-lint: disable-next-line(unsafe-typecast)
         return word >> 128 == day ? uint128(word) : 0;
     }
 
@@ -134,7 +138,12 @@ contract StandardRules is IRuleSet {
             if (!outcome.priced || outcome.lost == 0) return;
             uint256 word = $slippage[msg.sender][key][account];
             uint256 used = SlippageBudget.charge(
-                uint128(word), word >> 128, outcome, SlippageBudget.Config(_u128(body, 0), _u32(body, 16))
+                // The low half of a ledger word is the amount.
+                // forge-lint: disable-next-line(unsafe-typecast)
+                uint128(word),
+                word >> 128,
+                outcome,
+                SlippageBudget.Config(_u128(body, 0), _u32(body, 16))
             );
             $slippage[msg.sender][key][account] = outcome.time << 128 | used;
         } else {

@@ -17,8 +17,10 @@ contract ContractsTest is Test {
         for (uint256 i = 0; i < specs.length; ++i) {
             assertEq(Contracts.deploy(specs[i]), Contracts.addressOf(specs[i]), specs[i].label);
         }
-        assertEq(TradeGuard(Contracts.addressOf(specs[0])).DAY(), 1 days, "the guard");
-        assertEq(RecoveryDelayPolicy(Contracts.addressOf(specs[5])).MULTIPLEXER(), Contracts.SMART_SESSION);
+        assertEq(
+            address(TradeGuard(Contracts.addressOf(specs[1])).CATALOGS()), Contracts.addressOf(specs[0]), "the guard"
+        );
+        assertEq(RecoveryDelayPolicy(Contracts.addressOf(specs[6])).MULTIPLEXER(), Contracts.SMART_SESSION);
     }
 
     function test_aSecondRunDeploysNothing() public {
@@ -38,11 +40,13 @@ contract ContractsTest is Test {
         }
     }
 
-    function test_noContractTakesANetworksAddress() public pure {
+    function test_noContractTakesANetworksAddress() public view {
         ContractSpec[] memory specs = Contracts.all();
+        bytes32 catalogs = keccak256(abi.encode(Contracts.addressOf(specs[0])));
+        bytes32 smartSessions = keccak256(abi.encode(Contracts.SMART_SESSION));
         for (uint256 i = 0; i < specs.length; ++i) {
-            bool smartSessionsOnly = keccak256(specs[i].args) == keccak256(abi.encode(Contracts.SMART_SESSION));
-            assertTrue(specs[i].args.length == 0 || smartSessionsOnly, specs[i].label);
+            bytes32 args = keccak256(specs[i].args);
+            assertTrue(specs[i].args.length == 0 || args == catalogs || args == smartSessions, specs[i].label);
         }
     }
 

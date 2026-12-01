@@ -11,7 +11,13 @@ library TradeMath {
     /// @dev What `amount` of a token with `decimals` is worth at `price` (USD × 1e18 per whole token), rounded down.
     /// Amounts stay under 2^128 and prices under 2^96 for any real token, so the product can't overflow.
     function valueOf(uint256 amount, uint256 price, uint256 decimals) internal pure returns (uint256) {
-        return amount * price / 10 ** decimals;
+        uint256 unit;
+        // A token's decimals are at most 36 (a catalog refuses more), so `10 ** decimals` can't overflow; unchecked, it
+        // is one `EXP`, where the checked form is a loop.
+        unchecked {
+            unit = 10 ** decimals;
+        }
+        return amount * price / unit;
     }
 
     /// @dev Whether `value` is at most `bps` of `total`, exactly.

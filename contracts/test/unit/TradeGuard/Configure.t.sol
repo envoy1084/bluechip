@@ -139,8 +139,8 @@ contract ConfigureTest is GuardTest {
         guard.initializeWithMultiplexer(account, SESSION, abi.encode(trader()));
     }
 
-    function assertRefused(AgentConfig.Init memory init, bytes memory error) internal {
-        vm.expectRevert(error);
+    function assertRefused(AgentConfig.Init memory init, bytes memory expected) internal {
+        vm.expectRevert(expected);
         vm.prank(SMART_SESSIONS);
         guard.initializeWithMultiplexer(account, SESSION, abi.encode(init));
     }

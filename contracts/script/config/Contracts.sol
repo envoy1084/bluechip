@@ -47,16 +47,17 @@ library Contracts {
         return Network(BASE, BASE_USDC, BASE_SEQUENCER_FEED, SEQUENCER_GRACE);
     }
 
-    /// @notice bluechip's contracts. None takes a network's address, so each is at the same address on every network:
-    /// what differs by network is a catalog, published through the guard.
-    function all() internal pure returns (ContractSpec[] memory specs) {
-        specs = new ContractSpec[](6);
-        specs[0] = ContractSpec("bluechip.trade-guard.v1", "TradeGuard.sol:TradeGuard", "");
-        specs[1] = ContractSpec("bluechip.standard-rules.v1", "StandardRules.sol:StandardRules", "");
-        specs[2] = ContractSpec("bluechip.slipstream-venue.v1", "SlipstreamVenue.sol:SlipstreamVenue", "");
-        specs[3] = ContractSpec("bluechip.kyber-venue.v1", "KyberVenue.sol:KyberVenue", "");
-        specs[4] = ContractSpec("bluechip.zerox-venue.v1", "ZeroExVenue.sol:ZeroExVenue", "");
-        specs[5] = ContractSpec(
+    /// @notice bluechip's contracts, `Catalogs` first. None takes a network's address (the guard takes `Catalogs'`, the
+    /// same everywhere), so each is at the same address on every network: what differs by network is a catalog.
+    function all() internal view returns (ContractSpec[] memory specs) {
+        specs = new ContractSpec[](7);
+        specs[0] = ContractSpec("bluechip.catalogs.v1", "Catalogs.sol:Catalogs", "");
+        specs[1] = ContractSpec("bluechip.trade-guard.v1", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[0])));
+        specs[2] = ContractSpec("bluechip.standard-rules.v1", "StandardRules.sol:StandardRules", "");
+        specs[3] = ContractSpec("bluechip.slipstream-venue.v1", "SlipstreamVenue.sol:SlipstreamVenue", "");
+        specs[4] = ContractSpec("bluechip.kyber-venue.v1", "KyberVenue.sol:KyberVenue", "");
+        specs[5] = ContractSpec("bluechip.zerox-venue.v1", "ZeroExVenue.sol:ZeroExVenue", "");
+        specs[6] = ContractSpec(
             "bluechip.recovery-delay-policy.v1",
             "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
             abi.encode(SMART_SESSION)

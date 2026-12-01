@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {SSTORE2} from "solady/utils/SSTORE2.sol";
 
 import {ContractSpec, Contracts} from "../../script/config/Contracts.sol";
+import {Catalogs} from "../../src/Catalogs.sol";
 import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {Catalog} from "../../src/lib/Catalog.sol";
 import {Agents} from "../utils/Agents.sol";
@@ -14,7 +15,7 @@ import {Rules} from "../utils/Rules.sol";
 import {TestFeed, TestToken} from "../utils/StandIns.sol";
 
 /// @notice Writes `test/encodings.json`: catalogs and agents' configurations as they're signed (`initData`), the bytes
-/// the guard packs them into, and where it stores them, from the contracts' own code at their deployed addresses.
+/// they're packed into, and where they're stored (a catalog by `Catalogs`, a configuration by the guard), from the contracts' own code at their deployed addresses.
 /// `packages/chain`'s encoders must give the same bytes for the same inputs, so neither side can drift from the other.
 /// @dev Base's tokens and feeds are stand-ins at their addresses, so the decimals the catalog reads are Base's: USDC
 /// 6, stocks 8, feeds 8.
@@ -35,7 +36,7 @@ contract EncodingsTest is Test {
             Contracts.deploy(all[i]);
             specs.push(all[i]);
         }
-        guard = Contracts.addressOf(all[0]);
+        guard = Contracts.addressOf(all[1]);
         vm.etch(Base.USDC, address(new TestToken("USDC", 6)).code);
         address[4] memory stocks = [Base.NVDA, Base.MSTR, Base.AAPL, Base.TSLA];
         address[4] memory feeds = [NVDA_FEED, MSTR_FEED, AAPL_FEED, TSLA_FEED];
@@ -49,9 +50,7 @@ contract EncodingsTest is Test {
     function test_writesTheSharedEncodings() public {
         Catalog.Init memory catalogInit = catalog();
         bytes memory catalogData = abi.encode(catalogInit);
-        (bool ok, bytes memory result) = guard.call(abi.encodeWithSignature("publish(bytes)", catalogData));
-        assertTrue(ok, "published");
-        address published = abi.decode(result, (address));
+        address published = Catalogs(Contracts.addressOf(specs[0])).publish(catalogData);
 
         string memory catalogs = "catalogs";
         string memory catalogsJson = _case(catalogs, "momentum", catalogData, _stored(published), published);
@@ -62,6 +61,7 @@ contract EncodingsTest is Test {
 
         string memory root = "encodings";
         vm.serializeAddress(root, "guard", guard);
+        vm.serializeAddress(root, "catalogs", Contracts.addressOf(specs[0]));
         vm.serializeString(root, "catalogs", catalogsJson);
         vm.writeJson(vm.serializeString(root, "agents", agentsJson), "test/encodings.json");
     }
@@ -69,7 +69,7 @@ contract EncodingsTest is Test {
     /// @dev Momentum's catalog over the deployed adapters, on Base's sequencer feed.
     function catalog() internal view returns (Catalog.Init memory) {
         Agents.Adapters memory adapters = Agents.Adapters(
-            Contracts.addressOf(specs[2]), Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4])
+            Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4]), Contracts.addressOf(specs[5])
         );
         return Agents.catalog(adapters, Base.SEQUENCER_UPTIME_FEED, [NVDA_FEED, MSTR_FEED, AAPL_FEED, TSLA_FEED]);
     }
@@ -102,7 +102,7 @@ contract EncodingsTest is Test {
     }
 
     function rules() internal view returns (address) {
-        return Contracts.addressOf(specs[1]);
+        return Contracts.addressOf(specs[2]);
     }
 
     function _agent(string memory group, string memory name, AgentConfig.Init memory init)
