@@ -1,0 +1,236 @@
+/**
+ * An agent's `TradeGuard` configuration from its spec, the one the guard reads in both of its session's slots: what the
+ * owner signs (`abi.encode(AgentConfig.Init)`) and the compact bytes the guard stores it as, which fix the data
+ * contract it lives in. The agent picks its stocks and venues from the network's catalog by index; its rules are one
+ * `StandardRules` set. Byte for byte the same as `contracts/src/lib/AgentConfig.sol`, which
+ * `contracts/test/encodings.json` checks.
+ *
+ * @since 0.0.0
+ */
+import type { StockSymbol } from "@bluechip/domain/market/Market"
+import { isPriced } from "@bluechip/domain/market/Market"
+import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
+import { LIVE_PRICE_SECONDS, PAUSED_PRICE_SECONDS } from "@bluechip/domain/policies/FairPrice"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
+import { type Direction, trade } from "@bluechip/domain/policies/Trade"
+import { tradeSize } from "@bluechip/domain/policies/TradeSize"
+import { venues as venuesPolicy } from "@bluechip/domain/policies/Venues"
+import * as SessionHook from "@namera-ai/contracts/SessionHook"
+import { type Address, concat, encodeAbiParameters, encodePacked, type Hex, size } from "viem"
+import type { Deployment } from "../Deployment.ts"
+import { assetIndex, catalogInit, catalogOf, venueIndex } from "./CatalogConfig.ts"
+import { configPointer } from "./ConfigStore.ts"
+import { packRules, required } from "./Rules.ts"
+
+/**
+ * The only layout this version of the guard reads.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const AGENT_CONFIG_VERSION = 0xa1
+
+/**
+ * The most legs (setup calls and a venue's call) bluechip lets one operation carry: the most the guard reads.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const MAX_LEGS = 8
+
+/**
+ * How old Chainlink's price may be while the market trades, and while it's paused.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const PRICE_AGES = { liveAge: LIVE_PRICE_SECONDS, pausedAge: PAUSED_PRICE_SECONDS } as const
+
+/**
+ * Each direction's mode in the configuration.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const modeOf = (direction: Direction): number => ({ buy: 0, sell: 1, both: 2 })[direction]
+
+/**
+ * The configuration as the owner signs it.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface AgentInit {
+  readonly version: number
+  readonly catalog: Address
+  readonly hook: Address
+  readonly agent: Hex
+  readonly mode: number
+  readonly scope: 0 | 1
+  readonly prices: { readonly tradeWhilePaused: boolean; readonly liveAge: number; readonly pausedAge: number }
+  readonly maxLegs: number
+  readonly assets: ReadonlyArray<number>
+  readonly tradable: number
+  readonly venues: ReadonlyArray<number>
+  readonly maxCashIn: bigint
+  readonly dailyCash: bigint
+  readonly ruleSets: ReadonlyArray<{ readonly ruleSet: Address; readonly rules: Hex }>
+}
+
+/**
+ * The stocks the guard reads for an agent, in the catalog's order: the ones it trades and holds, or (when a rule
+ * judges the whole portfolio) every priced stock the catalog lists.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const agentAssets = (deployment: Deployment, spec: AgentSpec): ReadonlyArray<StockSymbol> => {
+  const { held, stocks } = required(spec, trade)
+  const listed = catalogInit(deployment).assets.map((asset) => asset.symbol)
+  return scopeOf(spec.policies) === "portfolio"
+    ? listed.filter(isPriced)
+    : listed.filter((symbol) => stocks.includes(symbol) || held.includes(symbol))
+}
+
+/**
+ * `spec`'s configuration on `deployment` for the agent `agent` (`agentKey`).
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.0.0
+ */
+export const agentInit = (deployment: Deployment, spec: AgentSpec, agent: Hex): AgentInit => {
+  const config = required(spec, trade)
+  const catalog = catalogInit(deployment)
+  const assets = agentAssets(deployment, spec)
+  const rules = packRules(spec, assets)
+  const venues = required(spec, venuesPolicy).venues.flatMap((venue) => {
+    const index = venueIndex(catalog, venue)
+    return index === null ? [] : [index]
+  })
+
+  return {
+    version: AGENT_CONFIG_VERSION,
+    catalog: catalogOf(deployment),
+    hook: SessionHook.addressV1,
+    agent,
+    mode: modeOf(config.direction),
+    scope: scopeOf(spec.policies) === "traded" ? 0 : 1,
+    prices: { tradeWhilePaused: config.tradeWhilePaused, ...PRICE_AGES },
+    maxLegs: MAX_LEGS,
+    assets: assets.map((symbol) => assetIndex(catalog, symbol)!),
+    // Bit `i` for the agent's `i`th asset, as an unsigned number: at most 32 assets.
+    tradable: assets.reduce((mask, symbol, index) => config.stocks.includes(symbol) ? mask + 2 ** index : mask, 0),
+    venues: [...venues].sort((a, b) => a - b),
+    maxCashIn: required(spec, tradeSize).maxPerTrade,
+    dailyCash: config.dailyBudget,
+    ruleSets: size(rules) === 0 ? [] : [{ ruleSet: deployment.contracts.standardRules, rules }]
+  }
+}
+
+/**
+ * `AgentConfig.Init`'s ABI, as the owner signs it.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const AGENT_INIT_ABI = [{
+  type: "tuple",
+  components: [
+    { type: "uint8", name: "version" },
+    { type: "address", name: "catalog" },
+    { type: "address", name: "hook" },
+    { type: "bytes32", name: "agent" },
+    { type: "uint8", name: "mode" },
+    { type: "uint8", name: "scope" },
+    {
+      type: "tuple",
+      name: "prices",
+      components: [
+        { type: "bool", name: "tradeWhilePaused" },
+        { type: "uint32", name: "liveAge" },
+        { type: "uint32", name: "pausedAge" }
+      ]
+    },
+    { type: "uint8", name: "maxLegs" },
+    { type: "uint8[]", name: "assets" },
+    { type: "uint32", name: "tradable" },
+    { type: "uint8[]", name: "venues" },
+    { type: "uint128", name: "maxCashIn" },
+    { type: "uint128", name: "dailyCash" },
+    {
+      type: "tuple[]",
+      name: "ruleSets",
+      components: [{ type: "address", name: "ruleSet" }, { type: "bytes", name: "rules" }]
+    }
+  ]
+}] as const
+
+/**
+ * `abi.encode(AgentConfig.Init)`: the session's configuration of the guard, in both its slots.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const encodeAgentInit = (init: AgentInit): Hex =>
+  encodeAbiParameters(AGENT_INIT_ABI, [{
+    ...init,
+    assets: [...init.assets],
+    venues: [...init.venues],
+    ruleSets: [...init.ruleSets]
+  }])
+
+/**
+ * The bytes the guard stores `init` as: a 124-byte header (version, mode, scope, flags, the two price ages, the most
+ * legs, the three counts, the catalog, the hook, the agent, the tradable mask, the cash limits), a byte per asset and
+ * per venue index, then each rule set's address, its rules' length and its rules.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const packAgentConfig = (init: AgentInit): Hex =>
+  concat([
+    encodePacked(
+      ["uint8", "uint8", "uint8", "uint8", "uint32", "uint32", "uint8", "uint8", "uint8", "uint8"],
+      [
+        init.version,
+        init.mode,
+        init.scope,
+        init.prices.tradeWhilePaused ? 1 : 0,
+        init.prices.liveAge,
+        init.prices.pausedAge,
+        init.maxLegs,
+        init.assets.length,
+        init.venues.length,
+        init.ruleSets.length
+      ]
+    ),
+    encodePacked(
+      ["address", "address", "bytes32", "uint32", "uint128", "uint128"],
+      [init.catalog, init.hook, init.agent, init.tradable, init.maxCashIn, init.dailyCash]
+    ),
+    ...init.assets.map((index) => encodePacked(["uint8"], [index])),
+    ...init.venues.map((index) => encodePacked(["uint8"], [index])),
+    ...init.ruleSets.map((set) =>
+      concat([encodePacked(["address", "uint16"], [set.ruleSet, size(set.rules)]), set.rules])
+    )
+  ])
+
+/**
+ * Where the guard on `deployment` stores `init`.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const agentConfigPointer = (deployment: Deployment, init: AgentInit): Address =>
+  configPointer(deployment.contracts.tradeGuard, packAgentConfig(init))

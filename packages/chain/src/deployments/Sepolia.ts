@@ -22,7 +22,7 @@ export const sepoliaAddresses = {
   ethFeed: "0x12a16B9b551fb387C1CCa13Dbeb1024891E9242c",
   cbBtcFeed: "0xe239c3fd747B58e5bC08723be348870FFeA3D103",
   operator: "0x4f4b3b6392cB7FD88F98733d6e8562C2E28554C0",
-  predicted: false,
+  predicted: true,
   usdcWethPool: "0xC1E04ae0a03Df28160a3BfaDF9FC07680e82153F",
   usdcCbBtcPool: "0x247a83F496340f3F99fD860a6e235bc6b67da157",
   exchange: {
@@ -33,9 +33,13 @@ export const sepoliaAddresses = {
     allowanceHolder: "0x18762E4304D14217cBF33141cC2513272ef3F670",
     settler: "0x9A021d7ae6941c24d033d6E3Ddb85E922B2ba814"
   },
-  policies: {
-    tradePolicy: "0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D",
-    tradeGuard: "0x4542d34C60f4e5B9e7a182d4FeDbDF2C128Af77f",
+  contracts: {
+    catalogs: "0x4F5e6f738B4B6d07745ca59bb4fF9Bee2474994c",
+    tradeGuard: "0x308bcb62c14e6AFC9612fB42cA896ac5e1bDd0E8",
+    standardRules: "0xDD2F5C13f43c6196Cf81c75E296e2d11AF373ddD",
+    slipstreamVenue: "0xA7aDb2CFD25218fA242139461049b4ca2558a665",
+    kyberVenue: "0xf25067a26e125CaF78f85beF08376DBb9B863711",
+    zeroExVenue: "0xA6F71F2D37567031204bBE7F6CCF51035538fb59",
     recoveryDelayPolicy: "0x9Cf73BB9379466B08fA25f727a7cEAc37200e173"
   },
   stocks: [

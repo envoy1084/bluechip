@@ -3,13 +3,21 @@
  * `research/reports/02` and `07` (onchain reads, 2026-11-23); Aerodrome Slipstream's MetaDEX deployment from Dromos
  * Labs' deployment file (https://github.com/dromos-labs/metadex-slipstream-public, `deployment-addresses/cl-base.json`,
  * checked on a Base fork on 2026-11-25: the router's `factory()` is this factory, and the stock pools are its pools);
- * bluechip's policies from `contracts build` (`policies/Deployed.ts`).
+ * bluechip's contracts from `contracts build` (`policies/Deployed.ts`).
  *
  * @since 0.0.0
  */
 import { base } from "viem/chains"
 import type { Deployment, Stock } from "../Deployment.ts"
-import { recoveryDelayPolicy, tradeGuard, tradePolicy } from "../policies/Deployed.ts"
+import {
+  catalogs,
+  kyberVenue,
+  recoveryDelayPolicy,
+  slipstreamVenue,
+  standardRules,
+  tradeGuard,
+  zeroExVenue
+} from "../policies/Deployed.ts"
 
 /**
  * Every Coinbase tokenized stock on Base with a Chainlink NAV feed: Coinbase's NAV feed list
@@ -199,7 +207,7 @@ export const baseDeployment: Deployment = {
     gasPriceOracle: "0x420000000000000000000000000000000000000F"
   },
   stocks,
-  policies: { tradePolicy, tradeGuard, recoveryDelayPolicy },
+  contracts: { catalogs, tradeGuard, standardRules, slipstreamVenue, kyberVenue, zeroExVenue, recoveryDelayPolicy },
   explorerUrl: "https://basescan.org",
   paper: null
 }

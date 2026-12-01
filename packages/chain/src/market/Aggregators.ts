@@ -1,8 +1,8 @@
 /**
- * KyberSwap's and 0x's calls, read at their outer layer as `TradePolicy` reads them (`KyberCalls`, `ZeroExCalls`):
- * who is paid, the tokens, the amount, the minimum out, and nothing an agent may not set (fees, a permit, Kyber's
- * flags that act on the swap; for 0x, its Settler and slippage terms). A route that fails here is a rejected
- * candidate, so the planner never builds an operation the policy would refuse; the policy still decides.
+ * KyberSwap's and 0x's calls, read at their outer layer as their venue adapters read them (`KyberCalls`,
+ * `ZeroExCalls`): who is paid, the tokens, the amount, the minimum out, and nothing an agent may not set (fees, a
+ * permit, Kyber's flags that act on the swap; for 0x, its Settler and slippage terms). A route that fails here is a
+ * rejected candidate, so the planner never builds an operation the policy would refuse; the policy still decides.
  *
  * @since 0.0.0
  */
@@ -61,7 +61,7 @@ export interface Expected {
 }
 
 /**
- * Whether Kyber's built route `data` makes the trade `expected` the way `TradePolicy` lets it.
+ * Whether Kyber's built route `data` makes the trade `expected` the way `KyberVenue` lets it.
  *
  * @stability unstable
  * @category checks

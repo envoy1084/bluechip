@@ -1,7 +1,8 @@
 /**
- * Where a policy stores a configuration: `TradePolicy` and `TradeGuard` write each packed configuration once, as the
- * code of a data contract at the CREATE2 address its bytes determine (Solady's `SSTORE2.writeCounterfactual`, salt 0,
- * from the policy), so a renewal with the same configuration writes nothing and its address is known before it lands.
+ * Where a contract stores a configuration: `TradeGuard` (an agent's) and `Catalogs` (a catalog) write each packed
+ * configuration once, as the code of a data contract at the CREATE2 address its bytes determine (Solady's
+ * `SSTORE2.writeCounterfactual`, salt 0, from the contract), so a renewal with the same configuration writes nothing and
+ * its address is known before it lands.
  *
  * @since 0.0.0
  */
@@ -19,7 +20,7 @@ export const dataContractInitCode = (data: Hex): Hex =>
   concat(["0x61", numberToHex(size(data) + 1, { size: 2 }), "0x80600a3d393df300", data])
 
 /**
- * Where `policy` stores the packed configuration `data`.
+ * Where `policy` (the guard, or `Catalogs`) stores the packed configuration `data`.
  *
  * @stability unstable
  * @category encoding

@@ -1,5 +1,5 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
-import { tradeGuardAbi } from "@bluechip/chain/policies/Deployed"
+import { standardRulesAbi, tradeGuardAbi } from "@bluechip/chain/policies/Deployed"
 import { GUARD_CHECKS, refusalFrom, refusalOf } from "@bluechip/chain/policies/Refusals"
 import { RULES } from "@bluechip/chain/policies/Rules"
 import { assert, describe, it } from "@effect/vitest"
@@ -15,24 +15,29 @@ const sessionErrors = parseAbi([
 ])
 
 describe("refusalOf", () => {
-  it("every error the guard reverts with while trading has a sentence", () => {
-    // Reverts of installing a configuration, which the owner's signature never reaches with bluechip's encoders, and
-    // of a call type bluechip never sends.
+  it("every error the guard and its rules revert with while trading has a sentence", () => {
+    // Reverts of installing a configuration, which the owner's signature never reaches with bluechip's encoders and
+    // checks, and of a call type bluechip never sends.
     const setup = [
-      "InvalidMarket",
+      "InvalidMaxLegs",
       "InvalidMode",
       "InvalidPriceAges",
       "InvalidRule",
+      "InvalidRuleSet",
       "InvalidScope",
-      "MissingRule",
-      "ScopeTooNarrow",
-      "TooManyMarkets",
+      "InvalidTradable",
+      "LossUnbounded",
+      "NeedsNotMet",
+      "NotAscending",
+      "NotInCatalog",
+      "SalesUnbounded",
+      "TooManyEntries",
       "UnsupportedCallType",
       "UnsupportedVersion"
     ]
     const said = [...Object.keys(GUARD_CHECKS), ...RULES.flatMap((rule) => Object.keys(rule.errors))]
 
-    const unsaid = tradeGuardAbi.flatMap((item) =>
+    const unsaid = [...tradeGuardAbi, ...standardRulesAbi].flatMap((item) =>
       item.type === "error" && !setup.includes(item.name) && !said.includes(item.name) ? [item.name] : []
     )
 
@@ -43,7 +48,7 @@ describe("refusalOf", () => {
     [
       {
         name: "a rule naming a stock",
-        reason: encodeErrorResult({ abi: tradeGuardAbi, errorName: "OverStockCap", args: [NVDA] }),
+        reason: encodeErrorResult({ abi: standardRulesAbi, errorName: "OverStockCap", args: [NVDA] }),
         expected: {
           policy: "stockCap",
           error: "OverStockCap",
@@ -53,7 +58,7 @@ describe("refusalOf", () => {
       },
       {
         name: "the rebalancer naming cash",
-        reason: encodeErrorResult({ abi: tradeGuardAbi, errorName: "WrongWay", args: [zeroAddress] }),
+        reason: encodeErrorResult({ abi: standardRulesAbi, errorName: "WrongWay", args: [zeroAddress] }),
         expected: {
           policy: "rebalance",
           error: "WrongWay",
@@ -65,10 +70,40 @@ describe("refusalOf", () => {
         name: "one of the guard's own checks",
         reason: encodeErrorResult({ abi: tradeGuardAbi, errorName: "PricesStale", args: [NVDA] }),
         expected: {
-          policy: "fairPrice",
+          policy: "trade",
           error: "PricesStale",
           stock: "NVDA",
           message: "Chainlink's price for NVDA is too old."
+        }
+      },
+      {
+        name: "a route that didn't add up",
+        reason: encodeErrorResult({ abi: tradeGuardAbi, errorName: "CashWithoutAsset" }),
+        expected: {
+          policy: "trade",
+          error: "CashWithoutAsset",
+          stock: null,
+          message: "The route didn't add up, so the trade was stopped. Nothing moved."
+        }
+      },
+      {
+        name: "more cash than one operation may spend",
+        reason: encodeErrorResult({ abi: tradeGuardAbi, errorName: "OverMaxCash" }),
+        expected: {
+          policy: "tradeSize",
+          error: "OverMaxCash",
+          stock: null,
+          message: "More at once than it trades on its own."
+        }
+      },
+      {
+        name: "a share limit naming a stock",
+        reason: encodeErrorResult({ abi: standardRulesAbi, errorName: "OverDailyUnits", args: [NVDA] }),
+        expected: {
+          policy: "unitLimits",
+          error: "OverDailyUnits",
+          stock: "NVDA",
+          message: "More NVDA shares today than its share limit."
         }
       }
     ] as const
@@ -76,7 +111,7 @@ describe("refusalOf", () => {
     const data = encodeErrorResult({
       abi: sessionErrors,
       errorName: "ExecutionPolicyViolation",
-      args: [PERMISSION, base.policies.tradeGuard, reason]
+      args: [PERMISSION, base.contracts.tradeGuard, reason]
     })
 
     assert.deepStrictEqual(refusalOf(base, data), expected)
@@ -85,14 +120,14 @@ describe("refusalOf", () => {
   it.each(
     [
       {
-        name: "TradePolicy",
-        policy: base.policies.tradePolicy,
+        name: "TradeGuard",
+        policy: base.contracts.tradeGuard,
         expected: {
           policy: "trade",
           error: null,
           stock: null,
           message:
-            "Not a trade it may make: another stock or venue, the other direction, or over its budget or largest trade."
+            "Not a trade it may make: another stock or venue, the other direction, or over its most at once or a day."
         }
       },
       {

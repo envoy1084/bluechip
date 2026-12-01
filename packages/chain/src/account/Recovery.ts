@@ -68,7 +68,7 @@ export const recoveryCalls = (options: {
 }): ReadonlyArray<Call> => [addOwnerCall(options.newOwner), ...options.oldOwners.map(removeOwnerCall)]
 
 const delayCall = (deployment: Deployment, functionName: "request" | "cancel", calls: ReadonlyArray<Call>): Call => ({
-  to: deployment.policies.recoveryDelayPolicy,
+  to: deployment.contracts.recoveryDelayPolicy,
   data: encodeFunctionData({ abi: recoveryDelayPolicyAbi, functionName, args: [calls.map(callHashOf)] })
 })
 
@@ -101,7 +101,7 @@ export const cancelCall = (deployment: Deployment, calls: ReadonlyArray<Call>): 
  * @since 0.0.0
  */
 export const cancelHashesCall = (deployment: Deployment, hashes: ReadonlyArray<Hex>): Call => ({
-  to: deployment.policies.recoveryDelayPolicy,
+  to: deployment.contracts.recoveryDelayPolicy,
   data: encodeFunctionData({ abi: recoveryDelayPolicyAbi, functionName: "cancel", args: [hashes] })
 })
 
@@ -119,7 +119,7 @@ const dailyGas = Policy.gas({ maxCost: parseEther("0.002"), period: "day" })
 const delayed = (deployment: Deployment, name: "addPasskey" | "removePasskey") =>
   Policy.custom({
     kind: "call",
-    address: deployment.policies.recoveryDelayPolicy,
+    address: deployment.contracts.recoveryDelayPolicy,
     // The delay is the policy's constant: it takes no configuration.
     initData: "0x",
     to: WebAuthnValidator.addressV1,
@@ -144,7 +144,7 @@ export const recoverySession = (
     unsafe: true,
     salt: keccak256(stringToHex(`recovery:${options.id}`)),
     policies: [
-      Policy.call({ to: options.deployment.policies.recoveryDelayPolicy, selector: delaySelector("request") }),
+      Policy.call({ to: options.deployment.contracts.recoveryDelayPolicy, selector: delaySelector("request") }),
       delayed(options.deployment, "addPasskey"),
       delayed(options.deployment, "removePasskey"),
       dailyGas
@@ -167,7 +167,7 @@ export const guardSession = (
     unsafe: true,
     salt: keccak256(stringToHex(`guard:${options.id}`)),
     policies: [
-      Policy.call({ to: options.deployment.policies.recoveryDelayPolicy, selector: delaySelector("cancel") }),
+      Policy.call({ to: options.deployment.contracts.recoveryDelayPolicy, selector: delaySelector("cancel") }),
       dailyGas
     ]
   })
@@ -196,7 +196,7 @@ export const requestedAt = Effect.fnUntraced(function*(account: Address, call: C
   const chain = yield* ChainClient
   const at = yield* chain.use("read a recovery request", (client) =>
     client.readContract({
-      address: chain.deployment.policies.recoveryDelayPolicy,
+      address: chain.deployment.contracts.recoveryDelayPolicy,
       abi: recoveryDelayPolicyAbi,
       functionName: "requestedAt",
       args: [account, callHashOf(call)]

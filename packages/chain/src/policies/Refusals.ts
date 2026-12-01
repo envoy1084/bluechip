@@ -1,8 +1,9 @@
 /**
  * Why the chain refused an agent's operation, from its revert data, said as the policy that refused it: in validation
- * by `TradePolicy` or one of Namera's limits (the bundler drops it, nothing is paid), or in execution by `TradeGuard`
- * (its own checks of what moved, of approvals and of prices, or one of the rules compiled into it). `TradePolicy`
- * returns a bare failure, without the check that failed; the guard's errors name theirs.
+ * by `TradeGuard` or one of Namera's limits (the bundler drops it, nothing is paid), or in execution by `TradeGuard`
+ * (its own checks of what moved, of approvals and of prices) or one of its `StandardRules` (whose errors come back as
+ * the rules raise them). Validation returns a bare failure, without the check that failed; execution's errors name
+ * theirs.
  *
  * @since 0.0.0
  */
@@ -11,7 +12,7 @@ import * as GasPolicy from "@namera-ai/contracts/GasPolicy"
 import * as RateLimitPolicy from "@namera-ai/contracts/RateLimitPolicy"
 import { type Abi, type Address, decodeErrorResult, type Hex, isAddressEqual, parseAbi, zeroAddress } from "viem"
 import type { Deployment } from "../Deployment.ts"
-import { tradeGuardAbi } from "./Deployed.ts"
+import { standardRulesAbi, tradeGuardAbi } from "./Deployed.ts"
 import { RULES } from "./Rules.ts"
 
 /**
@@ -30,8 +31,9 @@ export interface Refusal {
 }
 
 /**
- * The guard's own checks, by error: what moved and approvals belong to the trade policy, prices to the fair-price
- * policy.
+ * The guard's own checks, by error: the cash an operation spends belongs to its most at once, everything else (what
+ * moved, approvals, prices and its catalog) to the agent's trade policy. A route whose sums don't add up is stopped
+ * whole, and nothing moves.
  *
  * @stability unstable
  * @category constants
@@ -40,19 +42,37 @@ export interface Refusal {
 export const GUARD_CHECKS: Readonly<
   Record<string, { readonly policy: PolicyId; readonly message: (stock: string) => string }>
 > = {
+  OverMaxCash: { policy: "tradeSize", message: () => "More at once than it trades on its own." },
+  OverDailyCash: { policy: "trade", message: () => "More than it may spend today." },
+  NotTradable: { policy: "trade", message: (stock) => `It may not trade ${stock}.` },
+  WrongDirection: { policy: "trade", message: (stock) => `It may not trade ${stock} that way.` },
+  UnpricedMove: {
+    policy: "trade",
+    message: (stock) => `${stock} has no price, so it trades only against cash, on its own.`
+  },
+  NoCashSide: { policy: "trade", message: () => "The route didn't add up, so the trade was stopped. Nothing moved." },
+  CashWithoutAsset: {
+    policy: "trade",
+    message: () => "The route didn't add up, so the trade was stopped. Nothing moved."
+  },
+  AllowanceLeft: {
+    policy: "trade",
+    message: () => "The route didn't add up, so the trade was stopped. Nothing moved."
+  },
+  UnreadableLeg: {
+    policy: "trade",
+    message: () => "The route didn't add up, so the trade was stopped. Nothing moved."
+  },
+  ReadFailed: { policy: "trade", message: () => "A token or price feed couldn't be read." },
   SequencerDown: {
-    policy: "fairPrice",
+    policy: "trade",
     message: () => "Base's sequencer was down recently, so prices can't be trusted yet."
   },
-  NotAllowedStock: { policy: "trade", message: (stock) => `It may not trade ${stock}.` },
-  WrongDirection: { policy: "trade", message: (stock) => `It may not trade ${stock} that way.` },
-  NoCashSide: { policy: "trade", message: () => "A stock moved without cash moving the other way." },
-  CashWithoutStock: { policy: "trade", message: () => "Money left the account without a stock arriving." },
-  AllowanceLeft: { policy: "trade", message: () => "A route left part of an approval unspent." },
-  ReadFailed: { policy: "trade", message: () => "A token or price feed couldn't be read." },
-  PricesStale: { policy: "fairPrice", message: (stock) => `Chainlink's price for ${stock} is too old.` },
-  PausedTradingOff: { policy: "fairPrice", message: () => "It doesn't trade while prices are paused." },
-  PolicyNotInitialized: { policy: "trade", message: () => "This agent's session isn't set up for the guard." }
+  PricesStale: { policy: "trade", message: (stock) => `Chainlink's price for ${stock} is too old.` },
+  PriceUnavailable: { policy: "trade", message: (stock) => `There's no price for ${stock} right now.` },
+  PausedTradingOff: { policy: "trade", message: () => "Markets are closed, and it waits for them to open." },
+  PolicyNotInitialized: { policy: "trade", message: () => "This agent's session isn't set up for the guard." },
+  CatalogNotPublished: { policy: "trade", message: () => "This agent's catalog isn't published." }
 }
 
 const sessionErrors = parseAbi([
@@ -90,10 +110,10 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
       { readonly address: Address; readonly policy: PolicyId; readonly message: string }
     > = [
       {
-        address: deployment.policies.tradePolicy,
+        address: deployment.contracts.tradeGuard,
         policy: "trade",
         message:
-          "Not a trade it may make: another stock or venue, the other direction, or over its budget or largest trade."
+          "Not a trade it may make: another stock or venue, the other direction, or over its most at once or a day."
       },
       { address: RateLimitPolicy.addressV1, policy: "tradesPerDay", message: "It has made all of today's trades." },
       { address: GasPolicy.addressV1, policy: "gasBudget", message: "It has used today's gas." }
@@ -103,9 +123,9 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
       ? undefined
       : { policy: refused.policy, error: null, stock: null, message: refused.message }
   }
-  if (!isAddressEqual(policy, deployment.policies.tradeGuard) || reason === undefined) return undefined
+  if (!isAddressEqual(policy, deployment.contracts.tradeGuard) || reason === undefined) return undefined
 
-  const found = decode(tradeGuardAbi as Abi, reason)
+  const found = decode([...tradeGuardAbi, ...standardRulesAbi] as Abi, reason)
   if (found === undefined) return undefined
   const asset = found.args?.[0]
   const stock = stockNamed(deployment, asset)
@@ -115,7 +135,7 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
     return { policy: check.policy, error: found.errorName, stock, message: check.message(stock ?? "a stock") }
   }
 
-  // The rules are compiled into the guard: its ABI carries their errors.
+  // A rule's error comes back as `StandardRules` raised it.
   for (const rule of RULES) {
     const message = rule.errors[found.errorName]
     if (message === undefined) continue

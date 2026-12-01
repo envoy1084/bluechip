@@ -1,49 +1,61 @@
+import { AGENT_INIT_ABI, encodeAgentInit, packAgentConfig } from "@bluechip/chain/policies/AgentConfig"
+import { CATALOG_INIT_ABI, encodeCatalogInit, packCatalog } from "@bluechip/chain/policies/CatalogConfig"
 import { configPointer } from "@bluechip/chain/policies/ConfigStore"
-import { encodeGuardInit, GUARD_INIT_ABI, packGuardConfig } from "@bluechip/chain/policies/GuardConfig"
-import { encodeTradeInit, packTradeConfig, TRADE_INIT_ABI } from "@bluechip/chain/policies/TradeConfig"
+import { slipstreamVenue } from "@bluechip/chain/policies/Deployed"
 import { assert, describe, it } from "@effect/vitest"
-import { type Address, decodeAbiParameters, type Hex } from "viem"
+import { type Address, decodeAbiParameters, type Hex, isAddressEqual } from "viem"
 import encodings from "../../../../../contracts/test/encodings.json" with { type: "json" }
 
-// Written by `contracts/test/unit/Encodings.t.sol` from the contracts' own packing.
-type Case = { readonly initData: Hex; readonly packed: Hex; readonly policy: Address; readonly pointer: Address }
-const trades = Object.entries(encodings.trade as Record<string, Case>).map(([name, entry]) => ({ name, ...entry }))
-const guards = Object.entries(encodings.guard as Record<string, Case>).map(([name, entry]) => ({ name, ...entry }))
+// Written by `contracts/test/unit/Encodings.t.sol` from the contracts' own packing, at their deployed addresses.
+type Case = { readonly initData: Hex; readonly packed: Hex; readonly pointer: Address }
+const cases = (group: Record<string, Case>) => Object.entries(group).map(([name, entry]) => ({ name, ...entry }))
+const catalogs = cases(encodings.catalogs as Record<string, Case>)
+const agents = cases(encodings.agents as Record<string, Case>)
 
-describe("packTradeConfig", () => {
-  it.each(trades)("$name: the words TradeConfig.pack stores", ({ initData, packed }) => {
-    const [init] = decodeAbiParameters(TRADE_INIT_ABI, initData)
+// The decoded catalog, with each venue's opacity as its adapter says: only Aerodrome's reads every hop.
+const catalogOf = (initData: Hex) => {
+  const [init] = decodeAbiParameters(CATALOG_INIT_ABI, initData)
+  return {
+    ...init,
+    venues: init.venues.map((venue) => ({ ...venue, opaque: !isAddressEqual(venue.adapter, slipstreamVenue) }))
+  }
+}
 
-    assert.strictEqual(packTradeConfig(init), packed)
+const agentOf = (initData: Hex) => {
+  const [init] = decodeAbiParameters(AGENT_INIT_ABI, initData)
+  return { ...init, scope: init.scope === 0 ? (0 as const) : (1 as const) }
+}
+
+describe("packCatalog", () => {
+  it.each(catalogs)("$name: the bytes Catalog.pack stores", ({ initData, packed }) => {
+    assert.strictEqual(packCatalog(catalogOf(initData)), packed)
   })
 })
 
-describe("encodeTradeInit", () => {
-  it.each(trades)("$name: the bytes the owner signs", ({ initData }) => {
-    const [init] = decodeAbiParameters(TRADE_INIT_ABI, initData)
-
-    assert.strictEqual(encodeTradeInit(init), initData)
+describe("encodeCatalogInit", () => {
+  it.each(catalogs)("$name: the bytes Catalogs.publish takes", ({ initData }) => {
+    assert.strictEqual(encodeCatalogInit(catalogOf(initData)), initData)
   })
 })
 
-describe("packGuardConfig", () => {
-  it.each(guards)("$name: the bytes GuardConfig.pack stores", ({ initData, packed }) => {
-    const [init] = decodeAbiParameters(GUARD_INIT_ABI, initData)
-
-    assert.strictEqual(packGuardConfig({ ...init, scope: init.scope === 0 ? 0 : 1 }), packed)
+describe("packAgentConfig", () => {
+  it.each(agents)("$name: the bytes AgentConfig.pack stores", ({ initData, packed }) => {
+    assert.strictEqual(packAgentConfig(agentOf(initData)), packed)
   })
 })
 
-describe("encodeGuardInit", () => {
-  it.each(guards)("$name: the bytes the owner signs", ({ initData }) => {
-    const [init] = decodeAbiParameters(GUARD_INIT_ABI, initData)
-
-    assert.strictEqual(encodeGuardInit({ ...init, scope: init.scope === 0 ? 0 : 1 }), initData)
+describe("encodeAgentInit", () => {
+  it.each(agents)("$name: the bytes the owner signs", ({ initData }) => {
+    assert.strictEqual(encodeAgentInit(agentOf(initData)), initData)
   })
 })
 
 describe("configPointer", () => {
-  it.each([...trades, ...guards])("$name: where SSTORE2 writes it", ({ packed, pointer, policy }) => {
-    assert.strictEqual(configPointer(policy, packed), pointer)
+  it.each(catalogs)("$name: where Catalogs stores the catalog", ({ packed, pointer }) => {
+    assert.strictEqual(configPointer(encodings.catalogsAddress as Address, packed), pointer)
+  })
+
+  it.each(agents)("$name: where the guard stores the configuration", ({ packed, pointer }) => {
+    assert.strictEqual(configPointer(encodings.guard as Address, packed), pointer)
   })
 })
