@@ -28,31 +28,59 @@ const Reason = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MAX
 })
 
 /**
+ * The most trades one proposal carries: as many as a plan's operation sends, the one Face ID or wave they go out in.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const MAX_PROPOSED_TRADES = 8
+
+/**
+ * One trade of a proposal: a buy in dollars, a sale in shares (or every share held), or a switch of shares (or every
+ * share held) of one stock into another, made from what the sale brings.
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const ProposedTrade = Schema.Struct({
+  symbol: StockSymbol.annotate({ description: "The stock bought, sold, or switched out of." }),
+  side: Schema.Literals(["buy", "sell", "switch"]),
+  dollars: Schema.NullOr(Schema.Finite).annotate({ description: "Dollars to spend on a buy; null otherwise." }),
+  shares: Schema.NullOr(Schema.Finite).annotate({
+    description: "Shares to sell or switch; null for a buy, or with all."
+  }),
+  all: Schema.Boolean.annotate({ description: "Sell or switch every share held; false for a buy." }),
+  to: Schema.NullOr(StockSymbol).annotate({ description: "The stock a switch buys; null otherwise." })
+})
+
+/**
  * @stability unstable
  * @category tools
  * @since 0.0.0
  */
-export const ProposeTrade = Tool.make("proposeTrade", {
-  description: "Proposes one trade, through an agent (its policies decide: it sends it, asks the user, or blocks it) " +
-    "or as the user (prepared for their Face ID). Give dollars for a buy and shares for a sell. Returns the outcome: " +
-    "being sent, waiting for the user's approval, blocked by a named policy and why, or waiting; a trade as the user " +
-    "comes with its quote. Tell the user the trade, the outcome and what they need to do; never claim it happened " +
-    "unless the result says so.",
+export const ProposeTrades = Tool.make("proposeTrades", {
+  description: "Proposes one or more trades as one plan, through an agent (its policies decide each: it sends it, " +
+    "asks the user, or blocks it) or as the user (all prepared together, sent in one transaction after one Face ID, " +
+    "sells first so their cash pays for the buys). A buy takes dollars; a sale shares, or all to sell every share " +
+    "held; a switch sells shares (or all) of one stock and buys another with what the sale brings, in the same " +
+    "transaction: use it to swap or move between stocks. Each stock once per plan. It reads balances and quotes " +
+    "itself, so don't read the portfolio or quote first just to trade. Returns the outcome: being sent, waiting for " +
+    "the user's approval, blocked by a named policy and why, or waiting; the user's trades come with their quotes. " +
+    "Tell the user the plan, the outcome and what they need to do; never claim it happened unless the result says so.",
   parameters: Schema.Struct({
     agentId: Schema.NullOr(AgentIdParam).annotate({
       description: "The agent to trade through; null to trade as the user."
     }),
-    symbol: StockSymbol,
-    side: Schema.Literals(["buy", "sell"]),
-    dollars: Schema.NullOr(Schema.Finite).annotate({ description: "Dollars to spend on a buy; null for a sell." }),
-    shares: Schema.NullOr(Schema.Finite).annotate({ description: "Shares to sell; null for a buy." }),
+    trades: Schema.Array(ProposedTrade).check(Schema.isMinLength(1), Schema.isMaxLength(MAX_PROPOSED_TRADES)),
     reason: Reason
   }),
-  success: Card,
+  success: Schema.Array(Card),
   failure: ToolProblem,
   failureMode: "return",
   dependencies: [Caller],
-  toModelOutput: (card) => say(describeCard(card))
+  toModelOutput: (cards) => say(cards.map(describeCard))
 }).annotate(Risk, "propose").annotate(Tool.Strict, true)
 
 /**

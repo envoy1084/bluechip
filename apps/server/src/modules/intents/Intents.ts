@@ -12,7 +12,11 @@ import {
   Unavailable
 } from "@bluechip/domain/Errors"
 import type { AgentId, IntentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
+import { waves } from "@bluechip/domain/intents/Batch"
 import { type Decision, type Intent, IntentRequest, type Leg } from "@bluechip/domain/intents/Intent"
+import { complete } from "@bluechip/domain/policies/Catalog"
+import { configOf } from "@bluechip/domain/policies/Policy"
+import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -26,6 +30,11 @@ import { type TradeLink, Trades } from "../trading/Trades.ts"
 import { AgentExecutor } from "./AgentExecutor.ts"
 import { AccountDesk, deskOf, ExecuteIntent } from "./Desk.ts"
 import { type IntentInput, type IntentRow, IntentStore, toIntent } from "./IntentStore.ts"
+
+/** Trades asked for together: yours (`agentId` null) or one of your agents', one per stock. */
+export type PlanInput = Omit<IntentInput, "leg" | "batch" | "dedupeKey" | "ask"> & {
+  readonly legs: ReadonlyArray<Leg>
+}
 
 type TradeError =
   | LimitReached
@@ -51,6 +60,15 @@ export class Intents extends Context.Service<Intents, {
     leg: Leg
   ) => Effect.Effect<Decision, NotFound | Conflict | Unavailable>
   readonly create: (owner: Owner, input: IntentInput) => Effect.Effect<Intent | IntentRequest, TradeError>
+  /**
+   * Several trades asked for together, one batch: yours are prepared together for one passkey signature (one
+   * operation, sells first); an agent's go to its desk in waves, each within what it may spend at once, every one
+   * decided by its policies.
+   */
+  readonly createPlan: (
+    owner: Owner,
+    input: PlanInput
+  ) => Effect.Effect<IntentRequest | ReadonlyArray<Intent>, TradeError>
   /**
    * An intent an automation proposes: an agent's trade its desk decides (asking you first when `ask`), or your own
    * trade, which always waits for your approval. Created once per dedupe key; nothing is checked before the desk.
@@ -90,12 +108,7 @@ export class Intents extends Context.Service<Intents, {
       // Prepares an intent for your passkey (your own trade, or an agent's you approve) with the other trades of its
       // plan waiting for you, one per stock: one signature sends them all. An approval keeps its own deadline: the
       // signing window only bounds a trade that has none (yours), so a Face ID you cancel never shortens it.
-      const prepareForOwner = Effect.fnUntraced(function*(
-        owner: Owner,
-        row: IntentRow,
-        requestId: string,
-        source: TradeLink["source"]
-      ) {
+      const waitingWith = Effect.fnUntraced(function*(row: IntentRow) {
         const waiting = row.batchId === null ?
           [] :
           (yield* store.batch(row.userId, row.batchId)).filter((other) =>
@@ -106,7 +119,15 @@ export class Intents extends Context.Service<Intents, {
         for (const other of waiting) {
           if (!rows.some((taken) => taken.leg.symbol === other.leg.symbol)) rows.push(other)
         }
+        return rows
+      })
 
+      const prepareForOwner = Effect.fnUntraced(function*(
+        owner: Owner,
+        rows: ReadonlyArray<IntentRow>,
+        requestId: string,
+        source: TradeLink["source"]
+      ) {
         const { quotes, request } = yield* trades.prepare(
           owner,
           requestId,
@@ -157,7 +178,7 @@ export class Intents extends Context.Service<Intents, {
         if (input.agentId === null) {
           // A trade that can't be prepared (no cash, no quote, an unfair price) leaves no intent behind.
           const { row } = yield* store.insert(owner, input)
-          return yield* prepareForOwner(owner, row, input.requestId, "owner").pipe(
+          return yield* prepareForOwner(owner, [row], input.requestId, "owner").pipe(
             Effect.tapError(() => row.status === "proposed" ? store.remove(row.id) : Effect.void)
           )
         }
@@ -177,6 +198,54 @@ export class Intents extends Context.Service<Intents, {
           )
         }
         return toIntent(row)
+      })
+
+      const createPlan = Effect.fn("Intents.createPlan")(function*(owner: Owner, input: PlanInput) {
+        const { legs, ...rest } = input
+        if (legs.length === 1) {
+          const one = yield* create(owner, { ...rest, leg: legs[0]! })
+          return one instanceof IntentRequest ? one : [one]
+        }
+
+        if (input.agentId === null) {
+          // Prepared together or not at all: a plan that can't be prepared (no cash, no quote) leaves no intent behind.
+          const rows: Array<IntentRow> = []
+          for (const [index, leg] of legs.entries()) {
+            rows.push(
+              (yield* store.insert(owner, {
+                ...rest,
+                requestId: `${input.requestId}:${index}`,
+                leg,
+                batch: { id: input.requestId, wave: 0 }
+              })).row
+            )
+          }
+          return yield* prepareForOwner(owner, rows, input.requestId, "owner").pipe(
+            Effect.tapError(() =>
+              Effect.forEach(rows, (row) => row.status === "proposed" ? store.remove(row.id) : Effect.void, {
+                discard: true
+              })
+            )
+          )
+        }
+
+        const { session } = yield* tradingAgent(owner, input.agentId)
+        const spec = complete(session.spec)
+        const operations = waves(legs, { maxBuyCash: configOf(spec.policies, tradeSize)?.maxPerTrade })
+        const created: Array<Intent> = []
+        for (const [wave, operation] of operations.entries()) {
+          for (const leg of operation) {
+            const index = created.length
+            const intent = yield* create(owner, {
+              ...rest,
+              requestId: `${input.requestId}:${index}`,
+              leg,
+              batch: { id: input.requestId, wave }
+            })
+            created.push(intent as Intent)
+          }
+        }
+        return created
       })
 
       const propose = Effect.fn("Intents.propose")(function*(owner: Owner, input: IntentInput) {
@@ -202,7 +271,7 @@ export class Intents extends Context.Service<Intents, {
         }
         // Your own trade an automation proposed has no agent to check.
         if (row.agentId !== null) yield* tradingAgent(owner, row.agentId as AgentId)
-        return yield* prepareForOwner(owner, row, requestId, "approval")
+        return yield* prepareForOwner(owner, yield* waitingWith(row), requestId, "approval")
       })
 
       const confirm = Effect.fn("Intents.confirm")(function*(
@@ -237,6 +306,7 @@ export class Intents extends Context.Service<Intents, {
         })
 
       return Intents.of({
+        createPlan,
         preview,
         create,
         propose,
