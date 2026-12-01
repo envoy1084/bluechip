@@ -70,6 +70,6 @@ export const planLegs = (action: Action, context: PlanContext, asking: boolean):
   const limits = limitsOf(context.spec)
   if (asking || limits === null || limits.maxPerTrade === null) return legs
   const planned = legs.flatMap((leg) => split(leg, limits.maxPerTrade!, context))
-  const operations = waves(planned)
+  const operations = waves(planned, { maxBuyCash: limits.maxPerTrade })
   return (limits.tradesPerDay === null ? operations : operations.slice(0, limits.tradesPerDay)).flat()
 }
