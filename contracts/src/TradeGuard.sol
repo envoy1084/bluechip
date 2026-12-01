@@ -51,6 +51,15 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     /// @dev `approve(address,uint256)`: a selector and two words.
     uint256 internal constant APPROVE_LENGTH = 4 + 2 * 32;
 
+    /// @dev An agent's assets: its configuration, and the catalog's entries for them copied in one read of the range
+    /// they span, from the catalog's `first` index; `_at` is where the agent's `i`th asset's entry starts.
+    struct Assets {
+        bytes config;
+        bytes table;
+        uint256 first;
+        uint256 count;
+    }
+
     /// @dev Each session's configuration, per account.
     mapping(bytes32 key => mapping(address account => address pointer)) internal $configs;
     /// @dev Each agent's cash spent in its latest charged day, per account: `day << 128 | spent`.
@@ -99,8 +108,15 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     /// are initialized with the same configuration, which is stored once.
     function initializeWithMultiplexer(address account, bytes32 configId, bytes calldata initData) external {
         (bytes memory packed, AgentConfig.Init memory init) = AgentConfig.pack(initData);
-        _checkAgainstCatalog(init);
-        $configs[PolicyStorage.configKey(configId, msg.sender)][account] = ConfigStore.store(packed);
+        (address pointer, bool stored) = ConfigStore.find(packed);
+        // Only this contract deploys at its content addresses, and it stores an agent's configuration only once
+        // checked here (a catalog's bytes start with another version byte): bytes already stored were checked, against
+        // a catalog, adapters and rule sets that never change, so the other slot and an unchanged renewal skip it.
+        if (!stored) {
+            _checkAgainstCatalog(init);
+            ConfigStore.write(packed);
+        }
+        $configs[PolicyStorage.configKey(configId, msg.sender)][account] = pointer;
         // The calls before are views (the catalog, its adapters, the rule sets' `validate`) and a data contract's
         // deployment, which runs no code: nothing can re-enter.
         // forge-lint: disable-next-line(reentrancy-events)
@@ -134,17 +150,17 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         bytes memory config = _config(id, msg.sender, account);
         address catalog = AgentConfig.catalog(config);
         Catalog.Header memory header = Catalog.header(catalog);
-        Catalog.Entry[] memory assets = _assets(config, catalog);
+        Assets memory assets = _assets(config, catalog);
 
         UserOpCalls.Call[] memory calls = UserOpCalls.decode(userOp.callData, account);
         uint256 first = 0;
         while (first < calls.length && _isUpdate(calls[first], assets)) ++first;
         uint256 rest = calls.length - first;
-        if (first > assets.length || rest == 0 || rest % 2 != 0 || rest / 2 > AgentConfig.maxPairs(config)) {
+        if (first > assets.count || rest == 0 || rest % 2 != 0 || rest / 2 > AgentConfig.maxPairs(config)) {
             return VALIDATION_FAILED;
         }
 
-        uint256[] memory bought = new uint256[](assets.length);
+        uint256[] memory bought = new uint256[](assets.count);
         uint256 total = 0;
         for (uint256 i = first; i < calls.length; i += 2) {
             (bool ok, uint256 index, uint256 cashIn) =
@@ -177,13 +193,14 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         address pointer = _pointer(id, msg.sender, account);
         bytes memory config = ConfigStore.load(pointer);
         address catalog = AgentConfig.catalog(config);
-        Catalog.Entry[] memory assets = _assets(config, catalog);
+        Assets memory assets = _assets(config, catalog);
 
         uint256 measured = _measured(config);
-        uint256[] memory balances = new uint256[](assets.length + 1);
-        balances[0] = TokenReads.balanceOf(Catalog.header(catalog).cash.token, account);
-        for (uint256 i; i < assets.length; ++i) {
-            if ((measured >> i) & 1 == 1) balances[i + 1] = TokenReads.balanceOf(assets[i].token, account);
+        uint256[] memory balances = new uint256[](assets.count + 1);
+        balances[0] = TokenReads.balanceOf(Catalog.cash(catalog), account);
+        for (uint256 i; i < assets.count; ++i) {
+            if ((measured >> i) & 1 == 0) continue;
+            balances[i + 1] = TokenReads.balanceOf(Catalog.tokenAt(assets.table, _at(assets, i)), account);
         }
 
         (address[] memory tokens, address[] memory spenders) = _approvals(execData, account);
@@ -197,8 +214,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         bytes memory config = ConfigStore.load(address(bytes20(context[:20])));
         address catalog = AgentConfig.catalog(config);
         Catalog.Header memory header = Catalog.header(catalog);
-        Catalog.Entry[] memory assets = _assets(config, catalog);
-        uint256 approvalsAt = 20 + 32 * (assets.length + 1);
+        Assets memory assets = _assets(config, catalog);
+        uint256 approvalsAt = 20 + 32 * (assets.count + 1);
 
         _checkAllowances(context[approvalsAt:], account);
 
@@ -272,16 +289,17 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         return ConfigStore.load(_pointer(id, multiplexer, account));
     }
 
-    /// @dev The agent's assets as its catalog lists them, copied in one read of the range they span.
-    function _assets(bytes memory config, address catalog) private view returns (Catalog.Entry[] memory entries) {
-        uint256 count = AgentConfig.assetCount(config);
-        entries = new Catalog.Entry[](count);
-        if (count == 0) return entries;
-        uint256 first = AgentConfig.assetAt(config, 0);
-        bytes memory table = Catalog.assets(catalog, first, AgentConfig.assetAt(config, count - 1));
-        for (uint256 i; i < count; ++i) {
-            entries[i] = Catalog.entryAt(table, (AgentConfig.assetAt(config, i) - first) * Catalog.ASSET);
-        }
+    function _assets(bytes memory config, address catalog) private view returns (Assets memory assets) {
+        assets.config = config;
+        assets.count = AgentConfig.assetCount(config);
+        if (assets.count == 0) return assets;
+        assets.first = AgentConfig.assetAt(config, 0);
+        assets.table = Catalog.assets(catalog, assets.first, AgentConfig.assetAt(config, assets.count - 1));
+    }
+
+    /// @dev Where the agent's `i`th asset's entry starts in its table.
+    function _at(Assets memory assets, uint256 i) private pure returns (uint256) {
+        return (AgentConfig.assetAt(assets.config, i) - assets.first) * Catalog.ASSET;
     }
 
     /// @dev The agent's assets the scope measures, a bit each: those it trades, or all of them in the portfolio scope.
@@ -295,12 +313,18 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // ---------------------------------------------------------------------------------------------
 
     /// @dev A price update: no value, `IPriceSource.update`, to the source of one of the agent's sourced assets.
-    function _isUpdate(UserOpCalls.Call memory call, Catalog.Entry[] memory assets) private pure returns (bool) {
+    function _isUpdate(UserOpCalls.Call memory call, Assets memory assets) private pure returns (bool) {
         if (call.value != 0 || call.data.length < 4 || _selector(call.data) != IPriceSource.update.selector) {
             return false;
         }
-        for (uint256 i; i < assets.length; ++i) {
-            if (assets[i].kind == Catalog.SOURCE && assets[i].source == call.target) return true;
+        for (uint256 i; i < assets.count; ++i) {
+            uint256 entryAt = _at(assets, i);
+            if (
+                Catalog.kindAt(assets.table, entryAt) == Catalog.SOURCE
+                    && Catalog.sourceAt(assets.table, entryAt) == call.target
+            ) {
+                return true;
+            }
         }
         return false;
     }
@@ -311,7 +335,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         bytes memory config,
         Catalog.Header memory header,
         address catalog,
-        Catalog.Entry[] memory assets,
+        Assets memory assets,
         UserOpCalls.Call memory approval,
         UserOpCalls.Call memory swapCall,
         address account
@@ -354,31 +378,22 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
 
     /// @dev A buy (cash to an asset), a sell (an asset to cash) or a switch (an asset to another, both priced), of
     /// tradable assets, allowed by the mode; an opaque venue only for priced assets, whose loss the rules can bound.
-    function _checkKind(
-        bytes memory config,
-        address cash,
-        Catalog.Entry[] memory assets,
-        IVenue.Swap memory swap,
-        bool opaque
-    ) private pure returns (bool ok, uint256 index, uint256 cashIn) {
+    function _checkKind(bytes memory config, address cash, Assets memory assets, IVenue.Swap memory swap, bool opaque)
+        private
+        pure
+        returns (bool ok, uint256 index, uint256 cashIn)
+    {
         uint256 tradable = AgentConfig.tradable(config);
         uint8 mode = AgentConfig.mode(config);
-        (bool inIsAsset, uint256 inIndex) = _indexOf(assets, swap.tokenIn, tradable);
-        (bool outIsAsset, uint256 outIndex) = _indexOf(assets, swap.tokenOut, tradable);
+        (bool inIsAsset, uint256 inIndex, bool inPriced) = _indexOf(assets, swap.tokenIn, tradable);
+        (bool outIsAsset, uint256 outIndex, bool outPriced) = _indexOf(assets, swap.tokenOut, tradable);
 
         if (swap.tokenIn == cash && outIsAsset) {
-            if (mode == AgentConfig.SELL || (opaque && assets[outIndex].kind == Catalog.UNPRICED)) {
-                return (false, 0, 0);
-            }
+            if (mode == AgentConfig.SELL || (opaque && !outPriced)) return (false, 0, 0);
             return (true, outIndex, swap.amountIn);
         }
-        if (inIsAsset && swap.tokenOut == cash) {
-            return (mode != AgentConfig.BUY && !(opaque && assets[inIndex].kind == Catalog.UNPRICED), 0, 0);
-        }
-        if (inIsAsset && outIsAsset) {
-            bool priced = assets[inIndex].kind != Catalog.UNPRICED && assets[outIndex].kind != Catalog.UNPRICED;
-            return (mode == AgentConfig.BOTH && priced, 0, 0);
-        }
+        if (inIsAsset && swap.tokenOut == cash) return (mode != AgentConfig.BUY && !(opaque && !inPriced), 0, 0);
+        if (inIsAsset && outIsAsset) return (mode == AgentConfig.BOTH && inPriced && outPriced, 0, 0);
         return (false, 0, 0);
     }
 
@@ -406,7 +421,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     function _measure(
         bytes memory config,
         Catalog.Header memory header,
-        Catalog.Entry[] memory assets,
+        Assets memory assets,
         bytes calldata balancesBefore,
         address account
     ) private view returns (Judge.Input memory input) {
@@ -420,19 +435,20 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
 
         uint256 measured = _measured(config);
         uint256 tradable = AgentConfig.tradable(config);
-        input.assets = new Judge.Asset[](assets.length);
+        input.assets = new Judge.Asset[](assets.count);
         uint256 count = 0;
-        for (uint256 i; i < assets.length; ++i) {
+        for (uint256 i; i < assets.count; ++i) {
             if ((measured >> i) & 1 == 0) continue;
-            Catalog.Entry memory entry = assets[i];
+            uint256 entryAt = _at(assets, i);
+            address token = Catalog.tokenAt(assets.table, entryAt);
             input.assets[count++] = Judge.Asset({
                 index: i,
-                token: entry.token,
-                decimals: entry.decimals,
-                priced: entry.kind != Catalog.UNPRICED,
+                token: token,
+                decimals: Catalog.decimalsAt(assets.table, entryAt),
+                priced: Catalog.kindAt(assets.table, entryAt) != Catalog.UNPRICED,
                 tradable: (tradable >> i) & 1 == 1,
                 before: _word(balancesBefore, i + 1),
-                afterward: TokenReads.balanceOf(entry.token, account),
+                afterward: TokenReads.balanceOf(token, account),
                 price: 0,
                 updatedAt: 0,
                 open: false
@@ -458,10 +474,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
 
     /// @dev The prices a priced operation is valued at: cash's, and each measured asset's that `Judge` needs, after
     /// checking the chain's sequencer.
-    function _price(Catalog.Header memory header, Catalog.Entry[] memory assets, Judge.Input memory input)
-        private
-        view
-    {
+    function _price(Catalog.Header memory header, Assets memory assets, Judge.Input memory input) private view {
         Prices.checkSequencer(header.sequencerFeed, header.sequencerGrace, input.time);
 
         uint256 cashUpdatedAt;
@@ -473,7 +486,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         for (uint256 i; i < input.assets.length; ++i) {
             Judge.Asset memory asset = input.assets[i];
             if (!Judge.needsPrice(input, asset)) continue;
-            (asset.price, asset.updatedAt, asset.open) = Prices.read(assets[asset.index], input.time);
+            Catalog.Entry memory entry = Catalog.entryAt(assets.table, _at(assets, asset.index));
+            (asset.price, asset.updatedAt, asset.open) = Prices.read(entry, input.time);
         }
     }
 
@@ -531,16 +545,18 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // Internal: bytes
     // ---------------------------------------------------------------------------------------------
 
-    /// @dev Whether `token` is one of the agent's tradable assets, and its position.
-    function _indexOf(Catalog.Entry[] memory assets, address token, uint256 tradable)
+    /// @dev Whether `token` is one of the agent's tradable assets, its position, and whether it's priced.
+    function _indexOf(Assets memory assets, address token, uint256 tradable)
         private
         pure
-        returns (bool, uint256)
+        returns (bool, uint256, bool)
     {
-        for (uint256 i; i < assets.length; ++i) {
-            if (assets[i].token == token) return ((tradable >> i) & 1 == 1, i);
+        for (uint256 i; i < assets.count; ++i) {
+            uint256 entryAt = _at(assets, i);
+            if (Catalog.tokenAt(assets.table, entryAt) != token) continue;
+            return ((tradable >> i) & 1 == 1, i, Catalog.kindAt(assets.table, entryAt) != Catalog.UNPRICED);
         }
-        return (false, 0);
+        return (false, 0, false);
     }
 
     function _selector(bytes memory data) private pure returns (bytes4 value) {

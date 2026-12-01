@@ -175,6 +175,31 @@ library Catalog {
         return read(catalog, HEADER + first * ASSET, (last - first + 1) * ASSET);
     }
 
+    /// @notice The catalog's cash token.
+    function cash(address catalog) internal view returns (address) {
+        return _address(read(catalog, 3, 20), 0);
+    }
+
+    /// @notice The token of the asset entry at `offset` of `data`.
+    function tokenAt(bytes memory data, uint256 offset) internal pure returns (address) {
+        return _address(data, offset);
+    }
+
+    /// @notice The decimals of the asset entry at `offset` of `data`.
+    function decimalsAt(bytes memory data, uint256 offset) internal pure returns (uint8) {
+        return _u8(data, offset + 20);
+    }
+
+    /// @notice The price kind of the asset entry at `offset` of `data`.
+    function kindAt(bytes memory data, uint256 offset) internal pure returns (uint8) {
+        return _u8(data, offset + 21);
+    }
+
+    /// @notice The price source (or feed) of the asset entry at `offset` of `data`.
+    function sourceAt(bytes memory data, uint256 offset) internal pure returns (address) {
+        return _address(data, offset + 23);
+    }
+
     /// @notice The asset entry at `offset` of `data`.
     function entryAt(bytes memory data, uint256 offset) internal pure returns (Entry memory) {
         return Entry({

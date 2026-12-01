@@ -4,6 +4,7 @@ pragma solidity 0.8.38;
 import {ERC20} from "solady/tokens/ERC20.sol";
 
 import {IPriceSource} from "../../src/interfaces/IPriceSource.sol";
+import {IVenue} from "../../src/interfaces/IVenue.sol";
 
 /// @notice Stand-ins at the edge for offline tests of `TradeGuard`: Base's B20 stocks are precompiles and its Chainlink
 /// feeds need their state, so neither can be etched. The fork tests run the real ones.
@@ -142,5 +143,18 @@ contract TestPriceSource is IPriceSource {
         (address token, uint256 usd, uint256 updatedAt) = abi.decode(report, (address, uint256, uint256));
         quotes[token] = Quote(usd, updatedAt, true);
         ++updates;
+    }
+}
+
+/// @notice A venue adapter that accepts any settings and reverts on every call it reads: what a broken adapter does.
+contract RevertingVenue is IVenue {
+    function opaque() external pure returns (bool) {
+        return false;
+    }
+
+    function validateSettings(address, bytes calldata) external pure {}
+
+    function decode(address, bytes calldata, address, bytes calldata) external pure returns (bool, Swap memory) {
+        revert("broken");
     }
 }
