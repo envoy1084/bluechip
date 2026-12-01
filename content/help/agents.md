@@ -16,11 +16,11 @@ agent has. Templates you saved with Save as template are offered there too.
 
 ## Setting its rules
 
-The Rules step goes one decision at a time. What it trades picks the stocks it trades and those it only holds. Its
+The Rules step goes one decision at a time. What it trades picks its stocks. Its
 limits sets what it does (buy and sell, buy only or sell only) and the most it spends a day, and, from a built-in
 template, Start from a preset fills the amounts in one tap: Careful, Balanced or Active. Its other limits follow: Most
 at once, the weekly loss limit, Max in one stock, Cash reserve, Share limits. Fine-tuning, folded away because most
-people leave it, holds closed markets, where it trades, the fair price check, trades a day and gas a day. Rules marked
+people leave it, holds closed markets, stocks it only holds, where it trades, the fair price check, trades a day and gas a day. Rules marked
 Every agent has this rule stay; the others can be turned on or off.
 
 ## Locking it with Face ID

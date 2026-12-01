@@ -84,7 +84,7 @@ export function PolicyRowSection() {
                   <RuleRow
                     policy={policy("tradeSize")}
                     marked={false}
-                    problem="Can't be more than the daily budget ($250)."
+                    problem="Can't be more than the most a day ($250)."
                   />
                 </PolicyGroup>
               </InContext>

@@ -66,13 +66,13 @@ export const tradeSize = Policy.make({
   validate: (config, policies) => {
     const problems: Array<Policy.FieldProblem> = []
     if (config.minPerTrade > config.maxPerTrade) {
-      problems.push({ field: "minPerTrade", message: "Can't be more than the largest trade." })
+      problems.push({ field: "minPerTrade", message: "Can't be more than the most at once." })
     }
     const budget = Policy.configOf(policies, trade)?.dailyBudget ?? BigInt(0)
     if (budget > BigInt(0) && config.maxPerTrade > budget) {
       problems.push({
         field: "maxPerTrade",
-        message: `Can't be more than the daily budget (${formatDollars(budget)}).`
+        message: `Can't be more than the most a day (${formatDollars(budget)}).`
       })
     }
     return problems

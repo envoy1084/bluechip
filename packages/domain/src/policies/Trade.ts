@@ -137,7 +137,7 @@ export const trade = Policy.make({
       problems.push({ field: "dailyBudget", message: "An agent that only sells never spends." })
     }
     if (config.direction !== "sell" && config.dailyBudget === BigInt(0)) {
-      problems.push({ field: "dailyBudget", message: "Give it a daily budget to buy with." })
+      problems.push({ field: "dailyBudget", message: "Give it an amount a day to buy with." })
     }
     // A sale brings cash in, so the cash limits never count it: a rule must bound what sales give away.
     const has = (id: string) => policies.some((entry) => entry.id === id)

@@ -109,13 +109,13 @@ export function SpecForm(
     <div className="grid min-w-0 gap-3.5">
       <PolicyGroup
         title="What it trades"
-        description="The stocks it may trade, and those it only holds."
+        description="The stocks it may trade."
         aside={<ChangeMark change={tradeChange?.stocks} />}
       >
         <div className="grid gap-4 px-[18px] py-4">
           <TradeEditor
             id="trade"
-            parts={["stocks", "held"]}
+            parts={["stocks"]}
             context={context}
             problemOf={(field) => problemOf("trade", field)}
             onSpecChange={onChange}
@@ -170,7 +170,8 @@ export function SpecForm(
           <span className="grid gap-0.5">
             <span className="text-[14px] font-semibold">Fine-tuning</span>
             <span className="text-label text-g-500">
-              Closed markets, where it trades, the price check, trades and gas a day. Most people leave these.
+              Closed markets, stocks it only holds, where it trades, the price check, trades and gas a day. Most people
+              leave these.
             </span>
           </span>
           <Icon
@@ -184,7 +185,7 @@ export function SpecForm(
             <div className="border-b border-g-100 px-[18px] py-4">
               <TradeEditor
                 id="trade"
-                parts={["markets"]}
+                parts={["markets", "held"]}
                 context={context}
                 problemOf={(field) => problemOf("trade", field)}
                 onSpecChange={onChange}

@@ -10,7 +10,7 @@ it trades, fair price, trades a day and gas a day.
 
 ## Stocks
 
-The stocks it may trade (Can trade), and the stocks it only holds (Holds only): those count with your money, so rules
+The stocks it may trade (Can trade), and, under Fine-tuning, the stocks it only holds (Holds only): those count with your money, so rules
 such as Max in one stock see them, but the agent never trades them. Every agent has at least one stock to trade.
 
 ## What it does

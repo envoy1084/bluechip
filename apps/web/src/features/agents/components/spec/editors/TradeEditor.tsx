@@ -56,7 +56,7 @@ export function TradeEditor(
         />
       )}
       {!parts.includes("budget") ? null : config.direction === "sell" ?
-        <p className="text-label-sm text-g-500">It only sells, so it has no daily budget.</p> :
+        <p className="text-label-sm text-g-500">It only sells, so it never spends.</p> :
         (
           <FieldEditor
             field={trade.fields.dailyBudget}
