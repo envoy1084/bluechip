@@ -306,6 +306,18 @@ export const AutomationsRuns = counter("bluechip.automations.runs", "{run}", "Au
 export const AutomationsSkipped = counter("bluechip.automations.skipped", "{run}", "Runs skipped, by why", [
   "reason"
 ])
+export const AutomationsDeferred = counter(
+  "bluechip.automations.deferred",
+  "{fire}",
+  "Fires seen outside the regular session, left for the open",
+  ["trigger"]
+)
+export const AutomationsScheduleLag = histogram(
+  "bluechip.automations.schedule_lag",
+  "s",
+  "From a schedule's time to its claim",
+  [1, 5, 15, 30, 60, 300]
+)
 export const AutomationsJudgments = counter("bluechip.automations.judgments", "{judgment}", "Model judgments", [
   "preset",
   "verdict"
@@ -369,6 +381,12 @@ export const NotificationsDelay = histogram(
   "s",
   "From a notification to its delivery",
   [1, 5, 30, 60, 300, 3_600],
+  ["channel"]
+)
+export const NotificationsRestarted = counter(
+  "bluechip.notifications.restarted",
+  "{delivery}",
+  "Pending deliveries started again when their notification was added again",
   ["channel"]
 )
 export const PushSubscriptions = counter("bluechip.push.subscriptions", "{subscription}", "Push subscriptions", [
@@ -473,6 +491,12 @@ export const EventsConsumed = counter("bluechip.events.consumed", "{event}", "Ev
   "group",
   "outcome"
 ])
+export const EventsSetAside = counter(
+  "bluechip.events.set_aside",
+  "{event}",
+  "Events a consumer logged and passed by, so the events behind them went on",
+  ["group"]
+)
 export const ConsumerLag = gauge(
   "bluechip.events.consumer_lag",
   "s",

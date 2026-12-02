@@ -664,11 +664,13 @@ To add a trigger, condition or action:
    or `ACTIONS` (`Automation.ts`); the stored unions and the API's catalog follow.
 2. **Runtime.** A trigger needs its watcher to produce it: schedule, price, portfolio or news in
    `apps/server/src/modules/automations/watchers/`, keeping its memory in `WatchState`; a new kind of watcher is wired
-   in `roles/Control.ts` (and its service in `roles/Features.ts`). Schedules are claimed with `SKIP LOCKED` on every runner (`claimDue`), portfolio automations are
+   in `roles/Control.ts` (and its service in `roles/Features.ts`). Schedules are claimed with `SKIP LOCKED` on every runner (`claimDue`), each started before its claim moves it on, portfolio automations are
    re-checked when the account's money moves (`PortfolioTriggers`, from the event log) and swept every 5 minutes, a run
-   waits out its jitter (`jitterSeconds`, `AUTOMATION_JITTER_SECONDS`) and at most 2 of a user's run at once
-   (`RUN_SLOTS`, on the platform's `Slots`). A run is skipped, before it counts against the day's runs, while
-   automations are switched off or its agent is paused. Conditions run in `AutomationRunner`, trades are planned by `Planner.ts` (`planLegs`); nothing
+   waits out its jitter (`jitterSeconds`, `AUTOMATION_JITTER_SECONDS`, which a cooldown allows as slack), one run of an
+   automation goes at a time (`AUTOMATION_SLOT`) and at most 2 of a user's at once (`RUN_SLOTS`, on the platform's
+   `Slots`). Outside the regular session a trigger that waits for the market (`waitsForMarket`) is left as it was, so
+   it fires at the open. A run is skipped, before it counts against the day's runs, while automations are switched
+   off, its agent is paused or can't trade, or its settings say no (`gate`, on the row as the run before left it). Conditions run in `AutomationRunner`, trades are planned by `Planner.ts` (`planLegs`); nothing
    else changes for a new condition or action.
 3. **Tests.** The conformance tests (`packages/domain/test/unit/automations/Conformance.test.ts`) check every
    registered entry; add the entry's own table in `test/unit/automations/{triggers,conditions}/` (or
@@ -695,21 +697,21 @@ only look.
 Where each limit is checked (`ENTITLEMENTS` in `packages/domain/src/plans/Entitlements.ts` lists them all, with the free
 plan's values):
 
-| Limit                       | Checked in                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------------- |
-| `agents.max`                | `AgentStore.create`, in its transaction                                                  |
-| `automations.maxActive`     | `Automations.create` and `resume`                                                        |
-| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)    |
-| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip |
-| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                    |
-| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals, never removals                             |
-| `exports.perMonth`          | `Exports.create`                                                                         |
-| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                        |
-| `assistant.usdPerDay`       | `Budgets`                                                                                |
-| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per run id)        |
-| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                           |
-| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                      |
-| `history.chatRetentionDays` | `History`: older chats are deleted                                                       |
+| Limit                       | Checked in                                                                                    |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `agents.max`                | `AgentStore.create`, in its transaction                                                       |
+| `automations.maxActive`     | `Automations.create` and `resume`                                                             |
+| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)         |
+| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip      |
+| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                         |
+| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals |
+| `exports.perMonth`          | `Exports.create`                                                                              |
+| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                             |
+| `assistant.usdPerDay`       | `Budgets`                                                                                     |
+| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per run id)             |
+| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                |
+| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                           |
+| `history.chatRetentionDays` | `History`: older chats are deleted                                                            |
 
 Your own trades are never metered. A refusal reaches the person as one notice wherever it was refused
 (`LimitNotice`, worded in `apps/web/src/lib/limitWords.ts`), and a trade it stops is a `Limited` decision, never a

@@ -6,13 +6,17 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
 import * as WorkflowEngine from "effect/workflow/WorkflowEngine"
-import { Automations } from "../Automations.ts"
+import { AutomationsScheduleLag, record } from "../../../platform/telemetry/Metrics.ts"
+import { type AutomationRow, Automations } from "../Automations.ts"
 import { FireAutomation } from "../FireAutomation.ts"
 
+// How many due schedules one claim takes.
+const CLAIM_BATCH = 100
+
 /**
- * The watcher of `schedule` automations: every `automations` runner claims the ones due (`next_run_at`, `SKIP LOCKED`,
- * moved to their next time as they're claimed) rather than one runner scanning them all, and starts a fire for each
- * scheduled time (its window, so a time fires once).
+ * The watcher of `schedule` automations: every `automations` runner claims the ones due (`next_run_at`, `SKIP LOCKED`)
+ * rather than one runner scanning them all, and starts a fire for each scheduled time (its window, so a time fires
+ * once) before the claim moves it to its next time.
  */
 export class ScheduleWatcher extends Context.Service<ScheduleWatcher, {
   /** Fires every schedule due at `now`: everyone's (the watcher), or one user's. */
@@ -28,10 +32,7 @@ export class ScheduleWatcher extends Context.Service<ScheduleWatcher, {
         now: DateTime.Utc,
         options: { readonly userId?: UserId | undefined } = {}
       ) {
-        const due = yield* automations.claimDue(now, { userId: options.userId })
-        // A tick with nothing due leaves no trace (`BluechipTracer` drops it).
-        if (due.length === 0) yield* Effect.annotateCurrentSpan("bluechip.idle", true)
-        for (const row of due) {
+        const start = (row: AutomationRow) => {
           const at = row.nextRunAt!
           const trigger: TriggerData = {
             summary: "Its scheduled time came.",
@@ -39,11 +40,30 @@ export class ScheduleWatcher extends Context.Service<ScheduleWatcher, {
             price: null,
             newsItemId: null
           }
-          yield* FireAutomation.execute(
+          return FireAutomation.execute(
             { automationId: row.id, windowKey: `schedule:${DateTime.formatIso(at)}`, trigger },
             { discard: true }
-          ).pipe(Effect.provideService(WorkflowEngine.WorkflowEngine, engine))
+          ).pipe(
+            Effect.provideService(WorkflowEngine.WorkflowEngine, engine),
+            Effect.andThen(
+              record(
+                AutomationsScheduleLag,
+                Math.max(0, (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(at)) / 1_000),
+                {}
+              )
+            )
+          )
         }
+
+        // A full batch means more are due (the open, the hour): claimed again at once, not at the next tick.
+        let claimed = 0
+        for (;;) {
+          const batch = yield* automations.claimDue(now, start, { userId: options.userId, limit: CLAIM_BATCH })
+          claimed += batch.length
+          if (batch.length < CLAIM_BATCH) break
+        }
+        // A tick with nothing due leaves no trace (`BluechipTracer` drops it).
+        if (claimed === 0) yield* Effect.annotateCurrentSpan("bluechip.idle", true)
       })
 
       return ScheduleWatcher.of({ runDue })

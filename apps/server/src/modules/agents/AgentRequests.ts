@@ -148,6 +148,16 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         return problems.length === 0 ? Effect.void : Effect.fail(new InvalidSpec({ problems }))
       }
 
+      // Locks, changes and renewals are sponsored owner operations: the month's installs count them once signed, and
+      // one past the month's isn't prepared for a signature.
+      const installWithin = Effect.fnUntraced(function*(owner: Owner) {
+        yield* entitlements.check(
+          owner.id,
+          "sessions.installsPerMonth",
+          yield* entitlements.used(owner.id, "sessions.installs")
+        )
+      })
+
       const prepare = Effect.fnUntraced(function*(
         owner: Owner,
         row: AgentRow,
@@ -158,10 +168,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           readonly calls: ReadonlyArray<{ readonly to: Hex; readonly data: Hex }>
         }
       ) {
-        // Locks, changes and renewals are sponsored owner operations: the month's installs count them.
-        if (request.action !== "remove") {
-          yield* entitlements.consume(owner.id, "sessions.installs", 1, { fact: request.requestId })
-        }
+        if (request.action !== "remove") yield* installWithin(owner)
         const created = yield* signing.create(owner, {
           requestId: request.requestId,
           kind: "agent",
@@ -191,7 +198,8 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const sending = yield* sessions.get(row.status === "removing" ? row.currentSessionId : row.pendingSessionId)
         const outcome = yield* operations.wait(passkey, sending.userOpHash as Hex).pipe(Effect.result)
         // The wait takes up to 2 minutes, and every server follows every operation in flight when it starts: act only
-        // if the agent is still where it was, or this would undo what another server (or a later change) did.
+        // if the agent is still where it was, or this would undo what another server (or a later change) did. The save
+        // checks it again as it writes (`ifUnchanged`), so of two servers settling at once, one tells it.
         const latest = yield* store.get(agentId)
         const unchanged = latest !== undefined && latest.status === row.status &&
           latest.pendingSessionId === row.pendingSessionId && latest.currentSessionId === row.currentSessionId
@@ -217,14 +225,15 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           return yield* store.save(row, {
             status: Result.getOrElse(back, () => next.success),
             ...(row.status === "updating" ? { pendingSessionId: null } : {})
-          })
+          }, { ifUnchanged: true })
         }
 
         const userOpHash = sending.userOpHash!
         if (row.status === "removing") {
           yield* sessions.save(sending.id, { status: "revoked", endedAt: now, userOpHash: null })
           return yield* store.save(row, { status: next.success }, {
-            landed: { userOpHash, session: sending, replaced: undefined }
+            landed: { userOpHash, session: sending, replaced: undefined },
+            ifUnchanged: true
           })
         }
 
@@ -255,7 +264,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         return yield* store.save(
           row,
           { status: next.success, currentSessionId: sending.id, pendingSessionId: null },
-          { landed: { userOpHash, session: sending, replaced: current } }
+          { landed: { userOpHash, session: sending, replaced: current }, ifUnchanged: true }
         )
       }, Effect.catchTag("ChainError", (error) => Effect.logWarning("Agent settle failed", error)))
 
@@ -279,6 +288,8 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           return yield* toRequest(existing.value, row)
         }
         if (input.template !== null) yield* templates.requireExists(owner, input.template)
+        // Refused before the agent is made, so a refusal leaves no draft behind.
+        yield* installWithin(owner)
 
         const row = yield* store.create(owner, { name: input.name, template: input.template, spec })
         return yield* prepareLock(owner, row, input.requestId)
@@ -377,7 +388,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           action: "remove",
           calls: revokeCalls(Grant.parse(current.grant!))
         }).pipe(
-          // A removal isn't an install: never counted, never refused.
+          // A removal isn't an install: never checked, never refused.
           Effect.catchTag("LimitReached", Effect.die)
         )
       })
@@ -399,6 +410,12 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           kind: action === "remove" ? "safety" : "owner",
           priority: action === "remove" ? "safety" : "yours"
         })
+        // Counted once it's sent, once per signed request; checked when it was prepared, so never refused now.
+        if (action !== "remove") {
+          yield* entitlements.consume(owner.id, "sessions.installs", 1, { fact: request.id, limited: false }).pipe(
+            Effect.catchTag("LimitReached", Effect.die)
+          )
+        }
         // Its trades not sent yet were decided against the policies on their way out.
         if (action !== "lock") yield* intents.cancelAgentIntents(row.id)
         const sessionId = action === "remove" ? row.currentSessionId! : request.payload["sessionId"]!

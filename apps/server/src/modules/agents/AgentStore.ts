@@ -13,7 +13,7 @@ import { trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { usesAggregator, venues } from "@bluechip/domain/policies/Venues"
 import * as Grant from "@namera-ai/sdk/Grant"
-import { and, asc, count as countRows, eq, inArray, lt, max, ne, sql } from "drizzle-orm"
+import { and, asc, count as countRows, eq, inArray, isNull, lt, max, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -67,6 +67,11 @@ export interface SaveOptions {
     readonly replaced: SessionRow | undefined
   } | undefined
   readonly by?: "owner" | "system" | undefined
+  /**
+   * Saves only while the agent is still as `row` was read (its status and sessions): when another server, or a later
+   * change, moved it on meanwhile, nothing is written or told.
+   */
+  readonly ifUnchanged?: boolean | undefined
 }
 
 /** The agents table: each agent's row, read as the API returns it, and saved with word to its owner. */
@@ -382,10 +387,24 @@ export class AgentStore extends Context.Service<AgentStore, {
 
         // The change, what it does to the agent's automations (removed with it, or paused when it ends: a renewal
         // leaves them for you to resume), its audit entry and its event, in one transaction.
-        const { agent, updated, fact } = yield* db.transaction((tx) =>
+        const saved = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             const [updated] = yield* tx.update(agents).set({ ...changes, updatedAt: now })
-              .where(eq(agents.id, row.id)).returning()
+              .where(and(
+                eq(agents.id, row.id),
+                options.ifUnchanged === true ?
+                  and(
+                    eq(agents.status, row.status),
+                    row.pendingSessionId === null ?
+                      isNull(agents.pendingSessionId) :
+                      eq(agents.pendingSessionId, row.pendingSessionId),
+                    row.currentSessionId === null ?
+                      isNull(agents.currentSessionId) :
+                      eq(agents.currentSessionId, row.currentSessionId)
+                  ) :
+                  undefined
+              )).returning()
+            if (updated === undefined) return undefined
             if (changes.status !== row.status && (changes.status === "removed" || changes.status === "expired")) {
               yield* tx.update(automations)
                 .set({ status: changes.status === "removed" ? "deleted" : "paused", nextRunAt: null, updatedAt: now })
@@ -412,6 +431,11 @@ export class AgentStore extends Context.Service<AgentStore, {
             return { agent: yield* agentOf(updated!), updated: updated!, fact }
           })
         ).pipe(Effect.orDie)
+        if (saved === undefined) {
+          const [current] = yield* db.select().from(agents).where(eq(agents.id, row.id)).pipe(Effect.orDie)
+          return yield* agentOf(current!)
+        }
+        const { agent, fact, updated } = saved
         if (fact !== undefined) yield* events.wake
 
         const change = fact?._tag === "AgentPaused" ? "paused" : fact?._tag === "AgentRenewed" ? "renewed" : undefined

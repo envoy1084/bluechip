@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6653785e-65f6-4fa1-ba7f-685fc1009f21",
+  "prevIds": [
+    "82831c00-167c-4561-8852-720d5c20e183"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "news_items",
+        "handled_at"
+      ],
+      "writes": [
+        "s|col|public.news_items.handled_at",
+        "n|col|public.news_items.handled_at",
+        "e|col|public.news_items.handled_at"
+      ],
+      "reads": [
+        "n|tbl|public.news_items",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "news_items",
+        "name": "handled_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
