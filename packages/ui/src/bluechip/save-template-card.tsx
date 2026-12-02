@@ -32,7 +32,13 @@ export function SaveTemplateCard(
     <ChatCard
       tag="Template"
       icon="layers"
-      state={status === "pending" ? "Waiting for you" : status === "applied" ? "Saved" : "Dismissed"}
+      state={status === "pending" ?
+        "Waiting for you" :
+        status === "applied" ?
+        "Saved" :
+        status === "expired" ?
+        "Ran out" :
+        "Dismissed"}
       tone={status === "pending" ? "waiting" : status === "applied" ? "done" : "quiet"}
       footer={status === "pending" ?
         <ChatCardAnswer busy={busy} confirmLabel="Save template" onConfirm={onConfirm} onDismiss={onDismiss} /> :
@@ -46,7 +52,7 @@ export function SaveTemplateCard(
           <>
             <ChatCardHeadline
               title={name}
-              detail={status === "dismissed" ?
+              detail={status === "dismissed" || status === "expired" ?
                 "Not saved." :
                 basedOn === null ?
                 "Rules to start agents from." :

@@ -21,7 +21,8 @@ import { PICKER_RULES } from "./examples.ts"
 const STATE = {
   pending: { label: "Waiting for you", tone: "waiting" },
   applied: { label: "Done", tone: "done" },
-  dismissed: { label: "Dismissed", tone: "quiet" }
+  dismissed: { label: "Dismissed", tone: "quiet" },
+  expired: { label: "Ran out", tone: "quiet" }
 } as const
 
 const SENTENCE = "When Nvidia falls 5% in a day, Nimbus buys $50 of it."
@@ -160,6 +161,7 @@ export function ConfirmCardSections() {
         <StateSwitch
           states={[
             { label: "New automation", render: () => <AutomationCard initial="pending" /> },
+            { label: "Ran out", render: () => <AutomationCard initial="expired" /> },
             { label: "Pause automation", render: () => <PauseAutomationCard /> },
             { label: "Save template", render: () => <SaveTemplate /> },
             { label: "Keep a memory?", render: () => <Memory action="confirm" /> },
@@ -172,7 +174,7 @@ export function ConfirmCardSections() {
         when="For changes without Face ID"
         props={[
           ["tag, icon", "What kind of card: New automation, Pause, Resume."],
-          ["state, tone", "Waiting for you, Done or Dismissed."],
+          ["state, tone", "Waiting for you, Done, Dismissed, or Ran out (unanswered for 7 days)."],
           ["footer", "ChatCardAnswer while it waits, nothing once answered."]
         ]}
         copy={["The action names the thing: Save automation, Pause Buy the dip.", "Not now leaves it as it was."]}

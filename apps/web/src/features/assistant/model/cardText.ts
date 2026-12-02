@@ -10,7 +10,7 @@ import { unavailableProblem } from "../../../lib/unavailableProblem.ts"
 
 /** Why confirming or dismissing a card didn't go, in words. */
 export const cardProblem = (error: unknown): string => {
-  if (error instanceof Conflict) return "This was already answered, so there's nothing left to do."
+  if (error instanceof Conflict) return "This was already answered, or ran out after 7 days, so nothing changed."
   if (error instanceof InvalidSpec || error instanceof InvalidAutomation) {
     return error.problems.map((problem) => problem.message).join(" ")
   }

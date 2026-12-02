@@ -19,7 +19,8 @@ type OnCard = (card: Card) => void
 const STATE = {
   pending: { label: "Waiting for you", tone: "waiting" },
   applied: { label: "Done", tone: "done" },
-  dismissed: { label: "Dismissed", tone: "quiet" }
+  dismissed: { label: "Dismissed", tone: "quiet" },
+  expired: { label: "Ran out", tone: "quiet" }
 } as const
 
 // Its settings in one sentence: "At most once every 4 hours, up to 3 times, until 26 Dec 2026."
@@ -134,7 +135,7 @@ export function AutomationControlCard(
         (
           <ChatCardHeadline
             title={resume ? `Resume ${name}` : `Pause ${name}`}
-            detail={card.status === "dismissed" ?
+            detail={card.status === "dismissed" || card.status === "expired" ?
               undefined :
               resume ?
               "It runs again from now." :

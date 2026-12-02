@@ -29,6 +29,8 @@ export function MemoryCard(
     ["Remembered", "done"] as const :
     status === "dismissed" ?
     ["Not kept", "quiet"] as const :
+    status === "expired" ?
+    ["Ran out, not kept", "quiet"] as const :
     ["Keep this?", "waiting"] as const
 
   return (

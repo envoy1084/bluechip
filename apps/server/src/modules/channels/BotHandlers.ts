@@ -1,4 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { CARD_LIFETIME_DAYS } from "@bluechip/domain/assistant/Card"
 import type { Platform } from "@bluechip/domain/channels/Channel"
 import { chatCard, escapeMarkdown } from "@bluechip/domain/channels/ChatCards"
 import { HELP, NOT_LINKED, UNLINKED } from "@bluechip/domain/channels/ChatReplies"
@@ -114,7 +115,17 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
             "Done."
         ),
         Effect.catchTags({
-          Conflict: () => Effect.succeed("This was already answered, so there's nothing left to do."),
+          // Answered already, or run out unanswered: the card says which.
+          Conflict: () =>
+            cards.find(who.owner, click.value).pipe(
+              Effect.map((card) =>
+                "status" in card && card.status === "expired" ?
+                  `This ran out after ${CARD_LIFETIME_DAYS} days unanswered, so nothing changed. Ask again if you ` +
+                  "still want it." :
+                  "This was already answered, so there's nothing left to do."
+              ),
+              Effect.orElseSucceed(() => "That's no longer here.")
+            ),
           NotFound: () => Effect.succeed("That's no longer here."),
           InvalidSpec: (error) => Effect.succeed(error.problems.map((problem) => problem.message).join(" ")),
           InvalidAutomation: (error) => Effect.succeed(error.problems.map((problem) => problem.message).join(" ")),

@@ -189,7 +189,13 @@ function AgentControl({ action, agentName, status, busy, problem, onConfirm, onD
     <ChatCard
       tag={resume ? "Resume" : "Pause"}
       icon={resume ? "play" : "pause"}
-      state={status === "pending" ? "Waiting for you" : status === "applied" ? "Done" : "Dismissed"}
+      state={status === "pending" ?
+        "Waiting for you" :
+        status === "applied" ?
+        "Done" :
+        status === "expired" ?
+        "Ran out" :
+        "Dismissed"}
       tone={status === "pending" ? "waiting" : status === "applied" ? "done" : "quiet"}
       footer={status === "pending" ?
         <ChatCardAnswer busy={busy} confirmLabel={title} onConfirm={onConfirm} onDismiss={onDismiss} /> :
@@ -197,7 +203,7 @@ function AgentControl({ action, agentName, status, busy, problem, onConfirm, onD
     >
       {status === "applied" ?
         <Outcome tone="success" title={doneTitle} description={doneNote} /> :
-        <ChatCardHeadline title={title} detail={status === "dismissed" ? undefined : note} />}
+        <ChatCardHeadline title={title} detail={status === "dismissed" || status === "expired" ? undefined : note} />}
       <ChatCardProblem>{problem}</ChatCardProblem>
     </ChatCard>
   )

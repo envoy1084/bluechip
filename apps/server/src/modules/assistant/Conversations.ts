@@ -1,4 +1,4 @@
-import type { Card } from "@bluechip/domain/assistant/Card"
+import { type Card, cardAsOf } from "@bluechip/domain/assistant/Card"
 import {
   Conversation,
   ConversationThread,
@@ -160,7 +160,8 @@ export class Conversations extends Context.Service<Conversations, {
         ], { concurrency: 2 }).pipe(Effect.orDie)
 
         // A card keeps the trade or agent as it was shown; the thread shows each as it stands now, so a trade signed
-        // or an agent locked since reads that way when the conversation is opened again.
+        // or an agent locked since reads that way when the conversation is opened again, and a card waiting past its
+        // lifetime reads as run out.
         const intentIds = cardRows.flatMap(({ card }): Array<`intent_${string}`> => {
           if (card._tag === "Trade") return [card.intent.id as `intent_${string}`]
           if (card._tag !== "Approval") return []
@@ -188,7 +189,8 @@ export class Conversations extends Context.Service<Conversations, {
           agentList.flatMap((agent) => Option.isSome(agent) ? [[agent.value.id as string, agent.value]] : [])
         )
 
-        const cards = new Map(cardRows.map(({ card }): [string, Card] => {
+        const now = yield* DateTime.now
+        const cards = new Map(cardRows.map(({ card, createdAt }): [string, Card] => {
           switch (card._tag) {
             case "Trade": {
               return [card.id, { ...card, intent: currentIntents.get(card.intent.id) ?? card.intent }]
@@ -206,7 +208,7 @@ export class Conversations extends Context.Service<Conversations, {
               return [card.id, { ...card, agent: currentAgents.get(card.agent.id) ?? card.agent }]
             }
             default: {
-              return [card.id, card]
+              return [card.id, cardAsOf(card, createdAt, now)]
             }
           }
         }))

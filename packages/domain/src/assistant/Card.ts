@@ -4,6 +4,7 @@
  *
  * @since 0.0.0
  */
+import * as DateTime from "effect/DateTime"
 import * as Schema from "effect/Schema"
 import { Agent, AgentRequest } from "../agents/Agent.ts"
 import { Automation, AutomationDescription, AutomationDraft } from "../automations/Automation.ts"
@@ -19,13 +20,14 @@ import type { TradeWarning } from "../trading/Trade.ts"
 import { Memory } from "./Memory.ts"
 
 /**
- * Where a card that waits for you stands: `pending` until you confirm (`applied`) or dismiss it.
+ * Where a card that waits for you stands: `pending` until you confirm (`applied`) or dismiss it, or until it runs out
+ * unanswered (`expired`, {@link CARD_LIFETIME_DAYS} after it was shown), when nothing is applied.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const CardStatus = Schema.Literals(["pending", "applied", "dismissed"])
+export const CardStatus = Schema.Literals(["pending", "applied", "dismissed", "expired"])
 
 /**
  * @stability unstable
@@ -210,6 +212,41 @@ export type ConfirmableCard = Extract<Card, { readonly status: CardStatus }>
  */
 export const isPending = (card: Card): card is ConfirmableCard => "status" in card && card.status === "pending"
 
+/**
+ * How long a card waits for you: one still pending this many days after it was shown has run out.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const CARD_LIFETIME_DAYS = 7
+
+/**
+ * A card as it stands at `now`, shown at `shownAt`: one still pending once {@link CARD_LIFETIME_DAYS} have passed is
+ * `expired`; any other is as it was.
+ *
+ * **Example** (A pause asked about eight days ago)
+ *
+ * ```ts import.meta.vitest
+ * import { cardAsOf } from "@bluechip/domain/assistant/Card"
+ * import * as DateTime from "effect/DateTime"
+ *
+ * const card = {
+ *   _tag: "AgentControl", id: "card_01", action: "pause", agentId: null, agentName: null, status: "pending", agents: []
+ * } as const
+ * cardAsOf(card as never, DateTime.makeUnsafe("2026-11-01T00:00:00Z"), DateTime.makeUnsafe("2026-11-09T00:00:00Z"))
+ * // => { ...card, status: "expired" }
+ * ```
+ *
+ * @stability unstable
+ * @category cards
+ * @since 0.0.0
+ */
+export const cardAsOf = (card: Card, shownAt: DateTime.Utc, now: DateTime.Utc): Card =>
+  isPending(card) && DateTime.isGreaterThanOrEqualTo(now, DateTime.add(shownAt, { days: CARD_LIFETIME_DAYS })) ?
+    { ...card, status: "expired" } :
+    card
+
 // What became of a trade, in words the model can pass on.
 const tradeOutcome = (intent: Intent): string => {
   const decided = intent.decision === null ? "" : `${describeDecision(intent.decision)} `
@@ -265,7 +302,11 @@ const changesOf = (changes: SpecChanges): string =>
   }.`
 
 const answered = (status: CardStatus, done: string): string =>
-  status === "applied" ? done : "The user left it as it was; nothing changed."
+  status === "applied" ?
+    done :
+    status === "expired" ?
+    `It ran out after ${CARD_LIFETIME_DAYS} days unanswered; nothing changed.` :
+    "The user left it as it was; nothing changed."
 
 /**
  * What the model is told about a card it produced: the facts the user sees on it (amounts, prices, names, what was
@@ -361,6 +402,8 @@ export const describeCard = (card: Card): string => {
         `Asking the user whether to remember: "${card.memory.text}"` :
         card.status === "applied" ?
         `The user kept the memory "${card.memory.text}".` :
+        card.status === "expired" ?
+        `The question whether to remember "${card.memory.text}" ran out unanswered; it isn't kept.` :
         `The user chose not to keep "${card.memory.text}".`
     case "Research":
       return card.citations.length === 0 ?
