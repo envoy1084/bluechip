@@ -78,12 +78,16 @@ export class Memories extends Context.Service<Memories, {
     readonly conversationId: ConversationId
     readonly messageId: MessageId
   }) => Effect.Effect<PromptMemory>
-  /** What the user asked to be remembered: confirmed at once. */
+  /**
+   * What the user asked to be remembered: confirmed at once, unless `confirmed` is `false` (asked for in a turn that
+   * read text from outside bluechip, which may be what asked), when it waits for the user's confirmation.
+   */
   readonly remember: (owner: Owner, input: {
     readonly kind: MemoryKind
     readonly text: string
     readonly agentId: AgentId | null
     readonly messageId: MessageId | null
+    readonly confirmed?: boolean | undefined
   }) => Effect.Effect<Memory>
   /** Writes what the small model proposed after a turn; returns the memory added or changed, if any. */
   readonly learn: (owner: Owner, candidate: MemoryCandidate, messageId: MessageId | null) => Effect.Effect<
@@ -92,11 +96,11 @@ export class Memories extends Context.Service<Memories, {
   /** Confirms a memory so prompts use it; one already confirmed is returned as it is. */
   readonly confirm: (owner: Owner, id: string) => Effect.Effect<Memory, NotFound>
   /**
-   * Deletes a memory with its recall entry and uses, and the conversation turn it came from (its messages, what can
-   * be recalled of them, and the summary that covered them); returns the memory as it was. A memory from `during`,
-   * the turn the assistant is answering now, leaves that turn as it is.
+   * Deletes a memory with its recall entry and uses; returns the memory as it was. Removed by `you` (the memory page),
+   * the conversation turn it came from goes too (its messages, what can be recalled of them, and the summary that
+   * covered them); removed by the `assistant`, the turn stays, since the model's word alone deletes nothing more.
    */
-  readonly remove: (owner: Owner, id: string, during?: MessageId | undefined) => Effect.Effect<Memory, NotFound>
+  readonly remove: (owner: Owner, id: string, by?: "you" | "assistant") => Effect.Effect<Memory, NotFound>
   /** Deletes a guess turned down, alone: the conversation it came from stays as it is. */
   readonly discard: (owner: Owner, id: string) => Effect.Effect<Memory, NotFound>
   /** Forgets everything: every memory, conversation summary and recall entry of the user's conversations. */
@@ -245,8 +249,15 @@ export class Memories extends Context.Service<Memories, {
         readonly text: string
         readonly agentId: AgentId | null
         readonly messageId: MessageId | null
+        readonly confirmed?: boolean | undefined
       }) {
-        const memory = yield* insert(owner, { ...input, source: "said", confidence: 1, note: null, confirmed: true })
+        const memory = yield* insert(owner, {
+          ...input,
+          source: "said",
+          confidence: 1,
+          note: null,
+          confirmed: input.confirmed ?? true
+        })
         yield* analytics.capture(owner.id, { _tag: "memory_saved", source: "you" }, { id: memory.id })
         return memory
       })
@@ -306,12 +317,12 @@ export class Memories extends Context.Service<Memories, {
         return memory
       })
 
-      const remove = Effect.fn("Memories.remove")(function*(owner: Owner, id: string, during?: MessageId | undefined) {
+      const remove = Effect.fn("Memories.remove")(function*(owner: Owner, id: string, by: "you" | "assistant" = "you") {
         const memory = yield* drop(owner, id)
-        if (memory.messageId !== null && memory.messageId !== during) yield* deleteTurn(memory.messageId)
+        if (memory.messageId !== null && by === "you") yield* deleteTurn(memory.messageId)
         yield* analytics.capture(owner.id, {
           _tag: "memory_deleted",
-          source: during === undefined ? "you" : "assistant"
+          source: by
         }, {
           id: `${memory.id}:deleted`
         })

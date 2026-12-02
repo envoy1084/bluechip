@@ -11,8 +11,9 @@ import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
 import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
 import { type AgentId, type ConversationId, MessageId } from "@bluechip/domain/Ids"
-import { Caller } from "@bluechip/domain/tools/Caller"
+import { Caller, type UntrustedSource } from "@bluechip/domain/tools/Caller"
 import { riskOf } from "@bluechip/domain/tools/Risk"
+import { RESEARCH_TOOL } from "@bluechip/domain/tools/Toolkit"
 import * as AgUi from "effect/ai/AgUi"
 import type * as AgUiSchema from "effect/ai/AgUiSchema"
 import { defaultIdGenerator, IdGenerator } from "effect/ai/IdGenerator"
@@ -31,6 +32,7 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
+import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { typeid } from "typeid-js"
@@ -156,13 +158,34 @@ export class Assistant extends Context.Service<Assistant, {
         readonly stopped: Deferred.Deferred<Stopped>
       }): Stream.Stream<AgUiSchema.Event> => {
         const { conversationId, input } = context
+        const untrusted = Ref.makeUnsafe<UntrustedSource | null>(null)
+        // Each tool call, once the round's stream has been read up to it: a tool's handler starts while the parts
+        // before its call may still be on their way here, and a web search among them must count.
+        const reached = new Map<string, Deferred.Deferred<void>>()
+        const reach = (toolCallId: string) => {
+          const known = reached.get(toolCallId)
+          if (known !== undefined) return known
+          const made = Deferred.makeUnsafe<void>()
+          reached.set(toolCallId, made)
+          return made
+        }
+        // The cards each tool call made in the round going on, by the call: a round stopped before a call's result
+        // arrived still stores and shows them.
+        const madeByTools = new Map<string, ReadonlyArray<Card>>()
         const caller = {
           id: owner.id,
           account: owner.account,
           conversationId,
           messageId: context.userMessage.id,
           // A chat platform's trades say so: the assistant in a chat is a channel.
-          source: context.surface === "web" ? "assistant" as const : "channel" as const
+          source: context.surface === "web" ? "assistant" as const : "channel" as const,
+          untrustedBefore: (toolCallId: string | undefined) =>
+            toolCallId === undefined ?
+              Ref.get(untrusted) :
+              Effect.andThen(Deferred.await(reach(toolCallId)), Ref.get(untrusted)),
+          readUntrusted: (source: UntrustedSource) => Ref.update(untrusted, (first) => first ?? source),
+          made: (toolCallId: string, made: ReadonlyArray<Card>) =>
+            Effect.sync(() => void madeByTools.set(toolCallId, made))
         }
         const waiting: Array<Card> = []
         // The turn as LLM analytics tells it: one trace (the run), a generation per round, a span per tool call.
@@ -261,16 +284,24 @@ export class Assistant extends Context.Service<Assistant, {
             const parts: Array<Response.AnyPart> = []
             const shown = new Map<string, ReadonlyArray<Card>>()
             let failure: unknown = undefined
+            madeByTools.clear()
 
             const events = models.converse(LanguageModel.streamText({ prompt, toolkit })).pipe(
               Stream.provideService(Caller, caller),
               Stream.tap((part) =>
-                Effect.sync(() => {
-                  parts.push(part)
-                  for (const { card, toolCallId } of toolCards([part])) {
-                    shown.set(toolCallId, [...(shown.get(toolCallId) ?? []), card])
-                  }
-                })
+                Effect.andThen(
+                  Effect.sync(() => {
+                    parts.push(part)
+                    for (const { card, toolCallId } of toolCards([part])) {
+                      shown.set(toolCallId, [...(shown.get(toolCallId) ?? []), card])
+                    }
+                  }),
+                  part.type !== "tool-call" ?
+                    Effect.void :
+                    part.name === RESEARCH_TOOL ?
+                    caller.readUntrusted("webSearch") :
+                    Deferred.succeed(reach(part.id), undefined)
+                )
               ),
               Stream.interruptWhen(Deferred.await(context.stopped)),
               Stream.catch((error) => {
@@ -364,7 +395,16 @@ export class Assistant extends Context.Service<Assistant, {
                 }, { id: part.id })
               }
 
-              const fromTools = toolCards(parts)
+              // A tool cut off by a stop after it made its cards (a trade's): its result never arrived, but its cards
+              // are stored and shown, with their call, like any tool's.
+              const answered = new Set(parts.flatMap((part) => part.type === "tool-result" ? [part.id] : []))
+              const fromTools = [
+                ...toolCards(parts),
+                ...[...madeByTools].flatMap(([toolCallId, made]) =>
+                  answered.has(toolCallId) ? [] : made.map((card) => ({ toolCallId, card }))
+                )
+              ]
+              const unanswered = fromTools.filter(({ toolCallId }) => !answered.has(toolCallId))
               // A later round only starts after tools ran, so nothing was changed only if this first round ran none.
               const unchanged = step === 1 && !parts.some((part) => part.type === "tool-result")
               const unavailable = unchanged ? UNAVAILABLE : UNAVAILABLE_LATER
@@ -407,7 +447,10 @@ export class Assistant extends Context.Service<Assistant, {
                 })
               }
               waiting.push(...fromTools.map(({ card }) => card).filter(isPending))
-              const extraEvents = extras.map((card) => cardEvent(null, card))
+              const extraEvents = [
+                ...unanswered.map(({ card, toolCallId }) => cardEvent(toolCallId, card)),
+                ...extras.map((card) => cardEvent(null, card))
+              ]
 
               if (failure !== undefined) {
                 yield* count(AssistantTurns, { surface: context.surface, outcome: "error" })
@@ -468,6 +511,12 @@ export class Assistant extends Context.Service<Assistant, {
             -1 :
             thread.messages.findIndex((message) => message.id === summary.throughMessageId)
           const sent = thread.messages.slice(after + 1)
+          // What the prompt carries from outside bluechip: pages an earlier web search read, or agents' journals.
+          const searched = sent.some((message) =>
+            message.parts.some((part) => part.type === "toolResult" && part.name === RESEARCH_TOOL)
+          )
+          const journaled = remembered.recalled.some((hit) => hit.kind === "journal")
+          if (searched || journaled) yield* Ref.set(untrusted, searched ? "webSearch" : "journal")
           const system = systemPrompt({
             surface: context.surface,
             money,

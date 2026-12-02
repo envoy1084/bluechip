@@ -36,9 +36,11 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { randomUUID } from "node:crypto"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
+import { AssistantTradesHeld, count } from "../../platform/telemetry/Metrics.ts"
 import { Activity } from "../activity/Activity.ts"
 import { AgentRequests } from "../agents/AgentRequests.ts"
 import { Agents } from "../agents/Agents.ts"
+import { Analytics } from "../analytics/Analytics.ts"
 import { Automations } from "../automations/Automations.ts"
 import { Intents } from "../intents/Intents.ts"
 import { AgentJournal } from "../journal/AgentJournal.ts"
@@ -175,6 +177,7 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
   const cards = yield* Cards
   const live = yield* LiveEvents
   const automations = yield* Automations
+  const analytics = yield* Analytics
   const { stocks } = yield* ChainDeployment
   const nameOf = (symbol: StockSymbol) => stocks.find((stock) => stock.symbol === symbol)?.name ?? symbol
 
@@ -194,36 +197,67 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
 
   // Creates the plan's intents. The user's trades come back prepared together: one card, one Face ID. An agent's are
   // each decided by its policies; this waits briefly for those decisions, so the cards and the model see the outcome
-  // (a decision that takes longer arrives as `IntentChanged`).
-  const propose = Effect.fnUntraced(function*(agentId: AgentId | null, legs: ReadonlyArray<Leg>, reason: string) {
+  // (a decision that takes longer arrives as `IntentChanged`). In a turn that read text from outside bluechip, an
+  // agent's trades wait for the user's approval whatever its policies allow: that text may have asked for them.
+  //
+  // Once its intents exist, a stop (Stop, the client gone) can't cut it short: their cards are made and handed to the
+  // turn, which shows them even when the tool's result never arrives. Its request is the tool call's, so the same call
+  // run again makes nothing twice.
+  const propose = Effect.fnUntraced(function*(
+    agentId: AgentId | null,
+    legs: ReadonlyArray<Leg>,
+    reason: string,
+    toolCallId: string | undefined
+  ) {
     const caller = yield* Caller
+    const callId = toolCallId ?? randomUUID()
+    const untrusted = agentId === null ? null : yield* caller.untrustedBefore(toolCallId)
     const changes = yield* live.subscribe(caller.id)
-    const created = yield* intents.createPlan(caller, {
-      requestId: randomUUID(),
+    const plan = {
+      requestId: `assistant:${callId}`,
       agentId,
       legs,
       reason,
       source: caller.source,
-      sourceId: caller.conversationId ?? undefined
-    })
-    if (created instanceof IntentRequest) {
-      return [yield* card({ _tag: "Approval", intent: created.intent, request: created })]
+      sourceId: caller.conversationId ?? undefined,
+      // `createPlan` hands every leg's input to `create`, which keeps `ask`.
+      ask: untrusted !== null
     }
 
-    const decided = new Map<string, Intent>()
-    yield* changes.pipe(
-      Stream.filter((event): event is Extract<typeof event, { _tag: "IntentChanged" }> =>
-        event._tag === "IntentChanged" && created.some((intent) => intent.id === event.intent.id) &&
-        event.intent.status !== "proposed" && event.intent.status !== "deciding"
-      ),
-      Stream.tap((event) => Effect.sync(() => decided.set(event.intent.id, event.intent))),
-      Stream.takeUntil(() => decided.size === created.length),
-      Stream.runDrain,
-      Effect.timeoutOption("10 seconds")
+    return yield* Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function*() {
+        const created = yield* intents.createPlan(caller, plan)
+        if (untrusted !== null) {
+          yield* count(AssistantTradesHeld, { source: untrusted })
+          yield* analytics.capture(caller.id, { _tag: "assistant_trade_held", source: untrusted }, {
+            id: plan.requestId
+          })
+        }
+        if (created instanceof IntentRequest) {
+          const made = [yield* card({ _tag: "Approval", intent: created.intent, request: created })]
+          yield* caller.made(callId, made)
+          return made
+        }
+
+        const decided = new Map<string, Intent>()
+        yield* restore(changes.pipe(
+          Stream.filter((event): event is Extract<typeof event, { _tag: "IntentChanged" }> =>
+            event._tag === "IntentChanged" && created.some((intent) => intent.id === event.intent.id) &&
+            event.intent.status !== "proposed" && event.intent.status !== "deciding"
+          ),
+          Stream.tap((event) => Effect.sync(() => decided.set(event.intent.id, event.intent))),
+          Stream.takeUntil(() => decided.size === created.length),
+          Stream.runDrain,
+          Effect.timeoutOption("10 seconds")
+        )).pipe(Effect.exit)
+        const made: Array<Card> = []
+        for (const intent of created) {
+          made.push(yield* card({ _tag: "Trade", intent: decided.get(intent.id) ?? intent }))
+        }
+        yield* caller.made(callId, made)
+        return made
+      })
     )
-    const cards: Array<Card> = []
-    for (const intent of created) cards.push(yield* card({ _tag: "Trade", intent: decided.get(intent.id) ?? intent }))
-    return cards
   }, Effect.scoped)
 
   // A draft's spec, from a built-in template or one of the user's saved ones.
@@ -286,7 +320,10 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
       return { sessions, intents: page.items }
     }, asProblem),
     getAgentJournal: Effect.fn("AssistantTools.getAgentJournal")(function*({ agentId, limit }) {
-      return yield* journal.read(yield* Caller, agentId, { limit: limit ?? undefined })
+      const caller = yield* Caller
+      const entries = yield* journal.read(caller, agentId, { limit: limit ?? undefined })
+      if (entries.length > 0) yield* caller.readUntrusted("journal")
+      return entries
     }, asProblem),
     explainDecision: Effect.fn("AssistantTools.explainDecision")(function*({ intentId }) {
       const intent = yield* intents.find(yield* Caller, intentId)
@@ -313,7 +350,7 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
       return new SpecCheck({ ...specCheck(spec, current.spec, nameOf), problems })
     }, asProblem),
 
-    proposeTrades: Effect.fn("AssistantTools.proposeTrades")(function*({ agentId, reason, trades }) {
+    proposeTrades: Effect.fn("AssistantTools.proposeTrades")(function*({ agentId, reason, trades }, { toolCallId }) {
       // Holdings are read only when a trade sells or switches everything held.
       const holdings = trades.some((trade) => trade.all) ? (yield* portfolio).holdings : []
       const held = (symbol: StockSymbol) => holdings.find((holding) => holding.symbol === symbol)?.shares ?? BigInt(0)
@@ -333,9 +370,9 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
       if (twice !== undefined) {
         return yield* problem(`${nameOf(twice)} is in the plan twice: each stock once, or two proposals.`)
       }
-      return yield* propose(agentId, legs, reason.trim())
+      return yield* propose(agentId, legs, reason.trim(), toolCallId)
     }, asProblem),
-    proposeRebalance: Effect.fn("AssistantTools.proposeRebalance")(function*({ agentId, reason }) {
+    proposeRebalance: Effect.fn("AssistantTools.proposeRebalance")(function*({ agentId, reason }, { toolCallId }) {
       const { spec } = yield* agentSpec(agentId)
       const config = configOf(spec.policies, rebalance)
       if (config === undefined) return yield* problem("This agent doesn't keep a target mix.")
@@ -343,7 +380,7 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
       const prices = new Map([...(yield* market.prices)].map(([symbol, price]) => [symbol, price.price]))
       const legs = rebalanceLegs(yield* portfolio, config, prices)
       // One plan: the agent sends it in waves, each within what it may spend at once.
-      return legs.length === 0 ? [] : yield* propose(agentId, legs, reason.trim())
+      return legs.length === 0 ? [] : yield* propose(agentId, legs, reason.trim(), toolCallId)
     }, asProblem),
 
     pauseAgent: Effect.fn("AssistantTools.pauseAgent")(function*({ agentId }) {
@@ -461,22 +498,31 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
       })
     }, asProblem),
 
-    remember: Effect.fn("AssistantTools.remember")(function*({ agentId, kind, text }) {
+    // In a turn that read text from outside bluechip, that text may be what asked: the memory waits for the user.
+    remember: Effect.fn("AssistantTools.remember")(function*({ agentId, kind, text }, { toolCallId }) {
       const caller = yield* Caller
       if (agentId !== null) yield* agents.find(caller, agentId)
-      const memory = yield* memories.remember(caller, { kind, text, agentId, messageId: caller.messageId })
-      return yield* card({ _tag: "Memory", action: "saved", memory, status: "applied" })
+      const confirmed = (yield* caller.untrustedBefore(toolCallId)) === null
+      const memory = yield* memories.remember(caller, { kind, text, agentId, messageId: caller.messageId, confirmed })
+      return yield* card(
+        confirmed ?
+          { _tag: "Memory", action: "saved", memory, status: "applied" } :
+          { _tag: "Memory", action: "confirm", memory, status: "pending" }
+      )
     }, asProblem),
+    // The memory alone: the conversation it came from is deleted only from the memory page, by the user.
     forget: Effect.fn("AssistantTools.forget")(function*({ memoryId }) {
-      const caller = yield* Caller
-      const memory = yield* memories.remove(caller, memoryId, caller.messageId ?? undefined)
+      const memory = yield* memories.remove(yield* Caller, memoryId, "assistant")
       return yield* card({ _tag: "Memory", action: "forgotten", memory, status: "applied" })
     }, asProblem),
     listMemories: Effect.fn("AssistantTools.listMemories")(function*() {
       return yield* memories.list(yield* Caller)
     }),
     searchMemory: Effect.fn("AssistantTools.searchMemory")(function*({ query }) {
-      return yield* recall.search(yield* Caller, { text: query, limit: 10 })
+      const caller = yield* Caller
+      const hits = yield* recall.search(caller, { text: query, limit: 10 })
+      if (hits.some((hit) => hit.kind === "journal")) yield* caller.readUntrusted("journal")
+      return hits
     }),
 
     listAutomations: Effect.fn("AssistantTools.listAutomations")(function*({ agentId }) {

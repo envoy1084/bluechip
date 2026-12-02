@@ -198,6 +198,10 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("card_shown", { kind: Schema.String, conversation_id: Schema.String, surface: Surface }),
   Schema.TaggedStruct("card_confirmed", { kind: Schema.String, conversation_id: Schema.String, surface: Surface }),
   Schema.TaggedStruct("card_dismissed", { kind: Schema.String, conversation_id: Schema.String, surface: Surface }),
+  // A card answered after it ran out: nothing was applied.
+  Schema.TaggedStruct("card_expired", { kind: Schema.String, conversation_id: Schema.String, surface: Surface }),
+  // An agent's trades the assistant proposed in a turn that read text from outside bluechip: they wait for approval.
+  Schema.TaggedStruct("assistant_trade_held", { source: Schema.Literals(["webSearch", "journal"]) }),
   Schema.TaggedStruct("assistant_error", { kind: Schema.Literals(["budget_spent", "model_error", "tool_error"]) }),
   Schema.TaggedStruct("memory_saved", { source: Schema.Literals(["assistant", "you"]) }),
   Schema.TaggedStruct("memory_deleted", { source: Schema.Literals(["assistant", "you"]) }),
@@ -213,6 +217,8 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("push_disabled", {}),
   Schema.TaggedStruct("telegram_linked", {}),
   Schema.TaggedStruct("telegram_unlinked", {}),
+  // A code sent from a chat already linked: refused until it is unlinked, so a chat never moves account silently.
+  Schema.TaggedStruct("telegram_link_refused", {}),
   Schema.TaggedStruct("telegram_message", {
     kind: Schema.Literals(["text", "command", "button"]),
     command: Schema.NullOr(Schema.String)

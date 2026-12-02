@@ -8,6 +8,7 @@
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import * as Chat from "effect/chat/Chat"
+import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpRouter from "effect/http/HttpRouter"
@@ -51,7 +52,8 @@ const engine = (prefix: string) => Layer.merge(testRunner("all", prefix), dropEn
 
 /** What a file changes in its server: the assistant's models, and switches of its own, in memory. */
 export interface TestServerOptions {
-  readonly models?: Layer.Layer<AssistantModels> | undefined
+  /** The recorded models read their settings (`RecordedModel.layer`), so building them can fail. */
+  readonly models?: Layer.Layer<AssistantModels, Config.ConfigError> | undefined
   readonly ownSwitches?: boolean | undefined
 }
 

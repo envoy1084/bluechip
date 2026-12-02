@@ -110,6 +110,7 @@ export const BUSINESS_METRICS: ReadonlyArray<MetricInfo> = [
   counter("bluechip.assistant.turns", "{turn}", ["surface", "outcome"]),
   counter("bluechip.assistant.tool_calls", "{call}", ["tool", "risk", "outcome"]),
   counter("bluechip.assistant.cards", "{card}", ["kind", "outcome"]),
+  counter("bluechip.assistant.trades_held", "{plan}", ["source"]),
   counter("bluechip.llm.tokens", "{token}", ["model", "feature", "kind"]),
   counter("bluechip.llm.cost", "USD", ["model", "feature"]),
   histogram("bluechip.llm.duration", "ms", ["model", "feature", "outcome"]),

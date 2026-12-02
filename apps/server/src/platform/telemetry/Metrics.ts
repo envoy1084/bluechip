@@ -340,6 +340,12 @@ export const AssistantCards = counter("bluechip.assistant.cards", "{card}", "Car
   "kind",
   "outcome"
 ])
+export const AssistantTradesHeld = counter(
+  "bluechip.assistant.trades_held",
+  "{plan}",
+  "Agents' trades the assistant proposed after reading text from outside bluechip, held for approval",
+  ["source"]
+)
 export const LlmTokens = counter("bluechip.llm.tokens", "{token}", "Model tokens", ["model", "feature", "kind"])
 export const LlmCost = counter("bluechip.llm.cost", "USD", "Model cost", ["model", "feature"])
 export const LlmDuration = histogram(
