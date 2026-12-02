@@ -75,7 +75,9 @@ export class Conversations extends Context.Service<Conversations, {
   readonly owned: (owner: Owner, id: string) => Effect.Effect<Conversation, NotFound>
   /** The conversation with every message, oldest first, each card as it stands now. */
   readonly thread: (owner: Owner, id: string) => Effect.Effect<ConversationThread, NotFound>
+  /** Stores a message, with the id given (one made before it is stored) or a new one. */
   readonly append: (conversationId: ConversationId, message: {
+    readonly id?: MessageId | undefined
     readonly role: "user" | "assistant"
     readonly parts: ReadonlyArray<MessagePart>
     readonly model?: string | undefined
@@ -215,6 +217,7 @@ export class Conversations extends Context.Service<Conversations, {
       })
 
       const append = Effect.fn("Conversations.append")(function*(conversationId: ConversationId, message: {
+        readonly id?: MessageId | undefined
         readonly role: "user" | "assistant"
         readonly parts: ReadonlyArray<MessagePart>
         readonly model?: string | undefined
@@ -222,7 +225,7 @@ export class Conversations extends Context.Service<Conversations, {
       }) {
         const now = yield* DateTime.now
         const [row] = yield* db.insert(messages).values({
-          id: typeid("message").toString() as `message_${string}`,
+          id: (message.id ?? typeid("message").toString()) as `message_${string}`,
           conversationId: conversationId as `conversation_${string}`,
           role: message.role,
           parts: message.parts,

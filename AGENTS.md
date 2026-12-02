@@ -719,7 +719,7 @@ plan's values):
 | `exports.perMonth`          | `Exports.create`                                                                              |
 | `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                             |
 | `assistant.usdPerDay`       | `Budgets`                                                                                     |
-| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per run id)             |
+| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)            |
 | `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                |
 | `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                           |
 | `history.chatRetentionDays` | `History`: older chats are deleted                                                            |

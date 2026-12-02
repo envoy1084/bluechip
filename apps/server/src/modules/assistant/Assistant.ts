@@ -10,7 +10,7 @@ import {
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
 import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
-import type { AgentId, ConversationId } from "@bluechip/domain/Ids"
+import { type AgentId, type ConversationId, MessageId } from "@bluechip/domain/Ids"
 import { Caller } from "@bluechip/domain/tools/Caller"
 import { riskOf } from "@bluechip/domain/tools/Risk"
 import * as AgUi from "effect/ai/AgUi"
@@ -33,6 +33,7 @@ import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { typeid } from "typeid-js"
 import { type SlotKind, Slots } from "../../platform/slots/Slots.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
 import {
@@ -102,7 +103,7 @@ export class Assistant extends Context.Service<Assistant, {
    * Starts a turn: checks the thread is the user's and not busy, applies `resume` answers to cards, stores the user's
    * message and returns the run's events. `BadRequest` before anything is stored when the input can't run; a message
    * while bluechip has switched the assistant off is `Paused`, and one past the plan's turns for today `LimitReached`
-   * (a run counts once, by its id), neither stored. A run still storing a turn that was stopped (cancelled, or its client gone) is waited for, not refused.
+   * (each message counts once, whatever run id the client sends), neither stored. A run still storing a turn that was stopped (cancelled, or its client gone) is waited for, not refused.
    */
   readonly run: (
     owner: Owner,
@@ -580,12 +581,15 @@ export class Assistant extends Context.Service<Assistant, {
             Effect.forkIn(scope)
           )
         if (!(yield* Deferred.await(holding))) return yield* new HttpApiError.BadRequest({})
-        // A turn counts once, by its run, before its message is stored: past the plan's turns, nothing is.
-        yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: input.runId }).pipe(
+        // A turn counts once, by the message it stores (its id made here, never the client's run id, which a client
+        // could send again), before that message is stored: past the plan's turns, nothing is.
+        const messageId = MessageId.make(typeid("message").toString())
+        yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: `message:${messageId}` }).pipe(
           Effect.onError(() => Deferred.succeed(done, undefined))
         )
 
         const userMessage = yield* conversations.append(conversation.id, {
+          id: messageId,
           role: "user",
           parts: [{ type: "text", text: userText }]
         }).pipe(Effect.onError(() => Deferred.succeed(done, undefined)))

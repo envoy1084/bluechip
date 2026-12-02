@@ -225,7 +225,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
         assert.strictEqual(plan.meters.find((meter) => meter.meter === "assistant.turns")?.used, 1)
       }))
 
-    it.effect("a run sent again with its id: counted once", () =>
+    it.effect("a run sent again with its id: each message counted", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const conversation = yield* user.client.assistant.startConversation({ payload: { agentId: null } })
@@ -241,7 +241,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
         yield* Stream.runDrain((yield* user.client.assistant.run({ payload: input })).body)
         const plan = yield* user.client.plans.mine()
 
-        assert.strictEqual(plan.meters.find((meter) => meter.meter === "assistant.turns")?.used, 1)
+        assert.strictEqual(plan.meters.find((meter) => meter.meter === "assistant.turns")?.used, 2)
       }))
   })
 })
