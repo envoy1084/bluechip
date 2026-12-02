@@ -33,6 +33,39 @@ export const poolFee = (side: "buy" | "sell", usdc: Usdc, feePips: number): Usdc
 }
 
 /**
+ * The fee a route takes, in millionths of what goes in: each leg's hops compounded (each pool takes its part of what
+ * the last one passed on), the legs weighted by what each takes in. A leg whose pools aren't known (an aggregator's,
+ * `null`) takes nothing here: what it cost shows as slippage instead.
+ *
+ * **Example** (A path through two 0.3% pools, and a single 0.05% pool beside it with half as much)
+ *
+ * ```ts import.meta.vitest
+ * import { routeFeePips } from "@bluechip/domain/ledger/Costs"
+ *
+ * routeFeePips([{ amountIn: 2n, hopFeesPips: [3_000, 3_000] }]) // => 5_991
+ * routeFeePips([
+ *   { amountIn: 2_000_000n, hopFeesPips: [3_000, 3_000] },
+ *   { amountIn: 1_000_000n, hopFeesPips: [500] }
+ * ]) // => 4_160
+ * ```
+ *
+ * @stability unstable
+ * @category costs
+ * @since 0.0.0
+ */
+export const routeFeePips = (
+  legs: ReadonlyArray<{ readonly amountIn: bigint; readonly hopFeesPips: ReadonlyArray<number> | null }>
+): number => {
+  const total = legs.reduce((sum, leg) => sum + leg.amountIn, BigInt(0))
+  if (total <= BigInt(0)) return 0
+  const taken = legs.reduce((sum, leg) => {
+    const kept = (leg.hopFeesPips ?? []).reduce((left, fee) => (left * (PIPS - BigInt(fee))) / PIPS, PIPS)
+    return sum + leg.amountIn * (PIPS - kept)
+  }, BigInt(0))
+  return Number(taken / total)
+}
+
+/**
  * How much worse the fill was than Chainlink's price, in USDC, beyond the pool's fee: a buyer paying more than the
  * shares were worth at `reference`, a seller getting less. Negative when the fill was better than Chainlink.
  *

@@ -24,6 +24,7 @@ import {
   Deposits,
   DepositsValue,
   ReconcileAccounts,
+  ReconcileGasInUsdc,
   ReconcileUnexplained,
   record as recordMetric,
   usd
@@ -35,6 +36,7 @@ import { transfers } from "../funding/tables.ts"
 import { toTransfer } from "../funding/Transfers.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
+import { userOperations } from "../sending/tables.ts"
 import { trades } from "../trading/tables.ts"
 import { Ledger } from "./Ledger.ts"
 import { ledgerAdjustments, lots, reconciliationCursors } from "./tables.ts"
@@ -232,6 +234,23 @@ export class Reconciliation extends Context.Service<Reconciliation, {
             .groupBy(ledgerAdjustments.userId).pipe(Effect.orDie)
           for (const row of adjusted) {
             add(row.userId, "USDC", BigInt(row.amount ?? 0))
+          }
+
+          // Gas Circle's paymaster took in USDC: no trade's, so the fills don't carry it. Its dollars are the USDC it
+          // took (6 decimals, recorded by `GasPolicy.record`).
+          const gasPaid = yield* db.select({
+            userId: userOperations.userId,
+            usdc: sql<string>`coalesce(sum(round(${userOperations.costUsd} * 1000000)), 0)`
+          }).from(userOperations).where(and(
+            inArray(userOperations.userId, readyIds),
+            eq(userOperations.payer, "usdc"),
+            eq(userOperations.status, "included")
+          )).groupBy(userOperations.userId).pipe(Effect.orDie)
+          for (const row of gasPaid) {
+            const usdc = BigInt(row.usdc)
+            if (usdc === zero) continue
+            add(row.userId, "USDC", -usdc)
+            yield* count(ReconcileGasInUsdc, {})
           }
 
           const held = yield* db.select({ userId: lots.userId, symbol: lots.symbol, shares: sum(lots.remaining) })
