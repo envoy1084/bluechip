@@ -10,6 +10,7 @@ import * as Schedule from "effect/Schedule"
 import { Accounts } from "../../src/modules/accounts/Accounts.ts"
 import { AuditLog } from "../../src/modules/audit/AuditLog.ts"
 import { RecoveryStore } from "../../src/modules/recovery/RecoveryStore.ts"
+import { Database } from "../../src/platform/db/Database.ts"
 import { EventLog } from "../../src/platform/eventlog/EventLog.ts"
 import { origin } from "../utils/TestConfig.ts"
 import { testPasskey } from "../utils/TestPasskey.ts"
@@ -43,6 +44,21 @@ layer(
           audited.filter((entry) => entry.action === "recoveryKey.add").map((entry) => entry.target),
           [{ type: "recoveryKey", id: recovery.key!.id }]
         )
+      }))
+
+    it.effect("its lock settled again by another process, from the row as it read it: nothing moves", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* (yield* TestRecovery).setUp(user)
+        const store = yield* RecoveryStore
+        const { key } = Option.getOrThrow(yield* store.keyOf(user.id))
+        const asRead = { ...key, status: "locking" as const, userOpHash: "0x01", lockedAt: null }
+
+        const moved = yield* store.moveKey(yield* Database, asRead, { status: "active", userOpHash: null })
+        const audited = yield* (yield* AuditLog).chain(user.id)
+
+        assert.strictEqual(Option.isNone(moved), true)
+        assert.strictEqual(audited.filter((entry) => entry.action === "recoveryKey.add").length, 1)
       }))
   })
 
