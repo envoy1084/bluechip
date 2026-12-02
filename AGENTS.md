@@ -821,7 +821,7 @@ spans (`ChainClient.use`), bundler calls `bundler.<rpc method>` (`callBundler` i
   `TelemetryGauges` (every minute, or hourly).
 - **The web app's telemetry** goes through the server, never traced or logged per request: `POST /api/sync/{t,l,m}`
   (traces, logs, metrics; neutral paths, since ad blockers drop ones that look like telemetry) takes OTLP (JSON or
-  protobuf, gzip or not, 1 MiB), stamps `deployment.environment` and `network` on resources without them and forwards
+  protobuf, gzip or not, 1 MiB, at most 4 MiB unzipped) from a signed-in session (the browser sends its cookie), stamps `deployment.environment` and `network` on resources without them and forwards
   it with the server's ingest token (`204` when Axiom is off, `429` past its rate per address). posthog-js sends to
   PostHog's reverse proxy on our own domain (`VITE_POSTHOG_HOST`), not through the server. The web app sends
   `x-bluechip-replay-session` (its PostHog replay session), which lands on the request span as `posthog.session_id`.
@@ -957,7 +957,11 @@ its own domain, on Postgres with pgvector:
 `web` is the static build behind Caddy (`VITE_*` are build args); `server` is Node running the sources in the
 workspace's layout, migrations then the server: one or two copies of `ROLE=all` to start, beside PgBouncer, Valkey and
 an S3-compatible bucket (Cloudflare R2; SeaweedFS locally), splitting into roles by configuration later (a service per
-`ROLE`, each with its replica count and `RUNNER_HOST`; `deploy/compose.yaml` and the deploy guide).
+`ROLE`, each with its replica count; `deploy/compose.yaml` and the deploy guide). Each runner registers its own
+address (`RUNNER_HOST`, else its container's IPv4 in production), never a shared service name. Every request body is
+capped at 256 KiB (`platform/http/BodyLimit.ts`); the client's address is the `X-Forwarded-For` entry
+`TRUSTED_PROXY_HOPS` from the end (1 behind Traefik). In production the server requires `NETWORK`, checks the node's
+chain id against it, refuses to run as the migration user, and serves no OpenAPI docs.
 
 - **Settings.** Each deployment's are one git-ignored file, server runtime variables and web build args together, as
   Dokploy's Environment tab takes them: `deploy/.env.paper`, `deploy/.env.production`, `deploy/.env.landing`
