@@ -1,3 +1,5 @@
+import { amountProblemText } from "../../../lib/tradeAmount.ts"
+
 /** Where the amount stands, as the trade box knows it. */
 type AmountState =
   | { readonly _tag: "Empty"; readonly side: "buy" | "sell"; readonly symbol: string; readonly held: bigint }
@@ -17,9 +19,9 @@ export const amountHint = (state: AmountState): string | null => {
     case "Empty":
       return state.side === "sell" && state.held === BigInt(0) ? `You don't own any ${state.symbol} yet.` : null
     case "BelowMinimum":
-      return "The smallest trade is $1."
+      return amountProblemText("belowMinimum", "buy")
     case "OverAvailable":
-      return state.side === "buy" ? "That's more than your cash." : "That's more than you have."
+      return amountProblemText("overAvailable", state.side)
     case "Quoting":
     case "Quoted":
     case "QuoteFailed":

@@ -3,22 +3,27 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Shares, Usdc } from "@bluechip/domain/market/Units"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { trade } from "@bluechip/domain/policies/Trade"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { SectionHeader } from "@bluechip/ui/layout/section-header"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
-import { useAtomValue } from "@effect/atom-react/Hooks"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
+import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { stocksAtom } from "../../../../atoms/market.ts"
-import { portfolioAtom } from "../../../../atoms/portfolio.ts"
+import { fetchedPortfolioAtom, portfolioAtom } from "../../../../atoms/portfolio.ts"
 import { AmountInput } from "../../../../components/fields/AmountInput.tsx"
 import { LimitSlot } from "../../../../components/LimitSlot.tsx"
 import { useQuote } from "../../../../hooks/useQuote.ts"
 import { shareCount, usdcDollars } from "../../../../lib/amounts.ts"
 import {
   amountOf,
+  amountProblem,
+  amountProblemText,
   maxText,
   textInUnit,
   type TradeFunds,
@@ -40,7 +45,8 @@ const sidesOf = (agent: Agent): ReadonlyArray<TradeSide> => {
 /**
  * Asking the agent for one trade, step by step: a stock it may trade, buy or sell, and how much (dollars to spend,
  * shares to sell); while you type, its rules say what would happen (it sends it, it needs your Face ID, a rule blocks
- * it, or it waits). Then the card follows the trade live.
+ * it, or it waits). An amount over your cash or shares, or under the smallest trade, isn't asked for; until your cash
+ * and shares are read it waits, with a retry if they can't be. Then the card follows the trade live.
  */
 export function TradeWithAgent(
   { agent, nameOf }: Readonly<{ agent: Agent; nameOf: (symbol: StockSymbol) => string }>
@@ -55,16 +61,21 @@ export function TradeWithAgent(
 
   const allStocks = useAtomValue(stocksAtom)
   const portfolio = useAtomValue(portfolioAtom)
+  const refreshPortfolio = useAtomRefresh(fetchedPortfolioAtom)
+  const owned = Option.getOrNull(AsyncResult.value(portfolio))
   const stock = AsyncResult.isSuccess(allStocks) ? allStocks.value.find((each) => each.symbol === symbol) : undefined
   const funds: TradeFunds = {
     side,
-    cash: AsyncResult.isSuccess(portfolio) ? portfolio.value.cash : BigInt(0),
-    held: AsyncResult.isSuccess(portfolio) && symbol !== null ?
-      portfolio.value.holdings.find((holding) => holding.symbol === symbol)?.shares ?? BigInt(0) :
+    cash: owned?.cash ?? BigInt(0),
+    held: owned !== null && symbol !== null ?
+      owned.holdings.find((holding) => holding.symbol === symbol)?.shares ?? BigInt(0) :
       BigInt(0),
     price: stock?.price?.price ?? stock?.reference?.price ?? null
   }
-  const amount = amountOf(text, unit, funds)
+  const typed = amountOf(text, unit, funds)
+  const problem = owned === null ? null : amountProblem(typed, funds)
+  // Asked for, and previewed, only once it can be: against cash and shares that were read, and not over them.
+  const amount = owned === null || problem !== null ? null : typed
   const preview = useIntentPreview(agent.id, symbol, side, amount)
   const quote = useQuote(symbol ?? ("" as StockSymbol), side, symbol === null ? null : amount as Usdc | Shares | null)
 
@@ -79,7 +90,17 @@ export function TradeWithAgent(
         description="Its rules decide before anything is sent."
       />
       <div className="grid gap-3.5 rounded-lg bg-white p-[18px] shadow-e2">
-        {asking.status === "asked" ?
+        {asking.status !== "asked" && owned === null ?
+          AsyncResult.isFailure(portfolio) ?
+            <LoadProblem what="your cash and shares" onRetry={refreshPortfolio} size="sm" /> :
+            (
+              <div aria-busy className="grid gap-3.5">
+                <SkeletonBlock className="h-[26px] w-[110px]" />
+                <SkeletonBlock className="h-[88px] w-full" />
+                <SkeletonBlock className="h-11 w-full" />
+              </div>
+            ) :
+          asking.status === "asked" ?
           (
             <AgentTradeProgress
               intent={asking.intent}
@@ -125,8 +146,8 @@ export function TradeWithAgent(
                 unit={unit}
                 symbol={symbol ?? ""}
                 text={text}
-                hint={null}
-                invalid={false}
+                hint={problem === null ? null : amountProblemText(problem, side)}
+                invalid={problem !== null}
                 quickAmounts={side === "buy" ? [50, 100, 150] : []}
                 onTextChange={setText}
                 onUnitChange={(next) => {
