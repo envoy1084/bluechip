@@ -24,6 +24,7 @@ import * as Layer from "effect/Layer"
 import * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 import type { Hex } from "viem"
 import { AgentStore } from "../agents/AgentStore.ts"
+import { GasPolicy } from "../gas/GasPolicy.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { type TradeLink, Trades } from "../trading/Trades.ts"
@@ -96,6 +97,14 @@ export class Intents extends Context.Service<Intents, {
       const executor = yield* AgentExecutor
       const engine = yield* WorkflowEngine.WorkflowEngine
       const desk = yield* AccountDesk.client
+      const gas = yield* GasPolicy
+
+      // Started every time, not only when the intent is new: the workflow is keyed by the intent, so a second start
+      // does nothing, and an intent whose first start was cut off still runs.
+      const execute = (row: IntentRow) =>
+        ExecuteIntent.execute({ intentId: row.id, userId: row.userId as UserId, desk: deskOf(row) }, {
+          discard: true
+        }).pipe(Effect.provideService(WorkflowEngine.WorkflowEngine, engine))
 
       // The agent, and its session in force, while it can trade.
       const tradingAgent = Effect.fnUntraced(function*(owner: Owner, agentId: AgentId) {
@@ -163,7 +172,8 @@ export class Intents extends Context.Service<Intents, {
           agentId: agent.id,
           account: owner.account as Hex,
           session,
-          legs: [leg]
+          legs: [leg],
+          mayPayUsdc: yield* gas.mayPayUsdc(owner.id)
         })
           .pipe(
             Effect.catchTag(
@@ -188,15 +198,8 @@ export class Intents extends Context.Service<Intents, {
         yield* entitlements.consume(owner.id, "intents.agent", 1, {
           fact: input.dedupeKey ?? `request:${input.requestId}`
         })
-        const { created, row } = yield* store.insert(owner, input)
-        // Started once: the workflow is keyed by the intent.
-        if (created) {
-          yield* ExecuteIntent.execute({ intentId: row.id, userId: row.userId as UserId, desk: deskOf(row) }, {
-            discard: true
-          }).pipe(
-            Effect.provideService(WorkflowEngine.WorkflowEngine, engine)
-          )
-        }
+        const { row } = yield* store.insert(owner, input)
+        yield* execute(row)
         return toIntent(row)
       })
 
@@ -249,14 +252,26 @@ export class Intents extends Context.Service<Intents, {
       })
 
       const propose = Effect.fn("Intents.propose")(function*(owner: Owner, input: IntentInput) {
-        const { created, row } = yield* store.insert(owner, input)
-        if (created) {
-          yield* ExecuteIntent.execute({ intentId: row.id, userId: row.userId as UserId, desk: deskOf(row) }, {
-            discard: true
-          }).pipe(
-            Effect.provideService(WorkflowEngine.WorkflowEngine, engine)
-          )
+        const { row } = yield* store.insert(owner, input)
+
+        // An agent's intent counts against the plan's day, once per intent (its fact is its dedupe key); past the
+        // limit it stays, decided `Limited`, so the run says why nothing traded.
+        if (input.agentId !== null && row.status === "proposed") {
+          const counted = yield* entitlements.consume(owner.id, "intents.agent", 1, {
+            fact: input.dedupeKey ?? `request:${input.requestId}`
+          }).pipe(Effect.result)
+          if (counted._tag === "Failure") {
+            const { key, limit, resetsAt } = counted.failure
+            const deciding = yield* store.advance(row, { _tag: "Decide" }).pipe(Effect.orDie)
+            const limited = yield* store.advance(deciding, {
+              _tag: "Decided",
+              decision: { _tag: "Limited", key, limit, resetsAt }
+            }).pipe(Effect.orDie)
+            return toIntent(limited)
+          }
         }
+
+        yield* execute(row)
         return toIntent(row)
       })
 
