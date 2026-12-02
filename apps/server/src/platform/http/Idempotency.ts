@@ -4,15 +4,19 @@
 // running waits for nothing: it is refused (409) and retried by the client. Keys are the caller's own (by session, or
 // address without one). A reply that streams isn't kept. With Valkey down, requests go through unkept: the features
 // that move money also refuse a repeated `requestId` themselves.
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
+import * as Option from "effect/Option"
 import * as Redis from "effect/persistence/Redis"
 import * as Schema from "effect/Schema"
 import { createHash } from "node:crypto"
 import { VALKEY_PREFIX } from "../valkey/Valkey.ts"
-import { callerOf } from "./Caller.ts"
+import { bodyLimitOf, tooLarge } from "./BodyLimit.ts"
+import { Callers } from "./Caller.ts"
 
 /** How long a reply is kept: a day. */
 export const IDEMPOTENCY_SECONDS = 24 * 60 * 60
@@ -42,9 +46,16 @@ export const IdempotencyMiddleware = HttpRouter.middleware(
       if (!MUTATING.has(request.method) || key === undefined || key === "") return yield* httpEffect
 
       const redis = yield* Redis.Redis
-      const caller = callerOf(request)
+      const caller = (yield* Callers).claimed(request)
       const slot = `${VALKEY_PREFIX}idempotency:${caller.session ?? caller.address}:${key}`
-      const body = yield* request.text.pipe(Effect.orElseSucceed(() => ""))
+      // Read before the request is signed in, so never past its limit, whichever middleware runs first.
+      const limit = bodyLimitOf(new URL(request.url, "http://local").pathname)
+      const read = yield* request.text.pipe(
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(limit)),
+        Effect.option
+      )
+      if (Option.isNone(read)) return tooLarge
+      const body = read.value
       const hash = createHash("sha256").update(`${request.method} ${request.url}\n${body}`).digest("hex")
       const codec = Schema.fromJsonString(Kept)
       const encode = Schema.encodeEffect(codec)

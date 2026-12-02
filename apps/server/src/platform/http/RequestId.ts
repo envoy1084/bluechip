@@ -3,7 +3,7 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import { EventContext } from "../eventlog/EventContext.ts"
-import { callerOf } from "./Caller.ts"
+import { Callers } from "./Caller.ts"
 
 /**
  * Every request gets an id (the caller's `x-request-id` or a new UUID), echoed in the response header and attached to
@@ -14,6 +14,7 @@ export const RequestIdMiddleware = HttpRouter.middleware(
   (httpEffect) =>
     Effect.gen(function*() {
       const request = yield* HttpServerRequest.HttpServerRequest
+      const callers = yield* Callers
       const requestId = request.headers["x-request-id"] ?? crypto.randomUUID()
       const response = yield* httpEffect.pipe(
         Effect.provideService(
@@ -24,7 +25,7 @@ export const RequestIdMiddleware = HttpRouter.middleware(
           requestId,
           correlationId: requestId,
           causationId: null,
-          client: { address: callerOf(request).address, userAgent: request.headers["user-agent"] ?? "" }
+          client: { address: callers.claimed(request).address, userAgent: request.headers["user-agent"] ?? "" }
         }),
         Effect.annotateLogs("requestId", requestId)
       )

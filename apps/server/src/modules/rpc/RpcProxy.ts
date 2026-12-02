@@ -2,6 +2,7 @@ import { type JsonRpcRequest, JsonRpcResponse, MAX_BATCH, refusal, rpcError } fr
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { constTrue } from "effect/Function"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -26,7 +27,7 @@ const Upstream = Schema.Union([JsonRpcResponse, Schema.Array(JsonRpcResponse)])
 /**
  * The chain's JSON-RPC for the web app, forwarded to the server's own node (`BASE_RPC_URL`, its key never leaves the
  * server): the methods the web reads with, in one call or a batch of up to `MAX_BATCH`, within a rate per session and
- * per address. Anything else is answered with a JSON-RPC error, and no answer ever names the node.
+ * per address (in Valkey, shared by every process). Anything else is answered with a JSON-RPC error, and no answer ever names the node.
  */
 export class RpcProxy extends Context.Service<RpcProxy, {
   readonly call: (
@@ -41,7 +42,10 @@ export class RpcProxy extends Context.Service<RpcProxy, {
         Config.withDefault(Redacted.make("http://localhost:8545")),
         Effect.orDie
       )
-      const http = yield* HttpClient.HttpClient
+      // No span of its own: the node's URL holds its key, and a client span would record it.
+      const http = (yield* HttpClient.HttpClient).pipe(
+        HttpClient.transformResponse(Effect.provideService(HttpClient.TracerDisabledWhen, constTrue))
+      )
       const limiter = yield* RateLimiter.RateLimiter
       const node = Redacted.value(url)
 
@@ -50,7 +54,12 @@ export class RpcProxy extends Context.Service<RpcProxy, {
           limiter.consume({ key: `rpc:session:${caller.session}`, limit: PER_SESSION, window: "1 minute", tokens }),
           limiter.consume({ key: `rpc:address:${caller.address}`, limit: PER_ADDRESS, window: "1 minute", tokens })
         ], { discard: true }).pipe(
-          Effect.match({ onFailure: () => false, onSuccess: () => true })
+          Effect.as(true),
+          // Reads, as the API's: with Valkey down they go through unlimited rather than fail.
+          Effect.catchTag("RateLimiterError", (error) =>
+            error.reason._tag === "RateLimitExceeded" ?
+              Effect.succeed(false) :
+              Effect.as(Effect.logWarning("Rate limits unavailable: chain reads went through unlimited", error), true))
         )
 
       // The node's answers to `requests`, by their position: each sent under its index as id, so answers in any order
@@ -109,9 +118,5 @@ export class RpcProxy extends Context.Service<RpcProxy, {
 
       return RpcProxy.of({ call })
     })
-  ).pipe(
-    Layer.provide(FetchHttpClient.layer),
-    Layer.provide(RateLimiter.layer),
-    Layer.provide(RateLimiter.layerStoreMemory)
-  )
+  ).pipe(Layer.provide(FetchHttpClient.layer))
 }

@@ -4,7 +4,17 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import { LiveSessions } from "../../platform/http/Caller.ts"
 import { Sessions } from "./Sessions.ts"
+
+/** The platform's `LiveSessions`: whether a session cookie names a live account session. */
+export const LiveSessionsLive = Layer.effect(
+  LiveSessions,
+  Effect.gen(function*() {
+    const sessions = yield* Sessions
+    return LiveSessions.of({ isLive: (token) => Effect.map(sessions.user(token), Option.isSome) })
+  })
+)
 
 /** Session cookie → live session → `CurrentUser`; anything else is `Unauthenticated`. */
 export const AuthenticationLive = Layer.effect(

@@ -12,12 +12,17 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as RateLimiter from "effect/persistence/RateLimiter"
 import { gunzipSync } from "node:zlib"
+import { Callers } from "../http/Caller.ts"
+import { count, HttpRefused } from "./Metrics.ts"
 import { stampJson, stampProtobuf } from "./OtlpStamp.ts"
 import { axiomHeaders } from "./Telemetry.ts"
 import { TelemetryConfig } from "./TelemetryConfig.ts"
 
-// A browser's OTLP batch is a few kilobytes.
-const OTLP_MAX_BYTES = 1024 * 1024
+/** The most an OTLP batch may weigh as sent: a browser's is a few kilobytes. */
+export const OTLP_MAX_BYTES = 1024 * 1024
+
+// The most a gzipped batch may weigh once unzipped: a small body may inflate a thousandfold.
+const OTLP_MAX_UNZIPPED_BYTES = 4 * OTLP_MAX_BYTES
 
 // Requests a minute per address: the OTLP exporters send a batch per signal every few seconds.
 const OTLP_PER_MINUTE = 240
@@ -26,10 +31,22 @@ const RETURNED_HEADERS = ["content-type", "cache-control", "retry-after"]
 
 const tooMany = HttpServerResponse.empty({ status: 429, headers: { "retry-after": "60" } })
 
-// The address a request came from: the proxy's first hop when behind one, else the socket's.
-const addressOf = (request: HttpServerRequest.HttpServerRequest) =>
-  request.headers["x-forwarded-for"]?.split(",")[0]?.trim() ??
-    Option.getOrElse(request.remoteAddress, () => "unknown")
+/**
+ * An OTLP body as Axiom takes it: unzipped when `gzip`, refused (`tooLarge`) when it would unzip past `maxBytes`,
+ * `invalid` when it isn't gzip.
+ */
+export const unzipOtlp = (
+  body: Uint8Array,
+  gzip: boolean,
+  maxBytes: number
+): Uint8Array | "tooLarge" | "invalid" => {
+  if (!gzip) return body
+  try {
+    return gunzipSync(body, { maxOutputLength: maxBytes })
+  } catch (error) {
+    return error instanceof RangeError ? "tooLarge" : "invalid"
+  }
+}
 
 /**
  * The web app's own traces, logs and metrics, through the server, so the browser holds no Axiom token. The paths are
@@ -38,20 +55,22 @@ const addressOf = (request: HttpServerRequest.HttpServerRequest) =>
  *
  * OTLP (`application/json` or `application/x-protobuf`, gzip or not), each resource given `deployment.environment`
  * and `network` when it lacks them, forwarded uncompressed to Axiom's dataset for the signal with the server's ingest
- * token. `204` (accepted, dropped) when Axiom is off, `415` for another content type, `400` for a body that doesn't
- * decode, `413` over 1 MiB and `429` past 240 a minute per address.
+ * token. Only for a signed-in browser: `401` without a live session. `204` (accepted, dropped) when Axiom is off, `415`
+ * for another content type, `400` for a body that doesn't decode, `413` over 1 MiB (or 4 MiB unzipped) and `429` past
+ * 240 a minute per address.
  */
 export const TelemetryProxyRoutes = Layer.effectDiscard(Effect.gen(function*() {
   const config = yield* TelemetryConfig
   const router = yield* HttpRouter.HttpRouter
   const limiter = yield* RateLimiter.RateLimiter
+  const callers = yield* Callers
   // No span or trace headers of its own: the route isn't traced either.
   const upstream = (yield* HttpClient.HttpClient).pipe(
     HttpClient.transformResponse(Effect.provideService(HttpClient.TracerDisabledWhen, constTrue))
   )
 
-  const within = (request: HttpServerRequest.HttpServerRequest, key: string, limit: number) =>
-    limiter.consume({ key: `${key}:${addressOf(request)}`, limit, window: "1 minute" }).pipe(
+  const within = (address: string, key: string, limit: number) =>
+    limiter.consume({ key: `${key}:${address}`, limit, window: "1 minute" }).pipe(
       Effect.match({ onFailure: () => false, onSuccess: () => true })
     )
 
@@ -100,17 +119,24 @@ export const TelemetryProxyRoutes = Layer.effectDiscard(Effect.gen(function*() {
     if (contentType !== "application/json" && contentType !== "application/x-protobuf") {
       return HttpServerResponse.empty({ status: 415 })
     }
-    if (!(yield* within(request, "otlp", OTLP_PER_MINUTE))) return tooMany
+    // Limited before the session is looked up, so made-up cookies cost the database nothing past the limit.
+    if (!(yield* within(callers.claimed(request).address, "otlp", OTLP_PER_MINUTE))) return tooMany
+    if ((yield* callers.verified(request)).session === null) return HttpServerResponse.empty({ status: 401 })
 
     const body = yield* readBody(request, OTLP_MAX_BYTES)
     if (body === undefined) return HttpServerResponse.empty({ status: 413 })
+    const raw = unzipOtlp(body, request.headers["content-encoding"] === "gzip", OTLP_MAX_UNZIPPED_BYTES)
+    if (raw === "invalid") return HttpServerResponse.empty({ status: 400 })
+    if (raw === "tooLarge") {
+      yield* count(HttpRefused, { reason: "unzipped_too_large" })
+      return HttpServerResponse.empty({ status: 413 })
+    }
     const stamps = { "deployment.environment": config.environment, network: config.network }
-    const stamped = yield* Effect.try(() => {
-      const raw = request.headers["content-encoding"] === "gzip" ? gunzipSync(body) : body
-      return contentType === "application/json"
+    const stamped = yield* Effect.try(() =>
+      contentType === "application/json"
         ? new TextEncoder().encode(stampJson(new TextDecoder().decode(raw), stamps))
         : stampProtobuf(raw, stamps)
-    }).pipe(Effect.option)
+    ).pipe(Effect.option)
     if (Option.isNone(stamped)) return HttpServerResponse.empty({ status: 400 })
 
     return yield* respond(

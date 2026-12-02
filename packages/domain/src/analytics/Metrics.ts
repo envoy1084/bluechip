@@ -142,6 +142,8 @@ export const OPERATIONAL_METRICS: ReadonlyArray<MetricInfo> = [
     "error.type"
   ]),
   gauge("http.server.active_streams", "{stream}", ["http.route"]),
+  counter("bluechip.http.refused", "{request}", ["reason"]),
+  counter("bluechip.startup.refused", "{start}", ["check"]),
   counter("bluechip.rpc_proxy.calls", "{call}", ["rpc.method", "outcome"]),
   histogram("db.client.operation.duration", "ms", ["db.operation", "db.table"]),
   histogram("db.client.transaction.duration", "ms", ["outcome"]),

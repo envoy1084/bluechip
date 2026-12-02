@@ -7,6 +7,7 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
 import { consume, RateLimiterLive, RateLimitMiddleware } from "../../../../src/platform/ratelimit/RateLimits.ts"
+import { TestCallers } from "../../../utils/TestCallers.ts"
 import { TestValkey, ValkeyDown } from "../../../utils/TestStores.ts"
 
 describe("consume", () => {
@@ -62,12 +63,14 @@ describe("consume", () => {
 })
 
 describe("RateLimitMiddleware", () => {
-  const server = HttpRouter.serve(Layer.merge(
+  const server = HttpRouter.serve(Layer.mergeAll(
     HttpRouter.add("POST", "/api/auth/login/options", Effect.succeed(HttpServerResponse.text("challenge"))),
+    HttpRouter.add("GET", "/api/events", Effect.succeed(HttpServerResponse.text("stream"))),
     RateLimitMiddleware
   )).pipe(
     Layer.provideMerge(NodeHttpServer.layerTest),
-    Layer.provide(Layer.fresh(RateLimiterLive).pipe(Layer.provide(TestValkey())))
+    Layer.provide(Layer.fresh(RateLimiterLive).pipe(Layer.provide(TestValkey()))),
+    Layer.provide(TestCallers)
   )
 
   layer(server)((it) => {
@@ -91,6 +94,40 @@ describe("RateLimitMiddleware", () => {
           ],
           [429, true, "auth"]
         )
+      }))
+
+    it.effect("a made-up session cookie on each request: limited by the address", () =>
+      Effect.gen(function*() {
+        const address = `198.51.100.${Math.floor(Math.random() * 250)}-${crypto.randomUUID()}`
+        const open = HttpClient.execute(
+          HttpClientRequest.get("/api/events").pipe(
+            HttpClientRequest.setHeaders({
+              "x-forwarded-for": address,
+              cookie: `bluechip_session=made-up-${crypto.randomUUID()}`
+            })
+          )
+        )
+        for (let attempt = 1; attempt <= 10; attempt++) yield* open
+
+        const refused = yield* open
+
+        assert.strictEqual(refused.status, 429)
+      }))
+
+    it.effect("a live session: limited by the session, from any address", () =>
+      Effect.gen(function*() {
+        const cookie = `bluechip_session=live-${crypto.randomUUID()}`
+        const open = (address: string) =>
+          HttpClient.execute(
+            HttpClientRequest.get("/api/events").pipe(
+              HttpClientRequest.setHeaders({ "x-forwarded-for": address, cookie })
+            )
+          )
+        for (let attempt = 1; attempt <= 10; attempt++) yield* open(crypto.randomUUID())
+
+        const refused = yield* open(crypto.randomUUID())
+
+        assert.strictEqual(refused.status, 429)
       }))
   })
 })
