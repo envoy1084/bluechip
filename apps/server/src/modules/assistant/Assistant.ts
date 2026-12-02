@@ -59,6 +59,7 @@ import { AssistantToolkit } from "./AssistantTools.ts"
 import { Budgets } from "./Budgets.ts"
 import { type CardInput, Cards } from "./Cards.ts"
 import { Conversations } from "./Conversations.ts"
+import { RunStops } from "./RunStops.ts"
 import { Titles } from "./Titles.ts"
 import { promptOf, research, storedParts, toolCards, usageOf } from "./Transcript.ts"
 
@@ -105,17 +106,18 @@ export class Assistant extends Context.Service<Assistant, {
    * Starts a turn: checks the thread is the user's and not busy, applies `resume` answers to cards, stores the user's
    * message and returns the run's events. `BadRequest` before anything is stored when the input can't run; a message
    * while bluechip has switched the assistant off is `Paused`, and one past the plan's turns for today `LimitReached`
-   * (each message counts once, whatever run id the client sends), neither stored. A run still storing a turn that was stopped (cancelled, or its client gone) is waited for, not refused.
+   * (each message counts once, whatever run id the client sends), neither stored. A run still storing a turn that was
+   * stopped (cancelled, or its client gone) is waited for, not refused.
    */
   readonly run: (
     owner: Owner,
     input: AgUiSchema.RunAgentInput
   ) => Effect.Effect<Stream.Stream<AgUiSchema.Event>, HttpApiError.BadRequest | LimitReached | Paused>
-  /** Stops a run of the user's: the round in progress is stored as far as it got. */
+  /** Stops a run of the user's, on whichever runner runs it: the round in progress is stored as far as it got. */
   readonly cancel: (owner: Owner, runId: string) => Effect.Effect<void, NotFound>
   /**
-   * Deletes one of the user's conversations. A run going in it is stopped as if cancelled and waited for while it
-   * stores what it got to, and no new run starts in it meanwhile.
+   * Deletes one of the user's conversations. A run going in it, on any runner, is stopped as if cancelled and waited
+   * for while it stores what it got to, and no new run starts in it meanwhile.
    */
   readonly deleteConversation: (owner: Owner, conversationId: string) => Effect.Effect<void, NotFound>
 }>()("@bluechip/server/Assistant") {
@@ -136,6 +138,7 @@ export class Assistant extends Context.Service<Assistant, {
       const titles = yield* Titles
       const toolkit = yield* AssistantToolkit
       const analytics = yield* Analytics
+      const stops = yield* RunStops
       const money = (yield* ChainDeployment).network === "base" ? "real" as const : "paper" as const
       const runs = new Map<string, Run>()
       const deleting = new Set<ConversationId>()
@@ -571,7 +574,9 @@ export class Assistant extends Context.Service<Assistant, {
         const conversation = yield* conversations.owned(owner, input.threadId).pipe(
           Effect.mapError(() => new HttpApiError.BadRequest({}))
         )
-        if (runs.has(input.runId) || deleting.has(conversation.id)) return yield* new HttpApiError.BadRequest({})
+        if (runs.has(input.runId) || deleting.has(conversation.id) || (yield* stops.isClosing(conversation.id))) {
+          return yield* new HttpApiError.BadRequest({})
+        }
         const active = [...runs.values()].find((other) => other.conversationId === conversation.id)
         if (active !== undefined) {
           // A reconnect right after the client dropped finds the cut-off turn still storing: wait for it.
@@ -630,6 +635,12 @@ export class Assistant extends Context.Service<Assistant, {
         }).pipe(Effect.onError(() => Deferred.succeed(done, undefined)))
         const stopped = yield* Deferred.make<Stopped>()
         runs.set(input.runId, { userId: owner.id, conversationId: conversation.id, stopped, done })
+        yield* stops.started({
+          runId: input.runId,
+          userId: owner.id,
+          conversationId: conversation.id,
+          stop: Effect.asVoid(Deferred.succeed(stopped, "cancelled"))
+        })
 
         // The turn feeds a queue the response reads, so a client that goes away stops the turn instead of
         // interrupting it halfway through storing a round.
@@ -646,19 +657,19 @@ export class Assistant extends Context.Service<Assistant, {
         }).pipe(
           Stream.runIntoQueue(events),
           Effect.ensuring(
-            Effect.andThen(Effect.sync(() => runs.delete(input.runId)), Deferred.succeed(done, undefined))
+            Effect.sync(() => runs.delete(input.runId)).pipe(
+              Effect.andThen(stops.ended(input.runId)),
+              Effect.andThen(Deferred.succeed(done, undefined))
+            )
           ),
           Effect.forkIn(scope)
         )
         return Stream.fromQueue(events).pipe(Stream.ensuring(Deferred.succeed(stopped, "disconnected")))
       })
 
+      // The run may be going on another runner: the stop reaches it through Valkey.
       const cancel = Effect.fn("Assistant.cancel")(function*(owner: Owner, runId: string) {
-        const active = runs.get(runId)
-        if (active === undefined || active.userId !== owner.id) {
-          return yield* new NotFound({ resource: "run", id: runId })
-        }
-        yield* Deferred.succeed(active.stopped, "cancelled")
+        if (!(yield* stops.stop(owner.id, runId))) return yield* new NotFound({ resource: "run", id: runId })
       })
 
       const deleteConversation = Effect.fn("Assistant.deleteConversation")(
@@ -667,17 +678,18 @@ export class Assistant extends Context.Service<Assistant, {
           deleting.add(conversation.id)
 
           yield* Effect.gen(function*() {
+            // This runner's runs in it are waited for to the end; another runner's, through `RunStops`.
             for (const active of runs.values()) {
               if (active.conversationId !== conversation.id) continue
               yield* Deferred.succeed(active.stopped, "cancelled")
               yield* Deferred.await(active.done)
             }
-            yield* conversations.remove(owner, conversation.id)
+            yield* stops.closing(conversation.id, conversations.remove(owner, conversation.id))
           }).pipe(Effect.ensuring(Effect.sync(() => deleting.delete(conversation.id))))
         }
       )
 
       return Assistant.of({ run, cancel, deleteConversation })
     })
-  )
+  ).pipe(Layer.provide(RunStops.layer))
 }
