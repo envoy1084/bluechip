@@ -11,7 +11,7 @@ describe("shownCards", () => {
       {
         name: "an agent's trades in one step: one card, the others with it",
         legs: [["a", { id: "plan", wave: 0 }, false], ["b", { id: "plan", wave: 0 }, false]],
-        expected: [{ id: "card-a", wave: ["intent-b"] }]
+        expected: [{ id: "card-a", wave: ["intent_01kbz7m3qa7x48m2q5r9t1v3wb"] }]
       },
       {
         name: "two steps of one plan: a card each",
@@ -36,7 +36,7 @@ describe("shownCards", () => {
         _tag: "Trade",
         id: `card-${key}` as CardId,
         intent: intent({
-          id: `intent-${key}` as Intent["id"],
+          id: `intent_01kbz7m3qa7x48m2q5r9t1v3w${key}` as Intent["id"],
           batch,
           ...(yours ? { agentId: null } : {})
         })
