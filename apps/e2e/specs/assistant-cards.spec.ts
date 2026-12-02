@@ -83,7 +83,12 @@ test.describe("trade cards", () => {
 
     await card.getByRole("button", { name: "Confirm 2 trades with Face ID" }).click()
 
-    await expect(lastTurn(page).getByText("It's in your portfolio.")).toHaveCount(2)
+    // One outcome for the plan, not one per trade, and the same when the chat is opened again.
+    await expect(lastTurn(page).getByText("They're in your portfolio.")).toBeVisible()
+    await expect(lastTurn(page).getByText("It's in your portfolio.")).toHaveCount(0)
+    await page.reload()
+    await expect(lastTurn(page).getByText("They're in your portfolio.")).toBeVisible()
+    await expect(lastTurn(page).getByRole("button", { name: /Face ID/ })).toHaveCount(0)
   })
 
   test("a turn that trades shows what it read in its tool rows, not as cards", async ({ page, funded: _funded, replies }) => {

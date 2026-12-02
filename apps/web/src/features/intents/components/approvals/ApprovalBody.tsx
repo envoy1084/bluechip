@@ -1,7 +1,6 @@
 import { describeLeg } from "@bluechip/domain/intents/Describe"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import { Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
-import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
@@ -12,20 +11,14 @@ import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../../lib/amounts.ts"
-import { nothingMoved, tradeOutcome, tradesOutcome, type TradeStage } from "../../../../lib/tradeOutcome.ts"
+import { nothingMoved } from "../../../../lib/tradeOutcome.ts"
 import type { useApproveIntent } from "../../hooks/useApproveIntent.ts"
-import { useLatestIntents } from "../../hooks/useLatestIntent.ts"
 import { decisionText } from "../../model/decisionText.ts"
-import { clockTime, expiresIn, sentLeg } from "../../model/intentText.ts"
+import { clockTime, expiresIn } from "../../model/intentText.ts"
 import { LegChips } from "../LegChips.tsx"
-import { RouteLink } from "../RouteLink.tsx"
+import { SentTrades } from "./SentTrades.tsx"
 
 type Approval = ReturnType<typeof useApproveIntent>
-
-const stageOf = (intent: Intent): TradeStage =>
-  intent.status === "filled" || intent.status === "failed" || intent.status === "confirming" ?
-    intent.status :
-    "sending"
 
 /** Each trade one Face ID sends: the trade, the price now and what it gets at it, and its step in a plan. */
 function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
@@ -63,42 +56,6 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
         )
       })}
     </ul>
-  )
-}
-
-/** After Face ID: one outcome for everything it sent, until each trade lands, then how each filled one was routed. */
-function Sent(
-  { trades, onDone }: Readonly<{ trades: ReadonlyArray<Intent>; onDone?: (() => void) | undefined }>
-) {
-  const { nameOf } = useStockLookup()
-  const latest = useLatestIntents(trades)
-  const stages = latest.map(stageOf)
-  const text = latest.length === 1 ?
-    tradeOutcome(stages[0]!, latest[0]!.leg.side, describeLeg(latest[0]!.leg, nameOf)) :
-    tradesOutcome(latest.map((intent, index) => ({ stage: stages[index]!, leg: sentLeg(intent, nameOf) })))
-  const settled = stages.every((stage) => stage === "filled" || stage === "failed")
-
-  return (
-    <div className="grid gap-3">
-      <Outcome
-        tone={text.tone}
-        title={text.title}
-        description={text.description}
-        actions={settled && onDone !== undefined ?
-          <Button variant="secondary" className="w-full" onClick={onDone}>Done</Button> :
-          undefined}
-      />
-      {latest.map((intent) =>
-        intent.status === "filled" && intent.tradeId !== null ?
-          (
-            <p key={intent.id} className="flex flex-wrap items-center gap-x-1.5 text-label-sm text-g-600">
-              {latest.length > 1 ? <span className="font-semibold">{nameOf(intent.leg.symbol)}</span> : null}
-              <RouteLink id={intent.id} tradeId={intent.tradeId} />
-            </p>
-          ) :
-          null
-      )}
-    </div>
   )
 }
 
@@ -144,7 +101,7 @@ export function ApprovalBody(
     { enabled: !busy && !answered }
   )
 
-  if (flow.status === "approved") return <Sent trades={trades} onDone={onDone} />
+  if (flow.status === "approved") return <SentTrades trades={trades} onDone={onDone} />
   if (flow.status === "declined") {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2">

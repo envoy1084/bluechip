@@ -1,6 +1,7 @@
 import type { Card } from "@bluechip/domain/assistant/Card"
 import type { RequestId } from "@bluechip/domain/Ids"
 import { describeLeg } from "@bluechip/domain/intents/Describe"
+import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { TradeWarning } from "@bluechip/domain/trading/Trade"
 import { ChatCard } from "@bluechip/ui/bluechip/chat-card"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
@@ -21,6 +22,9 @@ const SIGN_LABEL: Readonly<Record<TradeSide, string>> = {
   sell: "Sell with Face ID",
   switch: "Switch with Face ID"
 }
+
+// A plan's trades leave together: one of them on its way or ended means the signature went.
+const SENT: ReadonlySet<Intent["status"]> = new Set(["sending", "confirming", "filled", "failed"])
 
 const WARNING: Readonly<Record<TradeWarning, string>> = {
   pricesPaused: "The market is closed, so prices are paused. It trades at the pool's price.",
@@ -47,13 +51,19 @@ export function ApprovalCard(
   const plan = [{ intent, quote }, ...request.together]
   const current = plan.map((trade) => live.get(trade.intent.id) ?? trade.intent)
 
-  // Signed here, in another tab or before you came back: the trades have moved on, so show where each is.
+  // Signed here, in another tab or before you came back: the trades have moved on, so show where they are, a plan
+  // sent as one outcome. One that ran out or was declined unsent says so for each.
   if (signed || current.some((trade) => trade.status !== "awaitingSignature")) {
+    const sent = signed || current.some((trade) => SENT.has(trade.status))
     return (
       <ChatCard tag={plan.length === 1 ? "Your trade" : "Your trades"} icon="face-id" tone="quiet">
-        <div className="grid gap-4">
-          {current.map((trade) => <Trade key={trade.id} intent={trade} nameOf={nameOf} />)}
-        </div>
+        {sent ?
+          <Trade intent={current[0]!} plan={current.slice(1)} nameOf={nameOf} /> :
+          (
+            <div className="grid gap-4">
+              {current.map((trade) => <Trade key={trade.id} intent={trade} nameOf={nameOf} />)}
+            </div>
+          )}
       </ChatCard>
     )
   }
