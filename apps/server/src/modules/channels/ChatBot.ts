@@ -53,6 +53,10 @@ export const ChatMessageIn = Schema.Struct({
 
 export type ChatMessageIn = typeof ChatMessageIn.Type
 
+/** A code sent to a chat that is linked already: it never moves to another account on its own. */
+export const ALREADY_LINKED = "This chat is already linked to a bluechip account, so the code wasn't used. To link " +
+  "another account here, send /unlink first, then the code again."
+
 /** Who is talking in a linked chat: the account it is linked to, and the link. */
 export interface ChatOwner {
   readonly owner: Owner
@@ -123,6 +127,7 @@ export class ChatBot extends Context.Service<ChatBot, {
           name: message.authorName
         })
         if (linked === undefined) return CODE_REFUSED
+        if (linked === "alreadyLinked") return ALREADY_LINKED
         return paper === null ? LINKED : `${LINKED}\n\n${PAPER_MONEY}`
       })
 

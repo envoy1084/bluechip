@@ -43,13 +43,17 @@ interface ChatOrigin {
 
 /**
  * Chats linked to accounts. The app makes a one-time code (10 minutes, one at a time per platform, stored hashed);
- * sending it to the bot from a private chat links that chat. Either side unlinks it. Every link and unlink is a
+ * sending it to the bot from a private chat links that chat, unless it is linked already (it never moves to another
+ * account until it is unlinked). Either side unlinks it. Every link and unlink is a
  * security notification on every channel, and goes into the audit trail.
  */
 export class ChannelLinks extends Context.Service<ChannelLinks, {
   readonly createCode: (userId: UserId, platform: Platform) => Effect.Effect<LinkCode, LimitReached | Paused>
-  /** Links the chat with the user whose code this is; `undefined` for a code that's wrong, used or expired. */
-  readonly redeem: (code: string, origin: ChatOrigin) => Effect.Effect<ChannelLinkRow | undefined>
+  /**
+   * Links the chat with the user whose code this is; `undefined` for a code that's wrong, used or expired, and
+   * `alreadyLinked` for a chat linked now (to that account or another), until it is unlinked.
+   */
+  readonly redeem: (code: string, origin: ChatOrigin) => Effect.Effect<ChannelLinkRow | "alreadyLinked" | undefined>
   /** The link of a chat, while it is linked. */
   readonly ofChat: (platform: Platform, chatId: string) => Effect.Effect<ChannelLinkRow | undefined>
   /** The link with this id, linked or not. */
@@ -179,6 +183,19 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
       })
 
       const redeem = Effect.fn("ChannelLinks.redeem")(function*(code: string, origin: ChatOrigin) {
+        // A chat is linked to one account at a time, and a code never moves it: whoever sent the code may not be the
+        // account's owner. It is refused until the chat is unlinked, and the code stays unused for then.
+        const linkedNow = yield* ofChat(origin.platform, origin.chatId)
+        if (linkedNow !== undefined) {
+          yield* count(ChannelsLinksMetric, { platform: origin.platform, change: "refused" })
+          if (origin.platform === "telegram") {
+            yield* analytics.capture(linkedNow.userId as UserId, { _tag: "telegram_link_refused" }, {
+              id: `${linkedNow.id}:refused:${hashOf(code)}`
+            })
+          }
+          return "alreadyLinked" as const
+        }
+
         const now = yield* DateTime.now
         const linked = yield* db.transaction((tx) =>
           Effect.gen(function*() {
@@ -190,12 +207,6 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
             )).returning()
             if (used === undefined) return undefined
 
-            // A chat is linked to one account at a time: a new code moves it.
-            const before = yield* ofChat(origin.platform, origin.chatId)
-            if (before !== undefined) {
-              yield* db.update(channelLinks).set({ unlinkedAt: now }).where(eq(channelLinks.id, before.id))
-              yield* recorded(tx, before, "unlinked")
-            }
             const [row] = yield* db.insert(channelLinks).values({
               id: typeid("channellink").toString() as `channellink_${string}`,
               userId: used.userId,
@@ -208,14 +219,13 @@ export class ChannelLinks extends Context.Service<ChannelLinks, {
               unlinkedAt: null
             }).returning()
             yield* recorded(tx, row!, "linked")
-            return { before, row: row! }
+            return row!
           })
         ).pipe(Effect.orDie)
         if (linked === undefined) return undefined
 
-        if (linked.before !== undefined) yield* told(linked.before, "unlinked")
-        yield* told(linked.row, "linked")
-        return linked.row
+        yield* told(linked, "linked")
+        return linked
       })
 
       const ofUser = Effect.fn("ChannelLinks.ofUser")(function*(userId: UserId, platform?: Platform | undefined) {
