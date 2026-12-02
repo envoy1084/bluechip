@@ -1,5 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { fillOf } from "@bluechip/chain/market/Fills"
+import { fillLogsOf, fillOf } from "@bluechip/chain/market/Fills"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import type { TradeSource } from "@bluechip/domain/analytics/Properties"
 import { NotFound } from "@bluechip/domain/Errors"
@@ -36,7 +36,7 @@ import { Analytics } from "../analytics/Analytics.ts"
 import { intentRoutes, intents } from "../intents/tables.ts"
 import { Ledger } from "../ledger/Ledger.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
-import type { Receipt } from "../signing/OwnerOperations.ts"
+import { type Receipt, shareOf } from "../signing/OwnerOperations.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { trades } from "./tables.ts"
 
@@ -82,6 +82,11 @@ export class TradeLedger extends Context.Service<TradeLedger, {
     receipt: Receipt | undefined,
     ethUsd: bigint
   ) => Effect.Effect<TradeRow | undefined>
+  /**
+   * The receipt of one operation as each of the trades it sent reads it, for `settle`: the gas shared between them
+   * and, of the logs, only what that trade moved.
+   */
+  readonly receiptsOf: (receipt: Receipt, rows: ReadonlyArray<TradeRow>, account: Hex) => ReadonlyArray<Receipt>
   /** After a settlement commits: the fill to the ledger, the account's balances refreshed, and its owner told. */
   readonly told: (trade: TradeRow, account: Hex, receipt: Receipt | undefined) => Effect.Effect<void>
 }>()("@bluechip/server/TradeLedger") {
@@ -199,19 +204,23 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         })
       })
 
+      // What a trade pays with and what it gets.
+      const tokensOf = (row: TradeRow) => {
+        const stock = deployment.stocks.find((candidate) => candidate.symbol === row.symbol)!
+        return row.side === "buy"
+          ? { tokenIn: deployment.usdc, tokenOut: stock.token }
+          : { tokenIn: stock.token, tokenOut: deployment.usdc }
+      }
+
+      const receiptsOf = (receipt: Receipt, rows: ReadonlyArray<TradeRow>, account: Hex) => {
+        const logs = fillLogsOf(receipt.logs, rows.map(tokensOf), account)
+        return rows.map((_, index) => ({ ...shareOf(receipt, index, rows.length), logs: logs[index]! }))
+      }
+
       const settle = Effect.fn("TradeLedger.settle")(
         function*(tx: Transaction, row: TradeRow, account: Hex, receipt: Receipt | undefined, ethUsd: bigint) {
           yield* Effect.annotateCurrentSpan({ "trade.id": row.id, "user.id": row.userId })
-          const stock = deployment.stocks.find((candidate) => candidate.symbol === row.symbol)!
-          const fill = receipt?.success === true
-            ? fillOf(
-              receipt.logs,
-              row.side === "buy"
-                ? { tokenIn: deployment.usdc, tokenOut: stock.token }
-                : { tokenIn: stock.token, tokenOut: deployment.usdc },
-              account
-            )
-            : undefined
+          const fill = receipt?.success === true ? fillOf(receipt.logs, tokensOf(row), account) : undefined
           const next = transition(row.status, { _tag: fill === undefined ? "Failed" : "Filled" })
           if (Result.isFailure(next)) {
             yield* Effect.logWarning(`Trade ${row.id}: ${next.failure}`)
@@ -269,7 +278,7 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         }
       )
 
-      return TradeLedger.of({ record, row, find, settle, told })
+      return TradeLedger.of({ record, row, find, settle, receiptsOf, told })
     })
   )
 }
