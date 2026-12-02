@@ -41,6 +41,7 @@ function LockAgain({ agent, onSent }: Readonly<{ agent: Agent; onSent: (agent: A
         <PasskeyButton
           size="lg"
           doneLabel="Sent"
+          errorMessage={null}
           onAuthenticate={async () =>
             onSent(
               await sign(() =>

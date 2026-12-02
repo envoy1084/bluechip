@@ -50,6 +50,7 @@ const WITHDRAW_STEPS: ReadonlyArray<readonly [label: string, step: WithdrawStep]
   ["Couldn't prepare", "prepareFailed"],
   ["Review", "review"],
   ["First transaction", "reviewFirst"],
+  ["No answer after Face ID", "reviewUnknown"],
   ["Didn't go through", "failed"]
 ]
 

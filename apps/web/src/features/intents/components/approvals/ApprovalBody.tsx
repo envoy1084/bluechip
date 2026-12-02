@@ -3,15 +3,16 @@ import type { Intent } from "@bluechip/domain/intents/Intent"
 import { Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
-import { Button } from "@bluechip/ui/components/button"
+import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Spinner } from "@bluechip/ui/components/spinner"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { useHotkeys } from "@tanstack/react-hotkeys"
+import { Link } from "@tanstack/react-router"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../../lib/amounts.ts"
-import type { useApproveIntent } from "../../hooks/useApproveIntent.ts"
+import type { ApprovalEnd, useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { expiresIn } from "../../model/intentText.ts"
 import { LegChips } from "../LegChips.tsx"
 import { SentTrades } from "./SentTrades.tsx"
@@ -61,10 +62,11 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
  * The body of an agent's trade waiting for you, the same on the approvals page, in the sheet and in a chat's trade
  * card: every trade one Face ID sends (price now, what each gets, its step in a plan), why it needs you, when the
  * approval runs out, and Approve with Face ID or Decline (for all of them). Once approved it follows each trade sent
- * to its end; declined, it says nothing moved. A Face ID you close is a quiet note, and the approval waits on.
+ * to its end; declined, it says nothing moved. A Face ID you close is a quiet note, and the approval waits on. With
+ * no answer after Face ID, it says the outcome isn't known yet and links to Activity.
  */
 export function ApprovalBody(
-  { approval, together, now, shortcuts = false, onHandled, onDone }: Readonly<{
+  { approval, together, now, shortcuts = false, onHandled, onReleased, onDone }: Readonly<{
     approval: Approval
     together: ReadonlyArray<Intent>
     now: Date
@@ -72,22 +74,26 @@ export function ApprovalBody(
     shortcuts?: boolean
     /** Approve or Decline was pressed: the caller may keep the card until Done. */
     onHandled?: () => void
+    /** Nothing was sent after all (Face ID closed, a refusal): the card need not be kept. */
+    onReleased?: () => void
     onDone?: () => void
   }>
 ) {
   const { approve, decline, flow, intent } = approval
   const trades = [intent, ...together]
   const busy = flow.status === "preparing" || flow.status === "signing" || flow.status === "declining"
-  const answered = flow.status === "approved" || flow.status === "declined"
+  const answered = flow.status === "approved" || flow.status === "declined" || flow.status === "unknown"
 
-  const onApprove = () => {
+  // Kept from the press, since a trade leaves the server's list as soon as it's sent, and let go when nothing was. One
+  // whose answer never came stays, with where to look.
+  const answer = (press: () => Promise<ApprovalEnd>) => {
     onHandled?.()
-    void approve()
+    void press().then((ended) => {
+      if (ended === "cancelled" || ended === "failed") onReleased?.()
+    })
   }
-  const onDecline = () => {
-    onHandled?.()
-    void decline()
-  }
+  const onApprove = () => answer(approve)
+  const onDecline = () => answer(decline)
   // Only the row with the shortcuts registers them: a list of approvals would otherwise register A and D once per row.
   useHotkeys(
     shortcuts ?
@@ -100,6 +106,19 @@ export function ApprovalBody(
   )
 
   if (flow.status === "approved") return <SentTrades trades={trades} onDone={onDone} />
+  if (flow.status === "unknown") {
+    return (
+      <div className="grid gap-3">
+        <Alert variant="warning">
+          <AlertDescription>{flow.message}</AlertDescription>
+        </Alert>
+        <div className="flex flex-wrap justify-end gap-2">
+          <ButtonLink variant="secondary" size="sm" render={<Link to="/activity" />}>Open Activity</ButtonLink>
+          {onDone === undefined ? null : <Button variant="ghost" size="sm" onClick={onDone}>Done</Button>}
+        </div>
+      </div>
+    )
+  }
   if (flow.status === "declined") {
     return (
       onDone === undefined ? null : (

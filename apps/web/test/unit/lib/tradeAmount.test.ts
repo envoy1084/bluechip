@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest"
 import {
   amountOf,
   amountProblem,
+  amountProblemText,
   maxText,
   textInUnit,
   tradeAmountSchema,
@@ -58,6 +59,23 @@ describe("amountProblem", () => {
     ] as const
   )("$name", ({ amount, expected, funds }) => {
     assert.strictEqual(amountProblem(amount, funds), expected)
+  })
+})
+
+describe("amountProblemText", () => {
+  it.each(
+    [
+      { name: "a buy over the cash", problem: "overAvailable", side: "buy", expected: "That's more than your cash." },
+      {
+        name: "a sale over the shares",
+        problem: "overAvailable",
+        side: "sell",
+        expected: "That's more than you have."
+      },
+      { name: "a buy under $1", problem: "belowMinimum", side: "buy", expected: "The smallest trade is $1." }
+    ] as const
+  )("$name", ({ expected, problem, side }) => {
+    assert.strictEqual(amountProblemText(problem, side), expected)
   })
 })
 

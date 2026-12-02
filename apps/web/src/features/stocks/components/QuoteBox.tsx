@@ -1,11 +1,15 @@
 import type { Stock } from "@bluechip/domain/market/Market"
 import { Shares, Usdc } from "@bluechip/domain/market/Units"
+import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
-import { useAtomValue } from "@effect/atom-react/Hooks"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import { useForm, useStore } from "@tanstack/react-form"
+import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useEffect } from "react"
-import { portfolioAtom } from "../../../atoms/portfolio.ts"
+import { fetchedPortfolioAtom, portfolioAtom } from "../../../atoms/portfolio.ts"
 import { useQuote } from "../../../hooks/useQuote.ts"
 import { track } from "../../../lib/analytics.ts"
 import {
@@ -32,10 +36,33 @@ const BOX = "grid content-start gap-3.5 rounded-lg bg-white px-5 py-[18px] shado
 /**
  * Buy with cash or sell shares of one stock, typed in dollars or shares: the amount, the quote with the route it would
  * go with and its gas, the checks, then Face ID and where it stands. Buys always spend an exact USDC amount and sells
- * sell exact shares; the other unit converts at the current price.
+ * sell exact shares; the other unit converts at the current price. Until your cash and shares are read it waits, and
+ * if they can't be, it says so with a retry: an amount is never checked against cash it doesn't know.
  */
 export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
   const portfolio = useAtomValue(portfolioAtom)
+  const refresh = useAtomRefresh(fetchedPortfolioAtom)
+  // The last portfolio read stays while it's read again, so a trade on its way keeps its box.
+  const owned = AsyncResult.value(portfolio)
+
+  if (Option.isSome(owned)) return <TradeBox stock={stock} owned={owned.value} />
+  if (AsyncResult.isFailure(portfolio)) {
+    return (
+      <section className={BOX} aria-label={`Trade ${stock.name}`}>
+        <LoadProblem what="your cash and shares" onRetry={refresh} size="sm" />
+      </section>
+    )
+  }
+  return (
+    <section className={BOX} aria-label={`Trade ${stock.name}`} aria-busy>
+      <SkeletonBlock className="h-[26px] w-[110px]" />
+      <SkeletonBlock className="h-[88px] w-full" />
+      <SkeletonBlock className="h-11 w-full" />
+    </section>
+  )
+}
+
+function TradeBox({ stock, owned }: Readonly<{ stock: Stock; owned: Portfolio }>) {
   const { flow, reset, start } = useTrade(stock.symbol)
 
   const form = useForm({
@@ -50,12 +77,11 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
   const { side, text, unit } = useStore(form.store, (state) => state.values)
   const errors = useStore(form.store, (state) => state.fieldMeta.text?.errors ?? [])
 
-  const owned = AsyncResult.isSuccess(portfolio) ? portfolio.value : null
   const price = stock.price?.price ?? stock.reference?.price ?? null
   const funds: TradeFunds = {
     side,
-    cash: owned?.cash ?? BigInt(0),
-    held: owned?.holdings.find((holding) => holding.symbol === stock.symbol)?.shares ?? BigInt(0),
+    cash: owned.cash,
+    held: owned.holdings.find((holding) => holding.symbol === stock.symbol)?.shares ?? BigInt(0),
     price
   }
 

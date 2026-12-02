@@ -23,6 +23,15 @@ test.describe("asking an agent for a trade", () => {
     await expect(tradeCard(page).getByRole("button", { name: "Ask Stock picker to buy" })).toBeEnabled()
   })
 
+  test("an amount over your cash says so and isn't asked for", async ({ page, funded: _funded }) => {
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
+
+    await typeBuy(page, 5000)
+
+    await expect(tradeCard(page).getByText("That's more than your cash.")).toBeVisible()
+    await expect(tradeCard(page).getByRole("button", { name: "Ask Stock picker to buy" })).toBeDisabled()
+  })
+
   test("a trade within its rules is sent and fills", async ({ page, funded: _funded }) => {
     await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
 

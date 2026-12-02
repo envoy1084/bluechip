@@ -2,7 +2,7 @@ import { Conflict, QuoteUnavailable } from "@bluechip/domain/Errors"
 import type { Leg } from "@bluechip/domain/intents/Intent"
 import { Shares, Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, it } from "@effect/vitest"
-import { intentProblem, sentLeg } from "../../../../../src/features/intents/model/intentText.ts"
+import { intentProblem, sentLeg, stillWaitingText } from "../../../../../src/features/intents/model/intentText.ts"
 import { nameOf } from "../../../../fixtures/stockNames.ts"
 
 describe("sentLeg", () => {
@@ -47,5 +47,25 @@ describe("intentProblem", () => {
     ] as const
   )("$name", ({ error, expected, side }) => {
     assert.strictEqual(intentProblem(error, side), expected)
+  })
+})
+
+describe("stillWaitingText", () => {
+  it.each<{ name: string; trades: ReadonlyArray<string>; expected: string }>(
+    [
+      {
+        name: "one trade left waiting",
+        trades: ["Buy $50.00 of Apple"],
+        expected: "Buy $50.00 of Apple still waits for you: declining it didn't go through. Try again."
+      },
+      {
+        name: "several trades left waiting",
+        trades: ["Buy $50.00 of Apple", "Sell 2 shares of Nvidia"],
+        expected:
+          "2 trades still wait for you: Buy $50.00 of Apple, Sell 2 shares of Nvidia. Declining them didn't go through, so try again."
+      }
+    ]
+  )("$name", ({ expected, trades }) => {
+    assert.strictEqual(stillWaitingText(trades), expected)
   })
 })

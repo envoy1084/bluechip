@@ -120,7 +120,9 @@ export function TradeCardSections() {
                   preview={<NvidiaQuote outside />}
                   problem="You cancelled Face ID, so nothing was bought. Approve it when you're ready."
                   action={
-                    <PasskeyButton doneLabel="Sent" onAuthenticate={faceIdCancelled}>Buy with Face ID</PasskeyButton>
+                    <PasskeyButton doneLabel="Sent" errorMessage={null} onAuthenticate={faceIdCancelled}>
+                      Buy with Face ID
+                    </PasskeyButton>
                   }
                 />
               )
@@ -134,7 +136,8 @@ export function TradeCardSections() {
         props={[
           ["preview", "The quote: pay, price, get, the fair price check."],
           ["warnings", "Prices paused, or the pool far from Chainlink's."],
-          ["action", "A PasskeyButton; the card becomes the trade on its way."]
+          ["action", "A PasskeyButton; the card becomes the trade on its way."],
+          ["errorMessage", "On the PasskeyButton: null when the card's problem says why, so it isn't said twice."]
         ]}
         copy={["A failure says what didn't happen: Nothing was bought."]}
       />

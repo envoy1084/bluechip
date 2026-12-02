@@ -9,7 +9,7 @@ import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { DangerZone, ExportExample } from "./settings/AccountCards.tsx"
 import { AuditLog } from "./settings/AuditLog.tsx"
 import { PlanAndUsage } from "./settings/PlanUsage.tsx"
-import { DevicesCard, PasskeysCard, RecoveryCard } from "./settings/SecurityCards.tsx"
+import { DevicesCard, PasskeysCard, RecoveryCard, SecurityCardWaiting } from "./settings/SecurityCards.tsx"
 
 const BANNERS: ReadonlyArray<readonly [label: string, part: SwitchedPart, reason?: string]> = [
   ["One stock", "stocks", "Nvidia's price feed is late."],
@@ -175,10 +175,27 @@ export function SettingsPage() {
             states={[
               { label: "Passkeys", render: () => <PasskeysCard /> },
               { label: "One passkey", render: () => <PasskeysCard single /> },
+              { label: "Passkey left behind", render: () => <PasskeysCard leftBehind /> },
+              {
+                label: "Passkeys loading",
+                render: () => (
+                  <SecurityCardWaiting title="Passkeys" illustration="passkey" what="your passkeys" failed={false} />
+                )
+              },
+              {
+                label: "Passkeys didn't load",
+                render: () => (
+                  <SecurityCardWaiting title="Passkeys" illustration="passkey" what="your passkeys" failed />
+                )
+              },
               { label: "Recovery key", render: () => <RecoveryCard state="ready" /> },
               { label: "No recovery key", render: () => <RecoveryCard state="none" /> },
               { label: "Recovery asked", render: () => <RecoveryCard state="asked" /> },
-              { label: "Devices", render: () => <DevicesCard /> }
+              { label: "Devices", render: () => <DevicesCard /> },
+              {
+                label: "Devices didn't load",
+                render: () => <SecurityCardWaiting title="Devices" illustration="devices" what="your devices" failed />
+              }
             ]}
           />
         </InContext>

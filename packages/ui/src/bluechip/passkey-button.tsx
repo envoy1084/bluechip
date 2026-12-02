@@ -25,12 +25,18 @@ export interface PasskeyButtonProps extends Omit<ButtonProps, "children" | "onCl
   readonly onAuthenticate: () => Promise<void>
   /** Milliseconds the done state stays before the button resets. Defaults to 1500. */
   readonly resetAfter?: number
+  /**
+   * What it says under the button when `onAuthenticate` rejects. Defaults to the method not working ("Face ID didn't
+   * work. Try again."); `null` says nothing, for a caller that shows why itself (a refusal, a limit).
+   */
+  readonly errorMessage?: ReactNode | null
 }
 
 /**
  * The one button for anything that needs you: creating your account, signing in, approving a trade, locking limits.
  * Waiting says so, success draws a check and taps a success haptic on phones, and a failure asks to try
- * again, never with a code. The label morphs between states (string labels only).
+ * again, never with a code: by default that the method didn't work, or `errorMessage`, or nothing when the caller says
+ * why itself. The label morphs between states (string labels only).
  */
 export function PasskeyButton({
   method = "face-id",
@@ -38,6 +44,7 @@ export function PasskeyButton({
   doneLabel,
   onAuthenticate,
   resetAfter = 1500,
+  errorMessage,
   className,
   ...props
 }: PasskeyButtonProps) {
@@ -91,9 +98,15 @@ export function PasskeyButton({
             : children}
         </TextMorph>
       </Button>
-      <span aria-live="polite" className={cn("text-label-sm text-loss", state !== "error" && "sr-only")}>
-        {state === "error" ? `${name === "Face ID" ? "Face ID" : "Your fingerprint"} didn't work. Try again.` : ""}
-      </span>
+      {errorMessage === null ?
+        null :
+        (
+          <span aria-live="polite" className={cn("text-label-sm text-loss", state !== "error" && "sr-only")}>
+            {state !== "error" ?
+              "" :
+              errorMessage ?? `${name === "Face ID" ? "Face ID" : "Your fingerprint"} didn't work. Try again.`}
+          </span>
+        )}
     </span>
   )
 }

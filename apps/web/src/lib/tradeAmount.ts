@@ -50,6 +50,14 @@ export const amountProblem = (amount: bigint | null, funds: TradeFunds): AmountP
   return null
 }
 
+/** An amount's problem in words, under its field: "That's more than your cash.", "The smallest trade is $1." */
+export const amountProblemText = (problem: AmountProblem, side: TradeSide): string =>
+  problem === "belowMinimum" ?
+    "The smallest trade is $1." :
+    side === "buy" ?
+    "That's more than your cash." :
+    "That's more than you have."
+
 /** The typed amount's schema: its problem is the issue's message, for the form to say in words. */
 export const tradeAmountSchema = (unit: TradeUnit, funds: TradeFunds) =>
   Schema.toStandardSchemaV1(

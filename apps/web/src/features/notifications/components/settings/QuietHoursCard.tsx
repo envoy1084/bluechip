@@ -1,6 +1,7 @@
 import type { QuietHours } from "@bluechip/domain/notifications/Notification"
 import { TimeField } from "@bluechip/ui/components/fields/time-field"
 import { Switch } from "@bluechip/ui/components/switch"
+import { toast } from "@bluechip/ui/components/toast"
 import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
@@ -17,7 +18,10 @@ export function QuietHoursCard(
   const save = async (next: QuietHours | null) => {
     setSaving(true)
     await setQuietHours({ payload: { quietHours: next }, reactivityKeys: notificationKeys })
-      .then(() => track({ _tag: "settings_changed", setting: "quiet_hours" }))
+      .then(
+        () => track({ _tag: "settings_changed", setting: "quiet_hours" }),
+        () => toast.error("Quiet hours weren't saved", { description: "Nothing changed. Try again." })
+      )
       .finally(() => setSaving(false))
   }
   const current = quietHours ?? { from: "22:00", to: "07:00" }

@@ -117,6 +117,7 @@ export function ReviewStep(
         <PasskeyButton
           disabled={!ready}
           doneLabel="Sent"
+          errorMessage={null}
           className="w-full"
           onAuthenticate={async () => onSent(await sign(prepare))}
         >

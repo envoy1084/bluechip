@@ -7,7 +7,7 @@ import { intentProblem } from "../../model/intentText.ts"
 
 /** Stops a trade that hasn't been sent yet; it then moves on through live `IntentChanged` events. */
 export function CancelIntentButton({ intent }: Readonly<{ intent: Intent }>) {
-  const cancel = useAtomSet(cancelIntentAtom, { mode: "promise" })
+  const cancel = useAtomSet(cancelIntentAtom(intent.id), { mode: "promise" })
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -15,7 +15,7 @@ export function CancelIntentButton({ intent }: Readonly<{ intent: Intent }>) {
     setBusy(true)
     setProblem(null)
     try {
-      await cancel({ params: { id: intent.id } })
+      await cancel()
     } catch (error) {
       setProblem(intentProblem(error, intent.leg.side))
     }

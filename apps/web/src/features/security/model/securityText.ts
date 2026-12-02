@@ -3,6 +3,7 @@ import { Conflict, SignatureRejected, Unavailable } from "@bluechip/domain/Error
 import { type AccountRecovery, isDue } from "@bluechip/domain/recovery/Recovery"
 import { formatDate } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
+import { PasskeyLeftBehind } from "../../../lib/passkeyLeftBehind.ts"
 import { passkeyProblem } from "../../../lib/passkeyProblem.ts"
 import { unavailableProblem } from "../../../lib/unavailableProblem.ts"
 
@@ -130,6 +131,8 @@ const CONFLICTS: Partial<Record<Conflict["reason"], string>> = {
 
 /** Why a change didn't start, in words: nothing changed onchain. */
 export const changeProblem = (error: unknown): string => {
+  // Why the change didn't go; what to do about the passkey it left is said after it (`leftBehindNote`).
+  if (error instanceof PasskeyLeftBehind) return changeProblem(error.cause)
   if (error instanceof Conflict) return CONFLICTS[error.reason] ?? "Something else changed first. Try again."
   if (error instanceof SignatureRejected) {
     return error.reason === "unknownPasskey" ?

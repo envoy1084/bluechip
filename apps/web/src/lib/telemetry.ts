@@ -96,9 +96,10 @@ const exporters = (setup: AnalyticsSetup) => {
   }
   // Short, neutral paths: ad blockers drop requests to ones that look like telemetry.
   const url = (signal: "traces" | "logs" | "metrics") => apiUrl(`/api/sync/${signal[0]}`)
-  // `keepalive` lets the last batch leave while the tab closes.
+  // `keepalive` lets the last batch leave while the tab closes; the session cookie goes with it, since the server takes
+  // telemetry only from a live session (and the API has its own domain on paper and production).
   const fetchClient = FetchHttpClient.layer.pipe(
-    Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { keepalive: true }))
+    Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { keepalive: true, credentials: "include" }))
   )
   return Layer.mergeAll(
     OtlpTracer.layer({ url: url("traces"), resource, exportInterval: "5 seconds" }),

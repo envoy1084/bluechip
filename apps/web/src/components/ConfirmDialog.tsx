@@ -105,6 +105,7 @@ export function ConfirmDialog(
                   <PasskeyButton
                     className="min-w-0 flex-1"
                     doneLabel={action.doneLabel}
+                    errorMessage={problem === undefined ? undefined : null}
                     onAuthenticate={action.onAuthenticate}
                   >
                     {action.label}
