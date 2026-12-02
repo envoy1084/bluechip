@@ -1,12 +1,12 @@
 import type { KindInfo } from "@bluechip/domain/notifications/Kinds"
 import type { Channel, NotificationRule } from "@bluechip/domain/notifications/Notification"
 import { Switch } from "@bluechip/ui/components/switch"
+import { toast } from "@bluechip/ui/components/toast"
 import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { cn } from "@bluechip/ui/lib/cn"
-import { useAtomSet } from "@effect/atom-react/Hooks"
-import { useState } from "react"
+import { useAtom } from "@effect/atom-react/Hooks"
 import { track } from "../../../../lib/analytics.ts"
-import { notificationKeys, setRuleAtom } from "../../atoms/notifications.ts"
+import { setRuleAtom } from "../../atoms/notifications.ts"
 import { CHANNEL_LABELS, isChangeable, settingsSections, withChannel } from "../../model/notificationText.ts"
 
 const COLUMNS: ReadonlyArray<Channel> = ["inApp", "push", "telegram"]
@@ -61,16 +61,15 @@ function ChannelColumns() {
   )
 }
 
+// One save per kind at a time, shared by its rows (its own section's and the digest's), which wait while it's on its way.
 function useSaveRule(info: KindInfo) {
-  const setRule = useAtomSet(setRuleAtom, { mode: "promise" })
-  const [saving, setSaving] = useState(false)
-  const save = async (next: { readonly channels: ReadonlyArray<Channel>; readonly digest: boolean }) => {
-    setSaving(true)
-    await setRule({ params: { kind: info.kind }, payload: next, reactivityKeys: notificationKeys })
-      .then(() => track({ _tag: "settings_changed", setting: "notification_rule" }))
-      .finally(() => setSaving(false))
-  }
-  return { saving, save }
+  const [result, setRule] = useAtom(setRuleAtom(info.kind), { mode: "promise" })
+  const save = (next: { readonly channels: ReadonlyArray<Channel>; readonly digest: boolean }) =>
+    setRule(next).then(
+      () => track({ _tag: "settings_changed", setting: "notification_rule" }),
+      () => toast.error(`${info.label} wasn't saved`, { description: "Nothing changed. Try again." })
+    )
+  return { saving: result.waiting, save }
 }
 
 /**

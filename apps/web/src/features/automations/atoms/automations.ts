@@ -1,5 +1,6 @@
 import type { AutomationRun } from "@bluechip/domain/automations/Run"
 import type { AgentId, AutomationId } from "@bluechip/domain/Ids"
+import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import {
@@ -55,5 +56,27 @@ export const createAutomationAtom = BluechipApiClient.mutation("automations", "c
 /** Pauses, resumes or edits an automation. */
 export const updateAutomationAtom = BluechipApiClient.mutation("automations", "update")
 
+// A row's Pause, Resume and Delete get an atom per automation: a mutation atom runs one call at a time, and a second
+// call (another row's) would interrupt the first.
+
+/** Pauses or resumes one automation. */
+export const setAutomationStatusAtom = Atom.family((id: AutomationId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*(status: "active" | "paused") {
+      const client = yield* BluechipApiClient
+      return yield* client.automations.update({ params: { id }, payload: { status } })
+    }),
+    { reactivityKeys: changedKeys }
+  )
+)
+
 /** Deletes an automation: it stops at once and leaves your lists. */
-export const removeAutomationAtom = BluechipApiClient.mutation("automations", "remove")
+export const removeAutomationAtom = Atom.family((id: AutomationId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*() {
+      const client = yield* BluechipApiClient
+      yield* client.automations.remove({ params: { id } })
+    }),
+    { reactivityKeys: changedKeys }
+  )
+)

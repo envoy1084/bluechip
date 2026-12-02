@@ -1,3 +1,7 @@
+import type { ChannelLinkId, PushSubscriptionId } from "@bluechip/domain/Ids"
+import type { Channel, NotificationKind } from "@bluechip/domain/notifications/Notification"
+import * as Effect from "effect/Effect"
+import * as Atom from "effect/reactivity/Atom"
 import {
   BluechipApiClient,
   channelsReactivityKey,
@@ -30,7 +34,19 @@ export const notificationSettingsAtom = BluechipApiClient.query("notifications",
   reactivityKeys: [notificationsReactivityKey]
 })
 
-export const setRuleAtom = BluechipApiClient.mutation("notifications", "setRule")
+// Rows that save side by side each get an atom of their own: a mutation atom runs one call at a time, and a second
+// call interrupts the first, whose caller is then answered with the second's result.
+
+/** Where one kind goes, saved; one atom per kind, so its rows show the same save under way. */
+export const setRuleAtom = Atom.family((kind: NotificationKind) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*(rule: { readonly channels: ReadonlyArray<Channel>; readonly digest: boolean }) {
+      const client = yield* BluechipApiClient
+      return yield* client.notifications.setRule({ params: { kind }, payload: rule })
+    }),
+    { reactivityKeys: notificationKeys }
+  )
+)
 
 export const setQuietHoursAtom = BluechipApiClient.mutation("notifications", "setQuietHours")
 
@@ -42,7 +58,16 @@ export const channelLinksAtom = BluechipApiClient.query("channels", "links", { r
 /** A one-time code to link a chat. */
 export const linkCodeAtom = BluechipApiClient.mutation("channels", "linkCode")
 
-export const unlinkAtom = BluechipApiClient.mutation("channels", "unlink")
+/** Unlinks one chat. */
+export const unlinkAtom = Atom.family((id: ChannelLinkId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*() {
+      const client = yield* BluechipApiClient
+      yield* client.channels.unlink({ params: { id } })
+    }),
+    { reactivityKeys: channelKeys }
+  )
+)
 
 export const pushKeys = ["push"]
 
@@ -53,4 +78,16 @@ export const pushDevicesAtom = BluechipApiClient.query("push", "devices", { reac
 
 export const subscribePushAtom = BluechipApiClient.mutation("push", "subscribe")
 
+/** Turns push off for this device. */
 export const unsubscribePushAtom = BluechipApiClient.mutation("push", "unsubscribe")
+
+/** Removes another device's push, one atom per device. */
+export const removePushDeviceAtom = Atom.family((id: PushSubscriptionId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*() {
+      const client = yield* BluechipApiClient
+      yield* client.push.unsubscribe({ params: { id } })
+    }),
+    { reactivityKeys: pushKeys }
+  )
+)

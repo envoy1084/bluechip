@@ -1,10 +1,12 @@
 import type { Passkey } from "@bluechip/domain/Account"
 import { type PasskeyId, RequestId } from "@bluechip/domain/Ids"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Button } from "@bluechip/ui/components/button"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
-import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { type Landing, SignedChangeDialog } from "../../../components/SignedChangeDialog.tsx"
@@ -33,6 +35,7 @@ const landingOf = (
  */
 export function PasskeysCard() {
   const passkeys = useAtomValue(passkeysAtom)
+  const refresh = useAtomRefresh(passkeysAtom)
   const add = useAtomSet(addPasskeyAtom, { mode: "promise" })
   const remove = useAtomSet(removePasskeyAtom, { mode: "promise" })
   const [change, setChange] = useState<Change | undefined>(undefined)
@@ -73,38 +76,46 @@ export function PasskeysCard() {
         </Button>
       }
     >
-      {list.map((passkey) => (
-        <SettingsRow
-          key={passkey.id}
-          icon="face-id"
-          title={
-            <>
-              {passkey.label ?? "Passkey"}
-              {passkey.current ?
-                <StatusPill tone="info">This device</StatusPill> :
-                null}
-            </>
-          }
-          description={passkeyDescription(passkey, timeZone)}
-        >
-          {passkey.status === "active" && owners > 1 ?
-            (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-loss"
-                aria-label={`Remove ${passkey.label ?? "this passkey"}`}
-                onClick={() => {
-                  setSent(undefined)
-                  setChange({ action: "remove", passkey })
-                }}
-              >
-                Remove
-              </Button>
-            ) :
-            null}
-        </SettingsRow>
-      ))}
+      {AsyncResult.isFailure(passkeys) ?
+        <LoadProblem what="your passkeys" onRetry={refresh} size="sm" className="my-4" /> :
+        !AsyncResult.isSuccess(passkeys) ?
+        (
+          <div aria-busy className="grid gap-3 py-3.5">
+            <SkeletonBlock className="h-[38px] w-full" />
+          </div>
+        ) :
+        list.map((passkey) => (
+          <SettingsRow
+            key={passkey.id}
+            icon="face-id"
+            title={
+              <>
+                {passkey.label ?? "Passkey"}
+                {passkey.current ?
+                  <StatusPill tone="info">This device</StatusPill> :
+                  null}
+              </>
+            }
+            description={passkeyDescription(passkey, timeZone)}
+          >
+            {passkey.status === "active" && owners > 1 ?
+              (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-loss"
+                  aria-label={`Remove ${passkey.label ?? "this passkey"}`}
+                  onClick={() => {
+                    setSent(undefined)
+                    setChange({ action: "remove", passkey })
+                  }}
+                >
+                  Remove
+                </Button>
+              ) :
+              null}
+          </SettingsRow>
+        ))}
 
       <SignedChangeDialog
         open={change !== undefined}

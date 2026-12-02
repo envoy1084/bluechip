@@ -1,5 +1,6 @@
 import type { PasskeyId, RequestId, SessionId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
+import * as Atom from "effect/reactivity/Atom"
 import { BluechipApiClient, liveReactivityKey, securityReactivityKey } from "../../../lib/api/client.ts"
 import { createPasskey, signWithPasskey } from "../../../lib/passkey.ts"
 
@@ -44,13 +45,18 @@ export const removePasskeyAtom = BluechipApiClient.runtime.fn(
   { reactivityKeys: keys }
 )
 
-/** Signs one device out. */
-export const signOutDeviceAtom = BluechipApiClient.runtime.fn(
-  Effect.fnUntraced(function*(id: SessionId) {
-    const client = yield* BluechipApiClient
-    yield* client.account.signOutDevice({ params: { id } })
-  }),
-  { reactivityKeys: keys }
+/**
+ * Signs one device out: an atom per device, since a mutation atom runs one call at a time and a second would interrupt
+ * the first.
+ */
+export const signOutDeviceAtom = Atom.family((id: SessionId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*() {
+      const client = yield* BluechipApiClient
+      yield* client.account.signOutDevice({ params: { id } })
+    }),
+    { reactivityKeys: keys }
+  )
 )
 
 /** Signs out every device but this one. */
