@@ -90,7 +90,10 @@ export const judgments = pgTable("judgments", {
   at: dateTimeUtc("at").notNull()
 }, (table) => [index("judgments_run_idx").on(table.runId)])
 
-/** News stories bluechip read, once each (`source`, `source_id`), for `news` triggers and judgments. */
+/**
+ * News stories bluechip read, once each (`source`, `source_id`), for `news` triggers and judgments. `handled_at` is
+ * when the fires it starts were started: a story stored but not handled (a restart between) is handled when read again.
+ */
 export const newsItems = pgTable("news_items", {
   id: typeId("news")("id").primaryKey(),
   source: text("source").notNull(),
@@ -100,7 +103,8 @@ export const newsItems = pgTable("news_items", {
   summary: text("summary").notNull(),
   url: text("url"),
   publishedAt: dateTimeUtc("published_at").notNull(),
-  receivedAt: dateTimeUtc("received_at").notNull()
+  receivedAt: dateTimeUtc("received_at").notNull(),
+  handledAt: dateTimeUtc("handled_at")
 }, (table) => [
   uniqueIndex("news_items_source_id_idx").on(table.source, table.sourceId),
   index("news_items_published_at_idx").on(table.publishedAt)
