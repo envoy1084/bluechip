@@ -86,13 +86,16 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
    * What the pipeline decides for an agent's trades sent in one operation (one leg per stock), without sending them.
    * First, bluechip's trading switch: off for any of the legs' stocks, they are `Switched`. Then a leg over the agent's largest trade goes to you (routing, not enforcement: the contract would refuse the agent
    * anyway); then the waits (the day's last minute, prices bluechip can't trade on, no ETH for gas); then the agent's
-   * onchain policies, by simulating the operation as the agent, which judge its legs' net result.
+   * onchain policies, by simulating the operation as the agent, which judge its legs' net result. `mayPayUsdc` says
+   * whether its gas may end up paid in USDC (`GasPolicy.mayPayUsdc`): the agent's gas budget is then checked at the
+   * market's fees, which it would be charged, rather than a sponsor's.
    */
   readonly decide: (options: {
     readonly agentId: string
     readonly account: Address
     readonly session: SessionRow
     readonly legs: ReadonlyArray<Leg>
+    readonly mayPayUsdc: boolean
   }) => Effect.Effect<Decided, ChainError>
   /**
    * Signs the agent's operation and returns its hash before sending it, so the hash is stored first and a restart
@@ -164,6 +167,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         readonly account: Address
         readonly session: SessionRow
         readonly legs: ReadonlyArray<Leg>
+        readonly mayPayUsdc: boolean
       }) {
         yield* Effect.annotateCurrentSpan({ "agent.id": options.agentId, "intent.legs": options.legs.length })
         const now = yield* DateTime.now
@@ -266,8 +270,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
 
             // The simulation doesn't price gas, but the gas policy charges the operation's maximum cost: when that
             // is more than the agent's gas budget has left, the trade waits instead of failing at the bundler.
-            const fees = yield* chain.use("agent fees", agentFees("sponsored"))
             const market = yield* chain.use("market fees", marketFees)
+            const fees = options.mayPayUsdc ? market : yield* chain.use("agent fees", agentFees("sponsored"))
             const maxCost = (gas.callGasLimit + gas.verificationGasLimit + gas.preVerificationGas) * fees.maxFeePerGas
             const status = yield* chain.use(
               "agent gas budget",

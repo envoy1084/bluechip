@@ -1,3 +1,4 @@
+import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment, deploymentOf } from "@bluechip/chain/ChainDeployment"
 import type { Address } from "@bluechip/domain/Ids"
 import { assert, describe, layer } from "@effect/vitest"
@@ -7,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { encodeAbiParameters, encodeEventTopics, erc20Abi, type Log } from "viem"
 import { Analytics } from "../../../../src/modules/analytics/Analytics.ts"
-import { GasPolicy } from "../../../../src/modules/gas/GasPolicy.ts"
+import { GasPolicy, sponsorshipConfig } from "../../../../src/modules/gas/GasPolicy.ts"
 import { Entitlements } from "../../../../src/modules/plans/Entitlements.ts"
 import { Database } from "../../../../src/platform/db/Database.ts"
 import { EventLog } from "../../../../src/platform/eventlog/EventLog.ts"
@@ -44,7 +45,11 @@ layer(
       )
     ),
     Layer.provideMerge(Layer.mergeAll(Switches.layer, Entitlements.layer)),
-    Layer.provide(ChainDeployment.layerFor("local")),
+    Layer.provide(Layer.mergeAll(
+      ChainDeployment.layerFor("local"),
+      // Never read here: a hold's price (`maxUsd`) is the only thing that reads the chain.
+      Layer.succeed(ChainClient, ChainClient.make("local", "http://127.0.0.1:9"))
+    )),
     Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop))
   )
 )("GasPolicy", (it) => {
@@ -128,6 +133,19 @@ layer(
       }))
   })
 
+  describe("GAS_SPONSORSHIP", () => {
+    it.effect("a value it doesn't know: refused at start, not taken as none", () =>
+      Effect.gen(function*() {
+        const failed = yield* Effect.flip(Effect.gen(function*() {
+          return yield* sponsorshipConfig
+        })).pipe(
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ GAS_SPONSORSHIP: "alchemy" })))
+        )
+
+        assert.deepStrictEqual(failed._tag, "ConfigError")
+      }))
+  })
+
   describe("record", () => {
     it.effect("sponsored by Alchemy's bundler: its share of the bundle and the fee, counted, GasPaid written", () =>
       Effect.gen(function*() {
@@ -157,6 +175,32 @@ layer(
           usd: 0.0048,
           gasUsed: 300_000n
         }])
+      }))
+
+    it.effect("the same receipt recorded twice: counted once, one GasPaid", () =>
+      Effect.gen(function*() {
+        const accounts = yield* TestAccounts
+        const { address, userId } = yield* accounts.make()
+        const { hash } = yield* accounts.operation(userId, "sponsored")
+        const gas = yield* GasPolicy
+        const operation = {
+          userId,
+          key: hash,
+          account: address as Address,
+          included: { ...INCLUDED, userOpHash: hash },
+          bundle: BUNDLE,
+          logs: [],
+          ethUsd: ETH_USD
+        }
+
+        yield* gas.record(yield* Database, operation)
+        const again = yield* gas.record(yield* Database, operation)
+        const setting = yield* gas.setting(userId)
+        const events = yield* (yield* EventLog).read({ userId, types: ["GasPaid"], limit: 10 })
+
+        assert.deepStrictEqual(again, { payer: "sponsored", wei: 1_621_080_000_000n, usdc: null, usd: 0.0048 })
+        assert.deepStrictEqual(setting.sponsored.usedUsd, 0.0048)
+        assert.deepStrictEqual(events.length, 1)
       }))
 
     it.effect("paid through Circle's paymaster: the USDC it took, on the cash meter", () =>
@@ -298,7 +342,11 @@ layer(
   GasPolicy.layer.pipe(
     Layer.provideMerge(TestAccounts.layer),
     Layer.provide(Layer.mergeAll(Switches.layer, Entitlements.layer)),
-    Layer.provide(ChainDeployment.layerFor("sepolia")),
+    Layer.provide(Layer.mergeAll(
+      ChainDeployment.layerFor("sepolia"),
+      // Never read here: a hold's price (`maxUsd`) is the only thing that reads the chain.
+      Layer.succeed(ChainClient, ChainClient.make("sepolia", "http://127.0.0.1:9"))
+    )),
     Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop))
   )
 )("GasPolicy on paper money", (it) => {
@@ -316,7 +364,11 @@ layer(
   Layer.mergeAll(GasPolicy.layer, TestAccounts.layer).pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ GAS_SPONSORSHIP: "alchemy-paymaster" }))),
     Layer.provideMerge(Layer.mergeAll(Switches.layer, Entitlements.layer)),
-    Layer.provide(ChainDeployment.layerFor("local")),
+    Layer.provide(Layer.mergeAll(
+      ChainDeployment.layerFor("local"),
+      // Never read here: a hold's price (`maxUsd`) is the only thing that reads the chain.
+      Layer.succeed(ChainClient, ChainClient.make("local", "http://127.0.0.1:9"))
+    )),
     Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop))
   )
 )("GasPolicy sponsoring through Alchemy's paymaster", (it) => {
@@ -347,7 +399,11 @@ layer(
   Layer.mergeAll(GasPolicy.layer, TestAccounts.layer).pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnvRecord({ GAS_SPONSORSHIP: "none" }))),
     Layer.provideMerge(Layer.mergeAll(Switches.layer, Entitlements.layer)),
-    Layer.provide(ChainDeployment.layerFor("local")),
+    Layer.provide(Layer.mergeAll(
+      ChainDeployment.layerFor("local"),
+      // Never read here: a hold's price (`maxUsd`) is the only thing that reads the chain.
+      Layer.succeed(ChainClient, ChainClient.make("local", "http://127.0.0.1:9"))
+    )),
     Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop))
   )
 )("GasPolicy with nothing sponsoring", (it) => {
