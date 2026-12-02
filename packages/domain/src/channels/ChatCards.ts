@@ -140,6 +140,8 @@ export const chatCard = (
       const name = escapeMarkdown(card.agentName ?? "the agent")
       const asked = card.action === "pauseAll" ?
         "Pause every agent? They stop trading until you resume them." :
+        card.action === "remove" ?
+        `Remove the draft **${name}**? It was never live.` :
         card.action === "pause" ?
         `Pause **${name}**? It stops trading until you resume it.` :
         `Resume **${name}**? It trades again inside its rules.`
@@ -192,6 +194,7 @@ export const chatCard = (
 const controlResult = (card: Extract<Card, { readonly _tag: "AgentControl" }>): string => {
   if (card.status === "dismissed") return "Nothing changed."
   if (card.action === "pauseAll") return "Every agent is paused."
+  if (card.action === "remove") return `The draft ${escapeMarkdown(card.agentName ?? "agent")} is removed.`
   return `${escapeMarkdown(card.agentName ?? "The agent")} is ${card.action === "pause" ? "paused" : "running again"}.`
 }
 

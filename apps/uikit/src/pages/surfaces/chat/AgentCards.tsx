@@ -176,8 +176,8 @@ function PolicyChange({ action }: { readonly action: "update" | "renew" | "remov
   )
 }
 
-/** Pausing an agent from chat: confirm and it's paused in place. */
-function PauseAgent() {
+/** Pausing an agent (or removing a draft) from chat: confirm and it's done in place. */
+function AgentControlCard({ action }: { readonly action: "pause" | "remove" }) {
   const [status, setStatus] = useState<ChatCardStatus>("pending")
   const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null)
   const answer = (to: "confirm" | "dismiss") => {
@@ -192,7 +192,7 @@ function PauseAgent() {
     <div className="grid gap-3">
       <AgentCard
         layout="control"
-        action="pause"
+        action={action}
         agentName={NIMBUS.name}
         status={status}
         busy={busy}
@@ -225,7 +225,8 @@ export function AgentCardSections() {
             { label: "Change", render: () => <PolicyChange action="update" /> },
             { label: "Renew", render: () => <PolicyChange action="renew" /> },
             { label: "Remove", render: () => <PolicyChange action="remove" /> },
-            { label: "Pause", render: () => <PauseAgent /> }
+            { label: "Pause", render: () => <AgentControlCard action="pause" /> },
+            { label: "Remove a draft", render: () => <AgentControlCard action="remove" /> }
           ]}
         />
       </InContext>
@@ -234,7 +235,7 @@ export function AgentCardSections() {
         props={[
           ["glance", "AgentCard layout=\"glance\": its stocks, direction and numbers."],
           ["changes, looser", "Each rule that moved; looser warns it gets more room."],
-          ["layout=\"control\"", "Pause or resume, confirmed in place without Face ID."]
+          ["layout=\"control\"", "Pause, resume or remove a draft, confirmed in place without Face ID."]
         ]}
         copy={["Never lines start with what it never does: Never send money out of your account."]}
       />

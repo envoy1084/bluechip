@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as TestClock from "effect/testing/TestClock"
 import { Cards } from "../../src/modules/assistant/Cards.ts"
+import { nvdaAgent } from "../fixtures/Specs.ts"
 import { RecordedModel } from "../utils/RecordedModel.ts"
 import { TestAssistant } from "../utils/TestAssistant.ts"
 import { TestServer } from "../utils/TestServer.ts"
@@ -71,5 +72,36 @@ layer(
         assert.strictEqual(refused._tag, "Conflict")
         assert.deepStrictEqual(now, shown._tag === "AgentControl" ? { ...shown, status: "expired" } : shown)
       }).pipe(Effect.provide(TestClock.layer())))
+  })
+
+  describe("POST /api/assistant/run: removeAgent", () => {
+    it.effect("a draft: nothing removed until the user confirms the card, then it is", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        const draft = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Draft" as never, template: null, spec: nvdaAgent }
+        })
+        const to = `Remove ${draft.agent.id}`
+        yield* (yield* RecordedModel).record({
+          to,
+          rounds: [[{ call: "removeAgent", params: { agentId: draft.agent.id } }], [{ text: "Confirm to remove it." }]]
+        })
+        const assistant = yield* TestAssistant
+        const conversation = yield* assistant.start(user)
+
+        const run = yield* assistant.ask(user, conversation.id, to)
+        const card = run.cards.find((card) => card._tag === "AgentControl")!
+        const before = yield* user.client.agents.agent({ params: { id: draft.agent.id } })
+        yield* user.client.assistant.confirmCard({ params: { id: card.id } })
+        const after = yield* user.client.agents.agent({ params: { id: draft.agent.id } }).pipe(
+          Effect.map((agent) => agent.status)
+        )
+
+        assert.deepStrictEqual(
+          [card._tag === "AgentControl" && [card.action, card.status], before.status],
+          [["remove", "pending"], "draft"]
+        )
+        assert.strictEqual(after, "removed")
+      }))
   })
 })

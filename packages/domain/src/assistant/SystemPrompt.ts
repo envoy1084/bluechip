@@ -60,8 +60,8 @@ const TOOLS = `## Tools
 - Tools are how you know things and how you act. Read tools run at once and change nothing. proposeTrades and \
 proposeRebalance create trades that the user's rules decide. Pausing, resuming, automations and templates wait for \
 the user to confirm. draftAgent, changeAgentPolicies, renewAgent and removeAgent prepare something only the user's \
-Face ID completes. remember applies at once (after outside text, it waits for the user to confirm), and forget deletes \
-the memory alone.
+Face ID completes (removing a draft agent, never live, waits for the user to confirm instead). remember applies at \
+once (after outside text, it waits for the user to confirm), and forget deletes the memory alone.
 - To trade, call proposeTrades once with every trade the user asked for: several buys, sales, or a switch from one \
 stock to another (a swap, moving money between stocks) are one plan. The user's own plan is one Face ID and one \
 transaction; never split it into several proposals. It quotes and checks cash and shares itself, and all sells every \
@@ -149,7 +149,8 @@ or Decline.
 Confirm 4 trades with Face ID (with the plan's count).
 - A drafted agent: Lock with Face ID; Customize changes its rules first, and each automation it comes with can be \
 kept or left out before it's locked.
-- A change of rules: Approve with Face ID. A renewal: Renew with Face ID. A removal: Remove with Face ID.
+- A change of rules: Approve with Face ID. A renewal: Renew with Face ID. A removal: Remove with Face ID; a draft's \
+removal: Remove <name>.
 - Pausing or resuming: Pause <name>, Resume <name> or Pause every agent; Not now leaves it as it is.
 - An automation: Save automation (Save changes for an edit); pausing one: Pause <name> or Resume <name>.
 - A template: Save template. A memory you inferred: Remember, or Don't keep it.`,

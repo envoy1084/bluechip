@@ -484,9 +484,23 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
         description: null
       })
     }, asProblem),
+    // A draft has nothing onchain, so its removal waits for the user's confirmation instead of their passkey; a locked
+    // agent's is prepared for the passkey.
     removeAgent: Effect.fn("AssistantTools.removeAgent")(function*({ agentId }) {
-      const removed = yield* requests.remove(yield* Caller, agentId, randomUUID())
-      // A draft is removed outright (nothing onchain); a locked agent's removal waits for the passkey.
+      const caller = yield* Caller
+      const agent = yield* agents.find(caller, agentId)
+      if (agent.status === "draft") {
+        return yield* card({
+          _tag: "AgentControl",
+          action: "remove",
+          agentId,
+          agentName: agent.name,
+          status: "pending",
+          agents: []
+        })
+      }
+
+      const removed = yield* requests.remove(caller, agentId, randomUUID())
       const signed = removed instanceof AgentRequest
       return yield* card({
         _tag: "PolicyChange",

@@ -95,7 +95,7 @@ export type DraftAutomation = typeof DraftAutomation.Type
  *   a draft and saved once it is live.
  * - `PolicyChange`: a change, renewal or removal of an agent, signed with your Face ID (`request`; `null` when a
  *   draft was removed outright).
- * - `AgentControl`: pausing or resuming an agent (or every agent), applied when you confirm.
+ * - `AgentControl`: pausing or resuming an agent (or every agent), or removing a draft, applied when you confirm.
  * - `SaveTemplate`: a set of policies to save as a template, saved when you confirm.
  * - `Automation`: an automation drafted from your words (or a change to one, `automationId`), read back in sentences,
  *   saved when you confirm (`automation`, once saved).
@@ -133,7 +133,8 @@ export const Card = Schema.TaggedUnion({
   },
   AgentControl: {
     id: CardId,
-    action: Schema.Literals(["pause", "resume", "pauseAll"]),
+    /** `remove` removes a draft agent (never live, so no Face ID). */
+    action: Schema.Literals(["pause", "resume", "pauseAll", "remove"]),
     /** The agent; `null` for every agent. */
     agentId: Schema.NullOr(AgentId),
     agentName: Schema.NullOr(Schema.String),
@@ -366,7 +367,10 @@ export const describeCard = (card: Card): string => {
     case "AgentControl": {
       const name = card.agentName ?? "every agent"
       if (card.status === "pending") {
-        return card.action === "resume" ?
+        return card.action === "remove" ?
+          `Waiting for the user to confirm removing the draft agent ${name}: it was never live, so no Face ID is ` +
+          "needed, and nothing is removed until they confirm." :
+          card.action === "resume" ?
           `Waiting for the user to confirm resuming ${name}: it trades again inside its policies.` :
           `Waiting for the user to confirm pausing ${name}: trading stops at once, and nothing is sold.`
       }
@@ -374,6 +378,8 @@ export const describeCard = (card: Card): string => {
         card.status,
         card.action === "pauseAll" ?
           "Every agent is paused." :
+          card.action === "remove" ?
+          `The draft agent ${name} is removed.` :
           `${name} is ${card.action === "pause" ? "paused" : "running again"}.`
       )
     }

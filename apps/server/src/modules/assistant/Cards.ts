@@ -1,3 +1,4 @@
+import { Agent } from "@bluechip/domain/agents/Agent"
 import type { ServerEvent } from "@bluechip/domain/analytics/ServerEvents"
 import { type Card, cardAsOf, type ConfirmableCard, isPending } from "@bluechip/domain/assistant/Card"
 import type { Memory } from "@bluechip/domain/assistant/Memory"
@@ -18,6 +19,7 @@ import * as Schema from "effect/Schema"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { AssistantCards, count } from "../../platform/telemetry/Metrics.ts"
+import { AgentRequests } from "../agents/AgentRequests.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { Automations } from "../automations/Automations.ts"
@@ -77,6 +79,7 @@ export class Cards extends Context.Service<Cards, {
     Effect.gen(function*() {
       const db = yield* Database
       const agents = yield* Agents
+      const requests = yield* AgentRequests
       const templates = yield* SavedTemplates
       const memories = yield* Memories
       const automations = yield* Automations
@@ -194,6 +197,20 @@ export class Cards extends Context.Service<Cards, {
           Effect.fnUntraced(function*(card) {
             switch (card._tag) {
               case "AgentControl": {
+                if (card.action === "remove") {
+                  // Only a draft goes this way: one locked since needs the passkey, so the card no longer fits.
+                  const agent = yield* agents.find(owner, card.agentId!)
+                  if (agent.status !== "draft") return yield* new Conflict({ reason: "agentBusy" })
+                  const removed = yield* requests.remove(owner, agent.id, card.id).pipe(
+                    // A draft's removal reads nothing from the chain.
+                    Effect.catchTag("Unavailable", Effect.die)
+                  )
+                  return {
+                    ...card,
+                    status: "applied",
+                    agents: removed instanceof Agent ? [removed] : []
+                  } satisfies Card
+                }
                 const changed = card.action === "pauseAll" ?
                   yield* agents.pauseAll(owner) :
                   [yield* (card.action === "pause" ? agents.pause : agents.resume)(owner, card.agentId!)]

@@ -53,7 +53,7 @@ export interface AgentCardListProps extends Omit<ComponentProps<"div">, "childre
  * @category models
  * @stability unstable
  */
-export type AgentControlAction = "pause" | "resume" | "pauseAll"
+export type AgentControlAction = "pause" | "resume" | "pauseAll" | "remove"
 
 /**
  * Pausing or resuming an agent, asked in chat.
@@ -170,13 +170,15 @@ function AgentListCard(
 const ASK: Readonly<Record<AgentControlAction, (name: string) => readonly [string, string]>> = {
   pause: (name) => [`Pause ${name}`, "It stops trading right away. Nothing is sold."],
   resume: (name) => [`Resume ${name}`, "It trades again inside its rules."],
-  pauseAll: () => ["Pause every agent", "They stop trading right away. Nothing is sold."]
+  pauseAll: () => ["Pause every agent", "They stop trading right away. Nothing is sold."],
+  remove: (name) => [`Remove ${name}`, "It was never live, so no Face ID is needed."]
 }
 
 const DONE: Readonly<Record<AgentControlAction, (name: string) => readonly [string, string]>> = {
   pause: (name) => [`${name} is paused`, "Resume it any time."],
   resume: (name) => [`${name} is trading again`, "It trades inside its rules."],
-  pauseAll: () => ["Every agent is paused", "Resume each one any time."]
+  pauseAll: () => ["Every agent is paused", "Resume each one any time."],
+  remove: (name) => [`${name} is removed`, "It was a draft, so nothing changed onchain."]
 }
 
 function AgentControl({ action, agentName, status, busy, problem, onConfirm, onDismiss }: AgentCardControlProps) {
@@ -187,8 +189,8 @@ function AgentControl({ action, agentName, status, busy, problem, onConfirm, onD
 
   return (
     <ChatCard
-      tag={resume ? "Resume" : "Pause"}
-      icon={resume ? "play" : "pause"}
+      tag={action === "remove" ? "Remove" : resume ? "Resume" : "Pause"}
+      icon={action === "remove" ? "trash" : resume ? "play" : "pause"}
       state={status === "pending" ?
         "Waiting for you" :
         status === "applied" ?
