@@ -1,3 +1,4 @@
+import { isSpent } from "@bluechip/domain/assistant/Budget"
 import {
   judged,
   type JudgmentAnswer,
@@ -14,6 +15,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { Database } from "../../platform/db/Database.ts"
+import { Switches } from "../../platform/switches/Switches.ts"
 import { AutomationsJudgments, count } from "../../platform/telemetry/Metrics.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AssistantModels } from "../assistant/AssistantModels.ts"
@@ -40,7 +42,8 @@ interface Judged {
 /**
  * Judgment conditions: a typed question about the story that fired a run, answered by the small model with no tools,
  * the story marked untrusted, and every answer logged (`judgments`) and counted in the owner's budget. A run started
- * again after a restart reads the answer it already has instead of asking again.
+ * again after a restart reads the answer it already has instead of asking again. While the `assistant` switch is off,
+ * or once the owner's assistant budget for today is spent, nothing is asked: the condition doesn't hold.
  */
 export class Judgments extends Context.Service<Judgments, {
   readonly judge: (
@@ -58,6 +61,10 @@ export class Judgments extends Context.Service<Judgments, {
       const budgets = yield* Budgets
       const runs = yield* AutomationRuns
       const analytics = yield* Analytics
+      const switches = yield* Switches
+
+      // The story's text can't open or close a tag of the prompt's: its angle brackets are made look-alikes.
+      const quoted = (text: string) => text.replaceAll("<", "‹").replaceAll(">", "›")
 
       const ask = Effect.fnUntraced(function*(owner: Owner, config: JudgmentConfig, story: NewsItem) {
         const [elapsed, response] = yield* Effect.timed(models.small(LanguageModel.generateObject({
@@ -70,9 +77,9 @@ export class Judgments extends Context.Service<Judgments, {
               content: [
                 `<question>${QUESTIONS[config.preset].question}</question>`,
                 "<story>",
-                `Stocks: ${story.symbols.join(", ")}`,
-                `Headline: ${story.headline}`,
-                `Summary: ${story.summary}`,
+                `Stocks: ${quoted(story.symbols.join(", "))}`,
+                `Headline: ${quoted(story.headline)}`,
+                `Summary: ${quoted(story.summary)}`,
                 "</story>"
               ].join("\n")
             }
@@ -97,6 +104,20 @@ export class Judgments extends Context.Service<Judgments, {
           .where(and(eq(judgments.runId, runId as `run_${string}`), eq(judgments.preset, config.preset)))
           .pipe(Effect.orDie)
         if (known !== undefined) return { ...judged(config, known.answer), judgmentId: known.id as JudgmentId }
+
+        // A judgment is the assistant's model at work: not while bluechip has the assistant switched off, nor past the
+        // owner's spend for today.
+        const switchedOff = yield* switches.require("assistant").pipe(Effect.flip, Effect.option)
+        if (switchedOff._tag === "Some") {
+          return { pass: false, reason: "bluechip has paused the assistant, so it went no further.", judgmentId: null }
+        }
+        if (isSpent(yield* budgets.today(owner))) {
+          return {
+            pass: false,
+            reason: "Today's assistant budget is spent, so it went no further.",
+            judgmentId: null
+          }
+        }
 
         const answer = yield* ask(owner, config, story).pipe(Effect.result)
         if (answer._tag === "Failure") {
