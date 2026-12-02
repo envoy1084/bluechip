@@ -18,8 +18,8 @@ const PROBLEM = "We couldn't reach bluechip just now. Try again."
 export function DraftAutomations(
   { card, agent }: Readonly<{ card: Extract<Card, { _tag: "DraftAgent" }>; agent: Agent }>
 ) {
-  const keep = useAtomSet(keepCardAutomationAtom, { mode: "promise" })
-  const start = useAtomSet(startCardAutomationsAtom, { mode: "promise" })
+  const keep = useAtomSet(keepCardAutomationAtom(card.id), { mode: "promise" })
+  const start = useAtomSet(startCardAutomationsAtom(card.id), { mode: "promise" })
   const [automations, setAutomations] = useState<ReadonlyArray<DraftAutomation>>(card.automations ?? [])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)

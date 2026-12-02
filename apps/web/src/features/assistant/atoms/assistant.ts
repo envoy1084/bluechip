@@ -1,5 +1,5 @@
 import { MemoryExport } from "@bluechip/domain/assistant/Memory"
-import type { ConversationId, SigningRequestId } from "@bluechip/domain/Ids"
+import type { AgentId, CardId, ConversationId, IntentId, MemoryId, SigningRequestId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type * as AgUiSchema from "effect/ai/AgUiSchema"
 import * as Effect from "effect/Effect"
@@ -8,6 +8,9 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { BluechipApiClient, liveReactivityKey } from "../../../lib/api/client.ts"
 import { signWithPasskey } from "../../../lib/passkey.ts"
+
+// Actions a card or a row starts are a family, one atom per card or row (by its id): each answers its own caller, even
+// when several run at once.
 
 /** Conversations, memories and the day's budget refetch when this key is invalidated (after a run or a card). */
 export const assistantReactivityKey = "assistant"
@@ -36,23 +39,33 @@ export const budgetAtom = BluechipApiClient.query("assistant", "budget", { react
 
 export const startConversationAtom = BluechipApiClient.mutation("assistant", "startConversation")
 
-export const deleteConversationAtom = BluechipApiClient.mutation("assistant", "deleteConversation")
+export const deleteConversationAtom = Atom.family((_conversation: ConversationId) =>
+  BluechipApiClient.mutation("assistant", "deleteConversation")
+)
 
-export const confirmCardAtom = BluechipApiClient.mutation("assistant", "confirmCard")
+export const confirmCardAtom = Atom.family((_card: CardId) => BluechipApiClient.mutation("assistant", "confirmCard"))
 
-export const dismissCardAtom = BluechipApiClient.mutation("assistant", "dismissCard")
+export const dismissCardAtom = Atom.family((_card: CardId) => BluechipApiClient.mutation("assistant", "dismissCard"))
 
 /** Keeps or leaves out one of a draft agent card's automations. */
-export const keepCardAutomationAtom = BluechipApiClient.mutation("assistant", "keepCardAutomation")
+export const keepCardAutomationAtom = Atom.family((_card: CardId) =>
+  BluechipApiClient.mutation("assistant", "keepCardAutomation")
+)
 
 /** Starts a draft agent card's kept automations once its agent is live. */
-export const startCardAutomationsAtom = BluechipApiClient.mutation("assistant", "startCardAutomations")
+export const startCardAutomationsAtom = Atom.family((_card: CardId) =>
+  BluechipApiClient.mutation("assistant", "startCardAutomations")
+)
 
 export const cancelRunAtom = BluechipApiClient.mutation("assistant", "cancel")
 
-export const confirmMemoryAtom = BluechipApiClient.mutation("assistant", "confirmMemory")
+export const confirmMemoryAtom = Atom.family((_memory: MemoryId) =>
+  BluechipApiClient.mutation("assistant", "confirmMemory")
+)
 
-export const deleteMemoryAtom = BluechipApiClient.mutation("assistant", "deleteMemory")
+export const deleteMemoryAtom = Atom.family((_memory: MemoryId) =>
+  BluechipApiClient.mutation("assistant", "deleteMemory")
+)
 
 export const deleteMemoriesAtom = BluechipApiClient.mutation("assistant", "deleteMemories")
 
@@ -102,36 +115,40 @@ export const stockDayAtom = Atom.family((symbol: StockSymbol) =>
 )
 
 /** Prepares the card's trade again, with a fresh quote, after its request ran out: the same intent, not a new one. */
-export const prepareIntentAtom = BluechipApiClient.mutation("intents", "approve")
+export const prepareIntentAtom = Atom.family((_intent: IntentId) => BluechipApiClient.mutation("intents", "approve"))
 
 /** Signs a prepared trade with the account's passkey (Face ID) and sends it. */
-export const confirmIntentAtom = BluechipApiClient.runtime.fn(
-  Effect.fnUntraced(function*(request: { readonly id: SigningRequestId; readonly options: Record<string, unknown> }) {
-    const client = yield* BluechipApiClient
-    const credential = yield* signWithPasskey(request.options)
+export const confirmIntentAtom = Atom.family((_intent: IntentId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*(request: { readonly id: SigningRequestId; readonly options: Record<string, unknown> }) {
+      const client = yield* BluechipApiClient
+      const credential = yield* signWithPasskey(request.options)
 
-    return yield* client.intents.confirm({ params: { id: request.id }, payload: { credential } })
-  })
+      return yield* client.intents.confirm({ params: { id: request.id }, payload: { credential } })
+    })
+  )
 )
 
 /** Prepares a draft's lock again. */
-export const lockAgentAtom = BluechipApiClient.mutation("agents", "lock")
+export const lockAgentAtom = Atom.family((_agent: AgentId) => BluechipApiClient.mutation("agents", "lock"))
 
 /** Prepares a change of an agent's policies again. */
-export const changeAgentAtom = BluechipApiClient.mutation("agents", "change")
+export const changeAgentAtom = Atom.family((_agent: AgentId) => BluechipApiClient.mutation("agents", "change"))
 
 /** Prepares an agent's renewal again. */
-export const renewAgentAtom = BluechipApiClient.mutation("agents", "renew")
+export const renewAgentAtom = Atom.family((_agent: AgentId) => BluechipApiClient.mutation("agents", "renew"))
 
 /** Prepares an agent's removal again. */
-export const removeAgentAtom = BluechipApiClient.mutation("agents", "remove")
+export const removeAgentAtom = Atom.family((_agent: AgentId) => BluechipApiClient.mutation("agents", "remove"))
 
 /** Signs a prepared lock, change, renewal or removal with the account's passkey (Face ID) and sends it. */
-export const confirmAgentAtom = BluechipApiClient.runtime.fn(
-  Effect.fnUntraced(function*(request: { readonly id: SigningRequestId; readonly options: Record<string, unknown> }) {
-    const client = yield* BluechipApiClient
-    const credential = yield* signWithPasskey(request.options)
+export const confirmAgentAtom = Atom.family((_agent: AgentId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*(request: { readonly id: SigningRequestId; readonly options: Record<string, unknown> }) {
+      const client = yield* BluechipApiClient
+      const credential = yield* signWithPasskey(request.options)
 
-    return yield* client.agents.confirm({ params: { id: request.id }, payload: { credential } })
-  })
+      return yield* client.agents.confirm({ params: { id: request.id }, payload: { credential } })
+    })
+  )
 )

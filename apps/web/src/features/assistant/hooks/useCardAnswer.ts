@@ -10,8 +10,8 @@ const reactivityKeys = [assistantReactivityKey, agentsReactivityKey, templatesRe
 
 /** Confirming or dismissing a card that waits for you; `onCard` gets the card as it was left. */
 export function useCardAnswer(card: ConfirmableCard, onCard: (card: Card) => void) {
-  const confirm = useAtomSet(confirmCardAtom, { mode: "promise" })
-  const dismiss = useAtomSet(dismissCardAtom, { mode: "promise" })
+  const confirm = useAtomSet(confirmCardAtom(card.id), { mode: "promise" })
+  const dismiss = useAtomSet(dismissCardAtom(card.id), { mode: "promise" })
   const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
 
