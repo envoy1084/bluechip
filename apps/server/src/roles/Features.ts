@@ -23,6 +23,7 @@ import { Conversations } from "../modules/assistant/Conversations.ts"
 import { Titles } from "../modules/assistant/Titles.ts"
 import { AuditLog } from "../modules/audit/AuditLog.ts"
 import { SupportAccess } from "../modules/audit/SupportAccess.ts"
+import { LiveSessionsLive } from "../modules/auth/Authentication.ts"
 import { Challenges } from "../modules/auth/Challenges.ts"
 import { Sessions } from "../modules/auth/Sessions.ts"
 import { WebAuthn } from "../modules/auth/WebAuthn.ts"
@@ -96,6 +97,7 @@ import { SigningRequests } from "../modules/signing/SigningRequests.ts"
 import { TelemetryGauges } from "../modules/telemetry/TelemetryGauges.ts"
 import { TradeLedger } from "../modules/trading/TradeLedger.ts"
 import { Trades } from "../modules/trading/Trades.ts"
+import { Callers } from "../platform/http/Caller.ts"
 import { LiveEvents } from "../platform/live/LiveEvents.ts"
 import { Namera } from "../platform/namera/Namera.ts"
 
@@ -144,7 +146,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Agents.layer,
       AgentRequests.layer,
       Passkeys.layer,
-      ReconcileOnEvents.layer
+      ReconcileOnEvents.layer,
+      Callers.layer.pipe(Layer.provide(LiveSessionsLive))
     )
   ),
   Layer.provideMerge(Layer.mergeAll(

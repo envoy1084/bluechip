@@ -390,6 +390,12 @@ export const HttpServerDuration = histogram(
 export const HttpActiveStreams = gauge("http.server.active_streams", "{stream}", "Open live event streams", [
   "http.route"
 ])
+export const HttpRefused = counter("bluechip.http.refused", "{request}", "Requests refused before a route ran", [
+  "reason"
+])
+export const StartupRefused = counter("bluechip.startup.refused", "{start}", "Starts refused by a startup check", [
+  "check"
+])
 export const RpcProxyCalls = counter("bluechip.rpc_proxy.calls", "{call}", "The web app's chain reads", [
   "rpc.method",
   "outcome"

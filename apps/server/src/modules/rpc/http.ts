@@ -9,13 +9,8 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
-import * as Option from "effect/Option"
+import { Callers } from "../../platform/http/Caller.ts"
 import { RpcProxy } from "./RpcProxy.ts"
-
-// The address a request came from: the proxy's first hop when behind one, else the socket's.
-const addressOf = (request: HttpServerRequest.HttpServerRequest) =>
-  request.headers["x-forwarded-for"]?.split(",")[0]?.trim() ??
-    Option.getOrElse(request.remoteAddress, () => "unknown")
 
 export const RpcBodyLimitLive = Layer.succeed(
   RpcBodyLimit,
@@ -38,12 +33,13 @@ export const RpcHandlers = HttpApiBuilder.group(
   "rpc",
   Effect.fn(function*(handlers) {
     const proxy = yield* RpcProxy
+    const callers = yield* Callers
 
     return handlers.handleAll({
       call: Effect.fn(function*({ payload }) {
         const user = yield* CurrentUser
         const request = yield* HttpServerRequest.HttpServerRequest
-        return yield* proxy.call(payload, { session: user.session, address: addressOf(request) })
+        return yield* proxy.call(payload, { session: user.session, address: callers.claimed(request).address })
       })
     })
   })

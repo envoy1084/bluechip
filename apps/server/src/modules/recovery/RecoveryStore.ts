@@ -1,14 +1,14 @@
 import type { Call } from "@bluechip/chain/account/Owners"
 import type { RecoveryKeyId, RecoveryRequestId, UserId } from "@bluechip/domain/Ids"
 import { RecoveryKey, RecoveryRequest } from "@bluechip/domain/recovery/Recovery"
-import { and, asc, desc, eq, gte, inArray, isNotNull, ne } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import { typeid } from "typeid-js"
-import { Database } from "../../platform/db/Database.ts"
+import { Database, type Executor } from "../../platform/db/Database.ts"
 import { passkeys } from "../accounts/tables.ts"
 import { chainEvents } from "../chainwatch/tables.ts"
 import { recoveryKeys, recoveryRequests } from "./tables.ts"
@@ -39,6 +39,15 @@ export class RecoveryStore extends Context.Service<RecoveryStore, {
     readonly guardKey: (id: RecoveryKeyId) => string
   }) => Effect.Effect<RecoveryKeyRow>
   readonly saveKey: (id: string, changes: Partial<RecoveryKeyRow>) => Effect.Effect<RecoveryKeyRow>
+  /**
+   * Moves a key on from `row` as it was read (its status and operation), or nothing when another process already
+   * did: every process follows the operations in flight, and only the one whose update lands tells of it.
+   */
+  readonly moveKey: (
+    executor: Executor,
+    row: RecoveryKeyRow,
+    changes: Partial<RecoveryKeyRow>
+  ) => Effect.Effect<Option.Option<RecoveryKeyRow>>
   /** The user's latest recovery that got past its draft. */
   readonly latest: (userId: UserId) => Effect.Effect<Option.Option<RecoveryRequestRow>>
   readonly request: (id: string) => Effect.Effect<Option.Option<RecoveryRequestRow>>
@@ -49,6 +58,12 @@ export class RecoveryStore extends Context.Service<RecoveryStore, {
     readonly calls: ReadonlyArray<Call>
   }) => Effect.Effect<RecoveryRequestRow>
   readonly saveRequest: (id: string, changes: Partial<RecoveryRequestRow>) => Effect.Effect<RecoveryRequestRow>
+  /** Moves a recovery on from `row` as it was read, as `moveKey` does a key. */
+  readonly moveRequest: (
+    executor: Executor,
+    row: RecoveryRequestRow,
+    changes: Partial<RecoveryRequestRow>
+  ) => Effect.Effect<Option.Option<RecoveryRequestRow>>
   /**
    * The recovery requests open onchain for the account, by call hash, from the chain watch's facts: asked for since
    * `since` and neither cancelled nor used. They include requests bluechip never made.
@@ -135,6 +150,17 @@ export class RecoveryStore extends Context.Service<RecoveryStore, {
         return row!
       })
 
+      const moveKey = Effect.fn("RecoveryStore.moveKey")(
+        function*(executor: Executor, row: RecoveryKeyRow, changes: Partial<RecoveryKeyRow>) {
+          const [moved] = yield* executor.update(recoveryKeys).set(changes).where(and(
+            eq(recoveryKeys.id, row.id),
+            eq(recoveryKeys.status, row.status),
+            row.userOpHash === null ? isNull(recoveryKeys.userOpHash) : eq(recoveryKeys.userOpHash, row.userOpHash)
+          )).returning().pipe(Effect.orDie)
+          return Option.fromNullishOr(moved)
+        }
+      )
+
       const latest = Effect.fn("RecoveryStore.latest")(function*(userId: UserId) {
         const [row] = yield* db.select().from(recoveryRequests).where(and(
           eq(recoveryRequests.userId, userId as `user_${string}`),
@@ -175,6 +201,19 @@ export class RecoveryStore extends Context.Service<RecoveryStore, {
         }
       )
 
+      const moveRequest = Effect.fn("RecoveryStore.moveRequest")(
+        function*(executor: Executor, row: RecoveryRequestRow, changes: Partial<RecoveryRequestRow>) {
+          const [moved] = yield* executor.update(recoveryRequests).set(changes).where(and(
+            eq(recoveryRequests.id, row.id),
+            eq(recoveryRequests.status, row.status),
+            row.userOpHash === null ?
+              isNull(recoveryRequests.userOpHash) :
+              eq(recoveryRequests.userOpHash, row.userOpHash)
+          )).returning().pipe(Effect.orDie)
+          return Option.fromNullishOr(moved)
+        }
+      )
+
       const openOnchain = Effect.fn("RecoveryStore.openOnchain")(function*(userId: UserId, since: DateTime.Utc) {
         const rows = yield* db.select({ payload: chainEvents.payload }).from(chainEvents).where(and(
           eq(chainEvents.userId, userId as `user_${string}`),
@@ -210,10 +249,12 @@ export class RecoveryStore extends Context.Service<RecoveryStore, {
         key,
         insertKey,
         saveKey,
+        moveKey,
         latest,
         request,
         insertRequest,
         saveRequest,
+        moveRequest,
         openOnchain,
         inFlight
       })

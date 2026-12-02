@@ -3,6 +3,7 @@ import type * as Context from "effect/Context"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Tracer from "effect/Tracer"
+import { redactText } from "../../config/Redaction.ts"
 import { DbOperationDuration, DbTransactionDuration, recordUnsafe } from "./Metrics.ts"
 
 /** How the tracer trims and samples, and where it records the database's metrics. */
@@ -44,6 +45,17 @@ export const statementOf = (text: string): { readonly operation: string; readonl
   const match = known[1].exec(text)
   if (match === null) return { operation: known[0], table: "unknown" }
   return { operation: known[0], table: match[2] ?? match[1]! }
+}
+
+/**
+ * A span attribute as it may leave: a URL's path and query out of `url.*`, as log lines have them (`redactText`),
+ * since RPC and push endpoints carry their keys there and HTTP client spans record every URL they call.
+ */
+export const redactAttribute = (key: string, value: unknown): unknown => {
+  if (!key.startsWith("url.") || typeof value !== "string") return value
+  if (key === "url.full") return redactText(value)
+  if (key === "url.path" || key === "url.query") return "[redacted]"
+  return value
 }
 
 class TrimmedSpan implements Tracer.Span {
@@ -112,8 +124,9 @@ class TrimmedSpan implements Tracer.Span {
 
   attribute(key: string, value: unknown): void {
     if (this.status._tag === "Ended") return
-    this.#attributes.set(key, value)
-    this.#inner?.attribute(key, value)
+    const kept = redactAttribute(key, value)
+    this.#attributes.set(key, kept)
+    this.#inner?.attribute(key, kept)
   }
 
   event(name: string, startTime: bigint, attributes?: Record<string, unknown>): void {

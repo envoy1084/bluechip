@@ -222,11 +222,18 @@ export class Recoveries extends Context.Service<Recoveries, {
         const outcome = yield* owners.wait(signer, row.userOpHash as Hex).pipe(Effect.result)
         const now = yield* DateTime.now
 
+        // Every process follows the recoveries in flight: only the one whose step lands (`moveRequest`) tells of it.
         if (row.status === "requesting") {
           if (outcome._tag === "Failure" || !outcome.success.success) {
-            yield* store.saveRequest(row.id, { status: "failed", userOpHash: null })
-            yield* accounts.savePasskey(row.newPasskeyId, { status: "removed", removedAt: now })
-            return yield* changed(userId)
+            const failed = yield* db.transaction(Effect.fnUntraced(function*(tx) {
+              const moved = yield* store.moveRequest(tx, row, { status: "failed", userOpHash: null })
+              if (Option.isSome(moved)) {
+                yield* accounts.savePasskey(row.newPasskeyId, { status: "removed", removedAt: now })
+              }
+              return Option.isSome(moved)
+            })).pipe(Effect.orDie)
+            if (failed) yield* changed(userId)
+            return
           }
           // The delay counts from the block that recorded the request, as the policy reads it.
           const at = yield* requestedAt(signer.account as Hex, row.calls[0] as Call).pipe(
@@ -236,40 +243,36 @@ export class Recoveries extends Context.Service<Recoveries, {
             at === undefined ? now : DateTime.makeUnsafe(at * 1000),
             { seconds: RECOVERY_DELAY_SECONDS }
           )
-          const saved = yield* db.transaction((tx) =>
-            Effect.gen(function*() {
-              const saved = yield* store.saveRequest(row.id, { status: "waiting", executableAt, userOpHash: null })
-              yield* recorded(tx, saved, "requested")
-              return saved
-            })
-          ).pipe(Effect.orDie)
-          return yield* told(saved, "requested")
+          const saved = yield* db.transaction(Effect.fnUntraced(function*(tx) {
+            const moved = yield* store.moveRequest(tx, row, { status: "waiting", executableAt, userOpHash: null })
+            if (Option.isSome(moved)) yield* recorded(tx, moved.value, "requested")
+            return moved
+          })).pipe(Effect.orDie)
+          if (Option.isSome(saved)) yield* told(saved.value, "requested")
+          return
         }
 
         // The recovery itself. With no receipt it never went through: it waits again. One that reverted used its
         // request, so it can't be made again.
-        if (outcome._tag === "Failure") {
-          yield* store.saveRequest(row.id, { status: "waiting", userOpHash: null })
-          return yield* changed(userId)
+        if (outcome._tag === "Failure" || !outcome.success.success) {
+          const status = outcome._tag === "Failure" ? "waiting" : "failed"
+          const moved = yield* store.moveRequest(db, row, { status, userOpHash: null })
+          if (Option.isSome(moved)) yield* changed(userId)
+          return
         }
-        if (!outcome.success.success) {
-          yield* store.saveRequest(row.id, { status: "failed", userOpHash: null })
-          return yield* changed(userId)
-        }
-        const completed = yield* db.transaction((tx) =>
-          Effect.gen(function*() {
-            for (const old of yield* accounts.owners(userId)) {
-              yield* accounts.savePasskey(old.id, { status: "removed", removedAt: now })
-            }
-            yield* accounts.savePasskey(row.newPasskeyId, { status: "active" })
-            const saved = yield* store.saveRequest(row.id, { status: "completed", executedAt: now, userOpHash: null })
-            // Every device is signed out but the one that made it, which signs in with its new passkey next.
-            yield* sessions.signOutAll(userId, row.executedBy === null ? undefined : row.executedBy as SessionId)
-            yield* recorded(tx, { ...saved, userOpHash: row.userOpHash }, "completed")
-            return saved
-          })
-        ).pipe(Effect.orDie)
-        yield* told(completed, "completed")
+        const completed = yield* db.transaction(Effect.fnUntraced(function*(tx) {
+          const moved = yield* store.moveRequest(tx, row, { status: "completed", executedAt: now, userOpHash: null })
+          if (Option.isNone(moved)) return moved
+          for (const old of yield* accounts.owners(userId)) {
+            yield* accounts.savePasskey(old.id, { status: "removed", removedAt: now })
+          }
+          yield* accounts.savePasskey(row.newPasskeyId, { status: "active" })
+          // Every device is signed out but the one that made it, which signs in with its new passkey next.
+          yield* sessions.signOutAll(userId, row.executedBy === null ? undefined : row.executedBy as SessionId)
+          yield* recorded(tx, { ...moved.value, userOpHash: row.userOpHash }, "completed")
+          return moved
+        })).pipe(Effect.orDie)
+        if (Option.isSome(completed)) yield* told(completed.value, "completed")
       })
 
       const track = (row: RecoveryRequestRow) =>
