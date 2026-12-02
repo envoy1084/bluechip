@@ -98,13 +98,14 @@ import { TradeLedger } from "../modules/trading/TradeLedger.ts"
 import { Trades } from "../modules/trading/Trades.ts"
 import { LiveEvents } from "../platform/live/LiveEvents.ts"
 import { Namera } from "../platform/namera/Namera.ts"
+import type { Slots } from "../platform/slots/Slots.ts"
 
 /**
  * What only some networks have, read with `Effect.serviceOption`: the local chain's controls (`DevChain`, on `local`)
  * and paper money's operator (`Operator`, where the deployment has paper money). The dev endpoints and the faucet
  * answer from whichever is there, or refuse.
  */
-const NetworkLive: Layer.Layer<never, Config.ConfigError, ChainClient> = Layer.unwrap(Effect.gen(function*() {
+const NetworkLive: Layer.Layer<never, Config.ConfigError, ChainClient | Slots> = Layer.unwrap(Effect.gen(function*() {
   const chain = yield* ChainClient
   if (chain.network === "local") return DevChain.layer
   return chain.deployment.paper === null ? Layer.empty : Operator.layer
