@@ -2,18 +2,20 @@
 // stops. Alpaca's market data, and paper money's feeds where the deployment has paper money. The event log's months,
 // the audit chains' daily check, and the event log's consumers that keep the activity projection and live fanout (any
 // number of `control` copies share them). The chain watch (`ChainWatch`), one connection for every account. Every
-// cron, and the watchers that sweep everyone's automations.
+// cron, and the watchers that sweep everyone's automations. Telegram's webhook registration.
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { ActivityProjection } from "../modules/activity/ActivityProjection.ts"
 import { ExpireAgentsCron } from "../modules/agents/ExpireCron.ts"
 import { AuditVerifier } from "../modules/audit/AuditVerifier.ts"
+import { ChallengesCron } from "../modules/auth/ChallengesCron.ts"
 import { NewsWatcher } from "../modules/automations/watchers/NewsWatcher.ts"
 import { PortfolioWatcher } from "../modules/automations/watchers/PortfolioWatcher.ts"
 import { PriceWatcher } from "../modules/automations/watchers/PriceWatcher.ts"
 import { ScheduleWatcher } from "../modules/automations/watchers/ScheduleWatcher.ts"
 import { ChainWatchLive } from "../modules/chainwatch/ChainWatch.ts"
+import { TelegramWebhookRegistration } from "../modules/channels/telegram/Telegram.ts"
 import { LiveFanoutLive } from "../modules/events/LiveFanout.ts"
 import { GasBillingCron } from "../modules/gas/BillingCron.ts"
 import { HistoryCron } from "../modules/history/HistoryCron.ts"
@@ -58,6 +60,7 @@ const Sweeps = whenScheduled(Layer.mergeAll(
   TelemetryGauges.watch,
   HistoryCron,
   GasBillingCron,
+  ChallengesCron,
   Layer.unwrap(Effect.gen(function*() {
     const chain = yield* ChainClient
     return chain.deployment.paper === null ? Layer.empty : PaperFeeds
@@ -73,5 +76,6 @@ export const ControlLive = Layer.mergeAll(
   LiveFanoutLive,
   ChainWatchLive,
   KnowledgeRefreshCron,
+  TelegramWebhookRegistration,
   Sweeps
 )
