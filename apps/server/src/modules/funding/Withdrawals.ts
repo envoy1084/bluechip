@@ -37,7 +37,9 @@ import {
 import { Accounts } from "../accounts/Accounts.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
+import { Reservations } from "../intents/Reservations.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
+import { Sender } from "../sending/Sender.ts"
 import { OwnerOperations, type OwnerPasskey } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { transfers } from "./tables.ts"
@@ -75,6 +77,8 @@ export class Withdrawals extends Context.Service<Withdrawals, {
       const signing = yield* SigningRequests
       const scope = yield* Effect.scope
       const analytics = yield* Analytics
+      const reservations = yield* Reservations
+      const sender = yield* Sender
 
       const toSigningRequest = Effect.fnUntraced(function*(row: SigningRequestRow) {
         return new SigningRequest({
@@ -86,10 +90,18 @@ export class Withdrawals extends Context.Service<Withdrawals, {
         })
       })
 
-      // Follows a sent withdrawal to its receipt, then tells its owner and refreshes balances. */
+      // Follows a sent withdrawal to its receipt, lets go of the cash its signing request held (after a restart, that
+      // hold just runs out), then tells its owner and refreshes balances.
       const track = Effect.fnUntraced(
-        function*(transferId: string, owner: Owner, passkey: OwnerPasskey, userOpHash: Hex) {
+        function*(
+          transferId: string,
+          owner: Owner,
+          passkey: OwnerPasskey,
+          userOpHash: Hex,
+          held: SigningRequestId | undefined
+        ) {
           const outcome = yield* operations.wait(passkey, userOpHash).pipe(Effect.result)
+          if (held !== undefined) yield* reservations.release(held)
           const settledAt = yield* DateTime.now
           // The withdrawal's end and its event (its notification is made from it), in one transaction.
           const row = yield* db.transaction((tx) =>
@@ -102,7 +114,8 @@ export class Withdrawals extends Context.Service<Withdrawals, {
                     settledAt
                   }
                   : { status: "failed", settledAt }
-              ).where(eq(transfers.id, transferId as `transfer_${string}`)).returning()
+              ).where(and(eq(transfers.id, transferId as `transfer_${string}`), eq(transfers.status, "pending")))
+                .returning()
               if (row !== undefined) {
                 const transferId = row.id as TransferId
                 yield* events.append(
@@ -152,7 +165,13 @@ export class Withdrawals extends Context.Service<Withdrawals, {
         .pipe(Effect.orDie)
       for (const row of pending) {
         const passkey = yield* owners.ownerPasskey(row.userId as UserId)
-        yield* track(row.id, { id: row.userId as UserId, account: row.from as Address }, passkey, row.userOpHash as Hex)
+        yield* track(
+          row.id,
+          { id: row.userId as UserId, account: row.from as Address },
+          passkey,
+          row.userOpHash as Hex,
+          undefined
+        )
       }
 
       const prepare = Effect.fn("Withdrawals.prepare")(function*(
@@ -208,11 +227,22 @@ export class Withdrawals extends Context.Service<Withdrawals, {
         credential: typeof AuthenticationCredential.Type
       ) {
         const { passkey, request } = yield* signing.claim(owner, id, "withdrawal", credential)
+
+        // The cash it sends, held until its receipt so the agents' lanes don't spend it too. It was checked when
+        // prepared, so it goes out whatever the agents hold now.
+        yield* reservations.reserve(
+          { holder: id, userId: owner.id, account: owner.account as Hex },
+          [{ asset: "USDC", amount: BigInt(request.payload["amount"]!) }],
+          DateTime.addDuration(yield* DateTime.now, sender.holdFor),
+          { force: true }
+        ).pipe(
+          Effect.catchTag("ChainError", (error) => Effect.logWarning(`Withdrawal ${id}: nothing could be held`, error))
+        )
         const userOpHash = yield* operations.send(passkey, request.userOperation, credential, {
           userId: owner.id,
           kind: "trade",
           priority: "yours"
-        })
+        }).pipe(Effect.tapError(() => reservations.release(id)))
 
         // The withdrawal, its audit entry and its event, in one transaction.
         const row = yield* db.transaction((tx) =>
@@ -254,7 +284,7 @@ export class Withdrawals extends Context.Service<Withdrawals, {
           _tag: "withdrawal_requested",
           usd_bucket: usdBucket(usd(row.amount))
         }, { id: row.id, at: row.createdAt })
-        yield* track(row.id, owner, passkey, userOpHash)
+        yield* track(row.id, owner, passkey, userOpHash, id)
         return toTransfer(row)
       })
 

@@ -1,8 +1,9 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { poolAbi } from "@bluechip/chain/market/Aerodrome"
+import { poolBetween } from "@bluechip/chain/market/Calls"
 import type { AgentId, UserId } from "@bluechip/domain/Ids"
-import { poolFee, slippage } from "@bluechip/domain/ledger/Costs"
+import { poolFee, routeFeePips, slippage } from "@bluechip/domain/ledger/Costs"
 import { dailyRows, dayOf } from "@bluechip/domain/ledger/Daily"
 import { type LotEntry, replay, unrealised } from "@bluechip/domain/ledger/Lots"
 import type { MarketPrice, StockSymbol } from "@bluechip/domain/market/Market"
@@ -13,8 +14,11 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
 import { typeid } from "typeid-js"
+import type { Address } from "viem"
 import { Database } from "../../platform/db/Database.ts"
+import { intentRoutes } from "../intents/tables.ts"
 import type { Receipt } from "../signing/OwnerOperations.ts"
 import { trades } from "../trading/tables.ts"
 import { ledgerAdjustments, lotClosings, lots, pnlDaily } from "./tables.ts"
@@ -54,25 +58,51 @@ export class Ledger extends Context.Service<Ledger, {
     Effect.gen(function*() {
       const db = yield* Database
       const chain = yield* ChainClient
-      const { stocks } = yield* ChainDeployment
+      const deployment = yield* ChainDeployment
+      const { stocks } = deployment
 
-      // The pool's fee now, in pips; `undefined` when it can't be read (the fill keeps no fee until a repair).
-      const feePips = (symbol: string) => {
-        const pool = stocks.find((stock) => stock.symbol === symbol)?.pool
-        if (pool == null) return Effect.succeed(undefined)
-        return chain.use(
-          "pool fee",
-          (client) => client.readContract({ address: pool.address, abi: poolAbi, functionName: "fee" })
-        ).pipe(
-          Effect.map(Number),
-          Effect.catch((error) =>
-            Effect.as(Effect.logWarning(`The ${symbol} pool's fee couldn't be read`, error), undefined)
-          )
-        )
-      }
+      // A pool's fee now, in pips.
+      const poolFeePips = (pool: Address) =>
+        chain.use("pool fee", (client) => client.readContract({ address: pool, abi: poolAbi, functionName: "fee" }))
+          .pipe(Effect.map(Number))
+
+      // The fee the trade's route took, in pips: each of its pools' along its legs (an aggregator's leg counts none),
+      // or, for a trade with no route recorded, its stock's own pool's. `undefined` when a fee can't be read (the fill
+      // keeps no fee until a repair).
+      const feePips = Effect.fnUntraced(function*(trade: TradeRow) {
+        const [routed] = trade.intentId === null ?
+          [] :
+          yield* db.select({ plan: intentRoutes.plan }).from(intentRoutes)
+            .where(eq(intentRoutes.intentId, trade.intentId)).pipe(Effect.orDie)
+        const legs = routed?.plan.route.legs.map((leg) => ({
+          amountIn: leg.amountIn,
+          pools: leg.venue === "single" || leg.venue === "paths" ?
+            leg.path.slice(1).map((token, hop) => poolBetween(deployment, leg.path[hop]!, token)) :
+            null
+        })) ?? [{ amountIn: BigInt(1), pools: [stocks.find((stock) => stock.symbol === trade.symbol)?.pool ?? null] }]
+
+        const read: Array<{ readonly amountIn: bigint; readonly hopFeesPips: ReadonlyArray<number> | null }> = []
+        for (const leg of legs) {
+          if (leg.pools === null) {
+            read.push({ amountIn: leg.amountIn, hopFeesPips: null })
+            continue
+          }
+          const hopFeesPips: Array<number> = []
+          for (const pool of leg.pools) {
+            const fee = pool === null ? Result.succeed(0) : yield* Effect.result(poolFeePips(pool.address))
+            if (Result.isFailure(fee)) {
+              yield* Effect.logWarning(`Trade ${trade.id}: its route's pool fees couldn't be read`, fee.failure)
+              return undefined
+            }
+            hopFeesPips.push(fee.success)
+          }
+          read.push({ amountIn: leg.amountIn, hopFeesPips })
+        }
+        return routeFeePips(read)
+      })
 
       const recordCosts = Effect.fnUntraced(function*(trade: TradeRow, gas: Receipt["gas"] | undefined) {
-        const pips = yield* feePips(trade.symbol)
+        const pips = yield* feePips(trade)
         const fee = pips === undefined ? undefined : poolFee(trade.side, Usdc.make(trade.usdc), pips)
         yield* db.update(trades).set({
           ...(fee === undefined ? {} : {

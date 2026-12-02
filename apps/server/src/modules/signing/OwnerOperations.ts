@@ -5,7 +5,6 @@ import { callBundler } from "@bluechip/chain/ChainTelemetry"
 import { baseFees } from "@bluechip/chain/gas/Fees"
 import { ethPriceOrNull } from "@bluechip/chain/market/Prices"
 import { Unavailable } from "@bluechip/domain/Errors"
-import { maxCostWei, usdOfWei } from "@bluechip/domain/gas/Costs"
 import type { OperationKind } from "@bluechip/domain/gas/Gas"
 import type { Address, UserId } from "@bluechip/domain/Ids"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
@@ -297,20 +296,29 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
         yield* Effect.annotateCurrentSpan("user_op.hash", hash)
 
         // Owner and safety operations are sponsored whatever the gas mode: their hold counts against the month.
+        // Priced at the market's fees and with its L1 fee, never at nothing; a safety operation still goes out when the
+        // price can't be read.
         const now = yield* DateTime.now
-        const ethUsd = (yield* ethPriceOrNull(chain)) ?? BigInt(0)
         const gasLimits = signed.callGasLimit + signed.verificationGasLimit + signed.preVerificationGas +
           (signed.paymasterVerificationGasLimit ?? BigInt(0)) + (signed.paymasterPostOpGasLimit ?? BigInt(0))
-        const maxUsd = usdOfWei(
-          maxCostWei({ gasLimits, maxFeePerGas: signed.maxFeePerGas, l1Fee: BigInt(0), payer: "sponsored" }),
-          ethUsd
+        const maxUsd = yield* gas.maxUsd({
+          gasLimits,
+          maxFeePerGas: signed.maxFeePerGas,
+          data: signed.callData,
+          payer: "sponsored"
+        }).pipe(
+          Effect.catch((error) =>
+            operation.kind === "safety" ?
+              Effect.as(Effect.logWarning("A safety operation's gas couldn't be priced; holding nothing", error), 0) :
+              unavailable(error)
+          )
         )
         yield* gas.decide({
           userId: operation.userId,
           key: hash,
           kind: operation.kind === "trade" ? "owner" : operation.kind,
           maxUsd,
-          until: DateTime.add(now, { minutes: 10 })
+          until: DateTime.addDuration(now, sender.holdFor)
         })
         yield* sender.submit({
           userId: operation.userId,

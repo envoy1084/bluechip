@@ -15,7 +15,7 @@ import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
 import { count, GasBilled, GasBillingDrift, record } from "../../platform/telemetry/Metrics.ts"
-import { GasPolicy } from "./GasPolicy.ts"
+import { GasPolicy, sponsorshipConfig } from "./GasPolicy.ts"
 
 const ADMIN_API = "https://manage.g.alchemy.com/api/gasManager/policy"
 // Sponsorships granted longer ago than this are settled and read: a run stops paging there.
@@ -57,7 +57,7 @@ export class GasBilling extends Context.Service<GasBilling, {
       const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
       const accessKey = yield* Config.option(Config.Redacted("ALCHEMY_ACCESS_KEY"))
       const policyId = yield* Config.option(Config.String("ALCHEMY_GAS_POLICY_ID"))
-      const sponsorship = yield* Config.String("GAS_SPONSORSHIP").pipe(Config.withDefault("none"))
+      const sponsorship = yield* sponsorshipConfig
 
       if (Option.isNone(accessKey) || Option.isNone(policyId) || sponsorship === "none") {
         return GasBilling.of({ reconcile: Effect.succeed({ billed: 0, drifted: 0 }) })

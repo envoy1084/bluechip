@@ -403,7 +403,9 @@ decided and how it ended.
   trades. Each owner operation takes a nonce key of its own (Kernel's last two key bytes), so operations prepared before
   any is signed never collide.
 - Before an operation is signed, the cash or shares it needs are held in `Reservations` (read on chain, less every
-  other live hold of the account, each until a time); a hold is released at the receipt or a refusal.
+  other live hold of the account, each until a time); a hold is released at the receipt or a refusal. An agent's
+  operation holds under its first intent; one you signed (your trades, a withdrawal) under its signing request, as it is
+  sent, whatever the agents hold (`force`), so their lanes wait for it.
 
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
@@ -473,8 +475,14 @@ against the month; an agent's `trade` follows your gas setting (`payerFor`):
 - **`Sender`** (`modules/sending/`) is the only way an operation leaves: the `user_operations` row is written first (a
   hash already there is never sent again); while the bundler is unhealthy (`Bundlers.healthy`) only `safety` goes
   out; agents' and automations' operations wait their turn at `SEND_RATE`; at most 4 of an account are in flight
-  (`IN_FLIGHT_PER_ACCOUNT`, waiting up to `SEND_SLOT_WAIT` before failing as `noSlot`); a dropped operation is sent
-  again once with fresh fees. `Sender.follow` reads the receipt (`Receipts.await`) and its true cost becomes `GasPaid`.
+  (`IN_FLIGHT_PER_ACCOUNT`, counted under an advisory lock on the account, waiting up to `SEND_SLOT_WAIT`, and never
+  past 30 s before the operation's swaps' deadline, before failing as `noSlot`, when an agent's legs are decided again);
+  a dropped operation is sent again once with fresh fees. `Sender.follow` reads the receipt (`Receipts.await`, up to
+  `RECEIPT_WAIT`) and its true cost becomes `GasPaid`; an operation is dropped only once it is proven gone
+  (`Receipts.gone`: the bundler doesn't hold it and its nonce is still free or another operation's), and a slow or
+  unreadable receipt keeps it pending (`bluechip.user_ops.unresolved`). Holds (cash, shares, gas) last
+  `Sender.holdFor`: the slot wait, the receipt wait and 5 minutes; a gas hold is priced at the market's fees with its
+  L1 fee (`GasPolicy.maxUsd`), and an agent's trade waits as `unavailable` while ETH's price can't be read.
 
 ### Lanes
 
@@ -495,7 +503,8 @@ is written once each through `ChainFacts`, as a `chain_events` row (partitioned 
 - **`ChainWatch`**: a `control` singleton holding one WebSocket (`BASE_WS_URL`): USDC `Transfer` logs to the accounts'
   addresses (`CHUNK_SIZE` a subscription) and `RecoveryDelayPolicy`'s events. USDC from outside bluechip
   (`isOwnCounterparty`, and not the account's own operation) is also `DepositReceived`. A session subscribes, then
-  backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; new accounts join within seconds; a removed
+  backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; every 30 s it sweeps the blocks since its
+  cursors the same way and moves them only over what a sweep read; new accounts join within seconds; a removed
   log deletes its row and writes `ChainFactReverted`.
 
 Tests run the watch on the devnet over Anvil's `ws://` (`CONFIRMATIONS=0`), and a reorganisation (`anvil_reorg`) only
@@ -547,15 +556,17 @@ the chain, Alto and the server ahead together, as the due recovery's test does.
 
 ### Ledger and performance
 
-Every fill goes to the ledger (`apps/server/src/modules/ledger/`) from `TradeLedger.settle`: its costs (the pool's
-fee, slippage against the trade's Chainlink reference, gas from the receipt), then its stock's lots rebuilt FIFO from
+Every fill goes to the ledger (`apps/server/src/modules/ledger/`) from `TradeLedger.settle`: its costs (its route's
+pools' fees, compounded per hop and weighted per leg (`routeFeePips`; an aggregator's leg counts none), slippage against the trade's Chainlink reference, gas from the receipt), then its stock's lots rebuilt FIFO from
 that stock's fills and adjustments (`replay` in `packages/domain/src/ledger/Lots.ts`), then the day's `pnl_daily` rows.
 The ledger is always a replay, so backfill and repair are the same code (`Ledger.repair`, at startup and hourly).
 
 `Reconciliation` compares an account's balances on chain with its ledger a minute after the chain watch sees its money
 move (`ReconcileOnEvents`), and every account's once a day (`ReconcileSweep`): USDC the watch saw arrive from outside
 (`DepositReceived`) is a deposit (the `deposit` notification), anything else is a flagged adjustment with a
-`balanceUnexplained` alert (`RECONCILE_ENABLED=false` turns the sweep off; tests call `check` and `runDue` per user). `Performance` reads it all for the
+`balanceUnexplained` alert (`RECONCILE_ENABLED=false` turns the sweep off; tests call `check` and `runDue` per user). The
+USDC Circle's paymaster takes for gas is no fill's (`TradeLedger.receiptsOf` leaves its transfers out) and is taken off
+the expected cash from `user_operations` paid `usdc`. `Performance` reads it all for the
 API, the pages and the assistant's read tools. Never compute profit, cost basis or costs anywhere else.
 
 ### Agents and rules

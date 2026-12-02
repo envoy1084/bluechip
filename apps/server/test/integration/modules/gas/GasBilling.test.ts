@@ -1,3 +1,4 @@
+import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import type { Address } from "@bluechip/domain/Ids"
 import { assert, describe, layer } from "@effect/vitest"
@@ -36,7 +37,11 @@ const SPONSORSHIPS = "GET /api/gasManager/policy/policy_test/sponsorships"
 const services = Layer.mergeAll(GasBilling.layer, TestAccounts.layer).pipe(
   Layer.provideMerge(GasPolicy.layer),
   Layer.provideMerge(Layer.mergeAll(Switches.layer, Entitlements.layer)),
-  Layer.provide(ChainDeployment.layerFor("local")),
+  Layer.provide(Layer.mergeAll(
+    ChainDeployment.layerFor("local"),
+    // Never read here: a hold's price (`maxUsd`) is the only thing that reads the chain.
+    Layer.succeed(ChainClient, ChainClient.make("local", "http://127.0.0.1:9"))
+  )),
   Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop, TestHttp.layer))
 )
 

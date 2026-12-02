@@ -10,11 +10,23 @@
 // meter). Alchemy's own bill for each sponsored operation is recorded beside it (`GasBilling`).
 //
 // The month's budget is the user's plan's (`gas.sponsoredUsdPerMonth`), the spend its meter (`gas.sponsoredUsd`).
+import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { ChainError } from "@bluechip/chain/ChainError"
+import { baseFees } from "@bluechip/chain/gas/Fees"
 import { circleUsdcOf } from "@bluechip/chain/gas/Paymasters"
+import { l1Fee } from "@bluechip/chain/market/L1Fee"
+import { ethPriceOrNull } from "@bluechip/chain/market/Prices"
 import { AgentGas } from "@bluechip/domain/agents/Agent"
 import type { DomainEvent } from "@bluechip/domain/events/Catalog"
-import { costUsd, type OperationCost, operationCost, type Sponsorship } from "@bluechip/domain/gas/Costs"
+import {
+  costUsd,
+  maxCostWei,
+  type OperationCost,
+  operationCost,
+  type Sponsorship,
+  usdOfWei
+} from "@bluechip/domain/gas/Costs"
 import {
   DEFAULT_GAS_MODE,
   type GasMode,
@@ -32,7 +44,7 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import type { Log } from "viem"
+import type { Hex, Log } from "viem"
 import { Database, type Executor } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
@@ -68,7 +80,12 @@ export interface RecordedGas extends OperationCost {
   readonly usd: number | null
 }
 
-const SPONSORSHIPS: Readonly<Record<string, Sponsorship>> = {
+/** How `GAS_SPONSORSHIP` sponsors: a value it doesn't know fails at start, never silently sponsoring nothing. */
+export const sponsorshipConfig = Config.Literals(["alchemy-bso", "alchemy-paymaster", "none"], "GAS_SPONSORSHIP").pipe(
+  Config.withDefault("none")
+)
+
+const SPONSORSHIPS: Readonly<Record<Config.Success<typeof sponsorshipConfig>, Sponsorship>> = {
   "alchemy-bso": "bundler",
   "alchemy-paymaster": "paymaster",
   none: "none"
@@ -90,6 +107,19 @@ export class GasPolicy extends Context.Service<GasPolicy, {
     readonly maxUsd: number
     readonly until: DateTime.Utc
   }) => Effect.Effect<GasDecision>
+  /**
+   * The most an operation can cost in dollars, for its hold: its gas limits at the market's fees now (even when a
+   * sponsor's fees are zero), plus its L1 fee estimated from `data` with a tenth to spare. Fails when the fees, the L1
+   * fee or ETH's price can't be read: a hold is never priced at nothing.
+   */
+  readonly maxUsd: (operation: {
+    readonly gasLimits: bigint
+    readonly maxFeePerGas: bigint
+    readonly data: Hex
+    readonly payer: Payer
+  }) => Effect.Effect<number, ChainError>
+  /** Whether the user's agents' trades may be paid in USDC: Circle is here, the plan offers it and the mode allows it. */
+  readonly mayPayUsdc: (userId: UserId) => Effect.Effect<boolean>
   /** Lets go of the operation's hold, when it never went out. */
   readonly release: (key: string) => Effect.Effect<void>
   /**
@@ -122,8 +152,8 @@ export class GasPolicy extends Context.Service<GasPolicy, {
       const analytics = yield* Analytics
       const dailyUsd = yield* Config.Number("SPONSORED_GAS_USD_DAY").pipe(Config.withDefault(500))
       const circle = yield* Config.Boolean("CIRCLE_PAYMASTER").pipe(Config.withDefault(true))
-      const sponsorship = SPONSORSHIPS[yield* Config.String("GAS_SPONSORSHIP").pipe(Config.withDefault("none"))] ??
-        "none"
+      const chain = yield* ChainClient
+      const sponsorship = SPONSORSHIPS[yield* sponsorshipConfig]
       // Paper money's test USDC can't pay Circle's paymaster.
       const usdcAllowed = circle && deployment.gas.circlePaymaster !== null
 
@@ -194,10 +224,40 @@ export class GasPolicy extends Context.Service<GasPolicy, {
         return decided
       })
 
+      const maxUsd = Effect.fn("GasPolicy.maxUsd")(function*(operation: {
+        readonly gasLimits: bigint
+        readonly maxFeePerGas: bigint
+        readonly data: Hex
+        readonly payer: Payer
+      }) {
+        const [block, l1, ethUsd] = yield* Effect.all([
+          chain.use("read the base fee", (client) => client.getBlock()),
+          l1Fee(chain, operation.data),
+          ethPriceOrNull(chain)
+        ], { concurrency: "unbounded" })
+        if (ethUsd === null) return yield* new ChainError({ operation: "read ETH's price", cause: "no price" })
+
+        const market = baseFees(block.baseFeePerGas ?? BigInt(0)).maxFeePerGas
+        const wei = maxCostWei({
+          gasLimits: operation.gasLimits,
+          maxFeePerGas: operation.maxFeePerGas > market ? operation.maxFeePerGas : market,
+          l1Fee: l1 + l1 / BigInt(10),
+          payer: operation.payer
+        })
+        return usdOfWei(wei, ethUsd)
+      })
+
+      const mayPayUsdc = Effect.fn("GasPolicy.mayPayUsdc")(function*(userId: UserId) {
+        if (!(yield* modesOf(userId)).includes("usdcOnly")) return false
+        return (yield* modeOf(db, userId).pipe(Effect.orDie)) !== "sponsoredOnly"
+      })
+
       const release = (key: string) =>
         db.delete(gasReservations).where(eq(gasReservations.key, key)).pipe(Effect.orDie, Effect.asVoid)
 
       // A charge on its meter, the day's sponsored count and `GasPaid`: the person's cash or bluechip's sponsorship.
+      // Once per operation: the caller holds its row locked, and a charge already on a meter is never booked again
+      // (a receipt followed twice, or a bill for one recorded already).
       const book = Effect.fnUntraced(function*(tx: Executor, paid: {
         readonly userId: UserId
         readonly userOpHash: string
@@ -205,6 +265,13 @@ export class GasPolicy extends Context.Service<GasPolicy, {
         readonly usd: number
         readonly gasUsed: bigint
       }) {
+        const [booked] = yield* tx.select({ id: usageEvents.id }).from(usageEvents).where(and(
+          eq(usageEvents.userId, paid.userId as `user_${string}`),
+          eq(usageEvents.fact, paid.userOpHash),
+          inArray(usageEvents.meter, ["gas.sponsoredUsd", "gas.usdcUsd"])
+        )).pipe(Effect.orDie)
+        if (booked !== undefined) return
+
         yield* entitlements.consume(
           paid.userId,
           paid.payer === "sponsored" ? "gas.sponsoredUsd" : "gas.usdcUsd",
@@ -227,11 +294,16 @@ export class GasPolicy extends Context.Service<GasPolicy, {
         }, { userId: paid.userId, account: null })
       })
 
-      const record = Effect.fn("GasPolicy.record")(function*(tx: Executor, operation: IncludedOperation) {
+      const record = Effect.fn("GasPolicy.record")(function*(executor: Executor, operation: IncludedOperation) {
+        return yield* executor.transaction((tx) => recordIn(tx, operation)).pipe(Effect.orDie)
+      })
+
+      const recordIn = Effect.fnUntraced(function*(tx: Executor, operation: IncludedOperation) {
         const { included } = operation
         const userOpHash = included.userOpHash
+        // Locked: two runners following the same receipt book it once (`book`).
         const [row] = yield* tx.select({ payer: userOperations.payer }).from(userOperations)
-          .where(eq(userOperations.hash, userOpHash)).pipe(Effect.orDie)
+          .where(eq(userOperations.hash, userOpHash)).for("update").pipe(Effect.orDie)
         const decided = row?.payer ?? "sponsored"
         const circle = deployment.gas.circlePaymaster
         const cost = operationCost({
@@ -351,7 +423,7 @@ export class GasPolicy extends Context.Service<GasPolicy, {
         return { sponsoredUsd: day?.usd ?? 0, capUsd: dailyUsd }
       })
 
-      return GasPolicy.of({ decide, release, record, billed, laneMonth, setting, change, today })
+      return GasPolicy.of({ decide, maxUsd, mayPayUsdc, release, record, billed, laneMonth, setting, change, today })
     })
   )
 }
