@@ -10,7 +10,7 @@
     "@effect/platform-node": "catalog:",
     "@namera-ai/contracts": "catalog:",
     "effect": "catalog:",
-    "glob": "14.0.7",
+    "glob": "15.0.0",
     "madge": "8.0.0",
     "prool": "0.3.0",
     "viem": "catalog:"

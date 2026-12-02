@@ -10,7 +10,7 @@ catalog:
   "@namera-ai/sdk": "2.0.0-rc.1"
   "@effect/platform-node": "4.1.5"
   "@simplewebauthn/server": "14.1.0"
-  "@tanstack/react-hotkeys": "0.29.3"
+  "@tanstack/react-hotkeys": "0.29.6"
   "@tanstack/react-pacer": "0.24.1"
   "@types/node": "26.6.11"
   "@types/react": "19.3.3"
