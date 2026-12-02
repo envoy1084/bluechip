@@ -32,8 +32,11 @@ import { AgentExecutor } from "./AgentExecutor.ts"
 import { AccountDesk, deskOf, ExecuteIntent } from "./Desk.ts"
 import { type IntentInput, type IntentRow, IntentStore, toIntent } from "./IntentStore.ts"
 
-/** Trades asked for together: yours (`agentId` null) or one of your agents', one per stock. */
-export type PlanInput = Omit<IntentInput, "leg" | "batch" | "dedupeKey" | "ask"> & {
+/**
+ * Trades asked for together: yours (`agentId` null) or one of your agents', one per stock. `ask` makes an agent's
+ * trades wait for your approval even within its rules (the assistant's, after it read outside text).
+ */
+export type PlanInput = Omit<IntentInput, "leg" | "batch" | "dedupeKey"> & {
   readonly legs: ReadonlyArray<Leg>
 }
 

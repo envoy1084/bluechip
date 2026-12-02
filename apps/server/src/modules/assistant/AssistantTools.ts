@@ -42,7 +42,7 @@ import { AgentRequests } from "../agents/AgentRequests.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { Automations } from "../automations/Automations.ts"
-import { Intents } from "../intents/Intents.ts"
+import { Intents, type PlanInput } from "../intents/Intents.ts"
 import { AgentJournal } from "../journal/AgentJournal.ts"
 import { Knowledge } from "../knowledge/Knowledge.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
@@ -213,14 +213,13 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
     const callId = toolCallId ?? randomUUID()
     const untrusted = agentId === null ? null : yield* caller.untrustedBefore(toolCallId)
     const changes = yield* live.subscribe(caller.id)
-    const plan = {
+    const plan: PlanInput = {
       requestId: `assistant:${callId}`,
       agentId,
       legs,
       reason,
       source: caller.source,
       sourceId: caller.conversationId ?? undefined,
-      // `createPlan` hands every leg's input to `create`, which keeps `ask`.
       ask: untrusted !== null
     }
 
