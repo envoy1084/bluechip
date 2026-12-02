@@ -52,6 +52,7 @@ function ChangeAgain(
           <PasskeyButton
             size="lg"
             doneLabel="Sent"
+            errorMessage={null}
             onAuthenticate={async () =>
               onSent(
                 await sign(() =>

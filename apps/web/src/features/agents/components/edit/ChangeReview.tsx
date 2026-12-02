@@ -82,6 +82,7 @@ export function ChangeReview(
         size="lg"
         disabled={check === undefined || problems.length > 0 || shown.length === 0}
         doneLabel="Sent"
+        errorMessage={null}
         onAuthenticate={async () =>
           onSent(
             await sign(() =>

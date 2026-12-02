@@ -7,7 +7,8 @@ import { formatMoney } from "@bluechip/ui/lib/format"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
 import { usdcDollars } from "../../../../lib/amounts.ts"
-import { type PasskeyProblem, passkeyProblem } from "../../../../lib/passkeyProblem.ts"
+import { track } from "../../../../lib/analytics.ts"
+import { type ConfirmProblem, confirmProblem } from "../../../../lib/confirmProblem.ts"
 import { confirmWithdrawalAtom } from "../../atoms/funding.ts"
 
 /** Exactly what Face ID approves: the amount, every character of the address, and that a first send sets up the account. */
@@ -19,7 +20,8 @@ export function WithdrawReview(
   }>
 ) {
   const confirm = useAtomSet(confirmWithdrawalAtom, { mode: "promise" })
-  const [problem, setProblem] = useState<PasskeyProblem | null>(null)
+  const [problem, setProblem] = useState<ConfirmProblem | null>(null)
+  const [busy, setBusy] = useState(false)
   const { amount, to } = request.withdrawal
 
   return (
@@ -41,10 +43,10 @@ export function WithdrawReview(
         </Alert>
       )}
 
-      {problem === null ? null : problem.cancelled ?
+      {problem === null ? null : problem.outcome === "cancelled" ?
         <output className="block text-label text-g-600">{problem.text}</output> :
         (
-          <Alert variant="destructive">
+          <Alert variant={problem.outcome === "unknown" ? "warning" : "destructive"}>
             <AlertDescription>{problem.text}</AlertDescription>
           </Alert>
         )}
@@ -52,17 +54,24 @@ export function WithdrawReview(
       <PasskeyButton
         size="lg"
         doneLabel="Sent"
+        errorMessage={null}
         onAuthenticate={() => {
           setProblem(null)
+          setBusy(true)
           return confirm({ id: request.id, options: request.options }).then(onSent, (error: unknown) => {
-            setProblem(passkeyProblem(error, "Your cash is where it was."))
+            const failed = confirmProblem(error, { what: "The withdrawal", nothing: "Your cash is where it was." })
+            if (failed.outcome === "unknown") track({ _tag: "confirm_outcome_unknown", flow: "withdrawal" })
+            setProblem(failed)
             throw error
-          })
+          }).finally(() => setBusy(false))
         }}
       >
         Withdraw with Face ID
       </PasskeyButton>
-      <Button variant="ghost" onClick={onBack}>Change amount or address</Button>
+      {/* Changing the amount or address mid-send, or once a send may have gone, would start a second withdrawal. */}
+      <Button variant="ghost" disabled={busy || problem?.outcome === "unknown"} onClick={onBack}>
+        Change amount or address
+      </Button>
     </div>
   )
 }
