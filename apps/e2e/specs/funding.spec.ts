@@ -143,8 +143,10 @@ test.describe("withdraw", () => {
 
     await dialog.getByRole("button", { name: "Withdraw with Face ID" }).click()
 
-    await expect(dialog.getByText("Face ID didn't work. Try again.")).toBeVisible()
+    await expect(dialog.getByText("You cancelled Face ID. Your cash is where it was.")).toBeVisible()
+    await expect(dialog.getByText("Face ID didn't work. Try again.")).toBeHidden()
     await expect(dialog.getByRole("button", { name: "Try Face ID again" })).toBeVisible()
+    await expect(dialog.getByRole("button", { name: "Change amount or address" })).toBeEnabled()
     expect(confirms).toEqual([])
     await dialog.getByRole("button", { name: "Close" }).click()
     await expect(page.getByRole("region", { name: "Withdrawals" })).toContainText("No withdrawals yet.")

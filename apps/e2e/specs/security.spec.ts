@@ -55,7 +55,7 @@ test.describe("security: passkeys", () => {
     await expect(page.getByRole("heading", { name: "The passkey is removed" })).toBeVisible()
   })
 
-  test("a cancelled Face ID adds nothing and says so", async ({ page, authenticator, funded: _funded }) => {
+  test("a cancelled Face ID adds nothing, and says the passkey it made signs for nothing", async ({ page, authenticator, funded: _funded }) => {
     await addAuthenticator(page, { transport: "usb" })
     await page.goto("/settings/security")
     await authenticator.setVerified(false)
@@ -63,7 +63,10 @@ test.describe("security: passkeys", () => {
     await page.getByRole("button", { name: "Add a passkey" }).click()
     await page.getByRole("button", { name: "Add with Face ID" }).click()
 
-    await expect(page.getByRole("alertdialog")).toContainText("Nothing changed")
+    const dialog = page.getByRole("alertdialog")
+    await expect(dialog).toContainText("You cancelled Face ID. Nothing changed.")
+    // The hardware key made the passkey before Face ID was cancelled on the owner change.
+    await expect(dialog).toContainText(/The new passkey (signs for nothing|is still on your device)/)
     await authenticator.setVerified(true)
   })
 })
@@ -90,6 +93,7 @@ test.describe("security: devices", () => {
     await expect(devices.getByRole("button", { name: /^Sign out (?!others)/ })).toHaveCount(1)
     await devices.getByRole("button", { name: "Sign out others" }).click()
 
+    await expect(page.getByText("Every other device is signed out")).toBeVisible()
     await expect(devices.getByRole("button", { name: /^Sign out (?!others)/ })).toHaveCount(0)
     await other.reload()
     await expect(other).toHaveURL(/\/welcome$/)

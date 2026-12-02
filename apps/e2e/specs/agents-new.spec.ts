@@ -290,7 +290,8 @@ test.describe("new agent: lock with Face ID", () => {
     await expect(page.getByRole("alert")).toHaveText(
       "You cancelled Face ID. Nothing changed."
     )
-    await expect(page.getByText("Face ID didn't work. Try again.")).toBeVisible()
+    // The step says why itself, so the button adds no line of its own.
+    await expect(page.getByText("Face ID didn't work. Try again.")).toBeHidden()
     await expect(page.getByRole("textbox", { name: "Name" })).toBeDisabled()
     await expect(page.getByText("Saved with its draft. Edit the rules to change it.")).toBeVisible()
 
@@ -305,7 +306,7 @@ test.describe("new agent: lock with Face ID", () => {
     await page.getByRole("button", { name: "Review" }).click()
     await authenticator.setVerified(false)
     await page.getByRole("button", { name: "Lock these rules with Face ID" }).click()
-    await expect(page.getByText("Face ID didn't work. Try again.")).toBeVisible()
+    await expect(page.getByRole("alert")).toHaveText("You cancelled Face ID. Nothing changed.")
 
     await page.getByRole("button", { name: "Back to rules" }).click()
 
