@@ -14,7 +14,8 @@ import { ApprovalRequest } from "./ApprovalRequest.tsx"
 
 /**
  * Every agent's trade waiting for your Face ID, newest first. One you approve or decline here stays until you press
- * Done, so you can watch it land even after it leaves the server's list. With `shortcuts`, the newest card answers
+ * Done, so you can watch it land even after it leaves the server's list; one where nothing was sent after all (Face
+ * ID closed, a refusal) follows the list again. With `shortcuts`, the newest card answers
  * the approve and decline keys.
  */
 export function ApprovalsList({ shortcuts = false }: Readonly<{ shortcuts?: boolean }>) {
@@ -69,6 +70,7 @@ export function ApprovalsList({ shortcuts = false }: Readonly<{ shortcuts?: bool
             shortcuts={shortcuts && index === 0}
             onHandled={() =>
               setHandled((kept) => kept.some((done) => done.intent.id === group.intent.id) ? kept : [...kept, group])}
+            onReleased={() => setHandled((kept) => kept.filter((done) => done.intent.id !== group.intent.id))}
             onDone={() => setHandled((kept) => kept.filter((done) => done.intent.id !== group.intent.id))}
           />
         </li>

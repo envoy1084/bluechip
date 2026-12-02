@@ -19,6 +19,7 @@ const FLOWS: ReadonlyArray<readonly [string, ApprovalFlow]> = [
   ["Waiting", "waiting"],
   ["Cancelled", "cancelled"],
   ["Changed", "failed"],
+  ["No answer", "unknown"],
   ["Filled", "filled"]
 ]
 

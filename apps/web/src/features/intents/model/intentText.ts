@@ -54,6 +54,15 @@ export const intentProblem = (error: unknown, side: TradeSide): string => {
   return tradeProblem(error, side)
 }
 
+/**
+ * The trades declining all of a plan left waiting, each in words ("Buy $50 of Apple"): they still wait for you, so
+ * try again.
+ */
+export const stillWaitingText = (trades: ReadonlyArray<string>): string =>
+  trades.length === 1 ?
+    `${trades[0]} still waits for you: declining it didn't go through. Try again.` :
+    `${trades.length} trades still wait for you: ${trades.join(", ")}. Declining them didn't go through, so try again.`
+
 /** "2 trades wait for your approval", or that nothing does: said this way wherever approvals are counted. */
 export const waitingText = (count: number) =>
   count === 0 ?

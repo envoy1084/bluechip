@@ -31,8 +31,19 @@ export interface Approval {
   readonly expires: string
 }
 
-/** Where the approval is: waiting, Face ID on its way, cancelled or failed, approved and landing, or declined. */
-export type ApprovalFlow = "waiting" | "signing" | "cancelled" | "failed" | "sending" | "filled" | "declined"
+/**
+ * Where the approval is: waiting, Face ID on its way, cancelled or failed, no answer after Face ID (`unknown`),
+ * approved and landing, or declined.
+ */
+export type ApprovalFlow =
+  | "waiting"
+  | "signing"
+  | "cancelled"
+  | "failed"
+  | "unknown"
+  | "sending"
+  | "filled"
+  | "declined"
 
 /** The card for `approval` in `flow`; pressing its buttons moves it on. */
 export function ApprovalRequest(
@@ -74,6 +85,21 @@ export function ApprovalRequest(
               }
               : {})}
           />
+        ) :
+        flow === "unknown" ?
+        (
+          <div className="grid gap-3">
+            <Alert variant="warning">
+              <AlertDescription>
+                We didn't hear back after Face ID, so we can't tell yet whether the trade went through. Check Activity
+                before you try again.
+              </AlertDescription>
+            </Alert>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" size="sm">Open Activity</Button>
+              <Button variant="ghost" size="sm" onClick={() => setFlow("waiting")}>Done</Button>
+            </div>
+          </div>
         ) :
         flow === "declined" ?
         (

@@ -28,6 +28,13 @@ export const WEB_EVENTS = [
     step: Schema.Literals(["create", "get"]),
     reason: Schema.Literals(["cancelled", "not_allowed", "timeout", "unsupported"])
   }),
+  /**
+   * No answer came after Face ID signed (the connection dropped, an answer that couldn't be read), so whether it was
+   * sent isn't known yet: the server's own events say what happened. By what was being confirmed.
+   */
+  Schema.TaggedStruct("confirm_outcome_unknown", {
+    flow: Schema.Literals(["trade", "approval", "withdrawal"])
+  }),
 
   // Onboarding and funding
   Schema.TaggedStruct("welcome_step_viewed", { step: Schema.String }),
