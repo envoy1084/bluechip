@@ -274,6 +274,11 @@ export const ReconcileUnexplained = counter(
   "Balance changes the ledger can't explain",
   ["asset"]
 )
+export const ReconcileGasInUsdc = counter(
+  "bluechip.reconcile.gas_in_usdc",
+  "{account}",
+  "Accounts reconciled with the USDC Circle's paymaster took for their gas taken off their expected cash"
+)
 export const UsersSignedUp = counter("bluechip.users.signed_up", "{user}", "Sign-ups")
 export const UsersSignedIn = counter("bluechip.users.signed_in", "{sign_in}", "Sign-ins", ["method", "outcome"])
 export const UsersEligibility = counter("bluechip.users.eligibility", "{answer}", "Eligibility answers", ["answer"])
@@ -445,6 +450,18 @@ export const UserOpsOutcome = counter("bluechip.user_ops.outcome", "{op}", "How 
   "outcome"
 ])
 export const UserOpsResent = counter("bluechip.user_ops.resent", "{op}", "Agents' operations sent again after a drop")
+export const UserOpsUnresolved = counter(
+  "bluechip.user_ops.unresolved",
+  "{check}",
+  "Looks at an operation that found it neither included nor gone, so it was kept pending",
+  ["kind", "executor"]
+)
+export const ReservationsHeld = counter(
+  "bluechip.reservations.held",
+  "{hold}",
+  "Cash and shares asked to be held for an operation (an agent's, or one you signed), and whether they were there",
+  ["holder", "outcome"]
+)
 export const GasPrice = gauge("bluechip.gas.price", "gwei", "Base's gas price")
 export const WorkflowDuration = histogram(
   "bluechip.engine.workflow.duration",

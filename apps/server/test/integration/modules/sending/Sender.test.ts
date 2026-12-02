@@ -8,6 +8,8 @@ import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import { TestAgents } from "@bluechip/devnet/TestAgents"
 import { assert, describe, layer } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as RateLimiter from "effect/persistence/RateLimiter"
@@ -33,7 +35,8 @@ layer(
       return ConfigProvider.layer(ConfigProvider.fromEnvRecord({
         BUNDLER_URL: devnet.bundlerUrl,
         CONFIRMATIONS: "0",
-        SEND_SLOT_WAIT: "2 seconds"
+        SEND_SLOT_WAIT: "2 seconds",
+        RECEIPT_WAIT: "1 second"
       }))
     }))),
     Layer.provideMerge(DevnetTest.layer)
@@ -65,9 +68,89 @@ layer(
 
         assert.deepStrictEqual([failed.reason, yield* Ref.get(sends)], ["noSlot", 4])
       }))
+
+    it.effect("five operations of one account at once, on five lanes: four sent, one finds no slot", () =>
+      Effect.gen(function*() {
+        const { address, userId } = yield* (yield* TestAccounts).make()
+        const sender = yield* Sender
+        const sends = yield* Ref.make(0)
+
+        const results = yield* Effect.forEach(
+          [1, 2, 3, 4, 5],
+          (n) => sender.submit(outgoing({ userId, account: address, n }, sends)).pipe(Effect.result),
+          { concurrency: "unbounded" }
+        )
+
+        assert.deepStrictEqual(
+          [results.filter((result) => result._tag === "Failure").length, yield* Ref.get(sends)],
+          [1, 4]
+        )
+      }))
+
+    it.effect("an operation whose deadline is already near: no slot waited for, not sent", () =>
+      Effect.gen(function*() {
+        const { address, userId } = yield* (yield* TestAccounts).make()
+        const sender = yield* Sender
+        const sends = yield* Ref.make(0)
+        for (const n of [1, 2, 3, 4]) yield* sender.submit(outgoing({ userId, account: address, n }, sends))
+
+        const failed = yield* sender.submit({
+          ...outgoing({ userId, account: address, n: 5 }, sends),
+          deadline: DateTime.add(yield* DateTime.now, { seconds: 10 })
+        }).pipe(Effect.flip, Effect.timed)
+
+        assert.deepStrictEqual([failed[1].reason, Duration.toSeconds(failed[0]) < 1], ["noSlot", true])
+      }))
   })
 
   describe("follow", () => {
+    it.effect("an operation the bundler never had, its nonce still free: dropped", () =>
+      Effect.gen(function*() {
+        const { address, userId } = yield* (yield* TestAccounts).make()
+        const sender = yield* Sender
+        const once = outgoing({ userId, account: address, n: 1 }, yield* Ref.make(0))
+        yield* sender.submit(once)
+
+        const followed = yield* sender.follow(once.hash)
+
+        assert.deepStrictEqual(followed, { _tag: "Dropped" })
+      }))
+
+    it.effect("an operation whose nonce another operation took: dropped", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const chain = yield* ChainClient
+        yield* devnet.alignPools
+        const agent = yield* (yield* TestAgents).make({ spec: nvdaAgent, funds: { USDC: 100_000_000n } })
+        const { userId } = yield* (yield* TestAccounts).make(agent.account)
+        const quoted = yield* quoteExactIn(chain, {
+          pool: localDeployment.stocks.find((stock) => stock.symbol === "NVDA")!.pool!.address,
+          tokenIn: localDeployment.usdc,
+          amountIn: 10_000_000n
+        })
+        const sent = yield* agent.send(
+          singleCalls(localDeployment, {
+            tokenIn: "USDC",
+            tokenOut: "NVDA",
+            amountIn: 10_000_000n,
+            minOut: (quoted * 99n) / 100n,
+            recipient: agent.account,
+            deadline: 2n ** 40n
+          }),
+          { callGasLimit: guardedCallGas(["single"], "traded") }
+        )
+        const replaced = {
+          ...outgoing({ userId, account: agent.account, n: 1 }, yield* Ref.make(0)),
+          nonce: sent.nonce
+        }
+        const sender = yield* Sender
+        yield* sender.submit(replaced)
+
+        const followed = yield* sender.follow(replaced.hash)
+
+        assert.deepStrictEqual(followed, { _tag: "Dropped" })
+      }))
+
     it.effect("an agent's buy: included, with what its gas cost", () =>
       Effect.gen(function*() {
         const devnet = yield* Devnet
