@@ -19,9 +19,10 @@ import { sessionAfter } from "./session.ts"
 /** The header that names the session replay a request comes from, so the server's events and spans link to it. */
 const replaySessionHeader = "x-bluechip-replay-session"
 
-// `/api/<group>/…`: the endpoint group, for `api_error`. The live stream's drops are reconnects, not errors.
+// `/api/<group>/…`: the endpoint group, for `api_error`. The live stream's drops are reconnects, not errors. A request
+// to the page's own origin (no `VITE_API_URL`) has a relative URL, read against any base for its path.
 const reportApiError = (url: string, error: string) => {
-  const group = new URL(url).pathname.split("/")[2] ?? "unknown"
+  const group = new URL(url, "http://localhost").pathname.split("/")[2] ?? "unknown"
   if (group !== "events") track({ _tag: "api_error", endpoint_group: group, error })
 }
 
