@@ -8,13 +8,13 @@ import type { Address, AgentId, IntentId, TradeId, TxHash, UserId } from "@bluec
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { bpsBetween, Price, priceOf, Shares, Usdc } from "@bluechip/domain/market/Units"
 import { Trade, transition } from "@bluechip/domain/trading/Trade"
-import { and, count as countRows, eq } from "drizzle-orm"
+import { and, count as countRows, eq, inArray } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
-import type { Hex } from "viem"
+import { type Hex, isAddressEqual, type Log } from "viem"
 import { Database, type Transaction } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
@@ -62,8 +62,10 @@ export const toTrade = (row: TradeRow) =>
 
 /** Every trade sent, by its owner or an agent: recorded when it is sent, settled from its receipt. */
 export class TradeLedger extends Context.Service<TradeLedger, {
-  /** Records a trade just sent. */
+  /** Records a trade about to be sent. */
   readonly record: (trade: typeof trades.$inferInsert) => Effect.Effect<TradeRow>
+  /** The bundler took a trade recorded as `sending`: it is `confirming`; `undefined` when it had moved on already. */
+  readonly accept: (row: TradeRow) => Effect.Effect<TradeRow | undefined>
   /** The trade with this id. */
   readonly row: (id: string) => Effect.Effect<TradeRow | undefined>
   /** The owner's trade with this id. */
@@ -71,7 +73,8 @@ export class TradeLedger extends Context.Service<TradeLedger, {
   /**
    * Records how a sent trade ended, from its receipt (`undefined` when none came), in the caller's transaction:
    * filled with exactly what moved (read from the logs), with its intent's `IntentSettled` (its gas as recorded), or
-   * failed (the money stays). Returns the trade as saved, or `undefined` when it had already ended; call
+   * failed (the money stays). Only a trade still `sending` or `confirming` in the database is settled, so two runners
+   * following one receipt settle it once. Returns the trade as saved, or `undefined` when it had already ended; call
    * `told` with it once the transaction commits.
    */
   readonly settle: (
@@ -102,6 +105,12 @@ export class TradeLedger extends Context.Service<TradeLedger, {
       const record = Effect.fn("TradeLedger.record")(function*(trade: typeof trades.$inferInsert) {
         const [row] = yield* db.insert(trades).values(trade).returning().pipe(Effect.orDie)
         return row!
+      })
+
+      const accept = Effect.fn("TradeLedger.accept")(function*(trade: TradeRow) {
+        const [row] = yield* db.update(trades).set({ status: "confirming" })
+          .where(and(eq(trades.id, trade.id), eq(trades.status, "sending"))).returning().pipe(Effect.orDie)
+        return row
       })
 
       const row = Effect.fn("TradeLedger.row")(function*(id: string) {
@@ -210,8 +219,17 @@ export class TradeLedger extends Context.Service<TradeLedger, {
           : { tokenIn: stock.token, tokenOut: deployment.usdc }
       }
 
+      // The USDC Circle's paymaster takes for gas (and gives back) is no trade's: it's the operation's gas, recorded by
+      // `GasPolicy.record`.
+      const paymaster = deployment.gas.circlePaymaster
+      const isGasPayment = (log: Log) => {
+        if (paymaster === null || !isAddressEqual(log.address, deployment.usdc) || log.topics.length < 3) return false
+        const [, from, to] = log.topics
+        return [from, to].some((topic) => topic !== undefined && isAddressEqual(`0x${topic.slice(26)}`, paymaster))
+      }
+
       const receiptsOf = (receipt: Receipt, rows: ReadonlyArray<TradeRow>, account: Hex) => {
-        const logs = fillLogsOf(receipt.logs, rows.map(tokensOf), account)
+        const logs = fillLogsOf(receipt.logs.filter((log) => !isGasPayment(log)), rows.map(tokensOf), account)
         return rows.map((_, index) => ({ ...shareOf(receipt, index, rows.length), logs: logs[index]! }))
       }
 
@@ -244,19 +262,22 @@ export class TradeLedger extends Context.Service<TradeLedger, {
             txHash: receipt?.txHash ?? null,
             settledAt: yield* DateTime.now,
             ...filled
-          }).where(eq(trades.id, row.id)).returning().pipe(Effect.orDie)
+          }).where(and(eq(trades.id, row.id), inArray(trades.status, ["sending", "confirming"]))).returning().pipe(
+            Effect.orDie
+          )
+          if (updated === undefined) return undefined
 
-          if (updated!.status === "filled" && updated!.intentId !== null) {
+          if (updated.status === "filled" && updated.intentId !== null) {
             yield* events.append(tx, {
               _tag: "IntentSettled",
-              intentId: updated!.intentId as IntentId,
-              tradeId: updated!.id as TradeId,
-              amountIn: updated!.side === "buy" ? updated!.usdc : updated!.shares,
-              amountOut: updated!.side === "buy" ? updated!.shares : updated!.usdc,
+              intentId: updated.intentId as IntentId,
+              tradeId: updated.id as TradeId,
+              amountIn: updated.side === "buy" ? updated.usdc : updated.shares,
+              amountOut: updated.side === "buy" ? updated.shares : updated.usdc,
               gasUsd: receipt?.gas.usd ?? 0
             }, { userId: row.userId as UserId, account: account as Address })
           }
-          return updated!
+          return updated
         }
       )
 
@@ -276,7 +297,7 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         }
       )
 
-      return TradeLedger.of({ record, row, find, settle, receiptsOf, told })
+      return TradeLedger.of({ record, accept, row, find, settle, receiptsOf, told })
     })
   )
 }

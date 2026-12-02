@@ -1,6 +1,7 @@
 import { Decision, Leg } from "@bluechip/domain/intents/Intent"
 import { Route, RoutePlan } from "@bluechip/domain/trading/Route"
-import { boolean, index, integer, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
+import { boolean, check, index, integer, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core"
 import * as Schema from "effect/Schema"
 import { dateTimeUtc, jsonbSchema, typeId, units } from "../../platform/db/columns.ts"
 import { users } from "../accounts/tables.ts"
@@ -65,19 +66,26 @@ export const intents = pgTable("intents", {
 ])
 
 /**
- * Cash and shares promised to intents in flight, one row per intent and asset (`Reservations`): a buy's USDC, a sale's
- * shares, until its receipt, its drop or `until`.
+ * Cash and shares promised to operations in flight, one row per holder and asset (`Reservations`): an agent's
+ * operation holds under its first intent, one you signed (your trades, a withdrawal) under its signing request. A
+ * buy's USDC, a sale's shares, a withdrawal's USDC, until its receipt, its drop or `until`.
  */
 export const reservations = pgTable("reservations", {
-  intentId: typeId("intent")("intent_id").notNull().references(() => intents.id, { onDelete: "cascade" }),
+  intentId: typeId("intent")("intent_id").references(() => intents.id, { onDelete: "cascade" }),
+  signingRequestId: typeId("signing")("signing_request_id"),
   userId: typeId("user")("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   asset: text("asset").notNull(),
   amount: units("amount").notNull(),
   until: dateTimeUtc("until").notNull(),
   createdAt: dateTimeUtc("created_at").notNull()
 }, (table) => [
-  primaryKey({ columns: [table.intentId, table.asset] }),
-  index("reservations_user_asset_idx").on(table.userId, table.asset)
+  uniqueIndex("reservations_intent_asset_idx").on(table.intentId, table.asset),
+  uniqueIndex("reservations_signing_request_asset_idx").on(table.signingRequestId, table.asset),
+  index("reservations_user_asset_idx").on(table.userId, table.asset),
+  check(
+    "reservations_one_holder",
+    sql`(${table.intentId} is null) <> (${table.signingRequestId} is null)`
+  )
 ])
 
 /**
