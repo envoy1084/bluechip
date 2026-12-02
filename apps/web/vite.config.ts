@@ -113,7 +113,17 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       tanstackStart({
         pages: pages.map(({ path }) => ({ path })),
-        prerender: { enabled: true, crawlLinks: false, autoStaticPathsDiscovery: false, failOnError: true },
+        // A busy build machine (Dokploy builds the server's image beside it) can leave the preview server briefly
+        // unanswering: a few pages at a time, each tried again before the build fails.
+        prerender: {
+          enabled: true,
+          crawlLinks: false,
+          autoStaticPathsDiscovery: false,
+          failOnError: true,
+          concurrency: 4,
+          retryCount: 3,
+          retryDelay: 2000
+        },
         // The shell renders the root route alone, masked as a signed-in page: the landing's own path would be taken
         // as the page already prerendered.
         spa: { enabled: true, maskPath: "/home", prerender: { outputPath: "/_shell.html", crawlLinks: false } }
