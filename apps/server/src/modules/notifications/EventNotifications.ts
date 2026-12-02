@@ -30,7 +30,9 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as Schedule from "effect/Schedule"
 import { type Consumer, EventConsumers } from "../../platform/eventlog/EventConsumers.ts"
+import { count, EventsSetAside } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
 import { Sessions } from "../auth/Sessions.ts"
@@ -248,18 +250,26 @@ export const notificationsConsumer: Consumer<Requirements> = {
   handle: Effect.fnUntraced(function*(envelope) {
     if (envelope.userId === null) return
     const userId = envelope.userId as UserId
-    // A notification never holds up the events behind it: one whose record can't be read is left out, with a warning.
+    const notifications = yield* Notifications
+    // A notification never holds up the events behind it: one that can't be drafted, or still can't be stored after
+    // a few tries, is set aside with a warning and counted.
+    const setAside = (message: string) => (cause: unknown) =>
+      Effect.logWarning(message, cause).pipe(
+        Effect.annotateLogs({ event: envelope.event._tag, eventId: envelope.id }),
+        Effect.andThen(count(EventsSetAside, { group: NOTIFICATIONS_GROUP }))
+      )
+
     const draft = yield* draftOf(envelope, userId).pipe(
       Effect.catchCause((cause) =>
-        Effect.as(
-          Effect.logWarning("A notification couldn't be drafted from its event", cause).pipe(
-            Effect.annotateLogs({ event: envelope.event._tag, eventId: envelope.id })
-          ),
-          undefined
-        )
+        Effect.as(setAside("A notification couldn't be drafted from its event")(cause), undefined)
       )
     )
-    if (draft !== undefined) yield* (yield* Notifications).add(userId, draft)
+    if (draft === undefined) return
+    yield* notifications.add(userId, draft).pipe(
+      Effect.sandbox,
+      Effect.retry({ schedule: Schedule.exponential("100 millis"), times: 2 }),
+      Effect.catch(setAside("A notification couldn't be stored"))
+    )
   })
 }
 
