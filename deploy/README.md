@@ -47,6 +47,17 @@ Paste `deploy/.env.paper` into its Environment tab, leaving out `BASESCAN_API_KE
 `PGBOUNCER_DB_HOST` to its internal host and keep **Isolated Deployment** off, so the server reaches it on
 `dokploy-network`.
 
+The databases' URLs have no defaults:
+
+- `DATABASE_URL`: the server's own user (`bluechip_server`) through PgBouncer at
+  `bluechip-pgbouncer:6432`, never `pgbouncer:6432`. Every project's services share `dokploy-network`, where
+  `pgbouncer` (and `server`) may answer from another deployment; `bluechip-pgbouncer` is an alias on this project's
+  own network only.
+- `MIGRATION_DATABASE_URL`: the tables' owner (`bluechip`). In production the server refuses to start when
+  `DATABASE_URL` is the owner too, since the owner may rewrite the append-only logs.
+- `NETWORK` (`sepolia` or `base`): required in production, where the server refuses to start without it, or when
+  `BASE_RPC_URL`'s node is on another chain.
+
 Domains tab, HTTPS with Let's Encrypt:
 
 - service **web**, `paper.bluechip.markets`, port **80**;
@@ -75,8 +86,16 @@ one-time link where they enroll a passkey of their own.
   and the operator key outside the VPS: a restore is useless without the first.
 - **Logs** are JSON on stdout (the Logs tab), and go to Axiom with `AXIOM_*` set.
 - **Scaling**: one or two copies of `ROLE=all` to start. Later, split the server into a service per role (`api`,
-  `trading`, `automations`, `assistant`, `notify`, `control`; `apps/server/src/roles/`), each with its own
-  `RUNNER_HOST`, all on the same databases. Only `api` takes the domain.
+  `trading`, `automations`, `assistant`, `notify`, `control`; `apps/server/src/roles/`), all on the same databases.
+  Only `api` takes the domain. Each copy registers its container's own address with the engine (leave `RUNNER_HOST`
+  unset; set it only where a container's first address isn't one the other copies reach). Telegram's webhook is
+  registered by whichever copy hosts the singletons (`control`, or `all`).
+- **Client addresses**: rate limits and the audit log read the client's address from `X-Forwarded-For`, the entry
+  written by the nearest trusted proxy: `TRUSTED_PROXY_HOPS` is how many proxies in front of the server append to
+  it, 1 by default (Traefik, which drops what an untrusted client sent). Behind Cloudflare's proxy and Traefik, set
+  2 and trust Cloudflare's addresses in Traefik's `forwardedHeaders`; with no proxy, 0 (the socket's address).
+- **Request sizes**: the server refuses a body over 256 KiB (`413`), except the web app's telemetry batches (1 MiB,
+  4 MiB unzipped). `/api/openapi.json` and `/api/docs` are served only outside production.
 
 ## 6. The landing until mainnet
 

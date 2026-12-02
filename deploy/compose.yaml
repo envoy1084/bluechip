@@ -44,15 +44,16 @@ services:
       ROLE: all
       # The server's own public origin (the Telegram webhook's), the one the web build calls.
       API_ORIGIN: ${VITE_API_URL:?set VITE_API_URL to the server's domain (https://paper-api.bluechip.markets)}
-      # The app's database through PgBouncer; the engine's directly (its shard locks are rows, but it keeps its own
-      # connections apart from the app's pool).
-      DATABASE_URL: ${DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@pgbouncer:6432/bluechip}
+      # The app's database through PgBouncer (at its alias on this project's network, bluechip-pgbouncer), as the
+      # server's own user; the engine's directly (its shard locks are rows, but it keeps its own connections apart from
+      # the app's pool). No defaults: the server refuses to start as the tables' owner.
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to the server's own user through PgBouncer (deploy/.env.example)}
       # The tables' owner, for the migrations only (the server's own user is a member of bluechip_app).
-      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-${DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@pgbouncer:6432/bluechip}}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?set MIGRATION_DATABASE_URL to the tables' owner (deploy/.env.example)}
       ENGINE_DATABASE_URL: ${ENGINE_DATABASE_URL:-postgres://bluechip:${POSTGRES_PASSWORD:-}@postgres:5432/bluechip_engine}
       VALKEY_URL: ${VALKEY_URL:-redis://valkey:6379}
-      # Runners reach each other at the container's address on the internal network (its host name in Compose).
-      RUNNER_HOST: server
+      # Runners reach each other at each copy's own address, which the server reads from its container when
+      # RUNNER_HOST is unset: a service's name is shared by its copies, and on dokploy-network by other deployments'.
       RUNNER_PORT: "34431"
     depends_on:
       postgres:
@@ -68,13 +69,15 @@ services:
     # published port.
     expose:
       - "8080"
-    # dokploy-network reaches Dokploy's managed Postgres by its internal host name.
+    # dokploy-network reaches Dokploy's managed Postgres by its internal host name, and carries Traefik's traffic.
+    # Every service of every project on it answers to its service name there, so this one reaches its neighbours by
+    # names only this project's network has (bluechip-pgbouncer), never by `pgbouncer` or `server`.
     networks:
       - internal
       - dokploy-network
 
   # A split deployment, when measurements say (research/v1/08-offchain-architecture.md): `server` becomes one copy of
-  # itself per role, each with its ROLE, its replica count and RUNNER_HOST its own address (on Swarm, the task's):
+  # itself per role, each with its ROLE and its replica count (each copy registers its own address):
   #   server-api (ROLE=api, behind the API's domain, 3+), server-trading (2+), server-automations (2+),
   #   server-assistant (2+), server-notify (1+) and server-control (2, one active per singleton).
 
@@ -98,9 +101,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+    # dokploy-network for Dokploy's managed Postgres; the server reaches it at bluechip-pgbouncer, an alias on this
+    # project's network only (another deployment's PgBouncer answers to `pgbouncer` on dokploy-network too).
     networks:
-      - internal
-      - dokploy-network
+      internal:
+        aliases:
+          - bluechip-pgbouncer
+      dokploy-network: {}
 
   valkey:
     image: valkey/valkey:8.1.4-alpine@sha256:e706d1213aaba6896c162bb6a3a9e1894e1a435f28f8f856d14fab2e10aa098b
