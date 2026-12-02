@@ -90,7 +90,7 @@ describe("notificationOfIntent", () => {
         title: "Jobs Lover needs your approval",
         body: "Buy $150.00 of NVIDIA. Over its $100 limit, so it needs your approval. Approve or decline it with " +
           "Face ID.",
-        link: "/home?sheet=approvals"
+        link: "/approvals"
       }
     }
   ])("$name", ({ expected, fill, intent }) => {

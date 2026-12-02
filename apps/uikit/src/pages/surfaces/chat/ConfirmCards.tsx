@@ -64,19 +64,9 @@ function AutomationCard({ initial }: { readonly initial: ChatCardStatus }) {
         <Outcome tone="success" title="Buy the dip is on" description={SENTENCE} actions={SEE_IT} /> :
         (
           <>
-            <ChatCardHeadline
-              title="Buy the dip"
-              detail={status === "dismissed" ? "You left it as it was. Nothing was saved." : undefined}
-            />
+            <ChatCardHeadline title="Buy the dip" />
             <p className="rounded-[12px] px-3 py-2.5 text-[14px] leading-snug text-g-800 surface-well">{SENTENCE}</p>
             <ChatCardNote icon="clock">At most once every 4 hours, up to 3 times, until 26 Dec 2026.</ChatCardNote>
-            {status === "pending" ?
-              (
-                <ChatCardNote icon="shield">
-                  Nothing runs until you save it. Every trade it makes still goes through its agent's rules.
-                </ChatCardNote>
-              ) :
-              null}
           </>
         )}
     </ChatCard>
@@ -109,9 +99,7 @@ function PauseAutomationCard() {
         (
           <ChatCardHeadline
             title="Pause Buy the dip"
-            detail={status === "dismissed" ?
-              "You left it as it was." :
-              "It stops running until you resume it. Nothing is sold."}
+            detail={status === "dismissed" ? undefined : "It stops running until you resume it. Nothing is sold."}
           />
         )}
     </ChatCard>

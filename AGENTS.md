@@ -140,7 +140,8 @@ live in `deploy/` ([Deploy](#deploy)). Copy each `.env.example` to `.env.local`:
 Then `pnpm dev` runs Postgres (databases `bluechip`, `bluechip_engine` and their tests'), PgBouncer (6432), Valkey
 (6379) and an S3-compatible store (9000, SeaweedFS's gateway: MinIO no longer publishes images), the local chain (the devnet on Anvil, 8545, no RPC; its feeds and pools follow the
 server's market prices every 15 s, and its state carries over between runs in `.data/devnet/`), the Alto bundler
-(4337), migrations, then the server (8080), the web app (3000) and the component kit (4000). Ctrl+C stops everything;
+(4337), migrations, then the server (8080; on the devnet without KyberSwap and 0x, whose stand-ins there can't run
+their live routes), the web app (3000) and the component kit (4000). Ctrl+C stops everything;
 `pnpm dev:stop` stops anything left running (`--all` stops Postgres too).
 
 | Flag                       | Effect                                                 |
@@ -292,14 +293,14 @@ into `packages/ui` (and the kit), not into a second copy here. Its libraries, ea
 | Library                   | Used for                                                                                                                                                                                                                                                  |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@tanstack/react-form`    | Every form, validated by the domain's Effect schemas (no hand-written checks beside them)                                                                                                                                                                 |
-| `@tanstack/react-hotkeys` | Shortcuts: ⌘K opens the command palette, G then A, P or S goes to agents, portfolio or stocks, A and D approve or decline the newest approval, ⌘Enter saves the automation editor; each is named in `meta` so the palette lists it                        |
+| `@tanstack/react-hotkeys` | Shortcuts: ⌘K opens the command palette, G then A, P or S goes to agents, portfolio or stocks, A and D approve or decline the newest approval on the approvals page, ⌘Enter saves the automation editor; each is named in `meta` so the palette lists it  |
 | `@tanstack/react-pacer`   | Debouncing and throttling: a live check or a preview that waits for typing to settle                                                                                                                                                                      |
 | `usehooks-ts`             | Small browser hooks: `useInterval`, `useTimeout`, `useIntersectionObserver`                                                                                                                                                                               |
 | `@tanstack/react-virtual` | A long list renders only the rows near the screen (the audit log, activity, the security log, a long chat, an automation's runs); `hooks/usePageTop.ts` gives the window virtualizer its `scrollMargin` and measures it again when content above it loads |
 
 Imports flow one way: shared → `features` → `routes`. Features never import each other or routes, and shared code
 never imports features. When a screen shows another feature's piece, its route composes them, passing the piece in as
-a prop (the agent page's trade and activity sections, the home page's approvals bell, the app frame's sidebar).
+a prop (the agent page's trade and activity sections, the app frame's sidebar and notifications).
 
 Every route names its page in `head()` with `pageHead` (`lib/seo/`): `Portfolio | bluechip`, a public page's canonical
 URL and its social image. Only production's public pages (landing, help, legal) are indexed; signed-in pages, paper
@@ -390,9 +391,11 @@ decided and how it ended.
   (Base isn't answering), `cash` and `shares` (what it needs is held for another of the account's trades in flight,
   `Reservations`) and `sponsoredGas` (the month's sponsored gas is spent and the gas setting doesn't pay from cash).
 - A plan of several trades (an automation's run) is one batch (`batch_id`) in waves (`waves` in
-  `packages/domain/src/intents/Batch.ts`, one leg per stock, since `TradeGuard` judges each stock's net move): the
-  desk sends a wave's legs in one operation, after the plan's earlier waves, and decides them one by one when the
-  batch as a whole doesn't pass; approving one of a batch prepares its other waiting legs for the same signature.
+  `packages/domain/src/intents/Batch.ts`, one leg per stock, since `TradeGuard` judges each stock's net move, up to 8
+  trades within the agent's most at once): the desk sends a wave's legs in one operation, after the plan's earlier
+  waves, routing the splits that gain least as single routes when the wave would pass `TradeGuard`'s 8 venue calls
+  (`unsplitFor`), and decides them one by one when the batch as a whole doesn't pass; approving one of a batch prepares
+  its other waiting legs for the same signature. Chat shows a wave's trades as one card.
 - Your own trades and approvals are prepared for your passkey and sent by `Trades` (`POST /api/trades/route` previews
   the route and gas before Face ID). Several asked for together are one plan (`Intents.createPlan`, the assistant's
   `proposeTrades`): yours one operation for one signature, sells first; an agent's in waves. A switch the assistant
@@ -454,8 +457,19 @@ against the month; an agent's `trade` follows your gas setting (`payerFor`):
   change the setting (`Forbidden` for a mode the plan or deployment doesn't offer: Circle's paymaster is Base only,
   `CIRCLE_PAYMASTER`, so paper money offers sponsored only).
 - **Costs** are pure (`packages/domain/src/gas/Costs.ts`): `maxCostWei` (limits times max fee, the L1 fee and 8% when
-  sponsored), `costWei` from the receipt (a sponsored receipt's `actualGasCost` is 0, so it is priced from the bundle)
-  and `usdOfWei`. An agent's own gas budget (the `gasBudget` rule, ETH a day) is a separate, onchain cap.
+  sponsored, what a hold takes) and `operationCost`, what an included operation was charged and to whom, from the payer
+  decided when it was sent (`user_operations.payer`, never guessed from the receipt) and how the deployment sponsors:
+  Alchemy's bundler, the operation's share of settling the bundle plus Alchemy's 8%; Alchemy's paymaster, its
+  `actualGasCost` plus 8%; Circle's paymaster, the USDC it took (`circleUsdcOf`, from the operation's transfers); nothing
+  sponsoring (`GAS_SPONSORSHIP=none`, local), the account's own ETH, recorded as payer `account` and on no meter.
+  `GasPolicy.record` prices and books it and returns it, so the ledger and `IntentSettled` read the same cost; ETH's
+  price is read with retries (`ethPriceOrNull`), and a charge whose dollars still aren't known is booked from Alchemy's
+  bill. The ledger keeps every trade's gas and who paid (`trades.gas_paid_by`), and performance counts only gas the
+  person paid. An agent's own gas budget (the `gasBudget` rule, ETH a day) is a separate, onchain cap.
+- **Alchemy's bill** (`GasBilling`, hourly in `control`, with `ALCHEMY_ACCESS_KEY`, an access key for the Gas Manager
+  Admin API): the policy's sponsorships of the last three days, each mined one's `confirmedTotalUsd` written to
+  `user_operations.billed_usd` beside what bluechip worked out; an operation over a tenth (and a cent) apart is logged
+  and counted (`bluechip.gas.billing_drift`), and `bluechip.gas.billed` sums the bill.
 - **`Sender`** (`modules/sending/`) is the only way an operation leaves: the `user_operations` row is written first (a
   hash already there is never sent again); while the bundler is unhealthy (`Bundlers.healthy`) only `safety` goes
   out; agents' and automations' operations wait their turn at `SEND_RATE`; at most 4 of an account are in flight

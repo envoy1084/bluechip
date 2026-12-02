@@ -13,10 +13,7 @@ import { type ExampleAutomation, RUN_RESULT } from "./examples.ts"
 import { AutomationSentence, RunStrip, StandingPill, TriggerArt } from "./parts.tsx"
 
 /** How the automations stand: a headline, which need a look, then the counts and today's runs. */
-export function AutomationsOverview({ compact = false, attention = true }: {
-  readonly compact?: boolean
-  readonly attention?: boolean
-}) {
+export function AutomationsOverview({ attention = true }: { readonly attention?: boolean }) {
   const tiles = [
     { label: "Active", value: 4, dot: "bg-gain", warn: false },
     { label: "Paused", value: 1, dot: "bg-g-300", warn: false },
@@ -28,22 +25,15 @@ export function AutomationsOverview({ compact = false, attention = true }: {
     <div className="@container">
       <section
         aria-label="Overview"
-        className={cn(
-          "grid items-center gap-5 rounded-lg bg-white p-5 shadow-e2",
-          !compact && "@xl:grid-cols-[auto_minmax(0,1fr)] @xl:p-6"
-        )}
+        className="grid items-center gap-5 rounded-lg bg-white p-5 shadow-e2 @xl:grid-cols-[auto_minmax(0,1fr)] @xl:p-6"
       >
-        {compact
-          ? null
-          : (
-            <Illustration
-              name="bolt"
-              variant="halftone"
-              size={136}
-              animate
-              className="justify-self-center @max-xl:hidden"
-            />
-          )}
+        <Illustration
+          name="bolt"
+          variant="halftone"
+          size={136}
+          animate
+          className="justify-self-center @max-xl:hidden"
+        />
         <div className="grid gap-4">
           <div className="grid gap-1">
             <h2 className="text-[22px] leading-[1.2] font-semibold tracking-[-0.025em] text-balance">

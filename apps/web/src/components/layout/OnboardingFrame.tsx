@@ -72,10 +72,6 @@ export function OnboardingFrame(
           {children}
         </div>
       </main>
-      <p className="px-5 pt-4 pb-5 text-center text-[12px] text-g-500">
-        Not available to people in the United States. bluechip is not affiliated with Coinbase, Base or any token named
-        BLUECHIP.
-      </p>
     </div>
   )
 }

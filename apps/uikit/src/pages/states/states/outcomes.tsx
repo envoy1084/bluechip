@@ -43,7 +43,7 @@ function LiveOutcome() {
           <Outcome
             tone={stage === "pending" ? "pending" : "success"}
             title={stage === "pending" ? "Buying $50.00 of Apple" : "Bought $50.00 of Apple"}
-            description={stage === "pending" ? "Base confirms it in a couple of seconds." : "It's in your portfolio."}
+            description={stage === "pending" ? "Confirming on Base, usually a few seconds." : "It's in your portfolio."}
             actions={stage === "filled" ?
               <Button variant="secondary" className="w-full" onClick={() => setStage("ready")}>Buy more Apple</Button> :
               undefined}
@@ -71,7 +71,7 @@ export function OutcomeSection() {
                 <Outcome
                   tone="pending"
                   title="Buying $50.00 of Apple"
-                  description="Base confirms it in a couple of seconds."
+                  description="Confirming on Base, usually a few seconds."
                 />
               </Card>
             )
@@ -103,7 +103,7 @@ export function OutcomeSection() {
                 <Outcome
                   tone="failure"
                   title="Your buy didn't go through"
-                  description="Base didn't take it. Nothing was bought. Your cash is where it was."
+                  description="Base turned it down. You can try again in a moment."
                   actions={<Button className="w-full">Try again</Button>}
                 />
               </Card>
@@ -182,7 +182,7 @@ export function OutcomeSection() {
         ]}
         copy={[
           "Title: what it does, then what it did: “Buying $50.00 of Apple”, “Bought $50.00 of Apple”.",
-          "A failure says Base didn't take it and that nothing moved, then offers Try again."
+          "A failure says Base turned it down, then offers Try again."
         ]}
       />
     </KitSection>

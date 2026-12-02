@@ -20,6 +20,7 @@ import {
 } from "../../../lib/tradeAmount.ts"
 import { useTrade } from "../hooks/useTrade.ts"
 import { amountHint } from "../model/amountHint.ts"
+import { PriceCheck } from "./trade/PriceCheck.tsx"
 import { TradeAmount } from "./trade/TradeAmount.tsx"
 import { TradeButton } from "./trade/TradeButton.tsx"
 import { TradeChecks } from "./trade/TradeChecks.tsx"
@@ -40,7 +41,7 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
   const form = useForm({
     defaultValues: { side: "buy" as TradeSide, unit: "usd" as TradeUnit, text: "" },
     onSubmit: ({ value }) => {
-      const amount = amountOf(value.text, value.unit, { side: value.side, price })
+      const amount = amountOf(value.text, value.unit, { side: value.side, price, held: funds.held })
       if (amount === null) return
       track({ _tag: "trade_review_opened", symbol: stock.symbol, side: value.side, entry: "stock_page" })
       return start(value.side, value.side === "buy" ? { usdc: Usdc.make(amount) } : { shares: Shares.make(amount) })
@@ -145,7 +146,7 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
             over={problem === "overAvailable"}
             onText={field.handleChange}
             onUnit={(next) => {
-              field.handleChange(textInUnit(field.state.value, unit, next, price))
+              field.handleChange(textInUnit(field.state.value, unit, next, funds))
               form.setFieldValue("unit", next)
             }}
             onMax={() => field.handleChange(maxText(unit, funds))}
@@ -154,6 +155,7 @@ export function QuoteBox({ stock }: Readonly<{ stock: Stock }>) {
       </form.Field>
 
       <TradeQuote stock={stock} side={side} quote={quote} />
+      <PriceCheck stock={stock} />
 
       <TradeChecks
         stock={stock}

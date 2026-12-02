@@ -1,18 +1,20 @@
-// An agent's trades as its History tab draws each one (`features/intents/components/agent/ActivityRow.tsx`, by id in
-// `AgentTradeById.tsx`): where it stands, what its rules decided, its fill and route.
+// An agent's trades as its History tab draws each one: the activity page's rows (`features/activity/components/
+// IntentEntry.tsx`), a sent trade opening its details, one not sent yet with why and what you can do about it.
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
-import { TradeFill } from "@bluechip/ui/bluechip/trade-receipt"
 import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
 import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
+import { toast } from "@bluechip/ui/components/toast"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { PageSection } from "@bluechip/ui/layout/page-section"
 import { useState } from "react"
+import { ActivityEntry } from "../activity/ActivityEntry.tsx"
+import { ACTIVITY } from "../activity/examples.ts"
 import type { ExampleAgent } from "./examples.ts"
-import { DayHeading, Decided, TradeRow, WhoChip } from "./parts.tsx"
+import { DayHeading, TradeRow, WhoChip } from "./parts.tsx"
 import { useRetry } from "./useRetry.ts"
 
 /** A trade waiting on its turn: Cancel takes it out of line. */
@@ -30,7 +32,7 @@ function WaitingTrade() {
         <WhoChip source="automation">Monday buy</WhoChip>
       </span>
       {cancelled ?
-        <span className="text-label-sm text-g-600">Nothing was bought.</span> :
+        null :
         (
           <WaitingNote
             reason="prices"
@@ -114,33 +116,17 @@ export function AgentTrades({ agent, state: initial = "loaded" }: {
                     time="09:41"
                     tone="failed"
                   >
-                    <Decided icon="stop-sign" tone="loss">Fair price: the pool is 1.4% from Chainlink's price.</Decided>
-                    <span className="text-label-sm text-g-600">Nothing was sold.</span>
+                    <span className="flex items-start gap-1.5 text-label-sm font-[550] text-loss">
+                      <Icon name="error" size={14} className="mt-px shrink-0" />
+                      Fair price: the pool is 1.4% from Chainlink's price.
+                    </span>
                   </TradeRow>
                 </ul>
               </section>
               <section aria-label="Yesterday">
                 <DayHeading>Yesterday</DayHeading>
                 <ul>
-                  <TradeRow
-                    lead={<TickerChip symbol="AAPL" size="md" className="mt-0.5 self-start" />}
-                    title="Buy $60 of Apple"
-                    status={{ label: "Filled", tone: "positive" }}
-                    time="15:20"
-                  >
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
-                      <WhoChip source="automation">Rebalance check</WhoChip>
-                    </span>
-                    <TradeFill
-                      side="buy"
-                      total={60}
-                      shares={0.3147}
-                      price={190.62}
-                      txUrl="#"
-                      route={<span className="text-label-sm text-g-600">Filled across 2 venues</span>}
-                      className="mt-1"
-                    />
-                  </TradeRow>
+                  <ActivityEntry item={ACTIVITY[0]!} onOpen={() => toast("Opens its details, as on Activity")} />
                 </ul>
               </section>
             </>

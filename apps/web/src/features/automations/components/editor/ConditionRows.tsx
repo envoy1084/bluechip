@@ -101,7 +101,7 @@ export function ConditionRows(
             {index === 0 ? null : (
               <div aria-hidden className="flex items-center gap-2.5">
                 <span className="h-px flex-1 bg-g-100" />
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-caption font-semibold text-blue shadow-[inset_0_0_0_1px_var(--color-info-line)]">
+                <span className="inline-flex h-[18px] items-center rounded-full bg-blue-50 px-1.5 text-caption-sm font-semibold text-blue shadow-[inset_0_0_0_1px_var(--color-info-line)]">
                   and
                 </span>
                 <span className="h-px flex-1 bg-g-100" />

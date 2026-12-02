@@ -22,4 +22,11 @@ describe("systemPrompt", () => {
 
     assert.strictEqual(web.instructions, telegram.instructions)
   })
+
+  it("the instructions keep it to bluechip and stocks, and say how to decline the rest", () => {
+    const { instructions } = systemPrompt({ ...base, surface: "web" })
+
+    assert.isTrue(instructions.includes("## What you talk about"))
+    assert.isTrue(instructions.includes("Out of scope: everything else, such as writing or explaining code"))
+  })
 })

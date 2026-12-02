@@ -6,7 +6,7 @@ import { userEvent } from "vitest/browser"
 describe("GasModePicker", () => {
   it("ready: each mode in words", async () => {
     const screen = await render(
-      <GasModePicker defaultValue="sponsoredFirst" budget={{ used: 0.6, limit: 2 }} resetsAt="1 December" />
+      <GasModePicker defaultValue="sponsoredFirst" budget={{ used: 0.6, limit: 2, resetsAt: "1 December" }} />
     )
 
     await expect.element(screen.getByRole("radio", { name: "Sponsored, then your cash" })).toBeChecked()
@@ -16,7 +16,7 @@ describe("GasModePicker", () => {
 
   it("ready: the month's sponsored budget left", async () => {
     const screen = await render(
-      <GasModePicker defaultValue="sponsoredFirst" budget={{ used: 0.6, limit: 2 }} resetsAt="1 December" />
+      <GasModePicker defaultValue="sponsoredFirst" budget={{ used: 0.6, limit: 2, resetsAt: "1 December" }} />
     )
 
     await expect.element(screen.getByRole("meter", { name: "Sponsored gas this month" })).toHaveAttribute(
@@ -26,14 +26,20 @@ describe("GasModePicker", () => {
     expect(screen.container.querySelector("[data-slot=usage-meter-note]")?.textContent).toBe("$1.40 left this month")
   })
 
+  it("ready without a budget: only the modes, no meter", async () => {
+    const screen = await render(<GasModePicker defaultValue="sponsoredFirst" />)
+
+    await expect.element(screen.getByRole("radio", { name: "Sponsored, then your cash" })).toBeChecked()
+    expect(screen.container.querySelector("[role=meter]")).toBeNull()
+  })
+
   it("the down arrow moves the choice to the next mode", async () => {
     const chosen: Array<GasMode> = []
     const screen = await render(
       <GasModePicker
         defaultValue="sponsoredFirst"
         onValueChange={(mode) => chosen.push(mode)}
-        budget={{ used: 0.6, limit: 2 }}
-        resetsAt="1 December"
+        budget={{ used: 0.6, limit: 2, resetsAt: "1 December" }}
       />
     )
 
@@ -49,8 +55,7 @@ describe("GasModePicker", () => {
       <GasModePicker
         defaultValue="sponsoredFirst"
         allowed={["sponsoredFirst", "sponsoredOnly"]}
-        budget={{ used: 0.6, limit: 2 }}
-        resetsAt="1 December"
+        budget={{ used: 0.6, limit: 2, resetsAt: "1 December" }}
       />
     )
 
@@ -64,7 +69,9 @@ describe("GasModePicker", () => {
   })
 
   it("loading: is busy", async () => {
-    const screen = await render(<GasModePicker state="loading" budget={{ used: 0, limit: 2 }} resetsAt="1 December" />)
+    const screen = await render(
+      <GasModePicker state="loading" budget={{ used: 0, limit: 2, resetsAt: "1 December" }} />
+    )
 
     await expect.element(screen.getByRole("region", { name: "Who pays for gas" })).toHaveAttribute("aria-busy", "true")
   })
@@ -74,8 +81,7 @@ describe("GasModePicker", () => {
       <GasModePicker
         heading={false}
         defaultValue="sponsoredFirst"
-        budget={{ used: 0.6, limit: 2 }}
-        resetsAt="1 December"
+        budget={{ used: 0.6, limit: 2, resetsAt: "1 December" }}
       />
     )
 
@@ -84,7 +90,7 @@ describe("GasModePicker", () => {
   })
 
   it("error: says nothing changed", async () => {
-    const screen = await render(<GasModePicker state="error" budget={{ used: 0, limit: 2 }} resetsAt="1 December" />)
+    const screen = await render(<GasModePicker state="error" budget={{ used: 0, limit: 2, resetsAt: "1 December" }} />)
 
     await expect.element(screen.getByText("We couldn't load your gas setting. Nothing about it changed.")).toBeVisible()
   })

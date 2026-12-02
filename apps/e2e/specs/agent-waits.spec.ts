@@ -29,10 +29,7 @@ test.describe("an agent's trade that waits", () => {
     await page.goto(`${page.url()}/history`)
     const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Buy $50.00 of NVIDIA" })
     await expect(row.getByText("Waiting", { exact: true })).toBeVisible()
-    await expect(row.getByText("You asked this agent to trade.")).toBeVisible()
-    await expect(row).toContainText(
-      /Waiting: your account needs a little ETH for gas\. It tries again at \d{2}:\d{2}\./
-    )
+    await expect(row).toContainText(/It tries again at \d{2}:\d{2}\./)
   })
 
   test("cancelling a waiting trade ends it with nothing bought", async ({ page, chain, funded }) => {
@@ -45,7 +42,7 @@ test.describe("an agent's trade that waits", () => {
 
     await expect(tradeCard(page).getByText("Cancelled", { exact: true })).toBeVisible()
     await expect(
-      tradeCard(page).getByText("You cancelled it. Nothing was bought. Your cash is where it was.")
+      tradeCard(page).getByText("You cancelled it.", { exact: true })
     ).toBeVisible()
     await page.goto(`${page.url()}/history`)
     const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Buy $50.00 of NVIDIA" })
@@ -92,7 +89,7 @@ test.describe("an agent's trade that waits", () => {
 
     const waiting = page.getByRole("status").filter({ hasText: "Waiting for cash" })
     await expect(waiting).toContainText(
-      /The cash it needs is promised to another trade that's on its way\. It tries again at \d{2}:\d{2}\./
+      /The cash it needs is reserved for another trade that's on its way\. It tries again at \d{2}:\d{2}\./
     )
     await expect(page.getByRole("button", { name: /^Bought \$600\.00 of (NVIDIA|Alphabet)/ })).toHaveCount(1)
     await funded.fund(page)

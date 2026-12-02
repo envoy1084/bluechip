@@ -1,6 +1,5 @@
-// The Card gallery's cards for what tools read, one by one: each read tool's card with data, with nothing in it and
-// failed, the day's brief (busy and quiet) and a rebalance plan (with the mix, without it, nothing to trade, failed),
-// all made from the scenario's cast. A card being read shows only while a reply streams ("A tool takes 7 s").
+// "Everything I can look up": each read tool's card with data, with nothing in it and failed, and the day's brief
+// (busy and quiet), all made from the scenario's cast. A card being read shows only while a reply streams ("A tool takes 7 s").
 import type { Card } from "@bluechip/domain/assistant/Card"
 import type { Automation } from "@bluechip/domain/automations/Automation"
 import type { Intent } from "@bluechip/domain/intents/Intent"
@@ -51,7 +50,6 @@ const intentOf = (card: Card): Intent => {
 export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
   const { memories, mint } = context
   const agent = agentFor(mint, null)
-  const keeper = agentFor(mint, mint.cast.agents.find((candidate) => candidate.template === "rebalancer") ?? null)
   const top = mint.cast.holdings[0]?.symbol ?? "AAPL"
   const held = mint.cast.holdings.slice(0, 3).map((holding) => holding.symbol)
   const turn = (you: string, round: Round): Turn => ({ you, rounds: [round] })
@@ -74,13 +72,8 @@ export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
     })
   const automationId = automations[0]!.id
 
-  const plan = [
-    tradeCard(mint, keeper, "proposed", { symbol: keeper.stocks[0] ?? "AMZN", sellShares: 0.4 }),
-    tradeCard(mint, keeper, "proposed", { symbol: keeper.stocks[1] ?? "MSFT", dollars: 60 })
-  ]
-
   return [
-    { you: "Now the cards for what tools read", rounds: [[say("Each with data, with nothing in it, then failed.")]] },
+    { you: "Show me everything you can look up", rounds: [[say("Each with data, with nothing in it, then failed.")]] },
     turn("Your portfolio", [getPortfolio(mint)]),
     turn("An empty portfolio", [getPortfolio(mint, true)]),
     turn("A portfolio that couldn't be read", [fails(mint, "getPortfolio", {}, "Base didn't answer in time.")]),
@@ -184,15 +177,6 @@ export const resultGallery = (context: ThreadContext): ReadonlyArray<Turn> => {
       getActivity(mint, 3),
       shows(mint, "proposeTrades", {}, tradeCard(mint, agent, "asking"))
     ]),
-    turn("A quiet day", [getPortfolio(mint), getActivity(mint, 0)]),
-    turn("A rebalance, with the mix before and after", [
-      getPortfolio(mint),
-      shows(mint, "proposeRebalance", { agentId: keeper.id }, plan)
-    ]),
-    turn("A rebalance on its own", [shows(mint, "proposeRebalance", { agentId: keeper.id }, plan)]),
-    turn("A rebalance with nothing to trade", [shows(mint, "proposeRebalance", { agentId: keeper.id }, [])]),
-    turn("A rebalance that couldn't be planned", [
-      fails(mint, "proposeRebalance", { agentId: keeper.id }, "It isn't a rebalancer.")
-    ])
+    turn("A quiet day", [getPortfolio(mint), getActivity(mint, 0)])
   ]
 }

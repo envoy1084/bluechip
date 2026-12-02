@@ -59,7 +59,19 @@ export function PasskeysCard() {
     <SettingsSection
       title="Passkeys"
       illustration="passkey"
-      description="Each passkey signs in and approves with Face ID or a fingerprint. Any one of them is enough."
+      description="Any one of them signs in and approves."
+      action={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            setSent(undefined)
+            setChange({ action: "add" })
+          }}
+        >
+          <Icon name="plus" size={14} />Add a passkey
+        </Button>
+      }
     >
       {list.map((passkey) => (
         <SettingsRow
@@ -93,23 +105,6 @@ export function PasskeysCard() {
             null}
         </SettingsRow>
       ))}
-      <SettingsRow
-        title="Add a passkey"
-        description={owners === 1 ?
-          "You have one passkey. Add another so losing this device never locks you out." :
-          "On this device, another one by scanning its code, or a hardware key."}
-      >
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            setSent(undefined)
-            setChange({ action: "add" })
-          }}
-        >
-          <Icon name="plus" size={14} />Add a passkey
-        </Button>
-      </SettingsRow>
 
       <SignedChangeDialog
         open={change !== undefined}

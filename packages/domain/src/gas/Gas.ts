@@ -32,13 +32,15 @@ export type GasMode = typeof GasMode.Type
 export const DEFAULT_GAS_MODE: GasMode = "sponsoredFirst"
 
 /**
- * Who pays one operation.
+ * Who pays one operation: bluechip (`sponsored`), the person's cash through Circle's paymaster (`usdc`), or the
+ * account in ETH (`account`: what a "sponsored" operation is on a deployment that sponsors nothing, as the local
+ * chain). Decisions only ever pick `sponsored` or `usdc`; `account` is what was recorded.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const Payer = Schema.Literals(["sponsored", "usdc"])
+export const Payer = Schema.Literals(["sponsored", "usdc", "account"])
 
 /**
  * @stability unstable

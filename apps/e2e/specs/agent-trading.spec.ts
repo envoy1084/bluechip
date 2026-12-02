@@ -56,7 +56,7 @@ test.describe("asking an agent for a trade", () => {
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $50.00 of NVIDIA" })).toBeVisible()
 
     await page.getByRole("link", { name: "History" }).click()
-    const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Buy $50.00 of NVIDIA" })
+    const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Bought $50.00 of NVIDIA" })
     await expect(row.getByText("Filled", { exact: true })).toBeVisible()
     await page.getByRole("link", { name: "Usage" }).click()
     await expect(
@@ -80,7 +80,6 @@ test.describe("asking an agent for a trade", () => {
 
     await expect(tradeCard(page).getByText("Blocked", { exact: true })).toBeVisible()
     await expect(tradeCard(page).getByText(/Max in one stock/)).toBeVisible()
-    await expect(tradeCard(page).getByText("Nothing was bought. Your cash is where it was.")).toBeVisible()
   })
 
   test("a paused agent can't be asked to trade", async ({ page, funded: _funded }) => {

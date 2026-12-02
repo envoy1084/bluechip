@@ -151,7 +151,7 @@ export function MemoriesResult(
     <LookedResult
       look={search ? RESULT_LOOK.searchMemory : RESULT_LOOK.listMemories}
       state={state}
-      action={<OpenLink label="See all" to="/memory" />}
+      action={<OpenLink label="See all" to="/settings/memories" />}
       {...more(found.length - shown.length)}
     >
       <ChatResultRows>

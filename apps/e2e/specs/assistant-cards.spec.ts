@@ -24,7 +24,7 @@ test.describe("trade cards", () => {
     })
 
     await expect(lastTurn(page).getByRole("status").filter({ hasText: "Prepared the trade" })).toBeVisible()
-    await expect(lastTurn(page).getByText("It's in your portfolio.")).toBeVisible()
+    await expect(lastTurn(page).getByRole("heading", { name: /^Bought / })).toBeVisible()
   })
 
   test("your own buy waits for Face ID, then is filled", async ({ page, funded: _funded, replies }) => {
@@ -49,12 +49,12 @@ test.describe("trade cards", () => {
 
     await card.getByRole("button", { name: "Buy with Face ID" }).click()
 
-    await expect(lastTurn(page).getByText("It's in your portfolio.")).toBeVisible()
+    await expect(lastTurn(page).getByRole("heading", { name: /^Bought / })).toBeVisible()
     await expect(lastTurn(page).getByRole("link", { name: "View on BaseScan" })).toBeVisible()
 
     // Opened again, the card shows the trade as it ended, not a second Face ID.
     await page.reload()
-    await expect(lastTurn(page).getByText("It's in your portfolio.")).toBeVisible()
+    await expect(lastTurn(page).getByRole("heading", { name: /^Bought / })).toBeVisible()
     await expect(page.getByRole("button", { name: "Buy with Face ID" })).toHaveCount(0)
   })
 
@@ -84,10 +84,9 @@ test.describe("trade cards", () => {
     await card.getByRole("button", { name: "Confirm 2 trades with Face ID" }).click()
 
     // One outcome for the plan, not one per trade, and the same when the chat is opened again.
-    await expect(lastTurn(page).getByText("They're in your portfolio.")).toBeVisible()
-    await expect(lastTurn(page).getByText("It's in your portfolio.")).toHaveCount(0)
+    await expect(lastTurn(page).getByRole("heading", { name: /^Bought / })).toHaveCount(1)
     await page.reload()
-    await expect(lastTurn(page).getByText("They're in your portfolio.")).toBeVisible()
+    await expect(lastTurn(page).getByRole("heading", { name: /^Bought / })).toHaveCount(1)
     await expect(lastTurn(page).getByRole("button", { name: /Face ID/ })).toHaveCount(0)
   })
 
@@ -232,7 +231,7 @@ test.describe("automation cards", () => {
 
     await card.getByRole("button", { name: "Not now" }).click()
 
-    await expect(card.getByText("You left it as it was. Nothing was saved.")).toBeVisible()
+    await expect(card.getByText("Dismissed", { exact: true })).toBeVisible()
     await page.goto("/automations")
     await expect(page.getByRole("heading", { name: "No automations yet" })).toBeVisible()
   })

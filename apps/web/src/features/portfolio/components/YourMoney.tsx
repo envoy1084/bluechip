@@ -1,7 +1,7 @@
 import type { PortfolioPerformance } from "@bluechip/domain/performance/Performance"
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
-import { PortfolioChart } from "@bluechip/ui/bluechip/portfolio-chart"
+import { ChartPlaceholder, PortfolioChart } from "@bluechip/ui/bluechip/portfolio-chart"
 import { PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { formatMoney } from "@bluechip/ui/lib/format"
@@ -60,7 +60,7 @@ export function YourMoney(
       {waitingForValue ?
         (
           // No line to draw yet, but what it's worth and today's move are known: they lead, as the chart's would.
-          <div className="grid gap-1 px-5 pt-4 pb-5">
+          <div className="grid gap-1 px-5 pt-4 pb-3">
             <span className="text-label text-g-600">Your money</span>
             <b className="text-[32px] leading-[1.1] font-semibold tracking-[-0.035em] tabular-nums">
               {formatMoney(value)}
@@ -69,10 +69,12 @@ export function YourMoney(
               <PriceChange value={dayChangePercent} amount={dayChange} />
               Today
             </span>
-            <p className="pt-2 text-body-sm text-g-600">
-              Your chart starts building today. We record your portfolio's value every 4 hours and keep the last 30
-              days.
-            </p>
+            <ChartPlaceholder
+              title="Your chart starts building today"
+              line="We record your portfolio's value every 4 hours and keep the last 30 days."
+              height={170}
+              className="mt-3.5"
+            />
           </div>
         ) :
         failed ?

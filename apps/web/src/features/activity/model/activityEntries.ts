@@ -7,7 +7,6 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import * as DateTime from "effect/DateTime"
 import { activityAt, activityId } from "../../../lib/activityText.ts"
 import { switchedText } from "../../../lib/switchWords.ts"
-import { nothingDone } from "../../../lib/tradeOutcome.ts"
 
 export type ActivityEntry =
   | { readonly _tag: "Item"; readonly item: ActivityItem }
@@ -54,7 +53,7 @@ export const activityEntries = (
 
 /**
  * How a trade that hasn't gone out reads: its trade ("Buy $120.00 of Microsoft", "Switch 0.5 shares of Apple to
- * Nvidia") and the line under it: that nothing moved once blocked, and by what when a rule or a switch did it (a wait
+ * Nvidia") and the line under it once blocked: by what, when a rule or a switch did it (a wait
  * and a limit have notes of their own).
  */
 export const unsentText = (
@@ -64,9 +63,8 @@ export const unsentText = (
   const title = describeLeg(intent.leg, nameOf)
   if (intent.status !== "blocked") return { title, detail: null }
 
-  const moved = nothingDone(intent.leg.side)
   const decision = intent.decision
-  if (decision?._tag === "Refused") return { title, detail: `${describeDecision(decision)} ${moved}` }
-  if (decision?._tag === "Switched") return { title, detail: `${switchedText(decision)} ${moved}` }
-  return { title, detail: moved }
+  if (decision?._tag === "Refused") return { title, detail: describeDecision(decision) }
+  if (decision?._tag === "Switched") return { title, detail: switchedText(decision) }
+  return { title, detail: null }
 }

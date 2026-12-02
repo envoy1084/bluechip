@@ -32,8 +32,7 @@ function GasExample(
       defaultValue="sponsoredFirst"
       {...(allowed === undefined ? {} : { allowed })}
       {...(heading === undefined ? {} : { heading })}
-      budget={{ used: 1.84, limit: 2 }}
-      resetsAt="1 December"
+      budget={{ used: 1.84, limit: 2, resetsAt: "1 December" }}
       disabled={saving}
       onValueChange={() => {
         setSaving(true)
@@ -112,15 +111,14 @@ export function SettingsPage() {
               },
               {
                 label: "Loading",
-                render: () => <GasModePicker state="loading" budget={{ used: 0, limit: 2 }} resetsAt="1 December" />
+                render: () => <GasModePicker state="loading" budget={{ used: 0, limit: 2, resetsAt: "1 December" }} />
               },
               {
                 label: "Didn't load",
                 render: () => (
                   <GasModePicker
                     state="error"
-                    budget={{ used: 0, limit: 2 }}
-                    resetsAt="1 December"
+                    budget={{ used: 0, limit: 2, resetsAt: "1 December" }}
                     onRetry={() => undefined}
                   />
                 )
@@ -132,7 +130,10 @@ export function SettingsPage() {
           when="In settings, once"
           props={[
             ["allowed", "The modes the plan allows; others show, disabled."],
-            ["budget", "This month's sponsored dollars used and the limit."],
+            [
+              "budget",
+              "This month's sponsored dollars used, the limit and when it resets; left out where the page shows it."
+            ],
             ["heading", "Off when its settings card already says what it is."]
           ]}
         />
@@ -235,7 +236,7 @@ export function SettingsPage() {
                     via="on the web"
                     at="Sun 29 Nov at 21:40"
                     outcome="failed"
-                    reason="Base didn't take it. Nothing changed."
+                    reason="Base turned it down, so nothing changed."
                     icon="key"
                   />
                 )

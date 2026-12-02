@@ -146,7 +146,7 @@ function WithdrawProgress({ amount, end, onDone, onRetry }: {
       description={end === "sent" ?
         `The USDC is at ${OTHER_ADDRESS} on Base.` :
         end === "failed" ?
-        "Base didn't take it. Your cash is still in your account." :
+        "Base turned it down. Your cash is still in your account." :
         `To ${OTHER_ADDRESS}. Base confirms it in a couple of seconds. It carries on if you close this.`}
       actions={end === "failed" ?
         (

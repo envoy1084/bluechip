@@ -1,27 +1,15 @@
-import type { PriceStatus, Stock } from "@bluechip/domain/market/Market"
+import type { Stock } from "@bluechip/domain/market/Market"
 import { Price } from "@bluechip/ui/bluechip/price-change"
-import { StatusPill, type StatusTone } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
-import { Icon, type IconName } from "@bluechip/ui/icons/icon"
-import { formatMoney, formatRelative } from "@bluechip/ui/lib/format"
-import * as DateTime from "effect/DateTime"
 import { bpsPercent, priceDollars } from "../../../lib/amounts.ts"
-import { referenceGap } from "./ReferenceGap.tsx"
 import { SessionNote } from "./SessionNote.tsx"
 
-const REFERENCE_PILL: Readonly<Record<PriceStatus, { label: string; icon: IconName; tone: StatusTone }>> = {
-  live: { label: "Live", icon: "check-circle", tone: "positive" },
-  paused: { label: "Paused", icon: "pause", tone: "neutral" },
-  stale: { label: "Not updating", icon: "warning", tone: "attention" }
-}
-
 /**
- * Who the stock is, its market price and daily move, and the Chainlink price that quotes are checked against: how
- * fresh it is and how far apart the two are.
+ * Who the stock is, its market price and daily move. Chainlink's price, which trades are checked against, is in the
+ * trade box (`PriceCheck`).
  */
 export function StockHeader({ stock }: Readonly<{ stock: Stock }>) {
-  const { price, reference } = stock
-  const gap = referenceGap(stock)
+  const { price } = stock
 
   return (
     <div className="grid gap-1.5">
@@ -45,22 +33,6 @@ export function StockHeader({ stock }: Readonly<{ stock: Stock }>) {
           )}
         </div>
       </div>
-
-      {reference === null ?
-        null :
-        (
-          <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-label text-g-600">
-            <span className="inline-flex items-center gap-1.5 tabular-nums">
-              <Icon name="shield" size={14} className="text-g-400" />
-              Chainlink {formatMoney(priceDollars(reference.price))}
-              {gap === null ? null : `, ${Math.abs(gap).toFixed(1)}% apart`}
-              {`, updated ${formatRelative(DateTime.toDateUtc(reference.updatedAt)).toLowerCase()}`}
-            </span>
-            <StatusPill tone={REFERENCE_PILL[reference.status].tone} icon={REFERENCE_PILL[reference.status].icon}>
-              {REFERENCE_PILL[reference.status].label}
-            </StatusPill>
-          </p>
-        )}
     </div>
   )
 }

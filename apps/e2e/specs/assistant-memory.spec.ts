@@ -11,7 +11,7 @@ test.describe("memory cards", () => {
     await expect(card.getByText("Remembered")).toBeVisible()
     await expect(card.getByText("You never want Tesla.")).toBeVisible()
     await card.getByRole("link", { name: "See what bluechip remembers" }).click()
-    await expect(page).toHaveURL(/\/memory$/)
+    await expect(page).toHaveURL(/\/settings\/memories$/)
     await expect(page.getByText("You never want Tesla.")).toBeVisible()
     await expect(page.getByText(/^You said it on /)).toBeVisible()
   })
@@ -28,7 +28,7 @@ test.describe("memory cards", () => {
 
     const card = page.getByRole("region", { name: "Memory, rule" }).last()
     await expect(card.getByText("Forgotten")).toBeVisible()
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
     await expect(page.getByText("Nothing remembered yet")).toBeVisible()
   })
 
@@ -40,7 +40,7 @@ test.describe("memory cards", () => {
     await card.getByRole("button", { name: "Remember" }).click()
 
     await expect(card.getByText("Remembered")).toBeVisible()
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
     await expect(page.getByText("You have kids.")).toBeVisible()
     await expect(page.getByText(/^Inferred on .*, 60% sure$/)).toBeVisible()
     await expect(page.getByRole("region", { name: /^To confirm/ })).toBeHidden()
@@ -53,7 +53,7 @@ test.describe("memory cards", () => {
     await card.getByRole("button", { name: "Don't keep it" }).click()
 
     await expect(card.getByText("Not kept")).toBeVisible()
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
     await expect(page.getByText("Nothing remembered yet")).toBeVisible()
   })
 })
@@ -61,7 +61,7 @@ test.describe("memory cards", () => {
 test.describe("the memory page", () => {
   test("a guess waits there until you confirm it", async ({ page, user: _user, replies }) => {
     await mentionKids(page, replies)
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
     const toConfirm = page.getByRole("region", { name: /^To confirm/ })
     await expect(toConfirm.getByText("You have kids.")).toBeVisible()
     await expect(toConfirm.getByText("It doesn't use them until you confirm them.")).toBeVisible()
@@ -74,7 +74,7 @@ test.describe("the memory page", () => {
 
   test("a guess left with Not right is deleted", async ({ page, user: _user, replies }) => {
     await mentionKids(page, replies)
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
 
     await page.getByRole("button", { name: "Not right: You have kids." }).click()
 
@@ -83,7 +83,7 @@ test.describe("the memory page", () => {
 
   test("a memory is deleted from its row, once you confirm", async ({ page, user: _user, replies }) => {
     await rememberTesla(page, replies)
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
 
     await page.getByRole("button", { name: "Delete: You never want Tesla." }).click()
     await page.getByRole("alertdialog", { name: "Delete this memory?" }).getByRole("button", { name: "Delete memory" })
@@ -95,7 +95,7 @@ test.describe("the memory page", () => {
   test("Delete everything asks first, then forgets every memory", async ({ page, user: _user, replies }) => {
     await rememberTesla(page, replies)
     await mentionKids(page, replies)
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
     await expect(page.getByText("You have kids.")).toBeVisible()
 
     await page.getByRole("button", { name: "Delete everything" }).click()
@@ -108,7 +108,7 @@ test.describe("the memory page", () => {
   test("a search lists the memories it recalls, and says when none matches", async ({ page, user: _user, replies }) => {
     await rememberTesla(page, replies)
     await mentionKids(page, replies)
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
     const search = page.getByRole("searchbox", { name: "Search memories" })
 
     await search.fill("Tesla")
@@ -121,18 +121,18 @@ test.describe("the memory page", () => {
 
   test("a memory an answer used says how many answers used it", async ({ page, user: _user, replies }) => {
     await rememberTesla(page, replies)
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
     await expect(page.getByText("Not used in an answer yet")).toBeVisible()
 
     await ask(page, replies, { to: unique("Should I buy some Tesla?"), rounds: [[{ text: "You said never." }]] })
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
 
     await expect(page.getByText("Used in 1 answer")).toBeVisible()
   })
 
   test("Export downloads every memory as JSON", async ({ page, user: _user, replies }) => {
     await rememberTesla(page, replies)
-    await page.goto("/memory")
+    await page.goto("/settings/memories")
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),

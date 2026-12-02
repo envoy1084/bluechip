@@ -151,10 +151,11 @@ function BluechipEntry(
       attachments={results.length === 0 && cards.length === 0 ? undefined : (
         <div className="grid gap-3">
           {results.map((result) => <ResultCardView key={result.id} card={result} nameOf={nameOf} />)}
-          {cards.map(({ card }) => (
+          {cards.map(({ card, wave }) => (
             <CardView
               key={card.id}
               card={card}
+              wave={wave}
               onCard={onCard}
               Trade={Trade}
               nameOf={nameOf}

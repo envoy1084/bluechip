@@ -4,7 +4,6 @@ import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import type { TradeSource } from "@bluechip/domain/analytics/Properties"
 import { NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
-import { usdOfWei } from "@bluechip/domain/gas/Costs"
 import type { Address, AgentId, IntentId, TradeId, TxHash, UserId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { bpsBetween, Price, priceOf, Shares, Usdc } from "@bluechip/domain/market/Units"
@@ -71,16 +70,15 @@ export class TradeLedger extends Context.Service<TradeLedger, {
   readonly find: (owner: Owner, id: TradeId) => Effect.Effect<Trade, NotFound>
   /**
    * Records how a sent trade ended, from its receipt (`undefined` when none came), in the caller's transaction:
-   * filled with exactly what moved (read from the logs), with its intent's `IntentSettled` (its gas valued at
-   * `ethUsd`), or failed (the money stays). Returns the trade as saved, or `undefined` when it had already ended; call
+   * filled with exactly what moved (read from the logs), with its intent's `IntentSettled` (its gas as recorded), or
+   * failed (the money stays). Returns the trade as saved, or `undefined` when it had already ended; call
    * `told` with it once the transaction commits.
    */
   readonly settle: (
     tx: Transaction,
     row: TradeRow,
     account: Hex,
-    receipt: Receipt | undefined,
-    ethUsd: bigint
+    receipt: Receipt | undefined
   ) => Effect.Effect<TradeRow | undefined>
   /**
    * The receipt of one operation as each of the trades it sent reads it, for `settle`: the gas shared between them
@@ -218,7 +216,7 @@ export class TradeLedger extends Context.Service<TradeLedger, {
       }
 
       const settle = Effect.fn("TradeLedger.settle")(
-        function*(tx: Transaction, row: TradeRow, account: Hex, receipt: Receipt | undefined, ethUsd: bigint) {
+        function*(tx: Transaction, row: TradeRow, account: Hex, receipt: Receipt | undefined) {
           yield* Effect.annotateCurrentSpan({ "trade.id": row.id, "user.id": row.userId })
           const fill = receipt?.success === true ? fillOf(receipt.logs, tokensOf(row), account) : undefined
           const next = transition(row.status, { _tag: fill === undefined ? "Failed" : "Filled" })
@@ -255,7 +253,7 @@ export class TradeLedger extends Context.Service<TradeLedger, {
               tradeId: updated!.id as TradeId,
               amountIn: updated!.side === "buy" ? updated!.usdc : updated!.shares,
               amountOut: updated!.side === "buy" ? updated!.shares : updated!.usdc,
-              gasUsd: usdOfWei(receipt?.gas.wei ?? BigInt(0), ethUsd)
+              gasUsd: receipt?.gas.usd ?? 0
             }, { userId: row.userId as UserId, account: account as Address })
           }
           return updated!

@@ -8,8 +8,8 @@ export const OPERATION_STATUSES = ["queued", "sent", "included", "dropped", "fai
 
 /**
  * Every user operation bluechip sends, written before it goes out, so a restart follows it instead of sending it
- * again: whose, on which lane (`null`: the owner's key), what it is and who pays, the most it could cost, and where
- * it ended up.
+ * again: whose, on which lane (`null`: the owner's key), what it is and who pays, the most it could cost, what it was
+ * charged and billed, and where it ended up.
  */
 export const userOperations = pgTable("user_operations", {
   hash: text("hash").primaryKey(),
@@ -21,6 +21,9 @@ export const userOperations = pgTable("user_operations", {
   payer: text("payer", { enum: Payer.literals }).notNull(),
   maxUsd: doublePrecision("max_usd").notNull(),
   costUsd: doublePrecision("cost_usd"),
+  /** What Alchemy billed for it, once its Gas Manager reports the sponsorship mined (`GasBilling`). */
+  billedUsd: doublePrecision("billed_usd"),
+  billedAt: dateTimeUtc("billed_at"),
   status: text("status", { enum: OPERATION_STATUSES }).notNull(),
   reason: text("reason"),
   txHash: text("tx_hash"),

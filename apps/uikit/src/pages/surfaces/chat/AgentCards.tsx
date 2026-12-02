@@ -2,6 +2,7 @@
 // change, renewal or removal signed in place (`PolicyChangeCard`).
 import { AgentCard } from "@bluechip/ui/bluechip/agent-card"
 import { AgentDraftCard } from "@bluechip/ui/bluechip/agent-draft-card"
+import { AgentGlance } from "@bluechip/ui/bluechip/agent-glance"
 import type { ChatCardStatus } from "@bluechip/ui/bluechip/chat-card"
 import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
@@ -67,14 +68,19 @@ function DraftAutomations() {
 }
 
 const GLANCE = (
-  <AgentCard
-    layout="glance"
+  <AgentGlance
+    tone="well"
     stocks={["NVDA", "AAPL"]}
     direction="Buys and sells"
     stats={[{ label: "A day", value: "$250" }, { label: "At once", value: "$100" }, {
       label: "Trades a day",
       value: "5"
     }]}
+    rules={[
+      { kind: "can", text: "Trade through Aerodrome" },
+      { kind: "never", text: "Never trade more than 1% away from Chainlink's price" },
+      { kind: "never", text: "Never put over 30% of your money in one stock" }
+    ]}
   />
 )
 

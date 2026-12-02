@@ -14,7 +14,7 @@ const ASK: Readonly<Record<CastAgent["state"], readonly [you: string, kind: Card
   asking: ["Go ahead with the big one", "tradeAsking", "That one waits for your Face ID."],
   paused: ["Resume it", "resumeAgent", "Confirm and it trades again."],
   draft: ["Is it ready to lock?", "draftAgentPlain", "Look it over, then lock it with Face ID."],
-  locking: ["Is it live yet?", "draftAgentPlain", "Base takes a couple of seconds."],
+  locking: ["Is it live yet?", "draftAgentPlain", "Confirming on Base, usually a few seconds."],
   updating: ["Make it more careful", "policyUpdate", "Its change is on its way to Base."],
   removing: ["Remove it", "policyRemove", "It's being removed."],
   expired: ["Renew it", "policyRenew", "Approve and it runs another 90 days."],

@@ -12,10 +12,23 @@ describe("waves", () => {
     assert.deepStrictEqual(sizes(waves([buy("NVDA", 1n), buy("NVDA", 1n)])), [["NVDA"], ["NVDA"]])
   })
 
-  it("puts at most four trades in a wave", () => {
-    const legs = (["AAPL", "AMZN", "META", "MSFT", "NVDA"] as const).map((symbol) => sell(symbol))
+  it("puts eight trades in one wave", () => {
+    const legs = (["AAPL", "AMZN", "META", "MSFT", "NVDA", "GOOGL", "TSLA", "INTC"] as const).map((symbol) =>
+      sell(symbol)
+    )
 
-    assert.deepStrictEqual(sizes(waves(legs)), [["AAPL", "AMZN", "META", "MSFT"], ["NVDA"]])
+    assert.deepStrictEqual(sizes(waves(legs)), [["AAPL", "AMZN", "META", "MSFT", "NVDA", "GOOGL", "TSLA", "INTC"]])
+  })
+
+  it("puts a ninth trade in a wave of its own", () => {
+    const legs = (["AAPL", "AMZN", "META", "MSFT", "NVDA", "GOOGL", "TSLA", "INTC", "CRCL"] as const).map((symbol) =>
+      sell(symbol)
+    )
+
+    assert.deepStrictEqual(sizes(waves(legs)), [
+      ["AAPL", "AMZN", "META", "MSFT", "NVDA", "GOOGL", "TSLA", "INTC"],
+      ["CRCL"]
+    ])
   })
 
   it("keeps a wave's buys within the cash one operation may spend", () => {

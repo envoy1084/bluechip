@@ -73,6 +73,8 @@ export interface PlanRequest {
   readonly venues: ReadonlyArray<Venue>
   /** The agent's fair-price collar: `minOut` is never looser. */
   readonly collarBps: number
+  /** `false` plans only one-call routes: a wave whose splits would pass `TradeGuard`'s calls an operation. */
+  readonly split?: boolean
 }
 
 /** The plan, and each of its route's legs' built calldata (an aggregator's; `null` for the exchange's pools). */
@@ -133,7 +135,7 @@ export class RoutePlanner extends Context.Service<RoutePlanner, {
 
         const [first, second] = [...routes.keys()].filter((index) => quoted[index]!.rejected === null)
           .sort((a, b) => quoted[b]!.quotedOut > quoted[a]!.quotedOut ? 1 : -1)
-        if (first === undefined || second === undefined) return quoted
+        if (request.split === false || first === undefined || second === undefined) return quoted
 
         const shares = TENTHS.map((tenths) => request.amountIn * BigInt(tenths) / BigInt(10))
         const split = yield* pools.quote(shares.flatMap((amount) => [

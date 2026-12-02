@@ -3,7 +3,7 @@ import { Icon, type IconName } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 
 /**
- * Why a trade waits: its cash or shares promised to another trade in flight, Base not answering, a limit used up for
+ * Why a trade waits: its cash or shares reserved for another trade in flight, Base not answering, a limit used up for
  * now, your approval, the month's sponsored gas spent, prices paused or out of date, gas over the agent's budget, or
  * the last minute of the UTC day.
  *
@@ -27,12 +27,12 @@ const REASONS: Readonly<
 > = {
   cash: {
     title: "Waiting for cash",
-    line: "The cash it needs is promised to another trade that's on its way.",
+    line: "The cash it needs is reserved for another trade that's on its way.",
     icon: "cash"
   },
   shares: {
     title: "Waiting for shares",
-    line: "The shares it sells are promised to another trade that's on its way.",
+    line: "The shares it sells are reserved for another trade that's on its way.",
     icon: "stocks"
   },
   chain: { title: "Waiting for Base", line: "Base isn't answering right now.", icon: "globe" },
@@ -79,7 +79,7 @@ export interface WaitingNoteProps extends Omit<ComponentProps<"div">, "children"
  * Why a trade is waiting instead of going ahead, in words, and when it tries again. Nothing is lost while it waits;
  * a trade that needs your OK says so instead of a time.
  *
- * **Example** (Cash promised to another trade)
+ * **Example** (Cash reserved for another trade)
  *
  * ```tsx
  * import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"

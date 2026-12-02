@@ -113,7 +113,7 @@ export function FundingSections() {
         />
         <UsageNote
           when="Paper money"
-          copy={["Get test money sits under the card.", "\"You can get $9,000 more today.\""]}
+          copy={["Get test money sits under the card.", "\"$1,000 is on its way.\" once tapped"]}
         />
       </KitSection>
 

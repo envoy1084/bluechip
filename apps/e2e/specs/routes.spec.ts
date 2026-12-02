@@ -53,10 +53,12 @@ test.describe("an agent's route", () => {
 
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $20.00 of NVIDIA" })).toBeVisible()
     await page.goto(`/agents/${agent.id}/history`)
-    const trade = agentActivity(page).getByRole("listitem").filter({ hasText: "Buy $20.00 of NVIDIA" })
+    const trade = agentActivity(page).getByRole("listitem").filter({ hasText: "Bought $20.00 of NVIDIA" })
     await expect(trade).toContainText("Filled")
-    await trade.getByRole("button", { name: /^Filled through/ }).click()
-    await expect(page.getByRole("region", { name: "How it was routed" })).toContainText("Aerodrome")
+    // Its row opens the same details as the activity page's.
+    await trade.getByRole("button").click()
+    const details = page.getByRole("dialog", { name: "Bought $20.00 of NVIDIA" })
+    await expect(details.getByRole("region", { name: "How it was routed" })).toContainText("Aerodrome")
   })
 
   test("a switch from NVIDIA to Alphabet goes in one trade, through cash", async ({ page, user }) => {
@@ -76,7 +78,7 @@ test.describe("an agent's route", () => {
 
     await page.goto(`/agents/${agent.id}/history`)
     const trade = agentActivity(page).getByRole("listitem").filter({
-      hasText: "Switch 0.1 shares of NVIDIA to Alphabet"
+      hasText: /Alphabet/
     })
     await expect(trade).toContainText("Filled")
     await page.goto("/portfolio")

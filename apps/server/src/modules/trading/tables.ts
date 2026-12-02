@@ -29,8 +29,12 @@ export const trades = pgTable("trades", {
   fee: units("fee"),
   /** How much worse than Chainlink beyond the fee, in USDC base units (signed), once filled. */
   slippage: units("slippage"),
-  /** The gas the operation cost, in wei, once settled (`null` for trades before gas was recorded). */
+  /**
+   * The trade's share of its operation's gas, in wei, once settled (`null` for trades before gas was recorded): what
+   * it was charged, whoever paid.
+   */
   gasWei: units("gas_wei"),
+  /** Who paid it: the person (`account`: their ETH, or their cash through Circle) or bluechip (`sponsor`). */
   gasPaidBy: text("gas_paid_by", { enum: ["account", "sponsor"] }),
   createdAt: dateTimeUtc("created_at").notNull(),
   settledAt: dateTimeUtc("settled_at")

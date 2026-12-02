@@ -15,6 +15,7 @@ import { PriceWatcher } from "../modules/automations/watchers/PriceWatcher.ts"
 import { ScheduleWatcher } from "../modules/automations/watchers/ScheduleWatcher.ts"
 import { ChainWatchLive } from "../modules/chainwatch/ChainWatch.ts"
 import { LiveFanoutLive } from "../modules/events/LiveFanout.ts"
+import { GasBillingCron } from "../modules/gas/BillingCron.ts"
 import { HistoryCron } from "../modules/history/HistoryCron.ts"
 import { ExpireIntentsCron } from "../modules/intents/ExpireCron.ts"
 import { KnowledgeRefreshCron } from "../modules/knowledge/RefreshCron.ts"
@@ -56,6 +57,7 @@ const Sweeps = whenScheduled(Layer.mergeAll(
   DigestCron,
   TelemetryGauges.watch,
   HistoryCron,
+  GasBillingCron,
   Layer.unwrap(Effect.gen(function*() {
     const chain = yield* ChainClient
     return chain.deployment.paper === null ? Layer.empty : PaperFeeds

@@ -165,7 +165,7 @@ export function ActivitySections() {
           when="Copy"
           copy={[
             "\"Bought $150.00 of Nvidia\", \"Buying $92.95 of Apple\".",
-            "\"Base didn't take this trade.\" then what didn't move."
+            "\"Base turned this trade down.\""
           ]}
         />
       </KitSection>

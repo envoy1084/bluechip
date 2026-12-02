@@ -11,7 +11,7 @@ import { cn } from "../lib/cn.ts"
 export type StatusTone = "positive" | "pending" | "attention" | "negative" | "neutral" | "info"
 
 export const statusPillVariants = cva(
-  "inline-flex h-[22px] w-fit shrink-0 items-center gap-1 rounded-full px-2 text-caption font-semibold whitespace-nowrap [&_svg]:shrink-0",
+  "inline-flex h-[18px] w-fit shrink-0 items-center gap-1 rounded-full px-1.5 text-caption-sm font-semibold whitespace-nowrap [&_svg]:shrink-0",
   {
     variants: {
       tone: {
@@ -50,7 +50,7 @@ export function StatusPill(
       className={cn(statusPillVariants({ tone }), className)}
       {...props}
     >
-      {icon === undefined ? null : <Icon name={icon} size={12} />}
+      {icon === undefined ? null : <Icon name={icon} size={11} />}
       {dot === false || icon !== undefined ? null : dot === "live" ?
         (
           <span aria-hidden className="relative grid size-1.5 place-items-center">

@@ -1,10 +1,12 @@
-// "Every automation card": new ones and changes in each state, pausing and resuming, one the catalog refused, and a
-// drafted agent's automations kept, left out and started.
+// "Automations": new ones and changes in each state, one with its settings, one the catalog refused, pausing and
+// resuming, and a drafted agent's automations kept, left out and started.
 import type { Card } from "@bluechip/domain/assistant/Card"
+import { AutomationDraft } from "@bluechip/domain/automations/Automation"
 import type { AutomationId } from "@bluechip/domain/Ids"
+import * as DateTime from "effect/DateTime"
 import { agentFor, castAutomationDraft } from "../../cards.ts"
 import { draftAgentCard } from "../../cards/agentCards.ts"
-import { automationControlCard, draftOf } from "../../cards/automationCards.ts"
+import { automationCard, automationControlCard, draftOf } from "../../cards/automationCards.ts"
 import { draftedAgent } from "../../castRecords.ts"
 import { fails, say, shows, type ThreadContext, type Turn } from "../../rounds.ts"
 import { cardTurn } from "./cardTurns.ts"
@@ -33,6 +35,18 @@ export const everyAutomationCard = (context: ThreadContext): ReadonlyArray<Turn>
     started: [0, 1, 2].map(() => mint.id("automation") as AutomationId)
   })
 
+  const withSettings = new AutomationDraft({
+    ...draftOf("priceAlert", null),
+    settings: {
+      cooldownMinutes: 240,
+      maxFires: 3,
+      expiresAt: DateTime.add(mint.at(0), { days: 30 }),
+      quietHours: null,
+      marketHoursOnly: true,
+      actDirectly: false
+    }
+  })
+
   return [
     cardTurn(context, "If Tesla has bad news, ask me whether to sell half", [["automationCreate", "pending"]]),
     cardTurn(context, "Save it", [["automationCreate", "applied"]], { after: "Saved. It watches the news from now." }),
@@ -41,6 +55,18 @@ export const everyAutomationCard = (context: ThreadContext): ReadonlyArray<Turn>
       "automationEdit",
       "applied"
     ], ["automationEdit", "dismissed"]]),
+    {
+      you: "Tell me when Apple drops 5%, at most three times, only while the market is open",
+      rounds: [[
+        say("Here it is with those settings. It stops after 30 days."),
+        shows(
+          mint,
+          "createAutomation",
+          { automationId: null },
+          automationCard(mint, withSettings, { status: "pending" })
+        )
+      ]]
+    },
     {
       you: "Buy $5,000 of Nvidia every hour",
       rounds: [[

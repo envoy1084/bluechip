@@ -1,4 +1,5 @@
 import type { Card } from "@bluechip/domain/assistant/Card"
+import type { Intent } from "@bluechip/domain/intents/Intent"
 import { ChatCard } from "@bluechip/ui/bluechip/chat-card"
 import { ChatNotice } from "@bluechip/ui/bluechip/chat-notice"
 import { ResearchCard } from "@bluechip/ui/bluechip/research-card"
@@ -23,17 +24,28 @@ const ERROR_LOOK: Readonly<
 
 /** One card in the conversation, drawn for its kind. `onCard` takes the card as a confirm or dismiss left it. */
 export function CardView(
-  { card, onCard, Trade, nameOf }: Readonly<{ card: Card; onCard: (card: Card) => void } & CardViews>
+  { card, wave, onCard, Trade, nameOf }: Readonly<
+    {
+      card: Card
+      /** An agent trade's others in its transaction, drawn in the same card. */
+      wave?: ReadonlyArray<Intent> | undefined
+      onCard: (card: Card) => void
+    } & CardViews
+  >
 ) {
   switch (card._tag) {
     case "Trade":
       return (
         <ChatCard
-          tag={card.intent.agentId === null ? "Your trade" : "Agent trade"}
+          tag={card.intent.agentId === null
+            ? "Your trade"
+            : wave !== undefined && wave.length > 0
+            ? "Agent trades"
+            : "Agent trade"}
           icon={card.intent.agentId === null ? "face-id" : "agent"}
           tone="quiet"
         >
-          <Trade intent={card.intent} nameOf={nameOf} />
+          <Trade intent={card.intent} wave={wave} nameOf={nameOf} />
         </ChatCard>
       )
     case "Approval":

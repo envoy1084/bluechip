@@ -72,6 +72,8 @@ export const BUSINESS_METRICS: ReadonlyArray<MetricInfo> = [
   histogram("bluechip.routes.edge", "{bp}", ["venue"]),
   counter("bluechip.gas.decided", "{operation}", ["kind", "payer"]),
   counter("bluechip.gas.paid", "USD", ["kind", "payer"]),
+  counter("bluechip.gas.billed", "USD"),
+  counter("bluechip.gas.billing_drift", "{operation}"),
   gauge("bluechip.gas.held", "USD", ["payer"]),
   gauge("bluechip.gas.sponsored_day_left", "USD"),
   counter("bluechip.limits.reached", "{refusal}", ["entitlement"]),

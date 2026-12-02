@@ -36,7 +36,7 @@ function LockAgain({ agent, onSent }: Readonly<{ agent: Agent; onSent: (agent: A
       tone="failure"
       size="page"
       title={`${agent.name}'s rules weren't locked`}
-      description={`Base didn't take the lock, so nothing changed. ${agent.name} is saved as a draft until you lock it.`}
+      description={`Base turned the lock down, so nothing changed. ${agent.name} is saved as a draft until you lock it.`}
       actions={
         <PasskeyButton
           size="lg"
@@ -90,7 +90,7 @@ export function LockStep(
                   tone="pending"
                   size="page"
                   title={`Locking ${agent.name}'s rules`}
-                  description="Base takes a couple of seconds. Once locked, every trade it makes is checked against them."
+                  description="Confirming on Base, usually a few seconds. Once locked, every trade it makes is checked against them."
                 />
               ) :
               <LockAgain agent={agent} onSent={onSent} />}

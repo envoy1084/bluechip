@@ -205,8 +205,8 @@ const controlResult = (card: Extract<Card, { readonly _tag: "AgentControl" }>): 
  * ```ts import.meta.vitest
  * import { chatNotification } from "@bluechip/domain/channels/ChatCards"
  *
- * chatNotification({ kind: "approvalNeeded", title: "Tech picker needs your approval", body: "Buy $150.00 of NVIDIA.", link: "/home?sheet=approvals" } as never)
- * // => { markdown: "**Tech picker needs your approval**\nBuy $150.00 of NVIDIA.", actions: [{ _tag: "Open", label: "Approve in bluechip", path: "/home?sheet=approvals" }] }
+ * chatNotification({ kind: "approvalNeeded", title: "Tech picker needs your approval", body: "Buy $150.00 of NVIDIA.", link: "/approvals" } as never)
+ * // => { markdown: "**Tech picker needs your approval**\nBuy $150.00 of NVIDIA.", actions: [{ _tag: "Open", label: "Approve in bluechip", path: "/approvals" }] }
  * ```
  *
  * @stability unstable

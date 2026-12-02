@@ -56,11 +56,7 @@ export function HomeScreen(
   const recovery = useAtomValue(accountRecoveryAtom)
   const { nameOf } = useStockLookup()
   const now = useNow(60_000)
-  const setup = useSetup(
-    AsyncResult.isSuccess(me) ? me.value.user : undefined,
-    AsyncResult.isSuccess(automations) ? automations.value.length > 0 : undefined,
-    now
-  )
+  const setup = useSetup(AsyncResult.isSuccess(me) ? me.value.user : undefined)
   if (!AsyncResult.isSuccess(me)) return null
 
   const welcome = setup?.stage === "welcome"

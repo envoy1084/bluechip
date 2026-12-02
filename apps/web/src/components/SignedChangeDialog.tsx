@@ -85,7 +85,7 @@ export function SignedChangeDialog(
           description={landing === "landed" ?
             words.doneDescription :
             landing === "failed" ?
-            "Base didn't take it, and nothing changed." :
+            "Base turned it down, so nothing changed." :
             "Base takes it in a few seconds."}
           actions={landing === undefined || landing === "pending" ?
             undefined :

@@ -130,7 +130,7 @@ export function TradeWithAgent(
                 quickAmounts={side === "buy" ? [50, 100, 150] : []}
                 onTextChange={setText}
                 onUnitChange={(next) => {
-                  setText(textInUnit(text, unit, next, funds.price))
+                  setText(textInUnit(text, unit, next, funds))
                   setUnit(next)
                 }}
                 onMax={(side === "buy" ? funds.cash : funds.held) === BigInt(0) || funds.price === null ?

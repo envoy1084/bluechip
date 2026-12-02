@@ -76,7 +76,7 @@ export function LockStep({ landing, onRetry }: { readonly landing: Landing; read
             tone="pending"
             size="page"
             title="Locking Nimbus's rules"
-            description="Base takes a couple of seconds."
+            description="Confirming on Base, usually a few seconds."
           />
         ) :
         (
@@ -84,7 +84,7 @@ export function LockStep({ landing, onRetry }: { readonly landing: Landing; read
             tone="failure"
             size="page"
             title="Nimbus's rules weren't locked"
-            description="Base didn't take it. Nimbus is saved as a draft."
+            description="Base turned the lock down, so nothing changed. Nimbus is saved as a draft until you lock it."
             actions={
               <PasskeyButton
                 size="lg"

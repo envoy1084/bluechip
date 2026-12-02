@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "82831c00-167c-4561-8852-720d5c20e183",
+  "prevIds": [
+    "5a0950df-e0d9-452e-88fc-4f97f5e15c70"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_operations",
+        "billed_usd"
+      ],
+      "writes": [
+        "s|col|public.user_operations.billed_usd",
+        "n|col|public.user_operations.billed_usd",
+        "e|col|public.user_operations.billed_usd"
+      ],
+      "reads": [
+        "n|tbl|public.user_operations",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user_operations",
+        "billed_at"
+      ],
+      "writes": [
+        "s|col|public.user_operations.billed_at",
+        "n|col|public.user_operations.billed_at",
+        "e|col|public.user_operations.billed_at"
+      ],
+      "reads": [
+        "n|tbl|public.user_operations",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_operations",
+        "name": "billed_usd",
+        "type": "double precision",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user_operations",
+        "name": "billed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

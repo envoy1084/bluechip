@@ -1,6 +1,5 @@
 import type { PasskeyId, RequestId, SessionId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
-import * as Atom from "effect/reactivity/Atom"
 import { BluechipApiClient, liveReactivityKey, securityReactivityKey } from "../../../lib/api/client.ts"
 import { createPasskey, signWithPasskey } from "../../../lib/passkey.ts"
 
@@ -86,17 +85,3 @@ export const removeRecoveryKeyAtom = BluechipApiClient.runtime.fn(
   }),
   { reactivityKeys: keys }
 )
-
-/** One page of the security log, newest first, by its page token (`""` for the first). */
-export const securityLogPageAtom = Atom.family((pageToken: string) =>
-  BluechipApiClient.query("audit", "security", {
-    query: { pageSize: 50, ...(pageToken === "" ? {} : { pageToken }) },
-    reactivityKeys: keys
-  })
-)
-
-/** The pages loaded so far, read together so the log shows them as one list: the key is their tokens, as JSON. */
-export const securityLogPagesAtom = Atom.family((key: string) => {
-  const pageTokens = JSON.parse(key) as ReadonlyArray<string>
-  return Atom.make((get) => pageTokens.map((pageToken) => get(securityLogPageAtom(pageToken))))
-})

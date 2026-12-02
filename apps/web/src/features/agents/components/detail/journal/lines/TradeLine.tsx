@@ -10,7 +10,7 @@ export function TradeLine(
   { entry, story }: Readonly<{ entry: JournalEntry; story: Extract<JournalStory, { _tag: "Trade" }> }>
 ) {
   const look = MOMENT_LOOK[story.moment]
-  const note = momentNote(story.moment, story.side)
+  const note = momentNote(story.moment)
   const decided = story.moment === "blocked" ?
     [story.policy, story.decision].filter((part) => part !== null).join(": ") :
     story.decision

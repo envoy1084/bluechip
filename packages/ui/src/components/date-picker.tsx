@@ -58,8 +58,10 @@ const shiftMonth = (day: number, months: number): number => {
 }
 
 export interface DatePickerProps {
-  /** "YYYY-MM-DD". */
+  /** "YYYY-MM-DD", or `""` for no day yet (the trigger shows `placeholder`). */
   readonly value: string
+  /** What the trigger says while no day is picked: "From". */
+  readonly placeholder?: string | undefined
   readonly onValueChange: (value: string) => void
   /** The first day that can be picked, "YYYY-MM-DD". */
   readonly min?: string | undefined
@@ -80,19 +82,33 @@ export interface DatePickerProps {
  * Page Up and Page Down a month, Home and End to the week's ends; Enter picks the day and closes it.
  */
 export function DatePicker(
-  { value, onValueChange, min, max, id, size = "md", invalid, disabled, className, ...labels }: DatePickerProps
+  {
+    value,
+    onValueChange,
+    min,
+    max,
+    id,
+    size = "md",
+    invalid,
+    disabled,
+    placeholder = "Pick a day",
+    className,
+    ...labels
+  }: DatePickerProps
 ) {
+  const [today] = useState(() => toDay(new Date().toLocaleDateString("en-CA")))
+  const empty = value === ""
   const [open, setOpen] = useState(false)
-  const [focused, setFocused] = useState(() => toDay(value))
+  const [focused, setFocused] = useState(() => empty ? today : toDay(value))
   const grid = useRef<HTMLTableElement>(null)
   const moved = useRef(false)
 
-  const selected = toDay(value)
-  const first = min === undefined ? -Infinity : toDay(min)
-  const last = max === undefined ? Infinity : toDay(max)
+  // With no day picked, the calendar opens on today (within the bounds) and marks none.
+  const first = min === undefined || min === "" ? -Infinity : toDay(min)
+  const last = max === undefined || max === "" ? Infinity : toDay(max)
+  const selected = empty ? NaN : toDay(value)
   const shown = new Date(focused)
   const weeks = weeksOf(shown.getUTCFullYear(), shown.getUTCMonth())
-  const [today] = useState(() => toDay(new Date().toLocaleDateString("en-CA")))
   const clamp = (day: number) => Math.max(first, Math.min(last, day))
 
   // Keyboard moves follow the focus onto the day moved to, which may be in the month just drawn.
@@ -125,7 +141,7 @@ export function DatePicker(
     <Popover
       open={open}
       onOpenChange={(next) => {
-        if (next) setFocused(selected)
+        if (next) setFocused(empty ? clamp(today) : selected)
         setOpen(next)
       }}
     >
@@ -147,7 +163,9 @@ export function DatePicker(
         }
       >
         <Icon name="calendar" size={15} className="shrink-0 text-g-400" />
-        <span className="truncate">{formatDay(value)}</span>
+        <span className={cn("truncate", empty && "font-normal text-g-400")}>
+          {empty ? placeholder : formatDay(value)}
+        </span>
       </PopoverTrigger>
       <PopoverContent
         align="start"

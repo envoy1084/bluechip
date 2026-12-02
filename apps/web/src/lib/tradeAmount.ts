@@ -20,12 +20,26 @@ export interface TradeFunds {
   readonly price: Price | null
 }
 
-/** What `text` in `unit` moves in the trade's own unit: USDC for a buy, shares for a sell; `null` when it can't say. */
-export const amountOf = (text: string, unit: TradeUnit, funds: Pick<TradeFunds, "side" | "price">): bigint | null => {
+// A cent's worth of a holding: what a sale typed in dollars (rounded down to the cent, as Max's are) can leave behind.
+const DUST_USDC = BigInt(10_000)
+
+/**
+ * What `text` in `unit` moves in the trade's own unit: USDC for a buy, shares for a sell; `null` when it can't say. A
+ * sale in dollars that would leave at most a cent's worth (dollars round to the cent, as Max's do) sells every share.
+ */
+export const amountOf = (
+  text: string,
+  unit: TradeUnit,
+  funds: Pick<TradeFunds, "side" | "price" | "held">
+): bigint | null => {
   const typed = unit === "usd" ? parseUsdc(text) : parseShares(text)
   if (typed === null || funds.price === null) return null
   if (funds.side === "buy") return unit === "usd" ? typed : valueOf(Shares.make(typed), funds.price)
-  return unit === "shares" ? typed : sharesFor(Usdc.make(typed), funds.price)
+  if (unit === "shares") return typed
+
+  const shares = sharesFor(Usdc.make(typed), funds.price)
+  const left = funds.held - shares
+  return left > BigInt(0) && valueOf(Shares.make(left), funds.price) <= DUST_USDC ? funds.held : shares
 }
 
 /** What's wrong with `amount` against what there is, or `null`. */
@@ -54,11 +68,20 @@ export const maxText = (unit: TradeUnit, funds: TradeFunds): string => {
   return unit === "shares" ? String(shareCount(funds.held)) : cents(valueOf(Shares.make(funds.held), funds.price))
 }
 
-/** The same amount said in `next`: dollars to the cent, shares to their decimals; unchanged without a price. */
-export const textInUnit = (text: string, from: TradeUnit, next: TradeUnit, price: Price | null): string => {
+/**
+ * The same amount said in `next`: dollars to the cent, shares to their decimals; unchanged without a price. A sale's
+ * dollars that come within a cent of everything held read as every share, as `amountOf` sells them.
+ */
+export const textInUnit = (
+  text: string,
+  from: TradeUnit,
+  next: TradeUnit,
+  funds: Pick<TradeFunds, "side" | "price" | "held">
+): string => {
   const typed = from === "usd" ? parseUsdc(text) : parseShares(text)
+  const { price } = funds
   if (typed === null || price === null || from === next) return text
-  return next === "shares" ?
-    String(shareCount(sharesFor(Usdc.make(typed), price))) :
-    usdcDollars(valueOf(Shares.make(typed), price)).toFixed(2)
+  if (next === "usd") return usdcDollars(valueOf(Shares.make(typed), price)).toFixed(2)
+  const shares = funds.side === "sell" ? amountOf(text, "usd", funds)! : sharesFor(Usdc.make(typed), price)
+  return String(shareCount(shares))
 }

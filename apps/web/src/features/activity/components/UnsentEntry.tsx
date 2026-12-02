@@ -6,6 +6,7 @@ import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
 import { formatTime } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
+import type { ReactNode } from "react"
 import { TradeRow } from "../../../components/TradeRow.tsx"
 import { WhoChip } from "../../../components/WhoChip.tsx"
 import { decisionNote } from "../../../lib/decisionNote.ts"
@@ -15,11 +16,13 @@ import { unsentText } from "../model/activityEntries.ts"
 
 /**
  * A trade that hasn't gone out, on the shared trade row: the trade, waiting or blocked, who asked; then why it waits
- * and when it tries again, the plan's limit that stopped it and when it resets, or the rule or switch that blocked it.
+ * and when it tries again, the plan's limit that stopped it and when it resets, or the rule or switch that blocked it;
+ * then what you can do about it (`action`: cancel it, or review it for your approval), where the page offers one.
  */
 export function UnsentEntry(
-  { intent, nameOf, agentName, now }: Readonly<{
+  { intent, nameOf, agentName, now, action }: Readonly<{
     intent: Intent
+    action?: ReactNode
     nameOf: (symbol: StockSymbol) => string
     agentName: (id: AgentId) => string | undefined
     now: Date
@@ -60,6 +63,8 @@ export function UnsentEntry(
           </LimitNotice>
         ) :
         null}
+
+      {action === undefined || action === null ? null : <span className="mt-1">{action}</span>}
     </TradeRow>
   )
 }

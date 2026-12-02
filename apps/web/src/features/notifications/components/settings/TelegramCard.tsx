@@ -33,8 +33,31 @@ export function TelegramCard() {
   return (
     <SettingsSection
       title="Telegram"
-      description="Talk to the same assistant in Telegram and get your notifications there. Nothing is signed there."
+      description="The assistant and your notifications, in Telegram."
       illustration="plane"
+      action={code === null ?
+        (
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={busy}
+            onClick={async () => {
+              setBusy(true)
+              setFailed(false)
+              await makeCode({ params: { platform: "telegram" } }).then(
+                (made) => {
+                  setCountAtCode(count)
+                  setCode(made)
+                },
+                () => setFailed(true)
+              ).finally(() => setBusy(false))
+            }}
+          >
+            <Icon name="link" size={14} />
+            {linked.length === 0 ? "Link Telegram" : "Link another chat"}
+          </Button>
+        ) :
+        undefined}
     >
       {linked.map((link) => (
         <SettingsRow
@@ -51,34 +74,11 @@ export function TelegramCard() {
           </Button>
         </SettingsRow>
       ))}
+      {failed ?
+        <p role="alert" className="py-3.5 text-[13px] text-g-600">We couldn't reach bluechip just now. Try again.</p> :
+        null}
       {code === null ?
-        (
-          <SettingsRow
-            title={linked.length === 0 ? "Link Telegram" : "Link another chat"}
-            description={failed ?
-              "We couldn't reach bluechip just now. Try again." :
-              "Open bluechip's bot in Telegram and tap Start."}
-          >
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={busy}
-              onClick={async () => {
-                setBusy(true)
-                setFailed(false)
-                await makeCode({ params: { platform: "telegram" } }).then(
-                  (made) => {
-                    setCountAtCode(count)
-                    setCode(made)
-                  },
-                  () => setFailed(true)
-                ).finally(() => setBusy(false))
-              }}
-            >
-              <Icon name="link" size={14} />Link Telegram
-            </Button>
-          </SettingsRow>
-        ) :
+        null :
         (
           <div className="grid gap-3 py-4" data-testid="link-code">
             {code.deepLink === null ?

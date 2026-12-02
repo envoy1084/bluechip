@@ -1,7 +1,6 @@
 import { RouteBreakdown } from "@bluechip/ui/bluechip/route-breakdown"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TradeFill } from "@bluechip/ui/bluechip/trade-receipt"
-import { Icon } from "@bluechip/ui/icons/icon"
 import { AerodromeLogo, KyberSwapLogo, ZeroExLogo } from "@bluechip/ui/logos/venues"
 import type { ReactNode } from "react"
 import { Reveal } from "./Reveal.tsx"
@@ -58,24 +57,18 @@ export function Routes() {
               total={100}
               shares={0.5512}
               price={181.42}
-              route={
-                <span className="inline-flex items-center gap-1 text-label-sm text-g-600">
-                  Filled across 2 venues<Icon name="info" size={13} className="text-g-400" />
-                </span>
-              }
             />
           </div>
           <RouteBreakdown
-            venues={[{ name: "Aerodrome pool", share: 70 }, {
+            venues={[{ name: "Aerodrome pool", mark: "aerodrome", share: 70 }, {
               name: "KyberSwap",
+              mark: "kyberSwap",
               share: 30,
               path: ["USDC", "WETH", "NVDA"]
             }]}
-            arrived="0.5512 NVDA"
-            minimum="0.5457 NVDA"
+            arrived="0.5512 shares"
             gas="$0.01"
             gasPaidBy="sponsored"
-            reason="It brought the most after gas."
           />
           <p className="text-center text-caption text-g-500">An example trade.</p>
         </Reveal>

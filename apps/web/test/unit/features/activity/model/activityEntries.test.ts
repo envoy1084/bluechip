@@ -124,7 +124,7 @@ describe("unsentText", () => {
       }),
       expected: {
         title: "Buy $50.00 of Nvidia",
-        detail: "Blocked by Cash reserve. Too little cash. Nothing was bought."
+        detail: "Blocked by Cash reserve. Too little cash."
       }
     },
     {
@@ -133,14 +133,14 @@ describe("unsentText", () => {
         status: "blocked",
         decision: { _tag: "Limited", key: "intents.agentPerDay", limit: 100, resetsAt: null }
       }),
-      expected: { title: "Buy $50.00 of Nvidia", detail: "Nothing was bought." }
+      expected: { title: "Buy $50.00 of Nvidia", detail: null }
     },
     {
       name: "blocked by a switch",
       intent: intent({ status: "blocked", decision: { _tag: "Switched", reason: "Base is slow" } }),
       expected: {
         title: "Buy $50.00 of Nvidia",
-        detail: "Not sent: bluechip has paused trading for now. Base is slow. Nothing was bought."
+        detail: "Not sent: bluechip has paused trading for now. Base is slow."
       }
     },
     {
@@ -155,7 +155,7 @@ describe("unsentText", () => {
         } as Intent["leg"],
         decision: null
       }),
-      expected: { title: "Switch 0.5 shares of Apple to Nvidia", detail: "Nothing was switched." }
+      expected: { title: "Switch 0.5 shares of Apple to Nvidia", detail: null }
     }
   ])("$name", ({ expected, intent }) => {
     assert.deepStrictEqual(unsentText(intent, nameOf as never), expected)

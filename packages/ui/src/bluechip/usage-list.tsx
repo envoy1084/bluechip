@@ -41,8 +41,8 @@ export interface UsageListProps extends Omit<ComponentProps<"section">, "childre
 }
 
 /**
- * Your plan's usage on the plan page: each thing it counts with its use against its limit, what's left this day or
- * month, and when it resets, on the usage meter's bar.
+ * Your plan's usage on the plan page: each thing it counts with its use against its limit on the usage meter's bar,
+ * which says more only once it's near its limit, or reached it and when it resets.
  *
  * **Example** (Two meters)
  *
@@ -62,19 +62,6 @@ export interface UsageListProps extends Omit<ComponentProps<"section">, "childre
  * @stability unstable
  */
 export function UsageList({ items, state = "ready", onRetry, className, ...props }: UsageListProps) {
-  // When the meters start again, said once under them rather than on every row: a used-up meter still says its own.
-  const daily = items.find((item) => item.period === "day")?.resetsAt
-  const monthly = items.find((item) => item.period === "month")?.resetsAt
-  const resets = state !== "ready" ?
-    null :
-    daily !== undefined && monthly !== undefined ?
-    `Daily limits reset at ${daily}, monthly ones at ${monthly}.` :
-    daily !== undefined ?
-    `Limits reset at ${daily}.` :
-    monthly !== undefined ?
-    `Limits reset at ${monthly}.` :
-    null
-
   const shown = state === "ready" && items.length === 0 ? "empty" : state
 
   return (
@@ -110,13 +97,13 @@ export function UsageList({ items, state = "ready", onRetry, className, ...props
                   limit={item.limit}
                   period={item.period === "day" ? "today" : "this month"}
                   resetsAt={item.resetsAt}
+                  quiet
                   {...(item.format === undefined ? {} : { format: item.format })}
                 />
               </li>
             ))}
           </ul>
         )}
-      {resets === null ? null : <p className="pb-2 text-right text-caption text-g-400">{resets}</p>}
     </section>
   )
 }

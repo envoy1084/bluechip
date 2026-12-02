@@ -19,7 +19,7 @@ export interface TradeFacts {
   readonly chainlink: string
   readonly fairPrice: string
   /** How a filled trade was routed. */
-  readonly route?: Pick<RouteBreakdownReadyProps, "venues" | "arrived" | "minimum" | "gas" | "gasPaidBy" | "reason">
+  readonly route?: Pick<RouteBreakdownReadyProps, "venues" | "arrived" | "gas" | "gasPaidBy">
 }
 
 /** One item of activity, as the list shows it. */
@@ -175,7 +175,7 @@ export const ACTIVITY: ReadonlyArray<ExampleActivity> = [
     time: "16:02",
     who: DIP,
     detail: "Nothing was sold. Your stocks are where they were.",
-    problem: "Base didn't take this trade.",
+    problem: "Base turned this trade down.",
     trade: {
       side: "sell",
       name: "Tesla",
@@ -224,11 +224,10 @@ export const ACTIVITY: ReadonlyArray<ExampleActivity> = [
       chainlink: "$487.30",
       fairPrice: "0.04% worse than Chainlink",
       route: {
-        venues: [{ name: "Aerodrome pool", share: 100 }],
+        venues: [{ name: "Aerodrome pool", mark: "aerodrome", share: 100 }],
         arrived: "$243.56",
         gas: "$0.03",
-        gasPaidBy: "usdc",
-        reason: "One pool had the best price."
+        gasPaidBy: "usdc"
       }
     },
     txHash: "0x1c3e5a7b9d0f2a4c6e8b0d1f3a5c7e9b1d3f5a7c9e0b2d4f6a8c0e1b3d5f7a9c"

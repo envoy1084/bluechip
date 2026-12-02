@@ -43,6 +43,7 @@ import { Route as AppChatChar123ConversationIdChar125RouteImport } from './route
 import { Route as AppPortfolioIndexRouteImport } from './routes/_app/portfolio/index'
 import { Route as AppSettingsAuditRouteImport } from './routes/_app/settings_.audit'
 import { Route as AppSettingsExportsRouteImport } from './routes/_app/settings_.exports'
+import { Route as AppSettingsMemoriesRouteImport } from './routes/_app/settings_.memories'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings_.notifications'
 import { Route as AppSettingsPlanRouteImport } from './routes/_app/settings_.plan'
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings_.security'
@@ -230,6 +231,11 @@ const AppSettingsExportsRoute = AppSettingsExportsRouteImport.update({
   path: '/settings/exports',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsMemoriesRoute = AppSettingsMemoriesRouteImport.update({
+  id: '/settings_/memories',
+  path: '/settings/memories',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsNotificationsRoute =
   AppSettingsNotificationsRouteImport.update({
     id: '/settings_/notifications',
@@ -338,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/chat/{-$conversationId}': typeof AppChatChar123ConversationIdChar125Route
   '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/exports': typeof AppSettingsExportsRoute
+  '/settings/memories': typeof AppSettingsMemoriesRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/plan': typeof AppSettingsPlanRoute
   '/settings/security': typeof AppSettingsSecurityRoute
@@ -386,6 +393,7 @@ export interface FileRoutesByTo {
   '/chat/{-$conversationId}': typeof AppChatChar123ConversationIdChar125Route
   '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/exports': typeof AppSettingsExportsRoute
+  '/settings/memories': typeof AppSettingsMemoriesRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/plan': typeof AppSettingsPlanRoute
   '/settings/security': typeof AppSettingsSecurityRoute
@@ -438,6 +446,7 @@ export interface FileRoutesById {
   '/_app/chat/{-$conversationId}': typeof AppChatChar123ConversationIdChar125Route
   '/_app/settings_/audit': typeof AppSettingsAuditRoute
   '/_app/settings_/exports': typeof AppSettingsExportsRoute
+  '/_app/settings_/memories': typeof AppSettingsMemoriesRoute
   '/_app/settings_/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings_/plan': typeof AppSettingsPlanRoute
   '/_app/settings_/security': typeof AppSettingsSecurityRoute
@@ -490,6 +499,7 @@ export interface FileRouteTypes {
     | '/chat/{-$conversationId}'
     | '/settings/audit'
     | '/settings/exports'
+    | '/settings/memories'
     | '/settings/notifications'
     | '/settings/plan'
     | '/settings/security'
@@ -538,6 +548,7 @@ export interface FileRouteTypes {
     | '/chat/{-$conversationId}'
     | '/settings/audit'
     | '/settings/exports'
+    | '/settings/memories'
     | '/settings/notifications'
     | '/settings/plan'
     | '/settings/security'
@@ -589,6 +600,7 @@ export interface FileRouteTypes {
     | '/_app/chat/{-$conversationId}'
     | '/_app/settings_/audit'
     | '/_app/settings_/exports'
+    | '/_app/settings_/memories'
     | '/_app/settings_/notifications'
     | '/_app/settings_/plan'
     | '/_app/settings_/security'
@@ -872,6 +884,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsExportsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings_/memories': {
+      id: '/_app/settings_/memories'
+      path: '/settings/memories'
+      fullPath: '/settings/memories'
+      preLoaderRoute: typeof AppSettingsMemoriesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings_/notifications': {
       id: '/_app/settings_/notifications'
       path: '/settings/notifications'
@@ -1013,6 +1032,7 @@ interface AppRouteChildren {
   AppChatChar123ConversationIdChar125Route: typeof AppChatChar123ConversationIdChar125Route
   AppSettingsAuditRoute: typeof AppSettingsAuditRoute
   AppSettingsExportsRoute: typeof AppSettingsExportsRoute
+  AppSettingsMemoriesRoute: typeof AppSettingsMemoriesRoute
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
   AppSettingsPlanRoute: typeof AppSettingsPlanRoute
   AppSettingsSecurityRoute: typeof AppSettingsSecurityRoute
@@ -1038,6 +1058,7 @@ const AppRouteChildren: AppRouteChildren = {
     AppChatChar123ConversationIdChar125Route,
   AppSettingsAuditRoute: AppSettingsAuditRoute,
   AppSettingsExportsRoute: AppSettingsExportsRoute,
+  AppSettingsMemoriesRoute: AppSettingsMemoriesRoute,
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
   AppSettingsPlanRoute: AppSettingsPlanRoute,
   AppSettingsSecurityRoute: AppSettingsSecurityRoute,

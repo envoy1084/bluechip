@@ -4,13 +4,17 @@ import type { Leg } from "@bluechip/domain/intents/Intent"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { shareCount, usdcDollars } from "./amounts.ts"
 
-/** Where a sent trade is. Base takes a couple of seconds, so sending and confirming read as one wait. */
-export type TradeStage = "sending" | "confirming" | "filled" | "failed"
+/**
+ * Where a trade on its way is: an agent's checked against its rules first (`checking`), then sent. Base takes a
+ * couple of seconds, so sending and confirming read as one wait.
+ */
+export type TradeStage = "checking" | "sending" | "confirming" | "filled" | "failed"
 
 interface TradeOutcomeText {
   readonly tone: "pending" | "success" | "failure"
   readonly title: string
-  readonly description: string
+  /** What it means now, where the title doesn't say it: a success says nothing more. */
+  readonly description?: string
 }
 
 /** Which way a trade goes: a buy, a sell, or a switch from one stock to another. */
@@ -50,29 +54,29 @@ const VERBS = {
   mixed: ["Trade", "Trading", "Traded"]
 } as const
 
-const FILLED: Readonly<Record<TradeSide, string>> = {
-  buy: "It's in your portfolio.",
-  sell: "The cash is in your account.",
-  switch: "Your portfolio is up to date."
-}
-
 /**
  * The end state's words for a trade described as "Buy $50 of Apple": "Buying $50 of Apple" while it's on its way,
- * "Bought $50 of Apple" once filled, or that it didn't go through and nothing moved.
+ * "Bought $50 of Apple" once filled, or that it didn't go through.
  */
 export const tradeOutcome = (stage: TradeStage, side: TradeSide, described: string): TradeOutcomeText => {
   const [, going, done] = VERBS[side]
   const rest = described.replace(/^(Buy|Sell|Switch) /, "")
 
-  if (stage === "filled") return { tone: "success", title: `${done} ${rest}`, description: FILLED[side] }
+  if (stage === "filled") return { tone: "success", title: `${done} ${rest}` }
   if (stage === "failed") {
     return {
       tone: "failure",
       title: `Your ${side} didn't go through`,
-      description: `Base didn't take it. ${nothingMoved(side)}`
+      description: "Base turned it down. You can try again in a moment."
     }
   }
-  return { tone: "pending", title: `${going} ${rest}`, description: "Base confirms it in a couple of seconds." }
+  return {
+    tone: "pending",
+    title: `${going} ${rest}`,
+    description: stage === "checking" ?
+      "Checking it against the agent's rules." :
+      "Confirming on Base, usually a few seconds."
+  }
 }
 
 interface SentLeg {
@@ -112,29 +116,31 @@ export const tradesOutcome = (
   const legs = trades.map((trade) => trade.leg)
   const [, going, done] = verbsOf(legs)
 
+  if (trades.some((trade) => trade.stage === "checking")) {
+    return {
+      tone: "pending",
+      title: `${going} ${whatOf(legs)}`,
+      description: "Checking them against the agent's rules."
+    }
+  }
   if (trades.some((trade) => trade.stage === "sending" || trade.stage === "confirming")) {
     return {
       tone: "pending",
       title: `${going} ${whatOf(legs)}`,
-      description: "Base confirms them in a couple of seconds."
+      description: "Confirming them on Base, usually a few seconds."
     }
   }
 
   const filled = trades.filter((trade) => trade.stage === "filled").map((trade) => trade.leg)
   const failed = trades.filter((trade) => trade.stage === "failed").map((trade) => trade.leg)
   if (failed.length === 0) {
-    const where = done === "Bought" ?
-      "They're in your portfolio." :
-      done === "Sold" ?
-      "The cash is in your account." :
-      "Your portfolio is up to date."
-    return { tone: "success", title: `${done} ${whatOf(legs)}`, description: where }
+    return { tone: "success", title: `${done} ${whatOf(legs)}` }
   }
   if (filled.length === 0) {
     return {
       tone: "failure",
       title: "Your trades didn't go through",
-      description: "Base didn't take them. Nothing moved."
+      description: "Base turned them down. You can try again in a moment."
     }
   }
   return {

@@ -275,6 +275,8 @@ export const startStack = async (): Promise<Stack> => {
     process.env["VITE_NETWORK"] = "local"
     // The server's paths on the web app's origin, through Vite's proxy, whatever `.env.local` says.
     process.env["VITE_API_URL"] = ""
+    // No made-up latency: a developer's `.env.local` may slow every request to see pages load.
+    process.env["VITE_API_LATENCY_MS"] = "0"
     web = await createServer({
       configFile: path.join(root, "apps/web/vite.config.ts"),
       root: path.join(root, "apps/web"),

@@ -184,7 +184,7 @@ export const makeCard = (mint: Mint, kind: CardKind, status: CardStatus, focus: 
           drafted,
           kind === "draftAgentLive" ? { started: [mint.id("automation") as AutomationId] } : {}
         ),
-        `Here's ${drafted.name}. Look over what it can and can never do, then lock it with Face ID.`,
+        `Here's ${drafted.name}. Look over its rules, then lock it with Face ID.`,
         {
           name: "draftAgent",
           params: { name: drafted.name, draft: { template, preset: "balanced", stocks: ["AAPL"] } }

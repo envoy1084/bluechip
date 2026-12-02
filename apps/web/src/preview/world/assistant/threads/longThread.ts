@@ -118,7 +118,7 @@ export const longThread = ({ mint, memories }: ThreadContext): ReadonlyArray<Tur
         say(
           `${memories.length} things. The ones I use most: you keep at least $5,000 in cash, you like short ` +
             "answers with a table, and you're aiming for $250,000 by 45. See and edit them all on the " +
-            "[memory page](/memory)."
+            "[memory page](/settings/memories)."
         )
       ]]
     },

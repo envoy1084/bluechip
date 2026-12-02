@@ -67,7 +67,21 @@ export function RecoveryCard() {
     <SettingsSection
       title="Recovery"
       illustration="key"
-      description="A recovery key gets you back in if you lose every passkey, 48 hours after it asks."
+      description="Gets you back in if you lose every passkey."
+      action={key === null ?
+        (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setSent(false)
+              setAction("setup")
+            }}
+          >
+            <Icon name="plus" size={14} />Set up a recovery key
+          </Button>
+        ) :
+        undefined}
     >
       {text.cancellable ?
         (
@@ -90,41 +104,30 @@ export function RecoveryCard() {
       {text.cancelled === null ?
         null :
         <SettingsRow icon="stop" title="Recovery cancelled" description={text.cancelled} />}
-      <SettingsRow
-        icon="key"
-        title={text.cancellable ? (key?.label ?? "Recovery key") : text.title}
-        description={text.cancellable ? "Remove it if you didn't ask for this recovery." : text.description}
-      >
-        {key === null ?
-          (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setSent(false)
-                setAction("setup")
-              }}
-            >
-              <Icon name="plus" size={14} />Set up a recovery key
-            </Button>
-          ) :
-          key.status === "active" ?
-          (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-loss"
-              aria-label={`Remove ${key.label ?? "your recovery key"}`}
-              onClick={() => {
-                setSent(false)
-                setAction("remove")
-              }}
-            >
-              Remove
-            </Button>
-          ) :
-          null}
-      </SettingsRow>
+      {key === null ? null : (
+        <SettingsRow
+          icon="key"
+          title={text.cancellable ? (key.label ?? "Recovery key") : text.title}
+          description={text.cancellable ? "Remove it if you didn't ask for this recovery." : text.description}
+        >
+          {key.status === "active" ?
+            (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-loss"
+                aria-label={`Remove ${key.label ?? "your recovery key"}`}
+                onClick={() => {
+                  setSent(false)
+                  setAction("remove")
+                }}
+              >
+                Remove
+              </Button>
+            ) :
+            null}
+        </SettingsRow>
+      )}
 
       <SignedChangeDialog
         open={action !== undefined}

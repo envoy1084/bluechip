@@ -28,7 +28,7 @@ import {
   UserOpsLatency,
   UserOpsOutcome
 } from "../../platform/telemetry/Metrics.ts"
-import { Receipts } from "../chainwatch/Receipts.ts"
+import { type BundleGas, Receipts } from "../chainwatch/Receipts.ts"
 import type { Receipt } from "../signing/OwnerOperations.ts"
 import { Bundlers } from "./Bundlers.ts"
 import { userOperations } from "./tables.ts"
@@ -66,6 +66,7 @@ export type Followed =
     readonly _tag: "Included"
     readonly included: Extract<DomainEvent, { readonly _tag: "UserOperationIncluded" }>
     readonly receipt: Receipt
+    readonly bundle: BundleGas
   }
   | { readonly _tag: "Dropped" }
 
@@ -183,7 +184,7 @@ export class Sender extends Context.Service<Sender, {
           }
           return { _tag: "Dropped" } satisfies Followed
         }
-        const { included, receipt } = followed.success
+        const { bundle, included, receipt } = followed.success
         const ended = yield* end(hash, {
           status: "included",
           txHash: included.txHash,
@@ -201,7 +202,7 @@ export class Sender extends Context.Service<Sender, {
             yield* record(UserOpsLatency, Math.max(0, seconds), { kind: ended.kind, executor })
           }
         }
-        return { _tag: "Included", included, receipt } satisfies Followed
+        return { _tag: "Included", included, receipt, bundle } satisfies Followed
       })
 
       return Sender.of({ submit, follow })

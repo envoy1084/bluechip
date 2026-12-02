@@ -1,4 +1,4 @@
-import { choose, minOutOf } from "@bluechip/domain/trading/Route"
+import { choose, minOutOf, unsplitFor } from "@bluechip/domain/trading/Route"
 import { assert, describe, it } from "@effect/vitest"
 import * as Result from "effect/Result"
 
@@ -68,5 +68,49 @@ describe("minOutOf", () => {
 
   it("takes a tolerance given", () => {
     assert.strictEqual(minOutOf(1_000_000n, { collarBps: 300, toleranceBps: 200 }), 980_000n)
+  })
+})
+
+describe("unsplitFor", () => {
+  const leg = { venue: "single", path: ["USDC", "NVDA"] } as const
+  const one = { route: { legs: [leg] }, chosen: 0, candidates: [] } as never
+  // A split route bringing `split`, whose best one-call candidate brings `alone` (none quoted when `null`).
+  const split = (splitOut: bigint, alone: bigint | null) =>
+    ({
+      route: { legs: [leg, leg] },
+      chosen: 0,
+      candidates: [
+        { legs: [leg, leg], quotedOut: splitOut, gasCost: 0n, rejected: null },
+        ...(alone === null ? [] : [{ legs: [leg], quotedOut: alone, gasCost: 0n, rejected: null }])
+      ]
+    }) as never
+
+  it.each(
+    [
+      { name: "within the calls: none", plans: [split(1_010n, 1_000n), one, one], expected: [] },
+      { name: "exactly the calls: none", plans: [split(1_010n, 1_000n), one, one, one, one, one, one], expected: [] },
+      {
+        name: "one call over: the split that gains least",
+        plans: [split(1_010n, 1_000n), split(1_001n, 1_000n), one, one, one, one, one],
+        expected: [1]
+      },
+      {
+        name: "two calls over: both splits",
+        plans: [split(1_010n, 1_000n), split(1_001n, 1_000n), one, one, one, one, one, one],
+        expected: [0, 1]
+      },
+      {
+        name: "gains compared in basis points, whatever each output's size",
+        plans: [split(10_050n, 10_000n), split(1_010n, 1_000n), one, one, one, one, one],
+        expected: [0]
+      },
+      {
+        name: "a split with no one-call candidate is kept",
+        plans: [split(1_010n, null), split(1_010n, 1_000n), one, one, one, one, one],
+        expected: [1]
+      }
+    ]
+  )("$name", ({ expected, plans }) => {
+    assert.deepStrictEqual(unsplitFor(plans, 8), expected)
   })
 })

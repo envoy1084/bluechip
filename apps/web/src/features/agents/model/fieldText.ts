@@ -9,13 +9,6 @@ export const DIRECTION_LABELS: Readonly<Record<Direction, string>> = {
   sell: "Sell only"
 }
 
-/** Which way an agent trades, said of it: on its card, its tag and its rules at a glance. */
-export const DIRECTION_WORDS: Readonly<Record<Direction, string>> = {
-  both: "Buys and sells",
-  buy: "Only buys",
-  sell: "Only sells"
-}
-
 /** USDC units as dollars, for inputs and meters. */
 export const toDollars = (amount: bigint | number): number => Number(amount) / 1_000_000
 

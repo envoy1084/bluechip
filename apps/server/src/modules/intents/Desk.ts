@@ -1,7 +1,7 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import type { ChainError } from "@bluechip/chain/ChainError"
-import { readEthPrice } from "@bluechip/chain/market/Prices"
+import { ethPriceOrNull } from "@bluechip/chain/market/Prices"
 import { refusalFrom } from "@bluechip/chain/policies/Refusals"
 import { Conflict, NotFound, SignatureRejected, Unavailable } from "@bluechip/domain/Errors"
 import { maxCostWei, usdOfWei } from "@bluechip/domain/gas/Costs"
@@ -157,7 +157,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         for (const sent of operation) {
           if (isEnded(sent.status)) continue
           const trade = sent.tradeId === null ? undefined : yield* ledger.row(sent.tradeId)
-          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, undefined, BigInt(0))
+          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, undefined)
           if (saved !== undefined) failed.push(saved)
           yield* intents.advance(sent, { _tag: "Dropped" }, { userOpHash: null, tradeId: null })
         }
@@ -175,34 +175,33 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
   const finish = Effect.fnUntraced(function*(operation: ReadonlyArray<IntentRow>, account: Hex) {
     const first = operation[0]!
     const followed = yield* sender.follow(first.userOpHash as Hex)
-    const receipt = followed._tag === "Included" ? followed.receipt : undefined
     if (followed._tag === "Dropped" && first.executor === "agent" && (yield* sendsOf(first)) <= 1) {
       return yield* resend(operation, account)
     }
 
-    // What its gas cost against its payer's month, each trade with its share of it, and each intent's end, in one
-    // transaction: a restart never finds a trade settled without its event or its gas.
-    const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
-    const paid = followed._tag === "Included" ?
-      {
-        payer: followed.included.actualGasCost === BigInt(0) ? "sponsored" as const : "usdc" as const,
-        usd: usdOfWei(followed.receipt.gas.wei, ethUsd)
-      } :
-      undefined
-    const settled = yield* db.transaction((tx) =>
+    // What its gas was charged against its payer's month, each trade with its share of it, and each intent's end, in
+    // one transaction: a restart never finds a trade settled without its event or its gas.
+    const ethUsd = yield* ethPriceOrNull(chain)
+    const { paid, settled } = yield* db.transaction((tx) =>
       Effect.gen(function*() {
-        if (followed._tag === "Included") {
+        const paid = followed._tag === "Included" ?
           yield* gas.record(tx, {
             userId: first.userId as UserId,
             key: gasKeyOf(first),
-            userOpHash: first.userOpHash!,
-            payer: paid!.payer,
-            usd: paid!.usd,
-            gasUsed: followed.included.actualGasUsed
-          })
-        } else {
-          yield* gas.release(gasKeyOf(first))
-        }
+            account: account as Address,
+            included: followed.included,
+            bundle: followed.bundle,
+            logs: followed.receipt.logs,
+            ethUsd
+          }) :
+          undefined
+        if (paid === undefined) yield* gas.release(gasKeyOf(first))
+        const receipt: Receipt | undefined = followed._tag === "Included" && paid !== undefined ?
+          {
+            ...followed.receipt,
+            gas: { wei: paid.wei, usd: paid.usd, paidBy: paid.payer === "sponsored" ? "sponsor" : "account" }
+          } :
+          undefined
 
         // Every trade the operation sent reads its own part of the receipt, so each is told only what it moved.
         const sentTrades: Array<TradeRow | undefined> = []
@@ -222,16 +221,16 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
           }
           const trade = sentTrades[index]
           const share = trade === undefined ? undefined : shares?.[traded.indexOf(trade)]
-          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, share, ethUsd)
+          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, share)
           const status = saved?.status ?? (receipt?.success === true ? "filled" : "failed")
           yield* intents.advance(row, { _tag: status === "filled" ? "Filled" : "Failed" })
           if (saved !== undefined) settled.push({ trade: saved, receipt: share })
         }
-        return settled
+        return { paid, settled }
       })
     ).pipe(Effect.catchTag("SqlError", Effect.die))
 
-    if (paid !== undefined) yield* record(GasPaid, paid.usd, { kind: "trade", payer: paid.payer })
+    if (paid?.usd != null) yield* record(GasPaid, paid.usd, { kind: "trade", payer: paid.payer })
     for (const { receipt: share, trade } of settled) yield* ledger.told(trade, account, share)
     for (const sent of operation) {
       if (!isEnded(sent.status)) yield* reservations.release(sent.id as IntentId)
@@ -290,7 +289,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     for (const [index, row] of rows.entries()) yield* intents.routed(row, decided.routes![index]!)
 
     // Who pays its gas, holding the most it can cost against the month when sponsored.
-    const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
+    const ethUsd = (yield* ethPriceOrNull(chain)) ?? BigInt(0)
     const gasLimits = decided.gas!.callGasLimit + decided.gas!.verificationGasLimit + decided.gas!.preVerificationGas
     const maxUsd = (payer: Payer) =>
       usdOfWei(
@@ -366,7 +365,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         Effect.gen(function*() {
           const failed: Array<TradeRow> = []
           for (const { row, trade } of recorded) {
-            const saved = yield* ledger.settle(tx, trade, context.address, undefined, BigInt(0))
+            const saved = yield* ledger.settle(tx, trade, context.address, undefined)
             if (saved !== undefined) failed.push(saved)
             yield* intents.advance(
               row,

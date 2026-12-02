@@ -3,6 +3,8 @@
  *
  * @since 0.0.0
  */
+import * as Effect from "effect/Effect"
+import * as Schedule from "effect/Schedule"
 import { aggregatorAbi } from "../Abis.ts"
 import type { ChainClient } from "../ChainClient.ts"
 import type { Stock } from "../Deployment.ts"
@@ -73,3 +75,18 @@ export const readEthPrice = (chain: ChainClient["Service"]) =>
     })
     return answer > BigInt(0) ? answer : BigInt(0)
   })
+
+/**
+ * ETH's price for what gas cost: read a few times over a second or so, `null` when it still can't be (or the feed
+ * answers nothing usable), so a cost is left unknown rather than recorded as free.
+ *
+ * @stability unstable
+ * @category reads
+ * @since 0.0.0
+ */
+export const ethPriceOrNull = (chain: ChainClient["Service"]) =>
+  readEthPrice(chain).pipe(
+    Effect.retry({ schedule: Schedule.exponential("200 millis"), times: 3 }),
+    Effect.map((price) => price > BigInt(0) ? price : null),
+    Effect.orElseSucceed(() => null)
+  )

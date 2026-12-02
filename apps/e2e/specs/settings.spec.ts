@@ -51,7 +51,7 @@ test.describe("settings", () => {
     await expect(page.getByRole("combobox", { name: "Time zone" })).toHaveValue("Tokyo")
     await page.goto("/settings/notifications")
     await page.getByRole("switch", { name: "Quiet hours" }).click()
-    await expect(page.getByText("In Tokyo time, your time zone in Settings.")).toBeVisible()
+    await expect(page.getByText(/^In Tokyo time\./)).toBeVisible()
   })
 
   test("the account shows its address", async ({ page, user }) => {
@@ -91,7 +91,7 @@ test.describe("settings", () => {
 
     await page.getByRole("link", { name: "See memories" }).click()
 
-    await expect(page).toHaveURL(/\/memory$/)
+    await expect(page).toHaveURL(/\/settings\/memories$/)
     await expect(page.getByRole("heading", { name: "Memory", level: 1 })).toBeVisible()
     await expect(page.getByText("Nothing remembered yet")).toBeVisible()
   })

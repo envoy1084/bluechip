@@ -4,7 +4,6 @@
 import type { SessionAuthor } from "@bluechip/domain/agents/Agent"
 import type { JournalKind } from "@bluechip/domain/journal/Journal"
 import type { IllustrationName } from "@bluechip/ui/illustrations/illustration"
-import { nothingMoved } from "../../../lib/tradeOutcome.ts"
 import { dayLabel } from "./fieldText.ts"
 import type { TradeMoment } from "./journalStory.ts"
 import type { JournalFilter, RulesMoment } from "./journalTimeline.ts"
@@ -23,7 +22,7 @@ export const MOMENT_LABEL: Readonly<Record<TradeMoment, string>> = {
 }
 
 /** What a trade's moment meant, when its pill and decision don't say it already. */
-export const momentNote = (moment: TradeMoment, side: "buy" | "sell"): string | null => {
+export const momentNote = (moment: TradeMoment): string | null => {
   switch (moment) {
     case "filled":
     case "needsApproval":
@@ -38,7 +37,7 @@ export const momentNote = (moment: TradeMoment, side: "buy" | "sell"): string | 
     case "declined":
     case "expired":
     case "cancelled":
-      return nothingMoved(side)
+      return null
   }
 }
 

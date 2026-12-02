@@ -1,24 +1,24 @@
-// The showcase conversations: a card gallery, one chat per family of the chat's UI (trades, agents, limits,
-// automations, portfolio, markdown, tool rows, errors…) and chats about some of the cast's agents, so every card and
-// state can be opened and reviewed in context, in every scenario with money. A person who just started also has
-// their first few chats. A new person has none: their chat is the start screen.
+// The showcase conversations: one chat per family of the chat's UI (agents, an agent's trades, your own trades,
+// rebalancing, automations, results and news, look-ups, memory, errors, answers), each card in every state in the
+// order it happens, and chats about some of the cast's agents, so every card can be reviewed in context, in every
+// scenario with money. A person who just started also has their first few chats. A new person has none: their chat is
+// the start screen.
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { Cast, CastAgent, ScenarioId } from "../cast.ts"
 import type { Script } from "./threads.ts"
 import { agentChat } from "./threads/showcase/agentChat.ts"
-import { everyAgentCard } from "./threads/showcase/agents.ts"
+import { agentActions } from "./threads/showcase/agents.ts"
 import { everyAutomationCard } from "./threads/showcase/automations.ts"
-import { createAgentInChat } from "./threads/showcase/createAgent.ts"
-import { editLimits } from "./threads/showcase/editLimits.ts"
 import { errorsAndLimits } from "./threads/showcase/errors.ts"
-import { cardGallery } from "./threads/showcase/gallery.ts"
 import { longAnswers } from "./threads/showcase/markdown.ts"
 import { memoryAndPreferences } from "./threads/showcase/memory.ts"
 import { researchAndNews } from "./threads/showcase/news.ts"
 import { portfolioAndPerformance } from "./threads/showcase/portfolio.ts"
+import { rebalancing } from "./threads/showcase/rebalance.ts"
+import { resultGallery } from "./threads/showcase/resultGallery.ts"
 import { quickQuestions } from "./threads/showcase/short.ts"
 import { everyToolRow } from "./threads/showcase/tools.ts"
-import { everyTrade } from "./threads/showcase/trades.ts"
+import { agentTrades, yourTrades } from "./threads/showcase/trades.ts"
 import { firstAgent, howToStart, whatDidItBuy } from "./threads/starter.ts"
 
 interface Showcase {
@@ -28,20 +28,27 @@ interface Showcase {
   readonly script: Script
 }
 
+// One thread per family, each in order from start to end, never every card in one.
 const FAMILIES = {
-  gallery: { title: "Card gallery: every card, one by one", script: cardGallery },
-  createAgent: { title: "Make my first agent from chat", script: createAgentInChat },
-  editLimits: { title: "Change my agent's limits", script: editLimits },
-  portfolio: { title: "How am I doing? Portfolio and results", script: portfolioAndPerformance },
-  trades: { title: "Every trade card, in each state", script: everyTrade },
-  agents: { title: "Every agent card: drafts, changes, pauses", script: everyAgentCard },
-  automations: { title: "Every automation card", script: everyAutomationCard },
+  agents: { title: "Agents: make, change, pause and remove", script: agentActions },
+  agentTrades: { title: "An agent's trades, every state", script: agentTrades },
+  yourTrades: { title: "My own trades: one, several, a plan", script: yourTrades },
+  rebalance: { title: "Rebalance my portfolio", script: rebalancing },
+  automations: { title: "Automations: new, changed, paused", script: everyAutomationCard },
+  portfolio: {
+    title: "How am I doing? Results and news",
+    script: (context) => [...portfolioAndPerformance(context), ...researchAndNews(context)]
+  },
+  lookups: {
+    title: "Everything you can look up",
+    script: (context) => [...everyToolRow(context), ...resultGallery(context)]
+  },
   memory: { title: "What you remember about me", script: memoryAndPreferences },
-  news: { title: "Research and news on my stocks", script: researchAndNews },
-  markdown: { title: "Long answers and formatting", script: longAnswers },
-  tools: { title: "Every tool row: data, empty, failed", script: everyToolRow },
   errors: { title: "When things go wrong", script: errorsAndLimits },
-  short: { title: "Quick questions", script: quickQuestions }
+  answers: {
+    title: "Quick questions and long answers",
+    script: (context) => [...quickQuestions(context), ...longAnswers(context)]
+  }
 } as const satisfies Record<string, Omit<Showcase, "agentId" | "hoursAgo">>
 
 type Family = keyof typeof FAMILIES

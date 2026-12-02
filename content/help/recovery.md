@@ -14,8 +14,8 @@ removed; add another before you remove it.
 ## Devices
 
 Devices lists every browser signed in to your account. Sign out one you don't know, or Sign out everywhere else.
-Removing a passkey signs out the devices signed in with it. The Security log, on the same page, lists every sign-in,
-passkey change, recovery, and agent locked or removed, with where it came from.
+Removing a passkey signs out the devices signed in with it. The Audit log, in Settings, lists every sign-in, passkey
+change, recovery, and agent locked or removed, with where it came from.
 
 ## A recovery key
 

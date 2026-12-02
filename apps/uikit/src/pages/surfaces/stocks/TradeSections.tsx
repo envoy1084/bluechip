@@ -203,7 +203,7 @@ export function TradeSections() {
           when="Props"
           props={[
             ["header", "false where the sheet's title already says it."],
-            ["venues, reason", "RouteBreakdown: each venue's share, and why this route."]
+            ["venues", "RouteBreakdown: each venue's mark and share; a split shows each as a bar."]
           ]}
         />
       </KitSection>

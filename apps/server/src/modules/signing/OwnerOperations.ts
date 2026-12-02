@@ -2,11 +2,12 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { ChainError } from "@bluechip/chain/ChainError"
 import { callBundler } from "@bluechip/chain/ChainTelemetry"
-import { readEthPrice } from "@bluechip/chain/market/Prices"
+import { baseFees } from "@bluechip/chain/gas/Fees"
+import { ethPriceOrNull } from "@bluechip/chain/market/Prices"
 import { Unavailable } from "@bluechip/domain/Errors"
 import { maxCostWei, usdOfWei } from "@bluechip/domain/gas/Costs"
 import type { OperationKind } from "@bluechip/domain/gas/Gas"
-import type { UserId } from "@bluechip/domain/Ids"
+import type { Address, UserId } from "@bluechip/domain/Ids"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import type * as KernelAccount from "@namera-ai/sdk/effect/accounts/KernelAccount"
 import { isoBase64URL } from "@simplewebauthn/server/helpers"
@@ -52,14 +53,16 @@ export interface Call {
 }
 
 /**
- * A user operation's receipt: its transaction, whether its calls succeeded, the logs they emitted, and the gas it
- * cost (wei), paid by the account or, through a paymaster, by a sponsor.
+ * A user operation's receipt: its transaction, whether its calls succeeded, the logs they emitted, and its gas: what
+ * it was charged (in wei, and in dollars when known) and whether the person paid it (`account`: their ETH or their
+ * cash through Circle) or bluechip did (`sponsor`). Read from the bundler it is the account's `actualGasCost`; once
+ * recorded (`GasPolicy.record`), what it was really charged.
  */
 export interface Receipt {
   readonly success: boolean
   readonly txHash: Hex
   readonly logs: ReadonlyArray<Log>
-  readonly gas: { readonly wei: bigint; readonly paidBy: "account" | "sponsor" }
+  readonly gas: { readonly wei: bigint; readonly usd: number | null; readonly paidBy: "account" | "sponsor" }
 }
 
 /** The receipt of a user operation, as the bundler reports it. */
@@ -69,6 +72,7 @@ export const toReceipt = (receipt: UserOperationReceipt): Receipt => ({
   logs: receipt.logs,
   gas: {
     wei: receipt.actualGasCost,
+    usd: null,
     paidBy: receipt.paymaster === undefined || receipt.paymaster === zeroAddress ? "account" : "sponsor"
   }
 })
@@ -80,7 +84,8 @@ export const toReceipt = (receipt: UserOperationReceipt): Receipt => ({
 export const shareOf = (receipt: Receipt, index: number, count: number): Receipt => {
   const each = receipt.gas.wei / BigInt(count)
   const wei = index === 0 ? receipt.gas.wei - each * BigInt(count - 1) : each
-  return { ...receipt, gas: { ...receipt.gas, wei } }
+  const usd = receipt.gas.usd === null ? null : receipt.gas.usd / count
+  return { ...receipt, gas: { ...receipt.gas, wei, usd } }
 }
 
 // ERC-4337's AA21: the account couldn't pay the operation's prefund, so it has no ETH for gas and nothing sponsors it.
@@ -218,10 +223,18 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
               args: [account.address, key]
             })).pipe(Effect.catch(unavailable))
 
+          // On the local bundler, Base's fees: its default follows the local chain's 1 gwei tip, a thousand times
+          // Base's. Alchemy's bundler prices fees itself (zero under its sponsorship).
+          const fees = namera.provider === "alto" ?
+            baseFees(
+              (yield* chain.use("read the base fee", (client) => client.getBlock()).pipe(Effect.catch(unavailable)))
+                .baseFeePerGas ?? BigInt(0)
+            ) :
+            {}
           const prepared = yield* callBundler(
             "prepareUserOperation",
             namera.provider,
-            () => bundler.prepareUserOperation({ account, calls: [...calls], nonce })
+            () => bundler.prepareUserOperation({ account, calls: [...calls], nonce, ...fees })
           ).pipe(Effect.catch(unavailable))
           const estimated = prepared.callGasLimit + OTHER_SIGNER_CALL_GAS
           const userOperation = {
@@ -285,7 +298,7 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
 
         // Owner and safety operations are sponsored whatever the gas mode: their hold counts against the month.
         const now = yield* DateTime.now
-        const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
+        const ethUsd = (yield* ethPriceOrNull(chain)) ?? BigInt(0)
         const gasLimits = signed.callGasLimit + signed.verificationGasLimit + signed.preVerificationGas +
           (signed.paymasterVerificationGasLimit ?? BigInt(0)) + (signed.paymasterPostOpGasLimit ?? BigInt(0))
         const maxUsd = usdOfWei(
@@ -327,23 +340,28 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
           return yield* unavailable(new Error(`operation ${hash} wasn't included`))
         }
 
-        const [owner] = yield* db.select({ userId: userOperations.userId, kind: userOperations.kind })
-          .from(userOperations).where(eq(userOperations.hash, hash)).pipe(Effect.orDie)
-        if (owner !== undefined) {
-          const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
-          const paid = usdOfWei(followed.receipt.gas.wei, ethUsd)
-          yield* gas.record(db, {
-            userId: owner.userId as UserId,
-            key: hash,
-            userOpHash: hash,
-            payer: "sponsored",
-            usd: paid,
-            gasUsed: followed.included.actualGasUsed
-          })
-          yield* events.wake
-          yield* record(GasPaid, paid, { kind: owner.kind, payer: "sponsored" })
-        }
-        return followed.receipt
+        const [owner] = yield* db.select({
+          userId: userOperations.userId,
+          kind: userOperations.kind,
+          account: userOperations.account
+        }).from(userOperations).where(eq(userOperations.hash, hash)).pipe(Effect.orDie)
+        if (owner === undefined) return followed.receipt
+
+        const recorded = yield* gas.record(db, {
+          userId: owner.userId as UserId,
+          key: hash,
+          account: owner.account as Address,
+          included: followed.included,
+          bundle: followed.bundle,
+          logs: followed.receipt.logs,
+          ethUsd: yield* ethPriceOrNull(chain)
+        })
+        yield* events.wake
+        if (recorded.usd !== null) yield* record(GasPaid, recorded.usd, { kind: owner.kind, payer: recorded.payer })
+        return {
+          ...followed.receipt,
+          gas: { wei: recorded.wei, usd: recorded.usd, paidBy: recorded.payer === "sponsored" ? "sponsor" : "account" }
+        } satisfies Receipt
       })
 
       return OwnerOperations.of({ account: (passkey) => kernelAccount(passkey), prepare, send, submit, wait })

@@ -1,4 +1,4 @@
-import { costWei, maxCostWei, usdOfWei } from "@bluechip/domain/gas/Costs"
+import { costUsd, maxCostWei, operationCost, usdOfWei } from "@bluechip/domain/gas/Costs"
 import { assert, describe, it } from "@effect/vitest"
 
 describe("maxCostWei", () => {
@@ -30,64 +30,96 @@ describe("maxCostWei", () => {
   })
 })
 
-describe("costWei", () => {
+describe("operationCost", () => {
+  // 300,000 gas of a bundle of 600,000 at 0.006 gwei, a quarter of its 4 gwei L1 fee by calldata.
+  const included = {
+    actualGasUsed: 300_000n,
+    actualGasCost: 2_000_000_000_000n,
+    effectiveGasPrice: 6_000_000n,
+    l1Fee: 4_000_000_000n,
+    operationBytes: 1_000,
+    bundleBytes: 4_000,
+    bundleGasUsed: 500_000n,
+    bundleOperationsGasUsed: 600_000n
+  }
+
   it.each(
     [
       {
-        name: "sponsored, a quarter of the bundle's calldata",
-        included: {
-          payer: "sponsored",
-          actualGasUsed: 277_249n,
-          actualGasCost: 0n,
-          effectiveGasPrice: 6_000_000n,
-          l1Fee: 4_000_000_000n,
-          operationBytes: 1_000,
-          bundleBytes: 4_000
-        },
-        expected: 1_797_653_520_000n
+        name: "sponsored by Alchemy's bundler: its share of the bundle's gas and L1 fee, and the 8% fee",
+        input: { decided: "sponsored", sponsorship: "bundler", circleUsdc: null, included },
+        expected: { payer: "sponsored", wei: 1_621_080_000_000n, usdc: null }
       },
       {
-        name: "sponsored, alone in its bundle: all its L1 fee",
-        included: {
-          payer: "sponsored",
-          actualGasUsed: 100_000n,
-          actualGasCost: 0n,
-          effectiveGasPrice: 1_000_000n,
-          l1Fee: 1_000_000_000n,
-          operationBytes: 500,
-          bundleBytes: 500
+        name: "sponsored by Alchemy's bundler, alone in a bundle without calldata: all its gas, no L1 share",
+        input: {
+          decided: "sponsored",
+          sponsorship: "bundler",
+          circleUsdc: null,
+          included: { ...included, bundleBytes: 0, operationBytes: 0, bundleOperationsGasUsed: 300_000n }
         },
-        expected: 109_080_000_000n
+        expected: { payer: "sponsored", wei: 3_240_000_000_000n, usdc: null }
       },
       {
-        name: "sponsored, a bundle without calldata: no L1 share",
-        included: {
-          payer: "sponsored",
-          actualGasUsed: 100_000n,
-          actualGasCost: 0n,
-          effectiveGasPrice: 1_000_000n,
-          l1Fee: 1_000_000_000n,
-          operationBytes: 0,
-          bundleBytes: 0
+        name: "sponsored by Alchemy's bundler, no operation gas read: the whole bundle's",
+        input: {
+          decided: "sponsored",
+          sponsorship: "bundler",
+          circleUsdc: null,
+          included: { ...included, bundleBytes: 0, operationBytes: 0, bundleOperationsGasUsed: 0n }
         },
-        expected: 108_000_000_000n
+        expected: { payer: "sponsored", wei: 3_240_000_000_000n, usdc: null }
       },
       {
-        name: "paid in USDC: what the account paid",
-        included: {
-          payer: "usdc",
-          actualGasUsed: 277_249n,
-          actualGasCost: 2_000_000_000_000n,
-          effectiveGasPrice: 6_000_000n,
-          l1Fee: 4_000_000_000n,
-          operationBytes: 1_000,
-          bundleBytes: 4_000
-        },
-        expected: 2_000_000_000_000n
+        name: "sponsored by Alchemy's paymaster: what it paid, and the 8% fee",
+        input: { decided: "sponsored", sponsorship: "paymaster", circleUsdc: null, included },
+        expected: { payer: "sponsored", wei: 2_160_000_000_000n, usdc: null }
+      },
+      {
+        name: "sponsored where nothing sponsors: the account's own ETH",
+        input: { decided: "sponsored", sponsorship: "none", circleUsdc: null, included },
+        expected: { payer: "account", wei: 2_000_000_000_000n, usdc: null }
+      },
+      {
+        name: "paid through Circle's paymaster: the USDC it took, and the gas's ETH worth",
+        input: { decided: "usdc", sponsorship: "paymaster", circleUsdc: 6_120_000n, included },
+        expected: { payer: "usdc", wei: 2_000_000_000_000n, usdc: 6_120_000n }
+      },
+      {
+        name: "paid through Circle's paymaster, its transfer not found: the ETH worth alone",
+        input: { decided: "usdc", sponsorship: "bundler", circleUsdc: null, included },
+        expected: { payer: "usdc", wei: 2_000_000_000_000n, usdc: null }
       }
     ] as const
-  )("$name", ({ expected, included }) => {
-    assert.strictEqual(costWei(included), expected)
+  )("$name", ({ expected, input }) => {
+    assert.deepStrictEqual(operationCost(input), expected)
+  })
+})
+
+describe("costUsd", () => {
+  it.each(
+    [
+      {
+        name: "USDC Circle took: exactly that",
+        cost: { payer: "usdc", wei: 2_000_000_000_000n, usdc: 6_120_000n },
+        ethUsd: 300_000_000_000n,
+        expected: 6.12
+      },
+      {
+        name: "ETH at its price",
+        cost: { payer: "sponsored", wei: 1_000_000_000_000_000n, usdc: null },
+        ethUsd: 300_000_000_000n,
+        expected: 3
+      },
+      {
+        name: "ETH without a price: unknown",
+        cost: { payer: "sponsored", wei: 1_000_000_000_000_000n, usdc: null },
+        ethUsd: null,
+        expected: null
+      }
+    ] as const
+  )("$name", ({ cost, ethUsd, expected }) => {
+    assert.strictEqual(costUsd(cost, ethUsd), expected)
   })
 })
 

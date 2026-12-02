@@ -75,7 +75,7 @@ export const agentOutcome = (
       action === "renew"
       ? `Renewing ${name}`
       : `Changing ${name}'s rules`
-    return { tone: "pending", title: doing, description: "Base takes a couple of seconds." }
+    return { tone: "pending", title: doing, description: "Confirming on Base, usually a few seconds." }
   }
   const landed = action === "remove" ? status === "removed" : status === "active"
   if (!landed) return null

@@ -119,12 +119,12 @@ export const SECTIONS: ReadonlyArray<{
 }> = [
   {
     title: "Trades",
-    description: "Approvals, trades done and the ones a policy stopped.",
+    description: "Approvals, fills and blocked trades.",
     illustration: "certificate",
     kinds: [
       {
         label: "An agent needs your approval",
-        description: "A trade over an agent's largest trade, or one an automation asks you about.",
+        description: "A trade too big for it, or one an automation asks about.",
         channels: EVERYWHERE,
         on: EVERYWHERE
       },
@@ -136,7 +136,7 @@ export const SECTIONS: ReadonlyArray<{
       },
       {
         label: "Trades done",
-        description: "Each buy and sell your agents, the assistant and Telegram make, filled or failed.",
+        description: "Every buy and sell, filled or failed.",
         channels: EVERYWHERE,
         on: ["inApp", "telegram"],
         digest: false
@@ -145,7 +145,7 @@ export const SECTIONS: ReadonlyArray<{
   },
   {
     title: "Automations",
-    description: "Runs, and the judgments that held one back.",
+    description: "Runs, and the ones held back.",
     illustration: "bolt",
     kinds: [
       {
@@ -180,12 +180,12 @@ export const SECTIONS: ReadonlyArray<{
   },
   {
     title: "Daily digest",
-    description: "What the digest held back, in one message each morning.",
+    description: "One morning message. What you add here waits for it.",
     illustration: "sun",
     kinds: [
       {
         label: "Daily digest",
-        description: "One message each morning at 08:00 in your time zone, with everything you held for it.",
+        description: "One message each morning at 08:00, your time.",
         channels: ["inApp", "telegram"],
         on: ["inApp", "telegram"]
       }

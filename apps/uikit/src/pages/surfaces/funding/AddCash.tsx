@@ -50,9 +50,9 @@ export function AddCashPanel({ paper = false, flat = false }: {
             >
               <Icon name="play" size={14} />Get ${TEST_MONEY.toLocaleString("en-US")} test money
             </Button>
-            <p className="mt-1.5 text-caption text-g-500">
-              You can get ${(DAILY_TEST_MONEY - taken).toLocaleString("en-US")} more today.
-            </p>
+            {taken === 0 ?
+              null :
+              <p className="mt-1.5 text-caption text-g-500">${TEST_MONEY.toLocaleString("en-US")} is on its way.</p>}
           </div>
         ) :
         null}

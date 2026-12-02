@@ -111,7 +111,8 @@ export class Ledger extends Context.Service<Ledger, {
             agentId: trade.agentId,
             fee: trade.fee ?? zero,
             slippage: trade.slippage ?? zero,
-            gasWei: trade.gasWei ?? zero
+            // Only gas the person paid is a cost of theirs: what bluechip sponsored cost them nothing.
+            gasWei: trade.gasPaidBy === "account" ? trade.gasWei ?? zero : zero
           })),
           closed.map((closing) => ({
             day,

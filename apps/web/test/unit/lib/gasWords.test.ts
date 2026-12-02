@@ -13,6 +13,10 @@ describe("GAS_MODE_WORDS", () => {
 
 describe("PAYER_WORDS", () => {
   it("says who paid", () => {
-    assert.deepStrictEqual(PAYER_WORDS, { sponsored: "paid by bluechip", usdc: "paid from your cash" })
+    assert.deepStrictEqual(PAYER_WORDS, {
+      sponsored: "paid by bluechip",
+      usdc: "paid from your cash",
+      account: "paid from your account"
+    })
   })
 })

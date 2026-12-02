@@ -24,7 +24,6 @@ test.describe("your plan", () => {
       - listitem:
         - text: Exports 0 of 5
         - meter "Exports"
-        - text: 5 left this month
     `)
   })
 
@@ -39,7 +38,6 @@ test.describe("your plan", () => {
       - listitem:
         - text: Exports 1 of 5
         - meter "Exports"
-        - text: 4 left this month
     `)
   })
 })

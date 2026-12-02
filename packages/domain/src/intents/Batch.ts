@@ -1,22 +1,24 @@
 /**
  * A plan of several trades sent as few operations as its agent's rules allow: one operation (a wave) carries at most
  * one leg per stock, since the agent's onchain rules judge each stock's net move in an operation and two pieces of one
- * split trade would net past its most at once; at most `MAX_WAVE_LEGS` trades, since `TradeGuard` reads at most 8
- * venue calls an operation and a route can split in two; and buys within the cash one operation may spend.
+ * split trade would net past its most at once; at most `MAX_WAVE_TRADES` trades, since `TradeGuard` reads at most 8
+ * venue calls an operation (the sender plans a wave's split routes as single ones until they fit, `unsplitFor`); and
+ * buys within the cash one operation may spend.
  *
  * @since 0.0.0
  */
 import type { Leg } from "./Intent.ts"
 
 /**
- * The most trades in one wave: `TradeGuard` reads at most 8 venue calls an operation, and a trade's route can be split
- * across two venues.
+ * The most trades in one wave: `TradeGuard` reads at most 8 venue calls an operation (`MAX_LEGS` in its agent
+ * configuration), and every trade takes at least one. A route split across two venues takes two, so a full wave's
+ * splits are planned again as single routes when it would pass 8 (`unsplitFor` in `trading/Route.ts`).
  *
  * @stability unstable
  * @category constants
  * @since 0.0.0
  */
-export const MAX_WAVE_LEGS = 4
+export const MAX_WAVE_TRADES = 8
 
 /**
  * `legs` in waves, one operation each, in order: each leg joins the first wave without its stock, with room for one
@@ -50,7 +52,7 @@ export const waves = (
   const grouped: Array<Array<Leg>> = []
   for (const leg of legs) {
     const wave = grouped.find((candidate) =>
-      candidate.length < MAX_WAVE_LEGS && !candidate.some((other) => other.symbol === leg.symbol) &&
+      candidate.length < MAX_WAVE_TRADES && !candidate.some((other) => other.symbol === leg.symbol) &&
       (most === undefined || cash(candidate) + cashOf(leg) <= most)
     )
     if (wave === undefined) grouped.push([leg])

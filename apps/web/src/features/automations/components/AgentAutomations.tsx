@@ -37,9 +37,9 @@ export function AgentAutomations({ agent }: Readonly<{ agent: Agent }>) {
   const body = () => {
     if (AsyncResult.isInitial(listed)) {
       return (
-        <div aria-busy className="grid gap-3">
-          <SkeletonBlock className="h-[150px] w-full rounded-lg" />
-          <SkeletonBlock className="h-[120px] w-full rounded-lg" />
+        <div aria-busy className="grid gap-4">
+          <SkeletonBlock className="h-[184px] w-full rounded-lg" />
+          <SkeletonBlock className="h-[260px] w-full rounded-lg" />
         </div>
       )
     }
@@ -67,7 +67,7 @@ export function AgentAutomations({ agent }: Readonly<{ agent: Agent }>) {
     const shown = sortListed(rows.filter((row) => shows(row, filtered)))
     return (
       <>
-        <AutomationsOverview listed={rows} now={now} compact />
+        <AutomationsOverview listed={rows} now={now} />
         {rows.length < FILTERS_FROM ? null : <FilterTabs listed={rows} filter={filter} onChange={setFilter} />}
         {shown.length === 0 && filtered !== "all"
           ? <FilterEmpty filter={filtered} />

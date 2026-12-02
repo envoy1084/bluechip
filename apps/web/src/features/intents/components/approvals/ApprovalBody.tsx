@@ -11,10 +11,8 @@ import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../../lib/amounts.ts"
-import { nothingMoved } from "../../../../lib/tradeOutcome.ts"
 import type { useApproveIntent } from "../../hooks/useApproveIntent.ts"
-import { decisionText } from "../../model/decisionText.ts"
-import { clockTime, expiresIn } from "../../model/intentText.ts"
+import { expiresIn } from "../../model/intentText.ts"
 import { LegChips } from "../LegChips.tsx"
 import { SentTrades } from "./SentTrades.tsx"
 
@@ -104,26 +102,20 @@ export function ApprovalBody(
   if (flow.status === "approved") return <SentTrades trades={trades} onDone={onDone} />
   if (flow.status === "declined") {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-label-sm text-g-600">{nothingMoved(intent.leg.side)}</p>
-        {onDone === undefined ? null : <Button variant="secondary" size="sm" onClick={onDone}>Done</Button>}
-      </div>
+      onDone === undefined ? null : (
+        <div className="flex justify-end">
+          <Button variant="secondary" size="sm" onClick={onDone}>Done</Button>
+        </div>
+      )
     )
   }
 
   return (
     <div className="grid gap-3">
       <Trades trades={trades} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-label-sm text-g-600">
-          {intent.decision === null ?
-            "It needs your Face ID." :
-            decisionText(intent.decision, { besideStatus: false, now })} Asked at {clockTime(intent.createdAt)}.
-        </span>
-        {intent.expiresAt === null ?
-          null :
-          <StatusPill tone="attention" icon="clock">{expiresIn(intent.expiresAt, now)}</StatusPill>}
-      </div>
+      {intent.expiresAt === null ?
+        null :
+        <StatusPill tone="attention" icon="clock">{expiresIn(intent.expiresAt, now)}</StatusPill>}
 
       {flow.status === "failed" ?
         (

@@ -218,6 +218,12 @@ export const GasDecided = counter("bluechip.gas.decided", "{operation}", "Who pa
   "payer"
 ])
 export const GasPaid = counter("bluechip.gas.paid", "USD", "Gas operations cost, by who paid", ["kind", "payer"])
+export const GasBilled = counter("bluechip.gas.billed", "USD", "Gas Alchemy billed for bluechip's sponsored operations")
+export const GasBillingDrift = counter(
+  "bluechip.gas.billing_drift",
+  "{operation}",
+  "Sponsored operations Alchemy billed more than a tenth apart from what bluechip worked out"
+)
 export const GasHeld = gauge("bluechip.gas.held", "USD", "Gas held for operations in flight", ["payer"])
 export const GasSponsoredDayLeft = gauge(
   "bluechip.gas.sponsored_day_left",

@@ -54,19 +54,19 @@ const GROUPS: ReadonlyArray<
   {
     group: "trades",
     title: "Trades",
-    description: "Approvals, trades done and the ones a rule stopped.",
+    description: "Approvals, fills and blocked trades.",
     illustration: "certificate"
   },
   {
     group: "agents",
     title: "Agents",
-    description: "Pauses, renewals and sessions about to end.",
+    description: "Pauses, renewals and sessions ending.",
     illustration: "butterfly"
   },
   {
     group: "automations",
     title: "Automations",
-    description: "Runs, and the judgments that held one back.",
+    description: "Runs, and the ones held back.",
     illustration: "bolt"
   },
   { group: "money", title: "Money", description: "Cash arriving and withdrawals.", illustration: "wallet" },
@@ -79,7 +79,7 @@ const GROUPS: ReadonlyArray<
   {
     group: "digest",
     title: "Daily digest",
-    description: "What the digest held back, in one message each morning.",
+    description: "One morning message. What you add here waits for it.",
     illustration: "sun"
   }
 ]

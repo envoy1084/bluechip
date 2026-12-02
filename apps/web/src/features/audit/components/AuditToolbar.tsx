@@ -1,7 +1,7 @@
 import type { AgentId } from "@bluechip/domain/Ids"
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
-import { Input } from "@bluechip/ui/components/input"
+import { DatePicker } from "@bluechip/ui/components/date-picker"
 import { InputGroup, InputGroupButton, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -98,27 +98,24 @@ export function AuditToolbar(
         {range === "custom" ?
           (
             <div className="flex items-center gap-1.5 text-label-sm text-g-500">
-              <label htmlFor="audit-from" className="sr-only">From</label>
-              <Input
-                id="audit-from"
-                type="date"
+              <DatePicker
                 size="sm"
-                className="w-[140px] bg-white"
+                aria-label="From"
+                placeholder="From"
+                className="w-[150px] bg-white"
                 value={custom.from ?? ""}
                 max={custom.to ?? undefined}
-                onChange={(event) =>
-                  onCustom({ ...custom, from: event.target.value === "" ? null : event.target.value })}
+                onValueChange={(from) => onCustom({ ...custom, from })}
               />
               <span aria-hidden>to</span>
-              <label htmlFor="audit-to" className="sr-only">To</label>
-              <Input
-                id="audit-to"
-                type="date"
+              <DatePicker
                 size="sm"
-                className="w-[140px] bg-white"
+                aria-label="To"
+                placeholder="To"
+                className="w-[150px] bg-white"
                 value={custom.to ?? ""}
                 min={custom.from ?? undefined}
-                onChange={(event) => onCustom({ ...custom, to: event.target.value === "" ? null : event.target.value })}
+                onValueChange={(to) => onCustom({ ...custom, to })}
               />
             </div>
           ) :

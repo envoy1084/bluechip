@@ -1,16 +1,10 @@
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
-import { AgentCard } from "@bluechip/ui/bluechip/agent-card"
-import { agentGlance } from "../../model/agentGlance.ts"
+import { AgentGlance } from "@bluechip/ui/bluechip/agent-glance"
+import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
+import { specGlance } from "../../../../lib/specGlance.ts"
 
-/** An agent's limits at a glance, from its policies: its stocks, which way it trades, and its three numbers. */
+/** An agent's rules at a glance in a chat card: the same glance as its page, sunk into the card. */
 export function SpecGlance({ spec }: Readonly<{ spec: AgentSpec }>) {
-  const glance = agentGlance(spec)
-  return (
-    <AgentCard
-      layout="glance"
-      stocks={glance.stocks}
-      {...(glance.direction === null ? {} : { direction: glance.direction })}
-      stats={glance.stats}
-    />
-  )
+  const { nameOf } = useStockLookup()
+  return <AgentGlance {...specGlance(spec, nameOf)} tone="well" />
 }

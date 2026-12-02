@@ -82,23 +82,13 @@ export function AutomationCard(
         ) :
         (
           <>
-            <ChatCardHeadline
-              title={name}
-              detail={card.status === "dismissed" ? "You left it as it was. Nothing was saved." : undefined}
-            />
+            <ChatCardHeadline title={name} />
             <p className="rounded-[12px] px-3 py-2.5 text-[14px] leading-snug text-g-800 surface-well">
               {card.description.sentence}
             </p>
             {card.description.settings.length === 0 ?
               null :
               <ChatCardNote icon="clock">{settingsSentence(card.description.settings)}</ChatCardNote>}
-            {card.status === "pending" ?
-              (
-                <ChatCardNote icon="shield">
-                  Nothing runs until you save it. Every trade it makes still goes through its agent's rules.
-                </ChatCardNote>
-              ) :
-              null}
           </>
         )}
       <ChatCardProblem>{answer.problem}</ChatCardProblem>
@@ -145,7 +135,7 @@ export function AutomationControlCard(
           <ChatCardHeadline
             title={resume ? `Resume ${name}` : `Pause ${name}`}
             detail={card.status === "dismissed" ?
-              "You left it as it was." :
+              undefined :
               resume ?
               "It runs again from now." :
               "It stops running until you resume it. Nothing is sold."}

@@ -89,6 +89,7 @@ export default defineConfig({
             "react-dom",
             "react/jsx-runtime",
             "@base-ui/react",
+            "@base-ui/react/popover",
             "@number-flow/react",
             "torph/react",
             "skullet/react",

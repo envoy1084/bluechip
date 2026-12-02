@@ -1,9 +1,7 @@
-import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { routeCalls } from "@bluechip/chain/market/Calls"
 import { shapeOf } from "@bluechip/chain/market/Candidates"
 import { SHAPE_GAS } from "@bluechip/chain/market/Gas"
-import { readEthPrice } from "@bluechip/chain/market/Prices"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import {
   Conflict,
@@ -120,7 +118,6 @@ export class Trades extends Context.Service<Trades, {
   static readonly layer = Layer.effect(
     Trades,
     Effect.gen(function*() {
-      const chain = yield* ChainClient
       const db = yield* Database
       const owners = yield* Accounts
       const balances = yield* AccountBalances
@@ -167,7 +164,6 @@ export class Trades extends Context.Service<Trades, {
         function*(rows: ReadonlyArray<TradeRow>, owner: Owner, passkey: OwnerPasskey) {
           const outcome = yield* operations.wait(passkey, rows[0]!.userOpHash as Hex).pipe(Effect.result)
           const receipt = outcome._tag === "Success" ? outcome.success : undefined
-          const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
 
           // Each trade, its intent's end and its event, in one transaction.
           const settled = yield* db.transaction((tx) =>
@@ -176,7 +172,7 @@ export class Trades extends Context.Service<Trades, {
               const shares = receipt && ledger.receiptsOf(receipt, rows, owner.account as Hex)
               for (const [index, row] of rows.entries()) {
                 const share = shares?.[index]
-                const saved = yield* ledger.settle(tx, row, owner.account as Hex, share, ethUsd)
+                const saved = yield* ledger.settle(tx, row, owner.account as Hex, share)
                 if (saved === undefined) continue
                 settled.push({ trade: saved, receipt: share })
                 if (saved.intentId === null) continue

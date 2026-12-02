@@ -38,14 +38,14 @@ describe("draftSpec", () => {
 })
 
 describe("templateInfos", () => {
-  it("says each template's venues and scope", () => {
+  it("says each template's venues and scope: Aerodrome alone, the best price a choice", () => {
     const infos = templateInfos().map(({ id, scope, venues }) => ({ id, scope, venues }))
 
     assert.deepStrictEqual(infos, [
-      { id: "stockPicker", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] },
-      { id: "weeklyBuyer", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] },
-      { id: "stopLossGuard", scope: "traded", venues: ["pools", "kyber", "zeroEx"] },
-      { id: "rebalancer", scope: "portfolio", venues: ["pools", "kyber", "zeroEx"] }
+      { id: "stockPicker", scope: "traded", venues: ["pools"] },
+      { id: "weeklyBuyer", scope: "traded", venues: ["pools"] },
+      { id: "stopLossGuard", scope: "traded", venues: ["pools"] },
+      { id: "rebalancer", scope: "portfolio", venues: ["pools"] }
     ])
   })
 })

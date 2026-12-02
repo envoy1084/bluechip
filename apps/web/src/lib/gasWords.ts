@@ -12,5 +12,6 @@ export const GAS_MODE_WORDS: Readonly<Record<GasMode, string>> = {
 /** Who paid a trade's gas, after its amount: "$0.02, paid by bluechip". */
 export const PAYER_WORDS: Readonly<Record<Payer, string>> = {
   sponsored: "paid by bluechip",
-  usdc: "paid from your cash"
+  usdc: "paid from your cash",
+  account: "paid from your account"
 }

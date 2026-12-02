@@ -21,6 +21,20 @@ describe("amountOf", () => {
       { name: "a buy in shares", text: "0.5", unit: "shares", funds: buy, expected: BigInt(75_000_000) },
       { name: "a sale in shares", text: "0.5", unit: "shares", funds: sell, expected: BigInt(50_000_000) },
       { name: "a sale in dollars", text: "75", unit: "usd", funds: sell, expected: BigInt(50_000_000) },
+      {
+        name: "a sale in dollars leaving a cent at most: every share",
+        text: "299.99",
+        unit: "usd",
+        funds: sell,
+        expected: BigInt(200_000_000)
+      },
+      {
+        name: "a sale in dollars leaving two cents: that much",
+        text: "299.98",
+        unit: "usd",
+        funds: sell,
+        expected: BigInt(199_986_666)
+      },
       { name: "nothing typed", text: "", unit: "usd", funds: buy, expected: null },
       { name: "no price", text: "150", unit: "usd", funds: { ...buy, price: null }, expected: null }
     ] as const
@@ -78,12 +92,20 @@ describe("maxText", () => {
 describe("textInUnit", () => {
   it.each(
     [
-      { name: "dollars to shares", text: "75", from: "usd", next: "shares", price, expected: "0.5" },
-      { name: "shares to dollars", text: "0.5", from: "shares", next: "usd", price, expected: "75.00" },
-      { name: "nothing typed", text: "", from: "usd", next: "shares", price, expected: "" },
-      { name: "no price", text: "75", from: "usd", next: "shares", price: null, expected: "75" }
+      { name: "dollars to shares", text: "75", from: "usd", next: "shares", funds: buy, expected: "0.5" },
+      { name: "shares to dollars", text: "0.5", from: "shares", next: "usd", funds: buy, expected: "75.00" },
+      {
+        name: "a sale's dollars within a cent of everything held: every share",
+        text: "299.99",
+        from: "usd",
+        next: "shares",
+        funds: sell,
+        expected: "2"
+      },
+      { name: "nothing typed", text: "", from: "usd", next: "shares", funds: buy, expected: "" },
+      { name: "no price", text: "75", from: "usd", next: "shares", funds: { ...buy, price: null }, expected: "75" }
     ] as const
-  )("$name", ({ expected, from, next, price, text }) => {
-    assert.strictEqual(textInUnit(text, from, next, price), expected)
+  )("$name", ({ expected, from, funds, next, text }) => {
+    assert.strictEqual(textInUnit(text, from, next, funds), expected)
   })
 })

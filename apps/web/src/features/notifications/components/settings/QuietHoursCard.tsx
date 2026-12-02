@@ -25,26 +25,24 @@ export function QuietHoursCard(
   return (
     <SettingsSection
       title="Quiet hours"
-      description="Push and Telegram wait until they end. Security notifications never wait."
+      description="Push and Telegram wait. Security notifications never do."
       illustration="moon"
-    >
-      <SettingsRow
-        title="Quiet hours"
-        description={quietHours === null ?
-          "Off: everything goes out when it happens." :
-          `In ${zoneLabel(timeZone ?? "UTC")} time, your time zone in Settings.`}
-      >
+      action={
         <Switch
           checked={quietHours !== null}
           disabled={saving}
           aria-label="Quiet hours"
           onCheckedChange={(on) => save(on ? current : null)}
         />
-      </SettingsRow>
+      }
+    >
       {quietHours === null ?
         null :
         (
-          <SettingsRow title="From and to" description="A window past midnight carries on into the next day.">
+          <SettingsRow
+            title="From and to"
+            description={`In ${zoneLabel(timeZone ?? "UTC")} time.`}
+          >
             <div className="flex items-center gap-2">
               <TimeField
                 label="Quiet from"

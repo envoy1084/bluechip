@@ -46,6 +46,7 @@ import { Exports } from "../modules/exports/Exports.ts"
 import { Faucet } from "../modules/faucet/Faucet.ts"
 import { Transfers } from "../modules/funding/Transfers.ts"
 import { Withdrawals } from "../modules/funding/Withdrawals.ts"
+import { GasBilling } from "../modules/gas/GasBilling.ts"
 import { GasPolicy } from "../modules/gas/GasPolicy.ts"
 import { History } from "../modules/history/History.ts"
 import { AgentExecutor } from "../modules/intents/AgentExecutor.ts"
@@ -189,7 +190,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       AutomationRuns.layer,
       Recall.layer,
       Knowledge.layer,
-      Faucet.layer
+      Faucet.layer,
+      GasBilling.layer
     )
   ),
   Layer.provideMerge(

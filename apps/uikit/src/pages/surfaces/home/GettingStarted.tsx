@@ -1,4 +1,4 @@
-// Getting started on home (`features/home/components/GettingStarted.tsx`): five first steps, how many are done, and
+// Getting started on home (`features/home/components/GettingStarted.tsx`): three first steps, how many are done, and
 // the next one with its button, which ticks it here. `welcome` greets someone who has nothing yet.
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -80,7 +80,7 @@ export function GettingStarted({ steps: start, welcome: greeting }: {
             </h2>
             <p className="text-body-sm text-pretty text-g-600">
               {welcome ?
-                "Five steps and you're set: cash in, an agent that trades inside limits you lock, and a way back in if you lose this device." :
+                "Three steps and you're set: cash in, an agent that trades inside limits you lock, and its first trade." :
                 `${done} of ${steps.length} done. Each step takes a minute or two.`}
             </p>
           </div>

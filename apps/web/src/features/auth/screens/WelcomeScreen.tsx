@@ -1,7 +1,7 @@
 import type { Me } from "@bluechip/domain/Account"
 import { AddressChip } from "@bluechip/ui/bluechip/address-chip"
 import { Alert, AlertDescription, AlertTitle } from "@bluechip/ui/components/alert"
-import { Button, buttonVariants } from "@bluechip/ui/components/button"
+import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Halftone } from "@bluechip/ui/motion/halftone"
 import { Seal } from "@bluechip/ui/motion/seal"
@@ -39,9 +39,7 @@ export function WelcomeScreen() {
         <div className="-mb-1.5 size-[210px]">
           <Halftone scene="logo" className="size-full" />
         </div>
-        <OnboardingTitle title="Let agents invest for you, inside your limits">
-          Agents trade tokenized US stocks for you, only within limits you set.
-        </OnboardingTitle>
+        <OnboardingTitle title="Let agents invest for you, inside your limits" />
         {phase.failed ?
           (
             <Alert variant="warning" className="w-full text-left">
@@ -55,9 +53,6 @@ export function WelcomeScreen() {
             <Icon name="face-id" size={18} />Create account with Face ID
           </Button>
           <PasskeySignIn />
-          <Link to="/recover" className={buttonVariants({ size: "lg", variant: "ghost", className: "w-full" })}>
-            Lost your passkey? Recover your account
-          </Link>
         </div>
         <p className="text-[12px] text-g-500">
           By continuing you agree to the{" "}
@@ -74,7 +69,6 @@ export function WelcomeScreen() {
       <section className="grid w-full animate-slide-up justify-items-center gap-1.5 rounded-[30px] bg-white/90 px-6 pt-7 pb-6 shadow-e4">
         <Seal playing className="mb-1 size-[136px]" label="Passkey saved" />
         <OnboardingTitle title="Your account is ready" />
-        <p className="text-label-sm text-gain">Passkey saved with Face ID</p>
         <div className="mt-4 grid w-full justify-items-center gap-2 border-t border-g-100 pt-5">
           <span className="text-label-sm font-medium text-g-500">Your account on Base</span>
           <AddressChip address={phase.me.account.address} />

@@ -67,7 +67,7 @@ export function ApprovalRequest(
             title={flow === "filled"
               ? `Bought ${approval.asks.replace(/^buy /, "")}`
               : `Buying ${approval.asks.replace(/^buy /, "")}`}
-            description={flow === "filled" ? "It's in your portfolio." : "Base confirms it in a couple of seconds."}
+            description={flow === "filled" ? "It's in your portfolio." : "Confirming on Base, usually a few seconds."}
             {...(flow === "filled"
               ? {
                 actions: <Button variant="secondary" className="w-full" onClick={() => setFlow("waiting")}>Done</Button>
@@ -95,10 +95,7 @@ export function ApprovalRequest(
                 </li>
               ))}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-label-sm text-g-600">{approval.why} Asked at {approval.askedAt}.</span>
-              <StatusPill tone="attention" icon="clock">{approval.expires}</StatusPill>
-            </div>
+            <StatusPill tone="attention" icon="clock">{approval.expires}</StatusPill>
             {flow === "failed" ?
               (
                 <Alert variant="destructive">

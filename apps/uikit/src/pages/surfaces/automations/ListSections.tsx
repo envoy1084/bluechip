@@ -9,7 +9,7 @@ import { AutomationRow, AutomationsOverview } from "./ListRows.tsx"
 import { NewAutomationButton, NoAutomations } from "./NoAutomations.tsx"
 
 /** The overview with its attention count switched in place, so the numbers roll. */
-function OverviewDemo({ compact = false }: { readonly compact?: boolean }) {
+function OverviewDemo() {
   const [attention, setAttention] = useState(true)
 
   return (
@@ -18,7 +18,7 @@ function OverviewDemo({ compact = false }: { readonly compact?: boolean }) {
         <Icon name={attention ? "check" : "warning"} size={14} />
         {attention ? "Its next run goes through" : "A run fails"}
       </Button>
-      <AutomationsOverview attention={attention} compact={compact} />
+      <AutomationsOverview attention={attention} />
     </InContext>
   )
 }
@@ -31,12 +31,7 @@ export function OverviewSection() {
       source="@bluechip/ui/motion/number-roll"
       usedIn={["automations", "agents"]}
     >
-      <StateSwitch
-        states={[
-          { label: "List", render: () => <OverviewDemo /> },
-          { label: "On an agent's page", render: () => <OverviewDemo compact /> }
-        ]}
-      />
+      <OverviewDemo />
       <UsageNote when="Copy" copy={["“4 automations watching for you”, then which needs a look."]} />
     </KitSection>
   )

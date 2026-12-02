@@ -8,7 +8,7 @@ import { useAgentState } from "../hooks/useAgentState.ts"
  * and morphs only when that state changes later.
  */
 export function AgentStatePill({ state }: Readonly<{ state: AgentState | undefined }>) {
-  if (state === undefined) return <SkeletonBlock aria-hidden className="h-[22px] w-[72px] shrink-0 rounded-full" />
+  if (state === undefined) return <SkeletonBlock aria-hidden className="h-[18px] w-[64px] shrink-0 rounded-full" />
   return <AgentStatus state={state} />
 }
 

@@ -20,7 +20,7 @@ export const memoryAndPreferences = (context: ThreadContext): ReadonlyArray<Turn
       rounds: [[listMemories(mint, memories)], [
         say(
           `${memories.length === 0 ? "Nothing yet" : `${memories.length} things`}. You can see, search and delete ` +
-            "every one on the [memory page](/memory)."
+            "every one on the [memory page](/settings/memories)."
         )
       ]]
     },

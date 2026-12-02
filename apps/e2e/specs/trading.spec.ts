@@ -20,12 +20,12 @@ test.describe("buying on a stock's page", () => {
     await expect(box.getByRole("button", { name: "Buy with Face ID" })).toBeEnabled()
   })
 
-  test("before an amount, the box says the smallest trade is $1", async ({ page, funded: _funded }) => {
+  test("before an amount, the box shows the cash to spend and no hint", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/MSTR")
     const box = page.getByRole("form", { name: "Trade Strategy" })
 
     await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
-    await expect(box.getByText("Enter an amount. The smallest trade is $1.")).toBeVisible()
+    await expect(box.getByText("The smallest trade is $1.")).toBeHidden()
     await expect(box.getByRole("button", { name: "Buy with Face ID" })).toBeDisabled()
   })
 
@@ -170,7 +170,6 @@ test.describe("selling on a stock's page", () => {
     await box.getByRole("tab", { name: "Sell" }).click()
 
     await expect(box.getByText(/^3 shares, worth \$[\d,]+\.\d{2}$/)).toBeVisible()
-    await expect(box.getByText("Enter how much to sell.")).toBeVisible()
     await expect(box.getByRole("group", { name: "Quick amounts" })).toBeHidden()
   })
 

@@ -25,12 +25,12 @@ export const withdrawalOutcome = (
     return {
       tone: "failure",
       title: "Your withdrawal didn't go through",
-      description: "Base didn't take it. Your cash is still in your account."
+      description: "Base turned it down. Your cash is still in your account."
     }
   }
   return {
     tone: "pending",
     title: `Sending ${money}`,
-    description: `To ${to}. Base confirms it in a couple of seconds.`
+    description: `To ${to}. Confirming on Base, usually a few seconds.`
   }
 }

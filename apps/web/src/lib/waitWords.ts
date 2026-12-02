@@ -23,10 +23,10 @@ export const WAIT_WORDS: Readonly<Record<WaitReason, WaitWords>> = {
   gasSpent: { note: "limit", why: "this agent has used today's gas budget", ownLine: true },
   dayEnding: { note: "dayEnding", why: "trades don't go out in the last minute of the UTC day", ownLine: false },
   unavailable: { note: "chain", why: "Base isn't answering right now", ownLine: false },
-  cash: { note: "cash", why: "the cash it needs is promised to another trade that's on its way", ownLine: false },
+  cash: { note: "cash", why: "the cash it needs is reserved for another trade that's on its way", ownLine: false },
   shares: {
     note: "shares",
-    why: "the shares it sells are promised to another trade that's on its way",
+    why: "the shares it sells are reserved for another trade that's on its way",
     ownLine: false
   },
   sponsoredGas: {

@@ -33,7 +33,7 @@ export interface Names {
  * @category links
  * @since 0.0.0
  */
-export const APPROVALS_LINK = "/home?sheet=approvals"
+export const APPROVALS_LINK = "/approvals"
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
 

@@ -35,7 +35,7 @@ function ChangeAgain(
         tone="failure"
         size="page"
         title={`${agent.name}'s new rules weren't locked`}
-        description="Base didn't take the change, and nothing changed."
+        description="Base turned the change down, so nothing changed."
         actions={<BackToAgent agent={agent} />}
       />
     )
@@ -46,7 +46,7 @@ function ChangeAgain(
       tone="failure"
       size="page"
       title={`${agent.name}'s new rules weren't locked`}
-      description={`Base didn't take the change, so ${agent.name}'s old rules still apply.`}
+      description={`Base turned the change down, so ${agent.name}'s old rules still apply.`}
       actions={
         <div className="grid w-full max-w-[340px] gap-2">
           <PasskeyButton
@@ -105,7 +105,7 @@ export function ChangeProgress(
             tone="pending"
             size="page"
             title={`Locking ${agent.name}'s new rules`}
-            description="Its old rules apply until Base takes the new ones, in a couple of seconds."
+            description="Its old rules apply until Base confirms the new ones, usually in a few seconds."
           />
         )}
     </div>

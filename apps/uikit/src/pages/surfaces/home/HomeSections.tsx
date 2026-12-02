@@ -136,7 +136,7 @@ export function HomeSections() {
 
       <KitSection
         name="Getting started"
-        purpose="Five first steps, ticked as you do them."
+        purpose="Three first steps, ticked as you do them."
         source="apps/web features/home/components/GettingStarted.tsx"
         usedIn={["home"]}
       >

@@ -37,8 +37,8 @@ const WAIT_LABELS: Readonly<Record<WaitReason, string>> = {
   gasSpent: "gas budget spent",
   dayEnding: "day ending",
   unavailable: "Base down",
-  cash: "cash promised elsewhere",
-  shares: "shares promised elsewhere",
+  cash: "cash reserved elsewhere",
+  shares: "shares reserved elsewhere",
   sponsoredGas: "sponsored gas spent"
 }
 

@@ -3,7 +3,7 @@
 import { Conflict } from "@bluechip/domain/Errors"
 import type { Decision, Intent } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import { formatRelative, formatTime } from "@bluechip/ui/lib/format"
+import { formatRelative } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import type { TradeSide } from "../../../lib/tradeOutcome.ts"
@@ -31,9 +31,6 @@ export const askedBy = (intent: Pick<Intent, "source">, agentName: string | unde
 /** When it was asked, for its row: "2 min ago", "Yesterday", then the date. */
 export const askedAt = (intent: Intent, now: Date): string =>
   formatRelative(DateTime.toDateUtc(intent.createdAt), now, { timeZone: localTimeZone() })
-
-/** The viewer's own clock time of a moment: "14:30". */
-export const clockTime = (at: DateTime.Utc): string => formatTime(DateTime.toDateUtc(at), { timeZone: localTimeZone() })
 
 /** How long until a request runs out: "Expires in 14 min", "Expires in 3 h", or that it has. */
 export const expiresIn = (at: DateTime.Utc, now: Date): string => {

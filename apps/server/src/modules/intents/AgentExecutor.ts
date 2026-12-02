@@ -2,8 +2,10 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { ChainError } from "@bluechip/chain/ChainError"
 import { callBundler } from "@bluechip/chain/ChainTelemetry"
+import { baseFees } from "@bluechip/chain/gas/Fees"
 import { routeCalls } from "@bluechip/chain/market/Calls"
 import { shapeOf } from "@bluechip/chain/market/Candidates"
+import { MAX_LEGS } from "@bluechip/chain/policies/AgentConfig"
 import { simulateAsAgent } from "@bluechip/chain/policies/Simulate"
 import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { Decision, Leg } from "@bluechip/domain/intents/Intent"
@@ -14,6 +16,7 @@ import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { venues } from "@bluechip/domain/policies/Venues"
+import { unsplitFor } from "@bluechip/domain/trading/Route"
 import * as Grant from "@namera-ai/sdk/Grant"
 import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -47,9 +50,6 @@ const DAY_END_MARGIN_SECONDS = 60
 
 // A session's fair-price collar when it has none: the policy's default.
 const DEFAULT_COLLAR_BPS = 100
-
-// The tip an agent's operation offers: 0.001 gwei, Base's usual.
-const AGENT_TIP = BigInt(1_000_000)
 
 /** The gas an agent's operation is sent with, from its simulation. */
 export interface AgentGas {
@@ -125,13 +125,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
       // maximum cost (gas × the most per gas) against the agent's daily gas budget, so a bundler's generous default
       // would spend it in one trade.
       // Alchemy's bundler sponsorship refuses any fee but zero, and charges the agent's gas budget nothing.
-      const marketFees = async () => {
-        const block = await chain.client.getBlock()
-        return {
-          maxFeePerGas: (block.baseFeePerGas ?? BigInt(0)) * BigInt(2) + AGENT_TIP,
-          maxPriorityFeePerGas: AGENT_TIP
-        }
-      }
+      const marketFees = async () => baseFees((await chain.client.getBlock()).baseFeePerGas ?? BigInt(0))
       const agentFees = (payer: Payer) => async () =>
         payer === "sponsored" && namera.sponsorship === "alchemy-bso"
           ? { maxFeePerGas: BigInt(0), maxPriorityFeePerGas: BigInt(0) }
@@ -223,15 +217,28 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         // Each leg's route across the venues the agent may use, never looser than its collar.
         const allowed = configOf(spec.policies, venues)?.venues ?? ["pools"]
         const collarBps = configOf(spec.policies, fairPrice)?.collarBps ?? DEFAULT_COLLAR_BPS
-        const planned = yield* Effect.forEach(options.legs, (leg) =>
+        const planLeg = (leg: Leg, split: boolean) =>
           planner.plan({
             tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
             tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
             amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
             account: options.account,
             venues: allowed,
-            collarBps
-          })).pipe(Effect.result)
+            collarBps,
+            split
+          })
+        // A full wave whose splits pass the calls `TradeGuard` reads an operation sends the splits that gain least as
+        // single routes instead.
+        const planned = yield* Effect.forEach(options.legs, (leg) => planLeg(leg, true)).pipe(
+          Effect.flatMap((first) => {
+            const unsplit = unsplitFor(first.map((route) => route.plan), MAX_LEGS)
+            return Effect.forEach(
+              first,
+              (route, index) => unsplit.includes(index) ? planLeg(options.legs[index]!, false) : Effect.succeed(route)
+            )
+          }),
+          Effect.result
+        )
         if (planned._tag === "Failure") return waitFor("unavailable", DateTime.addDuration(now, RETRY.unavailable))
         const routes = planned.success
 

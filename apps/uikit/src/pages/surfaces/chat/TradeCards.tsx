@@ -53,24 +53,14 @@ function TradeProgress({ stage, onAgain }: {
         description={stage === "filled" ?
           "It's in your portfolio." :
           stage === "failed" ?
-          "Base didn't take it. Nothing was bought, and your cash is where it was." :
-          "Base confirms it in a couple of seconds."}
+          "Base turned it down. You can try again in a moment." :
+          "Confirming on Base, usually a few seconds."}
         actions={stage === "sending" ?
           undefined :
           <Button variant="secondary" onClick={onAgain}>{stage === "filled" ? "Trade again" : "Done"}</Button>}
-      />
-      {stage === "filled" ?
-        (
-          <TradeFill
-            side="buy"
-            total={50}
-            shares={0.2756}
-            price={181.42}
-            txUrl={TX_URL}
-            route={<span className="text-label-sm text-g-600">Filled through Aerodrome pool</span>}
-          />
-        ) :
-        null}
+      >
+        {stage === "filled" ? <TradeFill side="buy" total={50} shares={0.2756} price={181.42} txUrl={TX_URL} /> : null}
+      </Outcome>
     </ChatCard>
   )
 }

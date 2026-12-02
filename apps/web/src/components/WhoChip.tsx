@@ -26,7 +26,7 @@ export function WhoChip(
   { who, className, children }: Readonly<{ who: Who; className?: string; children?: ReactNode }>
 ) {
   const chip =
-    "inline-flex h-[22px] w-fit shrink-0 items-center gap-1 rounded-full bg-g-100 px-2 text-caption font-medium whitespace-nowrap text-g-700"
+    "inline-flex h-[18px] w-fit shrink-0 items-center gap-1 rounded-full bg-g-100 px-1.5 text-caption-sm font-medium whitespace-nowrap text-g-700"
 
   if (who._tag === "agent") {
     return (

@@ -60,7 +60,7 @@ test.describe("notification bell", () => {
     await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible()
   })
 
-  test("an approval's notification offers Review, which opens the approvals sheet where you are", async ({ page, funded: _funded }) => {
+  test("an approval's notification offers Review, which goes to the approvals page", async ({ page, funded: _funded }) => {
     await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
     await askToBuy(page, 150)
     await page.goto("/portfolio")
@@ -68,16 +68,14 @@ test.describe("notification bell", () => {
 
     await page.getByRole("button", { name: "Review" }).first().click()
 
-    await expect(page.getByRole("dialog", { name: "Approvals" })).toBeVisible()
-    await expect(page).toHaveURL(/\/portfolio\?sheet=approvals$/)
+    await expect(page).toHaveURL(/\/approvals$/)
   })
 
-  test("a notification's approvals link opens the approvals sheet", async ({ page, user: _user }) => {
+  test("an approvals link sent before the page (to the old sheet) goes to the approvals page", async ({ page, user: _user }) => {
     await page.goto("/home?sheet=approvals")
 
-    await expect(page.getByRole("dialog", { name: "Approvals" })).toBeVisible()
-    await page.keyboard.press("Escape")
-    await expect(page).toHaveURL(/\/home$/)
+    await expect(page).toHaveURL(/\/approvals$/)
+    await expect(page.getByRole("heading", { name: "Approvals", level: 1 })).toBeVisible()
   })
 })
 
@@ -90,33 +88,30 @@ test.describe("notification settings", () => {
     await expect(page).toHaveURL(/\/settings\/notifications$/)
   })
 
-  test("each kind's channels: Telegram off for trades done, kept after a reload", async ({ page, user: _user }) => {
+  test("each kind's channels: Telegram on for trades done, kept after a reload", async ({ page, user: _user }) => {
     await page.goto("/settings/notifications")
     const telegram = page.getByRole("switch", { name: "Trades done: Telegram" })
-    await expect(telegram).toBeChecked()
+    await expect(telegram).not.toBeChecked()
 
     await telegram.click()
 
-    await expect(telegram).not.toBeChecked()
+    await expect(telegram).toBeChecked()
     await page.reload()
-    await expect(page.getByRole("switch", { name: "Trades done: Telegram" })).not.toBeChecked()
+    await expect(page.getByRole("switch", { name: "Trades done: Telegram" })).toBeChecked()
     await expect(page.getByRole("switch", { name: "Trades done: In app" })).toBeDisabled()
   })
 
-  test("security kinds are locked on every channel", async ({ page, user: _user }) => {
+  test("security says it's always on, with nothing to switch", async ({ page, user: _user }) => {
     await page.goto("/settings/notifications")
     const security = page.getByRole("region", { name: "Security" })
 
-    for (const channel of ["In app", "Push", "Telegram"]) {
-      const toggle = security.getByRole("switch", { name: `A chat was linked: ${channel}` })
-      await expect(toggle).toBeChecked()
-      await expect(toggle).toBeDisabled()
-    }
+    await expect(security).toContainText("Always on, on every channel, through quiet hours.")
+    await expect(security.getByRole("switch")).toHaveCount(0)
   })
 
   test("an automation's runs wait for the daily digest, until you take them out of it", async ({ page, user: _user }) => {
     await page.goto("/settings/notifications")
-    const digest = page.getByRole("switch", { name: "An automation ran: only in the morning digest" })
+    const digest = page.getByRole("switch", { name: "An automation ran: in the daily digest" })
     await expect(digest).toBeChecked()
 
     await digest.click()
@@ -124,7 +119,7 @@ test.describe("notification settings", () => {
     await expect(digest).not.toBeChecked()
     await expect(digest).toBeEnabled()
     await page.reload()
-    await expect(page.getByRole("switch", { name: "An automation ran: only in the morning digest" })).not.toBeChecked()
+    await expect(page.getByRole("switch", { name: "An automation ran: in the daily digest" })).not.toBeChecked()
   })
 
   test("quiet hours: on from 22:00 to 07:00 in your zone, then off", async ({ page, user: _user }) => {
@@ -135,7 +130,7 @@ test.describe("notification settings", () => {
     await expect(page.getByLabel("Quiet from")).toHaveValue("22:00")
     await expect(page.getByLabel("Quiet until")).toHaveValue("07:00")
     await page.getByRole("switch", { name: "Quiet hours" }).click()
-    await expect(page.getByText("Off: everything goes out when it happens.")).toBeVisible()
+    await expect(page.getByLabel("Quiet from")).toBeHidden()
   })
 
   test("push on this device: the switch, or why it can't be used", async ({ page, user: _user }) => {
@@ -143,7 +138,7 @@ test.describe("notification settings", () => {
 
     await expect(page.getByRole("switch", { name: "Push on this device" })).toBeVisible()
     await expect(page.getByRole("region", { name: "Push notifications" })).toContainText(
-      /Off on this device|Notifications are blocked|Push isn't set up|This browser can't show push/
+      /Each device opts in on its own|Blocked for bluechip|Not set up on this server|This browser can't show them/
     )
   })
 })

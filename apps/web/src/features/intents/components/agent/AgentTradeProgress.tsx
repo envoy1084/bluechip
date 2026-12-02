@@ -9,7 +9,7 @@ import { Spinner } from "@bluechip/ui/components/spinner"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useNow } from "../../../../hooks/useNow.ts"
 import { INTENT_STATUS } from "../../../../lib/intentStatus.ts"
-import { describeTrades, nothingMoved, tradeOutcome, type TradeStage } from "../../../../lib/tradeOutcome.ts"
+import { describeTrades, tradeOutcome, type TradeStage } from "../../../../lib/tradeOutcome.ts"
 import { useApprovalGroup } from "../../hooks/useApprovalGroup.ts"
 import { useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { sentLeg, shownDecision } from "../../model/intentText.ts"
@@ -17,7 +17,6 @@ import { ApprovalBody } from "../approvals/ApprovalBody.tsx"
 import { SentTrades } from "../approvals/SentTrades.tsx"
 import { DecisionNote } from "../DecisionNote.tsx"
 import { FilledTrade } from "../FilledTrade.tsx"
-import { RouteLink } from "../RouteLink.tsx"
 import { CancelIntentButton } from "./CancelIntentButton.tsx"
 
 // What an ended intent that sent nothing says.
@@ -61,7 +60,7 @@ export function AgentTradeProgress(
     describeTrades([intent, ...together].map((leg) => sentLeg(leg, nameOf)))
   const again = isEnded(intent.status) && onDone !== undefined ?
     (
-      <Button variant="secondary" onClick={onDone}>
+      <Button variant="secondary" className="w-full" onClick={onDone}>
         {intent.status === "filled" ? "Trade again" : "Done"}
       </Button>
     ) :
@@ -75,18 +74,9 @@ export function AgentTradeProgress(
   if (stage !== null && !(flow.status === "approved" && together.length > 0)) {
     const text = tradeOutcome(stage, intent.leg.side, trade)
     return (
-      <div className="grid gap-3">
-        <Outcome tone={text.tone} title={text.title} description={text.description} actions={again ?? undefined} />
-        {stage === "filled" && intent.tradeId !== null ?
-          (
-            <FilledTrade
-              id={intent.tradeId}
-              withTx
-              route={<RouteLink id={intent.id} tradeId={intent.tradeId} />}
-            />
-          ) :
-          null}
-      </div>
+      <Outcome tone={text.tone} title={text.title} description={text.description} actions={again ?? undefined}>
+        {stage === "filled" && intent.tradeId !== null ? <FilledTrade id={intent.tradeId} withTx /> : undefined}
+      </Outcome>
     )
   }
 
@@ -107,14 +97,12 @@ export function AgentTradeProgress(
         ) :
         null}
       {decision !== null && !deciding && !needsYou ? <DecisionNote decision={decision} /> : null}
-      {intent.status === "blocked" || quiet !== undefined ?
-        (
-          <p className="inline-flex items-center gap-1.5 text-label-sm text-g-600">
-            <Icon name="shield" size={14} />
-            {quiet === undefined ? nothingMoved(intent.leg.side) : `${quiet} ${nothingMoved(intent.leg.side)}`}
-          </p>
-        ) :
-        null}
+      {quiet === undefined ? null : (
+        <p className="inline-flex items-center gap-1.5 text-label-sm text-g-600">
+          <Icon name="shield" size={14} />
+          {quiet}
+        </p>
+      )}
       {needsYou || flow.status === "approved" ?
         <ApprovalBody approval={approval} together={together} now={now} /> :
         null}

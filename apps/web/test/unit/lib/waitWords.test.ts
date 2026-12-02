@@ -95,12 +95,12 @@ describe("waitSentence", () => {
       { reason: "unavailable", expected: "Waiting: Base isn't answering right now. It tries again at 14:30." },
       {
         reason: "cash",
-        expected: "Waiting: the cash it needs is promised to another trade that's on its way. It tries again at 14:30."
+        expected: "Waiting: the cash it needs is reserved for another trade that's on its way. It tries again at 14:30."
       },
       {
         reason: "shares",
         expected:
-          "Waiting: the shares it sells are promised to another trade that's on its way. It tries again at 14:30."
+          "Waiting: the shares it sells are reserved for another trade that's on its way. It tries again at 14:30."
       },
       {
         reason: "sponsoredGas",

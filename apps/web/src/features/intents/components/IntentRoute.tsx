@@ -2,7 +2,8 @@ import type { IntentId, TradeId } from "@bluechip/domain/Ids"
 import { RouteBreakdown } from "@bluechip/ui/bluechip/route-breakdown"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { intentRouteAtom, tradeAtom } from "../atoms/intents.ts"
+import { tradeAtom } from "../../../atoms/intents.ts"
+import { intentRouteAtom } from "../atoms/intents.ts"
 import { filledRoute } from "../model/filledRoute.ts"
 
 /**

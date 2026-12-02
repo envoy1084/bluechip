@@ -159,7 +159,6 @@ test.describe("agent control cards", () => {
 
     await card.getByRole("button", { name: "Not now" }).click()
 
-    await expect(card.getByText("You left it as it was.")).toBeVisible()
     await expect(card.getByText("Dismissed", { exact: true })).toBeVisible()
     await page.goto(`/agents/${agent.id}`)
     await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible()

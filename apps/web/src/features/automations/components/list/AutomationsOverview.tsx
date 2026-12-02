@@ -8,14 +8,10 @@ import { type Filter, filterCounts, FILTERS, runsToday, summaryDetail, summaryHe
 
 /**
  * How your automations stand at a glance: how many are running in a headline, which need a look, then the counts of
- * active, paused, needing attention and today's runs. `compact` drops the illustration, for an agent's page.
+ * active, paused, needing attention and today's runs.
  */
 export function AutomationsOverview(
-  { listed, now, compact = false }: Readonly<{
-    listed: ReadonlyArray<ListedAutomation>
-    now: Date
-    compact?: boolean
-  }>
+  { listed, now }: Readonly<{ listed: ReadonlyArray<ListedAutomation>; now: Date }>
 ) {
   const counts = filterCounts(listed)
   const today = runsToday(listed.flatMap((each) => each.runs ?? []), now, localTimeZone())
@@ -31,22 +27,9 @@ export function AutomationsOverview(
   return (
     <section
       aria-label="Overview"
-      className={cn(
-        "grid items-center gap-5 rounded-lg bg-white p-5 shadow-e2",
-        !compact && "sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6"
-      )}
+      className="grid items-center gap-5 rounded-lg bg-white p-5 shadow-e2 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6"
     >
-      {compact ?
-        null :
-        (
-          <Illustration
-            name="bolt"
-            variant="halftone"
-            size={136}
-            animate
-            className="justify-self-center max-sm:hidden"
-          />
-        )}
+      <Illustration name="bolt" variant="halftone" size={136} animate className="justify-self-center max-sm:hidden" />
       <div className="grid gap-4">
         <div className="grid gap-1">
           <h2 className="text-[22px] leading-[1.2] font-semibold tracking-[-0.025em] text-balance">
