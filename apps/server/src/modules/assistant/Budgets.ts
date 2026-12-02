@@ -24,7 +24,7 @@ type ModelFeature = "chat" | "title" | "memory" | "judgment"
 
 /**
  * What LLM analytics says of a model call beyond its tokens and cost: where it sits in a trace (the current span's
- * when unset), how long it took, why it stopped, and for the assistant its conversation, surface, tools and text.
+ * when unset), how long it took, why it stopped, whether it failed, and for the assistant its conversation, surface, tools and text.
  */
 type ModelCall =
   & Partial<
@@ -35,6 +35,8 @@ type ModelCall =
       | "$ai_parent_id"
       | "$ai_session_id"
       | "$ai_stop_reason"
+      | "$ai_is_error"
+      | "$ai_error"
       | "$ai_tools"
       | "surface"
       | "agent_id"

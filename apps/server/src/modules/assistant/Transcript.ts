@@ -1,6 +1,6 @@
 // Conversions between what the model streams, what bluechip stores, and what the model reads back: a stored
 // conversation is the only history a run sends, so these decide what the model remembers of earlier turns.
-import type { TokenUsage } from "@bluechip/domain/assistant/Budget"
+import { estimatedUsage, type TokenUsage } from "@bluechip/domain/assistant/Budget"
 import { Card, type Citation } from "@bluechip/domain/assistant/Card"
 import type { Message, MessagePart } from "@bluechip/domain/assistant/Conversation"
 import { RESEARCH_TOOL } from "@bluechip/domain/tools/Toolkit"
@@ -113,12 +113,24 @@ export const tokenUsage = (usage: Response.Usage): TokenUsage => {
   }
 }
 
-/** What a round used, from its finish part; nothing when the provider reported none. */
-export const usageOf = (parts: ReadonlyArray<Response.AnyPart>): TokenUsage => {
+/**
+ * What a round used: its finish part's tokens; for a round the provider started but that was cut off before it
+ * finished (stopped, the client gone, failing mid-answer), an estimate from `prompt` and what arrived; nothing for a
+ * round the provider never started.
+ */
+export const usageOf = (parts: ReadonlyArray<Response.AnyPart>, prompt: Prompt.Prompt): TokenUsage => {
   const finish = parts.find((part) => part.type === "finish")
-  return finish?.type === "finish" ?
-    tokenUsage(finish.usage) :
-    { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+  if (finish?.type === "finish") return tokenUsage(finish.usage)
+  if (!parts.some((part) => part.type === "response-metadata")) {
+    return { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+  }
+
+  let receivedCharacters = 0
+  for (const part of parts) {
+    if (part.type === "text-delta" || part.type === "reasoning-delta") receivedCharacters += part.delta.length
+    if (part.type === "tool-call") receivedCharacters += JSON.stringify(part.params).length
+  }
+  return estimatedUsage({ sentCharacters: JSON.stringify(prompt.content).length, receivedCharacters })
 }
 
 /**

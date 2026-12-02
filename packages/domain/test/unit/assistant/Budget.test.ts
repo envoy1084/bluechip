@@ -1,5 +1,27 @@
-import { costMicros } from "@bluechip/domain/assistant/Budget"
+import { costMicros, estimatedUsage } from "@bluechip/domain/assistant/Budget"
 import { assert, describe, it } from "@effect/vitest"
+
+describe("estimatedUsage", () => {
+  it.each([
+    {
+      name: "nothing sent or received",
+      call: { sentCharacters: 0, receivedCharacters: 0 },
+      expected: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
+    },
+    {
+      name: "whole tokens each way",
+      call: { sentCharacters: 4000, receivedCharacters: 400 },
+      expected: { inputTokens: 1000, outputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0 }
+    },
+    {
+      name: "a part of a token rounds up",
+      call: { sentCharacters: 1, receivedCharacters: 5 },
+      expected: { inputTokens: 1, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0 }
+    }
+  ])("$name", ({ call, expected }) => {
+    assert.deepStrictEqual(estimatedUsage(call), expected)
+  })
+})
 
 describe("costMicros", () => {
   it.each([

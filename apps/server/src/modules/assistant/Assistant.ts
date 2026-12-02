@@ -302,16 +302,21 @@ export class Assistant extends Context.Service<Assistant, {
               const model = metadata?.type === "response-metadata" && metadata.modelId !== undefined ?
                 metadata.modelId :
                 models.conversationModel
-              const usage = usageOf(parts)
+              const usage = usageOf(parts, prompt)
               const latencyMs = (yield* Clock.currentTimeMillis) - startedAt
               const spanId = `${traceId}:round-${step}`
               const stopReason = parts.find((part) => part.type === "finish")
+              const errorKind = failure === undefined ? undefined : modelErrorKind(failure)
+              // Every round counts, cut off or not: what a round stopped before its end used is estimated (`usageOf`),
+              // so stopping a turn early never makes it free.
               const generation = {
                 $ai_trace_id: traceId,
                 $ai_span_id: spanId,
                 $ai_parent_id: traceId,
                 $ai_session_id: conversationId,
-                $ai_stop_reason: stopReason?.type === "finish" ? stopReason.reason : undefined,
+                $ai_stop_reason: stopReason?.type === "finish" ? stopReason.reason : stopped ?? undefined,
+                $ai_is_error: errorKind !== undefined,
+                $ai_error: errorKind,
                 $ai_tools: parts.flatMap((part) => part.type === "tool-call" ? [part.name] : []),
                 surface: context.surface,
                 agent_id: context.agentId ?? undefined,
@@ -323,34 +328,15 @@ export class Assistant extends Context.Service<Assistant, {
                 latencyMs
               }
               traced.rounds = step
-              if (stopReason !== undefined) yield* budgets.record(owner, model, usage, "chat", generation)
+              yield* budgets.record(owner, model, usage, "chat", generation)
               const llm = { model, feature: "chat" }
               yield* recordMetric(LlmDuration, latencyMs, {
                 ...llm,
                 outcome: failure === undefined ? "ok" : "error"
               })
-              if (failure !== undefined) {
-                const kind = modelErrorKind(failure)
-                traced.error = kind
-                yield* count(LlmErrors, { ...llm, kind })
-                // A call that failed costs nothing in the budget, but LLM analytics sees it.
-                const { $ai_input, $ai_output_choices, latencyMs: _, ...known } = generation
-                yield* analytics.capture(owner.id, {
-                  _tag: "$ai_generation",
-                  ...known,
-                  $ai_span_name: "chat",
-                  $ai_model: model,
-                  $ai_provider: "anthropic",
-                  $ai_input_tokens: usage.inputTokens,
-                  $ai_output_tokens: usage.outputTokens,
-                  $ai_cache_read_input_tokens: usage.cacheReadTokens,
-                  $ai_cache_creation_input_tokens: usage.cacheWriteTokens,
-                  $ai_latency: latencyMs / 1000,
-                  $ai_is_error: true,
-                  $ai_error: kind,
-                  $ai_total_cost_usd: 0,
-                  ...(analytics.capturesText ? { $ai_input } : {})
-                }, { id: spanId })
+              if (errorKind !== undefined) {
+                traced.error = errorKind
+                yield* count(LlmErrors, { ...llm, kind: errorKind })
                 yield* analytics.capture(owner.id, { _tag: "assistant_error", kind: "model_error" }, { id: spanId })
               }
               for (const part of parts) {
