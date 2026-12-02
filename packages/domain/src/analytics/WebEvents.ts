@@ -35,6 +35,15 @@ export const WEB_EVENTS = [
   Schema.TaggedStruct("confirm_outcome_unknown", {
     flow: Schema.Literals(["trade", "approval", "withdrawal"])
   }),
+  /**
+   * A passkey made on the device for an owner change that didn't go, so it signs for nothing: `signalled` when the
+   * browser was asked to forget it (`PublicKeyCredential.signalUnknownCredential`); either way the person is told it
+   * can be deleted.
+   */
+  Schema.TaggedStruct("passkey_left_behind", {
+    step: Schema.Literals(["add_passkey", "recovery_key"]),
+    signalled: Schema.Boolean
+  }),
 
   // Onboarding and funding
   Schema.TaggedStruct("welcome_step_viewed", { step: Schema.String }),
