@@ -47,7 +47,7 @@ import { MarketPrices } from "../market/MarketPrices.ts"
 import { Quoter } from "../market/Quoter.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { RoutePlanner } from "../routing/RoutePlanner.ts"
-import { OwnerOperations, type OwnerPasskey, type Receipt, shareOf } from "../signing/OwnerOperations.ts"
+import { OwnerOperations, type OwnerPasskey, type Receipt } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { trades } from "./tables.ts"
 import { toTrade, TradeLedger, type TradeRow } from "./TradeLedger.ts"
@@ -173,8 +173,9 @@ export class Trades extends Context.Service<Trades, {
           const settled = yield* db.transaction((tx) =>
             Effect.gen(function*() {
               const settled: Array<{ readonly trade: TradeRow; readonly receipt: Receipt | undefined }> = []
+              const shares = receipt && ledger.receiptsOf(receipt, rows, owner.account as Hex)
               for (const [index, row] of rows.entries()) {
-                const share = receipt && shareOf(receipt, index, rows.length)
+                const share = shares?.[index]
                 const saved = yield* ledger.settle(tx, row, owner.account as Hex, share, ethUsd)
                 if (saved === undefined) continue
                 settled.push({ trade: saved, receipt: share })

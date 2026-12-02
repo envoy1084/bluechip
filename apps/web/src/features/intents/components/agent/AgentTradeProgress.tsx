@@ -14,6 +14,7 @@ import { useApprovalGroup } from "../../hooks/useApprovalGroup.ts"
 import { useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { sentLeg, shownDecision } from "../../model/intentText.ts"
 import { ApprovalBody } from "../approvals/ApprovalBody.tsx"
+import { SentTrades } from "../approvals/SentTrades.tsx"
 import { DecisionNote } from "../DecisionNote.tsx"
 import { FilledTrade } from "../FilledTrade.tsx"
 import { RouteLink } from "../RouteLink.tsx"
@@ -30,11 +31,13 @@ const ENDED_QUIETLY: Partial<Record<Intent["status"], string>> = {
  * A trade you asked the agent for (or your own, once signed), followed live, with its receipt once it fills: checked
  * against its policies, then sent by the agent, waiting for your Face ID (the shared approval body, with the trades
  * of its plan sent with it), blocked by a policy, or waiting to be tried again. With `onDone`, an ended trade offers
- * to start another.
+ * to start another. With `plan`, the trades one Face ID sent together read as one.
  */
 export function AgentTradeProgress(
-  { intent: asked, nameOf, onDone }: Readonly<{
+  { intent: asked, plan, nameOf, onDone }: Readonly<{
     intent: Intent
+    /** The other trades one Face ID sent with it: followed together, as one outcome. */
+    plan?: ReadonlyArray<Intent> | undefined
     nameOf: (symbol: StockSymbol) => string
     onDone?: () => void
   }>
@@ -63,6 +66,8 @@ export function AgentTradeProgress(
       </Button>
     ) :
     null
+
+  if (plan !== undefined && plan.length > 0) return <SentTrades trades={[asked, ...plan]} onDone={onDone} />
 
   // Once sent, Base takes a couple of seconds: one place that turns from the wait into the fill or the failure, then
   // the receipt of what filled.

@@ -159,9 +159,12 @@ export class Conversations extends Context.Service<Conversations, {
 
         // A card keeps the trade or agent as it was shown; the thread shows each as it stands now, so a trade signed
         // or an agent locked since reads that way when the conversation is opened again.
-        const intentIds = cardRows.flatMap(({ card }) =>
-          card._tag === "Trade" || card._tag === "Approval" ? [card.intent.id as `intent_${string}`] : []
-        )
+        const intentIds = cardRows.flatMap(({ card }): Array<`intent_${string}`> => {
+          if (card._tag === "Trade") return [card.intent.id as `intent_${string}`]
+          if (card._tag !== "Approval") return []
+          return [card.intent, ...card.request.together.map((trade) => trade.intent)]
+            .map((intent) => intent.id as `intent_${string}`)
+        })
         const agentIds = new Set(
           cardRows.flatMap(({ card }) =>
             card._tag === "DraftAgent" || card._tag === "PolicyChange" ? [card.agent.id] : []
@@ -190,7 +193,11 @@ export class Conversations extends Context.Service<Conversations, {
             }
             case "Approval": {
               const intent = currentIntents.get(card.intent.id) ?? card.intent
-              return [card.id, { ...card, intent, request: new IntentRequest({ ...card.request, intent }) }]
+              const together = card.request.together.map((trade) => ({
+                ...trade,
+                intent: currentIntents.get(trade.intent.id) ?? trade.intent
+              }))
+              return [card.id, { ...card, intent, request: new IntentRequest({ ...card.request, intent, together }) }]
             }
             case "DraftAgent":
             case "PolicyChange": {

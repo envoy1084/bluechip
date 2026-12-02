@@ -35,7 +35,7 @@ import type { SessionRow } from "../agents/AgentSessions.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
 import { GasPolicy } from "../gas/GasPolicy.ts"
 import { Sender } from "../sending/Sender.ts"
-import { type Receipt, shareOf } from "../signing/OwnerOperations.ts"
+import type { Receipt } from "../signing/OwnerOperations.ts"
 import type { TradeRow } from "../trading/TradeLedger.ts"
 import { TradeLedger } from "../trading/TradeLedger.ts"
 import { Trades } from "../trading/Trades.ts"
@@ -204,6 +204,14 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
           yield* gas.release(gasKeyOf(first))
         }
 
+        // Every trade the operation sent reads its own part of the receipt, so each is told only what it moved.
+        const sentTrades: Array<TradeRow | undefined> = []
+        for (const sent of operation) {
+          sentTrades.push(sent.tradeId === null ? undefined : yield* ledger.row(sent.tradeId))
+        }
+        const traded = sentTrades.filter((trade) => trade !== undefined)
+        const shares = receipt && ledger.receiptsOf(receipt, traded, account)
+
         const settled: Array<{ readonly trade: TradeRow; readonly receipt: Receipt | undefined }> = []
         for (const [index, sent] of operation.entries()) {
           if (isEnded(sent.status)) continue
@@ -212,8 +220,8 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
           if (row.status === "sending" && receipt !== undefined) {
             row = yield* intents.advance(row, { _tag: "Accepted" })
           }
-          const share = receipt && shareOf(receipt, index, operation.length)
-          const trade = yield* ledger.row(row.tradeId!)
+          const trade = sentTrades[index]
+          const share = trade === undefined ? undefined : shares?.[traded.indexOf(trade)]
           const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, share, ethUsd)
           const status = saved?.status ?? (receipt?.success === true ? "filled" : "failed")
           yield* intents.advance(row, { _tag: status === "filled" ? "Filled" : "Failed" })
