@@ -2,8 +2,9 @@
 pragma solidity 0.8.38;
 
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
-import {Judge} from "../../src/core/libraries/Judge.sol";
+import {Moves} from "../../src/core/libraries/Moves.sol";
 import {Prices} from "../../src/core/libraries/Prices.sol";
+import {Value} from "../../src/core/libraries/Value.sol";
 import {Outcome} from "../../src/interfaces/types/Outcome.sol";
 import {CashReserve} from "../../src/rules/standard/CashReserve.sol";
 import {FairPrice} from "../../src/rules/standard/FairPrice.sol";
@@ -70,10 +71,10 @@ contract GuardPipeline {
     /// rule.
     function check(GuardVector.Input memory input) public pure returns (bool traded, uint256 slippageUsed) {
         GuardVector.Settings memory s = input.settings;
-        Judge.Input memory judged = judgeInput(input);
-        (uint256 moved, bool priced) = Judge.checkMoves(judged);
+        Moves.Input memory judged = judgeInput(input);
+        (uint256 moved, bool priced) = Moves.check(judged);
         if (moved == 0) return (false, input.slippageUsed * DOLLARS);
-        Outcome memory outcome = Judge.value(judged, priced);
+        Outcome memory outcome = Value.outcomeOf(judged, priced);
 
         TradeSize.check(outcome, TradeSize.Config(uint128(s.minTradeUsd * DOLLARS), uint128(s.maxTradeUsd * DOLLARS)));
         FairPrice.check(outcome, FairPrice.Config(s.collarBps, s.pausedCollarBps));
@@ -107,7 +108,7 @@ contract GuardPipeline {
     }
 
     /// @notice The vector as `Judge`'s input: USDC at $1, each stock a US equity on an 8-decimal feed, at its position.
-    function judgeInput(GuardVector.Input memory input) public pure returns (Judge.Input memory result) {
+    function judgeInput(GuardVector.Input memory input) public pure returns (Moves.Input memory result) {
         GuardVector.Settings memory s = input.settings;
         result.mode = s.mode == REBALANCER ? AgentConfig.BOTH : s.mode;
         result.prices = AgentConfig.Prices(s.tradeWhilePaused, s.liveAge, s.pausedAge);
@@ -117,10 +118,10 @@ contract GuardPipeline {
         result.cashDecimals = 6;
         result.cashPrice = 1e18;
         result.time = input.time;
-        result.assets = new Judge.Asset[](input.stocks.length);
+        result.assets = new Moves.Asset[](input.stocks.length);
         for (uint256 i = 0; i < input.stocks.length; ++i) {
             GuardVector.Stock memory stock = input.stocks[i];
-            result.assets[i] = Judge.Asset({
+            result.assets[i] = Moves.Asset({
                 index: i,
                 token: stock.token,
                 decimals: 8,

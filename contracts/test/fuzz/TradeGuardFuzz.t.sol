@@ -3,12 +3,12 @@ pragma solidity 0.8.38;
 
 import {TradeGuard} from "../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
-import {Judge} from "../../src/core/libraries/Judge.sol";
+import {Moves} from "../../src/core/libraries/Moves.sol";
 import {TradeMath} from "../../src/core/libraries/TradeMath.sol";
 import {Outcome} from "../../src/interfaces/types/Outcome.sol";
 import {FairPrice} from "../../src/rules/standard/FairPrice.sol";
 import {GuardTest} from "../utils/GuardTest.sol";
-import {JudgeHarness} from "../utils/Harnesses.sol";
+import {MovesHarness} from "../utils/Harnesses.sol";
 import {TestToken} from "../utils/StandIns.sol";
 
 /// @notice Properties over any amounts: a buy through the whole guard passes exactly when its loss is within the 1%
@@ -16,7 +16,7 @@ import {TestToken} from "../utils/StandIns.sol";
 /// totals say; an unpriced operation carries no value; a single asset never moves without cash the other way; a ledger
 /// only decays.
 contract TradeGuardFuzzTest is GuardTest {
-    JudgeHarness internal judge = new JudgeHarness();
+    MovesHarness internal judge = new MovesHarness();
 
     function setUp() public override {
         super.setUp();
@@ -67,7 +67,7 @@ contract TradeGuardFuzzTest is GuardTest {
         view
     {
         vm.assume(spent <= cashBefore && shares > 0 && price > 0);
-        Judge.Input memory input = _input(cashBefore, cashBefore - spent, 0, shares, price, true);
+        Moves.Input memory input = _input(cashBefore, cashBefore - spent, 0, shares, price, true);
 
         Outcome memory outcome = judge.value(input, true);
 
@@ -90,9 +90,9 @@ contract TradeGuardFuzzTest is GuardTest {
         vm.assume(before != afterward);
         bool grew = afterward > before;
         bool cashOpposite = grew ? cashAfter < cashBefore : cashAfter > cashBefore;
-        Judge.Input memory input = _input(cashBefore, cashAfter, before, afterward, 100e18, true);
+        Moves.Input memory input = _input(cashBefore, cashAfter, before, afterward, 100e18, true);
 
-        if (!cashOpposite) vm.expectRevert(Judge.NoCashSide.selector);
+        if (!cashOpposite) vm.expectRevert(Moves.NoCashSide.selector);
         judge.checkMoves(input);
     }
 
@@ -110,7 +110,7 @@ contract TradeGuardFuzzTest is GuardTest {
         uint256 afterward,
         uint256 price,
         bool priced
-    ) private pure returns (Judge.Input memory input) {
+    ) private pure returns (Moves.Input memory input) {
         input.mode = AgentConfig.BOTH;
         input.prices = AgentConfig.Prices(true, 26 hours, 80 hours);
         input.cashBefore = cashBefore;
@@ -118,7 +118,7 @@ contract TradeGuardFuzzTest is GuardTest {
         input.cashDecimals = 6;
         input.cashPrice = 1e18;
         input.time = NOW;
-        input.assets = new Judge.Asset[](1);
-        input.assets[0] = Judge.Asset(0, address(0x5700c), 8, priced, true, before, afterward, price, NOW, true);
+        input.assets = new Moves.Asset[](1);
+        input.assets[0] = Moves.Asset(0, address(0x5700c), 8, priced, true, before, afterward, price, NOW, true);
     }
 }

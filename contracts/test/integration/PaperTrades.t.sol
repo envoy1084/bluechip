@@ -7,7 +7,9 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {PaperListing} from "../../script/config/PaperListing.sol";
 import {PaperExchange} from "../../script/lib/PaperExchange.sol";
+import {AgentConfigs} from "../../src/core/AgentConfigs.sol";
 import {Catalogs} from "../../src/core/Catalogs.sol";
+import {Pricing} from "../../src/core/Pricing.sol";
 import {TradeGuard} from "../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
@@ -41,7 +43,7 @@ contract PaperTradesTest is PaperTest {
         MintableToken(stock(AAPL)).mint(address(account), 2e8);
 
         Catalogs catalogs = new Catalogs();
-        guard = new TradeGuard(catalogs);
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
         rules = new StandardRules();
         address[3] memory adapters =
             [address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue())];

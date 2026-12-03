@@ -47,23 +47,28 @@ library Contracts {
         return Network(BASE, BASE_USDC, BASE_SEQUENCER_FEED, SEQUENCER_GRACE);
     }
 
-    /// @notice bluechip's contracts, `Catalogs` first. None takes a network's address (the guard takes `Catalogs'`, the
-    /// same everywhere), so each is at the same address on every network: what differs by network is a catalog (which
+    /// @notice bluechip's contracts, `Catalogs` first, then the guard's modules before it. None takes a network's address
+    /// (`AgentConfigs` takes `Catalogs'`, the guard its modules', the same everywhere), so each is at the same address on every network: what differs by network is a catalog (which
     /// lists `BpsFee` with that network's fee recipient and maximum).
     function all() internal view returns (ContractSpec[] memory specs) {
-        specs = new ContractSpec[](8);
+        specs = new ContractSpec[](10);
         specs[0] = ContractSpec("bluechip.catalogs.v0", "Catalogs.sol:Catalogs", "");
-        specs[1] = ContractSpec("bluechip.trade-guard.v0", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[0])));
-        specs[2] = ContractSpec("bluechip.standard-rules.v0", "StandardRules.sol:StandardRules", "");
-        specs[3] = ContractSpec("bluechip.slipstream-venue.v0", "SlipstreamVenue.sol:SlipstreamVenue", "");
-        specs[4] = ContractSpec("bluechip.kyber-venue.v0", "KyberVenue.sol:KyberVenue", "");
-        specs[5] = ContractSpec("bluechip.zerox-venue.v0", "ZeroExVenue.sol:ZeroExVenue", "");
-        specs[6] = ContractSpec(
+        specs[1] =
+            ContractSpec("bluechip.agent-configs.v0", "AgentConfigs.sol:AgentConfigs", abi.encode(addressOf(specs[0])));
+        specs[2] = ContractSpec("bluechip.pricing.v0", "Pricing.sol:Pricing", "");
+        specs[3] = ContractSpec(
+            "bluechip.trade-guard.v0", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[1]), addressOf(specs[2]))
+        );
+        specs[4] = ContractSpec("bluechip.standard-rules.v0", "StandardRules.sol:StandardRules", "");
+        specs[5] = ContractSpec("bluechip.slipstream-venue.v0", "SlipstreamVenue.sol:SlipstreamVenue", "");
+        specs[6] = ContractSpec("bluechip.kyber-venue.v0", "KyberVenue.sol:KyberVenue", "");
+        specs[7] = ContractSpec("bluechip.zerox-venue.v0", "ZeroExVenue.sol:ZeroExVenue", "");
+        specs[8] = ContractSpec(
             "bluechip.recovery-delay-policy.v0",
             "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
             abi.encode(SMART_SESSION)
         );
-        specs[7] = ContractSpec("bluechip.bps-fee.v0", "BpsFee.sol:BpsFee", "");
+        specs[9] = ContractSpec("bluechip.bps-fee.v0", "BpsFee.sol:BpsFee", "");
     }
 
     function salt(ContractSpec memory spec) internal pure returns (bytes32) {

@@ -20,7 +20,9 @@ import {ISessionValidator} from "namera/smart-sessions/interfaces/ISessionValida
 
 import {SessionHook} from "namera/hooks/SessionHook.sol";
 
+import {AgentConfigs} from "../../src/core/AgentConfigs.sol";
 import {Catalogs} from "../../src/core/Catalogs.sol";
+import {Pricing} from "../../src/core/Pricing.sol";
 import {TradeGuard} from "../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {Catalog} from "../../src/core/libraries/Catalog.sol";
@@ -85,7 +87,7 @@ abstract contract AccountTest is Test {
 
     function deployContracts() internal {
         catalogs = new Catalogs();
-        guard = new TradeGuard(catalogs);
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
         rules = new StandardRules();
         slipstream = new SlipstreamVenue();
         kyber = new KyberVenue();

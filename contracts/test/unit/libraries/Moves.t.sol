@@ -4,9 +4,10 @@ pragma solidity 0.8.38;
 import {Test} from "forge-std/Test.sol";
 
 import {AgentConfig} from "../../../src/core/libraries/AgentConfig.sol";
-import {Judge} from "../../../src/core/libraries/Judge.sol";
+import {Moves} from "../../../src/core/libraries/Moves.sol";
+import {Value} from "../../../src/core/libraries/Value.sol";
 import {Holding, Outcome} from "../../../src/interfaces/types/Outcome.sol";
-import {JudgeHarness} from "../../utils/Harnesses.sol";
+import {MovesHarness} from "../../utils/Harnesses.sol";
 
 /// @notice What the guard checks itself after the calls: the moves (tradable, the agent's direction, paid in cash,
 /// unpriced ones only against cash, all one way) and the outcome's value. Two assets: STOCK (8 decimals, $100, at
@@ -17,7 +18,7 @@ contract JudgeTest is Test {
     address internal constant STOCK = address(0x5700c);
     address internal constant TOKEN = address(0x70ce);
 
-    JudgeHarness internal judge = new JudgeHarness();
+    MovesHarness internal judge = new MovesHarness();
 
     // Moves.
 
@@ -27,52 +28,52 @@ contract JudgeTest is Test {
     }
 
     function test_anAssetTheAgentMayNotTradeMovingIsRefused() public {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets[0].tradable = false;
-        vm.expectRevert(abi.encodeWithSelector(Judge.NotTradable.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Moves.NotTradable.selector, STOCK));
         judge.checkMoves(i);
     }
 
     function test_aBuyOnlyAgentSellingIsRefused() public {
-        Judge.Input memory i = input(900e6, 1000e6, 1e8, 0);
+        Moves.Input memory i = input(900e6, 1000e6, 1e8, 0);
         i.mode = AgentConfig.BUY;
-        vm.expectRevert(abi.encodeWithSelector(Judge.WrongDirection.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Moves.WrongDirection.selector, STOCK));
         judge.checkMoves(i);
     }
 
     function test_aSellOnlyAgentBuyingIsRefused() public {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.mode = AgentConfig.SELL;
-        vm.expectRevert(abi.encodeWithSelector(Judge.WrongDirection.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Moves.WrongDirection.selector, STOCK));
         judge.checkMoves(i);
     }
 
     function test_anAssetArrivingWithoutCashPaidIsRefused() public {
-        vm.expectRevert(Judge.NoCashSide.selector);
+        vm.expectRevert(Moves.NoCashSide.selector);
         judge.checkMoves(input(1000e6, 1000e6, 0, 1e8));
     }
 
     function test_anAssetLeavingWithoutCashReceivedIsRefused() public {
-        vm.expectRevert(Judge.NoCashSide.selector);
+        vm.expectRevert(Moves.NoCashSide.selector);
         judge.checkMoves(input(1000e6, 1000e6, 1e8, 0));
     }
 
     function test_aSwitchBetweenPricedAssetsIsTwoMoves() public view {
-        Judge.Input memory i = input(1000e6, 1000e6, 1e8, 0);
+        Moves.Input memory i = input(1000e6, 1000e6, 1e8, 0);
         i.assets = assets(1e8, 0, 0, 4e18);
         (uint256 moved, bool priced) = judge.checkMoves(i);
         assertEq(abi.encode(moved, priced), abi.encode(uint256(2), true));
     }
 
     function test_anUnpricedBuyPaidInCashIsUnpriced() public view {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets[0].priced = false;
         (uint256 moved, bool priced) = judge.checkMoves(i);
         assertEq(abi.encode(moved, priced), abi.encode(uint256(1), false));
     }
 
     function test_twoUnpricedBuysPaidInCashPass() public view {
-        Judge.Input memory i = input(1000e6, 800e6, 0, 0);
+        Moves.Input memory i = input(1000e6, 800e6, 0, 0);
         i.assets = assets(0, 1e8, 0, 4e18);
         (i.assets[0].priced, i.assets[1].priced) = (false, false);
         (uint256 moved, bool priced) = judge.checkMoves(i);
@@ -80,25 +81,25 @@ contract JudgeTest is Test {
     }
 
     function test_anUnpricedAssetMovingWithAPricedOneIsRefused() public {
-        Judge.Input memory i = input(1000e6, 800e6, 0, 0);
+        Moves.Input memory i = input(1000e6, 800e6, 0, 0);
         i.assets = assets(0, 1e8, 0, 4e18);
         i.assets[1].priced = false;
-        vm.expectRevert(abi.encodeWithSelector(Judge.UnpricedMove.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Moves.UnpricedMove.selector, STOCK));
         judge.checkMoves(i);
     }
 
     function test_anUnpricedSwitchIsRefused() public {
-        Judge.Input memory i = input(1000e6, 1000e6, 1e8, 0);
+        Moves.Input memory i = input(1000e6, 1000e6, 1e8, 0);
         i.assets = assets(1e8, 0, 0, 4e18);
         (i.assets[0].priced, i.assets[1].priced) = (false, false);
-        vm.expectRevert(abi.encodeWithSelector(Judge.UnpricedMove.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Moves.UnpricedMove.selector, STOCK));
         judge.checkMoves(i);
     }
 
     function test_anUnpricedSaleWithoutCashReceivedIsRefused() public {
-        Judge.Input memory i = input(1000e6, 1000e6, 1e8, 0);
+        Moves.Input memory i = input(1000e6, 1000e6, 1e8, 0);
         i.assets[0].priced = false;
-        vm.expectRevert(abi.encodeWithSelector(Judge.UnpricedMove.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Moves.UnpricedMove.selector, STOCK));
         judge.checkMoves(i);
     }
 
@@ -124,7 +125,7 @@ contract JudgeTest is Test {
     }
 
     function test_an18DecimalAssetIsValuedAtItsDecimals() public view {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 0);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 0);
         i.assets = assets(0, 0, 0, 4e18);
 
         Outcome memory outcome = judge.value(i, true);
@@ -133,7 +134,7 @@ contract JudgeTest is Test {
     }
 
     function test_cashIsValuedAtItsPrice() public view {
-        Judge.Input memory i = input(1000e6, 1000e6, 1e8, 1e8);
+        Moves.Input memory i = input(1000e6, 1000e6, 1e8, 1e8);
         i.portfolio = true;
         i.cashPrice = 0.99e18;
 
@@ -143,41 +144,41 @@ contract JudgeTest is Test {
     }
 
     function test_aPriceOlderThanThePausedAgeIsStale() public {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets[0].updatedAt = NOW - 80 hours - 1;
-        vm.expectRevert(abi.encodeWithSelector(Judge.PricesStale.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Value.PricesStale.selector, STOCK));
         judge.value(i, true);
     }
 
     function test_noPriceIsStale() public {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets[0].price = 0;
-        vm.expectRevert(abi.encodeWithSelector(Judge.PricesStale.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Value.PricesStale.selector, STOCK));
         judge.value(i, true);
     }
 
     function test_aClosedMarketPausesTheTrade() public view {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets[0].open = false;
         assertTrue(judge.value(i, true).paused);
     }
 
     function test_aPriceOlderThanTheLiveAgePausesTheTrade() public view {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets[0].updatedAt = NOW - 26 hours - 1;
         assertTrue(judge.value(i, true).paused);
     }
 
     function test_aPausedTradeIsRefusedWhenTheAgentDoesntTradeThen() public {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets[0].open = false;
         i.prices.tradeWhilePaused = false;
-        vm.expectRevert(abi.encodeWithSelector(Judge.PausedTradingOff.selector, STOCK));
+        vm.expectRevert(abi.encodeWithSelector(Value.PausedTradingOff.selector, STOCK));
         judge.value(i, true);
     }
 
     function test_anUnmovedAssetOnAClosedMarketPausesNothing() public view {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.portfolio = true;
         i.assets = assets(0, 1e8, 4e18, 4e18);
         i.assets[1].open = false;
@@ -190,7 +191,7 @@ contract JudgeTest is Test {
     }
 
     function test_theTradedScopeLeavesAnUnmovedAssetUnpriced() public view {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets = assets(0, 1e8, 4e18, 4e18);
         i.assets[1].price = 0;
 
@@ -201,7 +202,7 @@ contract JudgeTest is Test {
     }
 
     function test_thePortfolioScopeValuesAStaleHeldAssetItDidntMoveAtItsLastPrice() public view {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.portfolio = true;
         i.assets = assets(0, 1e8, 4e18, 4e18);
         i.assets[1].updatedAt = NOW - 30 days;
@@ -213,16 +214,16 @@ contract JudgeTest is Test {
     }
 
     function test_thePortfolioScopeRefusesAHeldAssetWithNoPrice() public {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.portfolio = true;
         i.assets = assets(0, 1e8, 4e18, 4e18);
         i.assets[1].price = 0;
-        vm.expectRevert(abi.encodeWithSelector(Judge.PricesStale.selector, TOKEN));
+        vm.expectRevert(abi.encodeWithSelector(Value.PricesStale.selector, TOKEN));
         judge.value(i, true);
     }
 
     function test_anUnpricedOperationCarriesOnlyTheMovedBalances() public view {
-        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.assets = assets(0, 1e8, 4e18, 4e18);
         i.assets[0].price = 0;
 
@@ -234,10 +235,10 @@ contract JudgeTest is Test {
     }
 
     function test_whatNeedsAPrice() public view {
-        Judge.Input memory i = input(0, 0, 0, 0);
-        Judge.Asset memory never = input(0, 0, 0, 0).assets[0];
-        Judge.Asset memory heldStill = input(0, 0, 1, 1).assets[0];
-        Judge.Asset memory moved = input(0, 0, 0, 1).assets[0];
+        Moves.Input memory i = input(0, 0, 0, 0);
+        Moves.Asset memory never = input(0, 0, 0, 0).assets[0];
+        Moves.Asset memory heldStill = input(0, 0, 1, 1).assets[0];
+        Moves.Asset memory moved = input(0, 0, 0, 1).assets[0];
 
         assertFalse(judge.needsPrice(i, never), "never held");
         assertFalse(judge.needsPrice(i, heldStill), "held still, traded scope");
@@ -252,7 +253,7 @@ contract JudgeTest is Test {
     function input(uint256 cashBefore, uint256 cashAfter, uint256 before, uint256 afterward)
         internal
         pure
-        returns (Judge.Input memory i)
+        returns (Moves.Input memory i)
     {
         i.mode = AgentConfig.BOTH;
         i.prices = AgentConfig.Prices(true, 26 hours, 80 hours);
@@ -261,19 +262,19 @@ contract JudgeTest is Test {
         i.cashDecimals = 6;
         i.cashPrice = 1e18;
         i.time = NOW;
-        i.assets = new Judge.Asset[](1);
-        i.assets[0] = Judge.Asset(0, STOCK, 8, true, true, before, afterward, 100e18, NOW, true);
+        i.assets = new Moves.Asset[](1);
+        i.assets[0] = Moves.Asset(0, STOCK, 8, true, true, before, afterward, 100e18, NOW, true);
     }
 
     /// @dev STOCK and TOKEN with their balances before and after.
     function assets(uint256 stockBefore, uint256 stockAfter, uint256 tokenBefore, uint256 tokenAfter)
         internal
         pure
-        returns (Judge.Asset[] memory list)
+        returns (Moves.Asset[] memory list)
     {
-        list = new Judge.Asset[](2);
-        list[0] = Judge.Asset(0, STOCK, 8, true, true, stockBefore, stockAfter, 100e18, NOW, true);
-        list[1] = Judge.Asset(1, TOKEN, 18, true, true, tokenBefore, tokenAfter, 25e18, NOW, true);
+        list = new Moves.Asset[](2);
+        list[0] = Moves.Asset(0, STOCK, 8, true, true, stockBefore, stockAfter, 100e18, NOW, true);
+        list[1] = Moves.Asset(1, TOKEN, 18, true, true, tokenBefore, tokenAfter, 25e18, NOW, true);
     }
 
     function _one(Holding memory holding) private pure returns (Holding[] memory list) {

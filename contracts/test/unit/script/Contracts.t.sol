@@ -6,6 +6,7 @@ import {VmSafe} from "forge-std/Vm.sol";
 
 import {Status} from "../../../script/Status.s.sol";
 import {ContractSpec, Contracts} from "../../../script/config/Contracts.sol";
+import {AgentConfigs} from "../../../src/core/AgentConfigs.sol";
 import {TradeGuard} from "../../../src/core/TradeGuard.sol";
 import {RecoveryDelayPolicy} from "../../../src/recovery/RecoveryDelayPolicy.sol";
 
@@ -18,9 +19,12 @@ contract ContractsTest is Test {
             assertEq(Contracts.deploy(specs[i]), Contracts.addressOf(specs[i]), specs[i].label);
         }
         assertEq(
-            address(TradeGuard(Contracts.addressOf(specs[1])).CATALOGS()), Contracts.addressOf(specs[0]), "the guard"
+            address(AgentConfigs(Contracts.addressOf(specs[1])).CATALOGS()), Contracts.addressOf(specs[0]), "configs"
         );
-        assertEq(RecoveryDelayPolicy(Contracts.addressOf(specs[6])).MULTIPLEXER(), Contracts.SMART_SESSION);
+        TradeGuard guard = TradeGuard(Contracts.addressOf(specs[3]));
+        assertEq(address(guard.CONFIGS()), Contracts.addressOf(specs[1]), "the guard's configurations");
+        assertEq(address(guard.PRICING()), Contracts.addressOf(specs[2]), "the guard's prices");
+        assertEq(RecoveryDelayPolicy(Contracts.addressOf(specs[8])).MULTIPLEXER(), Contracts.SMART_SESSION);
     }
 
     function test_aSecondRunDeploysNothing() public {
@@ -43,10 +47,12 @@ contract ContractsTest is Test {
     function test_noContractTakesANetworksAddress() public view {
         ContractSpec[] memory specs = Contracts.all();
         bytes32 catalogs = keccak256(abi.encode(Contracts.addressOf(specs[0])));
+        bytes32 modules = keccak256(abi.encode(Contracts.addressOf(specs[1]), Contracts.addressOf(specs[2])));
         bytes32 smartSessions = keccak256(abi.encode(Contracts.SMART_SESSION));
         for (uint256 i = 0; i < specs.length; ++i) {
             bytes32 args = keccak256(specs[i].args);
-            assertTrue(specs[i].args.length == 0 || args == catalogs || args == smartSessions, specs[i].label);
+            bool known = args == catalogs || args == modules || args == smartSessions;
+            assertTrue(specs[i].args.length == 0 || known, specs[i].label);
         }
     }
 

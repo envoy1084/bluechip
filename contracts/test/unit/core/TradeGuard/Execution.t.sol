@@ -5,9 +5,11 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {TradeGuard} from "../../../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../../../src/core/libraries/AgentConfig.sol";
-import {Judge} from "../../../../src/core/libraries/Judge.sol";
+import {Allowances} from "../../../../src/core/libraries/Allowances.sol";
+import {Moves} from "../../../../src/core/libraries/Moves.sol";
 import {Prices} from "../../../../src/core/libraries/Prices.sol";
 import {TokenReads} from "../../../../src/core/libraries/TokenReads.sol";
+import {Value} from "../../../../src/core/libraries/Value.sol";
 import {IPriceSource} from "../../../../src/interfaces/IPriceSource.sol";
 import {StandardRules} from "../../../../src/rules/StandardRules.sol";
 import {FairPrice} from "../../../../src/rules/standard/FairPrice.sol";
@@ -63,7 +65,7 @@ contract ExecutionTest is GuardTest {
         bytes memory context = pre(calls);
         vm.expectRevert(
             abi.encodeWithSelector(
-                TradeGuard.AllowanceLeft.selector,
+                Allowances.AllowanceLeft.selector,
                 address(usdc),
                 abi.encodeWithSelector(usdc.allowance.selector, account, address(router))
             )
@@ -94,7 +96,7 @@ contract ExecutionTest is GuardTest {
         stocks[2].mint(account, 1e8);
 
         bytes memory context = pre(sell(address(stocks[2]), 1e8, 50e6));
-        vm.expectRevert(abi.encodeWithSelector(Judge.NotTradable.selector, address(stocks[2])));
+        vm.expectRevert(abi.encodeWithSelector(Moves.NotTradable.selector, address(stocks[2])));
         post(context);
     }
 
@@ -142,7 +144,7 @@ contract ExecutionTest is GuardTest {
         feeds[0].set(100e8, NOW - 81 hours, NOW - 81 hours);
 
         bytes memory context = pre(sell(address(stocks[0]), 1e8, 100e6));
-        vm.expectRevert(abi.encodeWithSelector(Judge.PricesStale.selector, address(stocks[0])));
+        vm.expectRevert(abi.encodeWithSelector(Value.PricesStale.selector, address(stocks[0])));
         post(context);
     }
 
@@ -160,7 +162,7 @@ contract ExecutionTest is GuardTest {
         configure(withTradeWhilePaused(trader(), false));
 
         bytes memory context = pre(buy(address(stocks[0]), 100e6, 1e8));
-        vm.expectRevert(abi.encodeWithSelector(Judge.PausedTradingOff.selector, address(stocks[0])));
+        vm.expectRevert(abi.encodeWithSelector(Value.PausedTradingOff.selector, address(stocks[0])));
         post(context);
     }
 
@@ -218,7 +220,7 @@ contract ExecutionTest is GuardTest {
         UserOpCalls.Call[] memory b = buy(address(stocks[0]), 100e6, 1e8);
 
         bytes memory context = pre(TradeCalls.pairs(a[0], a[1], b[0], b[1]));
-        vm.expectRevert(abi.encodeWithSelector(Judge.UnpricedMove.selector, address(stocks[0])));
+        vm.expectRevert(abi.encodeWithSelector(Moves.UnpricedMove.selector, address(stocks[0])));
         post(context);
     }
 

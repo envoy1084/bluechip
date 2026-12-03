@@ -6,7 +6,9 @@ import {ERC4337} from "solady/accounts/ERC4337.sol";
 
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
+import {AgentConfigs} from "../../src/core/AgentConfigs.sol";
 import {Catalogs} from "../../src/core/Catalogs.sol";
+import {Pricing} from "../../src/core/Pricing.sol";
 import {TradeGuard} from "../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {Catalog} from "../../src/core/libraries/Catalog.sol";
@@ -34,7 +36,7 @@ contract TradeGuardGasTest is Test {
     bytes32 internal constant SESSION = keccak256("session");
 
     Catalogs internal catalogs = new Catalogs();
-    TradeGuard internal guard = new TradeGuard(catalogs);
+    TradeGuard internal guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
     StandardRules internal rules = new StandardRules();
     TestRouter internal swapRouter = new TestRouter();
     TestToken internal usdc = new TestToken("USDC", 6);
@@ -213,7 +215,7 @@ contract ValidationGasTest is Test {
     address internal constant SMART_SESSIONS = 0x32651a86C9da0C494f6DE9F0A681c5f083f999f4;
 
     Catalogs internal catalogs = new Catalogs();
-    TradeGuard internal guard = new TradeGuard(catalogs);
+    TradeGuard internal guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
     address internal account = makeAddr("account");
     address internal constant TREASURY = address(0x7ea5);
 

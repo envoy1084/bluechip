@@ -6,6 +6,7 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {TradeGuard} from "../../../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../../../src/core/libraries/AgentConfig.sol";
+import {Allowances} from "../../../../src/core/libraries/Allowances.sol";
 import {LegTest} from "../../../utils/LegTest.sol";
 import {TestToken} from "../../../utils/StandIns.sol";
 import {TradeCalls} from "../../../utils/TradeCalls.sol";
@@ -52,7 +53,7 @@ contract LegsTest is LegTest {
         bytes memory context = pre(permitOnly(100e6));
         vm.expectRevert(
             abi.encodeWithSelector(
-                TradeGuard.AllowanceLeft.selector,
+                Allowances.AllowanceLeft.selector,
                 address(permit2),
                 abi.encodeWithSignature(
                     "allowance(address,address,address)", account, address(usdc), address(permitRouter)
@@ -68,7 +69,7 @@ contract LegsTest is LegTest {
         bytes memory context = pre(permitBuy(100e6));
         vm.expectRevert(
             abi.encodeWithSelector(
-                TradeGuard.AllowanceLeft.selector,
+                Allowances.AllowanceLeft.selector,
                 address(usdc),
                 abi.encodeWithSelector(usdc.allowance.selector, account, address(permit2))
             )
@@ -162,7 +163,7 @@ contract LegsTest is LegTest {
         configure(agent(LAX));
         laxVenue.setRefuses(true);
 
-        vm.expectRevert(abi.encodeWithSelector(TradeGuard.UnreadableLeg.selector, 1));
+        vm.expectRevert(abi.encodeWithSelector(Allowances.UnreadableLeg.selector, 1));
         vm.prank(hook);
         guard.preCheck(SESSION, account, TradeCalls.execute(permitOnly(100e6), block.timestamp));
     }

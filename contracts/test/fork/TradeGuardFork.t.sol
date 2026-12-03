@@ -7,7 +7,9 @@ import {ERC4337} from "solady/accounts/ERC4337.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 import {PermissionId} from "namera/smart-sessions/DataTypes.sol";
 
+import {AgentConfigs} from "../../src/core/AgentConfigs.sol";
 import {Catalogs} from "../../src/core/Catalogs.sol";
+import {Pricing} from "../../src/core/Pricing.sol";
 import {TradeGuard} from "../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {StandardRules} from "../../src/rules/StandardRules.sol";
@@ -41,7 +43,7 @@ abstract contract BaseForkTest is Test {
 
     function setUpGuard() internal {
         Catalogs catalogs = new Catalogs();
-        guard = new TradeGuard(catalogs);
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
         rules = new StandardRules();
         Agents.Adapters memory adapters =
             Agents.Adapters(address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue()));

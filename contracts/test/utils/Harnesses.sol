@@ -3,8 +3,9 @@ pragma solidity 0.8.38;
 
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {Catalog} from "../../src/core/libraries/Catalog.sol";
-import {Judge} from "../../src/core/libraries/Judge.sol";
+import {Moves} from "../../src/core/libraries/Moves.sol";
 import {Prices} from "../../src/core/libraries/Prices.sol";
+import {Value} from "../../src/core/libraries/Value.sol";
 import {Outcome} from "../../src/interfaces/types/Outcome.sol";
 
 /// @notice `Catalog`'s readers as external functions, over a published catalog.
@@ -106,18 +107,18 @@ contract AgentConfigHarness {
     }
 }
 
-/// @notice `Judge` as external functions, so its reverts can be expected.
-contract JudgeHarness {
-    function checkMoves(Judge.Input memory input) external pure returns (uint256 moved, bool priced) {
-        return Judge.checkMoves(input);
+/// @notice `Moves` and `Value` as external functions, so its reverts can be expected.
+contract MovesHarness {
+    function checkMoves(Moves.Input memory input) external pure returns (uint256 moved, bool priced) {
+        return Moves.check(input);
     }
 
-    function value(Judge.Input memory input, bool priced) external pure returns (Outcome memory) {
-        return Judge.value(input, priced);
+    function value(Moves.Input memory input, bool priced) external pure returns (Outcome memory) {
+        return Value.outcomeOf(input, priced);
     }
 
-    function needsPrice(Judge.Input memory input, Judge.Asset memory asset) external pure returns (bool) {
-        return Judge.needsPrice(input, asset);
+    function needsPrice(Moves.Input memory input, Moves.Asset memory asset) external pure returns (bool) {
+        return Moves.needsPrice(input, asset);
     }
 }
 

@@ -9,6 +9,7 @@ import {PermissionId} from "namera/smart-sessions/DataTypes.sol";
 
 import {TradeGuard} from "../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Allowances} from "../../src/core/libraries/Allowances.sol";
 import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {AccountTest} from "../utils/AccountTest.sol";
 import {Agents} from "../utils/Agents.sol";
@@ -99,7 +100,7 @@ contract PermitLegAccountTest is AccountTest {
             SessionHook.ExecutionPolicyViolation.selector,
             permissionId,
             address(guard),
-            abi.encodeWithSelector(TradeGuard.AllowanceLeft.selector, address(permit2), query)
+            abi.encodeWithSelector(Allowances.AllowanceLeft.selector, address(permit2), query)
         );
         vm.expectEmit(true, true, false, true, address(entryPoint));
         emit IEntryPoint.UserOperationRevertReason(entryPoint.getUserOpHash(op), account, op.nonce, violation);

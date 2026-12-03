@@ -189,11 +189,12 @@ contract TestFeeSchedule is IFeeSchedule {
     }
 }
 
-/// @notice A rule set that judges nothing and records the cash of the last outcome it was handed, so a test can compare
-/// what the rules saw with what the account holds.
+/// @notice A rule set that judges nothing and records the last outcome it was handed (its cash, and all of it encoded),
+/// so a test can compare what the rules saw with what the account holds.
 contract TestOutcomeRecorder is IRuleSet {
     uint256 public cashBefore;
     uint256 public cashAfter;
+    bytes public encoded;
 
     function validate(bytes calldata, AssetInfo[] calldata, uint8) external pure returns (uint256, uint256) {
         return (0, 0);
@@ -201,5 +202,6 @@ contract TestOutcomeRecorder is IRuleSet {
 
     function check(bytes32, address, bytes calldata, Outcome calldata outcome) external {
         (cashBefore, cashAfter) = (outcome.cashBefore, outcome.cashAfter);
+        encoded = abi.encode(outcome);
     }
 }

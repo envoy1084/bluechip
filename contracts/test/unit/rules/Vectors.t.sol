@@ -3,12 +3,12 @@ pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 
-import {Judge} from "../../../src/core/libraries/Judge.sol";
+import {Moves} from "../../../src/core/libraries/Moves.sol";
 import {GuardPipeline} from "../../utils/GuardPipeline.sol";
 
 /// @notice bluechip's agent-rule vectors (`test/vectors.json`, frozen): each operation passes `Judge` and the rules, or
 /// reverts with the recorded error. One error was renamed since they were written: a stock the agent may not trade
-/// (`NotAllowedStock`, now `Judge.NotTradable`). One answer changed with its rule: "a stale price on another holding"
+/// (`NotAllowedStock`, now `Moves.NotTradable`). One answer changed with its rule: "a stale price on another holding"
 /// passes, since a held asset the operation doesn't move is valued at its last price whatever its age (a holding with
 /// no price still refuses).
 contract VectorsTest is Test {
@@ -32,7 +32,7 @@ contract VectorsTest is Test {
                 assertEq(expected.length, 0, string.concat(name, ": passed, but should revert"));
             } catch (bytes memory reason) {
                 assertEq(expected.length, 4, string.concat(name, ": reverted, but should pass"));
-                bytes4 selector = bytes4(reason) == Judge.NotTradable.selector ? NOT_ALLOWED_STOCK : bytes4(reason);
+                bytes4 selector = bytes4(reason) == Moves.NotTradable.selector ? NOT_ALLOWED_STOCK : bytes4(reason);
                 assertEq(selector, bytes4(expected), name);
             }
         }

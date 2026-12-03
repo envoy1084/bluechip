@@ -15,7 +15,7 @@ import {Rules} from "../utils/Rules.sol";
 import {TestFeed, TestToken} from "../utils/StandIns.sol";
 
 /// @notice Writes `test/encodings.json`: catalogs and agents' configurations as they're signed (`initData`), the bytes
-/// they're packed into, and where they're stored (a catalog by `Catalogs`, a configuration by the guard), from the contracts' own code at their deployed addresses.
+/// they're packed into, and where they're stored (a catalog by `Catalogs`, a configuration by `AgentConfigs`), from the contracts' own code at their deployed addresses.
 /// `packages/chain`'s encoders must give the same bytes for the same inputs, so neither side can drift from the other.
 /// @dev Base's tokens and feeds are stand-ins at their addresses, so the decimals the catalog reads are Base's: USDC
 /// 6, stocks 8, feeds 8.
@@ -31,6 +31,7 @@ contract EncodingsTest is Test {
     AgentConfigHarness internal harness = new AgentConfigHarness();
     ContractSpec[] internal specs;
     address internal guard;
+    address internal agentConfigs;
 
     function setUp() public {
         ContractSpec[] memory all = Contracts.all();
@@ -38,7 +39,8 @@ contract EncodingsTest is Test {
             Contracts.deploy(all[i]);
             specs.push(all[i]);
         }
-        guard = Contracts.addressOf(all[1]);
+        agentConfigs = Contracts.addressOf(all[1]);
+        guard = Contracts.addressOf(all[3]);
         vm.etch(Base.USDC, address(new TestToken("USDC", 6)).code);
         address[4] memory stocks = [Base.NVDA, Base.MSTR, Base.AAPL, Base.TSLA];
         address[4] memory feeds = [NVDA_FEED, MSTR_FEED, AAPL_FEED, TSLA_FEED];
@@ -63,6 +65,7 @@ contract EncodingsTest is Test {
 
         string memory root = "encodings";
         vm.serializeAddress(root, "guard", guard);
+        vm.serializeAddress(root, "agentConfigs", agentConfigs);
         vm.serializeAddress(root, "catalogsAddress", Contracts.addressOf(specs[0]));
         vm.serializeString(root, "catalogs", catalogsJson);
         vm.writeJson(vm.serializeString(root, "agents", agentsJson), "test/encodings.json");
@@ -72,10 +75,10 @@ contract EncodingsTest is Test {
     /// 0.5% to `TREASURY`.
     function catalog() internal view returns (Catalog.Init memory init) {
         Agents.Adapters memory adapters = Agents.Adapters(
-            Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4]), Contracts.addressOf(specs[5])
+            Contracts.addressOf(specs[5]), Contracts.addressOf(specs[6]), Contracts.addressOf(specs[7])
         );
         init = Agents.catalog(adapters, Base.SEQUENCER_UPTIME_FEED, [NVDA_FEED, MSTR_FEED, AAPL_FEED, TSLA_FEED]);
-        init.fee = Catalog.Fee(Contracts.addressOf(specs[7]), abi.encode(TREASURY, uint16(50)));
+        init.fee = Catalog.Fee(Contracts.addressOf(specs[9]), abi.encode(TREASURY, uint16(50)));
     }
 
     /// @dev Every standard rule, in the portfolio scope, NVDA, MSTR and AAPL tradable and TSLA held, on lane 0x0102.
@@ -107,7 +110,7 @@ contract EncodingsTest is Test {
     }
 
     function rules() internal view returns (address) {
-        return Contracts.addressOf(specs[2]);
+        return Contracts.addressOf(specs[4]);
     }
 
     function _agent(string memory group, string memory name, AgentConfig.Init memory init)
@@ -129,9 +132,9 @@ contract EncodingsTest is Test {
         return vm.serializeString(group, name, vm.serializeAddress(key, "pointer", pointer));
     }
 
-    /// @dev Where the guard stores `packed`.
+    /// @dev Where `AgentConfigs` stores `packed`.
     function _pointer(bytes memory packed) internal view returns (address) {
-        return address(uint160(uint256(uint160(SSTORE2.predictCounterfactualAddress(packed, 0, guard)))));
+        return address(uint160(uint256(uint160(SSTORE2.predictCounterfactualAddress(packed, 0, agentConfigs)))));
     }
 
     /// @dev The bytes a stored data contract holds.
