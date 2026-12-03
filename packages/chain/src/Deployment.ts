@@ -138,7 +138,7 @@ export interface Contracts {
 }
 
 /**
- * bluechip's contracts by version label (`v1`): the `current` one, which every new lock, change and renewal compiles
+ * bluechip's contracts by version label (`v0` until the external audit): the `current` one, which every new lock, change and renewal compiles
  * against, and the earlier ones sessions locked before still run on. The guard and its plug-ins are immutable, so a new
  * version is new addresses, and an agent moves to it only by its owner signing a new session.
  *
@@ -253,7 +253,7 @@ export const currentContracts = (deployment: Deployment): Contracts => {
  * import { sessionContracts } from "@bluechip/chain/Deployment"
  *
  * sessionContracts(deploymentOf("base")).version
- * // => "v1"
+ * // => "v0"
  * ```
  *
  * @stability unstable

@@ -92,7 +92,7 @@ more detail:
   `SessionHook`'s execution: [the contracts](#the-contracts)), `Catalogs` (where each chain's catalog is published),
   the venue adapters (`src/venues/`), the fee schedule (`src/fees/BpsFee`), `StandardRules` (the rules, `src/rules/`), `RecoveryDelayPolicy` (a recovery
   key's owner changes wait 48 hours) and Namera v2 policies, all deployed by CREATE2 at the same address everywhere
-  (`script/config/Contracts.sol`), labels `v1` until Base mainnet. Paper money's exchange, feeds and tokens are in
+  (`script/config/Contracts.sol`), labels `v0` until the external audit, then `v1`. Paper money's exchange, feeds and tokens are in
   `src/paper/`. `contracts build` writes their addresses and ABIs to `packages/chain/src/policies/Deployed.ts`.
   `test/vectors.json` is a frozen fixture of the rules' behaviour and `test/encodings.json` the catalogs' and agents'
   configurations as they're signed, which `packages/chain`'s encoders must match. A change to their bytecode moves

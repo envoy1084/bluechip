@@ -77,8 +77,8 @@ export const sepoliaDeployment: Deployment = {
     }
   }),
   contracts: {
-    current: "v1",
-    versions: { v1: { ...sepoliaAddresses.contracts, sessionHook: SessionHook.addressV1 } }
+    current: "v0",
+    versions: { v0: { ...sepoliaAddresses.contracts, sessionHook: SessionHook.addressV1 } }
   },
   // `BpsFee` is at its CREATE2 address on every network (paper's lands with its next deploy); paper's fees go to the
   // operator.

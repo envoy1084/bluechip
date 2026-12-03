@@ -237,9 +237,9 @@ export const baseDeployment: Deployment = {
   },
   stocks,
   contracts: {
-    current: "v1",
+    current: "v0",
     versions: {
-      v1: {
+      v0: {
         catalogs,
         tradeGuard,
         standardRules,

@@ -6,8 +6,8 @@ import {Vm} from "forge-std/Vm.sol";
 import {DeterministicDeployer} from "../lib/DeterministicDeployer.sol";
 
 /// @param label Versioned name; the CREATE2 salt is `keccak256(label)`. The address also follows the bytecode and
-/// arguments, so changed code always lands at a new address. Labels stay `v1` until Base mainnet; after it, a change
-/// gets a new label, so a version names one deployed code for good.
+/// arguments, so changed code always lands at a new address. Labels are `v0` until the external audit, then `v1`; after
+/// that a change gets a new label (a plug-in's own, its core's untouched), so a label names one deployed code for good.
 /// @param artifact Foundry artifact identifier, e.g. "TradeGuard.sol:TradeGuard".
 /// @param args The ABI-encoded constructor arguments, which differ by network.
 struct ContractSpec {
@@ -52,18 +52,18 @@ library Contracts {
     /// lists `BpsFee` with that network's fee recipient and maximum).
     function all() internal view returns (ContractSpec[] memory specs) {
         specs = new ContractSpec[](8);
-        specs[0] = ContractSpec("bluechip.catalogs.v1", "Catalogs.sol:Catalogs", "");
-        specs[1] = ContractSpec("bluechip.trade-guard.v1", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[0])));
-        specs[2] = ContractSpec("bluechip.standard-rules.v1", "StandardRules.sol:StandardRules", "");
-        specs[3] = ContractSpec("bluechip.slipstream-venue.v1", "SlipstreamVenue.sol:SlipstreamVenue", "");
-        specs[4] = ContractSpec("bluechip.kyber-venue.v1", "KyberVenue.sol:KyberVenue", "");
-        specs[5] = ContractSpec("bluechip.zerox-venue.v1", "ZeroExVenue.sol:ZeroExVenue", "");
+        specs[0] = ContractSpec("bluechip.catalogs.v0", "Catalogs.sol:Catalogs", "");
+        specs[1] = ContractSpec("bluechip.trade-guard.v0", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[0])));
+        specs[2] = ContractSpec("bluechip.standard-rules.v0", "StandardRules.sol:StandardRules", "");
+        specs[3] = ContractSpec("bluechip.slipstream-venue.v0", "SlipstreamVenue.sol:SlipstreamVenue", "");
+        specs[4] = ContractSpec("bluechip.kyber-venue.v0", "KyberVenue.sol:KyberVenue", "");
+        specs[5] = ContractSpec("bluechip.zerox-venue.v0", "ZeroExVenue.sol:ZeroExVenue", "");
         specs[6] = ContractSpec(
-            "bluechip.recovery-delay-policy.v1",
+            "bluechip.recovery-delay-policy.v0",
             "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
             abi.encode(SMART_SESSION)
         );
-        specs[7] = ContractSpec("bluechip.bps-fee.v1", "BpsFee.sol:BpsFee", "");
+        specs[7] = ContractSpec("bluechip.bps-fee.v0", "BpsFee.sol:BpsFee", "");
     }
 
     function salt(ContractSpec memory spec) internal pure returns (bytes32) {

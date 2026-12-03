@@ -1,7 +1,7 @@
 # contracts
 
 bluechip's onchain side, in Solidity with Foundry (dependencies through Soldeer). Every contract is deployed by CREATE2
-at the same address on every chain (`script/config/Contracts.sol`), labelled `v1` until Base mainnet.
+at the same address on every chain (`script/config/Contracts.sol`), labelled `v0` until the external audit, then `v1`.
 
 | Contract              | What it does                                                                                                                      |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
