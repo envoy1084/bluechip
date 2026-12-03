@@ -59,7 +59,7 @@ export class ChannelLink extends Schema.Class<ChannelLink>("@bluechip/domain/cha
 export class LinkCode extends Schema.Class<LinkCode>("@bluechip/domain/channels/Channel/LinkCode")({
   platform: Platform,
   code: Schema.String,
-  /** The bot's handle, `@bluechip_market_bot`. */
+  /** The bot's handle, `@bluechip_markets_bot`. */
   bot: Schema.NullOr(Schema.String),
   deepLink: Schema.NullOr(Schema.String),
   expiresAt: Schema.DateTimeUtc

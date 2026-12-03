@@ -6,7 +6,7 @@ import { network } from "../../../lib/network.ts"
 import { SystemPulse } from "./SystemPulse.tsx"
 
 // The app's bot: production's on Base, paper money's elsewhere.
-const TELEGRAM_BOT = network === "base" ? "bluechip_market_bot" : "bluechip_paper_bot"
+const TELEGRAM_BOT = network === "base" ? "bluechip_markets_bot" : "bluechip_paper_bot"
 
 const SOCIALS: ReadonlyArray<
   {

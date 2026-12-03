@@ -111,7 +111,7 @@ and keys:
 3. Domains: service **web** on `bluechip.markets`, port 80; service **server** on `api.bluechip.markets`, port 8080.
    Remove the domain from any earlier landing-only service first.
 4. Deploy, then check `https://api.bluechip.markets/api/version` and the site. The server registers
-   `bluechip_market_bot`'s webhook at `API_ORIGIN/telegram/webhook` on start.
+   `bluechip_markets_bot`'s webhook at `API_ORIGIN/telegram/webhook` on start.
 5. From a workstation: `node scripts/bin.ts posthog apply` and `node scripts/bin.ts axiom apply` (both read
    `deploy/.env.production`), and add an admin on the server's host (step 4).
 

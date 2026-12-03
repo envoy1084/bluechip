@@ -124,7 +124,7 @@ const PushHandlers = HttpApiBuilder.group(
   })
 )
 
-const BOT = "bluechip_market_bot"
+const BOT = "bluechip_markets_bot"
 
 const ChannelsHandlers = HttpApiBuilder.group(
   BluechipApi,
