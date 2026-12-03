@@ -48,9 +48,10 @@ library Contracts {
     }
 
     /// @notice bluechip's contracts, `Catalogs` first. None takes a network's address (the guard takes `Catalogs'`, the
-    /// same everywhere), so each is at the same address on every network: what differs by network is a catalog.
+    /// same everywhere), so each is at the same address on every network: what differs by network is a catalog (which
+    /// lists `BpsFee` with that network's fee recipient and maximum).
     function all() internal view returns (ContractSpec[] memory specs) {
-        specs = new ContractSpec[](7);
+        specs = new ContractSpec[](8);
         specs[0] = ContractSpec("bluechip.catalogs.v1", "Catalogs.sol:Catalogs", "");
         specs[1] = ContractSpec("bluechip.trade-guard.v1", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[0])));
         specs[2] = ContractSpec("bluechip.standard-rules.v1", "StandardRules.sol:StandardRules", "");
@@ -62,6 +63,7 @@ library Contracts {
             "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
             abi.encode(SMART_SESSION)
         );
+        specs[7] = ContractSpec("bluechip.bps-fee.v1", "BpsFee.sol:BpsFee", "");
     }
 
     function salt(ContractSpec memory spec) internal pure returns (bytes32) {

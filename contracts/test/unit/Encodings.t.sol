@@ -25,6 +25,8 @@ contract EncodingsTest is Test {
     address internal constant MSTR_FEED = 0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a;
     address internal constant AAPL_FEED = 0x787f13dEa48Db0897CbCDD985de77809D837F988;
     address internal constant TSLA_FEED = 0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4;
+    /// @dev The fee's recipient in the shared catalog: any address but the account's.
+    address internal constant TREASURY = 0x000000000000000000000000000000000000Fee5;
 
     AgentConfigHarness internal harness = new AgentConfigHarness();
     ContractSpec[] internal specs;
@@ -66,18 +68,21 @@ contract EncodingsTest is Test {
         vm.writeJson(vm.serializeString(root, "agents", agentsJson), "test/encodings.json");
     }
 
-    /// @dev Momentum's catalog over the deployed adapters, on Base's sequencer feed.
-    function catalog() internal view returns (Catalog.Init memory) {
+    /// @dev Momentum's catalog over the deployed adapters, on Base's sequencer feed, with the deployed `BpsFee` at
+    /// 0.5% to `TREASURY`.
+    function catalog() internal view returns (Catalog.Init memory init) {
         Agents.Adapters memory adapters = Agents.Adapters(
             Contracts.addressOf(specs[3]), Contracts.addressOf(specs[4]), Contracts.addressOf(specs[5])
         );
-        return Agents.catalog(adapters, Base.SEQUENCER_UPTIME_FEED, [NVDA_FEED, MSTR_FEED, AAPL_FEED, TSLA_FEED]);
+        init = Agents.catalog(adapters, Base.SEQUENCER_UPTIME_FEED, [NVDA_FEED, MSTR_FEED, AAPL_FEED, TSLA_FEED]);
+        init.fee = Catalog.Fee(Contracts.addressOf(specs[7]), abi.encode(TREASURY, uint16(50)));
     }
 
-    /// @dev Every standard rule, in the portfolio scope, NVDA, MSTR and AAPL tradable and TSLA held.
+    /// @dev Every standard rule, in the portfolio scope, NVDA, MSTR and AAPL tradable and TSLA held, on lane 0x0102.
     function everyRule(address published) internal view returns (AgentConfig.Init memory init) {
         init = Agents.momentum(published, rules(), Base.SESSION_HOOK);
         init.agent = keccak256("agent: every rule");
+        init.lane = 0x0102;
         init.scope = AgentConfig.PORTFOLIO;
         init.tradable = 0x7;
         uint128[] memory floors = new uint128[](4);

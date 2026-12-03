@@ -8,14 +8,15 @@ pragma solidity 0.8.38;
 /// - 0: `VERSION`; 1: mode; 2: scope; 3: flags (bit 0: trade on paused prices); 4–7: live price age; 8–11: paused price
 ///   age; 12: most legs per operation; 13: asset count; 14: venue count; 15: rule set count; 16–35: catalog; 36–55:
 ///   the hook whose budget ledger validation reads; 56–87: the agent (`agentKey`); 88–91: tradable assets (bit `i`: the
-///   agent's `i`th asset); 92–107: most cash per operation; 108–123: daily cash budget;
+///   agent's `i`th asset); 92–107: most cash per operation; 108–123: daily cash budget; 124–125: the agent's lane (the
+///   last two bytes of its operations' nonce key);
 /// - one byte per asset: its index in the catalog, ascending;
 /// - one byte per venue: its index in the catalog, ascending;
 /// - per rule set: its address (20), the length of its rules (2), its rules.
 /// Pure, so every rule of the layout is tested without a chain; `TradeGuard` checks it against the catalog.
 library AgentConfig {
     /// @notice The first byte of every configuration: also tells it from a catalog.
-    uint8 internal constant VERSION = 0xA1;
+    uint8 internal constant VERSION = 0xA2;
 
     uint8 internal constant BUY = 0;
     uint8 internal constant SELL = 1;
@@ -30,7 +31,7 @@ library AgentConfig {
     uint256 internal constant MAX_VENUES = 16;
     uint256 internal constant MAX_RULE_SETS = 4;
     uint256 internal constant MAX_LEGS = 8;
-    uint256 internal constant HEADER = 124;
+    uint256 internal constant HEADER = 126;
 
     /// @notice How old a price may be: live, and paused (a closed market, a stale feed), and whether the agent trades
     /// on a paused price.
@@ -52,6 +53,7 @@ library AgentConfig {
         address catalog;
         address hook;
         bytes32 agent;
+        uint16 lane;
         uint8 mode;
         uint8 scope;
         Prices prices;
@@ -115,6 +117,7 @@ library AgentConfig {
             init.tradable,
             init.maxCashIn,
             init.dailyCash,
+            init.lane,
             _bytes(init.assets),
             _bytes(init.venues)
         );
@@ -190,6 +193,12 @@ library AgentConfig {
 
     function dailyCash(bytes memory packed) internal pure returns (uint256) {
         return _u128(packed, 108);
+    }
+
+    /// @notice The agent's lane: its operations' nonce key ends with it (Kernel's key, `‖ lane`), so each agent of an
+    /// account sends on a nonce sequence of its own.
+    function lane(bytes memory packed) internal pure returns (uint256) {
+        return _u16(packed, 124);
     }
 
     /// @notice The catalog index of the agent's `i`th asset.

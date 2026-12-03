@@ -47,7 +47,7 @@ library Judge {
     /// @notice An unpriced asset moved alongside a priced one, against another's direction, or without cash the other
     /// way: its value can't be measured, so it trades only against cash.
     error UnpricedMove(address token);
-    /// @notice A price is older than the paused age: nothing trades or is valued on it.
+    /// @notice A moved asset's price is older than the paused age, or an asset has no price: nothing trades on it.
     error PricesStale(address token);
     /// @notice An asset traded while its price was paused, and the agent doesn't trade then.
     error PausedTradingOff(address token);
@@ -87,8 +87,8 @@ library Judge {
         return input.portfolio || asset.afterward != asset.before;
     }
 
-    /// @notice The outcome for the rules. A priced operation is valued at the prices filled in, each checked for age
-    /// (and, for those that moved, for a paused market); an unpriced one carries only the moved assets' balances.
+    /// @notice The outcome for the rules. A priced operation is valued at the prices filled in, those of the assets
+    /// that moved checked for age and a paused market; an unpriced one carries only the moved assets' balances.
     function value(Input memory input, bool priced) internal pure returns (Outcome memory outcome) {
         outcome.cashBefore = input.cashBefore;
         outcome.cashAfter = input.cashAfter;
@@ -120,16 +120,19 @@ library Judge {
             Asset memory asset = input.assets[i];
             if (!needsPrice(input, asset)) continue;
 
-            uint256 age = input.time > asset.updatedAt ? input.time - asset.updatedAt : 0;
-            if (asset.price == 0 || age > input.prices.pausedAge) revert PricesStale(asset.token);
+            if (asset.price == 0) revert PricesStale(asset.token);
             uint256 before = TradeMath.valueOf(asset.before, asset.price, asset.decimals);
             uint256 afterward = TradeMath.valueOf(asset.afterward, asset.price, asset.decimals);
             outcome.totalBefore += before;
             outcome.totalAfter += afterward;
             holdings[count++] =
                 Holding(asset.index, asset.token, asset.decimals, asset.before, asset.afterward, asset.price);
+            // An asset the operation didn't move is valued at its last price, however old: the same before and after,
+            // it adds nothing to what was lost or traded, and one late feed doesn't stop every trade of the portfolio.
             if (asset.afterward == asset.before) continue;
 
+            uint256 age = input.time > asset.updatedAt ? input.time - asset.updatedAt : 0;
+            if (age > input.prices.pausedAge) revert PricesStale(asset.token);
             if (!asset.open || age > input.prices.liveAge) {
                 if (!input.prices.tradeWhilePaused) revert PausedTradingOff(asset.token);
                 outcome.paused = true;

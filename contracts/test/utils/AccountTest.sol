@@ -171,16 +171,34 @@ abstract contract AccountTest is Test {
         view
         returns (ERC4337.PackedUserOperation memory)
     {
+        return guardedOp(permissionId, calls, time, 0);
+    }
+
+    /// @notice As `guardedOp`, on the Smart Sessions lane `lane`.
+    function guardedOp(PermissionId permissionId, UserOpCalls.Call[] memory calls, uint256 time, uint16 lane)
+        internal
+        view
+        returns (ERC4337.PackedUserOperation memory)
+    {
         bytes memory tag = abi.encodePacked(PermissionId.unwrap(permissionId), keccak256("namera.session-hook.tag"));
-        return agentOp(permissionId, abi.encodePacked(EXECUTE_USER_OP, TradeCalls.execute(calls, time), tag));
+        return agentOp(permissionId, abi.encodePacked(EXECUTE_USER_OP, TradeCalls.execute(calls, time), tag), lane);
     }
 
     function agentOp(PermissionId permissionId, bytes memory callData)
         internal
         view
+        returns (ERC4337.PackedUserOperation memory)
+    {
+        return agentOp(permissionId, callData, 0);
+    }
+
+    /// @dev Kernel's nonce key for Smart Sessions (mode, validator type, the validator), ending with `lane`.
+    function agentOp(PermissionId permissionId, bytes memory callData, uint16 lane)
+        internal
+        view
         returns (ERC4337.PackedUserOperation memory op)
     {
-        uint192 key = uint192(bytes24(abi.encodePacked(bytes1(0), bytes1(0x01), address(smartSession), bytes2(0))));
+        uint192 key = uint192(bytes24(abi.encodePacked(bytes1(0), bytes1(0x01), address(smartSession), lane)));
         op.sender = account;
         op.nonce = entryPoint.getNonce(account, key);
         op.callData = callData;

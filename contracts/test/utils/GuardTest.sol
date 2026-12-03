@@ -8,6 +8,7 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {Catalogs} from "../../src/Catalogs.sol";
 import {TradeGuard} from "../../src/TradeGuard.sol";
+import {BpsFee} from "../../src/fees/BpsFee.sol";
 import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {Catalog} from "../../src/lib/Catalog.sol";
 import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
@@ -21,8 +22,9 @@ import {TradeCalls} from "./TradeCalls.sol";
 
 /// @notice `TradeGuard` offline, with every kind of thing a catalog lists: three stocks on Chainlink feeds (8
 /// decimals, US equity hours; $100, $200 and $50), one 18-decimal asset on a price source ($25), one unpriced asset,
-/// and three venues (a Slipstream router that really swaps, Kyber and 0x, read only). The test plays Smart Sessions
-/// (`SMART_SESSIONS`) for validation and `hook` for execution, and `account` makes the operation's calls.
+/// three venues (a Slipstream router that really swaps, Kyber and 0x, read only) and a fee of at most 0.5% to
+/// `treasury` (`BpsFee`). The test plays Smart Sessions (`SMART_SESSIONS`) for validation and `hook` for execution,
+/// and `account` makes the operation's calls.
 abstract contract GuardTest is Test {
     /// @dev Monday 2026-11-30 13:20 UTC: the US market's week.
     uint256 internal constant NOW = 1_796_040_000;
@@ -39,6 +41,7 @@ abstract contract GuardTest is Test {
     uint8 internal constant SLIPSTREAM = 0;
     uint8 internal constant KYBER = 1;
     uint8 internal constant ZEROX = 2;
+    uint16 internal constant FEE_BPS = 50;
 
     Catalogs internal catalogs;
     TradeGuard internal guard;
@@ -46,6 +49,7 @@ abstract contract GuardTest is Test {
     SlipstreamVenue internal slipstream;
     KyberVenue internal kyber;
     ZeroExVenue internal zeroEx;
+    BpsFee internal fees;
 
     TestToken internal usdc;
     TestToken[3] internal stocks;
@@ -61,6 +65,7 @@ abstract contract GuardTest is Test {
     address internal settler = makeAddr("settler");
     address internal account = makeAddr("account");
     address internal hook = makeAddr("hook");
+    address internal treasury = makeAddr("treasury");
     address internal catalog;
 
     function setUp() public virtual {
@@ -71,6 +76,7 @@ abstract contract GuardTest is Test {
         slipstream = new SlipstreamVenue();
         kyber = new KyberVenue();
         zeroEx = new ZeroExVenue();
+        fees = new BpsFee();
         router = new TestRouter();
 
         usdc = new TestToken("USDC", 6);
@@ -110,6 +116,7 @@ abstract contract GuardTest is Test {
         init.venues[SLIPSTREAM] = Catalog.Venue(address(slipstream), address(router), pools());
         init.venues[KYBER] = Catalog.Venue(address(kyber), kyberRouter, "");
         init.venues[ZEROX] = Catalog.Venue(address(zeroEx), allowanceHolder, abi.encodePacked(settler));
+        init.fee = Catalog.Fee(address(fees), abi.encode(treasury, FEE_BPS));
     }
 
     /// @dev Single pools and paths, each asset against USDC, and stock 0 against stock 1.
@@ -170,14 +177,20 @@ abstract contract GuardTest is Test {
         guard.initializeWithMultiplexer(account, SESSION, abi.encode(init));
     }
 
-    /// @notice Validation of an operation making `calls` and stating the time.
+    /// @notice Validation of an operation making `calls` and stating the time, on lane 0.
     function validate(UserOpCalls.Call[] memory calls) internal returns (uint256) {
         return validate(TradeCalls.execute(calls, block.timestamp));
     }
 
     function validate(bytes memory callData) internal returns (uint256) {
+        return validate(callData, 0);
+    }
+
+    /// @notice Validation of an operation making `callData` with `nonce` (Kernel's key, then the sequence).
+    function validate(bytes memory callData, uint256 nonce) internal returns (uint256) {
         ERC4337.PackedUserOperation memory op;
         op.sender = account;
+        op.nonce = nonce;
         op.callData = callData;
         vm.prank(SMART_SESSIONS);
         return guard.checkUserOpPolicy(SESSION, op);
@@ -215,6 +228,27 @@ abstract contract GuardTest is Test {
             TradeCalls.approve(address(usdc), address(router), cost),
             TradeCalls.exactInputSingle(address(router), address(usdc), token, SPACING, account, cost, 1)
         );
+    }
+
+    /// @notice `calls`, then paying `amount` of fee to `to`: a cash transfer, as the guard reads a fee call.
+    function withFee(UserOpCalls.Call[] memory calls, address to, uint256 amount)
+        internal
+        view
+        returns (UserOpCalls.Call[] memory withCall)
+    {
+        withCall = new UserOpCalls.Call[](calls.length + 1);
+        for (uint256 i; i < calls.length; ++i) {
+            withCall[i] = calls[i];
+        }
+        withCall[calls.length] = UserOpCalls.Call(address(usdc), 0, abi.encodeCall(usdc.transfer, (to, amount)));
+    }
+
+    function withFee(UserOpCalls.Call[] memory calls, uint256 amount)
+        internal
+        view
+        returns (UserOpCalls.Call[] memory)
+    {
+        return withFee(calls, treasury, amount);
     }
 
     /// @notice Selling `amount` of `token` for `proceeds` USDC through the Slipstream router, at that rate.

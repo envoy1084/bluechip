@@ -8,7 +8,9 @@ import {GuardPipeline} from "../../utils/GuardPipeline.sol";
 
 /// @notice bluechip's agent-rule vectors (`test/vectors.json`, frozen): each operation passes `Judge` and the rules, or
 /// reverts with the recorded error. One error was renamed since they were written: a stock the agent may not trade
-/// (`NotAllowedStock`, now `Judge.NotTradable`).
+/// (`NotAllowedStock`, now `Judge.NotTradable`). One answer changed with its rule: "a stale price on another holding"
+/// passes, since a held asset the operation doesn't move is valued at its last price whatever its age (a holding with
+/// no price still refuses).
 contract VectorsTest is Test {
     bytes4 internal constant NOT_ALLOWED_STOCK = 0xe3954faf;
 

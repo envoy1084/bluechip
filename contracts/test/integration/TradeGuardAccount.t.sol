@@ -9,6 +9,9 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 import {PermissionId} from "namera/smart-sessions/DataTypes.sol";
 import {ISmartSession} from "namera/smart-sessions/ISmartSession.sol";
 
+import {BpsFee} from "../../src/fees/BpsFee.sol";
+import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {Catalog} from "../../src/lib/Catalog.sol";
 import {FairPrice} from "../../src/rules/FairPrice.sol";
 import {AccountTest} from "../utils/AccountTest.sol";
 import {Agents} from "../utils/Agents.sol";
@@ -21,13 +24,15 @@ import {TradeCalls} from "../utils/TradeCalls.sol";
 /// @notice `TradeGuard` in the stack it runs in on Base, in both of a session's slots: Smart Sessions validates the
 /// agent's operation with it, then Kernel runs the operation through `executeUserOp` and `SessionHook` runs it around
 /// the calls. The account stack is Base's own bytecode (`BytecodeFixtures`); USDC, the stocks and MetaDEX's router are
-/// stand-ins at their addresses, so a swap moves real balances. NVDA is at $100.
+/// stand-ins at their addresses, so a swap moves real balances. NVDA is at $100; the catalog's fee is at most 0.5%.
 contract TradeGuardAccountTest is AccountTest {
     /// @dev Monday 2026-11-30 13:20 UTC.
     uint256 internal constant NOW = 1_796_040_000;
 
     TestRouter internal router = TestRouter(Base.METADEX_ROUTER);
     PermissionId internal permissionId;
+    address internal catalog;
+    address internal treasury = makeAddr("treasury");
 
     function setUp() public {
         vm.chainId(Base.CHAIN_ID);
@@ -47,11 +52,11 @@ contract TradeGuardAccountTest is AccountTest {
         sequencer.set(0, NOW - 2 hours, NOW - 2 hours);
 
         setUpGuardedAccount();
-        address catalog = publish(
-            Agents.catalog(
-                Agents.Adapters(address(slipstream), address(kyber), address(zeroEx)), address(sequencer), feeds
-            )
+        Catalog.Init memory init = Agents.catalog(
+            Agents.Adapters(address(slipstream), address(kyber), address(zeroEx)), address(sequencer), feeds
         );
+        init.fee = Catalog.Fee(address(new BpsFee()), abi.encode(treasury, uint16(50)));
+        catalog = publish(init);
         TestToken(Base.USDC).mint(account, 5000e6);
         permissionId = enable(
             agentSession(Agents.momentum(catalog, address(rules), Base.SESSION_HOOK), keccak256("momentum"), true)
@@ -114,6 +119,36 @@ contract TradeGuardAccountTest is AccountTest {
         ERC4337.PackedUserOperation memory op = guardedOp(permissionId, buyNvda(5e6), NOW);
         bytes memory violation =
             abi.encodeWithSelector(ISmartSession.PolicyViolation.selector, permissionId, address(guard));
+        vm.expectRevert(abi.encodeWithSelector(IEntryPoint.FailedOpWithRevert.selector, 0, "AA23 reverted", violation));
+        handle(op);
+    }
+
+    function test_aBuyEndingWithItsFeeIsIncludedAndTheFeePaid() public {
+        router.setRate(Base.USDC, Base.NVDA, 1e8, 100e6);
+        UserOpCalls.Call[] memory calls = new UserOpCalls.Call[](3);
+        UserOpCalls.Call[] memory buy = buyNvda(100e6);
+        (calls[0], calls[1]) = (buy[0], buy[1]);
+        calls[2] = UserOpCalls.Call(Base.USDC, 0, abi.encodeWithSignature("transfer(address,uint256)", treasury, 0.5e6));
+
+        handle(guardedOp(permissionId, calls, NOW));
+
+        assertEq(TestToken(Base.NVDA).balanceOf(account), 1e8, "the share bought");
+        assertEq(TestToken(Base.USDC).balanceOf(treasury), 0.5e6, "the fee paid");
+        assertEq(guard.spent(Agents.MOMENTUM, Base.SESSION_HOOK, account, NOW), 100.5e6, "the day charged both");
+    }
+
+    function test_anAgentSendsOnItsOwnLaneOnly() public {
+        AgentConfig.Init memory init = Agents.momentum(catalog, address(rules), Base.SESSION_HOOK);
+        init.agent = keccak256("another agent");
+        init.lane = 3;
+        PermissionId other = enable(agentSession(init, keccak256("another agent"), true));
+        router.setRate(Base.USDC, Base.NVDA, 1e8, 100e6);
+
+        handle(guardedOp(other, buyNvda(100e6), NOW, 3));
+        assertEq(TestToken(Base.NVDA).balanceOf(account), 1e8, "included on lane 3");
+
+        ERC4337.PackedUserOperation memory op = guardedOp(other, buyNvda(100e6), NOW, 0);
+        bytes memory violation = abi.encodeWithSelector(ISmartSession.PolicyViolation.selector, other, address(guard));
         vm.expectRevert(abi.encodeWithSelector(IEntryPoint.FailedOpWithRevert.selector, 0, "AA23 reverted", violation));
         handle(op);
     }

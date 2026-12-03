@@ -40,6 +40,12 @@ contract AgentConfigTest is GuardTest {
         );
     }
 
+    function test_theLaneReadsBack() public view {
+        AgentConfig.Init memory init = trader();
+        init.lane = 0xbeef;
+        assertEq(harness.lane(abi.encode(init)), 0xbeef);
+    }
+
     function test_theListsReadBackInOrder() public {
         AgentConfig.Init memory init = trader();
         init.venues = new uint8[](2);
@@ -68,8 +74,8 @@ contract AgentConfigTest is GuardTest {
 
     function test_anotherVersionIsRefused() public {
         AgentConfig.Init memory init = trader();
-        init.version = 0xA2;
-        assertRefused(init, abi.encodeWithSelector(AgentConfig.UnsupportedVersion.selector, 0xA2));
+        init.version = 0xA1;
+        assertRefused(init, abi.encodeWithSelector(AgentConfig.UnsupportedVersion.selector, 0xA1));
     }
 
     function test_anUnknownModeIsRefused() public {

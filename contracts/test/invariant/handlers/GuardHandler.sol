@@ -11,11 +11,12 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 import {TradeGuard} from "../../../src/TradeGuard.sol";
 import {TestPermitRouter} from "../../utils/LegStandIns.sol";
 import {SetupCalls} from "../../utils/SetupCalls.sol";
-import {TestRouter, TestToken} from "../../utils/StandIns.sol";
+import {TestOutcomeRecorder, TestRouter, TestToken} from "../../utils/StandIns.sol";
 import {TradeCalls} from "../../utils/TradeCalls.sol";
 
 /// @notice Random operations of one agent through the guard: buys and sells of two stocks at prices up to 10% either
-/// side of fair, Permit2 buys whose setup is random (`SetupCalls`), and time passing. The handler is the account, its
+/// side of fair, each paying a fee of up to 0.6% of its cash (over the catalog's 0.5% at times), Permit2 buys whose
+/// setup is random (`SetupCalls`), and time passing. The handler is the account, its
 /// hook and its Smart Sessions at once (no pranks, which the invariant runner's own would clash with). Each operation
 /// runs as one does, `preCheck`, the calls, `postCheck`, inside a call that reverts whole when the guard refuses (as
 /// the account's execution would), so only included operations change anything; a random leg runs only once it passes
@@ -26,6 +27,8 @@ contract GuardHandler is Test {
     TestToken internal immutable USDC;
     TestToken[2] internal stocks;
     bytes32 internal immutable SESSION;
+    address internal immutable TREASURY;
+    TestOutcomeRecorder internal immutable RECORDER;
 
     /// @dev The stocks' feed prices, whole dollars.
     uint256[2] internal PRICES = [uint256(100), uint256(200)];
@@ -36,6 +39,10 @@ contract GuardHandler is Test {
     uint256 public included;
     uint256 public refused;
     uint256 public invalid;
+    /// @notice The fees included operations paid, and how many of them handed the rules cash other than the account's
+    /// with its fee added back.
+    uint256 public feesPaid;
+    uint256 public feeSeenByRules;
 
     constructor(
         TradeGuard guard,
@@ -43,9 +50,11 @@ contract GuardHandler is Test {
         TestToken usdc,
         TestToken[2] memory listed,
         bytes32 session,
-        SetupCalls.Parts memory legParts
+        SetupCalls.Parts memory legParts,
+        address treasury,
+        TestOutcomeRecorder recorder
     ) {
-        (GUARD, ROUTER, USDC, SESSION) = (guard, router, usdc, session);
+        (GUARD, ROUTER, USDC, SESSION, TREASURY, RECORDER) = (guard, router, usdc, session, treasury, recorder);
         stocks = listed;
         parts = legParts;
     }
@@ -55,8 +64,9 @@ contract GuardHandler is Test {
         GUARD.initializeWithMultiplexer(address(this), SESSION, initData);
     }
 
-    /// @notice Buys stock `which` for `cost` USDC at a price up to 10% either side of its feed's (`skewBps`).
-    function buy(uint256 which, uint256 cost, uint256 skewBps) external {
+    /// @notice Buys stock `which` for `cost` USDC at a price up to 10% either side of its feed's (`skewBps`), paying a
+    /// fee of up to 0.6% of `cost`.
+    function buy(uint256 which, uint256 cost, uint256 skewBps, uint256 fee) external {
         uint256 index = bound(which, 0, 1);
         TestToken stock = stocks[index];
         cost = bound(cost, 1e6, 2000e6);
@@ -68,12 +78,14 @@ contract GuardHandler is Test {
             TradeCalls.pair(
                 TradeCalls.approve(address(USDC), address(ROUTER), cost),
                 TradeCalls.exactInputSingle(address(ROUTER), address(USDC), address(stock), 10, address(this), cost, 1)
-            )
+            ),
+            bound(fee, 0, cost * 60 / 10_000)
         );
     }
 
-    /// @notice Sells some of stock `which` (at most what's held) at a price up to 10% either side of its feed's.
-    function sell(uint256 which, uint256 shares, uint256 skewBps) external {
+    /// @notice Sells some of stock `which` (at most what's held) at a price up to 10% either side of its feed's, paying
+    /// a fee of up to 0.6% of the proceeds.
+    function sell(uint256 which, uint256 shares, uint256 skewBps, uint256 fee) external {
         uint256 index = bound(which, 0, 1);
         TestToken stock = stocks[index];
         uint256 held = stock.balanceOf(address(this));
@@ -88,7 +100,8 @@ contract GuardHandler is Test {
                 TradeCalls.exactInputSingle(
                     address(ROUTER), address(stock), address(USDC), 10, address(this), shares, 1
                 )
-            )
+            ),
+            bound(fee, 0, proceeds * 60 / 10_000)
         );
     }
 
@@ -114,7 +127,7 @@ contract GuardHandler is Test {
             ++invalid;
             return;
         }
-        _try(calls);
+        _try(calls, 0);
     }
 
     /// @notice Lets up to a day pass.
@@ -133,9 +146,20 @@ contract GuardHandler is Test {
         GUARD.postCheck(SESSION, address(this), context);
     }
 
-    function _try(UserOpCalls.Call[] memory calls) private {
+    /// @dev `calls`, then a fee of `fee` (none when 0), reverting whole if the guard refuses.
+    function _try(UserOpCalls.Call[] memory calls, uint256 fee) private {
+        if (fee != 0) {
+            UserOpCalls.Call[] memory withFee = new UserOpCalls.Call[](calls.length + 1);
+            for (uint256 i; i < calls.length; ++i) {
+                withFee[i] = calls[i];
+            }
+            withFee[calls.length] = UserOpCalls.Call(address(USDC), 0, abi.encodeCall(USDC.transfer, (TREASURY, fee)));
+            calls = withFee;
+        }
         try this.operate(calls) {
             ++included;
+            feesPaid += fee;
+            if (RECORDER.cashAfter() != USDC.balanceOf(address(this)) + fee) ++feeSeenByRules;
         } catch {
             ++refused;
         }

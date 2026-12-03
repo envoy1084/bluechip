@@ -8,6 +8,7 @@ import {IPriceSource} from "../../../src/interfaces/IPriceSource.sol";
 import {AgentConfig} from "../../../src/lib/AgentConfig.sol";
 import {Judge} from "../../../src/lib/Judge.sol";
 import {Prices} from "../../../src/lib/Prices.sol";
+import {TokenReads} from "../../../src/lib/TokenReads.sol";
 import {FairPrice} from "../../../src/rules/FairPrice.sol";
 import {StandardRules} from "../../../src/rules/StandardRules.sol";
 import {TradeSize} from "../../../src/rules/TradeSize.sol";
@@ -102,13 +103,46 @@ contract ExecutionTest is GuardTest {
         run(buy(address(stocks[0]), 100e6, 1e8));
     }
 
-    function test_thePortfolioScopeRefusesAStaleStockItHolds() public {
+    function test_thePortfolioScopeValuesAStockItHoldsAtItsLastPriceHoweverOld() public {
         configure(withScope(trader(), AgentConfig.PORTFOLIO));
+        stocks[0].mint(account, 1e8);
         stocks[2].mint(account, 1e8);
-        feeds[2].set(50e8, NOW - 81 hours, NOW - 81 hours);
+        feeds[2].set(50e8, NOW - 5 days, NOW - 5 days);
 
-        bytes memory context = pre(buy(address(stocks[0]), 100e6, 1e8));
-        vm.expectRevert(abi.encodeWithSelector(Judge.PricesStale.selector, address(stocks[2])));
+        run(sell(address(stocks[0]), 1e8, 100e6));
+
+        assertEq(stocks[0].balanceOf(account), 0, "sold while another stock's feed is days old");
+    }
+
+    function test_thePortfolioScopeRefusesAStockItHoldsWhoseFeedReverts() public {
+        configure(withScope(trader(), AgentConfig.PORTFOLIO));
+        stocks[0].mint(account, 1e8);
+        stocks[2].mint(account, 1e8);
+        feeds[2].setUnreadable(true);
+
+        bytes memory context = pre(sell(address(stocks[0]), 1e8, 100e6));
+        vm.expectRevert(abi.encodeWithSelector(TokenReads.ReadFailed.selector, address(feeds[2])));
+        post(context);
+    }
+
+    function test_thePortfolioScopeRefusesAStockItHoldsWithNoPrice() public {
+        configure(withScope(trader(), AgentConfig.PORTFOLIO));
+        stocks[0].mint(account, 1e8);
+        stocks[2].mint(account, 1e8);
+        feeds[2].set(0, NOW, NOW);
+
+        bytes memory context = pre(sell(address(stocks[0]), 1e8, 100e6));
+        vm.expectRevert(abi.encodeWithSelector(Prices.PriceUnavailable.selector, address(stocks[2])));
+        post(context);
+    }
+
+    function test_aStaleStockThatMovesIsRefused() public {
+        configure(withScope(trader(), AgentConfig.PORTFOLIO));
+        stocks[0].mint(account, 1e8);
+        feeds[0].set(100e8, NOW - 81 hours, NOW - 81 hours);
+
+        bytes memory context = pre(sell(address(stocks[0]), 1e8, 100e6));
+        vm.expectRevert(abi.encodeWithSelector(Judge.PricesStale.selector, address(stocks[0])));
         post(context);
     }
 

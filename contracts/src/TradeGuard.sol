@@ -10,6 +10,7 @@ import {PolicyStorage} from "namera/policies/lib/PolicyStorage.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {Catalogs} from "./Catalogs.sol";
+import {IFeeSchedule} from "./interfaces/IFeeSchedule.sol";
 import {IPriceSource} from "./interfaces/IPriceSource.sol";
 import {
     BOUNDS_LOSS,
@@ -23,10 +24,12 @@ import {IVenue} from "./interfaces/IVenue.sol";
 import {AgentConfig} from "./lib/AgentConfig.sol";
 import {Catalog} from "./lib/Catalog.sol";
 import {ConfigStore} from "./lib/ConfigStore.sol";
+import {Fees} from "./lib/Fees.sol";
 import {Judge} from "./lib/Judge.sol";
 import {Outcome} from "./lib/Outcome.sol";
 import {Prices} from "./lib/Prices.sol";
 import {TokenReads} from "./lib/TokenReads.sol";
+import {TradeMath} from "./lib/TradeMath.sol";
 import {ApproveCalls} from "./lib/calls/ApproveCalls.sol";
 
 /// @title TradeGuard
@@ -34,7 +37,9 @@ import {ApproveCalls} from "./lib/calls/ApproveCalls.sol";
 /// (validation) and `SessionHook`'s execution policy (around the calls). An agent may only trade its assets against
 /// its catalog's cash or each other, in legs its venues' adapters read, every output paid to the account and every
 /// allowance used up, within the most cash per operation and per UTC day; after the calls, the guard
-/// measures what moved, values it when every asset that moved is priced, and runs the agent's rule sets.
+/// measures what moved, values it when every asset that moved is priced, and runs the agent's rule sets. An operation
+/// may end by paying bluechip's fee in cash, to the catalog's fee schedule's recipient, within what that schedule and
+/// `MAX_FEE_BPS` allow; the rules judge the trade without it, the cash limits charge it.
 /// @dev Everything that varies is outside this contract: a catalog (published once in `Catalogs`) lists a chain's
 /// cash, assets, prices and venues; venue adapters read legs (a venue's setup calls and its trade); price sources price
 /// what Chainlink doesn't; rule sets judge outcomes. An agent's configuration (`AgentConfig`, signed by the account's owner when the agent is
@@ -53,6 +58,12 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
 
     /// @notice The most calls that set up one leg before its call to the venue (approvals, Permit2's, ...).
     uint256 public constant MAX_SETUP = 3;
+
+    /// @notice The most any fee may be, in basis points of what the operation traded, whatever its schedule allows.
+    uint256 public constant MAX_FEE_BPS = Fees.MAX_BPS;
+
+    /// @dev ERC-20 `transfer(address,uint256)`: the fee call's selector.
+    bytes4 internal constant TRANSFER = 0xa9059cbb;
 
     /// @dev An agent's assets: its configuration, and the catalog's entries for them copied in one read of the range
     /// they span, from the catalog's `first` index; `_at` is where the agent's `i`th asset's entry starts.
@@ -104,6 +115,9 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     error OverDailyCash();
     /// @notice One operation spent more cash than the agent's most per operation.
     error OverMaxCash();
+    /// @notice The operation paid a fee over what its catalog's fee schedule allows, or over `MAX_FEE_BPS` of what it
+    /// traded.
+    error OverFee();
 
     // Deployed only by `contracts deploy`, with `Catalogs`' address, the same on every network.
     // forge-lint: disable-next-line(missing-zero-check)
@@ -159,9 +173,10 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // ---------------------------------------------------------------------------------------------
 
     /// @inheritdoc IUserOpPolicy
-    /// @dev The calls: price updates for the agent's sourced assets first (no value, `IPriceSource.update`), then legs,
-    /// each its setup calls and a call to one of the agent's venues, read by that venue's adapter. Anything else fails.
-    /// Fails rather than reverts, so the bundler drops it at no cost.
+    /// @dev The operation's nonce key ends with the agent's lane. The calls: price updates for the agent's sourced assets
+    /// first (no value, `IPriceSource.update`), then legs, each its setup calls and a call to one of the agent's venues,
+    /// read by that venue's adapter, then at most one fee call (`_takeFee`). Anything else fails. Fails rather than
+    /// reverts, so the bundler drops it at no cost.
     function checkUserOpPolicy(bytes32 id, ERC4337.PackedUserOperation calldata userOp)
         external
         view
@@ -169,12 +184,19 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     {
         address account = userOp.sender;
         bytes memory config = _config(id, msg.sender, account);
+        // The EntryPoint's nonce is `key << 64 | sequence`, and Kernel's key ends with the two bytes of the lane: the
+        // signed nonce says which agent's sequence the operation takes, so one agent can't spend another's.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        if (uint16(userOp.nonce >> 64) != AgentConfig.lane(config)) return VALIDATION_FAILED;
         address catalog = AgentConfig.catalog(config);
         Catalog.Header memory header = Catalog.header(catalog);
         Assets memory assets = _assets(config, catalog);
         Venues memory venues = _venues(config, catalog, header.assets);
 
         UserOpCalls.Call[] memory calls = UserOpCalls.decode(userOp.callData, account);
+        // The fee is cash out like a buy's: it counts toward the most per operation and the day.
+        uint256 total = _takeFee(calls, header, userOp.callData, account);
+        if (total > AgentConfig.maxCashIn(config)) return VALIDATION_FAILED;
         address cashSource = _cashSource(header);
         uint256 start = 0;
         while (start < calls.length && _isUpdate(calls[start], assets, cashSource)) ++start;
@@ -182,7 +204,6 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         uint256 updatable = cashSource == address(0) ? assets.count : assets.count + 1;
         if (start > updatable || start == calls.length) return VALIDATION_FAILED;
 
-        uint256 total = 0;
         uint256 legs = 0;
         uint256 maxLegs = AgentConfig.maxLegs(config);
         for (uint256 i = start; i < calls.length; ++i) {
@@ -222,9 +243,9 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // ---------------------------------------------------------------------------------------------
 
     /// @inheritdoc IExecutionPolicy
-    /// @dev The context: the configuration's pointer (20 bytes), a word per balance before the calls (cash, then each
-    /// of the agent's assets; 0 for one the scope doesn't measure), then the allowances to check after them, each its
-    /// target (20 bytes), its query's length (2) and its query.
+    /// @dev The context: the configuration's pointer (20 bytes), the fee the operation pays (a word), a word per balance
+    /// before the calls (cash, then each of the agent's assets; 0 for one the scope doesn't measure), then the
+    /// allowances to check after them, each its target (20 bytes), its query's length (2) and its query.
     function preCheck(bytes32 id, address account, bytes calldata execData)
         external
         view
@@ -244,11 +265,12 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
             balances[i + 1] = TokenReads.balanceOf(Catalog.tokenAt(assets.table, _at(assets, i)), account);
         }
 
-        bytes memory allowances =
-            _allowances(config, catalog, header, assets, UserOpCalls.decode(execData, account), account);
+        UserOpCalls.Call[] memory calls = UserOpCalls.decode(execData, account);
+        uint256 fee = _takeFee(calls, header, execData, account);
+        bytes memory allowances = _allowances(config, catalog, header, assets, calls, account);
         // A layout only `postCheck` reads back, never hashed for its parts.
         // forge-lint: disable-next-line(encode-packed-collision)
-        return abi.encodePacked(pointer, balances, allowances);
+        return abi.encodePacked(pointer, fee, balances, allowances);
     }
 
     /// @inheritdoc IExecutionPolicy
@@ -257,24 +279,32 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         address catalog = AgentConfig.catalog(config);
         Catalog.Header memory header = Catalog.header(catalog);
         Assets memory assets = _assets(config, catalog);
-        uint256 allowancesAt = 20 + 32 * (assets.count + 1);
+        uint256 allowancesAt = 52 + 32 * (assets.count + 1);
 
         _checkAllowances(context[allowancesAt:]);
 
-        Judge.Input memory input = _measure(config, header, assets, context[20:allowancesAt], account);
+        uint256 fee = _word(context[20:52], 0);
+        Judge.Input memory input = _measure(config, header, assets, context[52:allowancesAt], account);
+        uint256 cashAfter = input.cashAfter;
+        // The rules judge the trade, never the fee: cash as it would be without it. The fee call is exactly a cash
+        // transfer that reverts the operation if it fails (`_takeFee`), so it moved exactly this much.
+        input.cashAfter = cashAfter + fee;
         (uint256 moved, bool priced) = Judge.checkMoves(input);
         // An operation that moved no asset has nothing for the rules to judge, unless cash left: no agent operation
-        // pays out cash for nothing (gas paid in cash is the paymaster's, after the operation), so a route that did,
-        // through a venue validation can't read inside, is refused here.
+        // pays out cash for nothing (gas paid in cash is the paymaster's, after the operation; a fee only with a
+        // trade), so a route that did, through a venue validation can't read inside, is refused here.
         if (moved == 0) {
-            if (input.cashAfter < input.cashBefore) revert CashWithoutAsset();
+            if (cashAfter < input.cashBefore) revert CashWithoutAsset();
             return;
         }
 
         bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), msg.sender);
-        _chargeDailyCash(config, key, account, input);
+        if (cashAfter < input.cashBefore) {
+            _chargeDailyCash(config, key, account, input.cashBefore - cashAfter, input.time);
+        }
         if (priced) _price(header, assets, input);
         Outcome memory outcome = Judge.value(input, priced);
+        if (fee != 0) _checkFee(catalog, header, outcome, fee);
         _runRuleSets(config, key, account, outcome);
     }
 
@@ -359,6 +389,43 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // ---------------------------------------------------------------------------------------------
     // Internal: validation
     // ---------------------------------------------------------------------------------------------
+
+    /// @dev The fee the operation pays, when its last call pays it: no value, exactly `cash.transfer(recipient,
+    /// amount)` to the catalog's fee recipient (never the account), in a batch whose failing calls revert it (ERC-7579's
+    /// default exec type: a `try` batch could skip the transfer and still have it added back). That call is cut from
+    /// `calls`, so the legs are read without it; with no leg before it, nothing is left and the operation fails. 0, and
+    /// `calls` as they were, otherwise: a transfer anywhere else is a setup call to cash, which fails validation.
+    function _takeFee(
+        UserOpCalls.Call[] memory calls,
+        Catalog.Header memory header,
+        bytes calldata callData,
+        address account
+    ) private pure returns (uint256 fee) {
+        uint256 count = calls.length;
+        address recipient = header.feeRecipient;
+        if (count == 0 || recipient == address(0) || recipient == account) return 0;
+        UserOpCalls.Call memory last = calls[count - 1];
+        bytes memory data = last.data;
+        if (last.target != header.cash.token || last.value != 0 || data.length != 68 || _selector(data) != TRANSFER) {
+            return 0;
+        }
+        uint256 to;
+        assembly ("memory-safe") {
+            to := mload(add(data, 0x24))
+            fee := mload(add(data, 0x44))
+        }
+        if (to != uint256(uint160(recipient)) || !_revertsOnFailure(callData)) return 0;
+        assembly ("memory-safe") {
+            mstore(calls, sub(count, 1))
+        }
+    }
+
+    /// @dev Whether `callData` is an ERC-7579 `execute` (inside Kernel's `executeUserOp` or not) in the default exec
+    /// type, where a failing call reverts the whole operation: the mode's second byte is 0.
+    function _revertsOnFailure(bytes calldata callData) private pure returns (bool) {
+        if (callData.length >= 4 && bytes4(callData[:4]) == UserOpCalls.EXECUTE_USER_OP) callData = callData[4:];
+        return callData.length >= 36 && bytes4(callData[:4]) == UserOpCalls.EXECUTE && callData[5] == 0x00;
+    }
 
     /// @dev The source of the catalog's cash price, when cash is priced by one; 0 otherwise.
     function _cashSource(Catalog.Header memory header) private pure returns (address) {
@@ -575,13 +642,11 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         }
     }
 
-    /// @dev Charges the cash the operation spent to the agent's day, reverting past its most per operation or its
-    /// daily budget: measured, whatever the routes bought.
-    function _chargeDailyCash(bytes memory config, bytes32 key, address account, Judge.Input memory input) private {
-        if (input.cashAfter >= input.cashBefore) return;
-        uint256 cost = input.cashBefore - input.cashAfter;
+    /// @dev Charges `cost`, the cash the operation spent (its fee included), to the agent's day, reverting past its most
+    /// per operation or its daily budget: measured, whatever the routes bought.
+    function _chargeDailyCash(bytes memory config, bytes32 key, address account, uint256 cost, uint256 time) private {
         if (cost > AgentConfig.maxCashIn(config)) revert OverMaxCash();
-        uint256 day = input.time / DAY;
+        uint256 day = time / DAY;
         uint256 word = $spent[key][account];
         // The low half of a ledger word is the amount.
         // forge-lint: disable-next-line(unsafe-typecast)
@@ -608,6 +673,16 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
             Catalog.Entry memory entry = Catalog.entryAt(assets.table, _at(assets, asset.index));
             (asset.price, asset.updatedAt, asset.open) = Prices.read(entry, input.time);
         }
+    }
+
+    /// @dev The fee is within `MAX_FEE_BPS` of what the operation traded and within what the catalog's schedule allows.
+    function _checkFee(address catalog, Catalog.Header memory header, Outcome memory outcome, uint256 fee)
+        private
+        view
+    {
+        if (!TradeMath.isAtMostBps(fee, Fees.tradedCash(outcome), MAX_FEE_BPS)) revert OverFee();
+        bytes memory settings = Catalog.read(catalog, header.feeSettingsAt, header.feeSettingsLength);
+        if (fee > IFeeSchedule(header.feeSchedule).maxFee(outcome, settings)) revert OverFee();
     }
 
     function _runRuleSets(bytes memory config, bytes32 key, address account, Outcome memory outcome) private {

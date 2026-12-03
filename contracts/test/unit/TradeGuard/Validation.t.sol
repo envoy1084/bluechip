@@ -83,6 +83,23 @@ contract ValidationTest is GuardTest {
         assertEq(validate(buy(address(stocks[0]), 100e6, 1e8)), VALIDATION_SUCCESS);
     }
 
+    // The agent's lane.
+
+    function test_anOperationOnTheAgentsLanePasses() public {
+        configure(withLane(trader(), 7));
+        assertEq(
+            validate(TradeCalls.execute(buy(address(stocks[0]), 100e6, 1e8), NOW), nonceOn(7, 3)), VALIDATION_SUCCESS
+        );
+    }
+
+    function test_anOperationOnAnotherLaneFails() public {
+        configure(withLane(trader(), 7));
+        bytes memory callData = TradeCalls.execute(buy(address(stocks[0]), 100e6, 1e8), NOW);
+        assertEq(validate(callData, nonceOn(0, 3)), VALIDATION_FAILED, "lane 0");
+        assertEq(validate(callData, nonceOn(8, 3)), VALIDATION_FAILED, "the next lane");
+        assertEq(validate(callData, nonceOn(7 << 8, 3)), VALIDATION_FAILED, "the lane's byte shifted");
+    }
+
     // What the agent may trade.
 
     function test_aStockHeldButNotTradableFails() public {
@@ -266,6 +283,18 @@ contract ValidationTest is GuardTest {
         init.assets[2] = SOURCED;
         init.tradable = 0x7;
         return init;
+    }
+
+    function withLane(AgentConfig.Init memory init, uint16 lane) internal pure returns (AgentConfig.Init memory) {
+        init.lane = lane;
+        return init;
+    }
+
+    /// @dev The nonce of an operation through Smart Sessions on `lane`: Kernel's key (mode, validator type, the
+    /// validator, the lane) above the 64-bit sequence.
+    function nonceOn(uint16 lane, uint64 sequence) internal pure returns (uint256) {
+        uint192 key = uint192(bytes24(abi.encodePacked(bytes1(0), bytes1(0x01), SMART_SESSIONS, lane)));
+        return uint256(key) << 64 | sequence;
     }
 
     function withMode(AgentConfig.Init memory init, uint8 mode) internal pure returns (AgentConfig.Init memory) {

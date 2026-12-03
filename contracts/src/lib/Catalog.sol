@@ -1,25 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {IFeeSchedule} from "../interfaces/IFeeSchedule.sol";
 import {IVenue} from "../interfaces/IVenue.sol";
 
 /// @notice A catalog: what one chain offers agents, published once and never changed. Its cash token, the sequencer
-/// feed its prices depend on, its assets (each token with its decimals, its price and its market hours) and its venues
-/// (each an adapter, the contract it calls and that adapter's settings). Agents' configurations point at one and pick
-/// assets and venues from it by index; listing something new is a new catalog.
+/// feed its prices depend on, its fee schedule (or none), its assets (each token with its decimals, its price and its
+/// market hours) and its venues (each an adapter, the contract it calls and that adapter's settings). Agents'
+/// configurations point at one and pick assets and venues from it by index; listing something new is a new catalog.
 /// @dev Stored as the code of a data contract (`ConfigStore`) and read by slices, so a trade copies only the entries
 /// it uses, whatever the catalog's size. Layout, in bytes:
 /// - 0: `VERSION`; 1: asset count; 2: venue count; 3–22: cash token; 23: cash decimals; 24–46: cash's price, as an
 ///   asset's (kind, hours, address, feed decimals; unpriced cash is worth $1); 47–66: sequencer uptime feed (0: none);
-///   67–70: sequencer grace;
+///   67–70: sequencer grace; 71–90: fee schedule (0: none); 91–110: its recipient (`IFeeSchedule.recipient`, read at
+///   publish; 0 without a schedule); 111–114: where its settings start; 115–116: their length;
 /// - `ASSET` bytes per asset: token (20), decimals (1), price kind (1), market hours (1), price address (20), feed
 ///   decimals (1);
 /// - `VENUE` bytes per venue: adapter (20), target (20), whether it's opaque (1, `IVenue.opaque`, read at publish),
 ///   where its settings start (4) and their length (2);
-/// - the venues' settings, one after another.
+/// - the venues' settings, one after another, then the fee schedule's.
 library Catalog {
     /// @notice The first byte of every catalog: also tells a catalog from an agent's configuration.
-    uint8 internal constant VERSION = 0xC1;
+    uint8 internal constant VERSION = 0xC2;
 
     /// @notice No price: an asset agents may trade only against cash, judged by limits that need none.
     uint8 internal constant UNPRICED = 0;
@@ -35,7 +37,7 @@ library Catalog {
 
     uint256 internal constant MAX_ASSETS = 255;
     uint256 internal constant MAX_VENUES = 64;
-    uint256 internal constant HEADER = 71;
+    uint256 internal constant HEADER = 117;
     uint256 internal constant ASSET = 44;
     uint256 internal constant VENUE = 47;
 
@@ -57,6 +59,13 @@ library Catalog {
         bytes settings;
     }
 
+    /// @notice The fee schedule agents' operations may pay under, and its settings; a zero schedule (with no settings)
+    /// for none.
+    struct Fee {
+        address schedule;
+        bytes settings;
+    }
+
     /// @notice What a publisher hands `TradeGuard.publish`, `abi.encode(Init)`.
     struct Init {
         uint8 version;
@@ -66,6 +75,7 @@ library Catalog {
         uint32 sequencerGrace;
         Asset[] assets;
         Venue[] venues;
+        Fee fee;
     }
 
     /// @notice An asset as read back: what `Asset` says, with the token's decimals and its feed's.
@@ -85,6 +95,10 @@ library Catalog {
         Entry cash;
         address sequencerFeed;
         uint256 sequencerGrace;
+        address feeSchedule;
+        address feeRecipient;
+        uint256 feeSettingsAt;
+        uint256 feeSettingsLength;
     }
 
     error UnsupportedVersion(uint8 version);
@@ -98,9 +112,12 @@ library Catalog {
     error InvalidVenue(address target);
     /// @notice A token didn't answer `decimals()`, or answered more than 36.
     error InvalidDecimals(address token);
+    /// @notice The fee schedule names no recipient for its settings, its settings are too long, or there are settings
+    /// without a schedule.
+    error InvalidFee(address schedule);
 
-    /// @notice Validates `initData` and packs it. Reads each token's decimals and each feed's, and asks each venue's
-    /// adapter to check its settings, once, here.
+    /// @notice Validates `initData` and packs it. Reads each token's decimals and each feed's, asks each venue's
+    /// adapter to check its settings and the fee schedule for its recipient, once, here.
     function pack(bytes calldata initData) internal view returns (bytes memory packed) {
         Init memory init = abi.decode(initData, (Init));
         if (init.version != VERSION) revert UnsupportedVersion(init.version);
@@ -110,19 +127,11 @@ library Catalog {
 
         // A layout, never hashed; every count and width fits (checked above).
         // forge-lint: disable-start(unsafe-typecast, encode-packed-collision)
-        packed = abi.encodePacked(
-            VERSION,
-            uint8(init.assets.length),
-            uint8(init.venues.length),
-            init.cash,
-            _decimals(init.cash),
-            _price(init.cashPrice, init.cash),
-            init.sequencerFeed,
-            init.sequencerGrace
-        );
+        bytes memory entries;
         for (uint256 i; i < init.assets.length; ++i) {
             Asset memory listed = init.assets[i];
-            packed = abi.encodePacked(packed, listed.token, _decimals(listed.token), _price(listed.price, listed.token));
+            entries =
+                abi.encodePacked(entries, listed.token, _decimals(listed.token), _price(listed.price, listed.token));
         }
 
         uint256 settingsAt = HEADER + init.assets.length * ASSET + init.venues.length * VENUE;
@@ -132,8 +141,8 @@ library Catalog {
             _checkVenue(init.venues, i);
             IVenue(listed.adapter).validateSettings(listed.target, listed.settings);
             if (listed.settings.length > type(uint16).max) revert InvalidVenue(listed.target);
-            packed = abi.encodePacked(
-                packed,
+            entries = abi.encodePacked(
+                entries,
                 listed.adapter,
                 listed.target,
                 IVenue(listed.adapter).opaque() ? uint8(1) : uint8(0),
@@ -142,7 +151,26 @@ library Catalog {
             );
             settings = abi.encodePacked(settings, listed.settings);
         }
-        packed = abi.encodePacked(packed, settings);
+
+        packed = abi.encodePacked(
+            abi.encodePacked(
+                VERSION,
+                uint8(init.assets.length),
+                uint8(init.venues.length),
+                init.cash,
+                _decimals(init.cash),
+                _price(init.cashPrice, init.cash),
+                init.sequencerFeed,
+                init.sequencerGrace
+            ),
+            init.fee.schedule,
+            _feeRecipient(init.fee),
+            uint32(settingsAt + settings.length),
+            uint16(init.fee.settings.length),
+            entries,
+            settings,
+            init.fee.settings
+        );
         // forge-lint: disable-end(unsafe-typecast, encode-packed-collision)
     }
 
@@ -162,6 +190,10 @@ library Catalog {
         });
         h.sequencerFeed = _address(data, 47);
         h.sequencerGrace = _u32(data, 67);
+        h.feeSchedule = _address(data, 71);
+        h.feeRecipient = _address(data, 91);
+        h.feeSettingsAt = _u32(data, 111);
+        h.feeSettingsLength = _u16(data, 115);
     }
 
     /// @notice The `index`th asset.
@@ -276,6 +308,17 @@ library Catalog {
                 revert InvalidVenue(listed.target);
             }
         }
+    }
+
+    /// @dev The fee schedule's recipient for its settings, or 0 without a schedule (and then no settings).
+    function _feeRecipient(Fee memory fee) private view returns (address to) {
+        if (fee.schedule == address(0)) {
+            if (fee.settings.length != 0) revert InvalidFee(address(0));
+            return address(0);
+        }
+        if (fee.settings.length > type(uint16).max) revert InvalidFee(fee.schedule);
+        to = IFeeSchedule(fee.schedule).recipient(fee.settings);
+        if (to == address(0)) revert InvalidFee(fee.schedule);
     }
 
     /// @dev A price's packed bytes: kind (1), hours (1), source (20), feed decimals (1).

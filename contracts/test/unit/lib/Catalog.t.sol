@@ -3,11 +3,12 @@ pragma solidity 0.8.38;
 
 import {Vm} from "forge-std/Vm.sol";
 
+import {BpsFee} from "../../../src/fees/BpsFee.sol";
 import {IVenue} from "../../../src/interfaces/IVenue.sol";
 import {Catalog} from "../../../src/lib/Catalog.sol";
 import {GuardTest} from "../../utils/GuardTest.sol";
 import {CatalogHarness} from "../../utils/Harnesses.sol";
-import {TestFeed} from "../../utils/StandIns.sol";
+import {TestFeeSchedule, TestFeed} from "../../utils/StandIns.sol";
 
 /// @notice Publishing a catalog through `Catalogs.publish`: what it reads back, and what it refuses.
 contract CatalogTest is GuardTest {
@@ -23,6 +24,21 @@ contract CatalogTest is GuardTest {
         assertEq(header.cash.kind, Catalog.UNPRICED, "cash at $1");
         assertEq(header.sequencerFeed, address(sequencer), "sequencer feed");
         assertEq(header.sequencerGrace, 1 hours, "sequencer grace");
+        assertEq(header.feeSchedule, address(fees), "fee schedule");
+        assertEq(header.feeRecipient, treasury, "its recipient, read at publish");
+    }
+
+    function test_theFeeSchedulesSettingsReadBack() public view {
+        assertEq(reader.feeSettings(catalog), abi.encode(treasury, FEE_BPS));
+    }
+
+    function test_aCatalogWithoutAFeeScheduleReadsBackNone() public {
+        Catalog.Init memory init = catalogInit();
+        init.fee = Catalog.Fee(address(0), "");
+
+        Catalog.Header memory header = reader.header(catalogs.publish(abi.encode(init)));
+
+        assertEq(abi.encode(header.feeSchedule, header.feeRecipient, header.feeSettingsLength), abi.encode(0, 0, 0));
     }
 
     function test_eachAssetReadsBackWithItsTokensAndFeedsDecimals() public view {
@@ -189,6 +205,39 @@ contract CatalogTest is GuardTest {
         init.venues[2].settings = "";
 
         vm.expectRevert(IVenue.InvalidSettings.selector);
+        catalogs.publish(abi.encode(init));
+    }
+
+    function test_aFeeScheduleNamingNoRecipientIsRefused() public {
+        Catalog.Init memory init = catalogInit();
+        address schedule = address(new TestFeeSchedule(address(0), 0));
+        init.fee = Catalog.Fee(schedule, "");
+
+        vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidFee.selector, schedule));
+        catalogs.publish(abi.encode(init));
+    }
+
+    function test_feeSettingsWithoutAScheduleAreRefused() public {
+        Catalog.Init memory init = catalogInit();
+        init.fee = Catalog.Fee(address(0), abi.encode(treasury, FEE_BPS));
+
+        vm.expectRevert(abi.encodeWithSelector(Catalog.InvalidFee.selector, address(0)));
+        catalogs.publish(abi.encode(init));
+    }
+
+    function test_aScheduleThatIsntAContractIsRefused() public {
+        Catalog.Init memory init = catalogInit();
+        init.fee = Catalog.Fee(makeAddr("not a schedule"), abi.encode(treasury, FEE_BPS));
+
+        vm.expectRevert();
+        catalogs.publish(abi.encode(init));
+    }
+
+    function test_settingsTheScheduleRefusesAreRefused() public {
+        Catalog.Init memory init = catalogInit();
+        init.fee = Catalog.Fee(address(fees), abi.encode(treasury, uint16(101)));
+
+        vm.expectRevert(BpsFee.InvalidSettings.selector);
         catalogs.publish(abi.encode(init));
     }
 

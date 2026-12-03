@@ -13,6 +13,11 @@ contract CatalogHarness {
         return Catalog.header(catalog);
     }
 
+    function feeSettings(address catalog) external view returns (bytes memory) {
+        Catalog.Header memory header = Catalog.header(catalog);
+        return Catalog.read(catalog, header.feeSettingsAt, header.feeSettingsLength);
+    }
+
     function asset(address catalog, uint256 index) external view returns (Catalog.Entry memory) {
         return Catalog.asset(catalog, index);
     }
@@ -64,6 +69,11 @@ contract AgentConfigHarness {
             AgentConfig.maxCashIn(packed),
             AgentConfig.dailyCash(packed)
         );
+    }
+
+    function lane(bytes calldata initData) external pure returns (uint256) {
+        (bytes memory packed,) = AgentConfig.pack(initData);
+        return AgentConfig.lane(packed);
     }
 
     function lists(bytes calldata initData)

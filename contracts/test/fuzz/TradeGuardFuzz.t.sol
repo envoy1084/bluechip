@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {TradeGuard} from "../../src/TradeGuard.sol";
 import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {Judge} from "../../src/lib/Judge.sol";
 import {Outcome} from "../../src/lib/Outcome.sol";
@@ -8,10 +9,12 @@ import {TradeMath} from "../../src/lib/TradeMath.sol";
 import {FairPrice} from "../../src/rules/FairPrice.sol";
 import {GuardTest} from "../utils/GuardTest.sol";
 import {JudgeHarness} from "../utils/Harnesses.sol";
+import {TestToken} from "../utils/StandIns.sol";
 
 /// @notice Properties over any amounts: a buy through the whole guard passes exactly when its loss is within the 1%
-/// collar; the outcome's loss is what the totals say; an unpriced operation carries no value; a single asset never
-/// moves without cash the other way; a ledger only decays.
+/// collar; a fee passes exactly up to the catalog's maximum, for cash of any decimals; the outcome's loss is what the
+/// totals say; an unpriced operation carries no value; a single asset never moves without cash the other way; a ledger
+/// only decays.
 contract TradeGuardFuzzTest is GuardTest {
     JudgeHarness internal judge = new JudgeHarness();
 
@@ -31,6 +34,31 @@ contract TradeGuardFuzzTest is GuardTest {
 
         bytes memory context = pre(buy(address(stocks[0]), cost, shares));
         if (lost * TradeMath.BPS > 100 * traded) vm.expectRevert(FairPrice.UnfairPrice.selector);
+        post(context);
+    }
+
+    /// @dev A fair buy of stock 0 ($100) for `cost` in cash of `decimals`, paying a fee up to the catalog's 0.5% of it,
+    /// or one unit over.
+    function testFuzz_aFeePassesExactlyUpToTheMaximum(uint8 decimals, uint256 cost, uint256 fee, bool over) public {
+        decimals = uint8(bound(decimals, 0, 18));
+        uint256 unit = 10 ** decimals;
+        usdc = new TestToken("CASH", decimals);
+        usdc.mint(account, 2000 * unit);
+        AgentConfig.Init memory init = trader();
+        init.catalog = catalogs.publish(abi.encode(catalogInit()));
+        // At most 1,000 units of cash per operation and 5,000 a day, in these decimals.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        (init.maxCashIn, init.dailyCash) = (uint128(1000 * unit), uint128(5000 * unit));
+        configure(init);
+
+        cost = bound(cost, 5 * unit, 990 * unit);
+        uint256 maximum = cost * FEE_BPS / TradeMath.BPS;
+        fee = over ? maximum + 1 : bound(fee, 0, maximum);
+        // $100 a share: a share (8 decimals) per 100 units of cash, rounded down.
+        uint256 shares = cost * 1e6 / unit;
+
+        bytes memory context = pre(withFee(buy(address(stocks[0]), cost, shares), fee));
+        if (over) vm.expectRevert(TradeGuard.OverFee.selector);
         post(context);
     }
 

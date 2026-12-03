@@ -200,11 +200,23 @@ contract JudgeTest is Test {
         assertEq(outcome.totalAfter, 900e18 + 100e18, "the unmoved asset counts in neither total");
     }
 
-    function test_thePortfolioScopeRefusesAStaleHeldAsset() public {
+    function test_thePortfolioScopeValuesAStaleHeldAssetItDidntMoveAtItsLastPrice() public view {
         Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
         i.portfolio = true;
         i.assets = assets(0, 1e8, 4e18, 4e18);
-        i.assets[1].updatedAt = NOW - 81 hours;
+        i.assets[1].updatedAt = NOW - 30 days;
+
+        Outcome memory outcome = judge.value(i, true);
+
+        assertEq(outcome.totalAfter, 900e18 + 100e18 + 100e18, "the held asset at its last price");
+        assertEq(abi.encode(outcome.lost, outcome.traded, outcome.paused), abi.encode(0, 100e18, false));
+    }
+
+    function test_thePortfolioScopeRefusesAHeldAssetWithNoPrice() public {
+        Judge.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        i.portfolio = true;
+        i.assets = assets(0, 1e8, 4e18, 4e18);
+        i.assets[1].price = 0;
         vm.expectRevert(abi.encodeWithSelector(Judge.PricesStale.selector, TOKEN));
         judge.value(i, true);
     }

@@ -8,6 +8,7 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {Catalogs} from "../../src/Catalogs.sol";
 import {TradeGuard} from "../../src/TradeGuard.sol";
+import {BpsFee} from "../../src/fees/BpsFee.sol";
 import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {Catalog} from "../../src/lib/Catalog.sol";
 import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
@@ -25,8 +26,8 @@ import {TradeCalls} from "../utils/TradeCalls.sol";
 /// @notice `TradeGuard`'s gas around a $100 buy of stock 0 for each kind of agent, measured as the baseline before the
 /// v1 rewrite was (`research/gas-baseline/TradeGuardGasTest.json`): `preCheck` and `postCheck` from cold storage as an
 /// operation pays them (`--isolate`), after a first trade warmed each agent's ledgers. Four stocks at $100, three
-/// tradable; the account holds $1,000, 2 shares of stock 0 and 1 of stock 1. Recorded in
-/// `snapshots/TradeGuardGasTest.json`.
+/// tradable; the account holds $1,000, 2 shares of stock 0 and 1 of stock 1. The catalog's fee is at most 0.5%, which a
+/// trader's buy pays in `traderBuyWithFee`. Recorded in `snapshots/TradeGuardGasTest.json`.
 contract TradeGuardGasTest is Test {
     /// @dev Monday 2026-11-30 13:20 UTC.
     uint256 internal constant NOW = 1_796_040_000;
@@ -71,6 +72,7 @@ contract TradeGuardGasTest is Test {
         init.venues = new Catalog.Venue[](2);
         init.venues[0] = Catalog.Venue(address(new SlipstreamVenue()), address(swapRouter), pools);
         init.venues[1] = Catalog.Venue(address(new KyberVenue()), makeAddr("kyber router"), "");
+        init.fee = Catalog.Fee(address(new BpsFee()), abi.encode(makeAddr("treasury"), uint16(50)));
         catalog = catalogs.publish(abi.encode(init));
 
         usdc.mint(address(runner), 1000e6);
@@ -85,6 +87,18 @@ contract TradeGuardGasTest is Test {
 
     function test_aTradersBuy() public virtual {
         measureBuy("traderBuy", trader());
+    }
+
+    /// @dev The same buy, ending with its fee at the catalog's maximum: the transfer itself and the schedule's call.
+    function test_aTradersBuyWithItsFee() public virtual {
+        runner.configure(guard, SESSION, abi.encode(trader()));
+        swapRouter.setRate(address(usdc), address(stocks[0]), 0.099e8, 10e6);
+        runner.run(guard, SESSION, withFee(buyStock0(10e6), 0.05e6));
+        swapRouter.setRate(address(usdc), address(stocks[0]), 1e8, 100e6);
+
+        GuardRunner.Gas memory gas = runner.run(guard, SESSION, withFee(buyStock0(100e6), 0.5e6));
+
+        vm.snapshotValue("traderBuyWithFee", gas.pre + gas.post);
     }
 
     function test_aStockPickersBuy() public virtual {
@@ -157,6 +171,12 @@ contract TradeGuardGasTest is Test {
         vm.snapshotValue(name, gas.pre + gas.post);
     }
 
+    function withFee(UserOpCalls.Call[] memory trade, uint256 fee) internal returns (UserOpCalls.Call[] memory calls) {
+        calls = new UserOpCalls.Call[](3);
+        (calls[0], calls[1]) = (trade[0], trade[1]);
+        calls[2] = UserOpCalls.Call(address(usdc), 0, abi.encodeCall(usdc.transfer, (makeAddr("treasury"), fee)));
+    }
+
     function buyStock0(uint256 cost) internal view returns (UserOpCalls.Call[] memory) {
         return TradeCalls.pair(
             TradeCalls.approve(address(usdc), address(swapRouter), cost),
@@ -176,6 +196,8 @@ contract PortfolioGasTest is TradeGuardGasTest {
 
     function test_aTradersBuy() public override {}
 
+    function test_aTradersBuyWithItsFee() public override {}
+
     function test_enablingAStockPicker() public override {}
 
     function test_enablingAStockPickerInBothSlots() public override {}
@@ -193,6 +215,7 @@ contract ValidationGasTest is Test {
     Catalogs internal catalogs = new Catalogs();
     TradeGuard internal guard = new TradeGuard(catalogs);
     address internal account = makeAddr("account");
+    address internal constant TREASURY = address(0x7ea5);
 
     function setUp() public {
         vm.warp(NOW);
@@ -205,7 +228,9 @@ contract ValidationGasTest is Test {
         }
         Agents.Adapters memory adapters =
             Agents.Adapters(address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue()));
-        address catalog = catalogs.publish(abi.encode(Agents.catalog(adapters, address(0), feeds)));
+        Catalog.Init memory init = Agents.catalog(adapters, address(0), feeds);
+        init.fee = Catalog.Fee(address(new BpsFee()), abi.encode(TREASURY, uint16(50)));
+        address catalog = catalogs.publish(abi.encode(init));
         bytes memory momentum = abi.encode(Agents.momentum(catalog, address(new StandardRules()), makeAddr("hook")));
         vm.prank(SMART_SESSIONS);
         guard.initializeWithMultiplexer(account, SESSION, momentum);
@@ -213,6 +238,14 @@ contract ValidationGasTest is Test {
 
     function test_aSinglePoolBuy() public {
         measure("singlePoolBuy", buyNvda(400e6));
+    }
+
+    function test_aSinglePoolBuyWithItsFee() public {
+        UserOpCalls.Call[] memory buy = buyNvda(400e6);
+        UserOpCalls.Call[] memory calls = new UserOpCalls.Call[](3);
+        (calls[0], calls[1]) = (buy[0], buy[1]);
+        calls[2] = UserOpCalls.Call(Base.USDC, 0, abi.encodeWithSignature("transfer(address,uint256)", TREASURY, 2e6));
+        measure("singlePoolBuyWithFee", calls);
     }
 
     function test_aBuyThroughCbBtc() public {

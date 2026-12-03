@@ -9,6 +9,7 @@ at the same address on every chain (`script/config/Contracts.sol`), labelled `v1
 | `Catalogs`            | Publishes a chain's catalog (cash, stocks with their feeds, venues), content-addressed                                            |
 | `venues/`             | Adapters reading a leg: `SlipstreamVenue` (Aerodrome pools and paths), `KyberVenue`, `ZeroExVenue`                                |
 | `rules/StandardRules` | The rules: most at once, fair price, max in one stock, cash reserve, stop-loss floor, target mix, weekly loss limit, share limits |
+| `fees/BpsFee`         | A fee schedule: at most a fixed share of each operation, to one recipient (catalogs list one, or none)                            |
 | `RecoveryDelayPolicy` | A recovery key's owner changes wait 48 hours                                                                                      |
 | `paper/`              | Paper money's exchange, feeds and tokens on Base Sepolia                                                                          |
 

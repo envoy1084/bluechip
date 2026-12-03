@@ -7,18 +7,20 @@ import {AgentConfig} from "../../src/lib/AgentConfig.sol";
 import {LegTest} from "../utils/LegTest.sol";
 import {Rules} from "../utils/Rules.sol";
 import {SetupCalls} from "../utils/SetupCalls.sol";
-import {TestToken} from "../utils/StandIns.sol";
+import {TestOutcomeRecorder, TestToken} from "../utils/StandIns.sol";
 import {GuardHandler} from "./handlers/GuardHandler.sol";
 
 /// @notice Whatever an agent's operations do, at any rate and over any days, through Slipstream or Permit2 with any
 /// setup (through the lax adapter, which accepts any, so the guard alone keeps these): the cash it spends in a day
 /// stays within its daily budget, what it loses to prices within its slippage budget, no operation leaves an allowance
-/// (an ERC-20's or Permit2's), and nothing reaches a stranger.
+/// (an ERC-20's or Permit2's), nothing reaches a stranger, the fees paid reach only the treasury, and the rules never
+/// see them.
 contract TradeGuardInvariantTest is LegTest {
     uint128 internal constant DAILY_CASH = 3000e6;
     uint128 internal constant SLIPPAGE = 50e18;
 
     GuardHandler internal handler;
+    TestOutcomeRecorder internal recorder;
     address internal stranger = makeAddr("stranger");
 
     function setUp() public override {
@@ -33,7 +35,8 @@ contract TradeGuardInvariantTest is LegTest {
             stranger: stranger,
             expiry: EXPIRY
         });
-        handler = new GuardHandler(guard, router, usdc, [stocks[0], stocks[1]], SESSION, parts);
+        recorder = new TestOutcomeRecorder();
+        handler = new GuardHandler(guard, router, usdc, [stocks[0], stocks[1]], SESSION, parts, treasury, recorder);
         AgentConfig.Init memory init = agent(LAX);
         init.hook = address(handler);
         // Stocks 0 and 1 only: the handler never trades the vault's unpriced shares.
@@ -43,6 +46,9 @@ contract TradeGuardInvariantTest is LegTest {
         init.ruleSets[0].rules = abi.encodePacked(
             Rules.tradeSize(1e18, 2000e18), Rules.fairPrice(500, 500), Rules.slippageBudget(SLIPPAGE, 7 days)
         );
+        AgentConfig.RuleSet[] memory sets = new AgentConfig.RuleSet[](2);
+        (sets[0], sets[1]) = (init.ruleSets[0], AgentConfig.RuleSet(address(recorder), ""));
+        init.ruleSets = sets;
         handler.configure(abi.encode(init));
         usdc.mint(address(handler), 1_000_000e6);
 
@@ -79,6 +85,14 @@ contract TradeGuardInvariantTest is LegTest {
         assertEq(usdc.balanceOf(stranger) + stocks[0].balanceOf(stranger) + stocks[1].balanceOf(stranger), 0);
     }
 
+    function invariant_theFeesPaidReachOnlyTheTreasury() public view {
+        assertEq(usdc.balanceOf(treasury), handler.feesPaid());
+    }
+
+    function invariant_theRulesNeverSeeTheFee() public view {
+        assertEq(handler.feeSeenByRules(), 0);
+    }
+
     function invariant_aStockTheAgentOnlyHoldsNeverMoves() public view {
         assertEq(TestToken(stocks[2]).balanceOf(address(handler)), 0);
     }
@@ -86,13 +100,20 @@ contract TradeGuardInvariantTest is LegTest {
     /// @dev The handler's own path: a fair buy is included and one 10% over is refused, so the runs above judge
     /// both outcomes.
     function test_theHandlerIncludesAFairBuyAndRefusesAnUnfairOne() public {
-        handler.buy(0, 100e6, 1000);
-        handler.buy(0, 100e6, 0);
+        handler.buy(0, 100e6, 1000, 0);
+        handler.buy(0, 100e6, 0, 0);
         assertEq(abi.encode(handler.included(), handler.refused()), abi.encode(uint256(1), uint256(1)));
     }
 
     /// @dev And a Permit2 leg: the honest setup (the low bit) is included; a setup of one call transferring the input
     /// to a stranger (kind 4) fails validation.
+    /// @dev And a fee: within the catalog's 0.5% it is paid, one unit over it is refused.
+    function test_theHandlerPaysAFeeWithinTheMaximumAndRefusesOneOver() public {
+        handler.buy(0, 100e6, 1000, 0.5e6);
+        handler.buy(0, 100e6, 1000, 0.5e6 + 1);
+        assertEq(abi.encode(handler.included(), handler.refused(), handler.feesPaid()), abi.encode(1, 1, 0.5e6));
+    }
+
     function test_theHandlerIncludesAnHonestLegAndDropsAnInvalidOne() public {
         handler.leg(1, 100e6);
         handler.leg(2 | (4 << 8), 100e6);
