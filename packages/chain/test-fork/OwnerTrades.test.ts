@@ -263,4 +263,51 @@ layer(DevnetTest.layerFork, { timeout: "120 seconds" })("your own trades on Base
         { sent: "landed", nvda: false }
       )
     }))
+
+  it.effect("a buy at the server's call gas floor alone (twice a single swap's measured gas): the swap hook reverts", () =>
+    Effect.gen(function*() {
+      const chain = yield* ChainClient
+      const account = yield* (yield* TestAccounts).make({ funds: { USDC: 1_000_000_000n } })
+      const { amountIn, fee } = buyOf(Usdc.make(100_000_000n), FEE_BPS)
+      const quoted = yield* quotePath(chain, ["USDC", "NVDA"], amountIn)
+
+      const error = yield* account.send([
+        ...singleCalls(baseDeployment, {
+          tokenIn: "USDC",
+          tokenOut: "NVDA",
+          amountIn,
+          minOut: (quoted * 99n) / 100n,
+          recipient: account.account,
+          deadline: DEADLINE
+        }),
+        feeCall(baseDeployment, fee)
+      ], { callGasLimit: SHAPE_GAS.single * 2n }).pipe(Effect.flip)
+
+      assert.strictEqual(String(error.cause), OUT_OF_GAS)
+    }))
+
+  it.effect.skip(
+    "a buy at the server's call gas floor alone lands (bug: the swap hook needs ~250k gas left after the swap, " +
+      "SHAPE_GAS x2 leaves less, so the floor covers no short estimate)",
+    () =>
+      Effect.gen(function*() {
+        const chain = yield* ChainClient
+        const account = yield* (yield* TestAccounts).make({ funds: { USDC: 1_000_000_000n } })
+        const quoted = yield* quotePath(chain, ["USDC", "NVDA"], 100_000_000n)
+
+        const receipt = yield* account.send(
+          singleCalls(baseDeployment, {
+            tokenIn: "USDC",
+            tokenOut: "NVDA",
+            amountIn: 100_000_000n,
+            minOut: (quoted * 99n) / 100n,
+            recipient: account.account,
+            deadline: DEADLINE
+          }),
+          { callGasLimit: SHAPE_GAS.single * 2n }
+        )
+
+        assert.isTrue(receipt.success)
+      })
+  )
 })

@@ -14,6 +14,7 @@ import { PRICES } from "@bluechip/domain/plans/Prices"
 import { assert, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { encodeFunctionData, erc20Abi, getAddress } from "viem"
+import { entryPoint07Abi, entryPoint07Address } from "viem/account-abstraction"
 
 const PAYEE = "0x000000000000000000000000000000000000dEaD"
 
@@ -23,7 +24,18 @@ layer(DevnetTest.layerFork, { timeout: "180 seconds" })("money out on Base", (it
       const devnet = yield* Devnet
       const chain = yield* ChainClient
       const account = yield* (yield* TestAccounts).make({ funds: { USDC: 1_000_000_000n } })
-      const eth = yield* chain.use("eth", (client) => client.getBalance({ address: account.account }))
+      // What the account holds in ETH: its balance and its deposit at the EntryPoint, where its prefund's change stays.
+      const held = chain.use("eth", (client) =>
+        Promise.all([
+          client.getBalance({ address: account.account }),
+          client.readContract({
+            address: entryPoint07Address,
+            abi: entryPoint07Abi,
+            functionName: "balanceOf",
+            args: [account.account]
+          })
+        ]).then(([balance, deposit]) => balance + deposit))
+      const eth = yield* held
       const payee = yield* balanceOf(devnet.anvil, baseDeployment, PAYEE, "USDC")
 
       const receipt = yield* account.send([{
@@ -51,7 +63,7 @@ layer(DevnetTest.layerFork, { timeout: "180 seconds" })("money out on Base", (it
           usdc: yield* balanceOf(devnet.anvil, baseDeployment, account.account, "USDC"),
           paid: (yield* balanceOf(devnet.anvil, baseDeployment, PAYEE, "USDC")) - payee,
           cost: { ...cost, positive: cost.wei > 0n },
-          eth: eth - (yield* chain.use("eth", (client) => client.getBalance({ address: account.account })))
+          eth: eth - (yield* held)
         },
         {
           usdc: 750_000_000n,
