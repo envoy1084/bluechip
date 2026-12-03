@@ -1,3 +1,4 @@
+import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { assert, describe, layer } from "@effect/vitest"
 import { and, eq } from "drizzle-orm"
 import * as DateTime from "effect/DateTime"
@@ -13,7 +14,7 @@ import { TestEventLog } from "../../../utils/TestEventLog.ts"
 
 layer(
   Layer.mergeAll(Entitlements.layer, TestAccounts.layer).pipe(
-    Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop))
+    Layer.provideMerge(Layer.mergeAll(TestEventLog, Analytics.layerNoop, ChainDeployment.layerFor("local")))
   ),
   {
     excludeTestServices: true // Usage is kept by the real month: the events land in its partition.
@@ -35,12 +36,12 @@ layer(
       Effect.gen(function*() {
         const { userId } = yield* (yield* TestAccounts).make()
         const entitlements = yield* Entitlements
-        for (const n of [1, 2, 3, 4, 5]) yield* entitlements.consume(userId, "exports", 1, { fact: `request-${n}` })
+        for (const n of [1, 2]) yield* entitlements.consume(userId, "exports", 1, { fact: `request-${n}` })
 
-        const refused = yield* entitlements.consume(userId, "exports", 1, { fact: "request-6" }).pipe(Effect.flip)
+        const refused = yield* entitlements.consume(userId, "exports", 1, { fact: "request-3" }).pipe(Effect.flip)
 
-        assert.deepStrictEqual([refused.key, refused.limit, refused.used], ["exports.perMonth", 5, 5])
-        assert.strictEqual(yield* entitlements.used(userId, "exports"), 5)
+        assert.deepStrictEqual([refused.key, refused.limit, refused.used], ["exports.perMonth", 2, 2])
+        assert.strictEqual(yield* entitlements.used(userId, "exports"), 2)
       }))
 
     it.effect("what already happened, unlimited: counted past the limit", () =>

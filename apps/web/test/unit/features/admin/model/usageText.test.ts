@@ -16,13 +16,15 @@ describe("planIncludes", () => {
         })
       ),
       [
+        "bluechip fee: 0.30%",
         "Agents: 10",
-        "Active automations: 10",
-        "Time between runs: 15 minutes",
+        "Active automations: 5",
+        "Time between runs: 60 minutes",
         "Gas settings: sponsored, your cash",
-        "Memories: 500",
+        "Assistant model: small",
+        "Memories: 100",
         "Telegram: On",
-        "Chat history: 90 days",
+        "Chat history: 30 days",
         "Request rate: standard"
       ]
     )

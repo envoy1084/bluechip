@@ -35,7 +35,7 @@ describe("resolve", () => {
       createdAt: at("2026-11-01T00:00:00Z")
     } as const
 
-    assert.strictEqual(resolve(FREE_PLAN, [ended], now)["agents.max"], 3)
+    assert.strictEqual(resolve(FREE_PLAN, [ended], now)["agents.max"], 2)
   })
 
   it("takes the latest of two overrides of one key, whatever their order", () => {

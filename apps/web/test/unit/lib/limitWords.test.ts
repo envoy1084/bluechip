@@ -15,6 +15,8 @@ import {
 describe("LIMIT_TITLES", () => {
   it("names every entitlement", () => {
     assert.deepStrictEqual(LIMIT_TITLES, {
+      "trading.feeBps": "Your plan's fee",
+      "assistant.model": "Your plan's assistant",
       "agents.max": "No more agents on your plan",
       "automations.maxActive": "No more active automations on your plan",
       "automations.runsPerDay": "No more automation runs today",

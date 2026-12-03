@@ -145,7 +145,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_automation
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const automation = yield* user.client.automations.create({
-          payload: { requestId: crypto.randomUUID() as never, draft: nvdaDropNote(15) }
+          payload: { requestId: crypto.randomUUID() as never, draft: nvdaDropNote(60) }
         })
 
         yield* (yield* PriceWatcher).observe([tick("2026-11-28T15:00:00Z")], { userId: user.id })
@@ -158,7 +158,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_automation
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const automation = yield* user.client.automations.create({
-          payload: { requestId: crypto.randomUUID() as never, draft: nvdaDropNote(15) }
+          payload: { requestId: crypto.randomUUID() as never, draft: nvdaDropNote(60) }
         })
 
         yield* (yield* PriceWatcher).observe([tick("2026-11-30T15:00:00Z")], { userId: user.id })

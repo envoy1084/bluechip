@@ -9,6 +9,9 @@ import { localTimeZone, yourDateTime, yourTime } from "./localTime.ts"
 
 /** What a refusal stopped, short, for `LimitNotice`'s title. */
 export const LIMIT_TITLES: Readonly<Record<EntitlementKey, string>> = {
+  // Never refused: a rate and a model are what the plan sets, not a limit something reaches.
+  "trading.feeBps": "Your plan's fee",
+  "assistant.model": "Your plan's assistant",
   "agents.max": "No more agents on your plan",
   "automations.maxActive": "No more active automations on your plan",
   "automations.runsPerDay": "No more automation runs today",
@@ -45,6 +48,8 @@ export const limitText = (limit: Limit): string => {
       return `Your plan doesn't include ${limit.key === "gas.modes" ? "that gas setting" : entitlement.noun}.`
     case "name":
       return "You're sending more requests than your plan allows at once. Try again in a moment."
+    case "rate":
+      return `Your plan's fee is ${(limit.limit / 100).toFixed(2)}% of each trade.`
   }
 }
 
