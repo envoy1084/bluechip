@@ -203,8 +203,9 @@ export const lockCalls = (session: Session.Session): ReadonlyArray<{ readonly to
 }]
 
 /**
- * The owner's calls that change `agent`'s locked session's policies from `before` to `after` (`diffSessions`), and the
- * session as it will be. A change to the current contracts from a session's earlier ones moves the agent to them.
+ * The owner's calls that change `agent`'s locked session from `before` to `after` (`diffSessions`), and the session as
+ * it will be: the same key and permission, so Namera's counters go on. A change to the current contracts from a
+ * session's earlier ones moves the agent to them; a new `validUntil` (Unix seconds) renews it, an expired one too.
  *
  * @stability experimental
  * @category encoding
@@ -213,23 +214,19 @@ export const lockCalls = (session: Session.Session): ReadonlyArray<{ readonly to
 export const changeCalls = (
   deployment: Deployment,
   grant: Grant.Grant,
-  change: { readonly agent: SessionAgent; readonly before: SessionTerms; readonly after: SessionTerms }
+  change: {
+    readonly agent: SessionAgent
+    readonly before: SessionTerms
+    readonly after: SessionTerms
+    readonly validUntil?: number | undefined
+  }
 ) => {
-  const update = Grant.updateCalls(grant, diffSessions(deployment, change.agent, change.before, change.after))
+  const update = Grant.updateCalls(grant, {
+    ...diffSessions(deployment, change.agent, change.before, change.after),
+    ...(change.validUntil === undefined ? {} : { validUntil: change.validUntil })
+  })
   return { calls: ownerCalls(update.calls), session: update.session }
 }
-
-/**
- * The owner's calls that renew an agent: lock `session` (a new key) and revoke the grant in force, in one operation.
- *
- * @stability experimental
- * @category encoding
- * @since 0.0.0
- */
-export const renewCalls = (grant: Grant.Grant, session: Session.Session) => [
-  ...lockCalls(session),
-  ...ownerCalls(Grant.revokeCalls(grant))
-]
 
 /**
  * The owner's calls that revoke a grant.

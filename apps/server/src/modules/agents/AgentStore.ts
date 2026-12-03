@@ -380,8 +380,8 @@ export class AgentStore extends Context.Service<AgentStore, {
             lockedUntil
           }
         }
-        // A renewal locks a new key; a change of policies keeps the current one.
-        return landed.replaced.sessionKey !== landed.session.sessionKey ?
+        // A renewal moves the session's end; a change of policies keeps it.
+        return !DateTime.Equivalence(landed.replaced.validUntil!, landed.session.validUntil!) ?
           { _tag: "AgentRenewed", agentId, userOpHash: landed.userOpHash, lockedUntil } :
           {
             _tag: "AgentChanged",

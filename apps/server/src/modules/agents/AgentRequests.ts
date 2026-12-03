@@ -6,7 +6,6 @@ import {
   changedGrant,
   lockCalls,
   lockedGrant,
-  renewCalls,
   revokeCalls
 } from "@bluechip/chain/policies/Session"
 import {
@@ -57,7 +56,7 @@ type AgentInput = {
 
 /**
  * Changes to agents that the account's passkey signs. Creating one prepares its lock (an owner operation enabling a
- * Namera session compiled from its spec); a change of policies, a renewal (a new key, the same policies) or a removal
+ * Namera session compiled from its spec); a change of policies, a renewal (the same key and policies, 90 more days) or a removal
  * prepares the operation that does it; and `confirm` sends what the passkey signed. Each lock, change and renewal is a
  * session in the agent's history, locked on the deployment's current contracts: a change or renewal of an agent whose
  * session runs on earlier ones moves it, carrying what it spent and lost today. Operations are followed to their receipt in
@@ -242,14 +241,15 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         }
 
         const current = row.currentSessionId === null ? undefined : yield* sessions.get(row.currentSessionId)
-        // A change keeps the session's key and permission: its grant is the current one, changed.
-        const grant = current !== undefined && current.sessionKey === sending.sessionKey ?
+        // A change or renewal keeps the session's key and permission: its grant is the current one, changed.
+        const grant = current !== undefined ?
           changedGrant(
             Grant.parse(current.grant!),
             changeCalls(deployment, Grant.parse(current.grant!), {
               agent: { key: agentKey(row.id), lane: row.lane },
               before: { spec: current.spec, contracts: contractsOf(current) },
-              after: { spec: sending.spec, contracts: contractsOf(sending) }
+              after: { spec: sending.spec, contracts: contractsOf(sending) },
+              validUntil: Math.floor(DateTime.toEpochMillis(sending.validUntil!) / 1000)
             }).session
           ) :
           yield* lockedGrant(yield* operations.account(passkey), nameraSession(deployment, sending, row.lane)).pipe(
@@ -356,29 +356,26 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const current = yield* sessions.get(row.currentSessionId)
         const now = yield* DateTime.now
         const session = yield* db.transaction((tx) =>
-          Effect.gen(function*() {
-            return yield* sessions.insert(tx, {
-              agentId: row.id,
-              lane: row.lane,
-              // Its policies, with bluechip's hidden ones as they are today (a raised gas budget, say).
-              spec: complete(current.spec),
-              sessionKey: yield* sessions.newKey(tx, row.id, now),
-              permissionId: null,
-              validUntil: DateTime.add(now, { days: SESSION_DAYS }),
-              createdBy: "owner",
-              now,
-              contracts: nextContracts(deployment, current)
-            })
+          sessions.insert(tx, {
+            agentId: row.id,
+            lane: row.lane,
+            // Its policies, with bluechip's hidden ones as they are today (a raised gas budget, say).
+            spec: complete(current.spec),
+            sessionKey: current.sessionKey,
+            permissionId: current.permissionId,
+            validUntil: DateTime.add(now, { days: SESSION_DAYS }),
+            createdBy: "owner",
+            now,
+            contracts: nextContracts(deployment, current)
           })
         ).pipe(Effect.orDie)
-        const locked = nameraSession(deployment, session, row.lane)
-        yield* sessions.save(session.id, { permissionId: Session.getPermissionId(locked) })
-        return yield* prepare(owner, row, {
-          requestId,
-          action: "renew",
-          sessionId: session.id,
-          calls: renewCalls(Grant.parse(current.grant!), locked)
+        const { calls } = changeCalls(deployment, Grant.parse(current.grant!), {
+          agent: { key: agentKey(row.id), lane: row.lane },
+          before: { spec: current.spec, contracts: contractsOf(current) },
+          after: { spec: session.spec, contracts: contractsOf(session) },
+          validUntil: Math.floor(DateTime.toEpochMillis(session.validUntil!) / 1000)
         })
+        return yield* prepare(owner, row, { requestId, action: "renew", sessionId: session.id, calls })
       })
 
       const remove = Effect.fn("AgentRequests.remove")(function*(owner: Owner, id: AgentId, requestId: string) {
