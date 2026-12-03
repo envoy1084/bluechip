@@ -34,13 +34,14 @@ export const SHAPE_GAS: Readonly<Record<RouteShape, bigint>> = {
 
 /**
  * The gas Aerodrome's swap hook needs left after a swap, or it reverts ("IG"): about 250,000 on Base (a plain swap
- * from a wallet needs a 512,000 limit for the 379,000 it uses), with room.
+ * from a wallet needs a 512,000 limit for the 379,000 it uses), and more as a swap crosses more ticks (549,000 for a
+ * $100 buy reverted on a fork of Base), so twice that. Unused call gas costs a tenth of itself (EntryPoint v0.7).
  *
  * @stability unstable
  * @category constants
  * @since 0.0.0
  */
-export const SWAP_HOOK_HEADROOM = BigInt(300_000)
+export const SWAP_HOOK_HEADROOM = BigInt(600_000)
 
 /**
  * The least call gas one swap of `shape` asks for: its measured gas and the swap hook's headroom, and never less than
@@ -51,7 +52,7 @@ export const SWAP_HOOK_HEADROOM = BigInt(300_000)
  * ```ts import.meta.vitest
  * import { swapCallGas } from "@bluechip/chain/market/Gas"
  *
- * swapCallGas("single") // => 549_000n
+ * swapCallGas("single") // => 849_000n
  * swapCallGas("path") // => 1_326_000n
  * ```
  *
