@@ -102,7 +102,9 @@ export class Ledger extends Context.Service<Ledger, {
       })
 
       const recordCosts = Effect.fnUntraced(function*(trade: TradeRow, gas: Receipt["gas"] | undefined) {
-        const pips = yield* feePips(trade)
+        // A switch's sale is at its reference price, so it costs nothing: its route's costs are its buy's
+        // (`TradeLedger.settle`).
+        const pips = trade.switchTo === null ? yield* feePips(trade) : 0
         const fee = pips === undefined ? undefined : poolFee(trade.side, Usdc.make(trade.usdc), pips)
         yield* db.update(trades).set({
           ...(fee === undefined ? {} : {

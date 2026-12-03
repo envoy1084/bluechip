@@ -337,6 +337,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         source: "agent",
         symbol: quote.symbol,
         side: quote.side,
+        switchTo: row.leg.side === "switch" ? row.leg.to : null,
         status: "confirming",
         usdc: quote.usdc,
         shares: quote.shares,

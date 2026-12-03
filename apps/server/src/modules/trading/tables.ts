@@ -16,6 +16,11 @@ export const trades = pgTable("trades", {
   source: text("source", { enum: ["owner", "agent", "approval"] }).notNull().default("owner"),
   symbol: text("symbol").notNull(),
   side: text("side", { enum: ["buy", "sell"] }).notNull(),
+  /**
+   * The stock a switch moves into: the trade is sent as a sale of `symbol` that pays in this stock, never in cash.
+   * Once filled it is the switch's sale, beside a buy of this stock written with it (`TradeLedger.settle`).
+   */
+  switchTo: text("switch_to"),
   status: text("status", { enum: ["sending", "confirming", "filled", "failed"] }).notNull(),
   usdc: units("usdc").notNull(),
   shares: units("shares").notNull(),

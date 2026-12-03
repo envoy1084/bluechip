@@ -7,14 +7,15 @@ import { NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { Address, AgentId, IntentId, TradeId, TxHash, UserId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import { bpsBetween, Price, priceOf, Shares, Usdc } from "@bluechip/domain/market/Units"
+import { bpsBetween, Price, priceOf, Shares, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import { Trade, transition } from "@bluechip/domain/trading/Trade"
-import { and, count as countRows, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
+import { typeid } from "typeid-js"
 import { type Hex, isAddressEqual, type Log } from "viem"
 import { Database, type Transaction } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
@@ -35,6 +36,7 @@ import {
 import { Analytics } from "../analytics/Analytics.ts"
 import { intentRoutes, intents } from "../intents/tables.ts"
 import { Ledger } from "../ledger/Ledger.ts"
+import { ReferencePrices } from "../market/ReferencePrices.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { type Receipt, shareOf } from "../signing/OwnerOperations.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
@@ -74,9 +76,10 @@ export class TradeLedger extends Context.Service<TradeLedger, {
   /**
    * Records how a sent trade ended, from its receipt (`undefined` when none came), in the caller's transaction:
    * filled with exactly what moved (read from the logs), with its intent's `IntentSettled` (its gas as recorded), or
-   * failed (the money stays). Only a trade still `sending` or `confirming` in the database is settled, so two runners
-   * following one receipt settle it once. Returns the trade as saved, or `undefined` when it had already ended; call
-   * `told` with it once the transaction commits.
+   * failed (the money stays). A switch fills as two trades, its sale and a buy of the stock it moves into, each with
+   * its `IntentSettled`. Only a trade still `sending` or `confirming` in the database is settled, so two runners
+   * following one receipt settle it once. Returns the trade as saved (a switch's sale), or `undefined` when it had
+   * already ended; call `told` with it once the transaction commits.
    */
   readonly settle: (
     tx: Transaction,
@@ -89,7 +92,10 @@ export class TradeLedger extends Context.Service<TradeLedger, {
    * and, of the logs, only what that trade moved.
    */
   readonly receiptsOf: (receipt: Receipt, rows: ReadonlyArray<TradeRow>, account: Hex) => ReadonlyArray<Receipt>
-  /** After a settlement commits: the fill to the ledger, the account's balances refreshed, and its owner told. */
+  /**
+   * After a settlement commits: the fill to the ledger (a switch's buy with its sale), the account's balances
+   * refreshed, and its owner told.
+   */
   readonly told: (trade: TradeRow, account: Hex, receipt: Receipt | undefined) => Effect.Effect<void>
 }>()("@bluechip/server/TradeLedger") {
   static readonly layer = Layer.effect(
@@ -102,6 +108,7 @@ export class TradeLedger extends Context.Service<TradeLedger, {
       const deployment = yield* ChainDeployment
       const analytics = yield* Analytics
       const events = yield* EventLog
+      const references = yield* ReferencePrices
 
       const record = Effect.fn("TradeLedger.record")(function*(trade: typeof trades.$inferInsert) {
         const [row] = yield* db.insert(trades).values(trade).returning().pipe(Effect.orDie)
@@ -128,8 +135,13 @@ export class TradeLedger extends Context.Service<TradeLedger, {
       })
 
       // The trades' metrics, once a trade ended: its value and costs (the ledger has recorded them by now) when it
-      // filled, why not otherwise.
-      const measure = Effect.fnUntraced(function*(trade: TradeRow, receipt: Receipt | undefined) {
+      // filled, why not otherwise. A filled switch counts once, as its sale, with its costs and gap read from its buy,
+      // where `settleSwitch` puts them.
+      const measure = Effect.fnUntraced(function*(
+        trade: TradeRow,
+        receipt: Receipt | undefined,
+        switchBuy: TradeRow | undefined
+      ) {
         const [intent] = trade.intentId === null ?
           [] :
           yield* db.select({
@@ -171,10 +183,11 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         yield* count(TradesFilled, { ...traded, venue: venue ?? "unknown" })
         yield* recordMetric(TradesValue, dollars, traded)
         yield* recordMetric(TradesSize, dollars, { side: trade.side, source })
-        yield* recordMetric(TradesSlippage, trade.gapBps, { side: trade.side, symbol: trade.symbol })
 
-        const costs = yield* row(trade.id)
-        const gasPaidBy = costs?.gasPaidBy ?? "unknown"
+        const costs = yield* row(switchBuy?.id ?? trade.id)
+        const gapBps = costs?.gapBps ?? trade.gapBps
+        yield* recordMetric(TradesSlippage, gapBps, { side: trade.side, symbol: trade.symbol })
+        const gasPaidBy = (switchBuy === undefined ? costs : yield* row(trade.id))?.gasPaidBy ?? "unknown"
         if (costs?.fee != null) {
           yield* recordMetric(TradesFees, usd(costs.fee), { kind: "pool", gas_paid_by: gasPaidBy })
         }
@@ -182,7 +195,10 @@ export class TradeLedger extends Context.Service<TradeLedger, {
           yield* recordMetric(TradesFees, usd(costs.slippage), { kind: "slippage", gas_paid_by: gasPaidBy })
         }
 
-        const [filled] = yield* db.select({ count: countRows() }).from(trades)
+        // Fills by intent: a switch's sale and buy are one.
+        const [filled] = yield* db.select({
+          count: sql<number>`count(distinct coalesce(${trades.intentId}, ${trades.id}))::int`
+        }).from(trades)
           .where(and(eq(trades.userId, trade.userId), eq(trades.status, "filled"))).pipe(Effect.orDie)
         const fills = filled?.count ?? 1
         const asked = intent?.createdAt ?? trade.createdAt
@@ -197,7 +213,7 @@ export class TradeLedger extends Context.Service<TradeLedger, {
           agent_id: trade.agentId,
           automation_id: intent?.source === "automation" ? intent.sourceId : null,
           batch_id: intent?.batchId ?? null,
-          slippage_bps: trade.gapBps,
+          slippage_bps: gapBps,
           fee_usd: costs?.fee == null ? 0 : usd(costs.fee),
           venue,
           route_choice: routed?.plan.choice ?? null,
@@ -212,12 +228,13 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         })
       })
 
-      // What a trade pays with and what it gets.
+      // What a trade pays with and what it gets: a switch pays its stock for the other, never touching cash.
+      const tokenOf = (symbol: string) => deployment.stocks.find((candidate) => candidate.symbol === symbol)!.token
       const tokensOf = (row: TradeRow) => {
-        const stock = deployment.stocks.find((candidate) => candidate.symbol === row.symbol)!
+        if (row.switchTo !== null) return { tokenIn: tokenOf(row.symbol), tokenOut: tokenOf(row.switchTo) }
         return row.side === "buy"
-          ? { tokenIn: deployment.usdc, tokenOut: stock.token }
-          : { tokenIn: stock.token, tokenOut: deployment.usdc }
+          ? { tokenIn: deployment.usdc, tokenOut: tokenOf(row.symbol) }
+          : { tokenIn: tokenOf(row.symbol), tokenOut: deployment.usdc }
       }
 
       // The USDC Circle's paymaster takes for gas (and gives back) is no trade's: it's the operation's gas, recorded by
@@ -234,6 +251,104 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         return rows.map((_, index) => ({ ...shareOf(receipt, index, rows.length), logs: logs[index]! }))
       }
 
+      // A filled switch, booked as two plain trades written together: a sale of its stock and a buy of the one it moves
+      // into, for the same dollars, so the ledger's lots, performance and reconciliation read them as any sale and buy
+      // and the cash between them nets to nothing. Those dollars are the shares sold at the sale's reference price,
+      // recorded at the decision: the sale is at Chainlink's price exactly (no fee, no slippage), and the switch's
+      // whole cost beyond Chainlink lands on the buy, as its route's pool fees and slippage against the bought stock's
+      // reference (read now, shared for seconds; the fill's own price when it can't be read). Both carry the
+      // operation's hashes, and the gas is the sale's alone.
+      const settleSwitch = Effect.fnUntraced(function*(
+        tx: Transaction,
+        row: TradeRow,
+        into: StockSymbol,
+        account: Hex,
+        receipt: Receipt,
+        fill: { readonly amountIn: bigint; readonly amountOut: bigint }
+      ) {
+        const sold = Shares.make(fromRaw(deployment, row.symbol as StockSymbol, fill.amountIn, "down"))
+        const bought = Shares.make(fromRaw(deployment, into, fill.amountOut, "down"))
+        const usdc = valueOf(sold, Price.make(row.reference))
+        const price = priceOf(usdc, bought)
+        const reference = yield* references.all.pipe(
+          Effect.map((all) => all.get(into)),
+          Effect.catchTag(
+            "ChainError",
+            (error) =>
+              Effect.as(Effect.logWarning(`Trade ${row.id}: ${into}'s reference couldn't be read`, error), undefined)
+          )
+        )
+        const settledAt = yield* DateTime.now
+
+        const [sale] = yield* tx.update(trades).set({
+          status: "filled",
+          txHash: receipt.txHash,
+          settledAt,
+          usdc,
+          shares: sold,
+          price: row.reference,
+          gapBps: 0
+        }).where(and(eq(trades.id, row.id), inArray(trades.status, ["sending", "confirming"]))).returning().pipe(
+          Effect.orDie
+        )
+        if (sale === undefined) return undefined
+        const [buy] = yield* tx.insert(trades).values({
+          id: typeid("trade").toString() as `trade_${string}`,
+          userId: row.userId,
+          intentId: row.intentId,
+          agentId: row.agentId,
+          source: row.source,
+          symbol: into,
+          side: "buy",
+          status: "filled",
+          usdc,
+          shares: bought,
+          price,
+          reference: reference?.price ?? price,
+          referenceStatus: reference?.status ?? row.referenceStatus,
+          gapBps: reference === undefined ? 0 : bpsBetween(price, reference.price),
+          userOpHash: row.userOpHash,
+          txHash: receipt.txHash,
+          createdAt: row.createdAt,
+          settledAt
+        }).returning().pipe(Effect.orDie)
+
+        if (row.intentId !== null) {
+          const owner = { userId: row.userId as UserId, account: account as Address }
+          const intentId = row.intentId as IntentId
+          yield* events.append(tx, {
+            _tag: "IntentSettled",
+            intentId,
+            tradeId: sale.id as TradeId,
+            amountIn: sold,
+            amountOut: usdc,
+            gasUsd: receipt.gas.usd ?? 0
+          }, owner)
+          yield* events.append(tx, {
+            _tag: "IntentSettled",
+            intentId,
+            tradeId: buy!.id as TradeId,
+            amountIn: usdc,
+            amountOut: bought,
+            gasUsd: 0
+          }, owner)
+        }
+        return sale
+      })
+
+      // The buy a filled switch's sale was written with.
+      const switchBuyOf = Effect.fnUntraced(function*(sale: TradeRow) {
+        if (sale.status !== "filled" || sale.switchTo === null || sale.intentId === null) return undefined
+        const [buy] = yield* db.select().from(trades).where(and(
+          eq(trades.intentId, sale.intentId),
+          eq(trades.userOpHash, sale.userOpHash ?? ""),
+          eq(trades.symbol, sale.switchTo),
+          eq(trades.side, "buy"),
+          eq(trades.status, "filled")
+        )).pipe(Effect.orDie)
+        return buy
+      })
+
       const settle = Effect.fn("TradeLedger.settle")(
         function*(tx: Transaction, row: TradeRow, account: Hex, receipt: Receipt | undefined) {
           yield* Effect.annotateCurrentSpan({ "trade.id": row.id, "user.id": row.userId })
@@ -242,6 +357,9 @@ export class TradeLedger extends Context.Service<TradeLedger, {
           if (Result.isFailure(next)) {
             yield* Effect.logWarning(`Trade ${row.id}: ${next.failure}`)
             return undefined
+          }
+          if (fill !== undefined && receipt !== undefined && row.switchTo !== null) {
+            return yield* settleSwitch(tx, row, row.switchTo as StockSymbol, account, receipt, fill)
           }
 
           // What a fill moved, in the app's units (rounded down, as balances are read): USDC and shares, the price they
@@ -287,16 +405,23 @@ export class TradeLedger extends Context.Service<TradeLedger, {
 
       const told = Effect.fn("TradeLedger.told")(
         function*(trade: TradeRow, account: Hex, receipt: Receipt | undefined) {
+          const switchBuy = yield* switchBuyOf(trade)
+          const booked = switchBuy === undefined ? [trade] : [trade, switchBuy]
+
           // The ledger catches up on its next repair if this is cut off; the trade's own record never waits on it.
-          yield* ledger.recordFill(trade, receipt?.gas).pipe(
-            Effect.catchCause((cause) => Effect.logWarning(`Trade ${trade.id}: the ledger couldn't record it`, cause))
-          )
-          yield* measure(trade, receipt)
+          for (const fill of booked) {
+            yield* ledger.recordFill(fill, fill === trade ? receipt?.gas : undefined).pipe(
+              Effect.catchCause((cause) => Effect.logWarning(`Trade ${fill.id}: the ledger couldn't record it`, cause))
+            )
+          }
+          yield* measure(trade, receipt, switchBuy)
 
           // Fresh balances before the events, so a client that refetches on them sees the new holdings.
           yield* balances.invalidate(account)
           yield* events.wake
-          yield* live.publish(LiveEvent.cases.TradeUpdated.make({ trade: toTrade(trade) }), trade.userId as UserId)
+          for (const fill of booked) {
+            yield* live.publish(LiveEvent.cases.TradeUpdated.make({ trade: toTrade(fill) }), trade.userId as UserId)
+          }
           yield* live.publish(LiveEvent.cases.PortfolioChanged.make({}), trade.userId as UserId)
         }
       )

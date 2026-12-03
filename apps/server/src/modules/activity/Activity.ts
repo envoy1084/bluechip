@@ -86,7 +86,9 @@ export class Activity extends Context.Service<Activity, {
             if (item.kind === "trade") {
               const row = tradeRows.find((candidate) => candidate.id === item.refId)
               if (row === undefined) return []
-              const intentId = intentRows.find((intent) => intent.tradeId === row.id)?.id ?? null
+              // A switch's buy isn't its intent's trade (the sale is), yet filled with it for that intent.
+              const intentId = intentRows.find((intent) => intent.tradeId === row.id)?.id ??
+                (row.status === "filled" ? row.intentId : null)
               return [ActivityItem.cases.Trade.make({ trade: toTrade(row), intentId: intentId as IntentId | null })]
             }
             const row = transferRows.find((candidate) => candidate.id === item.refId)

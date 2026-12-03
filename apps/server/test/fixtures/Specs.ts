@@ -26,3 +26,10 @@ export const nvdaAgent = new AgentSpec({
     { id: "gasBudget", config: { weiPerDay: 10n ** 17n } }
   ] as ReadonlyArray<PolicyEntry>
 })
+
+/** The {@link nvdaAgent}, trading Alphabet beside NVIDIA, so it can switch one into the other. */
+export const switchAgent = new AgentSpec({
+  policies: nvdaAgent.policies.map((entry) =>
+    entry.id === "trade" ? { ...entry, config: { ...entry.config, stocks: ["NVDA", "GOOGL"] } } : entry
+  ) as ReadonlyArray<PolicyEntry>
+})

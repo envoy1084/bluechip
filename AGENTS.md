@@ -401,7 +401,9 @@ decided and how it ended.
   the route and gas before Face ID). Several asked for together are one plan (`Intents.createPlan`, the assistant's
   `proposeTrades`): yours one operation for one signature, sells first; an agent's in waves. A switch the assistant
   proposes is its sale plus a buy of the other stock with the least the sale brings, so the ledger counts two plain
-  trades. Each owner operation takes a nonce key of its own (Kernel's last two key bytes), so operations prepared before
+  trades. A switch leg (an agent's, or one you approve) goes as one trade, stock for stock (`trades.switch_to`), and
+  fills as two (`TradeLedger.settle`): a sale at the sale's reference price and a buy of what arrived for the same
+  dollars, the switch's costs on the buy and its gas on the sale. Each owner operation takes a nonce key of its own (Kernel's last two key bytes), so operations prepared before
   any is signed never collide.
 - Before an operation is signed, the cash or shares it needs are held in `Reservations` (read on chain, less every
   other live hold of the account, each until a time); a hold is released at the receipt or a refusal. An agent's

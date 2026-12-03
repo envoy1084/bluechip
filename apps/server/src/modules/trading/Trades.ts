@@ -227,14 +227,17 @@ export class Trades extends Context.Service<Trades, {
             legs.flatMap(({ leg }) => leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol])
           )
 
-          // Sells first: their cash is there for the buys.
+          // Sells first: their cash is there for the buys. A switch pays in the other stock, never in cash.
           const ordered = [
             ...legs.filter(({ leg }) => leg.side === "sell"),
+            ...legs.filter(({ leg }) => leg.side === "switch"),
             ...legs.filter(({ leg }) => leg.side === "buy")
           ]
           for (const { leg } of ordered) {
-            const stock = deployment.stocks.find((candidate) => candidate.symbol === leg.symbol)
-            if (stock?.pool == null) return yield* new NotTradable({ symbol: leg.symbol })
+            for (const symbol of leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol]) {
+              const stock = deployment.stocks.find((candidate) => candidate.symbol === symbol)
+              if (stock?.pool == null) return yield* new NotTradable({ symbol })
+            }
             if ("usdc" in leg.amount && leg.amount.usdc < MINIMUM_BUY) {
               return yield* new QuoteUnavailable({ symbol: leg.symbol, reason: "belowMinimum" })
             }
@@ -293,7 +296,7 @@ export class Trades extends Context.Service<Trades, {
               )
             ))
           const fromSales = quotes.reduce(
-            (sum, quote) => quote.side === "sell" ? sum + quote.minimumOut : sum,
+            (sum, quote, index) => ordered[index]!.leg.side === "sell" ? sum + quote.minimumOut : sum,
             BigInt(0)
           )
           if (buying > cash + fromSales) return yield* new InsufficientCash({ available: cash })
@@ -397,6 +400,7 @@ export class Trades extends Context.Service<Trades, {
               source: item.source,
               symbol: quote.symbol,
               side: quote.side,
+              switchTo: item.leg.side === "switch" ? item.leg.to : null,
               status: "sending",
               usdc: quote.usdc,
               shares: quote.shares,
@@ -453,10 +457,10 @@ export class Trades extends Context.Service<Trades, {
         // the agents hold now.
         const shares = new Map<string, bigint>()
         let cash = BigInt(0)
-        for (const { quote } of prepared) {
+        for (const { leg, quote } of prepared) {
           if (quote.side === "sell") {
             shares.set(quote.symbol, (shares.get(quote.symbol) ?? BigInt(0)) + quote.shares)
-            cash -= quote.minimumOut
+            if (leg.side === "sell") cash -= quote.minimumOut
           } else {
             cash += quote.usdc
           }
