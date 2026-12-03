@@ -1,8 +1,8 @@
 /**
  * What an agent's trade costs in execution gas, per route shape, as measured on a Base fork
  * (`research/v1/04-trade-guard.md`, the swaps with their approvals), and the least call gas an operation asks for.
- * The route planner scores candidates with these; operations ask for at least this much, since a swap's estimate comes
- * in short (Aerodrome's swap hook records each swap only when enough gas is left, and reverts otherwise).
+ * The route planner scores candidates with these; operations ask for at least `swapCallGas` per swap, since a swap's
+ * estimate comes in short (Aerodrome's swap hook records each swap only when enough gas is left, and reverts otherwise).
  *
  * @since 0.0.0
  */
@@ -33,6 +33,39 @@ export const SHAPE_GAS: Readonly<Record<RouteShape, bigint>> = {
 }
 
 /**
+ * The gas Aerodrome's swap hook needs left after a swap, or it reverts ("IG"): about 250,000 on Base (a plain swap
+ * from a wallet needs a 512,000 limit for the 379,000 it uses), with room.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const SWAP_HOOK_HEADROOM = BigInt(300_000)
+
+/**
+ * The least call gas one swap of `shape` asks for: its measured gas and the swap hook's headroom, and never less than
+ * twice its measured gas (a path's hops each leave the hook its room).
+ *
+ * **Example** (A single pool's swap)
+ *
+ * ```ts import.meta.vitest
+ * import { swapCallGas } from "@bluechip/chain/market/Gas"
+ *
+ * swapCallGas("single") // => 549_000n
+ * swapCallGas("path") // => 1_326_000n
+ * ```
+ *
+ * @stability unstable
+ * @category gas
+ * @since 0.0.0
+ */
+export const swapCallGas = (shape: RouteShape): bigint => {
+  const withHeadroom = SHAPE_GAS[shape] + SWAP_HOOK_HEADROOM
+  const doubled = SHAPE_GAS[shape] * BigInt(2)
+  return withHeadroom > doubled ? withHeadroom : doubled
+}
+
+/**
  * The guard's own gas around an operation, by what it reads: the traded stocks only, or the whole portfolio
  * (`contracts/snapshots/TradeGuardForkTest.json`: 135k for a trader's buy, 233k over 13 stocks; with room for more
  * held stocks).
@@ -44,12 +77,11 @@ export const SHAPE_GAS: Readonly<Record<RouteShape, bigint>> = {
 export const GUARD_GAS = { traded: BigInt(150_000), portfolio: BigInt(260_000) } as const
 
 /**
- * The least call gas an agent's operation asks for: each swap's measured gas, doubled for the swap hook's headroom,
- * and the guard's.
+ * The least call gas an agent's operation asks for: each swap's `swapCallGas`, and the guard's.
  *
  * @stability unstable
  * @category gas
  * @since 0.0.0
  */
 export const guardedCallGas = (shapes: ReadonlyArray<RouteShape>, scope: keyof typeof GUARD_GAS): bigint =>
-  shapes.reduce((total, shape) => total + SHAPE_GAS[shape] * BigInt(2), GUARD_GAS[scope])
+  shapes.reduce((total, shape) => total + swapCallGas(shape), GUARD_GAS[scope])

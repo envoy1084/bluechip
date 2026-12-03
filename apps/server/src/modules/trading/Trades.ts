@@ -1,7 +1,7 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { feeCall, routeCalls } from "@bluechip/chain/market/Calls"
 import { shapeOf } from "@bluechip/chain/market/Candidates"
-import { SHAPE_GAS } from "@bluechip/chain/market/Gas"
+import { swapCallGas } from "@bluechip/chain/market/Gas"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import {
   Conflict,
@@ -435,9 +435,9 @@ export class Trades extends Context.Service<Trades, {
               ),
               ...(fee > BigInt(0) ? [feeCall(deployment, fee)] : [])
             ],
-            // A swap's estimate comes in short (Aerodrome's swap hook): at least twice each leg's measured gas.
+            // A swap's estimate comes in short (Aerodrome's swap hook): at least each leg's `swapCallGas`.
             minCallGas: planned.flatMap((route) => route.plan.route.legs)
-              .reduce((total, leg) => total + SHAPE_GAS[shapeOf(leg)] * BigInt(2), BigInt(0))
+              .reduce((total, leg) => total + swapCallGas(shapeOf(leg)), BigInt(0))
           })
           return yield* toTradeRequest(row)
         }

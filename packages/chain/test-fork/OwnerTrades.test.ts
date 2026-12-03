@@ -5,7 +5,7 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { baseDeployment, TREASURY_SAFE } from "@bluechip/chain/deployments/Base"
 import { feeCall, pathCalls, singleCalls } from "@bluechip/chain/market/Calls"
-import { SHAPE_GAS } from "@bluechip/chain/market/Gas"
+import { swapCallGas } from "@bluechip/chain/market/Gas"
 import { quotePath } from "@bluechip/chain/market/Quotes"
 import { Devnet } from "@bluechip/devnet/Devnet"
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
@@ -19,8 +19,8 @@ import * as Effect from "effect/Effect"
 const FEE_BPS = 30
 const DEADLINE = 2n ** 40n
 // Aerodrome's swap hook on Base reverts a swap ("IG") with less than about 250,000 gas left after it. The server gives
-// an owner's trade the bundler's estimate and 20,000, at least twice each leg's measured gas (`Trades.prepare`,
-// `OwnerOperations.prepare`): that lands, but the floor alone doesn't (pinned below). The other flows give ample gas.
+// an owner's trade the bundler's estimate and 20,000, at least each leg's `swapCallGas` (`Trades.prepare`,
+// `OwnerOperations.prepare`), which leaves the hook its room even alone. The other flows give ample gas.
 const AMPLE = { callGasLimit: 2_000_000n }
 // "IG", Aerodrome's swap hook's revert.
 const OUT_OF_GAS =
@@ -232,7 +232,7 @@ layer(DevnetTest.layerFork, { timeout: "120 seconds" })("your own trades on Base
       )
     }))
 
-  it.effect("a buy at the call gas the server gives it (the estimate and 20,000, at least twice the swap's)", () =>
+  it.effect("a buy at the call gas the server gives it (the estimate and 20,000, at least the swap's swapCallGas)", () =>
     Effect.gen(function*() {
       const devnet = yield* Devnet
       const chain = yield* ChainClient
@@ -251,7 +251,7 @@ layer(DevnetTest.layerFork, { timeout: "120 seconds" })("your own trades on Base
         feeCall(baseDeployment, fee)
       ]
       const estimated = (yield* account.estimateCallGas(calls)) + 20_000n
-      const floor = SHAPE_GAS.single * 2n
+      const floor = swapCallGas("single")
 
       const sent = yield* account.send(calls, { callGasLimit: estimated > floor ? estimated : floor }).pipe(
         Effect.as("landed"),
@@ -264,50 +264,24 @@ layer(DevnetTest.layerFork, { timeout: "120 seconds" })("your own trades on Base
       )
     }))
 
-  it.effect("a buy at the server's call gas floor alone (twice a single swap's measured gas): the swap hook reverts", () =>
+  it.effect("a buy at the server's call gas floor alone (a single swap's swapCallGas): it lands", () =>
     Effect.gen(function*() {
       const chain = yield* ChainClient
       const account = yield* (yield* TestAccounts).make({ funds: { USDC: 1_000_000_000n } })
-      const { amountIn, fee } = buyOf(Usdc.make(100_000_000n), FEE_BPS)
-      const quoted = yield* quotePath(chain, ["USDC", "NVDA"], amountIn)
+      const quoted = yield* quotePath(chain, ["USDC", "NVDA"], 100_000_000n)
 
-      const error = yield* account.send([
-        ...singleCalls(baseDeployment, {
+      const receipt = yield* account.send(
+        singleCalls(baseDeployment, {
           tokenIn: "USDC",
           tokenOut: "NVDA",
-          amountIn,
+          amountIn: 100_000_000n,
           minOut: (quoted * 99n) / 100n,
           recipient: account.account,
           deadline: DEADLINE
         }),
-        feeCall(baseDeployment, fee)
-      ], { callGasLimit: SHAPE_GAS.single * 2n }).pipe(Effect.flip)
+        { callGasLimit: swapCallGas("single") }
+      )
 
-      assert.strictEqual(String(error.cause), OUT_OF_GAS)
+      assert.isTrue(receipt.success)
     }))
-
-  it.effect.skip(
-    "a buy at the server's call gas floor alone lands (bug: the swap hook needs ~250k gas left after the swap, " +
-      "SHAPE_GAS x2 leaves less, so the floor covers no short estimate)",
-    () =>
-      Effect.gen(function*() {
-        const chain = yield* ChainClient
-        const account = yield* (yield* TestAccounts).make({ funds: { USDC: 1_000_000_000n } })
-        const quoted = yield* quotePath(chain, ["USDC", "NVDA"], 100_000_000n)
-
-        const receipt = yield* account.send(
-          singleCalls(baseDeployment, {
-            tokenIn: "USDC",
-            tokenOut: "NVDA",
-            amountIn: 100_000_000n,
-            minOut: (quoted * 99n) / 100n,
-            recipient: account.account,
-            deadline: DEADLINE
-          }),
-          { callGasLimit: SHAPE_GAS.single * 2n }
-        )
-
-        assert.isTrue(receipt.success)
-      })
-  )
 })
