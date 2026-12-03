@@ -385,6 +385,11 @@ export const landing: ReadonlyArray<InsightSpec> = [
     () => trends([event("landing_cta_clicked")], { breakdown: { by: "section" }, display: "ActionsPie" })
   ),
   insight(
+    "Social links clicked",
+    "bluechip's links elsewhere followed, by site.",
+    () => trends([event("social_link_clicked")], { breakdown: { by: "site" }, display: "ActionsBar" })
+  ),
+  insight(
     "Brand files downloaded",
     "Logo files saved from the brand page, by file.",
     () => trends([event("brand_file_downloaded")], { breakdown: { by: "file" }, display: "ActionsTable" })

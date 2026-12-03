@@ -54,6 +54,7 @@ export const desired = (): PostHogDesired => {
         "Landing calls to action",
         "Landing clicks by section",
         "Visitors by source",
+        "Social links clicked",
         "Brand files downloaded",
         "Landing to app",
         "Paths from sign-up"

@@ -21,6 +21,11 @@ export const WEB_EVENTS = [
     cta: Schema.Literals(["open_app", "get_started", "how_it_works"]),
     section: Schema.String
   }),
+  /** One of bluechip's own links elsewhere followed (GitHub, Telegram), by where it was. */
+  Schema.TaggedStruct("social_link_clicked", {
+    site: Schema.Literals(["github", "telegram", "x", "email"]),
+    section: Schema.String
+  }),
   /** A logo file saved from the brand page, by its file (`bluechip-mark.svg`). */
   Schema.TaggedStruct("brand_file_downloaded", { file: Schema.String }),
   Schema.TaggedStruct("signup_started", {}),
