@@ -14,8 +14,6 @@ interface NewAgent {
   readonly dailyBudget?: number
   /** Where it may trade, as "Where it trades" offers it; the template's otherwise. */
   readonly where?: Where
-  /** Turns off "Max in one stock" and "Cash reserve", the rules that value your whole portfolio. */
-  readonly anyMix?: boolean
 }
 
 /** The choices "Where it trades" offers. */
@@ -90,10 +88,6 @@ const reviewAgent = async (page: Page, agent: NewAgent) => {
   if (agent.where !== undefined) {
     await openRule(page, "Where it trades")
     await page.getByRole("group", { name: "Where it trades" }).getByRole("button", { name: agent.where }).click()
-  }
-  if (agent.anyMix === true) {
-    await page.getByRole("switch", { name: "Max in one stock" }).setChecked(false)
-    await page.getByRole("switch", { name: "Cash reserve" }).setChecked(false)
   }
   if (agent.atOnce !== undefined) {
     await openRule(page, "Most at once")

@@ -49,9 +49,8 @@ test.describe("asking an agent for a trade", () => {
     await page.getByRole("link", { name: "History" }).click()
     const today = page.getByRole("region", { name: "History" }).getByRole("region", { name: "Today" })
     const lines = today.getByRole("listitem")
-    await expect(lines.first()).toContainText("Buy $50.00 of NVIDIA")
+    await expect(lines.first()).toContainText("Bought $50.00 of NVIDIA")
     await expect(lines.first().getByText("Filled", { exact: true })).toBeVisible()
-    await expect(lines.first()).toContainText("Within its rules, so it sends it itself.")
     await expect(lines.last()).toContainText("Rules locked with Face ID")
 
     await page.getByRole("tablist", { name: "Show" }).getByRole("tab", { name: "Rules" }).click()

@@ -68,7 +68,7 @@ test.describe("an agent's trade that waits", () => {
   // Two agents each buy $600 of the account's $1,000 at once: the cash goes to whichever is sent first, and the other
   // waits for it, then goes once more cash has arrived.
   test("a trade whose cash another agent's trade holds waits for it, then goes once cash arrives", async ({ page, funded }) => {
-    const rules = { atOnce: 600, dailyBudget: 1000, anyMix: true }
+    const rules = { atOnce: 600, dailyBudget: 1000 }
     const nvidia = await createAgent(page, { ...rules, name: "Nvidia buyer", stocks: ["NVDA NVIDIA"] })
     const alphabet = await createAgent(page, { ...rules, name: "Alphabet buyer", stocks: ["GOOGL Alphabet"] })
 
