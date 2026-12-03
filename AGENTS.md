@@ -994,7 +994,8 @@ by name (`@bluechip/ui/components/button`). Write the tests a behaviour needs: t
 cases and regressions; leave what the type checker proves to `typetest/`. The landmines testing rules are enforced: no
 test doubles (use real implementations, test layers, MSW for the network), no fixed sleeps (`TestClock`, or await a
 signal), no polling races, and no retries. Timeouts stay at Vitest's default except the devnet-backed projects
-(devnet, chain, server), which run as their own group with 15 s per test.
+(devnet, chain, server), which run as their own group with 15 s per test (60 s on CI, whose runners take about three
+times as long).
 
 ### Test layout
 

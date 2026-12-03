@@ -50,9 +50,12 @@ export default defineConfig({
         })
       ].map((config) =>
         // A cold worker's first test starts a bundler and deploys an account: 15 s, not Vitest's default 5 (agreed with
-        // the maintainer for the devnet-backed projects only).
+        // the maintainer for the devnet-backed projects only). CI's runners take about three times as long over a flow of
+        // several operations on the chain (an agent's lock, trade and switch), so there 60 s.
         // oxlint-disable-next-line landmines-testing/no-flake-masking
-        mergeConfig(config, { test: { maxWorkers: 4, testTimeout: 15_000, sequence: { groupOrder: 1 } } })
+        mergeConfig(config, {
+          test: { maxWorkers: 4, testTimeout: process.env["CI"] ? 60_000 : 15_000, sequence: { groupOrder: 1 } }
+        })
       ),
       // The server's queries at scale (300,000 automations, 10,000 due at once): only with `pnpm test:load`.
       ...(process.env["BLUECHIP_LOAD_TESTS"] === "1"
