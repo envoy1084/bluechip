@@ -4,7 +4,7 @@
  *
  * @since 0.0.0
  */
-import type { Deployment } from "@bluechip/chain/Deployment"
+import { currentContracts, type Deployment } from "@bluechip/chain/Deployment"
 import { catalogInit, catalogOf, encodeCatalogInit } from "@bluechip/chain/policies/CatalogConfig"
 import { catalogsAbi } from "@bluechip/chain/policies/Deployed"
 import * as Effect from "effect/Effect"
@@ -25,7 +25,7 @@ export const publishCatalog = Effect.fnUntraced(function*(node: Anvil["Service"]
   const catalog = catalogOf(deployment)
   const isPublished = node.use("Catalogs.isCatalog", (client) =>
     client.readContract({
-      address: deployment.contracts.catalogs,
+      address: currentContracts(deployment).catalogs,
       abi: catalogsAbi,
       functionName: "isCatalog",
       args: [catalog]
@@ -33,7 +33,7 @@ export const publishCatalog = Effect.fnUntraced(function*(node: Anvil["Service"]
 
   if (yield* isPublished) return { catalog, status: "present" as const }
   yield* node.send("publishing the catalog", {
-    to: deployment.contracts.catalogs,
+    to: currentContracts(deployment).catalogs,
     data: encodeFunctionData({
       abi: catalogsAbi,
       functionName: "publish",

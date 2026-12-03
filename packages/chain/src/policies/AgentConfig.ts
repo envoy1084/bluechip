@@ -15,9 +15,8 @@ import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { type Direction, trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { venues as venuesPolicy } from "@bluechip/domain/policies/Venues"
-import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { type Address, concat, encodeAbiParameters, encodePacked, type Hex, size } from "viem"
-import type { Deployment } from "../Deployment.ts"
+import { type Deployment, type SessionContracts, sessionContracts } from "../Deployment.ts"
 import { assetIndex, catalogInit, catalogOf, venueIndex } from "./CatalogConfig.ts"
 import { configPointer } from "./ConfigStore.ts"
 import { packRules, required } from "./Rules.ts"
@@ -99,13 +98,19 @@ export const agentAssets = (deployment: Deployment, spec: AgentSpec): ReadonlyAr
 }
 
 /**
- * `spec`'s configuration on `deployment` for the agent `agent` (`agentKey`).
+ * `spec`'s configuration on `deployment` for the agent `agent` (`agentKey`), for the guard of `contracts` (the
+ * deployment's current ones unless a session locked earlier says otherwise).
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.0
  */
-export const agentInit = (deployment: Deployment, spec: AgentSpec, agent: Hex): AgentInit => {
+export const agentInit = (
+  deployment: Deployment,
+  spec: AgentSpec,
+  agent: Hex,
+  contracts: SessionContracts = sessionContracts(deployment)
+): AgentInit => {
   const config = required(spec, trade)
   const catalog = catalogInit(deployment)
   const assets = agentAssets(deployment, spec)
@@ -118,7 +123,7 @@ export const agentInit = (deployment: Deployment, spec: AgentSpec, agent: Hex): 
   return {
     version: AGENT_CONFIG_VERSION,
     catalog: catalogOf(deployment),
-    hook: SessionHook.addressV1,
+    hook: contracts.sessionHook,
     agent,
     mode: modeOf(config.direction),
     scope: scopeOf(spec.policies) === "traded" ? 0 : 1,
@@ -130,7 +135,7 @@ export const agentInit = (deployment: Deployment, spec: AgentSpec, agent: Hex): 
     venues: [...venues].sort((a, b) => a - b),
     maxCashIn: required(spec, tradeSize).maxPerTrade,
     dailyCash: config.dailyBudget,
-    ruleSets: size(rules) === 0 ? [] : [{ ruleSet: deployment.contracts.standardRules, rules }]
+    ruleSets: size(rules) === 0 ? [] : [{ ruleSet: contracts.standardRules, rules }]
   }
 }
 
@@ -226,11 +231,11 @@ export const packAgentConfig = (init: AgentInit): Hex =>
   ])
 
 /**
- * Where the guard on `deployment` stores `init`.
+ * Where the guard of `contracts` stores `init`.
  *
  * @stability unstable
  * @category encoding
  * @since 0.0.0
  */
-export const agentConfigPointer = (deployment: Deployment, init: AgentInit): Address =>
-  configPointer(deployment.contracts.tradeGuard, packAgentConfig(init))
+export const agentConfigPointer = (contracts: SessionContracts, init: AgentInit): Address =>
+  configPointer(contracts.tradeGuard, packAgentConfig(init))

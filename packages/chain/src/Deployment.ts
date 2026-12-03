@@ -86,8 +86,9 @@ export interface Exchange {
 }
 
 /**
- * bluechip's contracts, as `contracts build` (Base) or paper's deploy placed them: where catalogs are published, the
- * guard every agent's session runs in both slots, the standard rules, the venue adapters, and the recovery delay.
+ * One version of bluechip's contracts, as `contracts build` (Base) or paper's deploy placed them: where catalogs are
+ * published, the guard an agent's session runs in both slots, the standard rules, Namera's session hook the guard runs
+ * through, the venue adapters, and the recovery delay.
  *
  * @stability unstable
  * @category models
@@ -97,10 +98,41 @@ export interface Contracts {
   readonly catalogs: Address
   readonly tradeGuard: Address
   readonly standardRules: Address
+  readonly sessionHook: Address
   readonly slipstreamVenue: Address
   readonly kyberVenue: Address
   readonly zeroExVenue: Address
   readonly recoveryDelayPolicy: Address
+}
+
+/**
+ * bluechip's contracts by version label (`v1`): the `current` one, which every new lock, change and renewal compiles
+ * against, and the earlier ones sessions locked before still run on. The guard and its plug-ins are immutable, so a new
+ * version is new addresses, and an agent moves to it only by its owner signing a new session.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface ContractVersions {
+  readonly current: string
+  readonly versions: { readonly [label: string]: Contracts }
+}
+
+/**
+ * The contracts one agent's session runs, recorded when it is locked: its version's label, the guard in both of its
+ * slots, the rule set the guard calls and the hook it runs through. Reads about the session (its usage, a simulation as
+ * the agent, a refusal) go to these, never to the deployment's current ones.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface SessionContracts {
+  readonly version: string
+  readonly tradeGuard: Address
+  readonly standardRules: Address
+  readonly sessionHook: Address
 }
 
 /**
@@ -132,7 +164,7 @@ export interface Deployment {
   readonly gas: { readonly circlePaymaster: Address | null; readonly gasPriceOracle: Address }
   /** Every stock, in the order its catalog lists them (the same symbols, in the same order, on every network). */
   readonly stocks: ReadonlyArray<Stock>
-  readonly contracts: Contracts
+  readonly contracts: ContractVersions
   /**
    * The block explorer's base URL (`<url>/tx/<hash>`, `<url>/token/<address>`). The local chain links to BaseScan,
    * as its addresses are Base's.
@@ -140,4 +172,50 @@ export interface Deployment {
   readonly explorerUrl: string
   /** Paper's operator and feed writer, and whether its addresses are only predicted (paper not deployed yet). */
   readonly paper: { readonly operator: Address; readonly feedWriter: Address; readonly predicted: boolean } | null
+}
+
+/**
+ * The deployment's current contracts, which new sessions compile against.
+ *
+ * **Example** (Base's current guard)
+ *
+ * ```ts import.meta.vitest
+ * import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+ * import { currentContracts } from "@bluechip/chain/Deployment"
+ *
+ * const base = deploymentOf("base")
+ * currentContracts(base) === base.contracts.versions[base.contracts.current] // => true
+ * ```
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const currentContracts = (deployment: Deployment): Contracts => {
+  const contracts = deployment.contracts.versions[deployment.contracts.current]
+  // A deployment is static data: one naming a current version it doesn't list is a bug, never a state to handle.
+  if (contracts === undefined) throw new Error(`Deployment: no contracts for ${deployment.contracts.current}`)
+  return contracts
+}
+
+/**
+ * The contracts a session locked now runs: the current version's guard, rule set and hook.
+ *
+ * **Example** (A new session's contracts)
+ *
+ * ```ts import.meta.vitest
+ * import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+ * import { sessionContracts } from "@bluechip/chain/Deployment"
+ *
+ * sessionContracts(deploymentOf("base")).version
+ * // => "v1"
+ * ```
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const sessionContracts = (deployment: Deployment): SessionContracts => {
+  const { sessionHook, standardRules, tradeGuard } = currentContracts(deployment)
+  return { version: deployment.contracts.current, tradeGuard, standardRules, sessionHook }
 }

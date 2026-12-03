@@ -17,7 +17,7 @@ import * as Session from "@namera-ai/sdk/Session"
 import * as Effect from "effect/Effect"
 import { type Address, encodeFunctionData, type Hex, keccak256, stringToHex } from "viem"
 import { ChainClient } from "../ChainClient.ts"
-import type { Deployment } from "../Deployment.ts"
+import { type Deployment, type SessionContracts, sessionContracts } from "../Deployment.ts"
 import { agentInit, encodeAgentInit } from "./AgentConfig.ts"
 import { required } from "./Rules.ts"
 
@@ -68,7 +68,8 @@ export const PERMIT_TYPES = {
 export const MAX_GAS_PERMIT = BigInt(1_000_000)
 
 /**
- * The Namera policies of a session for `spec`, for the agent `agent` (`agentKey`):
+ * The Namera policies of a session for `spec`, for the agent `agent` (`agentKey`), on `contracts` (the deployment's
+ * current ones for a new session, a session's own when rebuilding one locked earlier):
  * - calls pass Namera's `AllowPolicy` (`Policy.anyCall`): `TradeGuard` checks every call of every operation more
  *   strictly than an allowlist would (its fallback action refuses a call whose calldata ends with the account's
  *   address, which no venue bluechip lists makes);
@@ -85,16 +86,21 @@ export const MAX_GAS_PERMIT = BigInt(1_000_000)
  * @category compilation
  * @since 0.0.0
  */
-export const compileSession = (deployment: Deployment, spec: AgentSpec, agent: Hex): ReadonlyArray<Policy.Policy> => [
+export const compileSession = (
+  deployment: Deployment,
+  spec: AgentSpec,
+  agent: Hex,
+  contracts: SessionContracts = sessionContracts(deployment)
+): ReadonlyArray<Policy.Policy> => [
   Policy.anyCall({ unsafe: true }),
   Policy.custom({
     kind: "limit",
-    address: deployment.contracts.tradeGuard,
-    initData: encodeAgentInit(agentInit(deployment, spec, agent))
+    address: contracts.tradeGuard,
+    initData: encodeAgentInit(agentInit(deployment, spec, agent, contracts))
   }),
   Policy.execution({
-    address: deployment.contracts.tradeGuard,
-    initData: encodeAgentInit(agentInit(deployment, spec, agent))
+    address: contracts.tradeGuard,
+    initData: encodeAgentInit(agentInit(deployment, spec, agent, contracts))
   }),
   Policy.rateLimit({ count: required(spec, tradesPerDay).count, period: "day", usageKey: agent }),
   Policy.gas({ maxCost: required(spec, gasBudget).weiPerDay, period: "day", usageKey: agent }),
@@ -112,19 +118,32 @@ const keyOf = (policy: Policy.Policy) =>
   JSON.stringify(policy, (_, value) => (typeof value === "bigint" ? value.toString() : value))
 
 /**
+ * A session's terms: its spec, on the contracts it runs.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.0.0
+ */
+export interface SessionTerms {
+  readonly spec: AgentSpec
+  readonly contracts: SessionContracts
+}
+
+/**
  * The onchain policies a change of `agent`'s session from `before` to `after` removes and adds: only those whose
- * configuration changed. Counters carry over either way: the session and the agent stay the same.
+ * configuration changed, so a move to new contracts swaps the guard in both slots. Namera's counters carry over either
+ * way: the session and the agent stay the same.
  *
  * @stability experimental
  * @category constructors
  * @since 0.0.0
  */
-export const diffSessions = (deployment: Deployment, agent: Hex, before: AgentSpec, after: AgentSpec): {
+export const diffSessions = (deployment: Deployment, agent: Hex, before: SessionTerms, after: SessionTerms): {
   readonly remove: ReadonlyArray<Policy.Policy>
   readonly add: ReadonlyArray<Policy.Policy>
 } => {
-  const old = compileSession(deployment, before, agent)
-  const next = compileSession(deployment, after, agent)
+  const old = compileSession(deployment, before.spec, agent, before.contracts)
+  const next = compileSession(deployment, after.spec, agent, after.contracts)
   const oldKeys = old.map(keyOf)
   const nextKeys = next.map(keyOf)
   return {
@@ -135,8 +154,8 @@ export const diffSessions = (deployment: Deployment, agent: Hex, before: AgentSp
 
 /**
  * The session `signer` signs in with `spec`'s policies until `validUntil` (Unix seconds), for the agent `agent`
- * (`agentKey`). Its permission id depends on `salt`: pass the same salt to build the same session again (Namera picks
- * a random one otherwise).
+ * (`agentKey`), on `contracts` (the deployment's current ones unless given). Its permission id depends on `salt`: pass
+ * the same salt to build the same session again (Namera picks a random one otherwise).
  *
  * @stability experimental
  * @category constructors
@@ -149,11 +168,12 @@ export const agentSession = (options: {
   readonly signer: Address
   readonly validUntil: number
   readonly salt?: Hex | undefined
+  readonly contracts?: SessionContracts | undefined
 }): Session.Session =>
   Session.from({
     signer: SessionKey.ecdsa(options.signer),
     validUntil: options.validUntil,
-    policies: compileSession(options.deployment, options.spec, options.agent),
+    policies: compileSession(options.deployment, options.spec, options.agent, options.contracts),
     // Every agent's gas goes through a paymaster: Alchemy's sponsorship on paper and Base, or Circle's for USDC. Smart
     // Sessions refuses a session's operation with one unless the session allows it.
     sponsored: true,
@@ -179,7 +199,7 @@ export const lockCalls = (session: Session.Session): ReadonlyArray<{ readonly to
 
 /**
  * The owner's calls that change `agent`'s locked session's policies from `before` to `after` (`diffSessions`), and the
- * session as it will be.
+ * session as it will be. A change to the current contracts from a session's earlier ones moves the agent to them.
  *
  * @stability experimental
  * @category encoding
@@ -188,7 +208,7 @@ export const lockCalls = (session: Session.Session): ReadonlyArray<{ readonly to
 export const changeCalls = (
   deployment: Deployment,
   grant: Grant.Grant,
-  change: { readonly agent: Hex; readonly before: AgentSpec; readonly after: AgentSpec }
+  change: { readonly agent: Hex; readonly before: SessionTerms; readonly after: SessionTerms }
 ) => {
   const update = Grant.updateCalls(grant, diffSessions(deployment, change.agent, change.before, change.after))
   return { calls: ownerCalls(update.calls), session: update.session }

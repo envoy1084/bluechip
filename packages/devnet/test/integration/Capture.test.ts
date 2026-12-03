@@ -1,5 +1,6 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { currentContracts } from "@bluechip/chain/Deployment"
 import { localDeployment } from "@bluechip/chain/deployments/Base"
 import { tokenOf } from "@bluechip/chain/market/Calls"
 import { gasPriceOracleAbi } from "@bluechip/chain/market/L1Fee"
@@ -21,7 +22,7 @@ layer(DevnetTest.layer)("the captured devnet", (it) => {
       const { anvil } = yield* Devnet
       const deployment = yield* ChainDeployment
       const addresses = {
-        ...deployment.contracts,
+        ...currentContracts(deployment),
         kyber: deployment.aggregators.kyber!.router,
         allowanceHolder: deployment.aggregators.zeroEx!.allowanceHolder,
         settler: deployment.aggregators.zeroEx!.settler,
@@ -47,7 +48,7 @@ layer(DevnetTest.layer)("the captured devnet", (it) => {
 
       const published = yield* chain.use("Catalogs.isCatalog", (client) =>
         client.readContract({
-          address: deployment.contracts.catalogs,
+          address: currentContracts(deployment).catalogs,
           abi: catalogsAbi,
           functionName: "isCatalog",
           args: [catalogOf(deployment)]
