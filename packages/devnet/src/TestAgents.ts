@@ -7,6 +7,7 @@
  */
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { sessionContracts } from "@bluechip/chain/Deployment"
 import { paymasterFor, paysInUsdc } from "@bluechip/chain/gas/Paymasters"
 import type { Call } from "@bluechip/chain/market/Calls"
 import { type Refusal, refusalFrom } from "@bluechip/chain/policies/Refusals"
@@ -190,14 +191,14 @@ export class TestAgents extends Context.Service<TestAgents, {
               return await bundler.waitForUserOperationReceipt({ hash, timeout: 30_000 })
             },
             catch: (cause) => {
-              const refusal = refusalFrom(deployment, cause)
+              const refusal = refusalFrom(deployment, sessionContracts(deployment), cause)
               return refusal === undefined
                 ? new DevnetError({ operation: "sending as the agent", cause })
                 : refused(refusal)
             }
           })
           if (receipt.success) return receipt
-          const refusal = refusalFrom(deployment, receipt.reason)
+          const refusal = refusalFrom(deployment, sessionContracts(deployment), receipt.reason)
           return yield* refusal === undefined
             ? new DevnetError({ operation: "sending as the agent", cause: receipt.reason ?? "reverted" })
             : refused(refusal)

@@ -5,6 +5,7 @@
  *
  * @since 0.0.0
  */
+import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { baseSepolia } from "viem/chains"
 import type { Deployment, Pool } from "../Deployment.ts"
 import { baseDeployment } from "./Base.ts"
@@ -74,7 +75,10 @@ export const sepoliaDeployment: Deployment = {
       logoUrl: stock?.logoUrl ?? null
     }
   }),
-  contracts: sepoliaAddresses.contracts,
+  contracts: {
+    current: "v1",
+    versions: { v1: { ...sepoliaAddresses.contracts, sessionHook: SessionHook.addressV1 } }
+  },
   explorerUrl: "https://sepolia.basescan.org",
   paper: {
     operator: sepoliaAddresses.operator,

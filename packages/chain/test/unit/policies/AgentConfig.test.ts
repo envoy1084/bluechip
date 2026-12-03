@@ -1,4 +1,5 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+import { currentContracts } from "@bluechip/chain/Deployment"
 import { agentInit } from "@bluechip/chain/policies/AgentConfig"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
 import { Price, Shares, Usdc } from "@bluechip/domain/market/Units"
@@ -47,7 +48,7 @@ describe("agentInit", () => {
       maxCashIn: 100_000_000n,
       dailyCash: 0n,
       ruleSets: [{
-        ruleSet: base.contracts.standardRules,
+        ruleSet: currentContracts(base).standardRules,
         rules: concat([
           encodePacked(["uint8", "uint16", "uint128", "uint128"], [1, 32, 5n * 10n ** 18n, 100n * 10n ** 18n]),
           encodePacked(["uint8", "uint16", "uint16", "uint16"], [2, 4, 100, 50]),

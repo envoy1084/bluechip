@@ -30,7 +30,7 @@ import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { events as eventsTable } from "../../platform/eventlog/tables.ts"
 import { BatchesWavesSent, count, GasPaid, record, UserOpsResent } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
-import type { SessionRow } from "../agents/AgentSessions.ts"
+import { contractsOf, type SessionRow } from "../agents/AgentSessions.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
 import { GasPolicy } from "../gas/GasPolicy.ts"
 import { Sender } from "../sending/Sender.ts"
@@ -391,7 +391,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     }
     if (sent._tag === "Failure") {
       // Refused at the door (nothing was spent): said as the policy that refused it when one did.
-      const refusal = refusalFrom(deployment, sent.failure.cause)
+      const refusal = refusalFrom(deployment, contractsOf(context.session), sent.failure.cause)
       yield* gas.release(gasKeyOf(first))
       yield* Effect.logWarning(
         `Intents ${rows.map((row) => row.id)}: the bundler refused the agent's operation`,

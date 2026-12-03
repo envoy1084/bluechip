@@ -11,7 +11,7 @@ import type { PolicyId } from "@bluechip/domain/policies/AgentSpec"
 import * as GasPolicy from "@namera-ai/contracts/GasPolicy"
 import * as RateLimitPolicy from "@namera-ai/contracts/RateLimitPolicy"
 import { type Abi, type Address, decodeErrorResult, type Hex, isAddressEqual, parseAbi, zeroAddress } from "viem"
-import type { Deployment } from "../Deployment.ts"
+import type { Deployment, SessionContracts } from "../Deployment.ts"
 import { standardRulesAbi, tradeGuardAbi } from "./Deployed.ts"
 import { RULES } from "./Rules.ts"
 
@@ -93,13 +93,14 @@ const stockNamed = (deployment: Deployment, value: unknown) =>
     ?.symbol ?? null
 
 /**
- * Why a policy of `deployment` refused an operation, from revert data; `undefined` when something else reverted.
+ * Why a policy of a session on `contracts` refused an operation, from revert data; `undefined` when something else
+ * reverted. The guard is the session's own, which may be an earlier version than the deployment's current one.
  *
  * @stability unstable
  * @category refusals
  * @since 0.0.0
  */
-export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefined => {
+export const refusalOf = (deployment: Deployment, contracts: SessionContracts, data: Hex): Refusal | undefined => {
   // Smart Sessions refusing a session's policy, and SessionHook wrapping an execution policy's revert.
   const session = decode(sessionErrors, data)
   if (session === undefined) return undefined
@@ -110,7 +111,7 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
       { readonly address: Address; readonly policy: PolicyId; readonly message: string }
     > = [
       {
-        address: deployment.contracts.tradeGuard,
+        address: contracts.tradeGuard,
         policy: "trade",
         message:
           "Not a trade it may make: another stock or venue, the other direction, or over its most at once or a day."
@@ -123,7 +124,7 @@ export const refusalOf = (deployment: Deployment, data: Hex): Refusal | undefine
       ? undefined
       : { policy: refused.policy, error: null, stock: null, message: refused.message }
   }
-  if (!isAddressEqual(policy, deployment.contracts.tradeGuard) || reason === undefined) return undefined
+  if (!isAddressEqual(policy, contracts.tradeGuard) || reason === undefined) return undefined
 
   const found = decode([...tradeGuardAbi, ...standardRulesAbi] as Abi, reason)
   if (found === undefined) return undefined
@@ -163,7 +164,11 @@ const SESSION_REFUSAL = /0x(?:3b577361|ee276506)[0-9a-fA-F]*/
  * @category refusals
  * @since 0.0.0
  */
-export const refusalFrom = (deployment: Deployment, failure: unknown): Refusal | undefined => {
+export const refusalFrom = (
+  deployment: Deployment,
+  contracts: SessionContracts,
+  failure: unknown
+): Refusal | undefined => {
   const seen = new Set<unknown>()
   const visit = (at: unknown): Refusal | undefined => {
     if (at === undefined || at === null || seen.has(at)) return undefined
@@ -180,7 +185,7 @@ export const refusalFrom = (deployment: Deployment, failure: unknown): Refusal |
       : [fields.data, fields.message].filter((text) => typeof text === "string")
     for (const text of texts) {
       const found = SESSION_REFUSAL.exec(text as string)?.[0]
-      if (found !== undefined) return refusalOf(deployment, found as Hex)
+      if (found !== undefined) return refusalOf(deployment, contracts, found as Hex)
     }
     return typeof at === "string" ? undefined : visit(fields.reason) ?? visit(fields.cause)
   }

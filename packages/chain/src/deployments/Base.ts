@@ -7,6 +7,7 @@
  *
  * @since 0.0.0
  */
+import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { base } from "viem/chains"
 import type { Deployment, Stock } from "../Deployment.ts"
 import {
@@ -225,7 +226,21 @@ export const baseDeployment: Deployment = {
     gasPriceOracle: "0x420000000000000000000000000000000000000F"
   },
   stocks,
-  contracts: { catalogs, tradeGuard, standardRules, slipstreamVenue, kyberVenue, zeroExVenue, recoveryDelayPolicy },
+  contracts: {
+    current: "v1",
+    versions: {
+      v1: {
+        catalogs,
+        tradeGuard,
+        standardRules,
+        sessionHook: SessionHook.addressV1,
+        slipstreamVenue,
+        kyberVenue,
+        zeroExVenue,
+        recoveryDelayPolicy
+      }
+    }
+  },
   explorerUrl: "https://basescan.org",
   paper: null
 }

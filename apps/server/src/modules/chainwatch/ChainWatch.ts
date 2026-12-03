@@ -8,6 +8,7 @@
 // duplicates fall to the facts' unique key. New accounts join within seconds: their chunk is subscribed again and
 // their recent blocks backfilled.
 import { ChainClient } from "@bluechip/chain/ChainClient"
+import { currentContracts } from "@bluechip/chain/Deployment"
 import { recoveryDelayPolicyAbi } from "@bluechip/chain/policies/Deployed"
 import { fromRaw } from "@bluechip/chain/Units"
 import type { Address } from "@bluechip/domain/Ids"
@@ -88,7 +89,7 @@ const session = Effect.gen(function*() {
   const facts = yield* ChainFacts
   const { chunkSize, url } = yield* settings
   const { usdc } = chain.deployment
-  const policy = chain.deployment.contracts.recoveryDelayPolicy
+  const policy = currentContracts(chain.deployment).recoveryDelayPolicy
 
   const socket = yield* LogSocket.open(url)
   const head = chain.use("read the head", (client) => client.getBlockNumber({ cacheTime: 0 }))

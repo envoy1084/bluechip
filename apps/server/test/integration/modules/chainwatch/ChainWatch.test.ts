@@ -1,4 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { currentContracts } from "@bluechip/chain/Deployment"
 import { recoveryDelayPolicyAbi } from "@bluechip/chain/policies/Deployed"
 import { Devnet } from "@bluechip/devnet/Devnet"
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
@@ -205,7 +206,7 @@ layer(
         const accounts = yield* TestAccounts
         const { address, userId } = yield* accounts.make()
         const callHash: Hex = `0x${"5e".repeat(32)}`
-        const policy = deployment.contracts.recoveryDelayPolicy
+        const policy = currentContracts(deployment).recoveryDelayPolicy
         const started = yield* DateTime.now
         yield* Effect.forkScoped(watch)
         yield* accounts.awaitWatch(started)

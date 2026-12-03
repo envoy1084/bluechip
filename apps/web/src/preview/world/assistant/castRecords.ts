@@ -86,6 +86,7 @@ export const agentOf = (mint: Mint, agent: CastAgent, status?: AgentStatus): Age
       specOf({ ...agent, preset: agent.preset === "active" ? "balanced" : "active" }) :
       null,
     lockedUntil: live ? DateTime.add(created, { days: 90 }) : null,
+    upgrade: null,
     createdAt: created
   })
 }
@@ -107,6 +108,7 @@ export const draftedAgent = (
     scope: scopeOf(specOf(draft).policies),
     pendingSpec: null,
     lockedUntil: status === "draft" ? null : DateTime.add(mint.at(0), { days: 90 }),
+    upgrade: null,
     createdAt: mint.at(0.1)
   })
 

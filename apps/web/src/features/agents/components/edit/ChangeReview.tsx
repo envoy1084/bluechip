@@ -66,6 +66,12 @@ export function ChangeReview(
             `Overall this gives ${agent.name} more room. Every change is locked on Base with Face ID and applies once it lands.` :
             "Overall this only narrows what it can do. Every change is locked on Base with Face ID and applies once it lands."}
         </p>
+        {agent.upgrade !== null && (
+          <p className="flex items-start gap-1.5 border-t border-g-100 px-[18px] py-3.5 text-label text-g-600">
+            <Icon name="info" size={14} className="mt-0.5 shrink-0" />
+            Moves it to the latest rules engine.
+          </p>
+        )}
       </div>
 
       <AgentAtAGlance spec={spec} nameOf={nameOf} lockedLine="These changes aren't locked yet" />

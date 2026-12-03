@@ -109,6 +109,7 @@ const agentRecord = (agent: CastAgent, now: Date) => {
     scope: scopeOf(spec.policies),
     pendingSpec: null,
     lockedUntil: minutesAgo(now, -(90 - agent.ageDays) * 24 * 60),
+    upgrade: null,
     createdAt: minutesAgo(now, agent.ageDays * 24 * 60)
   })
 }

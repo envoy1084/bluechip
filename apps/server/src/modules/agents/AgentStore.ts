@@ -1,3 +1,4 @@
+import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import { LimitReached, NotFound } from "@bluechip/domain/Errors"
@@ -37,9 +38,9 @@ export type AgentRow = typeof agents.$inferSelect
 
 /**
  * An agent as the API returns it, from its row and its sessions: the policies in force (a draft's are the ones it will
- * lock) and a change on its way.
+ * lock), a change on its way, and whether its session runs on contracts older than `currentVersion`.
  */
-const toAgent = (row: AgentRow, sessions: ReadonlyArray<SessionRow>): Agent => {
+const toAgent = (row: AgentRow, sessions: ReadonlyArray<SessionRow>, currentVersion: string): Agent => {
   const current = sessions.find((session) => session.id === row.currentSessionId)
   const pending = sessions.find((session) => session.id === row.pendingSessionId)
   const inForce = current ?? pending!
@@ -54,6 +55,9 @@ const toAgent = (row: AgentRow, sessions: ReadonlyArray<SessionRow>): Agent => {
     spec: inForce.spec,
     pendingSpec: current !== undefined && pending !== undefined ? pending.spec : null,
     lockedUntil: current?.validUntil ?? null,
+    upgrade: current === undefined || current.contractsVersion === currentVersion
+      ? null
+      : { from: current.contractsVersion, to: currentVersion },
     createdAt: row.createdAt
   })
 }
@@ -139,6 +143,7 @@ export class AgentStore extends Context.Service<AgentStore, {
       const audit = yield* AuditLog
       const sessions = yield* AgentSessions
       const analytics = yield* Analytics
+      const deployment = yield* ChainDeployment
 
       const create = Effect.fn("AgentStore.create")(function*(owner: Owner, input: {
         readonly name: string
@@ -228,7 +233,9 @@ export class AgentStore extends Context.Service<AgentStore, {
           .where(and(eq(agents.userId, owner.id as `user_${string}`), ne(agents.status, "removed")))
           .orderBy(asc(agents.createdAt)).pipe(Effect.orDie)
         const all = yield* sessions.ofAgents(rows.map((row) => row.id))
-        return rows.map((row) => toAgent(row, all.filter((session) => session.agentId === row.id)))
+        return rows.map((row) =>
+          toAgent(row, all.filter((session) => session.agentId === row.id), deployment.contracts.current)
+        )
       })
 
       const running = Effect.fn("AgentStore.running")(function*(owner: Owner, paused: boolean) {
@@ -255,7 +262,7 @@ export class AgentStore extends Context.Service<AgentStore, {
       )
 
       const agentOf = Effect.fn("AgentStore.toAgent")(function*(row: AgentRow) {
-        return toAgent(row, yield* sessions.ofAgents([row.id]))
+        return toAgent(row, yield* sessions.ofAgents([row.id]), deployment.contracts.current)
       })
 
       // The agents' metrics for a move from `row` to `updated`: a lock that landed or failed, or a change of life.

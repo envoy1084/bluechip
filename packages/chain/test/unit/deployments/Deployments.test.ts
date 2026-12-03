@@ -1,4 +1,5 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+import { currentContracts } from "@bluechip/chain/Deployment"
 import { assert, describe, it } from "@effect/vitest"
 
 describe("deployments", () => {
@@ -9,7 +10,7 @@ describe("deployments", () => {
       deployment.exchange.factory,
       deployment.exchange.router,
       deployment.exchange.quoter,
-      ...Object.values(deployment.contracts),
+      ...Object.values(currentContracts(deployment)),
       ...[deployment.hopTokens.weth, deployment.hopTokens.cbBtc].flatMap((hop) => [hop.token, hop.usdcPool.address]),
       ...deployment.stocks.flatMap((stock) => [
         stock.token,

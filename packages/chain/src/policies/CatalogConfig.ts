@@ -22,7 +22,7 @@ import {
   size,
   zeroAddress
 } from "viem"
-import type { Deployment, Stock } from "../Deployment.ts"
+import { currentContracts, type Deployment, type Stock } from "../Deployment.ts"
 import { configPointer } from "./ConfigStore.ts"
 
 /**
@@ -188,7 +188,8 @@ const pools = (deployment: Deployment): ReadonlyArray<Hex> => {
  * @since 0.0.0
  */
 export const catalogInit = (deployment: Deployment): CatalogInit => {
-  const { aggregators, contracts, exchange } = deployment
+  const { aggregators, exchange } = deployment
+  const contracts = currentContracts(deployment)
   const venues: Array<CatalogVenue> = [{
     venue: "pools",
     adapter: contracts.slipstreamVenue,
@@ -385,7 +386,7 @@ export const packCatalog = (init: PackedCatalog): Hex => {
  * @since 0.0.0
  */
 export const catalogOf = (deployment: Deployment): Address =>
-  configPointer(deployment.contracts.catalogs, packCatalog(catalogInit(deployment)))
+  configPointer(currentContracts(deployment).catalogs, packCatalog(catalogInit(deployment)))
 
 /**
  * The catalog's index of `venue` on the network, `null` where it has none.
