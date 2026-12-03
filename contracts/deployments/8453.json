@@ -1,0 +1,215 @@
+{
+  "chainId": 8453,
+  "contracts": {
+    "bluechip.agent-configs.v0": {
+      "artifact": "AgentConfigs.sol:AgentConfigs",
+      "args": "0x00000000000000000000000090dd16960ffa37c05b13821939086e2268f8a44a",
+      "address": "0x80AcddE695187A91752B8907c34329B591017d59",
+      "salt": "0x4da9d473a7237d7e164714dd9065e8993fa9e1968c536c103c3e9123b509a3ff",
+      "initcodeHash": "0x16dba50c9eaac961604307f81d7556851770cd65a2d564512ff68c789a001146",
+      "runtimeCodeHash": "0x5cc98bfc5108450299b3d0d3caf4e3969ec124f8ca71c90547da2e212c89d401",
+      "transaction": {
+        "transactionHash": "0x8b083866d82e454886d2484160c271db99b334d572bd8d3901c8b9e9e983e64e",
+        "blockNumber": 65692801,
+        "blockHash": "0xd969d1fff29849f12133773e31744f3fc55e922c45920a18e62b30506ca78fd7",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.bps-fee.v0": {
+      "artifact": "BpsFee.sol:BpsFee",
+      "args": "0x",
+      "address": "0x4904AeAd59A7f8A856e1C25946D388a2a0842aB8",
+      "salt": "0x8786be34a56bafbaea43c8cf94567b1ebf25484c518069e72a4ac1a1d411da01",
+      "initcodeHash": "0x180314dd63364db56e379b75f4fce2b4474a225ae5c7ce70f6f824556968fa40",
+      "runtimeCodeHash": "0x1287ea9b3ea1ec0c76245d4a28031115b7b0a8d01eba26e108576398b0cfb7aa",
+      "transaction": {
+        "transactionHash": "0x09f7c4b489f0fbde7b3343e1cd023e293eaec09c0cb840d1ecc7166fd10b70ec",
+        "blockNumber": 65692978,
+        "blockHash": "0x71f1018015599fc3e1ab642ada746ce9f33544dc83b3f49610e31c5a54f318a8",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.catalogs.v0": {
+      "artifact": "Catalogs.sol:Catalogs",
+      "args": "0x",
+      "address": "0x90DD16960FFA37C05b13821939086E2268f8a44a",
+      "salt": "0x57fff48a795c2efbddec204b6c7c905daf02f957b100cf3f62fd33512362e480",
+      "initcodeHash": "0xdbbdf00eaedbe4e7d55eb0a181ee4cb40ee7be80d57c272981ceb76c50579509",
+      "runtimeCodeHash": "0x6a24921f593a8405061943be6c04e7dbf46b49292947c5f543ee60734ac5274d",
+      "transaction": {
+        "transactionHash": "0x1bacda81e306c9d262d4c38295007392062b253504ca773af49c3f14ab633cfc",
+        "blockNumber": 65692780,
+        "blockHash": "0x7200e3084eedea13a67b13a920fb82c492eef38b0273e564b3bbed1f2a58e1dd",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.kyber-venue.v0": {
+      "artifact": "KyberVenue.sol:KyberVenue",
+      "args": "0x",
+      "address": "0x480d9e05BCAB56E1DEC7248168703D720432CC5A",
+      "salt": "0xf54d8c893c1be0ed609f461a1f90d3ca6b8dbe2bc35dd0209edcb8e521c6c221",
+      "initcodeHash": "0xcd134378eb3389ee2e6dec8a5837f95e612604f65f6efe6893911929f1a5ccb0",
+      "runtimeCodeHash": "0x123ed3955bd83731a737b578a36234c1185e9f74f47634a996af4615e90e26d4",
+      "transaction": {
+        "transactionHash": "0x1ec706ec7cb05646d10d60e40899a5635ef381555249405695c0fabd3f09c94a",
+        "blockNumber": 65692913,
+        "blockHash": "0x577d08b259acdf980e3ffafde7973f0d674de0788ed82bd732cc31844ee53db7",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.pricing.v0": {
+      "artifact": "Pricing.sol:Pricing",
+      "args": "0x",
+      "address": "0x07e82831f8d6bC9252589991d7790963469F4AF9",
+      "salt": "0x8ed6642a6b1e89403023295fe738181a89e6b4731e19b570fb10a6452a27c688",
+      "initcodeHash": "0xc33f93ccc17337a7a28969c1f42d5b54a74ac9c260a3e1b4ec70cc559033f846",
+      "runtimeCodeHash": "0xc1dd1ce0c7699629ea5dd2ea0da38995ba6d21d2ebe21d9625a19dff25e36962",
+      "transaction": {
+        "transactionHash": "0x12b51afc260daf8e12ac367336456e0fb8662f2a6da78c9a6800faca4c4f03c2",
+        "blockNumber": 65692830,
+        "blockHash": "0x87fc3f4bbae8dffe201dcacb1783dc40fb6cfec35deb6949d286c51144fbaade",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.recovery-delay-policy.v0": {
+      "artifact": "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
+      "args": "0x00000000000000000000000032651a86c9da0c494f6de9f0a681c5f083f999f4",
+      "address": "0x0B32C87EAE4a29D110d932B6091E9b2Bb6Da461c",
+      "salt": "0xa3a001317632989f4eb05e36bafaee222e0f15d653add560669aba20d7c5d783",
+      "initcodeHash": "0x8c22a87a25ad0590aa51eb3fe416b99a3bd45d1179ce40915710a289fd8bb5c1",
+      "runtimeCodeHash": "0xde897ff9bfde20ae9a6090b77c6a67d235ac584bb3f06fee9a48b9b746884c5e",
+      "transaction": {
+        "transactionHash": "0xd986e606282d71f45d27a7f201aea94e20c818d1c2d2c7e6620dde441e9a35c0",
+        "blockNumber": 65692960,
+        "blockHash": "0xdd95242fafba0cdcfc8ab6bba26a566a8eb9a3dbf29f3e99ea2a916973119125",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.slipstream-venue.v0": {
+      "artifact": "SlipstreamVenue.sol:SlipstreamVenue",
+      "args": "0x",
+      "address": "0xb7be6374f57badE25a4827413d3Fe2732e52d5BC",
+      "salt": "0xf5c1fc8ad24a5fe769fb44386aace027f7b57a07603d27aa6f3be5f0888a1b02",
+      "initcodeHash": "0x4ce34ee9afa83d42471baff9dbce36d99bff01b0d72219ba6abfcefc0f800ae8",
+      "runtimeCodeHash": "0x26daec8c5c37a3acb33ee20f74197fdb04c602acc8ad1b2af40352d7f03ba834",
+      "transaction": {
+        "transactionHash": "0x108aab1159d32f9619caf487036050528caa7aa76452744e3df25fa4a7ac3d49",
+        "blockNumber": 65692894,
+        "blockHash": "0x2c15e1161d3b0da95340b354e92547a91ab91f6d95054bc5384d936031b4fc50",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.standard-rules.v0": {
+      "artifact": "StandardRules.sol:StandardRules",
+      "args": "0x",
+      "address": "0x76821CF6b2D5885C71F357E0282b559b7eD8CE93",
+      "salt": "0x3e1e28eb209a3d3ff2551e5059120f9bc75430873dbd3c95a93ca55b397103f2",
+      "initcodeHash": "0x1d9ee0d376a0c376b5f997544e2afb4e4b92062e386816dd8442f6a17a7e57f1",
+      "runtimeCodeHash": "0xcbb3153d12b88443eec5c022316fc524eb214b65d862c031d21323cc402e8a6b",
+      "transaction": {
+        "transactionHash": "0x7419fe53f897447379ecaa1b1b3bc1b2f67532181d8c78b0e6e12e8c41ec46eb",
+        "blockNumber": 65692869,
+        "blockHash": "0x6aba9f47cf22ae58a21dbd10dd170be9b07446f86b941b69c859d3ecb88888a5",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.trade-guard.v0": {
+      "artifact": "TradeGuard.sol:TradeGuard",
+      "args": "0x00000000000000000000000080acdde695187a91752b8907c34329b591017d5900000000000000000000000007e82831f8d6bc9252589991d7790963469f4af9000000000000000000000000c4a0d4db5f4f51e19f4d164389dbdd35c9743519",
+      "address": "0x51438Fac3DE15641F92178464bb18FDC08854B42",
+      "salt": "0x1844d1ee403545427ea2eae43cfc9055618f085e399036c3a69c7f69296f2db6",
+      "initcodeHash": "0xe46aa0618eab0811951239e74e500d00662e43c1b33ab3dd51506b4a52ba03ff",
+      "runtimeCodeHash": "0x1fe1624a6aa46e926aedc53936a09a474091de68c22dd81da89e59de30c8c972",
+      "transaction": {
+        "transactionHash": "0x595333a893101e0d368ca471d9b7133e0f8ac088a2db7ab5ed1f6e1fd3d51dcd",
+        "blockNumber": 65692847,
+        "blockHash": "0xc08a720d113730ebcd3465ecdeb89ac353cb084c677aad0cb18608d1c3e78418",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    },
+    "bluechip.zerox-venue.v0": {
+      "artifact": "ZeroExVenue.sol:ZeroExVenue",
+      "args": "0x",
+      "address": "0xf0b604A1F70005A52b7a9DDfb46A3426B675F5c7",
+      "salt": "0x62c7f77da27a34a7045a76b96ea96379ef3c8e0f886fb404c5f6b2690b1259ec",
+      "initcodeHash": "0x0345009b852062a0375943cdb6179064c0d5cfc0228838ab970a7f68c4b024a9",
+      "runtimeCodeHash": "0xe5b3f9179e54675546a316c8030db51184f1ef050cf0c530c59b51ad8c6b7441",
+      "transaction": {
+        "transactionHash": "0xa4c1d59a34cd31e590096752f51d690e16bca848f6efef82902e65e8127fb0fc",
+        "blockNumber": 65692942,
+        "blockHash": "0xf3bb0782813f1243acd5dc1a87ff28199048690b389c3c508f5acbc3d7aa1dfb",
+        "deployer": "0x4f4b3b6392cb7fd88f98733d6e8562c2e28554c0"
+      },
+      "source": {
+        "commit": "058be5495574387613744e6fc4277d2617c3f6fd",
+        "compiler": "0.8.38+commit.1835d247",
+        "evmVersion": "cancun",
+        "optimizerRuns": 1000000,
+        "viaIR": true
+      }
+    }
+  }
+}
