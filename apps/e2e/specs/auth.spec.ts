@@ -40,7 +40,7 @@ test.describe("sign up", () => {
     await page.getByRole("button", { name: "Create account with Face ID" }).click()
 
     await expect(page.getByRole("heading", { name: "Your account is ready" })).toBeVisible()
-    await expect(page.getByText("Passkey saved with Face ID")).toBeVisible()
+    await expect(page.getByRole("img", { name: "Passkey saved" })).toBeVisible()
     await expect(page.getByText(/^0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}$/)).toBeVisible()
     expect(await authenticator.credentials()).toHaveLength(1)
 

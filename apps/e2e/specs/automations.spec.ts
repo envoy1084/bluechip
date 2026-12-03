@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test.ts"
-import { createAgent } from "../utils/agents.ts"
+import { createAgent, startAgent } from "../utils/agents.ts"
 import { saveOwn, sentence, WEEKLY } from "../utils/automations.ts"
 
 test.describe("automations list", () => {
@@ -231,9 +231,7 @@ test.describe("an agent's automations", () => {
   })
 
   test("a Weekly buyer's review shows its weekly buy, and Done lists it saved", async ({ page, funded: _funded }) => {
-    await page.goto("/agents/new")
-    await page.getByRole("radio", { name: /^Weekly buyer/ }).click()
-    await page.getByRole("button", { name: "Continue" }).click()
+    await startAgent(page, "Weekly buyer")
     await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
     await page.getByRole("button", { name: "Review" }).click()
 
@@ -247,9 +245,7 @@ test.describe("an agent's automations", () => {
   })
 
   test("a default switched off isn't saved", async ({ page, funded: _funded }) => {
-    await page.goto("/agents/new")
-    await page.getByRole("radio", { name: /^Weekly buyer/ }).click()
-    await page.getByRole("button", { name: "Continue" }).click()
+    await startAgent(page, "Weekly buyer")
     await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
     await page.getByRole("button", { name: "Review" }).click()
 
@@ -261,9 +257,7 @@ test.describe("an agent's automations", () => {
   })
 
   test("a default changed on the review is saved as changed", async ({ page, funded: _funded }) => {
-    await page.goto("/agents/new")
-    await page.getByRole("radio", { name: /^Weekly buyer/ }).click()
-    await page.getByRole("button", { name: "Continue" }).click()
+    await startAgent(page, "Weekly buyer")
     await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
     await page.getByRole("button", { name: "Review" }).click()
 

@@ -114,20 +114,21 @@ test.describe("policy change cards", () => {
     await expect(card.getByText("Removed", { exact: true })).toBeVisible()
   })
 
-  test("a draft is removed right away, with nothing to sign", async ({ page, funded: _funded, replies }) => {
+  test("a draft is removed once you confirm, with nothing to sign", async ({ page, funded: _funded, replies }) => {
     const draft = await draftAppleWeekly(page, replies)
     const href = await draft.getByRole("link", { name: "Customize" }).getAttribute("href")
     const agentId = new URL(href!, page.url()).searchParams.get("draft")!
-
     await ask(page, replies, {
       to: unique("Actually, remove that draft"),
-      rounds: [[{ call: "removeAgent", params: { agentId } }], [{ text: "Removed." }]]
+      rounds: [[{ call: "removeAgent", params: { agentId } }], [{ text: "Confirm on the card to remove it." }]]
     })
+    const card = page.getByRole("region", { name: "Remove" })
+    await expect(card.getByText("It was never live, so no Face ID is needed.")).toBeVisible()
 
-    const card = page.getByRole("region", { name: "Removal" })
+    await card.getByRole("button", { name: "Remove Apple weekly" }).click()
+
     await expect(card.getByRole("heading", { name: "Apple weekly is removed" })).toBeVisible()
-    await expect(card.getByText("It was a draft, so it was removed right away. Nothing was onchain.")).toBeVisible()
-    await expect(card.getByRole("button")).toHaveCount(0)
+    await expect(card.getByText("It was a draft, so nothing changed onchain.")).toBeVisible()
   })
 })
 

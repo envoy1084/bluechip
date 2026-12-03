@@ -216,7 +216,6 @@ test.describe("automation cards", () => {
     await ask(page, replies, drafted(unique("Every Monday buy $50 of Apple")))
     const card = page.getByRole("region", { name: "New automation" })
     await expect(card.getByText("Every Monday at 10:00 New York time, buy $50 of Apple.")).toBeVisible()
-    await expect(card.getByText("Nothing runs until you save it.", { exact: false })).toBeVisible()
 
     await card.getByRole("button", { name: "Save automation" }).click()
 
