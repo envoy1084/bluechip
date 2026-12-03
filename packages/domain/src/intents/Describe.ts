@@ -62,7 +62,11 @@ export const describeDecision = (decision: Decision): string => {
     case "OverLargestTrade":
       return `Over its ${formatDollars(decision.maxPerTrade)} limit, so it needs your approval.`
     case "Ask":
-      return "It asks you first on every trade."
+      return decision.because === "owner" ?
+        "It's your own trade, so it waits for your Face ID." :
+        decision.because === "automation" ?
+        "Its automation asks you before it trades." :
+        "Held for your approval: this chat read text from outside bluechip, which could have asked for it."
     case "Refused":
       return `Blocked by ${policyOf(decision.policy).title}. ${decision.message}`
     case "Wait": {

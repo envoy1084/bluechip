@@ -358,7 +358,7 @@ const STORIES: ReadonlyArray<Story> = [
     side: "buy",
     dollars: 760,
     status: "expired",
-    decision: () => ({ _tag: "Ask" }),
+    decision: () => ({ _tag: "Ask", because: "automation" }),
     daysAgo: 12,
     heavyOnly: true,
     source: "automation"

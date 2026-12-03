@@ -95,7 +95,7 @@ export const RULES: ReadonlyArray<RuleBinding> = [
       return concat([u128(minPerTrade * USDC_TO_USD18), u128(maxPerTrade * USDC_TO_USD18)])
     },
     errors: {
-      TooSmall: () => "Smaller than the smallest trade it makes.",
+      TooSmall: () => "Smaller than the smallest trade it makes. A buy counts the shares it gets, after fees.",
       OverTradeSize: (stock) => `More ${stock} at once than it trades on its own.`
     }
   },

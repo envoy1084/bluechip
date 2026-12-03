@@ -46,7 +46,15 @@ export const decisionFacts = (decision: Decision, timeZone = localTimeZone()): D
         wouldPass: `A trade of ${dollars(decision.maxPerTrade)} or less goes without asking you.`
       }
     case "Ask":
-      return { policy: null, limit: "It asks you before every trade.", wouldPass: null }
+      return {
+        policy: null,
+        limit: decision.because === "owner" ?
+          "Your own trades always wait for your Face ID." :
+          decision.because === "automation" ?
+          "Its automation asks you before it trades." :
+          "Held because this chat read text from outside bluechip, which could have asked for the trade.",
+        wouldPass: decision.because === "outsideText" ? "Asked for in a new chat, it goes by the agent's rules." : null
+      }
     case "Refused":
       return {
         policy: policyOf(decision.policy).title,

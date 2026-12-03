@@ -22,10 +22,10 @@ describe("decisionText", () => {
         expected: "Over its $100 limit, so it needs your approval."
       },
       {
-        name: "asks first",
-        decision: { _tag: "Ask" },
+        name: "an automation that asks first",
+        decision: { _tag: "Ask", because: "automation" },
         besideStatus: false,
-        expected: "It asks you first on every trade."
+        expected: "Its automation asks you before it trades."
       },
       {
         name: "refused",

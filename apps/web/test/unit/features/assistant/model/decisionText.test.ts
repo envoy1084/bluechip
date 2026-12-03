@@ -22,9 +22,18 @@ describe("decisionFacts", () => {
         }
       },
       {
-        name: "asks first",
-        decision: { _tag: "Ask" },
-        expected: { policy: null, limit: "It asks you before every trade.", wouldPass: null }
+        name: "held after the chat read text from outside bluechip",
+        decision: { _tag: "Ask", because: "outsideText" },
+        expected: {
+          policy: null,
+          limit: "Held because this chat read text from outside bluechip, which could have asked for the trade.",
+          wouldPass: "Asked for in a new chat, it goes by the agent's rules."
+        }
+      },
+      {
+        name: "an automation that asks first",
+        decision: { _tag: "Ask", because: "automation" },
+        expected: { policy: null, limit: "Its automation asks you before it trades.", wouldPass: null }
       },
       {
         name: "refused by a rule with a way through",

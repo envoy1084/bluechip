@@ -214,7 +214,10 @@ export const sampleDraft = (kind: NotificationKind, cast: Cast, when: Date, n: n
     case "approvalExpiring": {
       const agent = agentOf(cast, ["asking"])
       const leg: Leg = { symbol: agent.stocks[1] ?? agent.stocks[0]!, side: "sell", amount: { usdc: usdc(120) } }
-      return notificationOfExpiring(intentOf(n, at, agent, leg, "needsApproval", { _tag: "Ask" }), names(agent))
+      return notificationOfExpiring(
+        intentOf(n, at, agent, leg, "needsApproval", { _tag: "Ask", because: "automation" }),
+        names(agent)
+      )
     }
     case "automationFired": {
       const automation = automationOf(cast, ["weeklyBuy", "rebalance"])

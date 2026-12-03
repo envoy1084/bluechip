@@ -242,8 +242,8 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     return done
   })
 
-  // An intent that asks you first (an automation's, or one proposing your own trade) goes to your approvals; an
-  // agent's is cancelled instead when the agent can't trade.
+  // An intent that asks you first (your own, an automation's that asks, or one the assistant held after reading text
+  // from outside bluechip) goes to your approvals; an agent's is cancelled instead when the agent can't trade.
   const ask = Effect.fnUntraced(function*(row: IntentRow) {
     if (row.status !== "proposed") return done
     if (row.agentId !== null && !(yield* agentStore.tradingState(row.agentId)).canTrade) {
@@ -251,7 +251,8 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
       return done
     }
     const deciding = yield* intents.advance(row, { _tag: "Decide" })
-    yield* intents.advance(deciding, { _tag: "Decided", decision: { _tag: "Ask" } }, {
+    const because = row.executor === "owner" ? "owner" : row.source === "automation" ? "automation" : "outsideText"
+    yield* intents.advance(deciding, { _tag: "Decided", decision: { _tag: "Ask", because } }, {
       expiresAt: DateTime.add(yield* DateTime.now, { hours: 6 })
     })
     return done

@@ -16,7 +16,21 @@ describe("describeDecision", () => {
       decision: { _tag: "OverLargestTrade", maxPerTrade: Usdc.make(500_000_000n) },
       expected: "Over its $500 limit, so it needs your approval."
     },
-    { name: "asks first", decision: { _tag: "Ask" }, expected: "It asks you first on every trade." },
+    {
+      name: "your own trade",
+      decision: { _tag: "Ask", because: "owner" },
+      expected: "It's your own trade, so it waits for your Face ID."
+    },
+    {
+      name: "an automation that asks first",
+      decision: { _tag: "Ask", because: "automation" },
+      expected: "Its automation asks you before it trades."
+    },
+    {
+      name: "held after the chat read text from outside bluechip",
+      decision: { _tag: "Ask", because: "outsideText" },
+      expected: "Held for your approval: this chat read text from outside bluechip, which could have asked for it."
+    },
     {
       name: "refused by a rule",
       decision: {

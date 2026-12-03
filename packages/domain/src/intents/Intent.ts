@@ -5,6 +5,7 @@
  *
  * @since 0.0.0
  */
+import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { AgentId, IntentId, SigningRequestId, TradeId } from "../Ids.ts"
@@ -110,9 +111,26 @@ export const WaitReason = Schema.Literals([
 export type WaitReason = typeof WaitReason.Type
 
 /**
+ * Why a trade waits for your approval whatever its agent's rules allow: it's your own (`owner`), its automation asks
+ * first (`automation`), or the assistant's turn read text from outside bluechip (a web search, an agent's journal) that
+ * could have asked for it (`outsideText`).
+ *
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.0
+ */
+export const AskReason = Schema.Literals(["owner", "automation", "outsideText"])
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type AskReason = typeof AskReason.Type
+
+/**
  * What the pipeline decided: the agent may send it (with the gas the simulation needs), it is bigger than the agent's
- * largest trade (your Face ID), it asks you first (an automation that asks, or one proposing your own trade: your
- * Face ID), a policy refused it, it has to wait, your plan's limit for it is reached (`Limited`), or bluechip has
+ * largest trade (your Face ID), it asks you first (`AskReason`: your Face ID), a policy refused it, it has to wait, your plan's limit for it is reached (`Limited`), or bluechip has
  * switched trading off (`Switched`).
  *
  * @stability unstable
@@ -122,7 +140,8 @@ export type WaitReason = typeof WaitReason.Type
 export const Decision = Schema.TaggedUnion({
   Passes: { callGasLimit: Schema.BigInt },
   OverLargestTrade: { maxPerTrade: Usdc },
-  Ask: {},
+  // Decisions stored before reasons were kept read as an automation's.
+  Ask: { because: AskReason.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed("automation" as const))) },
   Refused: {
     policy: PolicyId,
     error: Schema.NullOr(Schema.String),

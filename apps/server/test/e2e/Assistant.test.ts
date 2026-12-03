@@ -88,7 +88,10 @@ layer(
           })
         )
 
-        assert.deepStrictEqual([decided.status, decided.decision], ["needsApproval", { _tag: "Ask" }])
+        assert.deepStrictEqual([decided.status, decided.decision], ["needsApproval", {
+          _tag: "Ask",
+          because: "outsideText"
+        }])
       }))
   })
 

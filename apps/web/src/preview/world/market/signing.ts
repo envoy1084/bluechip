@@ -272,7 +272,7 @@ export const addApproval = (
         leg,
         reason: agent.template === "rebalancer" ? "Your mix drifted from its target." : "A plan across its stocks.",
         status: "needsApproval",
-        decision: { _tag: "Ask" },
+        decision: { _tag: "Ask", because: automationId === null ? "outsideText" : "automation" },
         batch: { id: batch, wave: index },
         expiresAt: now + 24 * 60 * MINUTE,
         at: now
