@@ -68,7 +68,7 @@ export function ChatScreen(
   const frameActions = useFrameActions()
 
   return (
-    <div className="flex h-svh min-h-0 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <SidebarProvider
         className="min-h-0 flex-1"
         shortcut={false}
@@ -76,7 +76,7 @@ export function ChatScreen(
         style={{ "--sidebar-width": "288px" } as CSSProperties}
       >
         <ThreadsSidebar current={assistant.state.conversationId} />
-        <div className="flex h-svh min-w-0 flex-1 flex-col [view-transition-name:page]">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col [view-transition-name:page]">
           <header className="flex min-h-[60px] shrink-0 items-center justify-between gap-3 border-b border-ink/6 bg-canvas/90 px-4 py-2.5 backdrop-blur md:px-5">
             <div className="flex min-w-0 items-center gap-1.5">
               {/* The app's own sidebar is a level up, so its trigger is drawn from its state, not this provider's. */}

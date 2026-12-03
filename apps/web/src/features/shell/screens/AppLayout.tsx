@@ -117,7 +117,8 @@ export function AppLayout(
                 </SidebarFooter>
                 <SidebarRail />
               </Sidebar>
-              <SidebarInset>
+              {/* The chat fills the screen under any banners, its composer always in sight; other pages scroll. */}
+              <SidebarInset className={onChat ? "h-svh" : undefined}>
                 <PaperBanner />
                 <SwitchBanners />
                 <FrameActionsProvider value={topBar}>

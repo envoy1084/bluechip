@@ -199,7 +199,7 @@ export function ThreadsSidebar({ current }: Readonly<{ current: ConversationId |
   const { isMobile, setOpenMobile } = useSidebar()
 
   return (
-    <Sidebar collapsible="offcanvas" label="Chats" className="bg-canvas">
+    <Sidebar collapsible="offcanvas" label="Chats" className="h-auto bg-canvas">
       <SidebarHeader className="h-auto px-0.5">
         <ButtonLink
           variant="secondary"
