@@ -225,6 +225,10 @@ export const aggregatorCalls = (deployment: Deployment, swap: {
  * route's quote`, rounded up), aggregator legs with their API's calldata (`built`, by leg). The route is in the app's
  * units and the calls in the chain's: what a leg sends rounds down, the least it takes rounds up.
  *
+ * With `revokeAllowances`, an aggregator leg's swap is followed by an approval of 0 to the same spender: a route that
+ * takes less than it was allowed leaves nothing an opaque route could later spend. For the owner's operations only:
+ * an agent's operation may not end with an approval, and `TradeGuard` already requires its allowances used up.
+ *
  * @stability unstable
  * @category calls
  * @since 0.0.0
@@ -232,17 +236,25 @@ export const aggregatorCalls = (deployment: Deployment, swap: {
 export const routeCalls = (deployment: Deployment, route: Route, options: {
   readonly recipient: Address
   readonly built?: ReadonlyArray<Hex | null> | undefined
+  readonly revokeAllowances?: boolean | undefined
 }): ReadonlyArray<Call> => {
   const deadline = BigInt(Math.floor(route.deadline.epochMilliseconds / 1000))
   const share = (leg: RouteLeg) =>
     route.quotedOut === BigInt(0) ? BigInt(0) : (route.minOut * leg.quotedOut + route.quotedOut - BigInt(1)) /
       route.quotedOut
   const amountIn = (leg: RouteLeg) => toRaw(deployment, leg.path[0]!, leg.amountIn, "down")
-  return route.legs.flatMap((leg, index): Pair => {
+  return route.legs.flatMap((leg, index): ReadonlyArray<Call> => {
     if (leg.venue === "kyber" || leg.venue === "zeroEx") {
       const data = options.built?.[index]
       if (data === undefined || data === null) throw new Error(`leg ${index} has no built ${leg.venue} route`)
-      return aggregatorCalls(deployment, { venue: leg.venue, tokenIn: leg.path[0]!, amountIn: amountIn(leg), data })
+      const pair = aggregatorCalls(deployment, {
+        venue: leg.venue,
+        tokenIn: leg.path[0]!,
+        amountIn: amountIn(leg),
+        data
+      })
+      if (options.revokeAllowances !== true) return pair
+      return [...pair, approve(tokenOf(deployment, leg.path[0]!), pair[1].to, BigInt(0))]
     }
     const swap = {
       amountIn: amountIn(leg),

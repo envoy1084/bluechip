@@ -98,6 +98,39 @@ describe("routeCalls", () => {
     assert.strictEqual(calls[3]!.data, "0xe21fd0e9")
   })
 
+  it("an owner's aggregator leg: the swap followed by an approval of 0 to the same spender", () => {
+    const route = new Route({
+      tokenIn: "USDC",
+      tokenOut: "NVDA",
+      amountIn: 100_000_000n,
+      legs: [new RouteLeg({ venue: "kyber", path: ["USDC", "NVDA"], amountIn: 100_000_000n, quotedOut: 500_000n })],
+      quotedOut: 500_000n,
+      minOut: 495_000n,
+      deadline: DateTime.makeUnsafe("2026-12-01T15:00:00Z")
+    })
+
+    const calls = routeCalls(base, route, { recipient: ACCOUNT, built: ["0xe21fd0e9"], revokeAllowances: true })
+
+    assert.deepStrictEqual(calls.map((call) => call.to), [USDC, KYBER, USDC])
+    assert.deepStrictEqual(decodeFunctionData({ abi: erc20Abi, data: calls[2]!.data }).args, [KYBER, 0n])
+  })
+
+  it("an owner's pool leg: no revocation, the router takes exactly what it was allowed", () => {
+    const route = new Route({
+      tokenIn: "USDC",
+      tokenOut: "NVDA",
+      amountIn: 100_000_000n,
+      legs: [new RouteLeg({ venue: "single", path: ["USDC", "NVDA"], amountIn: 100_000_000n, quotedOut: 500_000n })],
+      quotedOut: 500_000n,
+      minOut: 495_000n,
+      deadline: DateTime.makeUnsafe("2026-12-01T15:00:00Z")
+    })
+
+    const calls = routeCalls(base, route, { recipient: ACCOUNT, revokeAllowances: true })
+
+    assert.deepStrictEqual(calls.map((call) => call.to), [USDC, ROUTER])
+  })
+
   it("a path leg: MetaDEX's exactInput along it", () => {
     const route = new Route({
       tokenIn: "USDC",

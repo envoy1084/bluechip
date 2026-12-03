@@ -357,7 +357,11 @@ export class Trades extends Context.Service<Trades, {
               warnings: [...warnings].join(",")
             },
             calls: planned.flatMap((route) =>
-              routeCalls(deployment, route.plan.route, { recipient: owner.account as Hex, built: route.built })
+              routeCalls(deployment, route.plan.route, {
+                recipient: owner.account as Hex,
+                built: route.built,
+                revokeAllowances: true
+              })
             ),
             // A swap's estimate comes in short (Aerodrome's swap hook): at least twice each leg's measured gas.
             minCallGas: planned.flatMap((route) => route.plan.route.legs)

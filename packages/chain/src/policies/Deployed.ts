@@ -398,7 +398,7 @@ export const kyberVenueAbi = [{
  * @category contracts
  * @since 0.0.0
  */
-export const pricing: Address = "0xf0769F9FDa143ab8584Add60F40eC20d4d835BC3"
+export const pricing: Address = "0x07e82831f8d6bC9252589991d7790963469F4AF9"
 
 /**
  * `Pricing`'s ABI.
@@ -410,13 +410,21 @@ export const pricing: Address = "0xf0769F9FDa143ab8584Add60F40eC20d4d835BC3"
 export const pricingAbi = [{
   "type": "function",
   "name": "quote",
-  "inputs": [
-    { "name": "catalog", "type": "address", "internalType": "address" },
-    { "name": "entries", "type": "uint256[]", "internalType": "uint256[]" },
-    { "name": "time", "type": "uint256", "internalType": "uint256" },
-    { "name": "cashMaxAge", "type": "uint256", "internalType": "uint256" }
-  ],
-  "outputs": [{ "name": "cashPrice", "type": "uint256", "internalType": "uint256" }, {
+  "inputs": [{ "name": "catalog", "type": "address", "internalType": "address" }, {
+    "name": "entries",
+    "type": "uint256[]",
+    "internalType": "uint256[]"
+  }, { "name": "time", "type": "uint256", "internalType": "uint256" }],
+  "outputs": [{
+    "name": "cash",
+    "type": "tuple",
+    "internalType": "struct IPricing.Quote",
+    "components": [{ "name": "price", "type": "uint256", "internalType": "uint256" }, {
+      "name": "updatedAt",
+      "type": "uint256",
+      "internalType": "uint256"
+    }, { "name": "open", "type": "bool", "internalType": "bool" }]
+  }, {
     "name": "quotes",
     "type": "tuple[]",
     "internalType": "struct IPricing.Quote[]",
@@ -430,10 +438,6 @@ export const pricingAbi = [{
 }, {
   "type": "error",
   "name": "PriceUnavailable",
-  "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
-}, {
-  "type": "error",
-  "name": "PricesStale",
   "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
 }, {
   "type": "error",
@@ -973,7 +977,7 @@ export const standardRulesAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0xB46f2c57d483F64b57D6954Abc01Cc71d15A494e"
+export const tradeGuard: Address = "0xA23A416F5d7FB6af3b67B517f683f0A1b8c86143"
 
 /**
  * `TradeGuard`'s ABI.
