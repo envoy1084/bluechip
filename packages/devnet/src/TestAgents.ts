@@ -74,9 +74,10 @@ export interface TestAgent {
   readonly owner: WebAuthnAccount
   /** The agent's key in its policies (`agentKey`). */
   readonly agent: Hex
+  /** The lane its session is bound to. */
   readonly lane: number
   readonly grant: Grant.Grant
-  /** The agent's account under its grant, signing with its session key on its lane. */
+  /** The agent's account under its grant, signing with its session key on its lane (or `sendsOn`'s). */
   readonly signer: SmartAccount
   /** Sends `calls` as one operation of the agent and waits for it to land. */
   readonly send: (
@@ -97,13 +98,15 @@ const refused = (refusal: Refusal) => new AgentRefused(refusal)
 export class TestAgents extends Context.Service<TestAgents, {
   /**
    * An account owned by a new passkey, holding `funds` (by token, its own units) and 1 ETH, whose owner locked a
-   * session for the agent `agentId` with `spec`, its key sending on `lane` (0 by default). With `on`, another agent of
-   * that agent's account instead: its owner locks a second session, and nothing is funded again.
+   * session for the agent `agentId` with `spec` on `lane` (0 by default), its key sending on that lane (or on
+   * `sendsOn`, to see the guard refuse another lane). With `on`, another agent of that agent's account instead: its
+   * owner locks a second session, and nothing is funded again.
    */
   readonly make: (options: {
     readonly spec: AgentSpec
     readonly agentId?: string | undefined
     readonly lane?: number | undefined
+    readonly sendsOn?: number | undefined
     readonly funds?: Partial<Record<RouteToken, bigint>> | undefined
     readonly on?: TestAgent | undefined
   }) => Effect.Effect<TestAgent, DevnetError>
@@ -134,6 +137,7 @@ export class TestAgents extends Context.Service<TestAgents, {
         readonly spec: AgentSpec
         readonly agentId?: string | undefined
         readonly lane?: number | undefined
+        readonly sendsOn?: number | undefined
         readonly funds?: Partial<Record<RouteToken, bigint>> | undefined
         readonly on?: TestAgent | undefined
       }) {
@@ -146,11 +150,12 @@ export class TestAgents extends Context.Service<TestAgents, {
 
         // The owner's first operation deploys the account and locks the session, writing both configurations.
         const agent = agentKey(options.agentId ?? `agent_${crypto.randomUUID()}`)
+        const lane = options.lane ?? 0
         const key = privateKeyToAccount(generatePrivateKey())
         const session = agentSession({
           deployment,
           spec: options.spec,
-          agent,
+          agent: { key: agent, lane },
           signer: key.address,
           validUntil: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60
         })
@@ -167,10 +172,9 @@ export class TestAgents extends Context.Service<TestAgents, {
           Effect.provideService(ChainClient, chain),
           Effect.mapError((cause) => new DevnetError({ operation: "reading the grant", cause }))
         )
-        const lane = options.lane ?? 0
         const signer = yield* use(
           "building the agent's account",
-          () => Grant.toAccount(client, { grant, signer: key, lane, check: false })
+          () => Grant.toAccount(client, { grant, signer: key, lane: options.sendsOn ?? lane, check: false })
         )
         const bundlers = {
           eth: bundlerFor(signer),
