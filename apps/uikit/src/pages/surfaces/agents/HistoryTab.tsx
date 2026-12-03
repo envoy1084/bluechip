@@ -104,7 +104,8 @@ export function AgentTrades({ agent, state: initial = "loaded" }: {
                     <LimitNotice
                       title="No more agent trades today"
                       resetsAt="01:00"
-                      action={<Button variant="secondary" size="xs">See your plan</Button>}
+                      lift="Plus allows 200 agent trades a day."
+                      action={<Button variant="secondary" size="xs">See plans</Button>}
                     >
                       You've used your plan's 20 agent trades today.
                     </LimitNotice>

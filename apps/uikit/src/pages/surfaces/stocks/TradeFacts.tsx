@@ -1,5 +1,6 @@
 // What a quoted trade does (`apps/web components/trading/QuoteSummary.tsx`) and a sent trade from its send to its end
 // (`features/stocks/components/TradeProgress.tsx`), on the order preview and the outcome.
+import { FeeRow } from "@bluechip/ui/bluechip/fee-row"
 import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { Outcome, OutcomeLink } from "@bluechip/ui/bluechip/outcome"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
@@ -12,12 +13,16 @@ import { QUOTE, quotedPrice } from "./examples.ts"
 /** The quote's fair-price check: within 1% of Chainlink (0.5% while prices are paused), or how far worse. */
 export type FairPrice = "within" | "withinPaused" | "worse"
 
-/** A buy or a sale of `dollars` of the stock, quoted a touch over its price. */
-export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = QUOTE.usdc }: {
+/**
+ * A buy or a sale of `dollars` of the stock, quoted a touch over its price, with bluechip's fee at Free's 0.30%
+ * (`fee`: its amount, a shimmer while the trade is routed, or the rate alone).
+ */
+export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = QUOTE.usdc, fee = "ready" }: {
   readonly stock: ExampleStock
   readonly fair?: FairPrice
   readonly side?: "buy" | "sell"
   readonly dollars?: number
+  readonly fee?: "ready" | "loading" | "rate"
 }) {
   const price = quotedPrice(stock.price)
   const shares = dollars / price
@@ -44,6 +49,7 @@ export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = Q
       <OrderPreviewRow label="At least, after 0.5% slippage">
         {buying ? formatShareCount(shares * 0.995) : formatMoney(dollars * 0.995)}
       </OrderPreviewRow>
+      <FeeRow state={fee} rate="0.30%" amount={formatMoney(dollars * 0.003)} />
     </OrderPreview>
   )
 }
