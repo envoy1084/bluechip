@@ -170,7 +170,8 @@ library AgentConfig {
     }
 
     function prices(bytes memory packed) internal pure returns (Prices memory) {
-        return Prices({tradeWhilePaused: _u8(packed, 77) & 1 == 1, liveAge: _u32(packed, 78), pausedAge: _u32(packed, 82)});
+        return
+            Prices({tradeWhilePaused: _u8(packed, 77) & 1 == 1, liveAge: _u32(packed, 78), pausedAge: _u32(packed, 82)});
     }
 
     function maxLegs(bytes memory packed) internal pure returns (uint256) {
@@ -267,8 +268,8 @@ library AgentConfig {
     function _bytes16(uint16[] memory indices) private pure returns (bytes memory packed) {
         packed = new bytes(2 * indices.length);
         for (uint256 i; i < indices.length; ++i) {
-            packed[2 * i] = bytes1(uint8(indices[i] >> 8));
-            packed[2 * i + 1] = bytes1(uint8(indices[i]));
+            bytes2 index = bytes2(indices[i]);
+            (packed[2 * i], packed[2 * i + 1]) = (index[0], index[1]);
         }
     }
 

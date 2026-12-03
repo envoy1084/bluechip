@@ -29,9 +29,8 @@ library Value {
             for (uint256 i; i < input.assets.length; ++i) {
                 Moves.Asset memory asset = input.assets[i];
                 if (asset.afterward == asset.before) continue;
-                holdings[count++] = Holding(
-                    asset.index, asset.token, asset.decimals, asset.before, asset.afterward, 0, asset.flags
-                );
+                holdings[count++] =
+                    Holding(asset.index, asset.token, asset.decimals, asset.before, asset.afterward, 0, asset.flags);
             }
             outcome.holdings = _cut(holdings, count);
             return outcome;
@@ -53,10 +52,9 @@ library Value {
             uint256 afterward = TradeMath.valueOf(asset.afterward, asset.price, asset.decimals);
             outcome.totalBefore += before;
             outcome.totalAfter += afterward;
-            holdings[count++] =
-                Holding(
-                    asset.index, asset.token, asset.decimals, asset.before, asset.afterward, asset.price, asset.flags
-                );
+            holdings[count++] = Holding(
+                asset.index, asset.token, asset.decimals, asset.before, asset.afterward, asset.price, asset.flags
+            );
             // An asset the operation didn't move is valued at its last price, however old: the same before and after,
             // it adds nothing to what was lost or traded, and one late feed doesn't stop every trade of the portfolio.
             if (asset.afterward == asset.before) continue;
