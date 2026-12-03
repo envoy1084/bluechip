@@ -11,6 +11,7 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {IAgentConfigs} from "../interfaces/IAgentConfigs.sol";
 import {IFeeSchedule} from "../interfaces/IFeeSchedule.sol";
+import {IGuardLedger} from "../interfaces/IGuardLedger.sol";
 import {IPricing} from "../interfaces/IPricing.sol";
 import {IRuleSet} from "../interfaces/IRuleSet.sol";
 import {Outcome} from "../interfaces/types/Outcome.sol";
@@ -48,7 +49,7 @@ import {Value} from "./libraries/Value.sol";
 /// `SessionHook` with it, running the guard (`packages/chain` compiles every agent's session so). State is mappings whose innermost key is the account (associated with it under ERC-7562): the
 /// configuration pointers, and each agent's daily cash ledger, keyed by the agent under the hook that writes it, so no
 /// other caller of `postCheck` can charge it.
-contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
+contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
     /// @notice One UTC day: the daily cash budget's period.
     uint256 public constant DAY = CashLedger.DAY;
 
@@ -77,6 +78,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     /// @notice The operation paid a fee over what its catalog's fee schedule allows, or over `MAX_FEE_BPS` of what it
     /// traded.
     error OverFee();
+    /// @notice A move names a rule set to fill that the agent's configuration doesn't list.
+    error NotTheAgentsRuleSet(address ruleSet);
 
     // Deployed only by `contracts deploy`, with its modules' addresses, the same on every network.
     // forge-lint: disable-next-line(missing-zero-check)
@@ -97,7 +100,9 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
 
     /// @inheritdoc IPolicy
     /// @dev `initData` is `abi.encode(AgentConfig.Init)`, published through `CONFIGS` (checked against its catalog and
-    /// its rule sets the first time). Both slots are initialized with the same configuration, stored once.
+    /// its rule sets the first time). Both slots are initialized with the same configuration, stored once. The
+    /// execution slot arms the agent and, for an agent moving from an earlier release (`Init.carry`), carries its
+    /// ledgers over.
     function initializeWithMultiplexer(address account, bytes32 configId, bytes calldata initData) external {
         address pointer = CONFIGS.publish(initData);
         $configs[PolicyStorage.configKey(configId, msg.sender)][account] = pointer;
@@ -108,6 +113,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         if (msg.sender == AgentConfig.hook(config)) {
             bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), msg.sender);
             $spent[key][account] = CashLedger.arm($spent[key][account]);
+            AgentConfig.Carry memory carry = CONFIGS.carryOf(initData);
+            if (carry.fromGuard != address(0)) _carry(config, key, account, carry);
         }
         // `publish` runs views (the catalog, its adapters, the rule sets' `validate`) and a data contract's deployment,
         // which runs no code: nothing can re-enter.
@@ -120,7 +127,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         return $configs[PolicyStorage.configKey(id, multiplexer)][account];
     }
 
-    /// @notice What `account`'s agent has spent in cash on the UTC day containing `time`, as `hook` charged it.
+    /// @inheritdoc IGuardLedger
     function spent(bytes32 agent, address hook, address account, uint256 time) external view returns (uint256) {
         return CashLedger.spentOn($spent[PolicyStorage.configKey(agent, hook)][account], time);
     }
@@ -230,6 +237,41 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // ---------------------------------------------------------------------------------------------
     // Internal
     // ---------------------------------------------------------------------------------------------
+
+    /// @dev Fills the agent's ledgers from the release it moves from: today's cash from that release's guard, and each
+    /// named rule set's ledgers from its predecessor's. Every ledger keeps the larger of the two, so a wrong or hostile
+    /// source can only make this agent stricter, until its day or window passes. Runs in the owner's operation that
+    /// enables the session, never in validation.
+    function _carry(bytes memory config, bytes32 key, address account, AgentConfig.Carry memory carry) private {
+        bytes32 agent = AgentConfig.agent(config);
+        uint256 theirs = IGuardLedger(carry.fromGuard).spent(agent, carry.fromHook, account, block.timestamp);
+        $spent[key][account] = CashLedger.carry($spent[key][account], block.timestamp, theirs);
+        if (carry.ruleSets.length == 0) return;
+
+        address catalog = AgentConfig.catalog(config);
+        AgentAssets.Assets memory assets = AgentAssets.load(config, catalog);
+        address[] memory tokens = new address[](assets.count);
+        for (uint256 i; i < assets.count; ++i) {
+            tokens[i] = Catalog.tokenAt(assets.table, AgentAssets.entryOf(assets, i));
+        }
+        bytes32 fromKey = PolicyStorage.configKey(agent, carry.fromHook);
+        for (uint256 i; i < carry.ruleSets.length; ++i) {
+            AgentConfig.RuleSetCarry memory pair = carry.ruleSets[i];
+            IRuleSet(pair.to)
+                .carry(key, account, _rulesOf(config, pair.to), pair.from, carry.fromGuard, fromKey, tokens);
+        }
+    }
+
+    /// @dev The agent's rules in `ruleSet`, which its configuration must list.
+    function _rulesOf(bytes memory config, address ruleSet) private pure returns (bytes memory) {
+        uint256 offset = AgentConfig.firstRuleSet(config);
+        for (uint256 i; i < AgentConfig.ruleSetCount(config); ++i) {
+            (address listed, uint256 rulesAt, uint256 length, uint256 next) = AgentConfig.ruleSetAt(config, offset);
+            if (listed == ruleSet) return _slice(config, rulesAt, length);
+            offset = next;
+        }
+        revert NotTheAgentsRuleSet(ruleSet);
+    }
 
     /// @dev The operation's moves, from the balances `preCheck` kept against those now, once every allowance it gave
     /// is used up.

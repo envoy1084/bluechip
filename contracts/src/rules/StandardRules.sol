@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {TradeMath} from "../core/libraries/TradeMath.sol";
 import {IERC165} from "../interfaces/IERC165.sol";
 import {
     BOUNDS_LOSS,
@@ -127,6 +128,68 @@ contract StandardRules is IRuleSet {
         // The low half of a ledger word is the amount.
         // forge-lint: disable-next-line(unsafe-typecast)
         return word >> 128 == day ? uint128(word) : 0;
+    }
+
+    /// @inheritdoc IRuleSet
+    /// @dev Carries the slippage budget's ledger (decayed to now by this agent's window, from both sides) and each
+    /// token's unit ledger for today, when the agent's rules have them. `from` is read as a `StandardRules`.
+    function carry(
+        bytes32 key,
+        address account,
+        bytes calldata rules,
+        address from,
+        address fromGuard,
+        bytes32 fromKey,
+        address[] calldata tokens
+    ) external {
+        uint256 offset = 0;
+        while (offset < rules.length) {
+            uint8 kind = uint8(rules[offset]);
+            uint256 length = uint16(bytes2(rules[offset + 1:offset + 3]));
+            bytes calldata body = rules[offset + 3:offset + 3 + length];
+            if (kind == SLIPPAGE_BUDGET) {
+                _carrySlippage(key, account, _u32(body, 16), StandardRules(from), fromGuard, fromKey);
+            }
+            if (kind == UNIT_LIMITS) _carryUnits(key, account, StandardRules(from), fromGuard, fromKey, tokens);
+            offset += 3 + length;
+        }
+    }
+
+    function _carrySlippage(
+        bytes32 key,
+        address account,
+        uint256 window,
+        StandardRules from,
+        address fromGuard,
+        bytes32 fromKey
+    ) private {
+        (uint256 theirs, uint256 theirsAt) = from.slippageLedger(fromGuard, fromKey, account);
+        uint256 word = $slippage[msg.sender][key][account];
+        // The low half of a ledger word is the amount.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        uint256 ours = TradeMath.decayed(uint128(word), word >> 128, block.timestamp, window);
+        uint256 carried = TradeMath.decayed(theirs, theirsAt, block.timestamp, window);
+        if (carried > ours) $slippage[msg.sender][key][account] = block.timestamp << 128 | carried;
+    }
+
+    function _carryUnits(
+        bytes32 key,
+        address account,
+        StandardRules from,
+        address fromGuard,
+        bytes32 fromKey,
+        address[] calldata tokens
+    ) private {
+        uint256 day = block.timestamp / UnitLimits.DAY;
+        for (uint256 i; i < tokens.length; ++i) {
+            uint256 theirs = from.unitsMoved(fromGuard, fromKey, tokens[i], account, day);
+            mapping(address => uint256) storage ledger = $units[msg.sender][key][tokens[i]];
+            uint256 word = ledger[account];
+            // The low half of a ledger word is the amount; a day number, read from the clock as every day ledger is.
+            // forge-lint: disable-next-line(unsafe-typecast, block-timestamp)
+            uint256 ours = word >> 128 == day ? uint128(word) : 0;
+            if (theirs > ours) ledger[account] = day << 128 | theirs;
+        }
     }
 
     function _run(uint8 kind, bytes calldata body, bytes32 key, address account, Outcome memory outcome) private {

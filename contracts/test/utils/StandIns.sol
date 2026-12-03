@@ -221,4 +221,6 @@ contract TestOutcomeRecorder is IRuleSet {
         (cashBefore, cashAfter) = (outcome.cashBefore, outcome.cashAfter);
         encoded = abi.encode(outcome);
     }
+
+    function carry(bytes32, address, bytes calldata, address, address, bytes32, address[] calldata) external {}
 }

@@ -40,4 +40,18 @@ interface IRuleSet is IERC165 {
     /// @notice Judges one operation, reverting with the broken rule's own error. `key` is the agent under the session's
     /// multiplexer: a rule with state keys it by the caller, `key` and `account`, so no one else can write it.
     function check(bytes32 key, address account, bytes calldata rules, Outcome calldata outcome) external;
+
+    /// @notice Fills this set's ledgers for `key` and `account` (under the caller, as `check` writes them) from those
+    /// `from` kept for `fromKey` under `fromGuard`, the release the agent is moving from: each the larger of the two, so
+    /// a move never loosens a limit, whatever `from` answers. `tokens` are the agent's assets, for ledgers kept per
+    /// token. Called once, when the agent's execution slot is configured.
+    function carry(
+        bytes32 key,
+        address account,
+        bytes calldata rules,
+        address from,
+        address fromGuard,
+        bytes32 fromKey,
+        address[] calldata tokens
+    ) external;
 }

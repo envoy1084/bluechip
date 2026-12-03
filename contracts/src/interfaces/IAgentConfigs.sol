@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {AgentConfig} from "../core/libraries/AgentConfig.sol";
+
 /// @title IAgentConfigs
 /// @notice Where agents' configurations are checked and stored: once each, at the address its bytes determine.
 interface IAgentConfigs {
@@ -15,4 +17,8 @@ interface IAgentConfigs {
     /// @notice The hash of a stored configuration's terms: everything but whose agent it is (its key, lane and hook).
     /// Two configurations with the same terms limit their agents the same way.
     function termsOf(address config) external view returns (bytes32);
+
+    /// @notice Where an agent moving from an earlier release kept its ledgers, as `initData` says (`Init.carry`): all
+    /// zero for a new agent.
+    function carryOf(bytes calldata initData) external pure returns (AgentConfig.Carry memory);
 }

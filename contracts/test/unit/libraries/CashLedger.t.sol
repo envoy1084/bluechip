@@ -72,4 +72,13 @@ contract CashLedgerTest is Test {
     function test_carryingOverYesterdaysWordStartsToday() public pure {
         assertEq(CashLedger.carry((TODAY - 1) << 128 | 90e6, NOW, 10e6), TODAY << 128 | 10e6);
     }
+
+    function testFuzz_carryingNeverLowersTodaysSpend(uint128 ours, uint128 theirs, bool armed) public pure {
+        uint256 word = (armed ? CashLedger.ARMED : 0) | TODAY << 128 | ours;
+
+        uint256 carried = CashLedger.carry(word, NOW, theirs);
+
+        assertEq(CashLedger.spentOn(carried, NOW), ours > theirs ? ours : theirs, "the larger");
+        assertEq(CashLedger.armed(carried), armed, "armed as it was");
+    }
 }

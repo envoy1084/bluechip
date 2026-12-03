@@ -58,6 +58,11 @@ contract AgentConfigs is IAgentConfigs {
     }
 
     /// @inheritdoc IAgentConfigs
+    function carryOf(bytes calldata initData) external pure returns (AgentConfig.Carry memory) {
+        return abi.decode(initData, (AgentConfig.Init)).carry;
+    }
+
+    /// @inheritdoc IAgentConfigs
     function termsOf(address config) external view returns (bytes32) {
         return AgentConfig.termsHash(ConfigStore.load(config));
     }
