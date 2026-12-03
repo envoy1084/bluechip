@@ -36,3 +36,11 @@ else in bluechip still works.
 
 The chat page lists your conversations, each titled by what it was about. A chat's menu has Delete. See What the
 assistant remembers for memories and deleting chats.
+
+## Rating an answer and sending feedback
+
+Under each answer are two thumbs. Thumbs up tells bluechip's team the answer was good. Thumbs down asks what went
+wrong, and sends that with the answer it's about. Feedback in the sidebar (or Send feedback in ⌘K) writes to the team
+from any page: something broke, looks wrong or is confusing, something's missing, or an idea. It goes with the page
+you're on, so the team can see what you saw. The assistant also tells the team when one of its tools fails or can't do
+what you asked, and bluechip notes a failed answer on its own. Up to 50 messages a day.

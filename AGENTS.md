@@ -12,7 +12,7 @@ file before changing anything, then load the [skills](#skills) that match the ta
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
 5. [Domain guides](#domain-guides): trades and intents, units, venues and routes, gas and sending, lanes, the chain
    watch, the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the
-   contracts, automations, plans, limits and switches, notifications, telemetry, product analytics
+   contracts, automations, plans, limits and switches, notifications, feedback, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -339,7 +339,7 @@ Paper's site can add `header X-Robots-Tag "noindex, nofollow"` for crawlers that
 feature): a `Context.Service` is a port, a `Layer` its adapter.
 
 - `modules/<feature>/`: one folder per feature: `accounts`, `activity`, `admin`, `agents`, `analytics`, `assistant`,
-  `audit`, `auth`, `automations`, `chainwatch`, `channels`, `dev`, `events`, `exports`, `faucet`, `funding`, `gas`,
+  `audit`, `auth`, `automations`, `chainwatch`, `channels`, `dev`, `events`, `exports`, `faucet`, `feedback`, `funding`, `gas`,
   `history`, `intents`, `journal`, `knowledge`, `ledger`, `market`, `memory`, `notifications`, `paper`, `performance`,
   `plans`, `policies` (saved templates), `portfolio`, `push`, `recovery`, `routing`, `rpc`, `sending`, `signing`,
   `system`, `telemetry`, `trading`. Each holds its services (`Agents.ts`, `AgentSessions.ts`), its HTTP handlers
@@ -898,6 +898,26 @@ To add a chat platform (Slack, Discord):
 3. **Tests.** Conversations on `ChatTest` with the platform's capabilities (as `TelegramTest` in `TestServer.ts`,
    through `TestTelegram`), and the transport against an in-process API (as `BotApiTest`). Tests never reach the
    platform; a live probe goes in `research/scratchpad/` and is deleted after.
+
+### Feedback
+
+What went wrong, was confusing or missing, or went well reaches bluechip's team as feedback
+(`packages/domain/src/feedback/`, `apps/server/src/modules/feedback/`, `FeedbackInbox`), stored once with what it was
+about (a conversation and answer, a trade, an agent, a tool call), where it was seen and what bluechip knew (the
+release, the trace, the PostHog replay session, the model, the failure):
+
+- **Users**: `POST /api/feedback` from the app (Feedback in the sidebar and ⌘K, thumbs under every answer, the
+  dialog in `features/feedback/`, opened through `feedbackDialogAtom`) and `/feedback` in Telegram; a request id makes a
+  repeat the same feedback.
+- **The assistant**: its `reportProblem` tool, when a tool fails, answers wrongly or can't do what was asked; a report
+  written after untrusted text says so.
+- **bluechip itself**: a tool call that fails with anything but its own `ToolProblem` (parameters that don't decode, a
+  defect) and a turn the model can't finish, once an hour each (`Assistant`).
+
+Each source is capped per account a day (50 from a user, 10 from the assistant, 20 of bluechip's own), and writes
+`FeedbackGiven`, `bluechip.feedback` and `feedback_given`. Admins and support read it in the console's Feedback page
+(`GET /api/admin/feedback`); only admins move it on. A new place to ask for feedback opens the same dialog with what
+it is about; never a form of its own.
 
 ### Telemetry (Axiom)
 
