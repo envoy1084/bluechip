@@ -63,6 +63,14 @@ CREATE TABLE "agent_sessions" (
 	"spec" jsonb NOT NULL,
 	"catalog" text NOT NULL,
 	"config_pointer" text NOT NULL,
+	"contracts_version" text NOT NULL,
+	"trade_guard" text NOT NULL,
+	"standard_rules" text NOT NULL,
+	"session_hook" text NOT NULL,
+	"moved_from_version" text,
+	"moved_from_guard" text,
+	"moved_from_rules" text,
+	"moved_from_hook" text,
 	"session_key" text NOT NULL,
 	"permission_id" text,
 	"grant" text,
@@ -161,6 +169,23 @@ CREATE TABLE "automations" (
 	"created_from" uuid,
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "billing_payments" (
+	"id" uuid PRIMARY KEY,
+	"user_id" uuid NOT NULL,
+	"plan" text NOT NULL,
+	"period" text NOT NULL,
+	"price" numeric(78,0) NOT NULL,
+	"credit" numeric(78,0) NOT NULL,
+	"amount" numeric(78,0) NOT NULL,
+	"from" timestamp with time zone NOT NULL,
+	"until" timestamp with time zone NOT NULL,
+	"status" text NOT NULL,
+	"user_op_hash" text NOT NULL,
+	"tx_hash" text,
+	"created_at" timestamp with time zone NOT NULL,
+	"paid_at" timestamp with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "chain_watch_cursors" (
@@ -280,6 +305,31 @@ CREATE TABLE "faucet_grants" (
 	"amount" numeric(78,0) NOT NULL,
 	"tx_hash" text,
 	"created_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "feedback" (
+	"id" uuid PRIMARY KEY,
+	"user_id" uuid NOT NULL,
+	"source" text NOT NULL,
+	"kind" text NOT NULL,
+	"rating" text,
+	"text" text,
+	"expected" text,
+	"about" jsonb NOT NULL,
+	"surface" text,
+	"path" text,
+	"context" jsonb NOT NULL,
+	"status" text NOT NULL,
+	"dedupe_key" text NOT NULL,
+	"created_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "foreign_sessions" (
+	"id" uuid PRIMARY KEY,
+	"user_id" uuid NOT NULL,
+	"permission_id" text NOT NULL,
+	"found_at" timestamp with time zone NOT NULL,
+	"gone_at" timestamp with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "gas_days" (
@@ -444,7 +494,8 @@ CREATE TABLE "news_items" (
 	"summary" text NOT NULL,
 	"url" text,
 	"published_at" timestamp with time zone NOT NULL,
-	"received_at" timestamp with time zone NOT NULL
+	"received_at" timestamp with time zone NOT NULL,
+	"handled_at" timestamp with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "notification_deliveries" (
@@ -510,6 +561,7 @@ CREATE TABLE "pnl_daily" (
 	"realised" numeric(78,0) NOT NULL,
 	"unrealised" numeric(78,0),
 	"fees" numeric(78,0) NOT NULL,
+	"bluechip_fees" numeric(78,0) DEFAULT '0' NOT NULL,
 	"slippage" numeric(78,0) NOT NULL,
 	"gas_wei" numeric(78,0) NOT NULL,
 	"trades" integer NOT NULL,
@@ -603,12 +655,13 @@ CREATE TABLE "recovery_requests" (
 --> statement-breakpoint
 CREATE TABLE "reservations" (
 	"intent_id" uuid,
+	"signing_request_id" uuid,
 	"user_id" uuid NOT NULL,
-	"asset" text,
+	"asset" text NOT NULL,
 	"amount" numeric(78,0) NOT NULL,
 	"until" timestamp with time zone NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "reservations_pkey" PRIMARY KEY("intent_id","asset")
+	CONSTRAINT "reservations_one_holder" CHECK (("intent_id" is null) <> ("signing_request_id" is null))
 );
 --> statement-breakpoint
 CREATE TABLE "session_keys" (
@@ -662,6 +715,7 @@ CREATE TABLE "trades" (
 	"source" text DEFAULT 'owner' NOT NULL,
 	"symbol" text NOT NULL,
 	"side" text NOT NULL,
+	"switch_to" text,
 	"status" text NOT NULL,
 	"usdc" numeric(78,0) NOT NULL,
 	"shares" numeric(78,0) NOT NULL,
@@ -672,6 +726,8 @@ CREATE TABLE "trades" (
 	"user_op_hash" text,
 	"tx_hash" text,
 	"fee" numeric(78,0),
+	"bluechip_fee" numeric(78,0) DEFAULT '0' NOT NULL,
+	"fee_bps" integer DEFAULT 0 NOT NULL,
 	"slippage" numeric(78,0),
 	"gas_wei" numeric(78,0),
 	"gas_paid_by" text,
@@ -721,6 +777,8 @@ CREATE TABLE "user_operations" (
 	"payer" text NOT NULL,
 	"max_usd" double precision NOT NULL,
 	"cost_usd" double precision,
+	"billed_usd" double precision,
+	"billed_at" timestamp with time zone,
 	"status" text NOT NULL,
 	"reason" text,
 	"tx_hash" text,
@@ -765,6 +823,7 @@ CREATE UNIQUE INDEX "automations_user_request_key_idx" ON "automations" ("user_i
 CREATE INDEX "automations_user_created_at_idx" ON "automations" ("user_id","created_at");--> statement-breakpoint
 CREATE INDEX "automations_status_next_run_at_idx" ON "automations" ("status","next_run_at");--> statement-breakpoint
 CREATE INDEX "automations_trigger_symbols_idx" ON "automations" USING gin ("trigger_symbols");--> statement-breakpoint
+CREATE INDEX "billing_payments_user_until_idx" ON "billing_payments" ("user_id","until");--> statement-breakpoint
 CREATE INDEX "channel_link_codes_user_idx" ON "channel_link_codes" ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "channel_links_linked_chat_idx" ON "channel_links" ("platform","chat_id") WHERE unlinked_at is null;--> statement-breakpoint
 CREATE INDEX "channel_links_user_idx" ON "channel_links" ("user_id");--> statement-breakpoint
@@ -774,6 +833,10 @@ CREATE INDEX "conversations_user_updated_at_idx" ON "conversations" ("user_id","
 CREATE INDEX "entitlement_overrides_user_idx" ON "entitlement_overrides" ("user_id");--> statement-breakpoint
 CREATE INDEX "exports_user_idx" ON "exports" ("user_id","created_at");--> statement-breakpoint
 CREATE INDEX "faucet_grants_user_created_at_idx" ON "faucet_grants" ("user_id","created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "feedback_dedupe_key_idx" ON "feedback" ("dedupe_key");--> statement-breakpoint
+CREATE INDEX "feedback_user_created_at_idx" ON "feedback" ("user_id","created_at");--> statement-breakpoint
+CREATE INDEX "feedback_status_created_at_idx" ON "feedback" ("status","created_at");--> statement-breakpoint
+CREATE UNIQUE INDEX "foreign_sessions_user_permission_idx" ON "foreign_sessions" ("user_id","permission_id");--> statement-breakpoint
 CREATE INDEX "gas_reservations_user_idx" ON "gas_reservations" ("user_id","payer");--> statement-breakpoint
 CREATE UNIQUE INDEX "intents_user_dedupe_key_idx" ON "intents" ("user_id","dedupe_key");--> statement-breakpoint
 CREATE INDEX "intents_user_created_at_idx" ON "intents" ("user_id","created_at");--> statement-breakpoint
@@ -795,6 +858,8 @@ CREATE INDEX "notifications_user_id_idx" ON "notifications" ("user_id","id");-->
 CREATE INDEX "recall_entries_user_kind_idx" ON "recall_entries" ("user_id","kind");--> statement-breakpoint
 CREATE INDEX "recall_entries_embedding_idx" ON "recall_entries" USING hnsw ("embedding" vector_cosine_ops);--> statement-breakpoint
 CREATE INDEX "recall_entries_text_search_idx" ON "recall_entries" USING gin ("text_search");--> statement-breakpoint
+CREATE UNIQUE INDEX "reservations_intent_asset_idx" ON "reservations" ("intent_id","asset");--> statement-breakpoint
+CREATE UNIQUE INDEX "reservations_signing_request_asset_idx" ON "reservations" ("signing_request_id","asset");--> statement-breakpoint
 CREATE INDEX "reservations_user_asset_idx" ON "reservations" ("user_id","asset");--> statement-breakpoint
 CREATE UNIQUE INDEX "signing_requests_user_request_idx" ON "signing_requests" ("user_id","request_id");--> statement-breakpoint
 CREATE INDEX "trades_user_created_at_idx" ON "trades" ("user_id","created_at");--> statement-breakpoint
@@ -817,6 +882,7 @@ ALTER TABLE "automation_runs" ADD CONSTRAINT "automation_runs_user_id_users_id_f
 ALTER TABLE "automation_state" ADD CONSTRAINT "automation_state_automation_id_automations_id_fkey" FOREIGN KEY ("automation_id") REFERENCES "automations"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "automations" ADD CONSTRAINT "automations_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "automations" ADD CONSTRAINT "automations_agent_id_agents_id_fkey" FOREIGN KEY ("agent_id") REFERENCES "agents"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "billing_payments" ADD CONSTRAINT "billing_payments_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "channel_link_codes" ADD CONSTRAINT "channel_link_codes_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "channel_links" ADD CONSTRAINT "channel_links_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "channel_links" ADD CONSTRAINT "channel_links_conversation_id_conversations_id_fkey" FOREIGN KEY ("conversation_id") REFERENCES "conversations"("id") ON DELETE SET NULL;--> statement-breakpoint
@@ -831,6 +897,8 @@ ALTER TABLE "drift_history" ADD CONSTRAINT "drift_history_user_id_users_id_fkey"
 ALTER TABLE "entitlement_overrides" ADD CONSTRAINT "entitlement_overrides_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "exports" ADD CONSTRAINT "exports_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "faucet_grants" ADD CONSTRAINT "faucet_grants_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "feedback" ADD CONSTRAINT "feedback_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "foreign_sessions" ADD CONSTRAINT "foreign_sessions_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "gas_reservations" ADD CONSTRAINT "gas_reservations_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "gas_settings" ADD CONSTRAINT "gas_settings_user_id_users_id_fkey" FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "intent_routes" ADD CONSTRAINT "intent_routes_intent_id_intents_id_fkey" FOREIGN KEY ("intent_id") REFERENCES "intents"("id") ON DELETE CASCADE;--> statement-breakpoint

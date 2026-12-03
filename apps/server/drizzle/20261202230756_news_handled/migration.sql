@@ -1,1 +1,0 @@
-ALTER TABLE "news_items" ADD COLUMN "handled_at" timestamp with time zone;
