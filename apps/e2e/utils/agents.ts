@@ -21,12 +21,20 @@ interface NewAgent {
 /** The choices "Where it trades" offers. */
 export type Where = "Best price" | "Aerodrome only"
 
-/** Opens the rules step of a new agent from `template`. */
-export const startAgent = async (page: Page, template = "Stock picker") => {
+/**
+ * Opens the rules step of a new agent from `template`, with none of its stocks picked unless `keepStocks`: a template
+ * starts with some (Apple), and a test picks the ones it trades.
+ */
+export const startAgent = async (
+  page: Page,
+  template = "Stock picker",
+  { keepStocks = false }: { readonly keepStocks?: boolean } = {}
+) => {
   await page.goto("/agents/new")
   await page.getByRole("radio", { name: new RegExp(`^${template}`) }).click()
   await page.getByRole("button", { name: "Continue" }).click()
   await expect(page.getByRole("heading", { name: "Its limits" })).toBeVisible()
+  if (!keepStocks) await pickStocks(page, [])
 }
 
 /** Opens a rule's row on the rules step (folded to a line until opened) so its fields can be set. */
@@ -55,11 +63,26 @@ export const setFloors = async (page: Page, stocks: ReadonlyArray<string>, price
   }
 }
 
+/**
+ * Picks exactly `stocks` ("NVDA NVIDIA") in Can trade: a template starts with some picked (Apple), so the ones not
+ * wanted are let go first.
+ */
+export const pickStocks = async (page: Page, stocks: ReadonlyArray<string>) => {
+  const group = page.getByRole("group", { name: "Can trade" })
+  // A button reads its ticker then its name ("AAPLApple"), as the stocks are given without the space.
+  const wantedText = stocks.map((stock) => stock.replace(/\s+/g, ""))
+  for (const button of await group.getByRole("button").all()) {
+    const wanted = wantedText.includes(((await button.textContent()) ?? "").replace(/\s+/g, ""))
+    // Base UI's toggle marks its state as `data-pressed`.
+    if (((await button.getAttribute("data-pressed")) !== null) !== wanted) await button.click()
+  }
+}
+
 /** Sets an agent's rules and opens its review, named `agent.name` when given. */
 const reviewAgent = async (page: Page, agent: NewAgent) => {
   await startAgent(page, agent.template)
   const stocks = agent.stocks ?? ["NVDA NVIDIA"]
-  for (const stock of stocks) await page.getByRole("button", { name: stock }).click()
+  await pickStocks(page, stocks)
   if (agent.template === "Stop-loss guard") await setFloors(page, stocks)
   if (agent.dailyBudget !== undefined) {
     await page.getByRole("textbox", { name: "Most a day" }).fill(String(agent.dailyBudget))

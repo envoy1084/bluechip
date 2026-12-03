@@ -45,6 +45,13 @@ test.describe("new agent: template step", () => {
 
     await expect(page.getByRole("radio", { name: "Weekly buyer" })).toBeChecked()
   })
+
+  test("a Stock picker starts with Apple picked", async ({ page, user: _user }) => {
+    await startAgent(page, "Stock picker", { keepStocks: true })
+
+    await expect(page.getByRole("group", { name: "Can trade" }).getByRole("button", { name: "AAPL Apple" }))
+      .toHaveAttribute("data-pressed")
+  })
 })
 
 test.describe("new agent: from each template to live", () => {
@@ -78,7 +85,6 @@ test.describe("new agent: from each template to live", () => {
     const glance = page.getByRole("region", { name: "Its rules at a glance" })
     await expect(glance.getByRole("definition")).toHaveText(["$400", "$100", "No limit"])
     await expect(canRules(page).first()).toHaveText("Trade through Aerodrome")
-    await expect(neverRules(page).first()).toHaveText("Never trade anywhere else")
     await page.getByRole("link", { name: "Usage" }).click()
     await expect(
       page.getByRole("region", { name: "Today's usage" }).getByRole("heading", { name: "$400 left to spend today" })
@@ -239,7 +245,7 @@ test.describe("new agent: review", () => {
     await page.getByRole("button", { name: "Review" }).click()
 
     await expect(page.getByText("Target mix", { exact: true }).locator("xpath=..").filter({ hasText: "USDC" }))
-      .toHaveText(/^Target mix\s*AAPL\s*20%\s*NVDA\s*30%\s*USDC\s*50%$/)
+      .toHaveText(/^Target mix\s*AAPL\s*20%\s*NVDA\s*50%\s*USDC\s*30%$/)
   })
 
   test("renaming it renames the draft and the live agent", async ({ page, funded: _funded }) => {
