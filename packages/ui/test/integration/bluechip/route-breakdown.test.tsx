@@ -21,6 +21,19 @@ describe("RouteBreakdown", () => {
     )
   })
 
+  it("ready: bluechip's fee, its rate and what it took", async () => {
+    const screen = await render(
+      <RouteBreakdown
+        venues={[{ name: "Aerodrome pool", mark: "aerodrome", share: 100 }]}
+        arrived="0.2391 shares"
+        fee="0.30%, $0.15"
+      />
+    )
+
+    await expect.element(screen.getByText("bluechip fee")).toBeVisible()
+    await expect.element(screen.getByText("0.30%, $0.15")).toBeVisible()
+  })
+
   it("ready: what arrived, alone", async () => {
     const screen = await render(
       <RouteBreakdown
