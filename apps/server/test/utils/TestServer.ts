@@ -36,6 +36,7 @@ import { AssistantLive, AutomationsLive, NotifyLive, TradingLive } from "../../s
 import { TestAlpaca } from "./TestAlpaca.ts"
 import { TestClocks } from "./TestClocks.ts"
 import { TestConfig } from "./TestConfig.ts"
+import { TestContracts } from "./TestContracts.ts"
 import { dropEngineTables, testRunner } from "./TestEngine.ts"
 import { TestDatabase, TestObjectStorage, TestValkey } from "./TestStores.ts"
 
@@ -90,6 +91,13 @@ const server = (prefix: string, options: TestServerOptions) =>
 /** The server, its services and this worker's devnet, for a test file: `prefix` names its engine's tables. */
 export const TestServer = (prefix: string, options: TestServerOptions = {}) =>
   server(prefix, options).pipe(Layer.provideMerge(DevnetTest.layer))
+
+/**
+ * The server on this worker's devnet, on a deployment whose contracts the test releases (`TestContracts`), for moving
+ * agents from one version to the next.
+ */
+export const TestServerReleasing = (prefix: string, options: TestServerOptions = {}) =>
+  server(prefix, options).pipe(Layer.provideMerge(TestContracts.layer), Layer.provideMerge(DevnetTest.layer))
 
 /**
  * The server on a devnet of the file's own, with `TestClocks` moving the chain, Alto and the server's clock ahead
