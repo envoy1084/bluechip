@@ -70,14 +70,17 @@ const readEnv = Effect.fn("contracts.readEnv")(function*(file: string, keys: Rea
 
 /**
  * The environment forge's scripts read for `network`: its RPC by alias (`foundry.toml`'s `base`, `paper`), Base's for
- * paper's seed prices, and the operator's key; and the operator's address.
+ * paper's seed prices, and the deployer's key, paper's operator on both networks; and the operator's address (Base's
+ * contracts name none: `zeroAddress`).
  */
 const networkEnv = Effect.fn("contracts.networkEnv")(function*(network: "base" | "sepolia") {
   const production = yield* readEnv(PRODUCTION_ENV, ["BASE_RPC_URL"])
-  if (network === "base") return { env: { BASE_RPC_URL: production["BASE_RPC_URL"]! }, operator: zeroAddress }
-
   const paper = yield* readEnv(PAPER_ENV, ["BASE_RPC_URL", "OPERATOR_PRIVATE_KEY"])
   const key = paper["OPERATOR_PRIVATE_KEY"]! as Hex
+  if (network === "base") {
+    return { env: { BASE_RPC_URL: production["BASE_RPC_URL"]!, OPERATOR_PRIVATE_KEY: key }, operator: zeroAddress }
+  }
+
   return {
     env: {
       BASE_RPC_URL: production["BASE_RPC_URL"]!,
@@ -200,7 +203,7 @@ const report = (deployments: ReadonlyArray<Deployment>) =>
 
 const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDepth, startFresh }).pipe(
   Command.withDescription(
-    "Deploy bluechip's contracts with Foundry's scripts: to a local Anvil chain, Base (a dry run), or paper's to Base Sepolia"
+    "Deploy bluechip's contracts with Foundry's scripts: to a local Anvil chain, Base, or paper's to Base Sepolia"
   ),
   Command.withHandler(({ broadcast, measuredDepth, network, rpcUrl, startFresh }) =>
     Effect.gen(function*() {
@@ -215,13 +218,6 @@ const deploy = Command.make("deploy", { network, rpcUrl, broadcast, measuredDept
         yield* report(deployed.contracts)
         return yield* Console.log(`contracts: catalog ${deployed.catalog.catalog} ${deployed.catalog.status}`)
       }
-      // Base is deployed when v1's contracts are audited (phase 16): until then only its dry run.
-      if (network === "base" && broadcast) {
-        return yield* SetupError.make({
-          message: "Base is deployed after the contracts' audit; run without --broadcast"
-        })
-      }
-
       const { env } = yield* networkEnv(network)
       const script = network === "base"
         ? ["script", "script/Deploy.s.sol"]
