@@ -616,8 +616,8 @@ renewal compiles against `current`, swapping the guard in both slots. Until then
 carry an agent's ledgers to the release it moves to: the configuration's `carry` (never packed) names the release it
 leaves (its guard, hook and which of its rule sets fills which), and when the execution slot is configured the new
 guard takes today's cash from the old one (`IGuardLedger.spent`) and each rule set its ledgers (`IRuleSet.carry`: the
-slippage budget decayed to now, each token's units today), keeping the larger, so a hostile or wrong source only makes
-the agent stricter. The server doesn't send a carry yet: until it does, a move waits for the next UTC day once the
+slippage budget decayed to now, each token's units today), keeping the larger (an answer past a ledger's 128 bits counts
+as the most it holds), so a hostile or wrong source only makes the agent stricter. The server doesn't send a carry yet: until it does, a move waits for the next UTC day once the
 agent has spent today (`Conflict` `upgradeWaitsForTomorrow`, checked when the change or renewal is prepared and again
 when it is sent). Sessions on contracts before `v0` are never moved.
 
@@ -689,17 +689,21 @@ legs per operation, the most cash per operation and per UTC day and its rule set
 terms alone: two configurations with the same terms limit their agents the same way. Values are USD × 1e18; amounts
 are raw in each token's decimals.
 
-What the guard keeps whatever an adapter or rule set says: the agent was armed (its execution slot configured, the top
-bit of its cash ledger), so no session runs the guard's validation without its checks after the calls; every operation
+What the guard keeps whatever an adapter or rule set says: each session runs it after its calls too (validation finds
+this session's own execution slot, `SessionHook`'s `keccak256(abi.encode(id, index))`, holding the same configuration,
+so no session runs the guard's validation without its checks after the calls, and another session of the agent can't
+lend them); every operation
 is a batch that reverts as a whole when a call fails; legs' amounts that would overflow fail validation rather than
 revert it; a setup touches the agent's tokens only to approve the leg's input, never calls the agent's rule sets, its
 catalog's fee schedule or its price sources (those are updated only by the operation's leading calls), and every
 allowance it gives (ERC-20's, and those the adapter lists) is used up by the end; only tradable assets
 move, in the agent's direction, against cash or (both ways, priced) each other; cash never leaves for nothing; an
 unpriced asset trades only against cash, all one way, never through an opaque venue; an operation's and a day's cash are
-charged from what was measured; an agent that may sell needs a rule bounding what its sales give away (unit limits, or a
-slippage budget when all it sells is priced), and one with an opaque venue a slippage budget, since a sale brings cash
-in and a fair-price collar judges only one operation; the prices of what moves are fresh, the sequencer up and US
+charged from what was measured, a fee always counting against the day (a sale's proceeds never hide it, and an
+operation that moves no asset may pay none); an agent that may sell needs a rule bounding what its sales give away (unit limits, or a
+slippage budget when all it sells is priced), and one with an opaque venue a slippage budget (over a window of an hour or more)
+and no tradable unpriced asset, since a sale brings cash in, a fair-price collar judges only one operation and an
+unpriced move leaves the outcome unpriced; the prices of what moves are fresh, the sequencer up and US
 equities closed at the weekend (an asset the operation doesn't move is valued at its last price however old, so one
 late feed doesn't stop the portfolio; one with no price at all still refuses); the operation's nonce key is the
 agent's lane. The fee: at most one call, the operation's last, after a leg, exactly `cash.transfer(recipient, amount)`

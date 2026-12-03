@@ -13,7 +13,7 @@ import type { Address } from "viem"
  * @category contracts
  * @since 0.0.0
  */
-export const agentConfigs: Address = "0x4c35A6D07e6eC7A55B826Ea5D41a81A9f7cA6BE4"
+export const agentConfigs: Address = "0x80AcddE695187A91752B8907c34329B591017d59"
 
 /**
  * `AgentConfigs`'s ABI.
@@ -742,7 +742,7 @@ export const slipstreamVenueAbi = [{
  * @category contracts
  * @since 0.0.0
  */
-export const standardRules: Address = "0xe9E5D95e1DdfE7D41e8ac4528630832d23978AFE"
+export const standardRules: Address = "0x76821CF6b2D5885C71F357E0282b559b7eD8CE93"
 
 /**
  * `StandardRules`'s ABI.
@@ -973,7 +973,7 @@ export const standardRulesAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0xcD8fd5e4B9D2304A9F9f1a877F07572da00F3c4C"
+export const tradeGuard: Address = "0xB46f2c57d483F64b57D6954Abc01Cc71d15A494e"
 
 /**
  * `TradeGuard`'s ABI.
@@ -1002,6 +1002,13 @@ export const tradeGuardAbi = [
   {
     "type": "function",
     "name": "DAY",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_EXECUTION_POLICIES",
     "inputs": [],
     "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
     "stateMutability": "view"
