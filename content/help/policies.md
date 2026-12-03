@@ -76,10 +76,10 @@ start: it trades at the last price, held to half its fair price distance. Off, i
 
 ## Where it trades
 
-Best price, across Aerodrome, KyberSwap and 0x, or Aerodrome only. Within Aerodrome, bluechip picks the stock's own pool
+Best price, across Aerodrome and KyberSwap, or Aerodrome only. Within Aerodrome, bluechip picks the stock's own pool
 or a path through other pools (such as WETH or cbBTC), whichever brings the most. Best price comes with a weekly loss
-limit, because an aggregator's route is checked by what arrived rather than hop by hop. Every new agent starts with
-Best price. Paper money trades on Aerodrome only. How a trade is routed is in Trading.
+limit, because an aggregator's route is checked by what arrived rather than hop by hop. Every new agent starts on
+Aerodrome only. Paper money trades on Aerodrome only. How a trade is routed is in Trading.
 
 ## Fair price
 

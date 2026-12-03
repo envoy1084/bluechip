@@ -22,7 +22,7 @@ export const landingMarkdown = (site: Site, questions: ReadonlyArray<readonly [s
     "",
     "- Automations: when something happens (a schedule, a price, your portfolio, the news), check what you asked, then " +
     "trade through an agent or ask you first.",
-    "- Routes: each trade is quoted on Aerodrome (its own pool or a path through other pools), KyberSwap and 0x, " +
+    "- Routes: each trade is quoted on Aerodrome (its own pool or a path through other pools), and KyberSwap, " +
     "wherever its rules allow, and goes where it brings the most after gas.",
     "- The assistant: ask about your money, trade or set up an agent in plain words, in the app or in Telegram. " +
     "Nothing changes until you confirm it.",

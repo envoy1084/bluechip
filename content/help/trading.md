@@ -21,7 +21,7 @@ venue; an agent's use only the ones its rules allow. A trade goes:
 - Along an Aerodrome path, through other pools of the same exchange such as WETH or cbBTC, when that brings more.
 - Split across two venues, when together they bring more than either alone. A large trade in a shallow pool is the
   usual case.
-- Through an aggregator, KyberSwap or 0x, which look across exchanges for the best price.
+- Through KyberSwap, an aggregator that looks across exchanges for the best price.
 
 The stock's own pool is the simple choice: it is sent when it is within 0.01% of the best, however many other routes
 were looked at. Every route is priced with its gas, whoever pays it. An aggregator's route is checked before it is
@@ -35,7 +35,7 @@ its History, and every filled trade shows it when you open it in Activity.
 
 ## Where an agent trades
 
-An agent trades only where its rules say, under Where it trades: Best price (Aerodrome, KyberSwap and 0x) or Aerodrome
+An agent trades only where its rules say, under Where it trades: Best price (Aerodrome and KyberSwap) or Aerodrome
 only, as its template set it or you picked. Best price comes with a weekly loss limit, because an aggregator's route is
 checked by what arrived. Agent rules explains each of them.
 

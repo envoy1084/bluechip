@@ -42,7 +42,7 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Tokenized stocks",
-      "The stocks on bluechip are tokens issued by Coinbase that track US shares. Coinbase sets their terms, not bluechip, and bluechip is not affiliated with Coinbase. Trades are swaps on Base, through Aerodrome's pools or the KyberSwap and 0x aggregators, wherever a trade brings the most after gas and its agent's rules allow, priced against Chainlink's feed for each stock."
+      "The stocks on bluechip are tokens issued by Coinbase that track US shares. Coinbase sets their terms, not bluechip, and bluechip is not affiliated with Coinbase. Trades are swaps on Base, through Aerodrome's pools or the KyberSwap aggregator, wherever a trade brings the most after gas and its agent's rules allow, priced against Chainlink's feed for each stock."
     ],
     [
       "Your trades",
@@ -158,7 +158,7 @@ export const PRIVACY: LegalDocument = {
     ],
     [
       "Who else sees it",
-      "Some work is done by services on our behalf. Anthropic runs the assistant's models and its web search, and sees what you send in chat, what the assistant reads to answer you, and the news stories automations ask about. Voyage turns the text of memories, conversations and help articles into search vectors. Alchemy sends your account's operations to Base and pays sponsored gas, so it sees your address and each operation; Circle's paymaster sees the operations whose gas you pay in USDC. KyberSwap and 0x quote trades their routes may carry, so they see your account's address and the trade. Our Base node provider sees the addresses bluechip reads. Alpaca provides market prices and news, and gets nothing about you. PostHog (in the US) and Axiom handle analytics and telemetry as above. Your browser's push service (from Apple, Google or Mozilla) delivers push notifications, Telegram delivers messages if you link it, Contabo hosts our servers and database, and Cloudflare stores the exports you ask for and the history we archive."
+      "Some work is done by services on our behalf. Anthropic runs the assistant's models and its web search, and sees what you send in chat, what the assistant reads to answer you, and the news stories automations ask about. Voyage turns the text of memories, conversations and help articles into search vectors. Alchemy sends your account's operations to Base and pays sponsored gas, so it sees your address and each operation; Circle's paymaster sees the operations whose gas you pay in USDC. KyberSwap quotes trades its routes may carry, so it sees your account's address and the trade. Our Base node provider sees the addresses bluechip reads. Alpaca provides market prices and news, and gets nothing about you. PostHog (in the US) and Axiom handle analytics and telemetry as above. Your browser's push service (from Apple, Google or Mozilla) delivers push notifications, Telegram delivers messages if you link it, Contabo hosts our servers and database, and Cloudflare stores the exports you ask for and the history we archive."
     ],
     [
       "Cookies and storage",
@@ -218,7 +218,7 @@ export const RISK: LegalDocument = {
     ],
     [
       "Trading onchain",
-      "Trades are swaps on Base, through Aerodrome's pools or the KyberSwap and 0x aggregators. Each pays its venues' fees, and a large trade or a thin pool moves the price against you (slippage). An aggregator's route can pass through pools bluechip doesn't list; bluechip checks its route and the least it accepts, and refuses trades too far from the reference price, but can't remove this risk, and a trade can fail and need trying again."
+      "Trades are swaps on Base, through Aerodrome's pools or the KyberSwap aggregator. Each pays its venues' fees, and a large trade or a thin pool moves the price against you (slippage). An aggregator's route can pass through pools bluechip doesn't list; bluechip checks its route and the least it accepts, and refuses trades too far from the reference price, but can't remove this risk, and a trade can fail and need trying again."
     ],
     [
       "Agents act on their own",
@@ -234,7 +234,7 @@ export const RISK: LegalDocument = {
     ],
     [
       "Smart contracts can fail",
-      "Your account is a Kernel smart account. Agents' rules are enforced by Namera v2 and by bluechip's own policy contracts, which have had internal reviews but no external audit yet. Trades also rely on Aerodrome's, KyberSwap's, 0x's, Chainlink's, Coinbase's and Circle's contracts. A bug in any of them could lose funds."
+      "Your account is a Kernel smart account. Agents' rules are enforced by Namera v2 and by bluechip's own policy contracts, which have had internal reviews but no external audit yet. Trades also rely on Aerodrome's, KyberSwap's, Chainlink's, Coinbase's and Circle's contracts. A bug in any of them could lose funds."
     ],
     [
       "Bundlers and gas",
@@ -242,7 +242,7 @@ export const RISK: LegalDocument = {
     ],
     [
       "Outages",
-      "bluechip, Base or a service it relies on (Alchemy, Circle, KyberSwap, 0x, Alpaca, Anthropic) can be slow or down. Then trades, automations and approvals can wait or fail, and prices on the screen can be out of date. Your money stays in your account, but you may not be able to trade or withdraw through bluechip until it's back."
+      "bluechip, Base or a service it relies on (Alchemy, Circle, KyberSwap, Alpaca, Anthropic) can be slow or down. Then trades, automations and approvals can wait or fail, and prices on the screen can be out of date. Your money stays in your account, but you may not be able to trade or withdraw through bluechip until it's back."
     ],
     [
       "Your passkey is your key",

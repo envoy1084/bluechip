@@ -172,7 +172,7 @@ test.describe("rules step: the rules it follows", () => {
 
     await page.getByRole("group", { name: "Where it trades" }).getByRole("button", { name: "Best price" }).click()
 
-    await expect(canRules(page)).toHaveText(["Trade through Aerodrome, KyberSwap and 0x"])
+    await expect(canRules(page)).toHaveText(["Trade through Aerodrome and KyberSwap"])
     const limit = page.getByRole("switch", { name: "Weekly loss limit" })
     await expect(limit).toBeDisabled()
     await expect(limit).toHaveAccessibleDescription("The best price needs it.")

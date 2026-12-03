@@ -1,15 +1,14 @@
 import { RouteBreakdown } from "@bluechip/ui/bluechip/route-breakdown"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TradeFill } from "@bluechip/ui/bluechip/trade-receipt"
-import { AerodromeLogo, KyberSwapLogo, ZeroExLogo } from "@bluechip/ui/logos/venues"
+import { AerodromeLogo, KyberSwapLogo } from "@bluechip/ui/logos/venues"
 import type { ReactNode } from "react"
 import { Reveal } from "./Reveal.tsx"
 import { SectionIntro } from "./SectionIntro.tsx"
 
 const VENUES: ReadonlyArray<{ readonly logo: ReactNode; readonly name: string; readonly text: string }> = [
   { logo: <AerodromeLogo />, name: "Aerodrome", text: "Its own pool, or a path through other pools" },
-  { logo: <KyberSwapLogo />, name: "KyberSwap", text: "Looks across Base's exchanges at once" },
-  { logo: <ZeroExLogo />, name: "0x", text: "Another aggregator, for a second quote" }
+  { logo: <KyberSwapLogo />, name: "KyberSwap", text: "Looks across Base's exchanges at once" }
 ]
 
 /**

@@ -1,7 +1,7 @@
 // Where an agent trades, in people's words: the two choices its editor offers, its venues in a list, and each venue a
 // route went through (the planner picks one pool or a path through Aerodrome; aggregators are named).
 import type { Venue } from "@bluechip/domain/policies/Venues"
-import { AGGREGATORS, VENUE_NAMES } from "@bluechip/domain/policies/Venues"
+import { AGGREGATORS, OFFERED_AGGREGATORS, VENUE_NAMES } from "@bluechip/domain/policies/Venues"
 import type { RouteVenue } from "@bluechip/domain/trading/Route"
 
 /** The editor's two choices: the best price across exchanges, or Aerodrome alone. */
@@ -10,7 +10,7 @@ export type VenueChoice = "bestPrice" | "aerodrome"
 export const VENUE_CHOICES: Readonly<
   Record<VenueChoice, { readonly label: string; readonly venues: ReadonlyArray<Venue> }>
 > = {
-  bestPrice: { label: "Best price", venues: ["pools", ...AGGREGATORS] },
+  bestPrice: { label: "Best price", venues: ["pools", ...OFFERED_AGGREGATORS] },
   aerodrome: { label: "Aerodrome only", venues: ["pools"] }
 }
 

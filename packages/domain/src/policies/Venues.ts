@@ -38,6 +38,24 @@ export type Venue = typeof Venue.Type
 export const AGGREGATORS: ReadonlyArray<Venue> = ["kyber", "zeroEx"]
 
 /**
+ * The aggregators the best price uses today: KyberSwap. 0x stays listed in Base's catalog, so turning it on needs no new
+ * catalog, but isn't offered until bluechip asks it for quotes (`ZEROEX_API_KEY`).
+ *
+ * **Example** (The best price's aggregators)
+ *
+ * ```ts import.meta.vitest
+ * import { OFFERED_AGGREGATORS } from "@bluechip/domain/policies/Venues"
+ *
+ * OFFERED_AGGREGATORS // => ["kyber"]
+ * ```
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const OFFERED_AGGREGATORS: ReadonlyArray<Venue> = ["kyber"]
+
+/**
  * Each venue's name in sentences.
  *
  * @stability unstable
@@ -83,7 +101,7 @@ export const venues = Policy.make({
   id: "venues",
   kind: "trade",
   title: "Where it trades",
-  summary: "Aerodrome only, or the best price across Aerodrome, KyberSwap and 0x.",
+  summary: "Aerodrome only, or the best price across Aerodrome and KyberSwap.",
   aliases: ["venues", "exchanges", "aggregators", "routes", "best price", "Kyber", "0x", "Aerodrome"],
   examples: ["Let it find the best price across exchanges", "Only trade on Aerodrome"],
   config: VenuesConfig,

@@ -1,5 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
-import { venueChoiceOf, venueList } from "../../../src/lib/venueWords.ts"
+import { VENUE_CHOICES, venueChoiceOf, venueList } from "../../../src/lib/venueWords.ts"
+
+describe("VENUE_CHOICES", () => {
+  it("Best price: Aerodrome and KyberSwap, with 0x not offered", () => {
+    assert.deepStrictEqual(VENUE_CHOICES.bestPrice.venues, ["pools", "kyber"])
+  })
+})
 
 describe("venueChoiceOf", () => {
   it.each(

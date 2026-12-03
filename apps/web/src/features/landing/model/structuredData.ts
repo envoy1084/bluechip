@@ -41,7 +41,7 @@ export const landingStructuredData = (site: Site, questions: ReadonlyArray<reado
           "AI agents with rules enforced onchain",
           "Approval with Face ID for trades over an agent's largest",
           "Automations on prices, schedules, your portfolio and the news",
-          "Routing through Aerodrome, KyberSwap and 0x for the most after gas",
+          "Routing through Aerodrome and KyberSwap for the most after gas",
           "Sponsored gas, then gas paid in USDC",
           "An assistant in the app and in Telegram",
           "Recovery with a 48-hour wait you can cancel"

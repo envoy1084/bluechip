@@ -33,7 +33,7 @@ const sideEffect = (spec: AgentSpec, id: PolicyId, on: boolean): string | undefi
 const helpOf = (id: PolicyId, now: Date): string | undefined => {
   switch (id) {
     case "venues":
-      return "Best price trades wherever the price is best, on Aerodrome, KyberSwap or 0x, and comes with a weekly loss limit. Aerodrome only trades only in Aerodrome's pools."
+      return "Best price trades wherever the price is best, on Aerodrome or KyberSwap, and comes with a weekly loss limit. Aerodrome only trades only in Aerodrome's pools."
     case "slippageBudget":
       return "What it may lose to prices, its fills against Chainlink's, over any seven days. It frees up as the week ages."
     case "tradesPerDay":

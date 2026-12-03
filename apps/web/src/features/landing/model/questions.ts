@@ -6,7 +6,7 @@ export const QUESTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "What are tokenized stocks?",
-    "Coinbase's tokens on Base that track US stocks like Apple and Nvidia. bluechip prices each one with Chainlink's feed for it and trades it against USDC, your cash, on Aerodrome, KyberSwap or 0x, wherever it brings the most after gas."
+    "Coinbase's tokens on Base that track US stocks like Apple and Nvidia. bluechip prices each one with Chainlink's feed for it and trades it against USDC, your cash, on Aerodrome or through KyberSwap, wherever it brings the most after gas."
   ],
   [
     "What happens when the market is closed?",
