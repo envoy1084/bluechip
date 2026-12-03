@@ -1,4 +1,4 @@
-import { isSpent } from "@bluechip/domain/assistant/Budget"
+import { spentFor } from "@bluechip/domain/assistant/Budget"
 import type { AssistantModel } from "@bluechip/domain/assistant/Models"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { ChatComposer } from "@bluechip/ui/bluechip/chat-composer"
@@ -17,7 +17,7 @@ import { ModelPicker } from "../../../components/ModelPicker.tsx"
 import { useAssistantModel } from "../../../hooks/useAssistantModel.ts"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
-import { nextDailyReset, yourTime } from "../../../lib/localTime.ts"
+import { nextDailyReset, nextMonthlyReset, yourDateTime, yourTime } from "../../../lib/localTime.ts"
 import { budgetAtom } from "../atoms/assistant.ts"
 import type { useAssistant } from "../hooks/useAssistant.ts"
 import type { CardViews } from "./cards/CardViews.ts"
@@ -29,7 +29,8 @@ const COLUMN = "mx-auto w-full max-w-[800px] px-4 md:px-6"
 
 /**
  * One conversation in the chat page's centre column: the thread, which follows a streaming answer to the bottom,
- * then the composer with who the trades go through, the suggestions and a notice once the day's budget is spent.
+ * then the composer with who the trades go through, the suggestions and a notice once the day's or month's budget is
+ * spent.
  */
 export function Conversation(
   { assistant, initialMessage, Trade }: Readonly<{
@@ -43,7 +44,7 @@ export function Conversation(
   const { state, running, send, cancel, retry, updateCard, reload, chooseAgent } = assistant
   const budget = useAtomValue(budgetAtom)
   const { nameOf } = useStockLookup()
-  const spent = AsyncResult.isSuccess(budget) && isSpent(budget.value)
+  const spent = AsyncResult.isSuccess(budget) ? spentFor(budget.value) : null
   const fresh = state.entries.length === 0 && state.load === "ready"
   const ideas = useStartIdeas(state.agentId)
   const { choosable, preferred } = useAssistantModel()
@@ -78,14 +79,20 @@ export function Conversation(
       />
     </div>
   )
-  // The day's budget read ahead, or a message the plan's limits refused: one notice either way.
-  const budgetNotice = spent ?
+  // The day's or month's budget read ahead, or a message the plan's limits refused: one notice either way.
+  const budgetNotice = spent === "month" ?
+    (
+      <LimitNotice title="The assistant is done for this month" resetsAt={yourDateTime(nextMonthlyReset(now))}>
+        You've used this month's assistant budget. Everything else in bluechip still works.
+      </LimitNotice>
+    ) :
+    spent === "day" ?
     (
       <LimitNotice title="The assistant is done for today" resetsAt={yourTime(nextDailyReset(now))}>
         You've used today's assistant budget. Everything else in bluechip still works.
       </LimitNotice>
     ) :
-    <LimitSlot limits={["assistant.usdPerDay"]} />
+    <LimitSlot limits={["assistant.usdPerDay", "assistant.usdPerMonth"]} />
 
   // Before the first message the page is a start screen: the prompt in the middle, ideas under it. The first message
   // turns it into the thread, with the box at the bottom.

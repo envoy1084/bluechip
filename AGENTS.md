@@ -820,7 +820,7 @@ plan's values):
 | `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals or updates                                   |
 | `exports.perMonth`          | `Exports.create`                                                                                                                           |
 | `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                                                                          |
-| `assistant.usdPerDay`       | `Budgets`                                                                                                                                  |
+| `assistant.usdPerDay`       | `Budgets`: the day's ceiling (Free's whole budget), with `assistant.usdPerMonth` the month's; `isSpent` at either                          |
 | `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                                                             |
 | `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                                                                        |
 | `history.chatRetentionDays` | `History`: older chats are deleted                                                                                                         |

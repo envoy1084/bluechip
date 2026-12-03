@@ -4,11 +4,12 @@ import { ask, composer, conversationId, lastTurn, unique } from "../utils/assist
 
 test.describe("when the assistant stops early", () => {
   test("a spent day's budget says when it resets, and stops the next answer", async ({ page, user: _user, replies }) => {
-    // The recorded model is priced as Sonnet: 100,000 tokens out are $1, the whole of the free plan's daily budget.
+    // The recorded model is priced as Sonnet: 10,000 tokens out are $0.10, past the free plan's $0.05 a day and well
+    // inside its month.
     await ask(page, replies, {
       to: unique("Write me a long essay"),
       rounds: [[{ text: "Here is a long essay." }]],
-      usage: { input: 0, output: 100_000 }
+      usage: { input: 0, output: 10_000 }
     })
 
     const notice = page.getByRole("status").filter({ hasText: "The assistant is done for today" })

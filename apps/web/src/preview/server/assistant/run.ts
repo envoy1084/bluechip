@@ -211,6 +211,7 @@ const turn = (preview: PreviewStore, context: {
         slice.budget = {
           ...slice.budget,
           costMicros: slice.budget.costMicros + cost,
+          monthCostMicros: slice.budget.monthCostMicros + cost,
           inputTokens: slice.budget.inputTokens + cost * 3,
           outputTokens: slice.budget.outputTokens + Math.round(cost / 12)
         }

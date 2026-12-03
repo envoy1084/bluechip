@@ -44,7 +44,14 @@ export interface AssistantSlice {
   readonly showcase: ReadonlyArray<{ readonly id: ConversationId; readonly title: string }>
   memories: Array<Memory>
   summaries: Array<ConversationSummary>
-  budget: { inputTokens: number; outputTokens: number; costMicros: number; readonly limitMicros: number }
+  budget: {
+    inputTokens: number
+    outputTokens: number
+    costMicros: number
+    readonly limitMicros: number
+    monthCostMicros: number
+    readonly monthLimitMicros: number
+  }
   replies: { pace: ReplyPace; behaviour: ReplyBehaviour }
   confirms: ConfirmOutcome
   /** The runs streaming now, by run id. */
@@ -53,15 +60,18 @@ export interface AssistantSlice {
 }
 
 const LIMIT_MICROS = 1_000_000
+const MONTH_LIMIT_MICROS = 10_000_000
 
-/** The budget at `level` of the day's limit, with tokens to match. */
+/** The budget at `level` of the day's limit, with tokens to match; the month's has room left. */
 export const budgetAt = (level: number): AssistantSlice["budget"] => {
   const costMicros = Math.round(LIMIT_MICROS * level)
   return {
     inputTokens: costMicros * 3,
     outputTokens: Math.round(costMicros / 12),
     costMicros,
-    limitMicros: LIMIT_MICROS
+    limitMicros: LIMIT_MICROS,
+    monthCostMicros: costMicros,
+    monthLimitMicros: MONTH_LIMIT_MICROS
   }
 }
 

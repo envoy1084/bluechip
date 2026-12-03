@@ -1,5 +1,5 @@
 import { Budget, costMicros, type TokenUsage } from "@bluechip/domain/assistant/Budget"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, gte, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -18,6 +18,8 @@ import type { AiGeneration } from "../analytics/LlmEvents.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { usageBudgets } from "./tables.ts"
+
+const micros = (dollars: number) => Math.round(dollars * 1_000_000)
 
 /** What a model call is for. */
 type ModelFeature = "chat" | "title" | "memory" | "judgment"
@@ -47,8 +49,9 @@ type ModelCall =
   & { readonly latencyMs?: number | undefined }
 
 /**
- * Each user's assistant spend per UTC day, against their plan's `assistant.usdPerDay`: every model call is recorded,
- * and a spent day stops the model until midnight UTC.
+ * Each user's assistant spend per UTC day and month, against their plan's `assistant.usdPerDay` (the day's ceiling) and
+ * `assistant.usdPerMonth`: every model call is recorded, and a spent day stops the model until midnight UTC, a spent
+ * month until the next month.
  */
 export class Budgets extends Context.Service<Budgets, {
   readonly today: (owner: Owner) => Effect.Effect<Budget>
@@ -70,19 +73,34 @@ export class Budgets extends Context.Service<Budgets, {
       const db = yield* Database
       const analytics = yield* Analytics
       const entitlements = yield* Entitlements
-      // The day's budget is the user's plan's (`assistant.usdPerDay`).
-      const limitOf = (owner: Owner) =>
-        entitlements.limitOf(owner.id, "assistant.usdPerDay").pipe(
-          Effect.map((dollars) => Math.round(dollars * 1_000_000))
-        )
+      // The plan's day's ceiling and month's budget, in micro-dollars.
+      const limitsOf = (owner: Owner) =>
+        Effect.all({
+          day: entitlements.limitOf(owner.id, "assistant.usdPerDay"),
+          month: entitlements.limitOf(owner.id, "assistant.usdPerMonth")
+        }).pipe(Effect.map(({ day, month }) => ({ day: micros(day), month: micros(month) })))
 
-      const budgetOf = (day: string, row: typeof usageBudgets.$inferSelect | undefined, limitMicros: number) =>
+      // The month's spend: its days' rows, today's included (days are `YYYY-MM-DD`, so the month's first day orders).
+      const monthCostOf = (owner: Owner, day: string) =>
+        db.select({ cost: sql<string>`coalesce(sum(${usageBudgets.costMicros}), 0)` }).from(usageBudgets).where(and(
+          eq(usageBudgets.userId, owner.id as `user_${string}`),
+          gte(usageBudgets.day, `${day.slice(0, 7)}-01`)
+        )).pipe(Effect.map(([row]) => Number(row?.cost ?? 0)), Effect.orDie)
+
+      const budgetOf = (
+        day: string,
+        row: typeof usageBudgets.$inferSelect | undefined,
+        limits: { readonly day: number; readonly month: number },
+        monthCostMicros: number
+      ) =>
         new Budget({
           day,
           inputTokens: row?.inputTokens ?? 0,
           outputTokens: row?.outputTokens ?? 0,
           costMicros: row?.costMicros ?? 0,
-          limitMicros
+          limitMicros: limits.day,
+          monthCostMicros,
+          monthLimitMicros: limits.month
         })
 
       const today = Effect.fn("Budgets.today")(function*(owner: Owner) {
@@ -91,7 +109,7 @@ export class Budgets extends Context.Service<Budgets, {
           eq(usageBudgets.userId, owner.id as `user_${string}`),
           eq(usageBudgets.day, day)
         )).pipe(Effect.orDie)
-        return budgetOf(day, row, yield* limitOf(owner))
+        return budgetOf(day, row, yield* limitsOf(owner), yield* monthCostOf(owner, day))
       })
 
       const record = Effect.fn("Budgets.record")(function*(
@@ -104,7 +122,7 @@ export class Budgets extends Context.Service<Budgets, {
         const day = DateTime.formatIsoDateUtc(yield* DateTime.now)
         const input = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
         const cost = costMicros(model, usage)
-        const limitMicros = yield* limitOf(owner)
+        const limits = yield* limitsOf(owner)
 
         const [row] = yield* db.insert(usageBudgets).values({
           userId: owner.id as `user_${string}`,
@@ -132,8 +150,12 @@ export class Budgets extends Context.Service<Budgets, {
           if (tokens > 0) yield* recordMetric(LlmTokens, tokens, { model, feature, kind })
         }
         yield* recordMetric(LlmCost, cost / 1_000_000, { model, feature })
-        // The call that spent the day's budget, once per person and day.
-        if (row!.costMicros >= limitMicros && row!.costMicros - cost < limitMicros) yield* count(LlmBudgetExhausted, {})
+        // The call that spent the day's or the month's budget, once each.
+        const monthCostMicros = yield* monthCostOf(owner, day)
+        const crossed = (spent: number, limit: number) => spent >= limit && spent - cost < limit
+        if (crossed(row!.costMicros, limits.day) || crossed(monthCostMicros, limits.month)) {
+          yield* count(LlmBudgetExhausted, {})
+        }
 
         const span = yield* Effect.option(Effect.currentSpan)
         const spanId = call.$ai_span_id ?? (Option.isSome(span) ? span.value.spanId : crypto.randomUUID())
@@ -155,10 +177,12 @@ export class Budgets extends Context.Service<Budgets, {
           $ai_span_id: spanId,
           ...(analytics.capturesText ? { $ai_input, $ai_output_choices } : {})
         }, { id: spanId })
-        // The meter the usage page reads; the day's budget above is what stops the assistant.
-        yield* entitlements.consume(owner.id, "assistant.usd", cost / 1_000_000, { fact: spanId, limited: false })
-          .pipe(Effect.orDie)
-        return budgetOf(day, row, limitMicros)
+        // The meters the usage page reads; the budgets above are what stop the assistant.
+        for (const meter of ["assistant.usd", "assistant.usdMonth"] as const) {
+          yield* entitlements.consume(owner.id, meter, cost / 1_000_000, { fact: spanId, limited: false })
+            .pipe(Effect.orDie)
+        }
+        return budgetOf(day, row, limits, monthCostMicros)
       })
 
       return Budgets.of({ today, record })

@@ -20,6 +20,7 @@ const METER_LABELS: Readonly<Record<Meter, string>> = {
   "intents.agent": "Agent trades today",
   "sessions.installs": "Agent locks this month",
   "assistant.usd": "Assistant spending today",
+  "assistant.usdMonth": "Assistant spending this month",
   exports: "Exports this month"
 }
 

@@ -20,6 +20,7 @@ export const Meter = Schema.Literals([
   "intents.agent",
   "sessions.installs",
   "assistant.usd",
+  "assistant.usdMonth",
   "exports"
 ])
 
@@ -46,6 +47,7 @@ export const METERS: Readonly<
   "intents.agent": { unit: "count", limit: "intents.agentPerDay" },
   "sessions.installs": { unit: "count", limit: "sessions.installsPerMonth" },
   "assistant.usd": { unit: "usd", limit: "assistant.usdPerDay" },
+  "assistant.usdMonth": { unit: "usd", limit: "assistant.usdPerMonth" },
   exports: { unit: "count", limit: "exports.perMonth" }
 }
 

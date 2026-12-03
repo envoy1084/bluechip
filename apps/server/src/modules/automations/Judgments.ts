@@ -1,4 +1,4 @@
-import { isSpent } from "@bluechip/domain/assistant/Budget"
+import { spentFor } from "@bluechip/domain/assistant/Budget"
 import {
   judged,
   type JudgmentAnswer,
@@ -111,10 +111,11 @@ export class Judgments extends Context.Service<Judgments, {
         if (switchedOff._tag === "Some") {
           return { pass: false, reason: "bluechip has paused the assistant, so it went no further.", judgmentId: null }
         }
-        if (isSpent(yield* budgets.today(owner))) {
+        const spent = spentFor(yield* budgets.today(owner))
+        if (spent !== null) {
           return {
             pass: false,
-            reason: "Today's assistant budget is spent, so it went no further.",
+            reason: `${spent === "day" ? "Today's" : "This month's"} assistant budget is spent, so it went no further.`,
             judgmentId: null
           }
         }

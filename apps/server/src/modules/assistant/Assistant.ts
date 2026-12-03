@@ -1,5 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { isSpent } from "@bluechip/domain/assistant/Budget"
+import { spentFor } from "@bluechip/domain/assistant/Budget"
 import { type Card, describeCard, isPending } from "@bluechip/domain/assistant/Card"
 import {
   MAX_MESSAGE_LENGTH,
@@ -77,8 +77,12 @@ const TURN_WAIT = "5 seconds"
 /** The most model rounds one turn runs: each round may call tools, and the next reads their results. */
 export const MAX_ROUNDS = 8
 
-const BUDGET_SPENT = "You've used today's assistant budget, so I'll stop here. It resets at midnight UTC; " +
-  "everything else in bluechip still works."
+const BUDGET_SPENT = {
+  day: "You've used today's assistant budget, so I'll stop here. It resets at midnight UTC; " +
+    "everything else in bluechip still works.",
+  month: "You've used this month's assistant budget, so I'll stop here. It resets on the first of the month, UTC; " +
+    "everything else in bluechip still works."
+} as const
 const TOO_MANY_STEPS = "That took more steps than I'm allowed in one go. Tell me what to do next and I'll carry on."
 const CANCELLED = "Stopped."
 const INTERRUPTED = "The connection dropped, so I stopped here. Ask again and I'll carry on."
@@ -282,13 +286,14 @@ export class Assistant extends Context.Service<Assistant, {
 
         const round = (step: number, prompt: Prompt.Prompt): Stream.Stream<AgUiSchema.Event> =>
           Stream.unwrap(Effect.gen(function*() {
-            if (isSpent(yield* budgets.today(owner))) {
+            const spent = spentFor(yield* budgets.today(owner))
+            if (spent !== null) {
               yield* count(AssistantTurns, { surface: context.surface, outcome: "budget_spent" })
               traced.error = "budget_spent"
               yield* analytics.capture(owner.id, { _tag: "assistant_error", kind: "budget_spent" }, {
                 id: `${traceId}:budget`
               })
-              return stop("budget", BUDGET_SPENT)
+              return stop("budget", BUDGET_SPENT[spent])
             }
             const startedAt = yield* Clock.currentTimeMillis
             // The model chosen, within the plan's: Free's is the small one whatever was chosen.

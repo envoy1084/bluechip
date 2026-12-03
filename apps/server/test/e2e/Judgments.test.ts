@@ -142,5 +142,46 @@ layer(
         })
         assert.deepStrictEqual(prompts, [])
       }))
+
+    it.effect("this month's assistant budget spent: no model asked, and the condition doesn't hold", () =>
+      Effect.gen(function*() {
+        const users = yield* TestUsers
+        const user = yield* users.make
+        const admin = yield* users.admin("admin")
+        const headline = `Nvidia news ${crypto.randomUUID()}`
+        yield* admin.client.admin.setOverride({
+          params: { id: user.id },
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            key: "assistant.usdPerMonth",
+            value: 0,
+            until: null,
+            reason: "No assistant spend for this test"
+          }
+        })
+
+        const judged = yield* (yield* Judgments).judge(
+          { id: user.id, account: Address.make(user.account) },
+          typeid("run").toString(),
+          { preset: "materiallyNegative", minConfidenceBps: 5000 },
+          new NewsItem({
+            id: NewsItemId.make(typeid("news").toString()),
+            source: "test",
+            symbols: ["NVDA"],
+            headline,
+            summary: "",
+            url: null,
+            publishedAt: yield* DateTime.now
+          })
+        )
+        const prompts = yield* (yield* RecordedModel).judgmentPrompts(headline)
+
+        assert.deepStrictEqual(judged, {
+          pass: false,
+          reason: "This month's assistant budget is spent, so it went no further.",
+          judgmentId: null
+        })
+        assert.deepStrictEqual(prompts, [])
+      }))
   })
 })

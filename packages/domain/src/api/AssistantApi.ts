@@ -57,8 +57,8 @@ export class AssistantApi extends HttpApiGroup.make("assistant").add(
     success: Schema.Void,
     error: NotFound
   }),
-  // `AgUiServer.endpoint`'s run, with the refusal before it starts: bluechip's `assistant` switch off. A day's spending
-  // used up (`assistant.usdPerDay`) ends the turn with a notice instead.
+  // `AgUiServer.endpoint`'s run, with the refusal before it starts: bluechip's `assistant` switch off. A day's or month's
+  // spending used up (`assistant.usdPerDay`, `assistant.usdPerMonth`) ends the turn with a notice instead.
   HttpApiEndpoint.post("run", "/assistant/run", {
     payload: AgUiSchema.RunAgentInput,
     success: HttpApiSchema.WithHeaders(

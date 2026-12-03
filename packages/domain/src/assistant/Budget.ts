@@ -102,7 +102,7 @@ export const estimatedUsage = (
 })
 
 /**
- * A user's spend today (UTC), against the daily limit.
+ * A user's spend today and this month (UTC), against the plan's day's ceiling and month's budget.
  *
  * @stability unstable
  * @category models
@@ -114,15 +114,40 @@ export class Budget extends Schema.Class<Budget>("@bluechip/domain/assistant/Bud
   inputTokens: Schema.Int,
   outputTokens: Schema.Int,
   costMicros: Schema.Int,
-  limitMicros: Schema.Int
+  limitMicros: Schema.Int,
+  /** The month's spend so far, today's included. */
+  monthCostMicros: Schema.Int,
+  monthLimitMicros: Schema.Int
 }) {}
 
 /**
- * Whether the day's spend has reached the limit: the model is not called again until the next UTC day.
+ * Which budget is spent, if any: the month's (until the next UTC month), else the day's (until the next UTC day).
+ *
+ * **Example** (A day spent, a month not)
+ *
+ * ```ts import.meta.vitest
+ * import { spentFor } from "@bluechip/domain/assistant/Budget"
+ *
+ * spentFor({ costMicros: 1_000_000, limitMicros: 1_000_000, monthCostMicros: 4_000_000, monthLimitMicros: 10_000_000 })
+ * // => "day"
+ * ```
  *
  * @stability unstable
  * @category budgets
  * @since 0.0.0
  */
-export const isSpent = (budget: Pick<Budget, "costMicros" | "limitMicros">): boolean =>
-  budget.costMicros >= budget.limitMicros
+export const spentFor = (
+  budget: Pick<Budget, "costMicros" | "limitMicros" | "monthCostMicros" | "monthLimitMicros">
+): "day" | "month" | null =>
+  budget.monthCostMicros >= budget.monthLimitMicros ? "month" : budget.costMicros >= budget.limitMicros ? "day" : null
+
+/**
+ * Whether the day's or the month's spend has reached its limit: the model is not called again until it resets.
+ *
+ * @stability unstable
+ * @category budgets
+ * @since 0.0.0
+ */
+export const isSpent = (
+  budget: Pick<Budget, "costMicros" | "limitMicros" | "monthCostMicros" | "monthLimitMicros">
+): boolean => spentFor(budget) !== null

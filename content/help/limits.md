@@ -13,7 +13,8 @@ and this month. Free, which everyone starts on, includes:
 - 2 exports a month.
 - Telegram.
 
-Plus and Pro raise each of these and lower bluechip's fee on each trade. Their assistant runs on its standard model,
+Plus and Pro raise each of these and lower bluechip's fee on each trade. Their assistant has a monthly budget, $10 on
+Plus and $20 on Pro, of which it spends at most $1 or $2 in one day, and runs on its standard model,
 and you can pick the quick one for a message in the box you type in, or for every message in Settings, under Assistant
 model. Fees and plans compares them, and the pricing page lists every figure.
 

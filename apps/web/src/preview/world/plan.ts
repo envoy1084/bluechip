@@ -42,6 +42,7 @@ const NOTHING: Readonly<Record<Meter, number>> = {
   "intents.agent": 0,
   "sessions.installs": 0,
   "assistant.usd": 0,
+  "assistant.usdMonth": 0,
   exports: 0
 }
 

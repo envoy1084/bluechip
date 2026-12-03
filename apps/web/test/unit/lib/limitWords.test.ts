@@ -27,6 +27,7 @@ describe("LIMIT_TITLES", () => {
       "gas.modes": "That gas setting isn't on your plan",
       "sessions.installsPerMonth": "No more agent locks this month",
       "assistant.usdPerDay": "The assistant is done for today",
+      "assistant.usdPerMonth": "The assistant is done for this month",
       "memory.maxItems": "No room for more memories",
       "channels.telegram": "Telegram isn't on your plan",
       "exports.perMonth": "No more exports this month",

@@ -167,14 +167,24 @@ export const ENTITLEMENTS = {
     plus: 60,
     pro: 200
   },
+  // A day's ceiling under the month's budget, so a month isn't spent in a day or two (Free's day is its budget).
   "assistant.usdPerDay": {
     kind: "meter",
     unit: "usd",
     period: "day",
     noun: "assistant spending",
     free: 0.05,
-    plus: 0.1,
-    pro: 0.32
+    plus: 1,
+    pro: 2
+  },
+  "assistant.usdPerMonth": {
+    kind: "meter",
+    unit: "usd",
+    period: "month",
+    noun: "assistant spending",
+    free: 1.5,
+    plus: 10,
+    pro: 20
   },
   "assistant.model": {
     kind: "name",

@@ -27,6 +27,9 @@ export const yourDateTime = (at: Date, timeZone = localTimeZone()): string =>
 export const nextDailyReset = (now: Date): Date =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
 
+/** When the monthly limits start again: the first of next month, midnight UTC. */
+export const nextMonthlyReset = (now: Date): Date => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+
 /** When the daily limits start again, in the viewer's time first: "05:30 your time, midnight UTC". */
 export const dailyResetText = (now: Date, timeZone = localTimeZone()): string =>
   `${yourTime(nextDailyReset(now), timeZone)}, midnight UTC`
