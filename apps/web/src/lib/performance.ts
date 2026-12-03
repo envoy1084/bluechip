@@ -21,7 +21,10 @@ export const costsSentence = (costs: Costs): string => {
     costs.gasWei < SMALLEST_SAID ?
     "plus under 0.0001 ETH of gas" :
     `plus ${formatEther(costs.gasWei)} of gas`
-  return `${formatMoney(usdcDollars(costs.fees))} in pool fees and ${slippage}, ${gas}`
+  const bluechip = costs.bluechipFees === BigInt(0) ?
+    "" :
+    `, ${formatMoney(usdcDollars(costs.bluechipFees))} in bluechip fees`
+  return `${formatMoney(usdcDollars(costs.fees))} in pool fees${bluechip} and ${slippage}, ${gas}`
 }
 
 /** Profit or loss as a share of what it cost, in percent; `null` when nothing was paid. */

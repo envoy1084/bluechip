@@ -28,7 +28,8 @@ const buyPlan = new RoutePlan({
   }),
   candidates: [new Candidate({ legs, quotedOut: BigInt(98_400_000), gasCost: BigInt(40_000), rejected: null })],
   chosen: 0,
-  choice: "mostAfterGas"
+  choice: "mostAfterGas",
+  fee: null
 })
 const trade = { shares: Shares.make(BigInt(98_350_000)), usdc: Usdc.make(BigInt(150_000_000)) }
 

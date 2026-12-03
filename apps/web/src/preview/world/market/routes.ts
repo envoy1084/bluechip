@@ -127,7 +127,8 @@ export const routePlanOf = (
       }),
       candidates: compared,
       chosen: compared.indexOf(chosen),
-      choice
+      choice,
+      fee: null
     })
   )
 }

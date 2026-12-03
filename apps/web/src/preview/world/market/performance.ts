@@ -87,6 +87,7 @@ const entriesOf = (market: MarketSlice): ReadonlyArray<Entry> =>
 const costsOf = (trades: ReadonlyArray<Trade>): Costs =>
   new Costs({
     fees: trades.reduce((sum, trade) => sum + (trade.usdc * BigInt(5)) / BigInt(10_000), zero),
+    bluechipFees: trades.reduce((sum, trade) => sum + (trade.usdc * BigInt(30)) / BigInt(10_000), zero),
     slippage: trades.reduce((sum, trade) => sum + (trade.usdc * BigInt(trade.gapBps)) / BigInt(10_000), zero),
     gasWei: trades.reduce((sum, trade) => sum + BigInt(1_800_000_000_000) + BigInt(trade.gapBps * 40_000_000_000), zero)
   })

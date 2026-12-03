@@ -412,6 +412,13 @@ decided and how it ended.
   operation holds under its first intent; one you signed (your trades, a withdrawal) under its signing request, as it is
   sent, whatever the agents hold (`force`), so their lanes wait for it.
 
+- Every trade pays bluechip's fee (`packages/domain/src/trading/Fees.ts`): the plan's `trading.feeBps`, capped at the
+  catalog's maximum (`Entitlements.feeBps`), in one `feeCall` to the deployment's recipient, the operation's last
+  call. A buy pays it from its amount (`routedAmounts`: "$50 of Nvidia" spends $50, fee included), a sale on its route's
+  minimum out, a switch on its value from cash; an operation of several trades pays only on its larger side, as the
+  guard measures it (`legFees`). Each trade keeps its share (`trades.bluechip_fee`, `fee_bps`, the route plan's `fee`):
+  in a buy's cost basis and off a sale's proceeds in the ledger, expected by reconciliation, never read as a fill.
+
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
 
@@ -468,7 +475,7 @@ against the month; an agent's `trade` follows your gas setting (`payerFor`):
 | `sponsoredOnly`                | Sponsored only: once the budget is spent, trades wait as `sponsoredGas`        |
 
 - **Sponsored** means bluechip's bundler sponsorship (`GAS_SPONSORSHIP`, Alchemy's Gas Manager) within the plan's
-  month (`gas.sponsoredUsdPerMonth`, $2 on free) and everyone's day (`SPONSORED_GAS_USD_DAY`), and only while the
+  month (`gas.sponsoredUsdPerMonth`, $1 on free) and everyone's day (`SPONSORED_GAS_USD_DAY`), and only while the
   `sponsorship` switch is on. `decide` locks the user's row, adds the live holds (`gas_reservations`, the most an
   operation can cost) and holds the operation's; `record(tx, paid)` books the true cost on the `gas.sponsoredUsd` or
   `gas.usdcUsd` meter and writes `GasPaid`. The modes a plan offers are `gas.modes`; `GET`/`PUT /api/gas` read and
@@ -775,8 +782,9 @@ To add a trigger, condition or action:
 
 ### Plans, limits and switches
 
-A user's entitlements are their plan version's (`FREE_PLAN`, versioned data in `packages/domain/src/plans/`) with
-their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
+A user's entitlements are their plan version's (`free`, `plus` or `pro`: `FREE_PLAN`, `PLUS_PLAN`, `PRO_PLAN`,
+versioned data in `packages/domain/src/plans/`, each entitlement's value per plan in `ENTITLEMENTS`; an assignment past
+its `until` lapses to free, deleting and pausing nothing) with their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
 A flag is required where its feature starts (`requireFlag`: a plan without Telegram gets no link code). A count is
 checked where its thing is made (`check`, inside the creating transaction with the user's row locked); a
 meter is consumed atomically (`consume`: a `usage_events` row, a UUIDv5 of user, meter and fact, and its

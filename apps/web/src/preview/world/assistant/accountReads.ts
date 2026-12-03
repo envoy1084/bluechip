@@ -135,7 +135,12 @@ export const getActivity = (mint: Mint, count: number): Beat =>
     })
   )
 
-const COSTS = new Costs({ fees: BigInt(1_240_000), slippage: BigInt(380_000), gasWei: BigInt(21_000_000_000_000) })
+const COSTS = new Costs({
+  fees: BigInt(1_240_000),
+  bluechipFees: BigInt(2_150_000),
+  slippage: BigInt(380_000),
+  gasWei: BigInt(21_000_000_000_000)
+})
 
 const series = (mint: Mint, total: number) =>
   Array.from({ length: 7 }, (_, index) => {
