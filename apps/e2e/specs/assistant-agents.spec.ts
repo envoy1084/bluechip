@@ -92,7 +92,7 @@ test.describe("policy change cards", () => {
       rounds: [[{ call: "renewAgent", params: { agentId: agent.id } }], [{ text: "Renew it on the card." }]]
     })
     const card = page.getByRole("region", { name: "Renewal" })
-    await expect(card.getByText("Locks the same rules with a new key for 90 more days.")).toBeVisible()
+    await expect(card.getByText("Locks the same rules for 90 more days.")).toBeVisible()
 
     await card.getByRole("button", { name: "Renew with Face ID" }).click()
 

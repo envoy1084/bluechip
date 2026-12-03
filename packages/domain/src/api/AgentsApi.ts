@@ -23,7 +23,7 @@ import { AgentSpec } from "../policies/AgentSpec.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
 
 /**
- * Agents: creating one prepares its lock; changing its policies, renewing its session (a new key, the same policies)
+ * Agents: creating one prepares its lock; changing its policies, renewing its session (the same key and policies)
  * or removing it prepares the owner operation that does it, and each is sent once the passkey signs it (`confirm`). Pausing is bluechip's alone and needs no signature.
  * Moving every agent behind the latest contracts (`upgradeAll`) is one operation for one signature.
  * Progress arrives as `AgentChanged` events.

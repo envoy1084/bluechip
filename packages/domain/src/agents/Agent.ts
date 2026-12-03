@@ -1,7 +1,7 @@
 /**
  * An agent: a session key on the user's account carrying onchain policies (its spec), locked with Face ID as a Namera
- * session. A change of policies is signed again and kept as a new session in its history, renewing it locks a new key
- * with the same policies, and removing it revokes the session.
+ * session. A change of policies is signed again and kept as a new session in its history, renewing it keeps its key and
+ * policies for 90 more days, and removing it revokes the session.
  *
  * @since 0.0.0
  */

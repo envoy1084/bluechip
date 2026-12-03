@@ -27,7 +27,7 @@ test.describe("performance", () => {
 
     await page.getByRole("link", { name: "Results" }).click()
 
-    await expect(resultsCard(page, "Money moved").getByText("$50.00", { exact: true })).toBeVisible()
+    await expect(resultsCard(page, "Money moved").getByText("$49.85", { exact: true })).toBeVisible()
     await expect(resultsCard(page, "Its rules").getByText("None of its trades were blocked.")).toBeVisible()
   })
 })

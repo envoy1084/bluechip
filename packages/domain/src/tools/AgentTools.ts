@@ -245,7 +245,7 @@ export const ChangeAgentPolicies = Tool.make("changeAgentPolicies", {
  * @since 0.0.0
  */
 export const RenewAgent = Tool.make("renewAgent", {
-  description: "Prepares a renewal of an agent's session (a new key, the same policies, 90 more days) for the " +
+  description: "Prepares a renewal of an agent's session (the same key and policies, 90 more days) for the " +
     "user's Face ID.",
   parameters: AgentParameters,
   success: Card,
