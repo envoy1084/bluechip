@@ -9,7 +9,7 @@ and this month. Free, which everyone starts on, includes:
 - 24 automation runs a day.
 - 20 agent locks, changes and renewals a month.
 - $1 of sponsored gas a month.
-- $0.15 of assistant spending a day on its quick model, 100 memories and chats kept for 90 days.
+- $0.05 of assistant spending a day on its quick model, 100 memories and chats kept for 90 days.
 - 2 exports a month.
 - Telegram.
 

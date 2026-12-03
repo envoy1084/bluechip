@@ -172,7 +172,7 @@ export const ENTITLEMENTS = {
     unit: "usd",
     period: "day",
     noun: "assistant spending",
-    free: 0.15,
+    free: 0.05,
     plus: 0.1,
     pro: 0.32
   },
