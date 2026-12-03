@@ -653,8 +653,8 @@ updates and fee around the legs, `Legs`, `Allowances`, `Moves`, `Value`, `CashLe
 constructor, audited with it and never replaceable on their own (a new module is a new guard): `AgentConfigs`
 (configure time only: checks a configuration against its catalog and rule sets and stores it, content-addressed; the
 guard keeps only the pointers it returns) and `Pricing` (after the calls, by `STATICCALL`: the sequencer, cash's price
-and the quotes the outcome needs). Each is under its size budget (`test/unit/script/Sizes.t.sol`: the guard 20,480
-bytes, a module 22,528). Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
+and the quotes the outcome needs). Each keeps 2 KB of EIP-170's 24,576 bytes free (`test/unit/script/Sizes.t.sol`: at
+most 22,528). Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
 account's owner signs:
 
 - **A catalog** (`core/libraries/Catalog.sol`, `0xC3`, published once through `Catalogs.publish`, content-addressed):
