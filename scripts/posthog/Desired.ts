@@ -124,9 +124,14 @@ export const desired = (): PostHogDesired => {
     },
     {
       name: "bluechip: Plans and settings",
-      description: "Limits reached and the plan page, gas settings, exports and help articles.",
+      description:
+        "What plans earn, limits reached, the plan and pricing pages, gas settings, exports and help articles.",
       insights: [
         ...names(top.plans),
+        "Revenue from plans",
+        "Plans paid",
+        "Upgrades and lapses",
+        "Pricing to checkout",
         "Limits reached",
         "People at a limit",
         "Plan page views",
