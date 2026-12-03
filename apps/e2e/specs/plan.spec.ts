@@ -101,7 +101,10 @@ test.describe("paying for a plan", () => {
 
     await page.getByRole("button", { name: "Get Pro" }).click()
 
-    await expect(page.getByRole("alert")).toContainText("You have $0.00 in cash, less than this costs.")
+    // A warning, told as a status: nothing failed, there just isn't the cash for it.
+    await expect(page.getByRole("status").filter({ hasText: "less than this costs" })).toContainText(
+      "You have $0.00 in cash, less than this costs."
+    )
     await expect(page.getByRole("button", { name: "Add cash" })).toBeVisible()
     await expect(page.getByRole("alertdialog")).toBeHidden()
     await expect(page.getByRole("region", { name: "Payments" })).toContainText("No payments yet.")

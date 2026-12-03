@@ -13,11 +13,11 @@ import { localTimeZone } from "../../../lib/localTime.ts"
 import { templatePath } from "../../../lib/pagePath.ts"
 import { savedText } from "../../../lib/planOffers.ts"
 import { planLabel, usageItems } from "../../../lib/usageWords.ts"
-import { billingAtom, recentTradesAtom } from "../atoms/billing.ts"
+import { billingAtom } from "../atoms/billing.ts"
 import { GasSection } from "../components/GasSection.tsx"
 import { PaymentHistory } from "../components/PaymentHistory.tsx"
 import { PlanChoices } from "../components/PlanChoices.tsx"
-import { planInForceText, tradedOf } from "../model/billingText.ts"
+import { planInForceText } from "../model/billingText.ts"
 import { overridesNote, planIncludes } from "../model/planText.ts"
 
 /**
@@ -28,7 +28,6 @@ import { overridesNote, planIncludes } from "../model/planText.ts"
 export function PlanScreen() {
   const plan = useAtomValue(planAtom)
   const billing = useAtomValue(billingAtom)
-  const recent = useAtomValue(recentTradesAtom)
   const refresh = useAtomRefresh(planAtom)
   const refreshBilling = useAtomRefresh(billingAtom)
   const timeZone = localTimeZone()
@@ -49,7 +48,7 @@ export function PlanScreen() {
   }
 
   const note = overridesNote(plan.value, timeZone)
-  const saved = AsyncResult.isSuccess(recent) ? savedText(tradedOf(recent.value.items), plan.value.plan) : null
+  const saved = AsyncResult.isSuccess(billing) ? savedText(billing.value.traded, plan.value.plan) : null
   return (
     <AppPage title="Your plan" actions={<BackToSettings />}>
       <PlanCard

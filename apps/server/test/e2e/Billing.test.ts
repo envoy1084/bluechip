@@ -110,6 +110,37 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_billing"))
         assert.strictEqual(second.id, first.id)
       }))
 
+    it.effect("GET /api/billing after a $10 buy: what it traded in the last 30 days", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        yield* devnet.fund(user.account, "USDC", 50_000_000n)
+        const request = yield* user.client.trades.prepare({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            symbol: "NVDA",
+            side: "buy",
+            amount: { usdc: Usdc.make(10_000_000n) }
+          }
+        })
+        const sent = yield* user.client.trades.confirm({
+          params: { id: request.id },
+          payload: { credential: user.passkey.assert(request.options["challenge"] as string) }
+        })
+        const trade = yield* user.client.trades.trade({ params: { id: sent.id } }).pipe(
+          Effect.repeat({
+            until: (current) => current.status !== "confirming" && current.status !== "sending",
+            schedule: Schedule.spaced("250 millis"),
+            times: 40
+          })
+        )
+
+        const billing = yield* user.client.billing.mine()
+
+        assert.deepStrictEqual([trade.status, billing.traded], ["filled", trade.usdc])
+      }))
+
     it.effect("Pro for a year with $10 in the account: refused, nothing prepared", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make

@@ -84,8 +84,9 @@ export class Checkout extends Schema.Class<Checkout>("@bluechip/domain/billing/B
 }) {}
 
 /**
- * A user's billing: the plan in force and until when, a smaller plan paid to start when it ends, and every payment,
- * newest first.
+ * A user's billing: the plan in force and until when, a smaller plan paid to start when it ends, every payment,
+ * newest first, and what they traded in the last 30 days (filled trades' cash, a switch once), for what another plan
+ * would have saved.
  *
  * @stability unstable
  * @category models
@@ -95,7 +96,8 @@ export class Billing extends Schema.Class<Billing>("@bluechip/domain/billing/Bil
   plan: PlanName,
   until: Schema.NullOr(Schema.DateTimeUtc),
   next: Schema.NullOr(Schema.Struct({ plan: PaidPlan, from: Schema.DateTimeUtc, until: Schema.DateTimeUtc })),
-  payments: Schema.Array(Payment)
+  payments: Schema.Array(Payment),
+  traded: Usdc
 }) {}
 
 const RANK: Readonly<Record<PlanName, number>> = { free: 0, plus: 1, pro: 2 }

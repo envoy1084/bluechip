@@ -3,7 +3,7 @@
 // it, so the plan page, the usage, the limits and a trade's fee all follow it.
 import { Billing, type Checkout, type PaidPlan, Payment } from "@bluechip/domain/billing/Billing"
 import type { PaymentId, SigningRequestId } from "@bluechip/domain/Ids"
-import type { Usdc } from "@bluechip/domain/market/Units"
+import { Usdc } from "@bluechip/domain/market/Units"
 import type { PlanName } from "@bluechip/domain/plans/Plan"
 import { type BillingPeriod, PRICES } from "@bluechip/domain/plans/Prices"
 import * as DateTime from "effect/DateTime"
@@ -123,11 +123,11 @@ const newestFirst = (payments: ReadonlyArray<Payment>) => payments.toSorted((a, 
  * The account's billing at `now`: the plan in force until the end of its paid run (the same plan paid again runs on),
  * the smaller plan paid to start after it, and every payment, newest first.
  */
-export const billingOf = (billing: BillingSlice, now: number): Billing => {
+export const billingOf = (billing: BillingSlice, now: number, traded = Usdc.make(BigInt(0))): Billing => {
   const current = coveringNow(billing, now)
   const paid = billing.payments.filter((payment) => payment.status === "paid")
   if (current === undefined) {
-    return new Billing({ plan: "free", until: null, next: null, payments: newestFirst(billing.payments) })
+    return new Billing({ plan: "free", until: null, next: null, payments: newestFirst(billing.payments), traded })
   }
 
   let until = current.until
@@ -142,7 +142,8 @@ export const billingOf = (billing: BillingSlice, now: number): Billing => {
     plan: current.plan,
     until,
     next: queued === undefined ? null : { plan: queued.plan, from: queued.from, until: queued.until },
-    payments: newestFirst(billing.payments)
+    payments: newestFirst(billing.payments),
+    traded
   })
 }
 

@@ -6,6 +6,7 @@ import { Checkout, Payment, termOf } from "@bluechip/domain/billing/Billing"
 import { InsufficientCash, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { EventId, PaymentId } from "@bluechip/domain/Ids"
+import { Usdc } from "@bluechip/domain/market/Units"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -27,7 +28,19 @@ export const BillingHandlers = HttpApiBuilder.group(
     const preview = yield* Preview
 
     return handlers.handleAll({
-      mine: () => Effect.sync(() => billingOf(preview.world.plan.billing, Date.now())),
+      // What the world's filled trades of the last 30 days spent or brought, as the server sums it.
+      mine: () =>
+        Effect.sync(() => {
+          const since = Date.now() - 30 * 24 * 60 * 60 * 1000
+          const traded = preview.world.market.trades.reduce(
+            (total, { trade }) =>
+              trade.status === "filled" && DateTime.toEpochMillis(trade.createdAt) >= since
+                ? total + trade.usdc
+                : total,
+            BigInt(0)
+          )
+          return billingOf(preview.world.plan.billing, Date.now(), Usdc.make(traded))
+        }),
       checkout: ({ payload }) =>
         Effect.gen(function*() {
           const { billing } = preview.world.plan

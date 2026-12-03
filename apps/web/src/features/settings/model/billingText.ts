@@ -1,9 +1,7 @@
 // Your billing in words for the plan page: the plan in force and what comes next, what each plan's button does for
 // you, a purchase's figures before Face ID, your payments, and what a refused purchase means.
-import type { ActivityItem } from "@bluechip/domain/activity/Activity"
 import type { Billing, Checkout, PaidPlan, Payment } from "@bluechip/domain/billing/Billing"
 import { Conflict, InsufficientCash, Unavailable } from "@bluechip/domain/Errors"
-import { Usdc } from "@bluechip/domain/market/Units"
 import type { PlanName } from "@bluechip/domain/plans/Plan"
 import type { BillingPeriod } from "@bluechip/domain/plans/Prices"
 import { formatDate, formatMoney } from "@bluechip/ui/lib/format"
@@ -117,15 +115,6 @@ export const paymentLines = (payments: ReadonlyArray<Payment>, timeZone: string)
     status: payment.status,
     statusText: STATUS[payment.status]
   }))
-
-/** What you traded in the activity's trades: the filled ones' cash, bought or sold. */
-export const tradedOf = (items: ReadonlyArray<ActivityItem>): Usdc =>
-  Usdc.make(
-    items.reduce(
-      (total, item) => item._tag === "Trade" && item.trade.status === "filled" ? total + item.trade.usdc : total,
-      BigInt(0)
-    )
-  )
 
 /** Why a purchase couldn't be prepared: too little cash (with how much there is), a change on its way, Base. */
 export const checkoutProblem = (error: unknown): { readonly text: string; readonly addCash: boolean } => {

@@ -8,9 +8,12 @@ import {
 } from "../../../lib/api/client.ts"
 import { signWithPasskey } from "../../../lib/passkey.ts"
 
-/** Your plan in force and until when, a smaller plan paid to start after it, and every payment, newest first. */
+/**
+ * Your plan in force and until when, a smaller plan paid to start after it, every payment, newest first, and what you
+ * traded in the last 30 days (refetched as your trades fill).
+ */
 export const billingAtom = BluechipApiClient.query("billing", "mine", {
-  reactivityKeys: [planReactivityKey, liveReactivityKey]
+  reactivityKeys: [planReactivityKey, portfolioReactivityKey, liveReactivityKey]
 })
 
 /** Prices a purchase and prepares it for your passkey; nothing is paid until it's confirmed. */
@@ -27,12 +30,3 @@ export const payAtom = BluechipApiClient.runtime.fn(
   }),
   { reactivityKeys: [planReactivityKey] }
 )
-
-/**
- * Your trades of the last 30 days, the most one page holds (100), for what a larger plan would have saved you. The
- * API has no total of what you traded, so a busier month reads as its newest 100 trades.
- */
-export const recentTradesAtom = BluechipApiClient.query("activity", "list", {
-  query: { kind: "trades", period: "30d", pageSize: 100 },
-  reactivityKeys: [portfolioReactivityKey, liveReactivityKey]
-})

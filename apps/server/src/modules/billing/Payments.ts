@@ -15,7 +15,7 @@ import type { PlanName } from "@bluechip/domain/plans/Plan"
 import type { BillingPeriod } from "@bluechip/domain/plans/Prices"
 import { formatDollars } from "@bluechip/domain/policies/Format"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
-import { and, asc, desc, eq, gt, isNotNull, lte } from "drizzle-orm"
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lte, sum } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -35,6 +35,7 @@ import { userPlans } from "../plans/tables.ts"
 import { Sender } from "../sending/Sender.ts"
 import { OwnerOperations, type OwnerPasskey } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
+import { trades } from "../trading/tables.ts"
 import { billingPayments } from "./tables.ts"
 
 type PaymentRow = typeof billingPayments.$inferSelect
@@ -234,12 +235,20 @@ export class Payments extends Context.Service<Payments, {
         )).orderBy(asc(billingPayments.from)).limit(1).pipe(Effect.orDie)
         const payments = yield* db.select().from(billingPayments).where(eq(billingPayments.userId, user))
           .orderBy(desc(billingPayments.createdAt)).pipe(Effect.orDie)
+        // A switch fills as its sale and a buy for the same dollars: its buy alone counts.
+        const [traded] = yield* db.select({ usdc: sum(trades.usdc) }).from(trades).where(and(
+          eq(trades.userId, user),
+          eq(trades.status, "filled"),
+          isNull(trades.switchTo),
+          gte(trades.settledAt, DateTime.subtract(now, { days: 30 }))
+        )).pipe(Effect.orDie)
 
         return new Billing({
           plan: plan.name,
           until: plan.name === "free" ? null : assigned?.until ?? null,
           next: next === undefined ? null : { plan: next.plan, from: next.from, until: next.until },
-          payments: payments.map(toPayment)
+          payments: payments.map(toPayment),
+          traded: Usdc.make(BigInt(traded?.usdc ?? 0))
         })
       })
 
