@@ -11,7 +11,7 @@ import {TokenReads} from "./TokenReads.sol";
 /// agent's direction, paid for in cash; unpriced ones only against cash, all one way.
 library Moves {
     /// @notice One measured asset: its position among the agent's assets, token, decimals, whether it's priced and
-    /// tradable, the balances before and after, and its price (USD × 1e18), when that was set and whether its market
+    /// tradable, its catalog flags, the balances before and after, and its price (USD × 1e18), when that was set and whether its market
     /// is open. Prices are filled in after `check`, for the assets `needsPrice` names.
     struct Asset {
         uint256 index;
@@ -19,6 +19,7 @@ library Moves {
         uint256 decimals;
         bool priced;
         bool tradable;
+        uint8 flags;
         uint256 before;
         uint256 afterward;
         uint256 price;
@@ -86,16 +87,19 @@ library Moves {
         uint256 count = 0;
         for (uint256 i; i < assets.count; ++i) {
             if ((measured >> i) & 1 == 0) continue;
-            input.assets[count++] = _asset(assets, i, balancesBefore, account);
+            input.assets[count++] = _asset(assets, i, account);
         }
         Asset[] memory measuredAssets = input.assets;
         assembly ("memory-safe") {
             mstore(measuredAssets, count)
         }
+        for (uint256 i; i < count; ++i) {
+            measuredAssets[i].before = _word(balancesBefore, measuredAssets[i].index + 1);
+        }
     }
 
-    /// @dev The agent's `i`th asset as measured: its entry, the balance `preCheck` kept and the balance now.
-    function _asset(AgentAssets.Assets memory assets, uint256 i, bytes calldata balancesBefore, address account)
+    /// @dev The agent's `i`th asset as measured: its entry and its balance now (`measure` adds the one before).
+    function _asset(AgentAssets.Assets memory assets, uint256 i, address account)
         private
         view
         returns (Asset memory asset)
@@ -106,7 +110,7 @@ library Moves {
         asset.decimals = Catalog.decimalsAt(assets.table, entryAt);
         asset.priced = Catalog.kindAt(assets.table, entryAt) != Catalog.UNPRICED;
         asset.tradable = (AgentConfig.tradable(assets.config) >> i) & 1 == 1;
-        asset.before = _word(balancesBefore, i + 1);
+        asset.flags = Catalog.flagsAt(assets.table, entryAt);
         asset.afterward = TokenReads.balanceOf(asset.token, account);
     }
 

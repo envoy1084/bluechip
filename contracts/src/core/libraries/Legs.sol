@@ -75,7 +75,7 @@ library Legs {
         venues.config = config;
         venues.count = AgentConfig.venueCount(config);
         if (venues.count == 0) return venues;
-        venues.listAt = AgentConfig.HEADER + AgentConfig.assetCount(config);
+        venues.listAt = AgentConfig.venueList(config);
         venues.first = AgentConfig.venueAt(config, 0);
         venues.table =
             Catalog.venues(catalog, catalogAssets, venues.first, AgentConfig.venueAt(config, venues.count - 1));

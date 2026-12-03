@@ -158,7 +158,7 @@ contract PaperTradesTest is PaperTest {
         init.scope = AgentConfig.TRADED;
         init.prices = AgentConfig.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
         init.maxLegs = 4;
-        init.assets = new uint8[](4);
+        init.assets = new uint16[](4);
         // Catalog indices, ascending: paper lists its stocks in `PaperListing` order.
         (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) =
         (uint8(AAPL), uint8(GOOGL), uint8(MSTR), uint8(NVDA));

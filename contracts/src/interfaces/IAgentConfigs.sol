@@ -11,4 +11,8 @@ interface IAgentConfigs {
 
     /// @notice Where `initData`'s configuration is stored, or would be once published.
     function addressOf(bytes calldata initData) external view returns (address config);
+
+    /// @notice The hash of a stored configuration's terms: everything but whose agent it is (its key, lane and hook).
+    /// Two configurations with the same terms limit their agents the same way.
+    function termsOf(address config) external view returns (bytes32);
 }

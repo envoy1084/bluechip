@@ -119,6 +119,6 @@ contract TradeGuardFuzzTest is GuardTest {
         input.cashPrice = 1e18;
         input.time = NOW;
         input.assets = new Moves.Asset[](1);
-        input.assets[0] = Moves.Asset(0, address(0x5700c), 8, priced, true, before, afterward, price, NOW, true);
+        input.assets[0] = Moves.Asset(0, address(0x5700c), 8, priced, true, 0, before, afterward, price, NOW, true);
     }
 }

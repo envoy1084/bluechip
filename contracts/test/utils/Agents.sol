@@ -75,7 +75,7 @@ library Agents {
         init.scope = AgentConfig.TRADED;
         init.prices = AgentConfig.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
         init.maxLegs = 4;
-        init.assets = new uint8[](4);
+        init.assets = new uint16[](4);
         (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) = (0, 1, 2, 3);
         init.tradable = 0xf;
         init.venues = new uint8[](3);

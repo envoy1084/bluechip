@@ -78,7 +78,7 @@ library BaseStocks {
         init.prices.tradeWhilePaused = true;
         init.maxCashIn = 1_000_000e6;
         init.dailyCash = 1_000_000e6;
-        init.assets = new uint8[](COUNT);
+        init.assets = new uint16[](COUNT);
         for (uint256 i; i < COUNT; ++i) {
             init.assets[i] = uint8(i);
         }

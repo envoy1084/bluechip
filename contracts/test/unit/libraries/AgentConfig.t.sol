@@ -65,11 +65,55 @@ contract AgentConfigTest is GuardTest {
         assertEq(listedRules[1], hex"0102", "the second's");
     }
 
-    function test_theAssetsTakeOneByteEach() public view {
+    function test_theAssetsTakeTwoBytesEachAndTheVenuesOne() public view {
         bytes memory packed = harness.pack(abi.encode(trader()));
         bytes memory rulesBytes = trader().ruleSets[0].rules;
 
-        assertEq(packed.length, AgentConfig.HEADER + 3 + 1 + 22 + rulesBytes.length);
+        assertEq(packed.length, AgentConfig.HEADER + 3 * 2 + 1 + 22 + rulesBytes.length);
+    }
+
+    function test_theBindingsComeFirst() public view {
+        bytes memory packed = harness.pack(abi.encode(trader()));
+
+        bytes memory bindings = new bytes(AgentConfig.TERMS);
+        for (uint256 i; i < bindings.length; ++i) {
+            bindings[i] = packed[i];
+        }
+        assertEq(bindings, abi.encodePacked(AgentConfig.VERSION, AGENT, uint16(0), hook));
+    }
+
+    function test_theTermsHashLeavesOutWhoseAgentItIs() public {
+        AgentConfig.Init memory other = trader();
+        other.agent = keccak256("another agent");
+        other.lane = 7;
+        other.hook = makeAddr("another hook");
+
+        assertEq(
+            harness.termsHash(harness.pack(abi.encode(other))), harness.termsHash(harness.pack(abi.encode(trader())))
+        );
+    }
+
+    function test_theTermsHashChangesWithAnyTerm() public view {
+        AgentConfig.Init memory other = trader();
+        other.dailyCash += 1;
+
+        assertTrue(
+            harness.termsHash(harness.pack(abi.encode(other))) != harness.termsHash(harness.pack(abi.encode(trader())))
+        );
+    }
+
+    function test_64AssetsAreAccepted() public view {
+        AgentConfig.Init memory init = trader();
+        init.assets = new uint16[](64);
+        for (uint256 i; i < 64; ++i) {
+            init.assets[i] = uint16(300 + i);
+        }
+        init.tradable = type(uint64).max;
+
+        bytes memory packed = harness.pack(abi.encode(init));
+
+        assertEq(harness.assetAt(packed, 63), 363, "the last asset's index");
+        assertEq(harness.tradable(packed), type(uint64).max, "every one tradable");
     }
 
     function test_anotherVersionIsRefused() public {
@@ -108,11 +152,11 @@ contract AgentConfigTest is GuardTest {
         assertRefused(init, abi.encodeWithSelector(AgentConfig.InvalidMaxLegs.selector, 9));
     }
 
-    function test_moreThan32AssetsAreRefused() public {
+    function test_moreThan64AssetsAreRefused() public {
         AgentConfig.Init memory init = trader();
-        init.assets = new uint8[](33);
-        for (uint256 i; i < 33; ++i) {
-            init.assets[i] = uint8(i);
+        init.assets = new uint16[](65);
+        for (uint256 i; i < 65; ++i) {
+            init.assets[i] = uint16(i);
         }
         assertRefused(init, abi.encodeWithSelector(AgentConfig.TooManyEntries.selector));
     }

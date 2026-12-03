@@ -255,15 +255,15 @@ contract StandardRulesTest is Test {
     /// @dev One STOCK share bought for `cost` from $1,000, OTHER held at 2 shares.
     function buy(uint256 cost) internal pure returns (Outcome memory outcome) {
         Holding[] memory holdings = new Holding[](2);
-        holdings[0] = Holding(0, STOCK, 8, 0, 1e8, 100e18);
-        holdings[1] = Holding(1, OTHER, 8, 2e8, 2e8, 50e18);
+        holdings[0] = Holding(0, STOCK, 8, 0, 1e8, 100e18, 0);
+        holdings[1] = Holding(1, OTHER, 8, 2e8, 2e8, 50e18, 0);
         outcome = _outcome(1000e6, 1000e6 - cost, holdings);
     }
 
     /// @dev One STOCK share sold for $100.
     function sale() internal pure returns (Outcome memory outcome) {
         Holding[] memory holdings = new Holding[](1);
-        holdings[0] = Holding(0, STOCK, 8, 1e8, 0, 100e18);
+        holdings[0] = Holding(0, STOCK, 8, 1e8, 0, 100e18, 0);
         outcome = _outcome(1000e6, 1100e6, holdings);
     }
 
@@ -297,8 +297,8 @@ contract StandardRulesTest is Test {
 
     function assets() internal pure returns (IRuleSet.AssetInfo[] memory list) {
         list = new IRuleSet.AssetInfo[](2);
-        list[0] = IRuleSet.AssetInfo(true, true);
-        list[1] = IRuleSet.AssetInfo(true, false);
+        list[0] = IRuleSet.AssetInfo(true, true, 0);
+        list[1] = IRuleSet.AssetInfo(true, false, 0);
     }
 
     function floors(uint128 a, uint128 b) internal pure returns (uint128[] memory list) {

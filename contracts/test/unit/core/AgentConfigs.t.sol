@@ -33,6 +33,23 @@ contract AgentConfigsTest is GuardTest {
         assertEq(second, first);
     }
 
+    function test_termsOfLeavesOutWhoseAgentItIs() public {
+        AgentConfig.Init memory other = trader();
+        other.agent = keccak256("another agent");
+        other.lane = 9;
+
+        assertEq(
+            configs.termsOf(configs.publish(abi.encode(other))), configs.termsOf(configs.publish(abi.encode(trader())))
+        );
+    }
+
+    function test_aRuleSetThatDoesntSayItIsOneIsRefused() public {
+        AgentConfig.Init memory init = trader();
+        init.ruleSets[0].ruleSet = address(usdc);
+
+        assertRefused(init, abi.encodeWithSelector(AgentConfigs.NotARuleSet.selector, address(usdc)));
+    }
+
     function test_anyoneMayPublish() public {
         vm.prank(makeAddr("anyone"));
         address published = configs.publish(abi.encode(trader()));

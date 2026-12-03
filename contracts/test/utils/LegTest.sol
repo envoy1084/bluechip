@@ -59,7 +59,7 @@ abstract contract LegTest is GuardTest {
     /// @dev The trader, with the vault's shares tradable and `venue` beside Slipstream.
     function agent(uint8 venue) internal view returns (AgentConfig.Init memory init) {
         init = trader();
-        init.assets = new uint8[](4);
+        init.assets = new uint16[](4);
         (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) = (STOCK0, STOCK1, STOCK2, VAULT_SHARES);
         init.tradable = 0xB;
         init.venues = new uint8[](2);

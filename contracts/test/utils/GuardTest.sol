@@ -148,7 +148,7 @@ abstract contract GuardTest is Test {
         init.scope = AgentConfig.TRADED;
         init.prices = AgentConfig.Prices(true, 26 hours, 80 hours);
         init.maxLegs = 4;
-        init.assets = new uint8[](3);
+        init.assets = new uint16[](3);
         (init.assets[0], init.assets[1], init.assets[2]) = (STOCK0, STOCK1, STOCK2);
         init.tradable = 0x3;
         init.venues = new uint8[](1);

@@ -120,7 +120,9 @@ contract JudgeTest is Test {
         assertEq(outcome.traded, 100.5e18, "traded: the larger side");
         assertFalse(outcome.paused, "live");
         assertEq(
-            abi.encode(outcome.holdings), abi.encode(_one(Holding(0, STOCK, 8, 0, 1e8, 100e18))), "the holding, priced"
+            abi.encode(outcome.holdings),
+            abi.encode(_one(Holding(0, STOCK, 8, 0, 1e8, 100e18, 0))),
+            "the holding, priced"
         );
     }
 
@@ -230,7 +232,7 @@ contract JudgeTest is Test {
         Outcome memory outcome = judge.value(i, false);
 
         assertFalse(outcome.priced, "unpriced");
-        assertEq(abi.encode(outcome.holdings), abi.encode(_one(Holding(0, STOCK, 8, 0, 1e8, 0))), "the move only");
+        assertEq(abi.encode(outcome.holdings), abi.encode(_one(Holding(0, STOCK, 8, 0, 1e8, 0, 0))), "the move only");
         assertEq(outcome.totalBefore + outcome.totalAfter + outcome.lost + outcome.traded, 0, "no value");
     }
 
@@ -263,7 +265,7 @@ contract JudgeTest is Test {
         i.cashPrice = 1e18;
         i.time = NOW;
         i.assets = new Moves.Asset[](1);
-        i.assets[0] = Moves.Asset(0, STOCK, 8, true, true, before, afterward, 100e18, NOW, true);
+        i.assets[0] = Moves.Asset(0, STOCK, 8, true, true, 0, before, afterward, 100e18, NOW, true);
     }
 
     /// @dev STOCK and TOKEN with their balances before and after.
@@ -273,8 +275,8 @@ contract JudgeTest is Test {
         returns (Moves.Asset[] memory list)
     {
         list = new Moves.Asset[](2);
-        list[0] = Moves.Asset(0, STOCK, 8, true, true, stockBefore, stockAfter, 100e18, NOW, true);
-        list[1] = Moves.Asset(1, TOKEN, 18, true, true, tokenBefore, tokenAfter, 25e18, NOW, true);
+        list[0] = Moves.Asset(0, STOCK, 8, true, true, 0, stockBefore, stockAfter, 100e18, NOW, true);
+        list[1] = Moves.Asset(1, TOKEN, 18, true, true, 0, tokenBefore, tokenAfter, 25e18, NOW, true);
     }
 
     function _one(Holding memory holding) private pure returns (Holding[] memory list) {

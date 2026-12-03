@@ -6,16 +6,19 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 import {TradeGuard} from "../../../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../../../src/core/libraries/AgentConfig.sol";
 import {Allowances} from "../../../../src/core/libraries/Allowances.sol";
+import {Catalog} from "../../../../src/core/libraries/Catalog.sol";
 import {Moves} from "../../../../src/core/libraries/Moves.sol";
 import {Prices} from "../../../../src/core/libraries/Prices.sol";
 import {TokenReads} from "../../../../src/core/libraries/TokenReads.sol";
 import {Value} from "../../../../src/core/libraries/Value.sol";
 import {IPriceSource} from "../../../../src/interfaces/IPriceSource.sol";
+import {Outcome} from "../../../../src/interfaces/types/Outcome.sol";
 import {StandardRules} from "../../../../src/rules/StandardRules.sol";
 import {FairPrice} from "../../../../src/rules/standard/FairPrice.sol";
 import {TradeSize} from "../../../../src/rules/standard/TradeSize.sol";
 import {GuardTest} from "../../../utils/GuardTest.sol";
 import {Rules} from "../../../utils/Rules.sol";
+import {TestOutcomeRecorder} from "../../../utils/StandIns.sol";
 import {TradeCalls} from "../../../utils/TradeCalls.sol";
 
 /// @notice The guard around the calls: what it measures and refuses itself (allowances left, cash out for nothing,
@@ -284,6 +287,22 @@ contract ExecutionTest is GuardTest {
     {
         init.ruleSets[0] = AgentConfig.RuleSet(address(rules), list);
         return init;
+    }
+
+    function test_theRulesSeeACashLikeAssetsFlag() public {
+        Catalog.Init memory init = catalogInit();
+        init.assets[STOCK0].flags = Catalog.CASH_LIKE;
+        TestOutcomeRecorder recorder = new TestOutcomeRecorder();
+        AgentConfig.Init memory agent = trader();
+        agent.catalog = catalogs.publish(abi.encode(init));
+        agent.mode = AgentConfig.BUY;
+        agent.ruleSets[0] = AgentConfig.RuleSet(address(recorder), "");
+        configure(agent);
+
+        run(buy(address(stocks[0]), 100e6, 1e8));
+
+        Outcome memory outcome = abi.decode(recorder.encoded(), (Outcome));
+        assertEq(outcome.holdings[0].flags, Catalog.CASH_LIKE);
     }
 }
 

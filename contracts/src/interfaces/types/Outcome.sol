@@ -2,7 +2,8 @@
 pragma solidity 0.8.38;
 
 /// @notice One asset an operation is judged over: its position in the agent's assets, its token and decimals, the
-/// account's balance before and after, and its price (USD × 1e18 per whole token; 0 when the operation isn't priced).
+/// account's balance before and after, its price (USD × 1e18 per whole token; 0 when the operation isn't priced) and
+/// its catalog flags (`Catalog.CASH_LIKE`).
 struct Holding {
     uint256 index;
     address token;
@@ -10,6 +11,7 @@ struct Holding {
     uint256 before;
     uint256 afterward;
     uint256 price;
+    uint8 flags;
 }
 
 /// @notice What an operation did to an account, measured from balances by `TradeGuard` and handed to the agent's rule

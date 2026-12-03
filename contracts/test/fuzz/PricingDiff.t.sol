@@ -52,7 +52,7 @@ contract PricingDiffTest is GuardTest {
         init = trader();
         init.mode = AgentConfig.BUY;
         init.scope = AgentConfig.PORTFOLIO;
-        init.assets = new uint8[](ASSETS);
+        init.assets = new uint16[](ASSETS);
         (init.assets[0], init.assets[1], init.assets[2]) = (STOCK1, STOCK2, SOURCED);
         init.tradable = 0x1;
         init.ruleSets[0] = AgentConfig.RuleSet(address(recorder), "");
@@ -85,6 +85,7 @@ contract PricingDiffTest is GuardTest {
                 decimals: entry.decimals,
                 priced: true,
                 tradable: i == 0,
+                flags: 0,
                 before: before[i],
                 afterward: afterward[i],
                 price: 0,

@@ -127,9 +127,9 @@ contract GuardPipeline {
                 decimals: 8,
                 priced: true,
                 tradable: stock.allowed,
+                flags: 0,
                 before: stock.balanceBefore,
-                afterward: stock.balanceAfter,
-                // A feed's answer of 0 or below is no price.
+                afterward: stock.balanceAfter, // A feed's answer of 0 or below is no price.
                 // forge-lint: disable-next-line(unsafe-typecast)
                 price: stock.price > 0 ? uint256(stock.price) * PRICE : 0,
                 updatedAt: stock.updatedAt,

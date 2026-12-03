@@ -2,6 +2,7 @@
 pragma solidity 0.8.38;
 
 import {IAgentConfigs} from "../interfaces/IAgentConfigs.sol";
+import {IERC165} from "../interfaces/IERC165.sol";
 import {
     BOUNDS_LOSS,
     BOUNDS_UNITS,
@@ -37,6 +38,8 @@ contract AgentConfigs is IAgentConfigs {
     /// @notice The agent may sell, and no rule set bounds what its sales give away: a sale brings cash in, so the cash
     /// limits never count it.
     error SalesUnbounded();
+    /// @notice A listed rule set doesn't say it is one (ERC-165).
+    error NotARuleSet(address ruleSet);
 
     // Deployed only by `contracts deploy`, with `Catalogs`' address, the same on every network.
     // forge-lint: disable-next-line(missing-zero-check)
@@ -52,6 +55,11 @@ contract AgentConfigs is IAgentConfigs {
         if (stored) return config;
         _check(init);
         ConfigStore.write(packed);
+    }
+
+    /// @inheritdoc IAgentConfigs
+    function termsOf(address config) external view returns (bytes32) {
+        return AgentConfig.termsHash(ConfigStore.load(config));
     }
 
     /// @inheritdoc IAgentConfigs
@@ -72,9 +80,10 @@ contract AgentConfigs is IAgentConfigs {
         bool tradablePriced = true;
         for (uint256 i; i < init.assets.length; ++i) {
             if (init.assets[i] >= header.assets) revert NotInCatalog(init.assets[i]);
-            bool priced = Catalog.asset(init.catalog, init.assets[i]).kind != Catalog.UNPRICED;
+            Catalog.Entry memory entry = Catalog.asset(init.catalog, init.assets[i]);
+            bool priced = entry.kind != Catalog.UNPRICED;
             bool tradable = (init.tradable >> i) & 1 == 1;
-            infos[i] = IRuleSet.AssetInfo(priced, tradable);
+            infos[i] = IRuleSet.AssetInfo(priced, tradable, entry.flags);
             if (!priced) {
                 allPriced = false;
                 if (tradable) tradablePriced = false;
@@ -91,6 +100,7 @@ contract AgentConfigs is IAgentConfigs {
         uint256 bounds = 0;
         for (uint256 i; i < init.ruleSets.length; ++i) {
             AgentConfig.RuleSet memory listed = init.ruleSets[i];
+            if (!_isRuleSet(listed.ruleSet)) revert NotARuleSet(listed.ruleSet);
             (uint256 needs, uint256 setBounds) = IRuleSet(listed.ruleSet).validate(listed.rules, infos, init.scope);
             bool met = (needs & NEEDS_PORTFOLIO == 0 || init.scope == AgentConfig.PORTFOLIO)
                 && (needs & NEEDS_ALL_PRICED == 0 || allPriced)
@@ -105,5 +115,13 @@ contract AgentConfigs is IAgentConfigs {
             bool bounded = bounds & BOUNDS_UNITS != 0 || (tradablePriced && bounds & BOUNDS_LOSS != 0);
             if (!bounded) revert SalesUnbounded();
         }
+    }
+
+    /// @dev Whether `ruleSet` answers ERC-165 for `IRuleSet`, read as a bare `staticcall` so a contract without the
+    /// function (or no contract) is refused rather than reverting without a reason.
+    function _isRuleSet(address ruleSet) private view returns (bool) {
+        (bool ok, bytes memory result) =
+            ruleSet.staticcall(abi.encodeCall(IERC165.supportsInterface, (type(IRuleSet).interfaceId)));
+        return ok && result.length >= 32 && abi.decode(result, (uint256)) == 1;
     }
 }

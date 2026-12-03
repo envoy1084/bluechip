@@ -41,6 +41,18 @@ contract AgentConfigHarness {
         (packed,) = AgentConfig.pack(initData);
     }
 
+    function termsHash(bytes memory packed) external pure returns (bytes32) {
+        return AgentConfig.termsHash(packed);
+    }
+
+    function assetAt(bytes memory packed, uint256 i) external pure returns (uint256) {
+        return AgentConfig.assetAt(packed, i);
+    }
+
+    function tradable(bytes memory packed) external pure returns (uint256) {
+        return AgentConfig.tradable(packed);
+    }
+
     function read(bytes calldata initData)
         external
         pure

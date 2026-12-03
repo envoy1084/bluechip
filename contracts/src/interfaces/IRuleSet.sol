@@ -21,10 +21,12 @@ uint256 constant BOUNDS_UNITS = 2;
 /// calls ran. Immutable and without an owner; an agent's configuration names the set and its rules' settings, signed
 /// by the account's owner.
 interface IRuleSet is IERC165 {
-    /// @notice What an agent's assets look like to `validate`: for each, whether it's priced and tradable.
+    /// @notice What an agent's assets look like to `validate`: for each, whether it's priced and tradable, and its
+    /// catalog flags (`Catalog.CASH_LIKE`).
     struct AssetInfo {
         bool priced;
         bool tradable;
+        uint8 flags;
     }
 
     /// @notice Checks `rules` (this set's encoding of the agent's rules and their settings) for an agent with `assets`,
