@@ -27,6 +27,23 @@ export const Eligibility = Schema.Literals(["unknown", "outsideUs", "us"])
 export type Eligibility = typeof Eligibility.Type
 
 /**
+ * A suggestion on your home page you can dismiss for good: adding a recovery key, or putting idle cash to work.
+ * Warnings (a recovery under way, trades waiting, agents that ran out) can't be dismissed.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export const DismissibleNeed = Schema.Literals(["recoveryKey", "idleCash"])
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type DismissibleNeed = typeof DismissibleNeed.Type
+
+/**
  * @stability unstable
  * @category models
  * @since 0.0.0
@@ -39,6 +56,8 @@ export class User extends Schema.Class<User>("@bluechip/domain/Account/User")({
   timeZone: Schema.NullOr(TimeZoneName),
   /** The assistant's model you chose as your default; `null` for your plan's. */
   assistantModel: Schema.NullOr(AssistantModel),
+  /** The home page's suggestions you dismissed, never shown again. */
+  dismissedNeeds: Schema.Array(DismissibleNeed),
   createdAt: Schema.DateTimeUtc
 }) {}
 

@@ -1,3 +1,4 @@
+import { DismissibleNeed } from "@bluechip/domain/Account"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { PageSection } from "@bluechip/ui/layout/page-section"
@@ -61,12 +62,19 @@ function NeedButton({ need, onReviewApprovals }: Readonly<{ need: Need; onReview
   }
 }
 
+const isDismissible = (key: string): key is DismissibleNeed =>
+  (DismissibleNeed.literals as ReadonlyArray<string>).includes(key)
+
 /**
  * What needs you, one line each with its way to act, the most pressing first. Nothing at all when nothing does.
- * `onReviewApprovals` opens the approvals.
+ * `onReviewApprovals` opens the approvals; a suggestion (`DismissibleNeed`) can be dismissed for good (`onDismiss`).
  */
 export function NeedsYou(
-  { needs, onReviewApprovals }: Readonly<{ needs: ReadonlyArray<Need>; onReviewApprovals: () => void }>
+  { needs, onReviewApprovals, onDismiss }: Readonly<{
+    needs: ReadonlyArray<Need>
+    onReviewApprovals: () => void
+    onDismiss: (need: DismissibleNeed) => void
+  }>
 ) {
   if (needs.length === 0) return null
 
@@ -90,8 +98,21 @@ export function NeedsYou(
                 <span className="text-label-sm text-pretty text-g-600">{need.detail}</span>
               </span>
             </span>
-            <span className="ml-auto shrink-0">
+            <span className="ml-auto flex shrink-0 items-center gap-1">
               <NeedButton need={need} onReviewApprovals={onReviewApprovals} />
+              {isDismissible(need.key) ?
+                (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Dismiss: ${need.title}`}
+                    title="Don't show this again"
+                    onClick={() => onDismiss(need.key as DismissibleNeed)}
+                  >
+                    <Icon name="close" size={14} />
+                  </Button>
+                ) :
+                null}
             </span>
           </li>
         ))}

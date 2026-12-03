@@ -1,16 +1,17 @@
 import type { Automation } from "@bluechip/domain/automations/Automation"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import { MoneyCard as MoneyCardFrame } from "@bluechip/ui/bluechip/portfolio-summary"
-import { useAtomValue } from "@effect/atom-react/Hooks"
+import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
-import { meAtom } from "../../../atoms/account.ts"
+import { dismissNeedAtom, meAtom } from "../../../atoms/account.ts"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { portfolioAtom } from "../../../atoms/portfolio.ts"
 import { accountRecoveryAtom } from "../../../atoms/recovery.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
+import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { ComingUpCard } from "../components/ComingUpCard.tsx"
 import { GettingStarted } from "../components/GettingStarted.tsx"
@@ -51,6 +52,7 @@ export function HomeScreen(
   }>
 ) {
   const me = useAtomValue(meAtom)
+  const dismissNeed = useAtomSet(dismissNeedAtom, { mode: "promise" })
   const portfolio = useAtomValue(portfolioAtom)
   const agents = useAtomValue(agentsAtom)
   const recovery = useAtomValue(accountRecoveryAtom)
@@ -70,7 +72,8 @@ export function HomeScreen(
       automations: listed,
       recovery: AsyncResult.isSuccess(recovery) ? recovery.value : null,
       cash: AsyncResult.isSuccess(portfolio) ? portfolio.value.cash : null,
-      settled
+      settled,
+      dismissed: me.value.user.dismissedNeeds
     },
     now,
     localTimeZone()
@@ -90,7 +93,15 @@ export function HomeScreen(
         <MoneyCardFrame state="loading" /> :
         <MoneyCard />}
 
-      {loaded ? <NeedsYou needs={needs} onReviewApprovals={onReviewApprovals} /> : null}
+      {loaded ?
+        (
+          <NeedsYou
+            needs={needs}
+            onReviewApprovals={onReviewApprovals}
+            onDismiss={(need) => void dismissNeed({ payload: { need }, reactivityKeys: [accountReactivityKey] })}
+          />
+        ) :
+        null}
 
       {setup?.stage === "starting" ? <GettingStarted steps={setup.steps} welcome={false} /> : null}
 

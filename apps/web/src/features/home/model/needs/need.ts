@@ -1,5 +1,6 @@
 // What a line of "Needs you" is: how pressing, what it says and where its button leads, and the facts every source
 // reads it from.
+import type { DismissibleNeed } from "@bluechip/domain/Account"
 import type { Agent } from "@bluechip/domain/agents/Agent"
 import type { Automation } from "@bluechip/domain/automations/Automation"
 import type { AgentId, AutomationId } from "@bluechip/domain/Ids"
@@ -44,6 +45,8 @@ export interface NeedsFacts {
   readonly cash: bigint | null
   /** Settled in: the getting-started checklist is gone, so what it would say shows here. */
   readonly settled: boolean
+  /** The suggestions you dismissed for good (`User.dismissedNeeds`). */
+  readonly dismissed: ReadonlyArray<DismissibleNeed>
 }
 
 /** "Apple", "Apple and Nvidia", "Apple, Nvidia and Tesla". */

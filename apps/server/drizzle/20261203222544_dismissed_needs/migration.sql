@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "dismissed_needs" text[] DEFAULT '{}'::text[] NOT NULL;

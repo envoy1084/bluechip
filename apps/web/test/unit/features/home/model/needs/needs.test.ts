@@ -21,7 +21,8 @@ const calm: NeedsFacts = {
   automations: [],
   recovery: { key: {} as never, request: null },
   cash: BigInt(0),
-  settled: true
+  settled: true,
+  dismissed: []
 }
 const active = (id: AgentId, name: string, lockedUntil: string | null) => ({
   id,
@@ -173,5 +174,16 @@ describe("needsYou", () => {
     }
 
     assert.deepStrictEqual(needsYou(facts, now, "UTC").map((need) => need.key), ["approvals", "recoveryKey"])
+  })
+
+  it("the recovery key's suggestion dismissed: it stays gone, and the approvals still show", () => {
+    const facts = {
+      ...calm,
+      recovery: { key: null, request: null },
+      approvals: [{ agentId: null, expiresAt: at("2026-12-01T08:00:00Z") }],
+      dismissed: ["recoveryKey" as const]
+    }
+
+    assert.deepStrictEqual(needsYou(facts, now, "UTC").map((need) => need.key), ["approvals"])
   })
 })

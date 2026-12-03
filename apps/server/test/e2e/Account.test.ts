@@ -51,4 +51,17 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_account"))
         assert.deepStrictEqual(refused, Option.none())
       }))
   })
+
+  describe("POST /api/account/dismiss-need", () => {
+    it.effect("the recovery key's suggestion dismissed twice: kept once, and GET /api/account/me says so", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+
+        yield* user.client.account.dismissNeed({ payload: { need: "recoveryKey" } })
+        const again = yield* user.client.account.dismissNeed({ payload: { need: "recoveryKey" } })
+        const me = yield* user.client.account.me()
+
+        assert.deepStrictEqual([again.dismissedNeeds, me.user.dismissedNeeds], [["recoveryKey"], ["recoveryKey"]])
+      }))
+  })
 })

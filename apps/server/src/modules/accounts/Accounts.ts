@@ -1,12 +1,12 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
-import { Account, type Eligibility, Me, Passkey, User } from "@bluechip/domain/Account"
+import { Account, type DismissibleNeed, type Eligibility, Me, Passkey, User } from "@bluechip/domain/Account"
 import type { AssistantModel } from "@bluechip/domain/assistant/Models"
 import { zoneOf } from "@bluechip/domain/automations/Time"
 import { InvalidRequest } from "@bluechip/domain/Errors"
 import type { Address, PasskeyId, UserId } from "@bluechip/domain/Ids"
 import { FREE_PLAN } from "@bluechip/domain/plans/Plan"
 import * as SmartAccount from "@namera-ai/sdk/effect/accounts/SmartAccount"
-import { and, asc, eq, isNotNull, ne } from "drizzle-orm"
+import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -49,6 +49,7 @@ const toUser = (row: typeof users.$inferSelect) =>
     eligibility: row.eligibility,
     timeZone: row.timeZone,
     assistantModel: row.assistantModel,
+    dismissedNeeds: row.dismissedNeeds,
     createdAt: row.createdAt
   })
 
@@ -71,6 +72,8 @@ export class Accounts extends Context.Service<Accounts, {
   readonly setEligibility: (userId: UserId, eligibility: Eligibility) => Effect.Effect<User>
   readonly setDisplayName: (userId: UserId, displayName: string | null) => Effect.Effect<User>
   readonly setAssistantModel: (userId: UserId, model: AssistantModel | null) => Effect.Effect<User>
+  /** Hides a home page suggestion for good; a second time changes nothing. */
+  readonly dismissNeed: (userId: UserId, need: DismissibleNeed) => Effect.Effect<User>
   /** Sets the user's time zone; `InvalidRequest` for a name that is no IANA zone. */
   readonly setTimeZone: (userId: UserId, timeZone: string) => Effect.Effect<User, InvalidRequest>
   /**
@@ -238,6 +241,14 @@ export class Accounts extends Context.Service<Accounts, {
         }
       )
 
+      const dismissNeed = Effect.fn("Accounts.dismissNeed")(function*(userId: UserId, need: DismissibleNeed) {
+        const [row] = yield* db.update(users).set({
+          dismissedNeeds: sql`case when ${need} = any(${users.dismissedNeeds}) then ${users.dismissedNeeds}
+            else array_append(${users.dismissedNeeds}, ${need}) end`
+        }).where(eq(users.id, userId as `user_${string}`)).returning().pipe(Effect.orDie)
+        return toUser(row!)
+      })
+
       const setAssistantModel = Effect.fn("Accounts.setAssistantModel")(
         function*(userId: UserId, model: AssistantModel | null) {
           const [row] = yield* db.update(users).set({ assistantModel: model })
@@ -352,6 +363,7 @@ export class Accounts extends Context.Service<Accounts, {
         setEligibility,
         setDisplayName,
         setAssistantModel,
+        dismissNeed,
         setTimeZone,
         passkeys: listPasskeys,
         findPasskey,

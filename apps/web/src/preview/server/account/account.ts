@@ -47,7 +47,9 @@ const AccountHandlers = HttpApiBuilder.group(
   Effect.fn(function*(handlers) {
     const preview = yield* Preview
 
-    const setUser = (change: Partial<Pick<User, "displayName" | "timeZone" | "eligibility" | "assistantModel">>) =>
+    const setUser = (
+      change: Partial<Pick<User, "displayName" | "timeZone" | "eligibility" | "assistantModel" | "dismissedNeeds">>
+    ) =>
       Effect.sync(() => {
         preview.update((world) => {
           world.account.user = new User({ ...world.account.user, ...change })
@@ -60,6 +62,10 @@ const AccountHandlers = HttpApiBuilder.group(
       setDisplayName: ({ payload }) => setUser({ displayName: payload.displayName }),
       setTimeZone: ({ payload }) => setUser({ timeZone: payload.timeZone }),
       setAssistantModel: ({ payload }) => setUser({ assistantModel: payload.model }),
+      dismissNeed: ({ payload }) => {
+        const dismissed = preview.world.account.user.dismissedNeeds
+        return setUser({ dismissedNeeds: dismissed.includes(payload.need) ? dismissed : [...dismissed, payload.need] })
+      },
       setEligibility: ({ payload }) => setUser({ eligibility: payload.answer }),
       passkeys: () =>
         Effect.sync(() => preview.world.account.passkeys.filter((passkey) => passkey.status !== "removed")),

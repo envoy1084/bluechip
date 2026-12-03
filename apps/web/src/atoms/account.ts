@@ -29,3 +29,6 @@ export const signInAtom = BluechipApiClient.runtime.fn(
 
 /** Saves the assistant model you get unless you pick another in the composer (`null`: your plan's). */
 export const setAssistantModelAtom = BluechipApiClient.mutation("account", "setAssistantModel")
+
+/** Hides a home page suggestion for good (`DismissibleNeed`). */
+export const dismissNeedAtom = BluechipApiClient.mutation("account", "dismissNeed")

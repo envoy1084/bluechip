@@ -1,3 +1,4 @@
+import { DismissibleNeed } from "@bluechip/domain/Account"
 import { AssistantModel } from "@bluechip/domain/assistant/Models"
 import { boolean, index, integer, pgTable, text } from "drizzle-orm/pg-core"
 import { dateTimeUtc, typeId } from "../../platform/db/columns.ts"
@@ -10,6 +11,8 @@ export const users = pgTable("users", {
   timeZone: text("time_zone"),
   /** The assistant's model chosen as the default (`small` or `standard`); `null` for the plan's. */
   assistantModel: text("assistant_model", { enum: AssistantModel.literals }),
+  /** The home page's suggestions dismissed for good. */
+  dismissedNeeds: text("dismissed_needs", { enum: DismissibleNeed.literals }).array().notNull().default([]),
   createdAt: dateTimeUtc("created_at").notNull()
 })
 
