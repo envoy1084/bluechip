@@ -186,7 +186,8 @@ For reviewing the UI: `pnpm dev:preview` runs only the web app and opens `/home?
 `?preview=newPerson`, `typical`, `heavy`; `?preview=off` leaves it) the app talks to a mock of `BluechipApi` served in
 the browser from a made-up world (`apps/web/src/preview/`: the cast of each scenario in `world/cast.ts`, a slice per
 area in `world/`, the mock's handlers in `server/`), with fake Face ID. The god mode panel (the pill in the corner, or
-⌘.) switches the account, puts agents, trades, automations, chats and the account in any state, and slows, hangs or
+⌘.) switches the account, puts agents (on an earlier rules engine too), trades, automations, chats, the plan paid for
+and its payments, and the account in any state, and slows, hangs or
 breaks any area's requests. Only `client.tsx` loads it, in development (`pnpm lint` fails on any other import of
 `preview/`), so it never ships. Tests in `apps/web/test/unit/preview/` decode every mocked answer with the real API: a
 change to the API that the mock doesn't follow fails them.
@@ -306,7 +307,7 @@ never imports features. When a screen shows another feature's piece, its route c
 a prop (the agent page's trade and activity sections, the app frame's sidebar and notifications).
 
 Every route names its page in `head()` with `pageHead` (`lib/seo/`): `Portfolio | bluechip`, a public page's canonical
-URL and its social image. Only production's public pages (landing, help, legal) are indexed; signed-in pages, paper
+URL and its social image. Only production's public pages (landing, pricing, help, legal) are indexed; signed-in pages, paper
 money and local are `noindex`. The build's network (`VITE_NETWORK`, `VITE_SITE_URL` for another origin) decides
 `robots.txt`, `manifest.webmanifest` and production's `sitemap.xml`, written by the Vite config's
 `bluechip:crawler-files` plugin (and served by `vite dev`) with the files for agents (`lib/seo/llms.ts`): `llms.txt`,
@@ -315,7 +316,7 @@ linked from its head (`pageHead({ markdown: true })`). The help center (`feature
 `content/help/*.md` at `/help/<slug>`, its sections anchored as the assistant cites them (`anchorOf`), dated from git.
 
 The web app ships as static files: `pnpm --filter @bluechip/web build` (production's settings from
-`deploy/.env.production`, or `--mode paper` for `deploy/.env.paper`) prerenders the public pages (`/`, `/help`,
+`deploy/.env.production`, or `--mode paper` for `deploy/.env.paper`) prerenders the public pages (`/`, `/pricing`, `/help`,
 `/help/*`, `/legal/*`) to `dist/client/**/index.html` with their head, and writes `dist/client/_shell.html`, the SPA
 shell (the root's `noindex` tags) for every other path. A new public page goes in `pages` in
 `apps/web/vite.config.ts`. Serve `dist/client` with Caddy (the image's is `apps/web/Caddyfile`); the server has its
