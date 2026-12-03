@@ -542,12 +542,13 @@ export class Assistant extends Context.Service<Assistant, {
             // turns, users, the web and chats; the surface's part follows the breakpoint. The history after them only
             // grows (each turn's context follows its message, as a system message), so earlier turns' thinking stays
             // valid and the history's cache (the request's last breakpoint) carries over to the next turn; only a new
-            // summary changes what comes first.
+            // summary changes what comes first. Its breakpoint lasts as long as the request's (an hour): Anthropic refuses
+            // a longer one after a shorter one.
             Prompt.make([
               {
                 role: "system",
                 content: system.instructions,
-                options: { anthropic: { cacheControl: { type: "ephemeral" } } }
+                options: { anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } } }
               },
               { role: "system", content: system.surface },
               ...(system.earlier === null ? [] : [{ role: "system" as const, content: system.earlier }])
