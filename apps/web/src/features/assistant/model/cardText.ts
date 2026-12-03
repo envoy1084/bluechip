@@ -10,7 +10,7 @@ import { unavailableProblem } from "../../../lib/unavailableProblem.ts"
 
 /** Why confirming or dismissing a card didn't go, in words. */
 export const cardProblem = (error: unknown): string => {
-  if (error instanceof Conflict) return "This was already answered, so there's nothing left to do."
+  if (error instanceof Conflict) return "This was already answered, or ran out after 7 days, so nothing changed."
   if (error instanceof InvalidSpec || error instanceof InvalidAutomation) {
     return error.problems.map((problem) => problem.message).join(" ")
   }
@@ -75,7 +75,7 @@ export const agentOutcome = (
       action === "renew"
       ? `Renewing ${name}`
       : `Changing ${name}'s rules`
-    return { tone: "pending", title: doing, description: "Base takes a couple of seconds." }
+    return { tone: "pending", title: doing, description: "Confirming on Base, usually a few seconds." }
   }
   const landed = action === "remove" ? status === "removed" : status === "active"
   if (!landed) return null

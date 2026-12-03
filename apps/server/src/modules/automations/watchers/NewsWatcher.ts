@@ -38,16 +38,20 @@ const reconnect = Schedule.min([Schedule.exponential("1 second"), Schedule.space
 /**
  * The watcher of `news` automations: stories from Alpaca's news stream (subscribed to the stocks automations watch,
  * or to all news when one watches a topic) are stored once each, and every new story about an automation's stocks or
- * topics starts a fire, the story being its window. When the stream refuses the account, it reads the news endpoint
- * every minute instead.
+ * topics starts a fire, the story being its window; a story is marked handled once its fires started. Each time the
+ * stream connects, the news endpoint is read from where the stored news ends, for what was published meanwhile. When
+ * the stream refuses the account, it reads the news endpoint every minute instead.
  */
 export class NewsWatcher extends Context.Service<NewsWatcher, {
-  /** Stories from a source: the new ones are stored and fire the automations they match (everyone's, or one user's). */
+  /**
+   * Stories from a source: the new ones (and those stored but never handled) fire the automations they match
+   * (everyone's, or one user's), then are marked handled.
+   */
   readonly receive: (
     stories: ReadonlyArray<Story>,
     options?: { readonly userId?: UserId | undefined }
   ) => Effect.Effect<void>
-  /** Reads the news published since the newest story stored (the last hour at first), from the news endpoint. */
+  /** Reads the news published since `NewsItems.latest` (the last hour at first), from the news endpoint. */
   readonly poll: Effect.Effect<void, AlpacaError>
   /** What the stream subscribes to: the stocks news automations watch, `*` when one watches a topic; none for none. */
   readonly subscription: Effect.Effect<ReadonlyArray<string>>
@@ -84,6 +88,8 @@ export class NewsWatcher extends Context.Service<NewsWatcher, {
             }).pipe(Effect.provideService(WorkflowEngine.WorkflowEngine, engine))
           }
         }
+        // Only now: a story whose fires didn't all start is read again (its fires start once each by their window).
+        yield* news.handled(added.map((item) => item.id))
       })
 
       const poll = Effect.gen(function*() {
@@ -119,15 +125,24 @@ export class NewsWatcher extends Context.Service<NewsWatcher, {
           Effect.asVoid
         )
 
+      // What was published while no stream was connected (before a restart, or while it reconnected), read once the
+      // stream has had a moment to subscribe: a story read twice is handled once.
+      const catchUp = watcher.poll.pipe(
+        Effect.delay("5 seconds"),
+        Effect.catchCause((cause) => Effect.logWarning("News endpoint failed catching up", cause))
+      )
+
       const follow = Effect.gen(function*() {
         const symbols = yield* watcher.subscription
         if (symbols.length === 0) return yield* changed(symbols)
-        yield* alpaca.newsStream(symbols).pipe(
+        const stream = alpaca.newsStream(symbols).pipe(
           Stream.runForEach((story) =>
             watcher.receive([toStory(story)]).pipe(
               Effect.catchCause((cause) => Effect.logWarning("News watcher failed on a story", cause))
             )
-          ),
+          )
+        )
+        yield* Effect.all([stream, catchUp], { concurrency: 2, discard: true }).pipe(
           Effect.raceFirst(changed(symbols))
         )
       })

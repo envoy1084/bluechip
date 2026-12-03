@@ -29,15 +29,6 @@ const mintAbi = parseAbi(["function mint(address to, uint256 amount)"])
 const BALANCE_SLOTS: Partial<Record<RouteToken, bigint>> = { USDC: BigInt(9), cbBTC: BigInt(9), WETH: BigInt(3) }
 
 /**
- * The decimals of a route's token: USDC's 6, WETH's 18, cbBTC's and every stock's 8.
- *
- * @stability unstable
- * @category getters
- * @since 0.0.0
- */
-export const decimalsOf = (token: RouteToken): number => token === "USDC" ? 6 : token === "WETH" ? 18 : 8
-
-/**
  * The storage slot of `account`'s balance of `token`, for the tokens that keep it in storage.
  *
  * @stability unstable

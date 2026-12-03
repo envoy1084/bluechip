@@ -46,13 +46,23 @@ test.describe("stock page", () => {
     await expect(page.getByRole("heading", { name: "Stock not found", level: 1 })).toBeVisible()
   })
 
-  test("the header shows the price, the day's move and Chainlink's price", async ({ page, user: _user }) => {
+  test("the header shows the price and the day's move", async ({ page, user: _user }) => {
     await page.goto("/stocks/MSFT")
 
     await expect(page.getByRole("heading", { name: "Microsoft", level: 1 })).toBeVisible()
     await expect(page.getByRole("main")).toContainText(/\$[\d,]+\.\d{2}/)
     await expect(page.getByRole("main")).toContainText(/[+−-]?\d+\.\d{2}%/)
-    await expect(page.getByText(/^Chainlink \$[\d,]+\.\d{2}, \d+\.\d% apart, updated /)).toBeVisible()
+  })
+
+  test("the trade box's price check opens Chainlink's price and what it guards", async ({ page, user: _user }) => {
+    await page.goto("/stocks/MSFT")
+
+    await page.getByRole("button", { name: "Checked against Chainlink's price" }).click()
+
+    const check = page.getByRole("dialog")
+    await expect(check.getByText("Chainlink's price for Microsoft")).toBeVisible()
+    await expect(check.getByText(/^\d+\.\d% from the market price, updated /)).toBeVisible()
+    await expect(check.getByText(/^Chainlink is an independent price feed on Base\./)).toBeVisible()
   })
 
   test("the chart loads every range at once and each tab shows its own", async ({ page, user: _user }) => {

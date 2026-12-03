@@ -45,14 +45,6 @@ function StepAction({ step }: Readonly<{ step: Step }>) {
             Open your agent
           </ButtonLink>
         )
-    case "automation":
-      return (
-        <ButtonLink size="sm" render={<Link to="/automations/new" />}>
-          <Icon name="plus" size={14} />New automation
-        </ButtonLink>
-      )
-    case "recovery":
-      return <ButtonLink size="sm" render={<Link to="/settings/security" />}>Add a recovery key</ButtonLink>
   }
 }
 
@@ -96,7 +88,7 @@ function StepRow({ step, index, next }: Readonly<{ step: Step; index: number; ne
 }
 
 /**
- * Getting started: five first steps with how many are done, ticked from what you've really done, and the next one
+ * Getting started: three first steps with how many are done, ticked from what you've really done, and the next one
  * with its button. `welcome` greets someone who has nothing yet, with an illustration and the way to ask the assistant.
  */
 export function GettingStarted({ steps, welcome }: Readonly<{ steps: ReadonlyArray<Step>; welcome: boolean }>) {
@@ -128,7 +120,7 @@ export function GettingStarted({ steps, welcome }: Readonly<{ steps: ReadonlyArr
             </h2>
             <p className="text-body-sm text-pretty text-g-600">
               {welcome ?
-                "Five steps and you're set: cash in, an agent that trades inside limits you lock, and a way back in if you lose this device." :
+                "Three steps and you're set: cash in, an agent that trades inside limits you lock, and its first trade." :
                 `${done} of ${steps.length} done. Each step takes a minute or two.`}
             </p>
           </div>

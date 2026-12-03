@@ -36,7 +36,7 @@ export function AlertSection() {
                 <Alert icon="clock">
                   <AlertTitle>Tech picker's new rules are on their way</AlertTitle>
                   <AlertDescription>
-                    Base takes a couple of seconds. It keeps its old rules until they land.
+                    Confirming on Base, usually a few seconds. It keeps its old rules until they land.
                   </AlertDescription>
                 </Alert>
               </InContext>

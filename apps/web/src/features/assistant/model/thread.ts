@@ -3,6 +3,7 @@
 import type { Card } from "@bluechip/domain/assistant/Card"
 import type { Message } from "@bluechip/domain/assistant/Conversation"
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
+import type { Intent } from "@bluechip/domain/intents/Intent"
 import type * as AgUiSchema from "effect/ai/AgUiSchema"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -47,11 +48,30 @@ export interface BluechipTurn {
 export type Entry = YourMessage | BluechipTurn
 
 /**
- * The cards a turn shows: all of them, but an error card saying what the turn's own error already says (the model
- * couldn't answer: the server sends both the card and the run's error), which the error line shows once, with Retry.
+ * The cards a turn shows, each with the agent's other trades in its transaction (`wave`): an agent's trades of one
+ * step of a plan read as one card, where the first of them was. An error card saying what the turn's own error
+ * already says (the model couldn't answer: the server sends both the card and the run's error) is left out, since the
+ * error line shows it once, with Retry.
  */
-export const shownCards = (turn: BluechipTurn): ReadonlyArray<ShownCard> =>
-  turn.cards.filter(({ card }) => !(card._tag === "Error" && card.message === turn.error))
+export const shownCards = (
+  turn: BluechipTurn
+): ReadonlyArray<ShownCard & { readonly wave: ReadonlyArray<Intent> }> => {
+  const cards = turn.cards.filter(({ card }) => !(card._tag === "Error" && card.message === turn.error))
+  const stepOf = (card: Card) =>
+    card._tag === "Trade" && card.intent.agentId !== null && card.intent.batch !== null ?
+      `${card.intent.batch.id}:${card.intent.batch.wave}` :
+      null
+
+  return cards.flatMap((shown, index) => {
+    const step = stepOf(shown.card)
+    if (step === null) return [{ ...shown, wave: [] }]
+    if (cards.findIndex((other) => stepOf(other.card) === step) !== index) return []
+    const wave = cards.slice(index + 1).flatMap(({ card }) =>
+      stepOf(card) === step && card._tag === "Trade" ? [card.intent] : []
+    )
+    return [{ ...shown, wave }]
+  })
+}
 
 export const emptyTurn = (id: string): BluechipTurn => ({
   _tag: "Bluechip",

@@ -9,7 +9,7 @@ it.
 
 ## Your gas setting
 
-In Settings, under Gas, Who pays for gas decides for your agents' trades, including the ones their automations make.
+On Your plan (Settings, then See your plan), under Gas, Who pays for gas decides for your agents' trades, including the ones their automations make.
 It has three choices:
 
 - Sponsored, then your cash: bluechip pays the gas while this month's budget lasts. After that it comes from your cash
@@ -33,7 +33,7 @@ What they cost still counts toward your monthly budget.
 ## Your monthly budget
 
 The budget counts what everything bluechip sponsors for you really cost, and starts again on the first of the month,
-UTC. The gas setting in Settings shows how much of it you have used and when it starts again, and so does Your plan.
+UTC. Your plan shows how much of it you have used and when it starts again.
 When most of it is used, the Sponsored gas running low notification tells you, and when it is spent, your setting takes
 over for your agents' trades: your cash pays, or they wait.
 

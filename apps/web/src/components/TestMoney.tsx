@@ -21,8 +21,8 @@ const formatUsd = (usdc: bigint) => formatMoney(usdcDollars(usdc)).replace(/\.00
 export const hasTestMoney = network !== "base"
 
 /**
- * "Get test money": $1,000 of test USDC a tap (less when less is left), with what's left of today's allowance under
- * it. Nothing on Base.
+ * "Get test money": $1,000 of test USDC a tap (less when less is left), saying under it when it's on its way, didn't
+ * arrive, or today's is used up. Nothing on Base.
  */
 export function TestMoney({ className }: Readonly<{ className?: string }>) {
   const allowance = useAtomValue(faucetAllowanceAtom)
@@ -41,17 +41,16 @@ export function TestMoney({ className }: Readonly<{ className?: string }>) {
     )
   }
 
+  // Said only when there's news: it arrived, it didn't, or today's is used up.
   const note = state === "failed" ?
     "The test money didn't arrive. Try again." :
-    left === undefined ?
-    "Test USDC only exists on this test network." :
-    left.remaining === BigInt(0) ?
+    left?.remaining === BigInt(0) ?
     `You've had today's ${formatUsd(left.limit)} of test money. More at ${
       yourTime(DateTime.toDateUtc(left.resetsAt))
     }.` :
-    `${state === "added" ? `${formatUsd(amount)} is on its way. ` : ""}You can get ${
-      formatUsd(left.remaining)
-    } more today.`
+    state === "added" ?
+    `${formatUsd(amount)} is on its way.` :
+    ""
 
   return (
     <div className={className}>
@@ -64,7 +63,7 @@ export function TestMoney({ className }: Readonly<{ className?: string }>) {
       >
         <Icon name="play" size={14} />Get {formatUsd(amount)} test money
       </Button>
-      <p className="mt-1.5 text-caption text-g-500" aria-live="polite">{note}</p>
+      <p className="mt-1.5 text-caption text-g-500 empty:mt-0" aria-live="polite">{note}</p>
     </div>
   )
 }

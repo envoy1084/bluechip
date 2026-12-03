@@ -70,7 +70,7 @@ export const unitLimits = Policy.make({
   id: "unitLimits",
   kind: "rule",
   title: "Share limits",
-  summary: "The most shares of a stock it may move at once and in a day, whatever the price.",
+  summary: "The most shares of a stock it may move at once and a day.",
   aliases: ["unit limits", "share limits", "shares a day", "quantity limit"],
   examples: ["Never sell more than 10 shares of Tesla a day"],
   config: UnitLimitsConfig,

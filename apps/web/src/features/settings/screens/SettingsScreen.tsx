@@ -10,13 +10,13 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
 import { useState } from "react"
 import { meAtom } from "../../../atoms/account.ts"
+import { cashDialogAtom } from "../../../atoms/cashDialog.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { useFieldErrors } from "../../../hooks/useFieldErrors.ts"
 import { usePauseAll } from "../../../hooks/usePauseAll.ts"
-import { resetAnalytics } from "../../../lib/analytics.ts"
+import { resetAnalytics, track } from "../../../lib/analytics.ts"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { setDisplayNameAtom, signOutAtom } from "../atoms/settings.ts"
-import { GasSection } from "../components/GasSection.tsx"
 import { RemoveAllAgents } from "../components/RemoveAllAgents.tsx"
 import { TestMoneyRow } from "../components/TestMoneyRow.tsx"
 import { TimeZoneRow } from "../components/TimeZoneRow.tsx"
@@ -24,6 +24,7 @@ import { TimeZoneRow } from "../components/TimeZoneRow.tsx"
 export function SettingsScreen() {
   const me = useAtomValue(meAtom)
   const signOut = useAtomSet(signOutAtom, { mode: "promise" })
+  const openCash = useAtomSet(cashDialogAtom)
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   if (!AsyncResult.isSuccess(me)) return null
@@ -34,7 +35,21 @@ export function SettingsScreen() {
         <NameRow saved={me.value.user.displayName} />
         <TimeZoneRow saved={me.value.user.timeZone} />
         <Row title="Address" description="Send USDC on Base here to add cash.">
-          <AddressChip address={account.address} />
+          <div className="flex items-center gap-2">
+            <AddressChip address={account.address} />
+            {/* The Add cash dialog: the address as a QR code a wallet opens as a USDC transfer on Base. */}
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label="Show QR code"
+              onClick={() => {
+                track({ _tag: "add_cash_opened", entry: "settings" })
+                openCash("add")
+              }}
+            >
+              <Icon name="qr" />
+            </Button>
+          </div>
         </Row>
         <TestMoneyRow />
         <Row
@@ -56,10 +71,9 @@ export function SettingsScreen() {
           </Button>
         </Row>
       </Section>
-      <GasSection />
       <Section
         title="Your plan"
-        description="What your plan includes, and what you've used of it today and this month."
+        description="What's included, what you've used, and gas."
         illustration="tally"
         action={
           <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/plan" />}>
@@ -69,7 +83,7 @@ export function SettingsScreen() {
       />
       <Section
         title="Security"
-        description="Your passkeys, a recovery key for when you lose them all, and the devices signed in."
+        description="Passkeys, recovery and signed-in devices."
         illustration="shield"
         action={
           <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/security" />}>
@@ -112,7 +126,7 @@ export function SettingsScreen() {
         description="What the assistant knows about you, yours to see and delete."
         illustration="chat"
         action={
-          <ButtonLink variant="secondary" size="sm" render={<Link to="/memory" />}>
+          <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/memories" />}>
             See memories
           </ButtonLink>
         }

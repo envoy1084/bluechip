@@ -50,7 +50,7 @@ test.describe("add cash", () => {
 
     await page.getByRole("button", { name: "Get $1,000 test money" }).click()
 
-    await expect(page.getByText("$1,000 is on its way. You can get $9,000 more today.")).toBeVisible()
+    await expect(page.getByText("$1,000 is on its way.")).toBeVisible()
     await page.goto("/portfolio")
     await expect(page.getByRole("region", { name: "Holdings" })).toContainText("$1,000.00")
   })
@@ -143,8 +143,10 @@ test.describe("withdraw", () => {
 
     await dialog.getByRole("button", { name: "Withdraw with Face ID" }).click()
 
-    await expect(dialog.getByText("Face ID didn't work. Try again.")).toBeVisible()
+    await expect(dialog.getByText("You cancelled Face ID. Your cash is where it was.")).toBeVisible()
+    await expect(dialog.getByText("Face ID didn't work. Try again.")).toBeHidden()
     await expect(dialog.getByRole("button", { name: "Try Face ID again" })).toBeVisible()
+    await expect(dialog.getByRole("button", { name: "Change amount or address" })).toBeEnabled()
     expect(confirms).toEqual([])
     await dialog.getByRole("button", { name: "Close" }).click()
     await expect(page.getByRole("region", { name: "Withdrawals" })).toContainText("No withdrawals yet.")

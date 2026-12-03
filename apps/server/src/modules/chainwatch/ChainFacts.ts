@@ -3,6 +3,7 @@
 // `CONFIRMATIONS` deep and still the chain's, and a reorganisation that orphans one deletes its row and writes
 // `ChainFactReverted`. The watch (`ChainWatch`) and our own operations' receipts (`Receipts`) both write through here.
 import { ChainClient } from "@bluechip/chain/ChainClient"
+import type { ChainError } from "@bluechip/chain/ChainError"
 import { isOwnCounterparty } from "@bluechip/chain/funding/Counterparties"
 import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { Address, EventId, UserId } from "@bluechip/domain/Ids"
@@ -32,7 +33,7 @@ export interface Landing {
   readonly logIndex: number
 }
 
-/** A USDC transfer into one of the accounts. */
+/** A USDC transfer into one of the accounts, its amount in the app's units. */
 export interface TransferIn extends Landing {
   readonly from: Address
   readonly to: Address
@@ -61,15 +62,18 @@ const kindOf = (event: DomainEvent): "transfer" | "userOperation" | "recovery" =
 export class ChainFacts extends Context.Service<ChainFacts, {
   /**
    * The time of the block `landing` is in, once it is `CONFIRMATIONS` deep; `None` when it is no longer the chain's
-   * (its facts will come again from the block that replaced it).
+   * (its facts will come again from the block that replaced it). Fails when the chain can't be read: the fact is
+   * neither written nor given up on.
    */
-  readonly settle: (landing: Pick<Landing, "blockNumber" | "blockHash">) => Effect.Effect<Option.Option<DateTime.Utc>>
+  readonly settle: (
+    landing: Pick<Landing, "blockNumber" | "blockHash">
+  ) => Effect.Effect<Option.Option<DateTime.Utc>, ChainError>
   /** Records USDC into an account: `TransferSeen`, and `DepositReceived` when it came from outside bluechip. */
-  readonly transferIn: (transfer: TransferIn) => Effect.Effect<boolean>
+  readonly transferIn: (transfer: TransferIn) => Effect.Effect<boolean, ChainError>
   /** Records a step of an account's recovery. */
-  readonly recovery: (log: RecoveryLog) => Effect.Effect<boolean>
+  readonly recovery: (log: RecoveryLog) => Effect.Effect<boolean, ChainError>
   /** Records one of the accounts' operations. */
-  readonly operation: (fact: OperationFact) => Effect.Effect<boolean>
+  readonly operation: (fact: OperationFact) => Effect.Effect<boolean, ChainError>
   /** Undoes the fact at `landing` for `account`, if it was recorded: its row goes, `ChainFactReverted` stays. */
   readonly revert: (landing: Landing, account: Address) => Effect.Effect<boolean>
 }>()("@bluechip/server/ChainFacts") {
@@ -94,14 +98,12 @@ export class ChainFacts extends Context.Service<ChainFacts, {
           Effect.repeat({
             until: (head) => head >= landing.blockNumber + confirmations,
             schedule: Schedule.spaced("1 second")
-          }),
-          Effect.orDie
+          })
         )
         const block = yield* chain.use(
           "read a block",
           (client) => client.getBlock({ blockNumber: landing.blockNumber })
         )
-          .pipe(Effect.orDie)
         if (block.hash.toLowerCase() !== landing.blockHash.toLowerCase()) return Option.none()
         return Option.some(DateTime.makeUnsafe(Number(block.timestamp) * 1000))
       })
@@ -109,7 +111,6 @@ export class ChainFacts extends Context.Service<ChainFacts, {
       // Whether `account` sent an operation in the transaction: the money it got there is its own trade's.
       const isOwnOperation = Effect.fnUntraced(function*(txHash: Hex, account: Hex) {
         const receipt = yield* chain.use("read a receipt", (client) => client.getTransactionReceipt({ hash: txHash }))
-          .pipe(Effect.orDie)
         return parseEventLogs({ abi: entryPoint07Abi, eventName: "UserOperationEvent", logs: receipt.logs }).some((
           log
         ) =>

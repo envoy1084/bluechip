@@ -4,13 +4,14 @@ import { Conflict, NotFound, SignatureRejected, type Unavailable } from "@bluech
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { PasskeyId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { type AuthenticationCredential, Ceremony, type RegistrationCredential } from "@bluechip/domain/WebAuthn"
+import { and, eq, isNull } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import type { Hex } from "viem"
-import { Database } from "../../platform/db/Database.ts"
+import { Database, type Executor } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { count, Passkeys as PasskeysMetric } from "../../platform/telemetry/Metrics.ts"
@@ -23,6 +24,7 @@ import { WebAuthn } from "../auth/WebAuthn.ts"
 import { OwnerOperations } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { Accounts, type PasskeyRow, toPasskey } from "./Accounts.ts"
+import { passkeys } from "./tables.ts"
 
 // SimpleWebAuthn leaves unset options as `undefined`, which is not JSON; send them as the browser will read them.
 const toJson = (options: object): Record<string, unknown> => JSON.parse(JSON.stringify(options))
@@ -105,26 +107,34 @@ export class Passkeys extends Context.Service<Passkeys, {
         const adding = row.status === "pending"
         const now = yield* DateTime.now
 
+        // Every process follows the changes in flight: only the one whose update moves the row on (from the status
+        // and operation it read) tells of it, so a change is audited, told and signs devices out once.
+        const move = (tx: Executor, changes: Partial<PasskeyRow>) =>
+          tx.update(passkeys).set(changes).where(and(
+            eq(passkeys.id, row.id),
+            eq(passkeys.status, row.status),
+            row.userOpHash === null ? isNull(passkeys.userOpHash) : eq(passkeys.userOpHash, row.userOpHash)
+          )).returning({ id: passkeys.id }).pipe(Effect.map((moved) => moved.length > 0))
+
         if (!landed) {
-          yield* Effect.logWarning(`Passkey ${row.id}: its ${adding ? "addition" : "removal"} didn't land`, outcome)
           // An owner that was never added is gone; one whose removal failed still owns the account.
-          yield* accounts.savePasskey(
-            row.id,
-            adding ? { status: "removed", removedAt: now, userOpHash: null } : {
-              status: "active",
-              userOpHash: null
-            }
-          )
+          const undone = yield* move(
+            db,
+            adding ? { status: "removed", removedAt: now, userOpHash: null } : { status: "active", userOpHash: null }
+          ).pipe(Effect.orDie)
+          if (!undone) return
+          yield* Effect.logWarning(`Passkey ${row.id}: its ${adding ? "addition" : "removal"} didn't land`, outcome)
           return yield* changed(userId)
         }
 
         // The owner change, its audit entry and its event (which the notification is made from), in one transaction.
-        yield* db.transaction((tx) =>
+        const moved = yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            yield* accounts.savePasskey(
-              row.id,
+            const moved = yield* move(
+              tx,
               adding ? { status: "active", userOpHash: null } : { status: "removed", removedAt: now, userOpHash: null }
             )
+            if (!moved) return false
             if (!adding) yield* sessions.signOutPasskey(row.id)
             yield* audit.record(tx, {
               userId,
@@ -140,8 +150,10 @@ export class Passkeys extends Context.Service<Passkeys, {
               passkeyId: row.id as PasskeyId,
               userOpHash: row.userOpHash!
             }, { userId, account: null })
+            return true
           })
         ).pipe(Effect.orDie)
+        if (!moved) return
         yield* events.wake
         yield* count(PasskeysMetric, { change: adding ? "added" : "removed" })
         const owners = (yield* accounts.owners(userId)).length

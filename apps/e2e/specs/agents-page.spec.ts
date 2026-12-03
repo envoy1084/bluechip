@@ -138,13 +138,8 @@ test.describe("agent page", () => {
     const glance = page.getByRole("region", { name: "Its rules at a glance" })
     await expect(glance).toContainText("Only sells")
     await expect(glance.getByRole("definition")).toHaveText(["No buys", "$100", "No limit"])
-    // Every agent starts at the best price, whichever venues the suite's server quotes.
-    await expect(canRules(page)).toHaveText([
-      "Trade through Aerodrome, KyberSwap and 0x",
-      "Spend up to 0.038 ETH on gas a day"
-    ])
+    await expect(canRules(page)).toHaveText(["Trade through Aerodrome"])
     await expect(neverRules(page)).toHaveText([
-      "Never trade anywhere else",
       "Never trade more than 1% away from Chainlink's price",
       "Never sell Apple above $100",
       /^Never lose more than \$[\d.]+ to prices in a week$/
@@ -158,7 +153,7 @@ test.describe("agent page", () => {
     await createAgent(page, { template: "Rebalancer", stocks: ["NVDA NVIDIA", "AAPL Apple"] })
 
     await expect(page.getByText("Target mix", { exact: true }).locator("xpath=..")).toHaveText(
-      /^Target mix\s*AAPL\s*30%\s*NVDA\s*30%\s*USDC\s*40%$/
+      /^Target mix\s*AAPL\s*50%\s*NVDA\s*50%\s*USDC\s*0%$/
     )
   })
 

@@ -2,10 +2,10 @@ import type { Agent, AgentUsage, PolicyUsage } from "@bluechip/domain/agents/Age
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentPerformance } from "@bluechip/domain/performance/Performance"
-import type { SpecDescription } from "@bluechip/domain/policies/Catalog"
 import { policyOf } from "@bluechip/domain/policies/Catalog"
 import { listNames } from "@bluechip/domain/policies/Format"
-import { ChatCardRules } from "@bluechip/ui/bluechip/chat-card"
+import { configOf } from "@bluechip/domain/policies/Policy"
+import { trade } from "@bluechip/domain/policies/Trade"
 import {
   ChatResultHeadline,
   ChatResultRow,
@@ -22,7 +22,6 @@ import { AgentStateNow } from "../../../../components/AgentStatePill.tsx"
 import { useNow } from "../../../../hooks/useNow.ts"
 import { usdcDollars } from "../../../../lib/amounts.ts"
 import { localTimeZone } from "../../../../lib/localTime.ts"
-import { agentGlance } from "../../model/agentGlance.ts"
 import type { ResultState } from "../../model/resultCards.ts"
 import { resetText, RESULT_LOOK } from "../../model/resultText.ts"
 import { SpecGlance } from "../cards/SpecGlance.tsx"
@@ -31,13 +30,13 @@ import { more, OpenLink } from "./OpenLink.tsx"
 
 type NameOf = (symbol: StockSymbol) => string
 
-const stocksOf = (agent: Agent) => agentGlance(agent.spec).stocks
+const stocksOf = (agent: Agent) => configOf(agent.spec.policies, trade)?.stocks ?? []
 
 const timesText = (count: number): string => count === 1 ? "once" : count === 2 ? "twice" : `${count} times`
 
 /** One agent: its butterfly and where it stands, its limits at a glance and what it can and never does. */
 export function AgentResult(
-  { agent, description }: Readonly<{ agent: Agent; description: SpecDescription }>
+  { agent }: Readonly<{ agent: Agent }>
 ) {
   const until = agent.lockedUntil === null ?
     "Not locked yet" :
@@ -58,7 +57,6 @@ export function AgentResult(
         <AgentStateNow agent={agent} />
       </div>
       <SpecGlance spec={agent.spec} />
-      <ChatCardRules can={description.can.slice(0, 3)} never={description.never.slice(0, 2)} />
     </LookedResult>
   )
 }

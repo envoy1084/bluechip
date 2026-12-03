@@ -1,16 +1,6 @@
 import { RouteLeg } from "@bluechip/domain/trading/Route"
 import { assert, describe, it } from "@effect/vitest"
-import { CHOICE_WORDS, REJECTION_WORDS, routeVenues } from "../../../src/lib/routeWords.ts"
-
-describe("CHOICE_WORDS", () => {
-  it("says every choice", () => {
-    assert.deepStrictEqual(CHOICE_WORDS, {
-      mostAfterGas: "It brought the most after gas.",
-      singlePoolWithinBp: "The exchange's own pool was within 0.01% of the best, and it's the simplest to send.",
-      onlyCandidate: "It was the only route with a price."
-    })
-  })
-})
+import { REJECTION_WORDS, routeVenues } from "../../../src/lib/routeWords.ts"
 
 describe("REJECTION_WORDS", () => {
   it("says every rejection", () => {
@@ -31,7 +21,7 @@ describe("routeVenues", () => {
         name: "one pool, all of it",
         amountIn: BigInt(100),
         legs: [{ venue: "single", path: ["USDC", "NVDA"], amountIn: BigInt(100), quotedOut: BigInt(1) }],
-        expected: [{ name: "Aerodrome pool", share: 100, path: ["USDC", "NVDA"] }]
+        expected: [{ name: "Aerodrome pool", mark: "aerodrome", share: 100, path: ["USDC", "NVDA"] }]
       },
       {
         name: "split two ways",
@@ -41,8 +31,8 @@ describe("routeVenues", () => {
           { venue: "kyber", path: ["USDC", "WETH", "NVDA"], amountIn: BigInt(100), quotedOut: BigInt(1) }
         ],
         expected: [
-          { name: "Aerodrome pool", share: 66.66, path: ["USDC", "NVDA"] },
-          { name: "KyberSwap", share: 33.33, path: ["USDC", "WETH", "NVDA"] }
+          { name: "Aerodrome pool", mark: "aerodrome", share: 66.66, path: ["USDC", "NVDA"] },
+          { name: "KyberSwap", mark: "kyberSwap", share: 33.33, path: ["USDC", "WETH", "NVDA"] }
         ]
       },
       {
@@ -52,13 +42,13 @@ describe("routeVenues", () => {
           { venue: "kyber", path: ["USDC", "NVDA"], amountIn: BigInt(60), quotedOut: BigInt(1) },
           { venue: "kyber", path: ["USDC", "WETH", "NVDA"], amountIn: BigInt(40), quotedOut: BigInt(1) }
         ],
-        expected: [{ name: "KyberSwap", share: 100 }]
+        expected: [{ name: "KyberSwap", mark: "kyberSwap", share: 100 }]
       },
       {
         name: "nothing in",
         amountIn: BigInt(0),
         legs: [{ venue: "single", path: ["USDC", "NVDA"], amountIn: BigInt(0), quotedOut: BigInt(0) }],
-        expected: [{ name: "Aerodrome pool", share: 0, path: ["USDC", "NVDA"] }]
+        expected: [{ name: "Aerodrome pool", mark: "aerodrome", share: 0, path: ["USDC", "NVDA"] }]
       }
     ] as const
   )("$name", ({ amountIn, expected, legs }) => {

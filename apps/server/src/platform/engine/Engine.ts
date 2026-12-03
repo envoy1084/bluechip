@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import type * as Redacted from "effect/Redacted"
+import * as os from "node:os"
 import { type Role, RoleConfig, shardGroupsOf } from "../../config/Role.ts"
 import { SHARD_GROUPS, SHARDS_PER_GROUP } from "./ShardGroups.ts"
 
@@ -47,12 +48,32 @@ export class EngineMessages extends Context.Service<EngineMessages, {
 }
 
 /**
- * The engine's settings: its database, and where this runner listens and how other runners reach it
- * (`RUNNER_HOST`: the container's address on Swarm, `localhost` alone).
+ * The address other runners reach this one at: the first IPv4 address of `interfaces` (as `os.networkInterfaces`
+ * lists them) off the loopback, else `localhost`.
+ */
+export const ownAddress = (interfaces: NodeJS.Dict<ReadonlyArray<os.NetworkInterfaceInfo>>): string => {
+  for (const addresses of Object.values(interfaces)) {
+    const found = addresses?.find((address) => address.family === "IPv4" && !address.internal)
+    if (found !== undefined) return found.address
+  }
+  return "localhost"
+}
+
+/**
+ * The engine's settings: its database, and where this runner listens and how other runners reach it. `RUNNER_HOST`
+ * when set; else, in production, the container's own address, so each copy registers itself (a service's name is
+ * shared by its copies, and on a shared network by another deployment's); `localhost` otherwise, a process alone.
  */
 export const EngineConfig = Config.all({
   databaseUrl: Config.Redacted("ENGINE_DATABASE_URL"),
-  host: Config.String("RUNNER_HOST").pipe(Config.withDefault("localhost")),
+  host: Config.all({
+    host: Config.option(Config.String("RUNNER_HOST")),
+    env: Config.String("NODE_ENV").pipe(Config.withDefault("development"))
+  }).pipe(
+    Config.map(({ env, host }) =>
+      Option.getOrElse(host, () => env === "production" ? ownAddress(os.networkInterfaces()) : "localhost")
+    )
+  ),
   port: Config.Port("RUNNER_PORT").pipe(Config.withDefault(34431))
 })
 

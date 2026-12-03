@@ -3,6 +3,7 @@ import type { AgentSpec, PolicyId, PolicyProblem } from "@bluechip/domain/polici
 import { cashReserve } from "@bluechip/domain/policies/CashReserve"
 import { checkSpec, compareSpecs, type SpecCheck } from "@bluechip/domain/policies/Catalog"
 import { configOf } from "@bluechip/domain/policies/Policy"
+import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { applyPreset, presetOf } from "@bluechip/domain/policies/SpecEdits"
 import { stockCap } from "@bluechip/domain/policies/StockCap"
 import { Preset, type TemplateId } from "@bluechip/domain/policies/Templates"
@@ -46,6 +47,8 @@ export function SpecForm(
     showProblems?: boolean
   }>
 ) {
+  // Stocks it only holds matter only to a rule that values the whole portfolio; one already picked stays editable.
+  const holdsMatter = scopeOf(spec.policies) === "portfolio" || (configOf(spec.policies, trade)?.held.length ?? 0) > 0
   const [opened, setOpened] = useState<ReadonlySet<PolicyId>>(() => new Set())
   const [carried, setCarried] = useState(() => spec.policies.map((entry) => entry.id).join())
 
@@ -170,8 +173,9 @@ export function SpecForm(
           <span className="grid gap-0.5">
             <span className="text-[14px] font-semibold">Fine-tuning</span>
             <span className="text-label text-g-500">
-              Closed markets, stocks it only holds, where it trades, the price check, trades and gas a day. Most people
-              leave these.
+              Closed markets,{" "}
+              {holdsMatter && "stocks it only holds, "}where it trades, the price check, trades and gas a day. Most
+              people leave these.
             </span>
           </span>
           <Icon
@@ -185,7 +189,7 @@ export function SpecForm(
             <div className="border-b border-g-100 px-[18px] py-4">
               <TradeEditor
                 id="trade"
-                parts={["markets", "held"]}
+                parts={holdsMatter ? ["markets", "held"] : ["markets"]}
                 context={context}
                 problemOf={(field) => problemOf("trade", field)}
                 onSpecChange={onChange}

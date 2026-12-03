@@ -28,8 +28,8 @@ import { SpecGlance } from "./SpecGlance.tsx"
 export function DraftAgentCard({ card }: Readonly<{ card: Extract<Card, { _tag: "DraftAgent" }> }>) {
   const agent = useLiveAgent(card.agent)
   const standing = useAgentState(agent)
-  const lock = useAtomSet(lockAgentAtom, { mode: "promise" })
-  const confirm = useAtomSet(confirmAgentAtom, { mode: "promise" })
+  const lock = useAtomSet(lockAgentAtom(card.agent.id), { mode: "promise" })
+  const confirm = useAtomSet(confirmAgentAtom(card.agent.id), { mode: "promise" })
   const [request, setRequest] = useState<AgentRequest>(card.request)
   const [problem, setProblem] = useState<string | null>(null)
   const draft = agent.status === "draft"
@@ -70,7 +70,9 @@ export function DraftAgentCard({ card }: Readonly<{ card: Extract<Card, { _tag: 
             <ButtonLink variant="ghost" render={<Link to="/agents/new" search={{ draft: agent.id }} />}>
               Customize
             </ButtonLink>
-            <PasskeyButton doneLabel="Sent" onAuthenticate={approve}>Lock with Face ID</PasskeyButton>
+            <PasskeyButton doneLabel="Sent" errorMessage={null} onAuthenticate={approve}>
+              Lock with Face ID
+            </PasskeyButton>
           </>
         ) :
         (

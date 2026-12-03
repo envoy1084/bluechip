@@ -74,6 +74,33 @@ export const costMicros = (model: string, usage: TokenUsage): number => {
 }
 
 /**
+ * What a model call cut off before the provider reported its tokens (stopped, its client gone, failing mid-answer) is
+ * counted as: a token per 4 characters, rounded up, of what was sent and what had arrived. Everything sent is counted
+ * at the full input price, as if nothing were cached, so a call stopped early never costs less than it might have.
+ *
+ * **Example** (A cut-off round)
+ *
+ * ```ts import.meta.vitest
+ * import { estimatedUsage } from "@bluechip/domain/assistant/Budget"
+ *
+ * estimatedUsage({ sentCharacters: 4001, receivedCharacters: 10 })
+ * // => { inputTokens: 1001, outputTokens: 3, cacheReadTokens: 0, cacheWriteTokens: 0 }
+ * ```
+ *
+ * @stability unstable
+ * @category budgets
+ * @since 0.0.0
+ */
+export const estimatedUsage = (
+  call: { readonly sentCharacters: number; readonly receivedCharacters: number }
+): TokenUsage => ({
+  inputTokens: Math.ceil(call.sentCharacters / 4),
+  outputTokens: Math.ceil(call.receivedCharacters / 4),
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0
+})
+
+/**
  * A user's spend today (UTC), against the daily limit.
  *
  * @stability unstable

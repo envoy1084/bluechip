@@ -14,7 +14,7 @@ test.describe("home", () => {
     const welcome = page.getByRole("region", { name: "Welcome to bluechip" })
     await expect(welcome.getByRole("progressbar", { name: "Steps done" })).toHaveAttribute(
       "aria-valuetext",
-      "0 of 5 done"
+      "0 of 3 done"
     )
     await expect(welcome.getByText("Send USDC on Base. It's yours to invest or take out at any time.")).toBeVisible()
 
@@ -53,7 +53,7 @@ test.describe("home", () => {
     await expect(steps.getByRole("heading", { name: "Getting started" })).toBeVisible()
     await expect(steps.getByRole("progressbar", { name: "Steps done" })).toHaveAttribute(
       "aria-valuetext",
-      "1 of 5 done"
+      "1 of 3 done"
     )
     await steps.getByRole("link", { name: "New agent" }).click()
 
@@ -79,7 +79,7 @@ test.describe("home", () => {
     await expect(needs.getByText("1 trade waits for your approval")).toBeVisible()
     await needs.getByRole("button", { name: "Review" }).click()
 
-    await expect(page.getByRole("dialog", { name: "Approvals" })).toBeVisible()
+    await expect(page).toHaveURL(/\/approvals$/)
   })
 
   test("nothing needs a new person", async ({ page, user: _user }) => {

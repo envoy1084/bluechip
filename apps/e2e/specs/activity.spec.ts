@@ -94,8 +94,8 @@ test.describe("activity", () => {
         /^\d+\.\d{2}% (worse|better) than Chainlink$/,
         /^Filled$/,
         /^0x[\da-f]{4}…[\da-f]{4}$/,
-        /^\d+\.\d+ shares\s*At least \d+\.\d+ shares was accepted$/,
-        /^(Under \$0\.01|\$\d+\.\d{2}), paid by bluechip$/
+        /^\d+\.\d+ shares$/,
+        /^(Under \$0\.01|\$\d+\.\d{2}), paid from your account$/
       ])
     }
   )

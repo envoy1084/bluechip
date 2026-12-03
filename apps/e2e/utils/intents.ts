@@ -24,8 +24,8 @@ export const askToBuy = async (page: Page, dollars: number) => {
 }
 
 /**
- * Makes a Stock picker for NVIDIA with a daily budget other than the template's $250 (`createAgent` keeps it), so its
- * "Ask you above" may go higher; locks it with Face ID and resolves on its page.
+ * Makes a Stock picker for NVIDIA with a daily budget other than the template's, so its most at once may go higher, and
+ * Max in one stock turned on at its 30%; locks it with Face ID and resolves on its page.
  */
 export const createAgentWithBudget = async (
   page: Page,
@@ -36,6 +36,7 @@ export const createAgentWithBudget = async (
   await page.getByRole("textbox", { name: "Most a day" }).fill(String(rules.dailyBudget))
   await openRule(page, "Most at once")
   await page.getByRole("textbox", { name: "Most at once" }).fill(String(rules.atOnce))
+  await page.getByRole("switch", { name: "Max in one stock" }).click()
 
   await page.getByRole("button", { name: "Review" }).click()
   await page.getByRole("button", { name: "Lock these rules with Face ID" }).click()

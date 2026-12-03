@@ -66,7 +66,12 @@ export class PortfolioTriggers extends Context.Service<PortfolioTriggers, {
     EventConsumers.consume(portfolioConsumer),
     Layer.effectDiscard(Effect.gen(function*() {
       const triggers = yield* PortfolioTriggers
-      yield* triggers.runDue().pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped)
+      // A failed check (the database away a moment) is logged; the next one comes five seconds later all the same.
+      yield* triggers.runDue().pipe(
+        Effect.catchCause((cause) => Effect.logWarning("Portfolio triggers failed", cause)),
+        Effect.repeat(Schedule.spaced("5 seconds")),
+        Effect.forkScoped
+      )
     }))
   )
 }

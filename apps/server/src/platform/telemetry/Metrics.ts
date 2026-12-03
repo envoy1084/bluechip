@@ -218,6 +218,12 @@ export const GasDecided = counter("bluechip.gas.decided", "{operation}", "Who pa
   "payer"
 ])
 export const GasPaid = counter("bluechip.gas.paid", "USD", "Gas operations cost, by who paid", ["kind", "payer"])
+export const GasBilled = counter("bluechip.gas.billed", "USD", "Gas Alchemy billed for bluechip's sponsored operations")
+export const GasBillingDrift = counter(
+  "bluechip.gas.billing_drift",
+  "{operation}",
+  "Sponsored operations Alchemy billed more than a tenth apart from what bluechip worked out"
+)
 export const GasHeld = gauge("bluechip.gas.held", "USD", "Gas held for operations in flight", ["payer"])
 export const GasSponsoredDayLeft = gauge(
   "bluechip.gas.sponsored_day_left",
@@ -268,6 +274,11 @@ export const ReconcileUnexplained = counter(
   "Balance changes the ledger can't explain",
   ["asset"]
 )
+export const ReconcileGasInUsdc = counter(
+  "bluechip.reconcile.gas_in_usdc",
+  "{account}",
+  "Accounts reconciled with the USDC Circle's paymaster took for their gas taken off their expected cash"
+)
 export const UsersSignedUp = counter("bluechip.users.signed_up", "{user}", "Sign-ups")
 export const UsersSignedIn = counter("bluechip.users.signed_in", "{sign_in}", "Sign-ins", ["method", "outcome"])
 export const UsersEligibility = counter("bluechip.users.eligibility", "{answer}", "Eligibility answers", ["answer"])
@@ -300,6 +311,18 @@ export const AutomationsRuns = counter("bluechip.automations.runs", "{run}", "Au
 export const AutomationsSkipped = counter("bluechip.automations.skipped", "{run}", "Runs skipped, by why", [
   "reason"
 ])
+export const AutomationsDeferred = counter(
+  "bluechip.automations.deferred",
+  "{fire}",
+  "Fires seen outside the regular session, left for the open",
+  ["trigger"]
+)
+export const AutomationsScheduleLag = histogram(
+  "bluechip.automations.schedule_lag",
+  "s",
+  "From a schedule's time to its claim",
+  [1, 5, 15, 30, 60, 300]
+)
 export const AutomationsJudgments = counter("bluechip.automations.judgments", "{judgment}", "Model judgments", [
   "preset",
   "verdict"
@@ -317,6 +340,12 @@ export const AssistantCards = counter("bluechip.assistant.cards", "{card}", "Car
   "kind",
   "outcome"
 ])
+export const AssistantTradesHeld = counter(
+  "bluechip.assistant.trades_held",
+  "{plan}",
+  "Agents' trades the assistant proposed after reading text from outside bluechip, held for approval",
+  ["source"]
+)
 export const LlmTokens = counter("bluechip.llm.tokens", "{token}", "Model tokens", ["model", "feature", "kind"])
 export const LlmCost = counter("bluechip.llm.cost", "USD", "Model cost", ["model", "feature"])
 export const LlmDuration = histogram(
@@ -365,6 +394,12 @@ export const NotificationsDelay = histogram(
   [1, 5, 30, 60, 300, 3_600],
   ["channel"]
 )
+export const NotificationsRestarted = counter(
+  "bluechip.notifications.restarted",
+  "{delivery}",
+  "Pending deliveries started again when their notification was added again",
+  ["channel"]
+)
 export const PushSubscriptions = counter("bluechip.push.subscriptions", "{subscription}", "Push subscriptions", [
   "change"
 ])
@@ -383,6 +418,12 @@ export const HttpServerDuration = histogram(
 )
 export const HttpActiveStreams = gauge("http.server.active_streams", "{stream}", "Open live event streams", [
   "http.route"
+])
+export const HttpRefused = counter("bluechip.http.refused", "{request}", "Requests refused before a route ran", [
+  "reason"
+])
+export const StartupRefused = counter("bluechip.startup.refused", "{start}", "Starts refused by a startup check", [
+  "check"
 ])
 export const RpcProxyCalls = counter("bluechip.rpc_proxy.calls", "{call}", "The web app's chain reads", [
   "rpc.method",
@@ -439,6 +480,18 @@ export const UserOpsOutcome = counter("bluechip.user_ops.outcome", "{op}", "How 
   "outcome"
 ])
 export const UserOpsResent = counter("bluechip.user_ops.resent", "{op}", "Agents' operations sent again after a drop")
+export const UserOpsUnresolved = counter(
+  "bluechip.user_ops.unresolved",
+  "{check}",
+  "Looks at an operation that found it neither included nor gone, so it was kept pending",
+  ["kind", "executor"]
+)
+export const ReservationsHeld = counter(
+  "bluechip.reservations.held",
+  "{hold}",
+  "Cash and shares asked to be held for an operation (an agent's, or one you signed), and whether they were there",
+  ["holder", "outcome"]
+)
 export const GasPrice = gauge("bluechip.gas.price", "gwei", "Base's gas price")
 export const WorkflowDuration = histogram(
   "bluechip.engine.workflow.duration",
@@ -461,6 +514,12 @@ export const EventsConsumed = counter("bluechip.events.consumed", "{event}", "Ev
   "group",
   "outcome"
 ])
+export const EventsSetAside = counter(
+  "bluechip.events.set_aside",
+  "{event}",
+  "Events a consumer logged and passed by, so the events behind them went on",
+  ["group"]
+)
 export const ConsumerLag = gauge(
   "bluechip.events.consumer_lag",
   "s",

@@ -75,9 +75,9 @@ export const activityStatus = (item: ActivityItem): StatusWords =>
 
 /** What went wrong with an item that didn't go through, in a sentence; `null` for the rest. */
 export const activityProblem = (item: ActivityItem): string | null => {
-  if (item._tag === "Trade") return item.trade.status === "failed" ? "Base didn't take this trade." : null
+  if (item._tag === "Trade") return item.trade.status === "failed" ? "Base turned this trade down." : null
   if (item.transfer.status !== "failed") return null
-  return item.transfer.kind === "deposit" ? "This deposit didn't land." : "Base didn't take this withdrawal."
+  return item.transfer.kind === "deposit" ? "This deposit didn't land." : "Base turned this withdrawal down."
 }
 
 /**

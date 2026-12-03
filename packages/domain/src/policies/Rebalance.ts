@@ -126,7 +126,7 @@ export const rebalance = Policy.make({
   id: "rebalance",
   kind: "rule",
   title: "Target mix",
-  summary: "Your target mix: it only trades to bring the portfolio back to it, once it drifts past the trigger.",
+  summary: "Trades only to bring your mix back to target.",
   aliases: ["rebalancing", "allocation", "target weights", "portfolio mix", "drift"],
   examples: ["Keep me at 60% Nvidia and 40% cash", "Rebalance when I'm 5% off"],
   config: RebalanceConfig,

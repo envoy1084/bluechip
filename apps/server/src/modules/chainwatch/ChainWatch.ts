@@ -8,7 +8,9 @@
 // duplicates fall to the facts' unique key. New accounts join within seconds: their chunk is subscribed again and
 // their recent blocks backfilled.
 import { ChainClient } from "@bluechip/chain/ChainClient"
+import { currentContracts } from "@bluechip/chain/Deployment"
 import { recoveryDelayPolicyAbi } from "@bluechip/chain/policies/Deployed"
+import { fromRaw } from "@bluechip/chain/Units"
 import type { Address } from "@bluechip/domain/Ids"
 import { asc, gte } from "drizzle-orm"
 import * as Arr from "effect/Array"
@@ -87,11 +89,10 @@ const session = Effect.gen(function*() {
   const facts = yield* ChainFacts
   const { chunkSize, url } = yield* settings
   const { usdc } = chain.deployment
-  const policy = chain.deployment.contracts.recoveryDelayPolicy
+  const policy = currentContracts(chain.deployment).recoveryDelayPolicy
 
   const socket = yield* LogSocket.open(url)
   const head = chain.use("read the head", (client) => client.getBlockNumber({ cacheTime: 0 }))
-  let busy = false
 
   const handle = Effect.fnUntraced(function*(log: Log<bigint, number, false>) {
     const landing = landingOf(log)
@@ -99,7 +100,12 @@ const session = Effect.gen(function*() {
       const { args } = decodeEventLog({ abi: [transferEvent], data: log.data, topics: log.topics })
       const to = getAddress(args.to) as Address
       if (log.removed) return yield* facts.revert(landing, to)
-      return yield* facts.transferIn({ ...landing, from: args.from as Address, to, amount: args.value })
+      return yield* facts.transferIn({
+        ...landing,
+        from: args.from as Address,
+        to,
+        amount: fromRaw(chain.deployment, "USDC", args.value, "down")
+      })
     }
     if (log.address.toLowerCase() !== policy.toLowerCase()) return false
     const decoded = decodeEventLog({ abi: recoveryDelayPolicyAbi, data: log.data, topics: log.topics })
@@ -244,20 +250,34 @@ const session = Effect.gen(function*() {
     yield* backfill("usdcIn", now > NEW_ACCOUNT_BLOCKS ? now - NEW_ACCOUNT_BLOCKS : zero, now, added)
   }).pipe(Effect.repeat(Schedule.spaced("5 seconds")), Effect.forkScoped)
 
-  // The heartbeat: how far behind the watch is, and its cursors moved up while nothing is waiting to be handled.
+  // The heartbeat: how far behind the watch is, and its cursors moved up over blocks an `eth_getLogs` sweep has read,
+  // never over what the socket alone delivered (a log it brings late would otherwise fall behind the cursor).
   yield* Effect.gen(function*() {
     const now = yield* head
-    const [cursor] = yield* db.select({ blockNumber: chainWatchCursors.blockNumber }).from(chainWatchCursors)
-      .pipe(Effect.orDie)
-    yield* record(ChainWatchLag, Number(now - (cursor?.blockNumber ?? now)), {})
-    if (busy || (yield* Queue.size(socket.deliveries)) > 0 || now < CURSOR_MARGIN) return
-    yield* moveCursors(now - CURSOR_MARGIN)
-  }).pipe(Effect.repeat(Schedule.spaced("30 seconds")), Effect.forkScoped)
+    const rows = yield* db.select().from(chainWatchCursors).pipe(Effect.orDie)
+    const cursorOf = (stream: Stream) => rows.find((row) => row.stream === stream)?.blockNumber
+    yield* record(ChainWatchLag, Number(now - (cursorOf("usdcIn") ?? now)), {})
+    if (now < CURSOR_MARGIN) return
+
+    const to = now - CURSOR_MARGIN
+    for (const stream of ["usdcIn", "recovery"] as const) {
+      const cursor = cursorOf(stream)
+      if (cursor !== undefined) yield* backfill(stream, cursor + one, to, [...known] as Array<Hex>)
+    }
+    yield* moveCursors(to)
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Cause.hasInterruptsOnly(cause) ?
+        Effect.failCause(cause) :
+        Effect.logWarning("The chain watch's sweep failed; its cursors stay where they were", cause)
+    ),
+    Effect.repeat(Schedule.spaced("30 seconds")),
+    Effect.forkScoped
+  )
 
   return yield* Effect.forever(Effect.gen(function*() {
     const delivery = yield* Queue.take(socket.deliveries)
-    busy = true
-    yield* handle(delivery.log).pipe(Effect.ensuring(Effect.sync(() => (busy = false))))
+    yield* handle(delivery.log)
   }))
 })
 

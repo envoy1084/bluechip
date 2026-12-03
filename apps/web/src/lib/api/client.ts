@@ -19,9 +19,10 @@ import { sessionAfter } from "./session.ts"
 /** The header that names the session replay a request comes from, so the server's events and spans link to it. */
 const replaySessionHeader = "x-bluechip-replay-session"
 
-// `/api/<group>/…`: the endpoint group, for `api_error`. The live stream's drops are reconnects, not errors.
+// `/api/<group>/…`: the endpoint group, for `api_error`. The live stream's drops are reconnects, not errors. A request
+// to the page's own origin (no `VITE_API_URL`) has a relative URL, read against any base for its path.
 const reportApiError = (url: string, error: string) => {
-  const group = new URL(url).pathname.split("/")[2] ?? "unknown"
+  const group = new URL(url, "http://localhost").pathname.split("/")[2] ?? "unknown"
   if (group !== "events") track({ _tag: "api_error", endpoint_group: group, error })
 }
 
@@ -54,6 +55,9 @@ const reportRefusal = (body: Effect.Effect<unknown, unknown>) =>
  * (failures the API names are answers, and the server's events count them). A plan's refusal (`LimitReached`) is told to the forms' notices. A 401 after the account was shown reads
  * the account again, so the signed-in frame says you were signed out.
  */
+// Development only: every request waits this long first, so pages show how they load over a real network.
+const LATENCY_MS = import.meta.env.DEV ? Number(import.meta.env["VITE_API_LATENCY_MS"] ?? 0) : 0
+
 export class BluechipApiClient extends AtomHttpApi.Service<BluechipApiClient>()("@bluechip/web/BluechipApiClient", {
   api: BluechipApi,
   httpClient: FetchHttpClient.layer.pipe(
@@ -66,6 +70,9 @@ export class BluechipApiClient extends AtomHttpApi.Service<BluechipApiClient>()(
       const session = replaySessionId()
       return session === null ? versioned : HttpClientRequest.setHeader(versioned, replaySessionHeader, session)
     }),
+    HttpClient.mapRequestEffect((request) =>
+      LATENCY_MS > 0 ? Effect.as(Effect.sleep(LATENCY_MS), request) : Effect.succeed(request)
+    ),
     HttpClient.tap((response) =>
       Effect.suspend(() => {
         if (response.status >= 500) reportApiError(response.request.url, String(response.status))

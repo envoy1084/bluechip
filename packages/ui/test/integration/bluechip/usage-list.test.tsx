@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { render } from "vitest-browser-react"
 
 describe("UsageList", () => {
-  it("ready: a daily meter with what's left", async () => {
+  it("ready: a daily meter with room left says nothing under it", async () => {
     const screen = await render(
       <UsageList
         items={[{ id: "runs", label: "Automation runs", used: 12, limit: 50, period: "day", resetsAt: "01:00" }]}
@@ -14,20 +14,17 @@ describe("UsageList", () => {
       "aria-valuetext",
       "12 of 50"
     )
-    expect(screen.getByRole("listitem").element().textContent).toBe("Automation runs12 of 5038 left today")
+    expect(screen.getByRole("listitem").element().textContent).toBe("Automation runs12 of 50")
   })
 
-  it("ready: daily and monthly meters say when each resets once, under the list", async () => {
+  it("ready: a meter near its limit says what's left", async () => {
     const screen = await render(
       <UsageList
-        items={[
-          { id: "runs", label: "Automation runs", used: 12, limit: 50, period: "day", resetsAt: "01:00" },
-          { id: "exports", label: "Exports", used: 1, limit: 5, period: "month", resetsAt: "1 December" }
-        ]}
+        items={[{ id: "runs", label: "Automation runs", used: 48, limit: 50, period: "day", resetsAt: "01:00" }]}
       />
     )
 
-    await expect.element(screen.getByText("Daily limits reset at 01:00, monthly ones at 1 December.")).toBeVisible()
+    expect(screen.getByRole("listitem").element().textContent).toBe("Automation runs48 of 502 left today")
   })
 
   it("ready: a monthly meter used up says when it resets", async () => {
@@ -40,14 +37,14 @@ describe("UsageList", () => {
     expect(screen.getByRole("listitem").element().textContent).toBe("Exports5 of 5Limit reached. Resets at 1 December.")
   })
 
-  it("ready: no limit says so", async () => {
+  it("ready: no limit counts on, with nothing under it", async () => {
     const screen = await render(
       <UsageList
         items={[{ id: "turns", label: "Assistant replies", used: 7, limit: null, period: "day", resetsAt: "01:00" }]}
       />
     )
 
-    expect(screen.getByRole("listitem").element().textContent).toBe("Assistant replies7 todayNo limit")
+    expect(screen.getByRole("listitem").element().textContent).toBe("Assistant replies7 today")
   })
 
   it("no items: says nothing is counted yet", async () => {

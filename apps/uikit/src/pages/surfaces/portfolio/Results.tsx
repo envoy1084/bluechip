@@ -1,7 +1,9 @@
 // Your money on the portfolio, as `features/portfolio/components/YourMoney.tsx` lays it out: what it's worth with
 // today's move first, and its value or profit over time.
-import { PortfolioChart, type PortfolioRange } from "@bluechip/ui/bluechip/portfolio-chart"
+import { ChartPlaceholder, PortfolioChart, type PortfolioRange } from "@bluechip/ui/bluechip/portfolio-chart"
+import { PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
+import { formatMoney } from "@bluechip/ui/lib/format"
 import { useState } from "react"
 import { DAY_CHANGE, profitRanges, TOTAL, valueRanges } from "../money/examples.ts"
 import { PROFIT } from "./examples.ts"
@@ -54,9 +56,22 @@ export function YourMoneyCard({ state = "drawn", moved = 0 }: {
 
       {state === "building" && measure === "value" ?
         (
-          <p className="px-5 pt-4 pb-5 text-body-sm text-g-600">
-            Your chart starts building today. We record your portfolio's value every 4 hours and keep the last 30 days.
-          </p>
+          <div className="grid gap-1 px-5 pt-4 pb-3">
+            <span className="text-label text-g-600">Your money</span>
+            <b className="text-[32px] leading-[1.1] font-semibold tracking-[-0.035em] tabular-nums">
+              {formatMoney(TOTAL)}
+            </b>
+            <span className="flex items-center gap-1.5 text-label text-g-600">
+              <PriceChange value={0} amount={0} />
+              Today
+            </span>
+            <ChartPlaceholder
+              title="Your chart starts building today"
+              line="We record your portfolio's value every 4 hours and keep the last 30 days."
+              height={170}
+              className="mt-3.5"
+            />
+          </div>
         ) :
         (
           <PortfolioChart

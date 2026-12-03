@@ -13,6 +13,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ReactNode, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
+import { BackToSettings } from "../../../components/layout/BackToSettings.tsx"
 import { memoriesAtom } from "../atoms/assistant.ts"
 import { ExportMemories } from "../components/memory/ExportMemories.tsx"
 import { ForgetEverything } from "../components/memory/ForgetEverything.tsx"
@@ -161,21 +162,15 @@ export function MemoryScreen() {
   const any = AsyncResult.isSuccess(all) && all.value.length > 0
 
   return (
-    <AppPage title="Memory" sub="What the assistant knows about you">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <p className="max-w-[54ch] text-[13.5px] leading-relaxed text-g-600">
-          The assistant uses these to answer you. It keeps what you tell it, and asks before keeping what it infers.
-          Deleting one also deletes the conversation turn it came from.
-        </p>
-        {any ?
-          (
-            <div className="flex flex-wrap items-start gap-2">
-              <ExportMemories />
-              <ForgetEverything />
-            </div>
-          ) :
-          null}
-      </div>
+    <AppPage title="Memory" sub="What the assistant knows about you" actions={<BackToSettings />}>
+      {any ?
+        (
+          <div className="flex flex-wrap justify-end gap-2">
+            <ExportMemories />
+            <ForgetEverything />
+          </div>
+        ) :
+        null}
 
       {any ?
         (

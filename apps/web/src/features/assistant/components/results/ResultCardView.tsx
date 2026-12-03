@@ -45,7 +45,7 @@ export function ResultCardView(
     case "getQuote":
       return <QuoteResult quote={read.value} nameOf={nameOf} />
     case "getAgent":
-      return <AgentResult agent={read.value.agent} description={read.value.description} />
+      return <AgentResult agent={read.value.agent} />
     case "listAgents":
       return <AgentsResult agents={read.value} state={state} nameOf={nameOf} />
     case "getAgentUsage":

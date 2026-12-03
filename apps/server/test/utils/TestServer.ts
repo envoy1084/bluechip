@@ -8,6 +8,7 @@
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer"
 import * as Chat from "effect/chat/Chat"
+import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpRouter from "effect/http/HttpRouter"
@@ -35,6 +36,7 @@ import { AssistantLive, AutomationsLive, NotifyLive, TradingLive } from "../../s
 import { TestAlpaca } from "./TestAlpaca.ts"
 import { TestClocks } from "./TestClocks.ts"
 import { TestConfig } from "./TestConfig.ts"
+import { TestContracts } from "./TestContracts.ts"
 import { dropEngineTables, testRunner } from "./TestEngine.ts"
 import { TestDatabase, TestObjectStorage, TestValkey } from "./TestStores.ts"
 
@@ -51,7 +53,8 @@ const engine = (prefix: string) => Layer.merge(testRunner("all", prefix), dropEn
 
 /** What a file changes in its server: the assistant's models, and switches of its own, in memory. */
 export interface TestServerOptions {
-  readonly models?: Layer.Layer<AssistantModels> | undefined
+  /** The recorded models read their settings (`RecordedModel.layer`), so building them can fail. */
+  readonly models?: Layer.Layer<AssistantModels, Config.ConfigError> | undefined
   readonly ownSwitches?: boolean | undefined
 }
 
@@ -88,6 +91,13 @@ const server = (prefix: string, options: TestServerOptions) =>
 /** The server, its services and this worker's devnet, for a test file: `prefix` names its engine's tables. */
 export const TestServer = (prefix: string, options: TestServerOptions = {}) =>
   server(prefix, options).pipe(Layer.provideMerge(DevnetTest.layer))
+
+/**
+ * The server on this worker's devnet, on a deployment whose contracts the test releases (`TestContracts`), for moving
+ * agents from one version to the next.
+ */
+export const TestServerReleasing = (prefix: string, options: TestServerOptions = {}) =>
+  server(prefix, options).pipe(Layer.provideMerge(TestContracts.layer), Layer.provideMerge(DevnetTest.layer))
 
 /**
  * The server on a devnet of the file's own, with `TestClocks` moving the chain, Alto and the server's clock ahead

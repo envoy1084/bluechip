@@ -6,7 +6,7 @@
  */
 import * as Schema from "effect/Schema"
 import { Payer } from "../gas/Gas.ts"
-import { AgentId, IntentId, TradeId } from "../Ids.ts"
+import { AgentId, IntentId, SigningRequestId, TradeId } from "../Ids.ts"
 import { Decision, IntentSource, Leg } from "../intents/Intent.ts"
 import { Asset } from "../policies/Rebalance.ts"
 import { Choice } from "../trading/Route.ts"
@@ -30,6 +30,17 @@ export const TradingEvents = {
   },
   IntentFailed: { intentId: IntentId, reason: Schema.String },
   IntentEnded: { intentId: IntentId, how: Schema.Literals(["declined", "expired", "cancelled"]) },
-  ReservationHeld: { intentId: IntentId, asset: Asset, amount: Schema.BigInt },
-  ReservationReleased: { intentId: IntentId, asset: Asset, amount: Schema.BigInt }
+  // Held by an agent's operation (its first intent) or by one you signed (its signing request).
+  ReservationHeld: {
+    intentId: Schema.optional(IntentId),
+    signingRequestId: Schema.optional(SigningRequestId),
+    asset: Asset,
+    amount: Schema.BigInt
+  },
+  ReservationReleased: {
+    intentId: Schema.optional(IntentId),
+    signingRequestId: Schema.optional(SigningRequestId),
+    asset: Asset,
+    amount: Schema.BigInt
+  }
 }

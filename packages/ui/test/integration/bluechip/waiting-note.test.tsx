@@ -8,12 +8,12 @@ describe("WaitingNote", () => {
       {
         reason: "cash",
         expected:
-          "Waiting for cashThe cash it needs is promised to another trade that's on its way. It tries again at 2:15 PM."
+          "Waiting for cashThe cash it needs is reserved for another trade that's on its way. It tries again at 2:15 PM."
       },
       {
         reason: "shares",
         expected:
-          "Waiting for sharesThe shares it sells are promised to another trade that's on its way. It tries again at 2:15 PM."
+          "Waiting for sharesThe shares it sells are reserved for another trade that's on its way. It tries again at 2:15 PM."
       },
       { reason: "chain", expected: "Waiting for BaseBase isn't answering right now. It tries again at 2:15 PM." },
       {

@@ -1,13 +1,14 @@
-import type { LinkCode } from "@bluechip/domain/channels/Channel"
+import type { ChannelLink, LinkCode } from "@bluechip/domain/channels/Channel"
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
+import { toast } from "@bluechip/ui/components/toast"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
-import { channelKeys, channelLinksAtom, linkCodeAtom, unlinkAtom } from "../../atoms/notifications.ts"
+import { channelLinksAtom, linkCodeAtom, unlinkAtom } from "../../atoms/notifications.ts"
 
 const formatDay = (date: DateTime.Utc) =>
   DateTime.toDateUtc(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
@@ -19,7 +20,6 @@ const formatDay = (date: DateTime.Utc) =>
 export function TelegramCard() {
   const links = useAtomValue(channelLinksAtom)
   const makeCode = useAtomSet(linkCodeAtom, { mode: "promise" })
-  const unlink = useAtomSet(unlinkAtom, { mode: "promise" })
   const [made, setCode] = useState<LinkCode | null>(null)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -33,52 +33,38 @@ export function TelegramCard() {
   return (
     <SettingsSection
       title="Telegram"
-      description="Talk to the same assistant in Telegram and get your notifications there. Nothing is signed there."
+      description="The assistant and your notifications, in Telegram."
       illustration="plane"
-    >
-      {linked.map((link) => (
-        <SettingsRow
-          key={link.id}
-          title={link.name === null ? "A Telegram chat" : `Telegram (${link.name})`}
-          description={`Linked on ${formatDay(link.linkedAt)}.`}
-        >
+      action={code === null ?
+        (
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => unlink({ params: { id: link.id }, reactivityKeys: channelKeys })}
+            loading={busy}
+            onClick={async () => {
+              setBusy(true)
+              setFailed(false)
+              await makeCode({ params: { platform: "telegram" } }).then(
+                (made) => {
+                  setCountAtCode(count)
+                  setCode(made)
+                },
+                () => setFailed(true)
+              ).finally(() => setBusy(false))
+            }}
           >
-            Unlink
+            <Icon name="link" size={14} />
+            {linked.length === 0 ? "Link Telegram" : "Link another chat"}
           </Button>
-        </SettingsRow>
-      ))}
-      {code === null ?
-        (
-          <SettingsRow
-            title={linked.length === 0 ? "Link Telegram" : "Link another chat"}
-            description={failed ?
-              "We couldn't reach bluechip just now. Try again." :
-              "Open bluechip's bot in Telegram and tap Start."}
-          >
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={busy}
-              onClick={async () => {
-                setBusy(true)
-                setFailed(false)
-                await makeCode({ params: { platform: "telegram" } }).then(
-                  (made) => {
-                    setCountAtCode(count)
-                    setCode(made)
-                  },
-                  () => setFailed(true)
-                ).finally(() => setBusy(false))
-              }}
-            >
-              <Icon name="link" size={14} />Link Telegram
-            </Button>
-          </SettingsRow>
         ) :
+        undefined}
+    >
+      {linked.map((link) => <LinkedChat key={link.id} link={link} />)}
+      {failed ?
+        <p role="alert" className="py-3.5 text-[13px] text-g-600">We couldn't reach bluechip just now. Try again.</p> :
+        null}
+      {code === null ?
+        null :
         (
           <div className="grid gap-3 py-4" data-testid="link-code">
             {code.deepLink === null ?
@@ -112,5 +98,36 @@ export function TelegramCard() {
           </div>
         )}
     </SettingsSection>
+  )
+}
+
+/** A linked chat, unlinked on its own: unlinking two at once sends both. */
+function LinkedChat({ link }: Readonly<{ link: ChannelLink }>) {
+  const unlink = useAtomSet(unlinkAtom(link.id), { mode: "promise" })
+  const [busy, setBusy] = useState(false)
+
+  return (
+    <SettingsRow
+      title={link.name === null ? "A Telegram chat" : `Telegram (${link.name})`}
+      description={`Linked on ${formatDay(link.linkedAt)}.`}
+    >
+      <Button
+        variant="secondary"
+        size="sm"
+        loading={busy}
+        onClick={() => {
+          setBusy(true)
+          unlink().then(
+            () => setBusy(false),
+            () => {
+              setBusy(false)
+              toast.error("The chat is still linked", { description: "Try again." })
+            }
+          )
+        }}
+      >
+        Unlink
+      </Button>
+    </SettingsRow>
   )
 }

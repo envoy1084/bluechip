@@ -75,6 +75,8 @@ export interface UsageMeterProps extends Omit<HTMLAttributes<HTMLElement>, "chil
   readonly period?: string
   /** When the limit resets, said by the bar once it's reached: "midnight UTC", "1 December". */
   readonly resetsAt?: string
+  /** A bar's line under it only once it's near or at its limit, never what's left: for a list of many meters. */
+  readonly quiet?: boolean
   /** The ring's line under its label: what's left, when it resets. */
   readonly detail?: ReactNode
   /** The ring's size: `sm` for a card in the conversation, a 64 px ring without its limit. */
@@ -130,10 +132,11 @@ export function UsageMeter(
     detail,
     size = "md",
     state = "ready",
+    quiet = false,
     ...attributes
   }: UsageMeterProps
 ) {
-  const meter = { used, limit, label, format, valueText, dayGone, period, resetsAt, detail, size, attributes }
+  const meter = { used, limit, label, format, valueText, dayGone, period, resetsAt, detail, size, quiet, attributes }
   const view = variant === "ring" ?
     <UsageRing {...meter} /> :
     variant === "dial" ?
@@ -161,6 +164,7 @@ interface MeterView {
   readonly resetsAt: string | undefined
   readonly detail: ReactNode
   readonly size: "md" | "sm"
+  readonly quiet: boolean
   readonly attributes: Omit<HTMLAttributes<HTMLElement>, "children">
 }
 
@@ -219,7 +223,7 @@ function UsageBar({ used, limit, label, format, valueText, dayGone, attributes }
 }
 
 function UsageBarWithWords(view: MeterView) {
-  const { used, limit, label = "Used", format, period, resetsAt, attributes } = view
+  const { used, limit, label = "Used", format, period, resetsAt, quiet, attributes } = view
   const level = usageLevel(used, limit)
 
   return (
@@ -237,26 +241,28 @@ function UsageBarWithWords(view: MeterView) {
         </span>
       </div>
       {limit === null ? null : <UsageBar {...view} label={label} attributes={{}} />}
-      <span
-        data-slot="usage-meter-note"
-        className={cn(
-          "inline-flex items-center gap-[5px] text-caption text-g-500",
-          level === "near" && "text-warn",
-          level === "full" && "font-[550] text-loss"
-        )}
-      >
-        {level === "near" && <Icon name="warning" size={13} />}
-        {level === "full" && <Icon name="stop-sign" size={13} />}
-        {limit === null ?
-          "No limit" :
-          level === "full" ?
-          (resetsAt === undefined ? "Limit reached." : `Limit reached. Resets at ${resetsAt}.`) :
-          (
-            <span>
-              <NumberRoll value={limit - used} format={format} /> left {period}
-            </span>
+      {quiet && level === "normal" ? null : (
+        <span
+          data-slot="usage-meter-note"
+          className={cn(
+            "inline-flex items-center gap-[5px] text-caption text-g-500",
+            level === "near" && "text-warn",
+            level === "full" && "font-[550] text-loss"
           )}
-      </span>
+        >
+          {level === "near" && <Icon name="warning" size={13} />}
+          {level === "full" && <Icon name="stop-sign" size={13} />}
+          {limit === null ?
+            "No limit" :
+            level === "full" ?
+            (resetsAt === undefined ? "Limit reached." : `Limit reached. Resets at ${resetsAt}.`) :
+            (
+              <span>
+                <NumberRoll value={limit - used} format={format} /> left {period}
+              </span>
+            )}
+        </span>
+      )}
     </div>
   )
 }

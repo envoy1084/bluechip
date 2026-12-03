@@ -11,7 +11,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
 import * as RateLimiter from "effect/persistence/RateLimiter"
 import * as Schema from "effect/Schema"
-import { callerOf } from "../http/Caller.ts"
+import { Callers } from "../http/Caller.ts"
 import { VALKEY_PREFIX } from "../valkey/Valkey.ts"
 
 /** A rate class: what a request is, for its limit. */
@@ -100,7 +100,9 @@ export const RateLimitMiddleware = HttpRouter.middleware(
       const rateClass = classOf(request.method, new URL(request.url, "http://local").pathname)
       if (rateClass === undefined) return yield* httpEffect
 
-      const caller = callerOf(request)
+      // A made-up cookie is no session: a request without a live one is limited by its address.
+      const callers = yield* Callers
+      const caller = LIMITS[rateClass].by === "address" ? callers.claimed(request) : yield* callers.verified(request)
       const subject = LIMITS[rateClass].by === "address" ? caller.address : caller.session ?? caller.address
       return yield* consume(rateClass, subject).pipe(
         Effect.andThen(httpEffect),

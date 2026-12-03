@@ -191,6 +191,60 @@ function TooltipBody(
   )
 }
 
+// A made-up rise for the placeholder to blur: drawn in a 400 by 100 box, stretched to the plot.
+const GHOST_LINE = "M0 78 C30 74 48 62 78 66 S128 80 160 60 S214 30 246 42 S300 58 330 34 S376 18 400 14"
+
+/**
+ * A chart with nothing to draw yet: a blurred line in the chart's own colors and frame, the same height as the plot,
+ * with what will fill it centered on top.
+ */
+export function ChartPlaceholder(
+  { title, line, height = 210, className }: Readonly<{
+    title: ReactNode
+    line?: ReactNode
+    /** The plot's height in pixels, so the chart that replaces it moves nothing. */
+    height?: number
+    className?: string
+  }>
+) {
+  return (
+    <div data-slot="chart-placeholder" className={cn("relative grid", className)} style={{ height }}>
+      <svg
+        aria-hidden
+        viewBox="0 0 400 100"
+        preserveAspectRatio="none"
+        className="absolute inset-0 size-full opacity-70 blur-[5px]"
+      >
+        <defs>
+          <linearGradient id="chart-placeholder-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={BLUE} stopOpacity="0.2" />
+            <stop offset="1" stopColor={BLUE} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[25, 50, 75].map((y) => (
+          <line
+            key={y}
+            x1="0"
+            x2="400"
+            y1={y}
+            y2={y}
+            stroke={INK}
+            strokeOpacity="0.06"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+        <path d={`${GHOST_LINE} L400 100 L0 100 Z`} fill="url(#chart-placeholder-fill)" />
+        <path d={GHOST_LINE} fill="none" stroke={BLUE} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="relative grid place-content-center justify-items-center gap-1 px-6 text-center">
+        <Icon name="chart-line" size={18} className="mb-1 text-g-400" />
+        <b className="text-[13.5px] font-semibold text-balance">{title}</b>
+        {line !== undefined && <span className="text-label-sm text-pretty text-g-500">{line}</span>}
+      </div>
+    </div>
+  )
+}
+
 /**
  * Your total value (or profit) over time in brand blue, with the starting value (or zero) dashed for reference; a profit
  * turns loss red below zero, and its headline takes the gain or loss color. Ranges are tabs. Hover, or
@@ -318,29 +372,29 @@ export function PortfolioChart(
             ) :
             definition === undefined ?
             (
-              <div className="grid justify-items-start gap-1 py-10">
-                <Icon name="chart-line" size={18} className="mb-1 text-g-400" />
-                {measure === "profit" ?
-                  (
-                    <>
-                      <b className="text-[13.5px] font-semibold">Your results start with your first trade</b>
-                      <span className="text-label-sm text-g-500">Each day's profit and loss lands here.</span>
-                    </>
-                  ) :
-                  rows.length === 1 && rows[0]!.value > 0 ?
-                  (
-                    <>
-                      <b className="text-[13.5px] font-semibold">Your chart starts building today</b>
-                      <span className="text-label-sm text-g-500">A new point lands every few hours.</span>
-                    </>
-                  ) :
-                  (
-                    <>
-                      <b className="text-[13.5px] font-semibold">Your chart starts with your first deposit</b>
-                      <span className="text-label-sm text-g-500">Add cash to see how your money moves.</span>
-                    </>
-                  )}
-              </div>
+              measure === "profit" ?
+                (
+                  <ChartPlaceholder
+                    title="Your results start with your first trade"
+                    line="Each day's profit and loss lands here."
+                    height={height}
+                  />
+                ) :
+                rows.length === 1 && rows[0]!.value > 0 ?
+                (
+                  <ChartPlaceholder
+                    title="Your chart starts building today"
+                    line="A new point lands every few hours."
+                    height={height}
+                  />
+                ) :
+                (
+                  <ChartPlaceholder
+                    title="Your chart starts with your first deposit"
+                    line="Add cash to see how your money moves."
+                    height={height}
+                  />
+                )
             ) :
             (
               <Chart

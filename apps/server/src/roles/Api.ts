@@ -1,11 +1,13 @@
 // The `api` role: HTTP for browsers and Telegram, every request through the shared middlewares (its id, CORS and the
-// origin check, telemetry, rate limits, idempotent writes): health, the API under `/api` (passkey auth included), its
-// OpenAPI document and docs page, the web app's telemetry route (`/api/sync/*`) and Telegram's webhook. A cluster client
+// origin check, telemetry, body size, rate limits, idempotent writes): health, the API under `/api` (passkey auth included), its
+// OpenAPI document and docs page outside production, the web app's telemetry route (`/api/sync/*`) and Telegram's webhook. A cluster client
 // only: it sends to entities and hosts none.
 import { BluechipApi } from "@bluechip/domain/Api"
+import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiScalar from "effect/http-api/HttpApiScalar"
 import * as Layer from "effect/Layer"
+import { AppConfig } from "../config/AppConfig.ts"
 import { AccountHandlers } from "../modules/accounts/http.ts"
 import { ActivityHandlers } from "../modules/activity/http.ts"
 import { AdminAuthenticationLive } from "../modules/admin/AdminAuth.ts"
@@ -38,6 +40,7 @@ import { RecoveryApiHandlers } from "../modules/recovery/http.ts"
 import { RpcBodyLimitLive, RpcHandlers } from "../modules/rpc/http.ts"
 import { SystemHandlers } from "../modules/system/http.ts"
 import { TradesHandlers } from "../modules/trading/http.ts"
+import { BodyLimitMiddleware } from "../platform/http/BodyLimit.ts"
 import { ContractCheckLive, DefectReportingLive, MalformedIdsLive } from "../platform/http/Contract.ts"
 import { CorsMiddleware } from "../platform/http/Cors.ts"
 import { HealthRoutes } from "../platform/http/Health.ts"
@@ -93,11 +96,16 @@ const ApiHandlers = Layer.mergeAll(
     )
   )
 
-// `/api/*`, the OpenAPI document at `/api/openapi.json` and its docs page at `/api/docs`.
-const Endpoints = Layer.mergeAll(
-  HttpApiBuilder.layer(BluechipApi, { openapiPath: "/api/openapi.json" }),
-  HttpApiScalar.layer(BluechipApi, { path: "/api/docs" })
-).pipe(Layer.provide(ApiHandlers))
+// `/api/*`; outside production, the OpenAPI document at `/api/openapi.json` and its docs page at `/api/docs`, which
+// would only map the API for anyone probing it.
+const Endpoints = Layer.unwrap(Effect.gen(function*() {
+  const config = yield* AppConfig
+  if (config.env === "production") return HttpApiBuilder.layer(BluechipApi)
+  return Layer.mergeAll(
+    HttpApiBuilder.layer(BluechipApi, { openapiPath: "/api/openapi.json" }),
+    HttpApiScalar.layer(BluechipApi, { path: "/api/docs" })
+  )
+})).pipe(Layer.provide(ApiHandlers))
 
 /** The chat platforms' updates (Telegram's webhook, or polling in development) and what answers them. */
 const ChatLive = TelegramLive.pipe(Layer.provideMerge(Layer.merge(ChatHandlerLive, BotInteractionsLive)))
@@ -112,6 +120,7 @@ export const ApiRoutes = Layer.mergeAll(
   CorsMiddleware,
   OriginCheckMiddleware,
   RequestTelemetryMiddleware,
+  BodyLimitMiddleware,
   RateLimitMiddleware,
   IdempotencyMiddleware
 )

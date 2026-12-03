@@ -1,5 +1,6 @@
 // `pnpm dev` on the devnet: the server's market prices (from Alpaca) copied into the devnet's Chainlink feeds and
 // pools, so quotes, the fair-price check and the reference line behave as they would on Base, with no RPC.
+import { feedOf } from "@bluechip/chain/Deployment"
 import { localDeployment } from "@bluechip/chain/deployments/Base"
 import type { Anvil } from "@bluechip/devnet/Anvil"
 import type { DevnetError } from "@bluechip/devnet/DevnetError"
@@ -63,7 +64,9 @@ export const syncPrices: (
   for (const update of feedUpdates(listed, status.session, Math.floor(Date.now() / 1000))) {
     const stock = localDeployment.stocks.find((candidate) => candidate.symbol === update.symbol)
     if (stock === undefined) continue
-    yield* setFeed(anvil, stock.feed, update.price, update.updatedAt)
+    const feed = feedOf(stock)
+    if (feed === null) continue
+    yield* setFeed(anvil, feed, update.price, update.updatedAt)
     updated.add(update.symbol)
   }
   for (const pool of poolsOf(localDeployment)) {

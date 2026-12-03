@@ -42,7 +42,18 @@ describe("tradeOutcome", () => {
         expected: {
           tone: "pending",
           title: "Buying $50.00 of Apple",
-          description: "Base confirms it in a couple of seconds."
+          description: "Confirming on Base, usually a few seconds."
+        }
+      },
+      {
+        name: "an agent's buy checked against its rules",
+        stage: "checking",
+        side: "buy",
+        described: "Buy $50.00 of Apple",
+        expected: {
+          tone: "pending",
+          title: "Buying $50.00 of Apple",
+          description: "Checking it against the agent's rules."
         }
       },
       {
@@ -53,7 +64,7 @@ describe("tradeOutcome", () => {
         expected: {
           tone: "pending",
           title: "Buying $50.00 of Apple",
-          description: "Base confirms it in a couple of seconds."
+          description: "Confirming on Base, usually a few seconds."
         }
       },
       {
@@ -61,14 +72,14 @@ describe("tradeOutcome", () => {
         stage: "filled",
         side: "buy",
         described: "Buy $50.00 of Apple",
-        expected: { tone: "success", title: "Bought $50.00 of Apple", description: "It's in your portfolio." }
+        expected: { tone: "success", title: "Bought $50.00 of Apple" }
       },
       {
         name: "a sell filled",
         stage: "filled",
         side: "sell",
         described: "Sell 2 shares of Apple",
-        expected: { tone: "success", title: "Sold 2 shares of Apple", description: "The cash is in your account." }
+        expected: { tone: "success", title: "Sold 2 shares of Apple" }
       },
       {
         name: "a sell failed",
@@ -78,7 +89,7 @@ describe("tradeOutcome", () => {
         expected: {
           tone: "failure",
           title: "Your sell didn't go through",
-          description: "Base didn't take it. Nothing was sold. Your stocks are where they were."
+          description: "Base turned it down. You can try again in a moment."
         }
       },
       {
@@ -89,7 +100,7 @@ describe("tradeOutcome", () => {
         expected: {
           tone: "pending",
           title: "Switching 2 shares of Apple to Nvidia",
-          description: "Base confirms it in a couple of seconds."
+          description: "Confirming on Base, usually a few seconds."
         }
       },
       {
@@ -99,8 +110,7 @@ describe("tradeOutcome", () => {
         described: "Switch 2 shares of Apple to Nvidia",
         expected: {
           tone: "success",
-          title: "Switched 2 shares of Apple to Nvidia",
-          description: "Your portfolio is up to date."
+          title: "Switched 2 shares of Apple to Nvidia"
         }
       },
       {
@@ -111,7 +121,7 @@ describe("tradeOutcome", () => {
         expected: {
           tone: "failure",
           title: "Your switch didn't go through",
-          description: "Base didn't take it. Nothing was switched. Your stocks are where they were."
+          description: "Base turned it down. You can try again in a moment."
         }
       }
     ] as const
@@ -159,6 +169,18 @@ describe("tradesOutcome", () => {
   it.each(
     [
       {
+        name: "one still checked against the agent's rules",
+        trades: [
+          { stage: "checking", leg: { side: "buy", usdc: BigInt(50_000_000), name: "Apple" } },
+          { stage: "sending", leg: { side: "buy", usdc: BigInt(50_000_000), name: "Nvidia" } }
+        ],
+        expected: {
+          tone: "pending",
+          title: "Buying $100.00 of Apple and Nvidia",
+          description: "Checking them against the agent's rules."
+        }
+      },
+      {
         name: "one still on its way",
         trades: [
           { stage: "filled", leg: { side: "buy", usdc: BigInt(50_000_000), name: "Apple" } },
@@ -167,7 +189,7 @@ describe("tradesOutcome", () => {
         expected: {
           tone: "pending",
           title: "Buying $100.00 of Apple and Nvidia",
-          description: "Base confirms them in a couple of seconds."
+          description: "Confirming them on Base, usually a few seconds."
         }
       },
       {
@@ -178,19 +200,18 @@ describe("tradesOutcome", () => {
         ],
         expected: {
           tone: "success",
-          title: "Bought $100.00 of Apple and Nvidia",
-          description: "They're in your portfolio."
+          title: "Bought $100.00 of Apple and Nvidia"
         }
       },
       {
         name: "every sell filled",
         trades: [{ stage: "filled", leg: { side: "sell", usdc: null, name: "Apple" } }],
-        expected: { tone: "success", title: "Sold Apple", description: "The cash is in your account." }
+        expected: { tone: "success", title: "Sold Apple" }
       },
       {
         name: "every switch filled",
         trades: [{ stage: "filled", leg: { side: "switch", usdc: null, name: "Apple to Nvidia" } }],
-        expected: { tone: "success", title: "Switched Apple to Nvidia", description: "Your portfolio is up to date." }
+        expected: { tone: "success", title: "Switched Apple to Nvidia" }
       },
       {
         name: "every trade failed",
@@ -201,7 +222,7 @@ describe("tradesOutcome", () => {
         expected: {
           tone: "failure",
           title: "Your trades didn't go through",
-          description: "Base didn't take them. Nothing moved."
+          description: "Base turned them down. You can try again in a moment."
         }
       },
       {

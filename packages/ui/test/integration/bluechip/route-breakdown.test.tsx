@@ -6,88 +6,62 @@ describe("RouteBreakdown", () => {
   it("ready: each venue with its share and its hops", async () => {
     const screen = await render(
       <RouteBreakdown
-        venues={[{ name: "Aerodrome pool", share: 70 }, { name: "Kyber", share: 30, path: ["USDC", "WETH", "NVDA"] }]}
-        arrived="0.2391 NVDA"
+        venues={[
+          { name: "Aerodrome pool", mark: "aerodrome", share: 70 },
+          { name: "KyberSwap", mark: "kyberSwap", share: 30, path: ["USDC", "WETH", "NVDA"] }
+        ]}
+        arrived="0.2391 shares"
         gas="$0.02"
         gasPaidBy="sponsored"
-        reason="It brought the most after gas."
       />
     )
 
     await expect.element(screen.getByRole("list", { name: "Venues" })).toHaveTextContent(
-      "Aerodrome pool70%Kyber30%Through WETH"
+      "Aerodrome pool70%KyberSwapThrough WETH30%"
     )
   })
 
-  it("ready: what arrived against the least it would take", async () => {
+  it("ready: what arrived, alone", async () => {
     const screen = await render(
       <RouteBreakdown
-        venues={[{ name: "Aerodrome pool", share: 100 }]}
-        arrived="0.2391 NVDA"
-        minimum="0.2379 NVDA"
+        venues={[{ name: "Aerodrome pool", mark: "aerodrome", share: 100 }]}
+        arrived="0.2391 shares"
         gas="$0.02"
         gasPaidBy="sponsored"
-        reason="It brought the most after gas."
       />
     )
 
-    await expect.element(screen.getByRole("definition").first()).toHaveTextContent(
-      "0.2391 NVDAAt least 0.2379 NVDA was accepted"
-    )
+    await expect.element(screen.getByRole("definition").first()).toHaveTextContent("0.2391 shares", {
+      normalizeWhitespace: true
+    })
+    await expect.element(screen.getByText("was accepted", { exact: false })).not.toBeInTheDocument()
   })
 
-  it("ready: sponsored gas is paid by bluechip", async () => {
+  it.each(
+    [
+      { gasPaidBy: "sponsored", text: "$0.02, paid by bluechip" },
+      { gasPaidBy: "usdc", text: "$0.02, paid from your cash" },
+      { gasPaidBy: "account", text: "$0.02, paid from your account" }
+    ] as const
+  )("ready: gas $gasPaidBy reads \"$text\"", async ({ gasPaidBy, text }) => {
     const screen = await render(
       <RouteBreakdown
-        venues={[{ name: "Aerodrome pool", share: 100 }]}
-        arrived="0.2391 NVDA"
+        venues={[{ name: "Aerodrome pool", mark: "aerodrome", share: 100 }]}
+        arrived="0.2391 shares"
         gas="$0.02"
-        gasPaidBy="sponsored"
-        reason="It brought the most after gas."
+        gasPaidBy={gasPaidBy}
       />
     )
 
-    await expect.element(screen.getByText("$0.02, paid by bluechip")).toBeVisible()
-  })
-
-  it("ready: gas in USDC is paid from your cash", async () => {
-    const screen = await render(
-      <RouteBreakdown
-        venues={[{ name: "Aerodrome pool", share: 100 }]}
-        arrived="0.2391 NVDA"
-        gas="$0.03"
-        gasPaidBy="usdc"
-        reason="It brought the most after gas."
-      />
-    )
-
-    await expect.element(screen.getByText("$0.03, paid from your cash")).toBeVisible()
+    await expect.element(screen.getByText(text)).toBeVisible()
   })
 
   it("ready: no gas row while its gas isn't counted", async () => {
     const screen = await render(
-      <RouteBreakdown
-        venues={[{ name: "Aerodrome pool", share: 100 }]}
-        arrived="0.2391 NVDA"
-        reason="It brought the most after gas."
-      />
+      <RouteBreakdown venues={[{ name: "Aerodrome pool", mark: "aerodrome", share: 100 }]} arrived="0.2391 shares" />
     )
 
     await expect.element(screen.getByText("Gas")).not.toBeInTheDocument()
-  })
-
-  it("ready: says why this route", async () => {
-    const screen = await render(
-      <RouteBreakdown
-        venues={[{ name: "Aerodrome pool", share: 100 }]}
-        arrived="0.2391 NVDA"
-        gas="$0.02"
-        gasPaidBy="sponsored"
-        reason="It was the only venue that quoted."
-      />
-    )
-
-    await expect.element(screen.getByText("Why this route: It was the only venue that quoted.")).toBeVisible()
   })
 
   it("loading: is busy", async () => {

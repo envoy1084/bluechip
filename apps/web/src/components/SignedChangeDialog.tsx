@@ -2,6 +2,7 @@ import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { Button } from "@bluechip/ui/components/button"
 import type { IconName } from "@bluechip/ui/icons/icon"
 import { type ReactNode, useState } from "react"
+import { leftBehindNote } from "../lib/passkeyLeftBehind.ts"
 import { type PasskeyProblem, passkeyProblem } from "../lib/passkeyProblem.ts"
 import { ConfirmDialog } from "./ConfirmDialog.tsx"
 
@@ -68,11 +69,14 @@ export function SignedChangeDialog(
             await send()
             setSent(true)
           } catch (error) {
-            // A cancel reads the same everywhere; anything else, as the caller worded it.
+            // A cancel reads the same everywhere; anything else, as the caller worded it. A passkey the change left
+            // on the device says what to do about it after either.
             const failure = passkeyProblem(error, "Nothing changed.")
-            setProblem(
-              failure.cancelled || !(error instanceof Error) ? failure : { cancelled: false, text: error.message }
-            )
+            const said = failure.cancelled || !(error instanceof Error)
+              ? failure
+              : { cancelled: false, text: error.message }
+            const note = leftBehindNote(error)
+            setProblem(note === null ? said : { ...said, text: `${said.text} ${note}` })
             throw error
           }
         }
@@ -85,7 +89,7 @@ export function SignedChangeDialog(
           description={landing === "landed" ?
             words.doneDescription :
             landing === "failed" ?
-            "Base didn't take it, and nothing changed." :
+            "Base turned it down, so nothing changed." :
             "Base takes it in a few seconds."}
           actions={landing === undefined || landing === "pending" ?
             undefined :

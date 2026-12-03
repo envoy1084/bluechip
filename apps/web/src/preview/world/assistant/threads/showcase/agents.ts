@@ -1,13 +1,50 @@
-// "Every agent card": templates and an agent read, drafts (with automations, without, gone live), a change of rules
-// with its diff, a renewal and a removal (and a removed draft), pausing and resuming in each state, and templates.
-import { agentFor } from "../../cards.ts"
+// "Agents: make, change, pause and remove": everything chat does to an agent, in order. One drafted from your words,
+// edited and locked, then the other drafts (without automations, one left out, being locked); its limits changed
+// tighter and looser, a change on its way, renewed (running and run out) and removed (running, on its way, a draft);
+// pausing, resuming, pausing every agent and saving a template, each waiting, confirmed and dismissed.
+import type { Agent } from "@bluechip/domain/agents/Agent"
+import type { Card, CardStatus } from "@bluechip/domain/assistant/Card"
+import type { CastAgent } from "../../../cast.ts"
+import { agentFor, type CardKind } from "../../cards.ts"
+import { draftAgentCard, policyChangeCard } from "../../cards/agentCards.ts"
+import { draftedAgent } from "../../castRecords.ts"
 import { getAgent, listTemplates } from "../../reads.ts"
-import { say, type ThreadContext, type Turn } from "../../rounds.ts"
+import { say, shows, type ThreadContext, type Turn } from "../../rounds.ts"
 import { cardTurn } from "./cardTurns.ts"
+import { createAgentInChat } from "./createAgent.ts"
+import { editLimits } from "./editLimits.ts"
 
-export const everyAgentCard = (context: ThreadContext): ReadonlyArray<Turn> => {
+const EVERY_STATE: ReadonlyArray<CardStatus> = ["pending", "applied", "dismissed"]
+
+export const agentActions = (context: ThreadContext): ReadonlyArray<Turn> => {
   const { mint } = context
   const agent = agentFor(mint, null)
+  const drafted = (name: string, status: Agent["status"], template: CastAgent["template"] = "weeklyBuyer") =>
+    draftedAgent(mint, { name, template, preset: "balanced", stocks: ["AAPL", "MSFT"], targets: [] }, status)
+  // The agent as it is now, so a change of its rules compares against the rules it has.
+  const live = (status: Agent["status"]) =>
+    draftedAgent(
+      mint,
+      {
+        name: agent.name,
+        template: agent.template,
+        preset: agent.preset,
+        stocks: agent.stocks,
+        targets: agent.targets
+      },
+      status
+    )
+  const leftOut = (shown: Card): Card =>
+    shown._tag !== "DraftAgent" ? shown : {
+      ...shown,
+      automations: (shown.automations ?? []).map((one, index) => index === 0 ? one : { ...one, kept: false })
+    }
+  const card = (you: string, lead: string, name: string, shown: Card): Turn => ({
+    you,
+    rounds: [[say(lead), shows(mint, name, {}, shown)]]
+  })
+  const everyState = (you: string, kind: CardKind) =>
+    cardTurn(context, you, EVERY_STATE.map((status) => [kind, status]))
 
   return [
     {
@@ -19,33 +56,51 @@ export const everyAgentCard = (context: ThreadContext): ReadonlyArray<Turn> => {
         )
       ]]
     },
-    cardTurn(context, "Draft a weekly Apple buyer", [["draftAgent", "pending"]]),
-    cardTurn(context, "And a chip picker, no automations", [["draftAgentPlain", "pending"]]),
-    cardTurn(context, "The weekly one is locked now, right?", [["draftAgentLive", "applied"]], {
-      after: "Yes, it's live and its weekly buy started with it."
-    }),
+    ...createAgentInChat(context),
+    card(
+      "Draft a picker for Apple and Microsoft, no automations",
+      "Here it is. It trades only when you or the assistant ask.",
+      "draftAgent",
+      draftAgentCard(mint, drafted("Duo picker", "draft", "stockPicker"))
+    ),
+    card(
+      "A weekly buyer for both, but only Apple's buy",
+      "I left Microsoft's weekly buy out. Switch it back on before you lock it if you change your mind.",
+      "draftAgent",
+      leftOut(draftAgentCard(mint, drafted("Weekly pair", "draft")))
+    ),
+    card(
+      "Lock it",
+      "It's going onchain now, usually a few seconds.",
+      "draftAgent",
+      draftAgentCard(mint, drafted("Steady duo", "locking"))
+    ),
     {
       you: `What can ${agent.name} do?`,
-      rounds: [[getAgent(mint, agent)], [say(`Here's ${agent.name} in words: the card below changes it.`)]]
+      rounds: [[getAgent(mint, agent)], [say(`Here's ${agent.name} as it runs today.`)]]
     },
-    cardTurn(context, `Tighten ${agent.name}'s budget`, [["policyUpdate", "pending"]]),
-    cardTurn(context, `Renew ${agent.name}`, [["policyRenew", "pending"]]),
-    cardTurn(context, `Remove ${agent.name}`, [["policyRemove", "pending"]]),
-    cardTurn(context, "Delete the Amazon draft", [["policyRemoveDraft", "applied"]], {
-      after: "Done. It was never locked, so there was nothing to sign."
-    }),
-    cardTurn(context, `Pause ${agent.name}`, [["pauseAgent", "pending"], ["pauseAgent", "applied"], [
-      "pauseAgent",
-      "dismissed"
-    ]]),
-    cardTurn(context, `Resume ${agent.name}`, [["resumeAgent", "pending"], ["resumeAgent", "applied"]]),
-    cardTurn(context, "Pause every agent", [["pauseAll", "pending"], ["pauseAll", "applied"], [
-      "pauseAll",
-      "dismissed"
-    ]]),
-    cardTurn(context, `Save ${agent.name}'s rules as a template`, [["saveTemplate", "pending"], [
-      "saveTemplate",
-      "applied"
-    ], ["saveTemplate", "dismissed"]])
+    ...editLimits(context),
+    card(
+      `${agent.name} ran out. Renew it`,
+      "Renewing locks the same rules with a new key for 90 more days.",
+      "renewAgent",
+      policyChangeCard(mint, agent, live("expired"), "renew")
+    ),
+    card(
+      "Is the removal done?",
+      "It's on its way to Base, usually a few seconds.",
+      "removeAgent",
+      policyChangeCard(mint, agent, live("removing"), "remove")
+    ),
+    card(
+      "Delete my old draft",
+      "Done. It was never locked, so there was nothing to sign.",
+      "removeAgent",
+      policyChangeCard(mint, agent, drafted("Old draft", "draft"), "remove")
+    ),
+    everyState(`Pause ${agent.name}`, "pauseAgent"),
+    everyState(`Resume ${agent.name}`, "resumeAgent"),
+    everyState("Pause every agent", "pauseAll"),
+    everyState(`Save ${agent.name}'s rules as a template`, "saveTemplate")
   ]
 }

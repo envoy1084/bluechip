@@ -3,11 +3,13 @@
  *
  * @since 0.0.0
  */
+import type { RouteToken } from "@bluechip/domain/trading/Route"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import { type Address, type ContractFunctionParameters, erc20Abi, parseAbi } from "viem"
 import type { ChainClient } from "../ChainClient.ts"
 import type { Deployment } from "../Deployment.ts"
+import { fromRaw } from "../Units.ts"
 
 /**
  * What an account can hold on `deployment`: USDC, then every stock, each with its token.
@@ -25,7 +27,7 @@ export const assetsOf = (
 
 /**
  * Balances at one block: `balances.get(account)` lists the balance of each of the chain's {@link assetsOf}, in the
- * same order.
+ * same order, in the app's units (USDC's 6 decimals, shares' 8), rounded down so a balance never overstates.
  *
  * @stability unstable
  * @category models
@@ -58,7 +60,8 @@ export const readBalances = (
 ) =>
   chain.use("read balances", async (client): Promise<Balances> => {
     const multicall3 = client.chain.contracts.multicall3.address
-    const assetTokens = assetsOf(chain.deployment).map((asset) => asset.token)
+    const assets = assetsOf(chain.deployment)
+    const assetTokens = assets.map((asset) => asset.token)
     const balanceCalls = (owners: ReadonlyArray<Address>): Array<ContractFunctionParameters> =>
       owners.flatMap((owner) =>
         assetTokens.map((token) => ({
@@ -88,7 +91,9 @@ export const readBalances = (
     const all = [...firstBalances, ...restBalances.flat()] as Array<bigint>
     const balances = new Map(accounts.map((account, index) => [
       account,
-      all.slice(index * assetTokens.length, (index + 1) * assetTokens.length)
+      all.slice(index * assetTokens.length, (index + 1) * assetTokens.length).map((raw, asset) =>
+        fromRaw(chain.deployment, assets[asset]!.symbol as RouteToken, raw, "down")
+      )
     ]))
     return { blockNumber, timestamp: new Date(Number(timestamp) * 1000), balances }
   }).pipe(Effect.annotateSpans("chain.accounts", accounts.length))

@@ -2,7 +2,7 @@ import { AgentId, ConversationId } from "@bluechip/domain/Ids"
 import { createFileRoute, Navigate } from "@tanstack/react-router"
 import * as Schema from "effect/Schema"
 import { ChatScreen } from "../../../features/assistant/screens/ChatScreen.tsx"
-import { AgentTradeProgress } from "../../../features/intents/components/agent/AgentTradeProgress.tsx"
+import { ChatTrade } from "../../../features/intents/components/agent/WaveTrades.tsx"
 import { pageHead } from "../../../lib/seo/head.ts"
 
 const isConversationId = Schema.is(ConversationId)
@@ -39,7 +39,7 @@ function ChatPage() {
         void navigate({ params: { conversationId: id }, search: {}, replace: true, viewTransition: false })}
       // The approvals live in the frame's top bar, as on every page.
       approvals={null}
-      Trade={AgentTradeProgress}
+      Trade={ChatTrade}
     />
   )
 }

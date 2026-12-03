@@ -71,12 +71,9 @@ export interface Template {
   readonly maxDailyBudget: bigint
   readonly rules: ReadonlyArray<PolicyId>
   readonly options: ReadonlyArray<PolicyId>
-  /** Where it trades: every template uses Aerodrome's pools, and the aggregators where size can need them. */
+  /** Where it trades: every template starts on Aerodrome's pools alone; the best price across exchanges is a choice. */
   readonly venues: ReadonlyArray<Venue>
-  /**
-   * The stocks the assistant drafts it with when you name none: a mix needs some to be a mix. The builder never picks
-   * for you; every template starts there with none.
-   */
+  /** The stocks it starts with when none are picked yet, in the builder and when the assistant drafts it. */
   readonly defaultStocks: ReadonlyArray<StockSymbol>
   /** Its own budget and largest trade per preset, where the shared ones are too small for it. */
   readonly presets?: Partial<Record<Preset, { readonly dailyBudget: bigint; readonly maxPerTrade: bigint }>>
@@ -98,10 +95,10 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     tradesPerDay: NO_TRADE_LIMIT,
     tradeWhilePaused: true,
     maxDailyBudget: dollars(5000),
-    rules: ["stockCap", "cashReserve", "rebalance", "slippageBudget"],
+    rules: ["rebalance", "slippageBudget"],
     options: [],
-    venues: ["pools", "kyber", "zeroEx"],
-    defaultStocks: ["AAPL", "MSFT", "NVDA", "AMZN"],
+    venues: ["pools"],
+    defaultStocks: ["AAPL", "NVDA", "GOOGL"],
     // A rebalance moves a share of everything at once: room for it in a day, in a few trades.
     presets: {
       conservative: { dailyBudget: dollars(500), maxPerTrade: dollars(200) },
@@ -117,10 +114,11 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     tradesPerDay: NO_TRADE_LIMIT,
     tradeWhilePaused: true,
     maxDailyBudget: dollars(2000),
-    rules: ["stockCap", "cashReserve", "slippageBudget"],
+    // It sells, so it keeps a weekly loss limit: the guard needs a rule bounding what its sales give away.
+    rules: ["slippageBudget"],
     options: [],
-    venues: ["pools", "kyber", "zeroEx"],
-    defaultStocks: []
+    venues: ["pools"],
+    defaultStocks: ["AAPL"]
   },
   weeklyBuyer: {
     id: "weeklyBuyer",
@@ -130,10 +128,10 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     tradesPerDay: NO_TRADE_LIMIT,
     tradeWhilePaused: true,
     maxDailyBudget: dollars(500),
-    rules: ["stockCap", "cashReserve", "slippageBudget"],
+    rules: [],
     options: [],
-    venues: ["pools", "kyber", "zeroEx"],
-    defaultStocks: []
+    venues: ["pools"],
+    defaultStocks: ["AAPL"]
   },
   stopLossGuard: {
     id: "stopLossGuard",
@@ -145,8 +143,8 @@ export const TEMPLATES: Readonly<Record<TemplateId, Template>> = {
     maxDailyBudget: BigInt(0),
     rules: ["slippageBudget"],
     options: ["stopLossFloor"],
-    venues: ["pools", "kyber", "zeroEx"],
-    defaultStocks: []
+    venues: ["pools"],
+    defaultStocks: ["AAPL"]
   }
 }
 

@@ -9,7 +9,7 @@ import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { DangerZone, ExportExample } from "./settings/AccountCards.tsx"
 import { AuditLog } from "./settings/AuditLog.tsx"
 import { PlanAndUsage } from "./settings/PlanUsage.tsx"
-import { DevicesCard, PasskeysCard, RecoveryCard } from "./settings/SecurityCards.tsx"
+import { DevicesCard, PasskeysCard, RecoveryCard, SecurityCardWaiting } from "./settings/SecurityCards.tsx"
 
 const BANNERS: ReadonlyArray<readonly [label: string, part: SwitchedPart, reason?: string]> = [
   ["One stock", "stocks", "Nvidia's price feed is late."],
@@ -32,8 +32,7 @@ function GasExample(
       defaultValue="sponsoredFirst"
       {...(allowed === undefined ? {} : { allowed })}
       {...(heading === undefined ? {} : { heading })}
-      budget={{ used: 1.84, limit: 2 }}
-      resetsAt="1 December"
+      budget={{ used: 1.84, limit: 2, resetsAt: "1 December" }}
       disabled={saving}
       onValueChange={() => {
         setSaving(true)
@@ -112,15 +111,14 @@ export function SettingsPage() {
               },
               {
                 label: "Loading",
-                render: () => <GasModePicker state="loading" budget={{ used: 0, limit: 2 }} resetsAt="1 December" />
+                render: () => <GasModePicker state="loading" budget={{ used: 0, limit: 2, resetsAt: "1 December" }} />
               },
               {
                 label: "Didn't load",
                 render: () => (
                   <GasModePicker
                     state="error"
-                    budget={{ used: 0, limit: 2 }}
-                    resetsAt="1 December"
+                    budget={{ used: 0, limit: 2, resetsAt: "1 December" }}
                     onRetry={() => undefined}
                   />
                 )
@@ -132,7 +130,10 @@ export function SettingsPage() {
           when="In settings, once"
           props={[
             ["allowed", "The modes the plan allows; others show, disabled."],
-            ["budget", "This month's sponsored dollars used and the limit."],
+            [
+              "budget",
+              "This month's sponsored dollars used, the limit and when it resets; left out where the page shows it."
+            ],
             ["heading", "Off when its settings card already says what it is."]
           ]}
         />
@@ -174,10 +175,27 @@ export function SettingsPage() {
             states={[
               { label: "Passkeys", render: () => <PasskeysCard /> },
               { label: "One passkey", render: () => <PasskeysCard single /> },
+              { label: "Passkey left behind", render: () => <PasskeysCard leftBehind /> },
+              {
+                label: "Passkeys loading",
+                render: () => (
+                  <SecurityCardWaiting title="Passkeys" illustration="passkey" what="your passkeys" failed={false} />
+                )
+              },
+              {
+                label: "Passkeys didn't load",
+                render: () => (
+                  <SecurityCardWaiting title="Passkeys" illustration="passkey" what="your passkeys" failed />
+                )
+              },
               { label: "Recovery key", render: () => <RecoveryCard state="ready" /> },
               { label: "No recovery key", render: () => <RecoveryCard state="none" /> },
               { label: "Recovery asked", render: () => <RecoveryCard state="asked" /> },
-              { label: "Devices", render: () => <DevicesCard /> }
+              { label: "Devices", render: () => <DevicesCard /> },
+              {
+                label: "Devices didn't load",
+                render: () => <SecurityCardWaiting title="Devices" illustration="devices" what="your devices" failed />
+              }
             ]}
           />
         </InContext>
@@ -235,7 +253,7 @@ export function SettingsPage() {
                     via="on the web"
                     at="Sun 29 Nov at 21:40"
                     outcome="failed"
-                    reason="Base didn't take it. Nothing changed."
+                    reason="Base turned it down, so nothing changed."
                     icon="key"
                   />
                 )

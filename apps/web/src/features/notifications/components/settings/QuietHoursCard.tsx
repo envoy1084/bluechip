@@ -1,6 +1,7 @@
 import type { QuietHours } from "@bluechip/domain/notifications/Notification"
 import { TimeField } from "@bluechip/ui/components/fields/time-field"
 import { Switch } from "@bluechip/ui/components/switch"
+import { toast } from "@bluechip/ui/components/toast"
 import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
@@ -17,7 +18,10 @@ export function QuietHoursCard(
   const save = async (next: QuietHours | null) => {
     setSaving(true)
     await setQuietHours({ payload: { quietHours: next }, reactivityKeys: notificationKeys })
-      .then(() => track({ _tag: "settings_changed", setting: "quiet_hours" }))
+      .then(
+        () => track({ _tag: "settings_changed", setting: "quiet_hours" }),
+        () => toast.error("Quiet hours weren't saved", { description: "Nothing changed. Try again." })
+      )
       .finally(() => setSaving(false))
   }
   const current = quietHours ?? { from: "22:00", to: "07:00" }
@@ -25,26 +29,24 @@ export function QuietHoursCard(
   return (
     <SettingsSection
       title="Quiet hours"
-      description="Push and Telegram wait until they end. Security notifications never wait."
+      description="Push and Telegram wait. Security notifications never do."
       illustration="moon"
-    >
-      <SettingsRow
-        title="Quiet hours"
-        description={quietHours === null ?
-          "Off: everything goes out when it happens." :
-          `In ${zoneLabel(timeZone ?? "UTC")} time, your time zone in Settings.`}
-      >
+      action={
         <Switch
           checked={quietHours !== null}
           disabled={saving}
           aria-label="Quiet hours"
           onCheckedChange={(on) => save(on ? current : null)}
         />
-      </SettingsRow>
+      }
+    >
       {quietHours === null ?
         null :
         (
-          <SettingsRow title="From and to" description="A window past midnight carries on into the next day.">
+          <SettingsRow
+            title="From and to"
+            description={`In ${zoneLabel(timeZone ?? "UTC")} time.`}
+          >
             <div className="flex items-center gap-2">
               <TimeField
                 label="Quiet from"

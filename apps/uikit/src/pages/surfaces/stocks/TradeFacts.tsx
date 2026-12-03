@@ -103,7 +103,7 @@ export function TradeProgress({ stock, end, side = "buy", dollars = QUOTE.usdc, 
         `Base didn't take it. Nothing was ${buying ? "bought" : "sold"}. Your ${
           buying ? "cash is" : "shares are"
         } where it was.` :
-        "Base confirms it in a couple of seconds."}
+        "Confirming on Base, usually a few seconds."}
       actions={end === "sending" ?
         undefined :
         (

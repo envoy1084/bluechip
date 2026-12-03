@@ -4,8 +4,8 @@ import { Illustration, type IllustrationName } from "../illustrations/illustrati
 import { cn } from "../lib/cn.ts"
 
 /**
- * A card of settings, named by its title: its illustration, title and what it is for, with `action` beside them (a
- * status, a button), then its rows; or, without rows, a card that leads to a page of its own through `action`.
+ * A card of settings, named by its title: its illustration, title and what it is for, with `action` level with the
+ * title (a status, a button), then its rows; or, without rows, a card that leads to a page of its own through `action`.
  */
 export function SettingsSection(
   { title, description, illustration, action, children }: Readonly<{
@@ -21,10 +21,11 @@ export function SettingsSection(
       {title === undefined ?
         null :
         (
+          // The line under the header parts it from the rows, and goes when none render (every row conditional).
           <div
             className={cn(
-              "flex flex-wrap items-center justify-between gap-x-5 gap-y-3 pt-[18px] pb-3.5",
-              children !== undefined && "border-b border-g-100"
+              "flex flex-wrap items-start justify-between gap-x-5 gap-y-3 pt-[18px] pb-3.5",
+              children !== undefined && "border-b border-g-100 last:border-b-0"
             )}
           >
             <div className="flex min-w-0 flex-[1_1_260px] items-center gap-3.5">

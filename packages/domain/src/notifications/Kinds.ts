@@ -68,7 +68,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "approvalNeeded",
     group: "trades",
     label: "An agent needs your approval",
-    description: "A trade over an agent's largest trade, or one an automation asks you about.",
+    description: "A trade too big for it, or one an automation asks about.",
     severity: "important",
     defaults: EVERYWHERE
   }),
@@ -76,7 +76,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "approvalExpiring",
     group: "trades",
     label: "An approval is about to expire",
-    description: "An hour before a trade waiting for your approval expires.",
+    description: "An hour before an approval runs out.",
     severity: "important",
     defaults: ["inApp", "push"]
   }),
@@ -92,15 +92,15 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "intentFilled",
     group: "trades",
     label: "Trades done",
-    description: "Each buy and sell your agents, the assistant and Telegram make, filled or failed.",
+    description: "Every buy and sell, filled or failed.",
     severity: "info",
-    defaults: ["inApp", "telegram"]
+    defaults: ["inApp"]
   }),
   kind({
     kind: "intentWaiting",
     group: "trades",
     label: "A trade waits too long",
-    description: "An agent's trade still waiting after an hour: prices paused, gas, or Base not answering.",
+    description: "An agent's trade still waiting after an hour.",
     severity: "info",
     defaults: ["inApp"]
   }),
@@ -110,15 +110,15 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     label: "An agent was paused",
     description: "From any device, the assistant or Telegram.",
     severity: "important",
-    defaults: ["inApp", "telegram"]
+    defaults: ["inApp"]
   }),
   kind({
     kind: "sessionEnding",
     group: "agents",
     label: "An agent's session is ending",
-    description: "Seven days and one day before an agent needs your Face ID to keep trading.",
+    description: "A week and a day before it needs your Face ID.",
     severity: "important",
-    defaults: EVERYWHERE
+    defaults: ["inApp", "push"]
   }),
   kind({
     kind: "sessionRenewed",
@@ -141,7 +141,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "automationMessage",
     group: "automations",
     label: "Tell me",
-    description: "When an automation whose action is to tell you fires, with its message.",
+    description: "An automation's message to you.",
     severity: "important",
     defaults: EVERYWHERE
   }),
@@ -149,7 +149,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "automationSkipped",
     group: "automations",
     label: "A judgment held an automation back",
-    description: "When the model's answer to a question kept an automation from trading.",
+    description: "A judgment kept an automation from trading.",
     severity: "info",
     defaults: ["inApp", "telegram"],
     digest: true
@@ -174,7 +174,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "balanceUnexplained",
     group: "money",
     label: "Money moved outside bluechip",
-    description: "Cash or a stock that arrived or left in a way no trade, deposit or withdrawal explains.",
+    description: "Cash or stock moved without a trade or transfer.",
     severity: "important",
     defaults: EVERYWHERE
   }),
@@ -182,8 +182,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "limitReached",
     group: "money",
     label: "A plan limit reached",
-    description:
-      "Something your plan allows so many of a day or a month ran out: agent trades, automation runs, exports.",
+    description: "Agent trades, automation runs or exports ran out.",
     severity: "info",
     defaults: ["inApp"]
   }),
@@ -191,7 +190,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "sponsorshipLow",
     group: "money",
     label: "Sponsored gas running low",
-    description: "Most of the month's sponsored gas is used: after it, trades pay their gas as your gas setting says.",
+    description: "Most of this month's sponsored gas is used.",
     severity: "info",
     defaults: ["inApp"]
   }),
@@ -271,7 +270,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "dailyDigest",
     group: "digest",
     label: "Daily digest",
-    description: "One message each morning at 08:00 in your time zone, with everything you held for it.",
+    description: "One message each morning at 08:00, your time.",
     severity: "info",
     channels: ["inApp", "telegram"],
     defaults: ["inApp", "telegram"],

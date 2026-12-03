@@ -1,4 +1,4 @@
-import type { AgentId, IntentId, SigningRequestId, TradeId } from "@bluechip/domain/Ids"
+import type { IntentId, RequestId, SigningRequestId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
 import { BluechipApiClient, intentsReactivityKey, liveReactivityKey } from "../../../lib/api/client.ts"
@@ -6,24 +6,12 @@ import { signWithPasskey } from "../../../lib/passkey.ts"
 
 const reactivityKeys = [intentsReactivityKey, liveReactivityKey]
 
-/** One intent. */
-export const intentAtom = Atom.family((id: IntentId) =>
-  BluechipApiClient.query("intents", "intent", { params: { id }, reactivityKeys })
-)
-
-/** An agent's latest trades: what a batch's trade reads its others from. */
-export const agentIntentsAtom = Atom.family((agentId: AgentId) =>
-  BluechipApiClient.query("intents", "list", { query: { agentId }, reactivityKeys })
-)
+// A mutation atom runs one call at a time: a second call interrupts the first, whose caller is then answered with the
+// second's result. What cards and rows do side by side gets an atom per intent instead.
 
 /** The route an intent was sent with, every candidate compared, and the gas it paid. */
 export const intentRouteAtom = Atom.family((id: IntentId) =>
   BluechipApiClient.query("intents", "route", { params: { id }, reactivityKeys })
-)
-
-/** The trade an intent carried out: what it filled at. */
-export const tradeAtom = Atom.family((id: TradeId) =>
-  BluechipApiClient.query("trades", "trade", { params: { id }, reactivityKeys })
 )
 
 /** What an agent's policies would decide for a trade, without trading. */
@@ -33,17 +21,40 @@ export const previewIntentAtom = BluechipApiClient.mutation("intents", "preview"
 export const createIntentAtom = BluechipApiClient.mutation("intents", "create")
 
 /** Prepares an agent's trade that needs you for the passkey. */
-export const approveIntentAtom = BluechipApiClient.mutation("intents", "approve")
+export const approveIntentAtom = Atom.family((id: IntentId) =>
+  BluechipApiClient.runtime.fn(Effect.fnUntraced(function*(requestId: RequestId) {
+    const client = yield* BluechipApiClient
+    return yield* client.intents.approve({ params: { id }, payload: { requestId } })
+  }))
+)
 
-/** Says no to an agent's trade that waits for you. */
-export const declineIntentAtom = BluechipApiClient.mutation("intents", "decline")
+/**
+ * Says no to agents' trades that wait for you, one after another, each answered on its own so one that fails never
+ * stops the rest. One atom per approval, by the trade it leads with.
+ */
+export const declineIntentsAtom = Atom.family((_lead: IntentId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*(ids: ReadonlyArray<IntentId>) {
+      const client = yield* BluechipApiClient
+      return yield* Effect.forEach(ids, (id) => Effect.result(client.intents.decline({ params: { id } })))
+    }),
+    { reactivityKeys }
+  )
+)
 
 /** Stops an intent before it's sent. */
-export const cancelIntentAtom = BluechipApiClient.mutation("intents", "cancel")
+export const cancelIntentAtom = Atom.family((id: IntentId) =>
+  BluechipApiClient.runtime.fn(
+    Effect.fnUntraced(function*() {
+      const client = yield* BluechipApiClient
+      return yield* client.intents.cancel({ params: { id } })
+    }),
+    { reactivityKeys }
+  )
+)
 
-/** Signs a prepared intent with the account's passkey (Face ID) and sends it. */
-export const confirmIntentAtom = BluechipApiClient.runtime.fn(
-  Effect.fnUntraced(function*(request: { readonly id: SigningRequestId; readonly options: Record<string, unknown> }) {
+const confirmIntent = Effect.fnUntraced(
+  function*(request: { readonly id: SigningRequestId; readonly options: Record<string, unknown> }) {
     const client = yield* BluechipApiClient
     const credential = yield* signWithPasskey(request.options)
 
@@ -51,5 +62,11 @@ export const confirmIntentAtom = BluechipApiClient.runtime.fn(
       params: { id: request.id },
       payload: { credential }
     })
-  })
+  }
 )
+
+/** Signs a prepared intent with the account's passkey (Face ID) and sends it. */
+export const confirmIntentAtom = BluechipApiClient.runtime.fn(confirmIntent)
+
+/** Signs the approval prepared for one intent with the passkey and sends it: one atom per intent. */
+export const confirmApprovalAtom = Atom.family((_intent: IntentId) => BluechipApiClient.runtime.fn(confirmIntent))

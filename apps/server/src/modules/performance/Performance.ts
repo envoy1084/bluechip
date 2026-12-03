@@ -248,7 +248,8 @@ export class Performance extends Context.Service<Performance, {
           usdc: trades.usdc,
           fee: trades.fee,
           slippage: trades.slippage,
-          gasWei: trades.gasWei
+          gasWei: trades.gasWei,
+          gasPaidBy: trades.gasPaidBy
         }).from(trades).innerJoin(intents, eq(intents.id, trades.intentId)).where(and(
           eq(intents.source, "automation"),
           inArray(intents.sourceId, runs.map((run) => run.id)),
@@ -286,7 +287,8 @@ export class Performance extends Context.Service<Performance, {
           costs: new Costs({
             fees: filled.reduce((total, t) => total + (t.fee ?? zero), zero),
             slippage: filled.reduce((total, t) => total + (t.slippage ?? zero), zero),
-            gasWei: filled.reduce((total, t) => total + (t.gasWei ?? zero), zero)
+            // Only gas the person paid is theirs: what bluechip sponsored cost them nothing.
+            gasWei: filled.reduce((total, t) => total + (t.gasPaidBy === "account" ? t.gasWei ?? zero : zero), zero)
           }),
           lastRunAt: runs.at(-1)?.firedAt ?? null
         })

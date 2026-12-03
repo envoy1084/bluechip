@@ -14,7 +14,7 @@ import type { Address } from "viem"
 import { GasPolicy } from "../gas/GasPolicy.ts"
 import { IntentStore } from "../intents/IntentStore.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
-import { AgentSessions, toSession } from "./AgentSessions.ts"
+import { AgentSessions, contractsOf, toSession } from "./AgentSessions.ts"
 import { AgentStore } from "./AgentStore.ts"
 
 /**
@@ -73,6 +73,7 @@ export class Agents extends Context.Service<Agents, {
           agent: agentKey(row.id),
           account: owner.account as Address,
           grant: Grant.parse(current.grant!),
+          contracts: contractsOf(current),
           now: Math.floor(DateTime.toEpochMillis(yield* DateTime.now) / 1000)
         }).pipe(
           Effect.provideService(ChainClient, chain),

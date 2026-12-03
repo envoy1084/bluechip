@@ -68,9 +68,9 @@ export const IDLE_CASH: Need = {
   opens: "Agents"
 }
 
-/** One of the five first steps. */
+/** One of the three first steps. */
 export interface Step {
-  readonly id: "cash" | "agent" | "trade" | "automation" | "recovery"
+  readonly id: "cash" | "agent" | "trade"
   readonly title: string
   readonly detail: string
   readonly done: boolean
@@ -101,20 +101,6 @@ const STEP_COPY: Readonly<Record<Step["id"], (done: boolean) => Step>> = {
     detail: "It trades when its rules and the market allow, or when you ask it to.",
     done,
     action: { label: "Open your agent" }
-  }),
-  automation: (done) => ({
-    id: "automation",
-    title: "Set up an automation",
-    detail: "Buy every week or sell on a drop, even while you're away.",
-    done,
-    action: { label: "New automation", icon: "plus" }
-  }),
-  recovery: (done) => ({
-    id: "recovery",
-    title: "Add a recovery key",
-    detail: "A second passkey, on another device or a hardware key, gets you back in if you lose this one.",
-    done,
-    action: { label: "Add a recovery key" }
   })
 }
 
@@ -122,18 +108,14 @@ const STEP_COPY: Readonly<Record<Step["id"], (done: boolean) => Step>> = {
 export const WELCOME_STEPS: ReadonlyArray<Step> = [
   step("cash", false),
   step("agent", false),
-  step("trade", false),
-  step("automation", false),
-  step("recovery", false)
+  step("trade", false)
 ]
 
-/** Cash in and an agent trading: two steps left. */
+/** Cash in and an agent locked: its first trade left. */
 export const STARTING_STEPS: ReadonlyArray<Step> = [
   step("cash", true),
   step("agent", true),
-  step("trade", true),
-  step("automation", false),
-  step("recovery", false)
+  step("trade", false)
 ]
 
 /** What's coming up this week: automations' next runs and agents' rules ending. */

@@ -1,10 +1,12 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+import { currentContracts, sessionContracts } from "@bluechip/chain/Deployment"
 import { standardRulesAbi, tradeGuardAbi } from "@bluechip/chain/policies/Deployed"
 import { GUARD_CHECKS, refusalFrom, refusalOf } from "@bluechip/chain/policies/Refusals"
 import { RULES } from "@bluechip/chain/policies/Rules"
 import { assert, describe, it } from "@effect/vitest"
 import * as GasPolicy from "@namera-ai/contracts/GasPolicy"
 import { encodeErrorResult, parseAbi, zeroAddress } from "viem"
+import { baseOnV2, v1, V2_GUARD } from "../../fixtures/Versions.ts"
 
 const base = deploymentOf("base")
 const PERMISSION = "0x00000000000000000000000000000000000000000000000000000000000000aa"
@@ -111,17 +113,17 @@ describe("refusalOf", () => {
     const data = encodeErrorResult({
       abi: sessionErrors,
       errorName: "ExecutionPolicyViolation",
-      args: [PERMISSION, base.contracts.tradeGuard, reason]
+      args: [PERMISSION, currentContracts(base).tradeGuard, reason]
     })
 
-    assert.deepStrictEqual(refusalOf(base, data), expected)
+    assert.deepStrictEqual(refusalOf(base, sessionContracts(base), data), expected)
   })
 
   it.each(
     [
       {
         name: "TradeGuard",
-        policy: base.contracts.tradeGuard,
+        policy: currentContracts(base).tradeGuard,
         expected: {
           policy: "trade",
           error: null,
@@ -140,11 +142,37 @@ describe("refusalOf", () => {
   )("a policy in validation: $name", ({ expected, policy }) => {
     const data = encodeErrorResult({ abi: sessionErrors, errorName: "PolicyViolation", args: [PERMISSION, policy] })
 
-    assert.deepStrictEqual(refusalOf(base, data), expected)
+    assert.deepStrictEqual(refusalOf(base, sessionContracts(base), data), expected)
   })
 
   it("another contract's revert", () => {
-    assert.strictEqual(refusalOf(base, "0x08c379a0"), undefined)
+    assert.strictEqual(refusalOf(base, sessionContracts(base), "0x08c379a0"), undefined)
+  })
+
+  it("a session's v1 guard refusing after v2 is current: read through the session's contracts", () => {
+    const data = encodeErrorResult({
+      abi: sessionErrors,
+      errorName: "PolicyViolation",
+      args: [PERMISSION, v1.tradeGuard]
+    })
+
+    assert.deepStrictEqual(refusalOf(baseOnV2, v1, data)?.policy, "trade")
+  })
+
+  it("a v1 guard's refusal read through v2's contracts: another contract's", () => {
+    const data = encodeErrorResult({
+      abi: sessionErrors,
+      errorName: "PolicyViolation",
+      args: [PERMISSION, v1.tradeGuard]
+    })
+
+    assert.strictEqual(refusalOf(baseOnV2, sessionContracts(baseOnV2), data), undefined)
+  })
+
+  it("v2's guard refusing a session locked on v2", () => {
+    const data = encodeErrorResult({ abi: sessionErrors, errorName: "PolicyViolation", args: [PERMISSION, V2_GUARD] })
+
+    assert.deepStrictEqual(refusalOf(baseOnV2, sessionContracts(baseOnV2), data)?.policy, "trade")
   })
 })
 
@@ -157,7 +185,7 @@ describe("refusalFrom", () => {
     })
     const failure = new Error("UserOperation reverted", { cause: new Error(`AA23 reverted ${data}`) })
 
-    assert.deepStrictEqual(refusalFrom(base, failure), {
+    assert.deepStrictEqual(refusalFrom(base, sessionContracts(base), failure), {
       policy: "gasBudget",
       error: null,
       stock: null,
@@ -178,7 +206,7 @@ describe("refusalFrom", () => {
       }
     })
 
-    assert.deepStrictEqual(refusalFrom(base, failure), {
+    assert.deepStrictEqual(refusalFrom(base, sessionContracts(base), failure), {
       policy: "gasBudget",
       error: null,
       stock: null,
@@ -187,6 +215,6 @@ describe("refusalFrom", () => {
   })
 
   it("an error with no refusal in it", () => {
-    assert.strictEqual(refusalFrom(base, new Error("AA21 didn't pay prefund")), undefined)
+    assert.strictEqual(refusalFrom(base, sessionContracts(base), new Error("AA21 didn't pay prefund")), undefined)
   })
 })

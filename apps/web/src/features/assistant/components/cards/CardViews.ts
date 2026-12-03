@@ -8,6 +8,8 @@ export interface CardViews {
     intent: Intent
     /** The other trades one Face ID sent with `intent`, shown as one. */
     plan?: ReadonlyArray<Intent> | undefined
+    /** An agent's other trades in `intent`'s transaction (its step of a plan), shown in the same card. */
+    wave?: ReadonlyArray<Intent> | undefined
     nameOf: (symbol: StockSymbol) => string
   }>
   readonly nameOf: (symbol: StockSymbol) => string

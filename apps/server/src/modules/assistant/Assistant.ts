@@ -10,9 +10,10 @@ import {
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
 import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
-import type { AgentId, ConversationId } from "@bluechip/domain/Ids"
-import { Caller } from "@bluechip/domain/tools/Caller"
+import { type AgentId, type ConversationId, MessageId } from "@bluechip/domain/Ids"
+import { Caller, type UntrustedSource } from "@bluechip/domain/tools/Caller"
 import { riskOf } from "@bluechip/domain/tools/Risk"
+import { RESEARCH_TOOL } from "@bluechip/domain/tools/Toolkit"
 import * as AgUi from "effect/ai/AgUi"
 import type * as AgUiSchema from "effect/ai/AgUiSchema"
 import { defaultIdGenerator, IdGenerator } from "effect/ai/IdGenerator"
@@ -31,8 +32,10 @@ import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Queue from "effect/Queue"
+import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { typeid } from "typeid-js"
 import { type SlotKind, Slots } from "../../platform/slots/Slots.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
 import {
@@ -56,6 +59,7 @@ import { AssistantToolkit } from "./AssistantTools.ts"
 import { Budgets } from "./Budgets.ts"
 import { type CardInput, Cards } from "./Cards.ts"
 import { Conversations } from "./Conversations.ts"
+import { RunStops } from "./RunStops.ts"
 import { Titles } from "./Titles.ts"
 import { promptOf, research, storedParts, toolCards, usageOf } from "./Transcript.ts"
 
@@ -102,17 +106,18 @@ export class Assistant extends Context.Service<Assistant, {
    * Starts a turn: checks the thread is the user's and not busy, applies `resume` answers to cards, stores the user's
    * message and returns the run's events. `BadRequest` before anything is stored when the input can't run; a message
    * while bluechip has switched the assistant off is `Paused`, and one past the plan's turns for today `LimitReached`
-   * (a run counts once, by its id), neither stored. A run still storing a turn that was stopped (cancelled, or its client gone) is waited for, not refused.
+   * (each message counts once, whatever run id the client sends), neither stored. A run still storing a turn that was
+   * stopped (cancelled, or its client gone) is waited for, not refused.
    */
   readonly run: (
     owner: Owner,
     input: AgUiSchema.RunAgentInput
   ) => Effect.Effect<Stream.Stream<AgUiSchema.Event>, HttpApiError.BadRequest | LimitReached | Paused>
-  /** Stops a run of the user's: the round in progress is stored as far as it got. */
+  /** Stops a run of the user's, on whichever runner runs it: the round in progress is stored as far as it got. */
   readonly cancel: (owner: Owner, runId: string) => Effect.Effect<void, NotFound>
   /**
-   * Deletes one of the user's conversations. A run going in it is stopped as if cancelled and waited for while it
-   * stores what it got to, and no new run starts in it meanwhile.
+   * Deletes one of the user's conversations. A run going in it, on any runner, is stopped as if cancelled and waited
+   * for while it stores what it got to, and no new run starts in it meanwhile.
    */
   readonly deleteConversation: (owner: Owner, conversationId: string) => Effect.Effect<void, NotFound>
 }>()("@bluechip/server/Assistant") {
@@ -133,6 +138,7 @@ export class Assistant extends Context.Service<Assistant, {
       const titles = yield* Titles
       const toolkit = yield* AssistantToolkit
       const analytics = yield* Analytics
+      const stops = yield* RunStops
       const money = (yield* ChainDeployment).network === "base" ? "real" as const : "paper" as const
       const runs = new Map<string, Run>()
       const deleting = new Set<ConversationId>()
@@ -155,13 +161,34 @@ export class Assistant extends Context.Service<Assistant, {
         readonly stopped: Deferred.Deferred<Stopped>
       }): Stream.Stream<AgUiSchema.Event> => {
         const { conversationId, input } = context
+        const untrusted = Ref.makeUnsafe<UntrustedSource | null>(null)
+        // Each tool call, once the round's stream has been read up to it: a tool's handler starts while the parts
+        // before its call may still be on their way here, and a web search among them must count.
+        const reached = new Map<string, Deferred.Deferred<void>>()
+        const reach = (toolCallId: string) => {
+          const known = reached.get(toolCallId)
+          if (known !== undefined) return known
+          const made = Deferred.makeUnsafe<void>()
+          reached.set(toolCallId, made)
+          return made
+        }
+        // The cards each tool call made in the round going on, by the call: a round stopped before a call's result
+        // arrived still stores and shows them.
+        const madeByTools = new Map<string, ReadonlyArray<Card>>()
         const caller = {
           id: owner.id,
           account: owner.account,
           conversationId,
           messageId: context.userMessage.id,
           // A chat platform's trades say so: the assistant in a chat is a channel.
-          source: context.surface === "web" ? "assistant" as const : "channel" as const
+          source: context.surface === "web" ? "assistant" as const : "channel" as const,
+          untrustedBefore: (toolCallId: string | undefined) =>
+            toolCallId === undefined ?
+              Ref.get(untrusted) :
+              Effect.andThen(Deferred.await(reach(toolCallId)), Ref.get(untrusted)),
+          readUntrusted: (source: UntrustedSource) => Ref.update(untrusted, (first) => first ?? source),
+          made: (toolCallId: string, made: ReadonlyArray<Card>) =>
+            Effect.sync(() => void madeByTools.set(toolCallId, made))
         }
         const waiting: Array<Card> = []
         // The turn as LLM analytics tells it: one trace (the run), a generation per round, a span per tool call.
@@ -260,16 +287,24 @@ export class Assistant extends Context.Service<Assistant, {
             const parts: Array<Response.AnyPart> = []
             const shown = new Map<string, ReadonlyArray<Card>>()
             let failure: unknown = undefined
+            madeByTools.clear()
 
             const events = models.converse(LanguageModel.streamText({ prompt, toolkit })).pipe(
               Stream.provideService(Caller, caller),
               Stream.tap((part) =>
-                Effect.sync(() => {
-                  parts.push(part)
-                  for (const { card, toolCallId } of toolCards([part])) {
-                    shown.set(toolCallId, [...(shown.get(toolCallId) ?? []), card])
-                  }
-                })
+                Effect.andThen(
+                  Effect.sync(() => {
+                    parts.push(part)
+                    for (const { card, toolCallId } of toolCards([part])) {
+                      shown.set(toolCallId, [...(shown.get(toolCallId) ?? []), card])
+                    }
+                  }),
+                  part.type !== "tool-call" ?
+                    Effect.void :
+                    part.name === RESEARCH_TOOL ?
+                    caller.readUntrusted("webSearch") :
+                    Deferred.succeed(reach(part.id), undefined)
+                )
               ),
               Stream.interruptWhen(Deferred.await(context.stopped)),
               Stream.catch((error) => {
@@ -301,16 +336,21 @@ export class Assistant extends Context.Service<Assistant, {
               const model = metadata?.type === "response-metadata" && metadata.modelId !== undefined ?
                 metadata.modelId :
                 models.conversationModel
-              const usage = usageOf(parts)
+              const usage = usageOf(parts, prompt)
               const latencyMs = (yield* Clock.currentTimeMillis) - startedAt
               const spanId = `${traceId}:round-${step}`
               const stopReason = parts.find((part) => part.type === "finish")
+              const errorKind = failure === undefined ? undefined : modelErrorKind(failure)
+              // Every round counts, cut off or not: what a round stopped before its end used is estimated (`usageOf`),
+              // so stopping a turn early never makes it free.
               const generation = {
                 $ai_trace_id: traceId,
                 $ai_span_id: spanId,
                 $ai_parent_id: traceId,
                 $ai_session_id: conversationId,
-                $ai_stop_reason: stopReason?.type === "finish" ? stopReason.reason : undefined,
+                $ai_stop_reason: stopReason?.type === "finish" ? stopReason.reason : stopped ?? undefined,
+                $ai_is_error: errorKind !== undefined,
+                $ai_error: errorKind,
                 $ai_tools: parts.flatMap((part) => part.type === "tool-call" ? [part.name] : []),
                 surface: context.surface,
                 agent_id: context.agentId ?? undefined,
@@ -322,34 +362,15 @@ export class Assistant extends Context.Service<Assistant, {
                 latencyMs
               }
               traced.rounds = step
-              if (stopReason !== undefined) yield* budgets.record(owner, model, usage, "chat", generation)
+              yield* budgets.record(owner, model, usage, "chat", generation)
               const llm = { model, feature: "chat" }
               yield* recordMetric(LlmDuration, latencyMs, {
                 ...llm,
                 outcome: failure === undefined ? "ok" : "error"
               })
-              if (failure !== undefined) {
-                const kind = modelErrorKind(failure)
-                traced.error = kind
-                yield* count(LlmErrors, { ...llm, kind })
-                // A call that failed costs nothing in the budget, but LLM analytics sees it.
-                const { $ai_input, $ai_output_choices, latencyMs: _, ...known } = generation
-                yield* analytics.capture(owner.id, {
-                  _tag: "$ai_generation",
-                  ...known,
-                  $ai_span_name: "chat",
-                  $ai_model: model,
-                  $ai_provider: "anthropic",
-                  $ai_input_tokens: usage.inputTokens,
-                  $ai_output_tokens: usage.outputTokens,
-                  $ai_cache_read_input_tokens: usage.cacheReadTokens,
-                  $ai_cache_creation_input_tokens: usage.cacheWriteTokens,
-                  $ai_latency: latencyMs / 1000,
-                  $ai_is_error: true,
-                  $ai_error: kind,
-                  $ai_total_cost_usd: 0,
-                  ...(analytics.capturesText ? { $ai_input } : {})
-                }, { id: spanId })
+              if (errorKind !== undefined) {
+                traced.error = errorKind
+                yield* count(LlmErrors, { ...llm, kind: errorKind })
                 yield* analytics.capture(owner.id, { _tag: "assistant_error", kind: "model_error" }, { id: spanId })
               }
               for (const part of parts) {
@@ -377,7 +398,16 @@ export class Assistant extends Context.Service<Assistant, {
                 }, { id: part.id })
               }
 
-              const fromTools = toolCards(parts)
+              // A tool cut off by a stop after it made its cards (a trade's): its result never arrived, but its cards
+              // are stored and shown, with their call, like any tool's.
+              const answered = new Set(parts.flatMap((part) => part.type === "tool-result" ? [part.id] : []))
+              const fromTools = [
+                ...toolCards(parts),
+                ...[...madeByTools].flatMap(([toolCallId, made]) =>
+                  answered.has(toolCallId) ? [] : made.map((card) => ({ toolCallId, card }))
+                )
+              ]
+              const unanswered = fromTools.filter(({ toolCallId }) => !answered.has(toolCallId))
               // A later round only starts after tools ran, so nothing was changed only if this first round ran none.
               const unchanged = step === 1 && !parts.some((part) => part.type === "tool-result")
               const unavailable = unchanged ? UNAVAILABLE : UNAVAILABLE_LATER
@@ -420,7 +450,10 @@ export class Assistant extends Context.Service<Assistant, {
                 })
               }
               waiting.push(...fromTools.map(({ card }) => card).filter(isPending))
-              const extraEvents = extras.map((card) => cardEvent(null, card))
+              const extraEvents = [
+                ...unanswered.map(({ card, toolCallId }) => cardEvent(toolCallId, card)),
+                ...extras.map((card) => cardEvent(null, card))
+              ]
 
               if (failure !== undefined) {
                 yield* count(AssistantTurns, { surface: context.surface, outcome: "error" })
@@ -481,6 +514,12 @@ export class Assistant extends Context.Service<Assistant, {
             -1 :
             thread.messages.findIndex((message) => message.id === summary.throughMessageId)
           const sent = thread.messages.slice(after + 1)
+          // What the prompt carries from outside bluechip: pages an earlier web search read, or agents' journals.
+          const searched = sent.some((message) =>
+            message.parts.some((part) => part.type === "toolResult" && part.name === RESEARCH_TOOL)
+          )
+          const journaled = remembered.recalled.some((hit) => hit.kind === "journal")
+          if (searched || journaled) yield* Ref.set(untrusted, searched ? "webSearch" : "journal")
           const system = systemPrompt({
             surface: context.surface,
             money,
@@ -535,7 +574,9 @@ export class Assistant extends Context.Service<Assistant, {
         const conversation = yield* conversations.owned(owner, input.threadId).pipe(
           Effect.mapError(() => new HttpApiError.BadRequest({}))
         )
-        if (runs.has(input.runId) || deleting.has(conversation.id)) return yield* new HttpApiError.BadRequest({})
+        if (runs.has(input.runId) || deleting.has(conversation.id) || (yield* stops.isClosing(conversation.id))) {
+          return yield* new HttpApiError.BadRequest({})
+        }
         const active = [...runs.values()].find((other) => other.conversationId === conversation.id)
         if (active !== undefined) {
           // A reconnect right after the client dropped finds the cut-off turn still storing: wait for it.
@@ -580,17 +621,26 @@ export class Assistant extends Context.Service<Assistant, {
             Effect.forkIn(scope)
           )
         if (!(yield* Deferred.await(holding))) return yield* new HttpApiError.BadRequest({})
-        // A turn counts once, by its run, before its message is stored: past the plan's turns, nothing is.
-        yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: input.runId }).pipe(
+        // A turn counts once, by the message it stores (its id made here, never the client's run id, which a client
+        // could send again), before that message is stored: past the plan's turns, nothing is.
+        const messageId = MessageId.make(typeid("message").toString())
+        yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: `message:${messageId}` }).pipe(
           Effect.onError(() => Deferred.succeed(done, undefined))
         )
 
         const userMessage = yield* conversations.append(conversation.id, {
+          id: messageId,
           role: "user",
           parts: [{ type: "text", text: userText }]
         }).pipe(Effect.onError(() => Deferred.succeed(done, undefined)))
         const stopped = yield* Deferred.make<Stopped>()
         runs.set(input.runId, { userId: owner.id, conversationId: conversation.id, stopped, done })
+        yield* stops.started({
+          runId: input.runId,
+          userId: owner.id,
+          conversationId: conversation.id,
+          stop: Effect.asVoid(Deferred.succeed(stopped, "cancelled"))
+        })
 
         // The turn feeds a queue the response reads, so a client that goes away stops the turn instead of
         // interrupting it halfway through storing a round.
@@ -607,19 +657,19 @@ export class Assistant extends Context.Service<Assistant, {
         }).pipe(
           Stream.runIntoQueue(events),
           Effect.ensuring(
-            Effect.andThen(Effect.sync(() => runs.delete(input.runId)), Deferred.succeed(done, undefined))
+            Effect.sync(() => runs.delete(input.runId)).pipe(
+              Effect.andThen(stops.ended(input.runId)),
+              Effect.andThen(Deferred.succeed(done, undefined))
+            )
           ),
           Effect.forkIn(scope)
         )
         return Stream.fromQueue(events).pipe(Stream.ensuring(Deferred.succeed(stopped, "disconnected")))
       })
 
+      // The run may be going on another runner: the stop reaches it through Valkey.
       const cancel = Effect.fn("Assistant.cancel")(function*(owner: Owner, runId: string) {
-        const active = runs.get(runId)
-        if (active === undefined || active.userId !== owner.id) {
-          return yield* new NotFound({ resource: "run", id: runId })
-        }
-        yield* Deferred.succeed(active.stopped, "cancelled")
+        if (!(yield* stops.stop(owner.id, runId))) return yield* new NotFound({ resource: "run", id: runId })
       })
 
       const deleteConversation = Effect.fn("Assistant.deleteConversation")(
@@ -628,17 +678,18 @@ export class Assistant extends Context.Service<Assistant, {
           deleting.add(conversation.id)
 
           yield* Effect.gen(function*() {
+            // This runner's runs in it are waited for to the end; another runner's, through `RunStops`.
             for (const active of runs.values()) {
               if (active.conversationId !== conversation.id) continue
               yield* Deferred.succeed(active.stopped, "cancelled")
               yield* Deferred.await(active.done)
             }
-            yield* conversations.remove(owner, conversation.id)
+            yield* stops.closing(conversation.id, conversations.remove(owner, conversation.id))
           }).pipe(Effect.ensuring(Effect.sync(() => deleting.delete(conversation.id))))
         }
       )
 
       return Assistant.of({ run, cancel, deleteConversation })
     })
-  )
+  ).pipe(Layer.provide(RunStops.layer))
 }

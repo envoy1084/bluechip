@@ -57,6 +57,34 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_own_trade"
         assert.deepStrictEqual(replayed._tag === "SignatureRejected" && replayed.reason, "challenge")
       }))
 
+    it.effect("a trade of yours on the local bundler: its gas priced as on Base, not at the chain's 1 gwei tip", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        yield* devnet.fund(user.account, "USDC", 100_000_000n)
+        const request = yield* user.client.trades.prepare({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            symbol: "NVDA",
+            side: "buy",
+            amount: { usdc: Usdc.make(10_000_000n) }
+          }
+        })
+
+        yield* user.client.trades.confirm({
+          params: { id: request.id },
+          payload: { credential: user.passkey.assert(request.options["challenge"] as string) }
+        })
+        const settled = yield* (yield* EventLog).read({ userId: user.id, types: ["IntentSettled"], limit: 1 }).pipe(
+          Effect.repeat({ until: (events) => events.length > 0, schedule: Schedule.spaced("250 millis"), times: 40 })
+        )
+
+        // Setting the account up and buying is under a million gas: at Base's fees, cents; at a 1 gwei tip, dollars.
+        const gasUsd = settled.map(({ event }) => event._tag === "IntentSettled" ? event.gasUsd : -1)[0]!
+        assert.isTrue(gasUsd > 0 && gasUsd < 0.1, `gas cost $${gasUsd}`)
+      }))
+
     it.effect("two trades prepared before either is signed, signed last first: both fill", () =>
       Effect.gen(function*() {
         const devnet = yield* Devnet

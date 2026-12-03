@@ -41,10 +41,9 @@ function useLiveActions(): ReadonlySet<NotificationAction> {
 
 /**
  * The bell in every page's top bar, with how many you haven't read. Its panel lists the latest, today's then earlier,
- * unread ones marked; opening one reads it and goes to its page (an approval opens the approvals sheet, `onReview`,
- * where you are). Mark all read, and a link to notification settings.
+ * unread ones marked; opening one reads it and goes to its page (Review on an approval goes to the approvals page). Mark all read, and a link to notification settings.
  */
-export function NotificationBell({ onReview }: Readonly<{ onReview: () => void }>) {
+export function NotificationBell() {
   const unread = useAtomValue(unreadCountAtom)
   const count = AsyncResult.isSuccess(unread) ? unread.value.count : 0
   const notifications = useAtomValue(notificationsAtom)
@@ -59,7 +58,7 @@ export function NotificationBell({ onReview }: Readonly<{ onReview: () => void }
 
   const review = () => {
     setOpen(false)
-    onReview()
+    void navigate({ to: "/approvals" })
   }
 
   return (
@@ -144,10 +143,10 @@ export function NotificationBell({ onReview }: Readonly<{ onReview: () => void }
                           track({ _tag: "notification_opened", kind: notification.kind, from: "bell" })
                           setOpen(false)
                           await markRead()
-                          // An approval still waiting opens where you are; one already handled shows its page.
+                          // An approval still waiting goes to the approvals; one already handled shows its page.
                           if (approval && live.has("review")) {
                             track({ _tag: "approval_opened", entry: "bell" })
-                            return onReview()
+                            return navigate({ to: "/approvals" })
                           }
                           if (notification.link !== null) {
                             await navigate({ href: notification.link })

@@ -75,7 +75,9 @@ export function MemoryCard({ card, onCard }: Readonly<{ card: Extract<Card, { _t
       problem={answer.problem}
       onConfirm={answer.confirm}
       onDismiss={answer.dismiss}
-      link={<ButtonLink variant="ghost" render={<Link to="/memory" />}>See what bluechip remembers</ButtonLink>}
+      link={
+        <ButtonLink variant="ghost" render={<Link to="/settings/memories" />}>See what bluechip remembers</ButtonLink>
+      }
     />
   )
 }

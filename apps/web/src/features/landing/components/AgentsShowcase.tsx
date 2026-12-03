@@ -22,7 +22,7 @@ export function AgentsShowcase() {
                   <span className="grid content-center justify-items-start gap-1.5">
                     <b className="text-body font-semibold">{template.label}</b>
                     <span className="text-label text-g-600">{template.promise}</span>
-                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-caption font-semibold text-blue">
+                    <span className="inline-flex h-[18px] items-center rounded-full bg-blue-50 px-1.5 text-caption-sm font-semibold text-blue">
                       {template.rule}
                     </span>
                   </span>

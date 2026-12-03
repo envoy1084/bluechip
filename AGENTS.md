@@ -10,9 +10,9 @@ file before changing anything, then load the [skills](#skills) that match the ta
    software passkey
 3. [Validation](#validation)
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
-5. [Domain guides](#domain-guides): trades and intents, venues and routes, gas and sending, lanes, the chain watch,
-   the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the contracts,
-   automations, plans, limits and switches, notifications, telemetry, product analytics
+5. [Domain guides](#domain-guides): trades and intents, units, venues and routes, gas and sending, lanes, the chain
+   watch, the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the
+   contracts, automations, plans, limits and switches, notifications, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -47,10 +47,11 @@ more detail:
   switches (`plans/`), the rules (`policies/`), automations, events, notifications and the wording the assistant and
   the app share.
 - **`packages/chain`**: `ChainClient` (viem); each network's `Deployment` (`deployments/`: USDC, EntryPoint, the
-  exchange, every stock with its feed and pool, bluechip's contracts, the explorer; `local` is Base's, `sepolia`
-  paper's), read through `ChainDeployment` (from `NETWORK`), never module constants; shared ABIs; the account's owners
-  and recovery sessions (`account/`); the exchange's candidate routes, the aggregators' calldata checks, route gas
-  shapes and fills (`market/`); in `policies/`, each network's catalog built from its deployment
+  exchange, every stock with its pool and its price (a Chainlink feed or an `IPriceSource`), each token's and feed's
+  decimals, bluechip's contracts, the explorer; `local` is Base's, `sepolia` paper's), read through `ChainDeployment`
+  (from `NETWORK`), never module constants; the units at the chain's edge (`Units.ts`); shared ABIs; the account's
+  owners and recovery sessions (`account/`); the exchange's candidate routes, the aggregators' calldata checks, route
+  gas shapes, fills and prices (`market/`); in `policies/`, each network's catalog built from its deployment
   (`CatalogConfig.ts`: `catalogInit`, its address `catalogOf`), an agent's `TradeGuard` configuration from its spec
   (`AgentConfig.ts`: `agentInit`, `packAgentConfig`, `agentConfigPointer`), the rules' encodings (`Rules.ts`),
   sessions, simulation, refusals and usage; Circle's paymaster (`gas/`); `DevChain` cheatcodes for the local fork.
@@ -140,7 +141,8 @@ live in `deploy/` ([Deploy](#deploy)). Copy each `.env.example` to `.env.local`:
 Then `pnpm dev` runs Postgres (databases `bluechip`, `bluechip_engine` and their tests'), PgBouncer (6432), Valkey
 (6379) and an S3-compatible store (9000, SeaweedFS's gateway: MinIO no longer publishes images), the local chain (the devnet on Anvil, 8545, no RPC; its feeds and pools follow the
 server's market prices every 15 s, and its state carries over between runs in `.data/devnet/`), the Alto bundler
-(4337), migrations, then the server (8080), the web app (3000) and the component kit (4000). Ctrl+C stops everything;
+(4337), migrations, then the server (8080; on the devnet without KyberSwap and 0x, whose stand-ins there can't run
+their live routes), the web app (3000) and the component kit (4000). Ctrl+C stops everything;
 `pnpm dev:stop` stops anything left running (`--all` stops Postgres too).
 
 | Flag                       | Effect                                                 |
@@ -292,14 +294,14 @@ into `packages/ui` (and the kit), not into a second copy here. Its libraries, ea
 | Library                   | Used for                                                                                                                                                                                                                                                  |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@tanstack/react-form`    | Every form, validated by the domain's Effect schemas (no hand-written checks beside them)                                                                                                                                                                 |
-| `@tanstack/react-hotkeys` | Shortcuts: ⌘K opens the command palette, G then A, P or S goes to agents, portfolio or stocks, A and D approve or decline the newest approval, ⌘Enter saves the automation editor; each is named in `meta` so the palette lists it                        |
+| `@tanstack/react-hotkeys` | Shortcuts: ⌘K opens the command palette, G then A, P or S goes to agents, portfolio or stocks, A and D approve or decline the newest approval on the approvals page, ⌘Enter saves the automation editor; each is named in `meta` so the palette lists it  |
 | `@tanstack/react-pacer`   | Debouncing and throttling: a live check or a preview that waits for typing to settle                                                                                                                                                                      |
 | `usehooks-ts`             | Small browser hooks: `useInterval`, `useTimeout`, `useIntersectionObserver`                                                                                                                                                                               |
 | `@tanstack/react-virtual` | A long list renders only the rows near the screen (the audit log, activity, the security log, a long chat, an automation's runs); `hooks/usePageTop.ts` gives the window virtualizer its `scrollMargin` and measures it again when content above it loads |
 
 Imports flow one way: shared → `features` → `routes`. Features never import each other or routes, and shared code
 never imports features. When a screen shows another feature's piece, its route composes them, passing the piece in as
-a prop (the agent page's trade and activity sections, the home page's approvals bell, the app frame's sidebar).
+a prop (the agent page's trade and activity sections, the app frame's sidebar and notifications).
 
 Every route names its page in `head()` with `pageHead` (`lib/seo/`): `Portfolio | bluechip`, a public page's canonical
 URL and its social image. Only production's public pages (landing, help, legal) are indexed; signed-in pages, paper
@@ -390,20 +392,37 @@ decided and how it ended.
   (Base isn't answering), `cash` and `shares` (what it needs is held for another of the account's trades in flight,
   `Reservations`) and `sponsoredGas` (the month's sponsored gas is spent and the gas setting doesn't pay from cash).
 - A plan of several trades (an automation's run) is one batch (`batch_id`) in waves (`waves` in
-  `packages/domain/src/intents/Batch.ts`, one leg per stock, since `TradeGuard` judges each stock's net move): the
-  desk sends a wave's legs in one operation, after the plan's earlier waves, and decides them one by one when the
-  batch as a whole doesn't pass; approving one of a batch prepares its other waiting legs for the same signature.
+  `packages/domain/src/intents/Batch.ts`, one leg per stock, since `TradeGuard` judges each stock's net move, up to 8
+  trades within the agent's most at once): the desk sends a wave's legs in one operation, after the plan's earlier
+  waves, routing the splits that gain least as single routes when the wave would pass `TradeGuard`'s 8 venue calls
+  (`unsplitFor`), and decides them one by one when the batch as a whole doesn't pass; approving one of a batch prepares
+  its other waiting legs for the same signature. Chat shows a wave's trades as one card.
 - Your own trades and approvals are prepared for your passkey and sent by `Trades` (`POST /api/trades/route` previews
   the route and gas before Face ID). Several asked for together are one plan (`Intents.createPlan`, the assistant's
   `proposeTrades`): yours one operation for one signature, sells first; an agent's in waves. A switch the assistant
   proposes is its sale plus a buy of the other stock with the least the sale brings, so the ledger counts two plain
-  trades. Each owner operation takes a nonce key of its own (Kernel's last two key bytes), so operations prepared before
+  trades. A switch leg (an agent's, or one you approve) goes as one trade, stock for stock (`trades.switch_to`), and
+  fills as two (`TradeLedger.settle`): a sale at the sale's reference price and a buy of what arrived for the same
+  dollars, the switch's costs on the buy and its gas on the sale. Each owner operation takes a nonce key of its own (Kernel's last two key bytes), so operations prepared before
   any is signed never collide.
 - Before an operation is signed, the cash or shares it needs are held in `Reservations` (read on chain, less every
-  other live hold of the account, each until a time); a hold is released at the receipt or a refusal.
+  other live hold of the account, each until a time); a hold is released at the receipt or a refusal. An agent's
+  operation holds under its first intent; one you signed (your trades, a withdrawal) under its signing request, as it is
+  sent, whatever the agents hold (`force`), so their lanes wait for it.
 
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
+
+### Units
+
+The app counts USDC in 6 decimals, shares in 8 and prices in USD × 1e8 per share (`packages/domain/src/market/Units.ts`),
+whatever a chain's tokens and feeds use. Each `Deployment` declares its decimals (`usdcDecimals`, each stock's
+`decimals` and its feed's, each hop token's and its feed's), and `packages/chain` scales between the two where it reads
+or writes the chain (`Units.ts`: `toRaw`, `fromRaw`, `scale`): balances, quotes and routes, calls and minimum outs,
+fills, deposits, withdrawals, feeds and sources, the catalog and an agent's cash and share limits. Rounding takes the
+safe side: what the account sends and a limit round down, a minimum out rounds up, a balance or a fill read rounds
+down, what counts against a limit rounds up. A hop token (WETH, cbBTC) has no unit of the app's: a path's middle
+amounts stay the chain's. Never write `10n ** 6n` or a feed's 8 for a chain amount anywhere else.
 
 ### Venues and routes
 
@@ -454,13 +473,30 @@ against the month; an agent's `trade` follows your gas setting (`payerFor`):
   change the setting (`Forbidden` for a mode the plan or deployment doesn't offer: Circle's paymaster is Base only,
   `CIRCLE_PAYMASTER`, so paper money offers sponsored only).
 - **Costs** are pure (`packages/domain/src/gas/Costs.ts`): `maxCostWei` (limits times max fee, the L1 fee and 8% when
-  sponsored), `costWei` from the receipt (a sponsored receipt's `actualGasCost` is 0, so it is priced from the bundle)
-  and `usdOfWei`. An agent's own gas budget (the `gasBudget` rule, ETH a day) is a separate, onchain cap.
+  sponsored, what a hold takes) and `operationCost`, what an included operation was charged and to whom, from the payer
+  decided when it was sent (`user_operations.payer`, never guessed from the receipt) and how the deployment sponsors:
+  Alchemy's bundler, the operation's share of settling the bundle plus Alchemy's 8%; Alchemy's paymaster, its
+  `actualGasCost` plus 8%; Circle's paymaster, the USDC it took (`circleUsdcOf`, from the operation's transfers); nothing
+  sponsoring (`GAS_SPONSORSHIP=none`, local), the account's own ETH, recorded as payer `account` and on no meter.
+  `GasPolicy.record` prices and books it and returns it, so the ledger and `IntentSettled` read the same cost; ETH's
+  price is read with retries (`ethPriceOrNull`), and a charge whose dollars still aren't known is booked from Alchemy's
+  bill. The ledger keeps every trade's gas and who paid (`trades.gas_paid_by`), and performance counts only gas the
+  person paid. An agent's own gas budget (the `gasBudget` rule, ETH a day) is a separate, onchain cap.
+- **Alchemy's bill** (`GasBilling`, hourly in `control`, with `ALCHEMY_ACCESS_KEY`, an access key for the Gas Manager
+  Admin API): the policy's sponsorships of the last three days, each mined one's `confirmedTotalUsd` written to
+  `user_operations.billed_usd` beside what bluechip worked out; an operation over a tenth (and a cent) apart is logged
+  and counted (`bluechip.gas.billing_drift`), and `bluechip.gas.billed` sums the bill.
 - **`Sender`** (`modules/sending/`) is the only way an operation leaves: the `user_operations` row is written first (a
   hash already there is never sent again); while the bundler is unhealthy (`Bundlers.healthy`) only `safety` goes
   out; agents' and automations' operations wait their turn at `SEND_RATE`; at most 4 of an account are in flight
-  (`IN_FLIGHT_PER_ACCOUNT`, waiting up to `SEND_SLOT_WAIT` before failing as `noSlot`); a dropped operation is sent
-  again once with fresh fees. `Sender.follow` reads the receipt (`Receipts.await`) and its true cost becomes `GasPaid`.
+  (`IN_FLIGHT_PER_ACCOUNT`, counted under an advisory lock on the account, waiting up to `SEND_SLOT_WAIT`, and never
+  past 30 s before the operation's swaps' deadline, before failing as `noSlot`, when an agent's legs are decided again);
+  a dropped operation is sent again once with fresh fees. `Sender.follow` reads the receipt (`Receipts.await`, up to
+  `RECEIPT_WAIT`) and its true cost becomes `GasPaid`; an operation is dropped only once it is proven gone
+  (`Receipts.gone`: the bundler doesn't hold it and its nonce is still free or another operation's), and a slow or
+  unreadable receipt keeps it pending (`bluechip.user_ops.unresolved`). Holds (cash, shares, gas) last
+  `Sender.holdFor`: the slot wait, the receipt wait and 5 minutes; a gas hold is priced at the market's fees with its
+  L1 fee (`GasPolicy.maxUsd`), and an agent's trade waits as `unavailable` while ETH's price can't be read.
 
 ### Lanes
 
@@ -481,7 +517,8 @@ is written once each through `ChainFacts`, as a `chain_events` row (partitioned 
 - **`ChainWatch`**: a `control` singleton holding one WebSocket (`BASE_WS_URL`): USDC `Transfer` logs to the accounts'
   addresses (`CHUNK_SIZE` a subscription) and `RecoveryDelayPolicy`'s events. USDC from outside bluechip
   (`isOwnCounterparty`, and not the account's own operation) is also `DepositReceived`. A session subscribes, then
-  backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; new accounts join within seconds; a removed
+  backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; every 30 s it sweeps the blocks since its
+  cursors the same way and moves them only over what a sweep read; new accounts join within seconds; a removed
   log deletes its row and writes `ChainFactReverted`.
 
 Tests run the watch on the devnet over Anvil's `ws://` (`CONFIRMATIONS=0`), and a reorganisation (`anvil_reorg`) only
@@ -533,15 +570,17 @@ the chain, Alto and the server ahead together, as the due recovery's test does.
 
 ### Ledger and performance
 
-Every fill goes to the ledger (`apps/server/src/modules/ledger/`) from `TradeLedger.settle`: its costs (the pool's
-fee, slippage against the trade's Chainlink reference, gas from the receipt), then its stock's lots rebuilt FIFO from
+Every fill goes to the ledger (`apps/server/src/modules/ledger/`) from `TradeLedger.settle`: its costs (its route's
+pools' fees, compounded per hop and weighted per leg (`routeFeePips`; an aggregator's leg counts none), slippage against the trade's Chainlink reference, gas from the receipt), then its stock's lots rebuilt FIFO from
 that stock's fills and adjustments (`replay` in `packages/domain/src/ledger/Lots.ts`), then the day's `pnl_daily` rows.
 The ledger is always a replay, so backfill and repair are the same code (`Ledger.repair`, at startup and hourly).
 
 `Reconciliation` compares an account's balances on chain with its ledger a minute after the chain watch sees its money
 move (`ReconcileOnEvents`), and every account's once a day (`ReconcileSweep`): USDC the watch saw arrive from outside
 (`DepositReceived`) is a deposit (the `deposit` notification), anything else is a flagged adjustment with a
-`balanceUnexplained` alert (`RECONCILE_ENABLED=false` turns the sweep off; tests call `check` and `runDue` per user). `Performance` reads it all for the
+`balanceUnexplained` alert (`RECONCILE_ENABLED=false` turns the sweep off; tests call `check` and `runDue` per user). The
+USDC Circle's paymaster takes for gas is no fill's (`TradeLedger.receiptsOf` leaves its transfers out) and is taken off
+the expected cash from `user_operations` paid `usdc`. `Performance` reads it all for the
 API, the pages and the assistant's read tools. Never compute profit, cost basis or costs anywhere else.
 
 ### Agents and rules
@@ -559,6 +598,21 @@ state, and Namera its trade count and gas budget (`usageKey`), so a renewal keep
 today. Removing
 an agent deletes its automations and its expiry pauses them, in the transaction of the agent's change
 (`AgentStore.save`).
+
+Every session records the contracts it was locked with (`agent_sessions`: `contracts_version`, `trade_guard`,
+`standard_rules`, `session_hook`; `SessionContracts`, read with `contractsOf`), and everything read about it goes there,
+never to the deployment's current ones: its usage (`readUsage`, `readSpent`), simulation as the agent
+(`simulateAsAgent`), refusals (`refusalOf`, `refusalFrom`) and rebuilding its Namera session (`nameraSession`). A
+deployment lists its contract versions by label (`Deployment.contracts`: `current`, `versions`; `currentContracts`,
+`sessionContracts`), and only `current` compiles new locks, changes and renewals.
+
+**Moving agents to new contracts.** The guard and its plug-ins are immutable, so a new version is new addresses (a
+`versions` entry, then `current`), and an agent moves only when its owner signs a new session: its next change or
+renewal compiles against `current`, swapping the guard in both slots. Until then the agent reports
+`upgrade: { from, to }` and the change review says "Moves it to the latest rules engine". A new guard starts with empty
+ledgers, so a move waits for the next UTC day once the agent has spent today (`Conflict` `upgradeWaitsForTomorrow`,
+checked when the change or renewal is prepared and again when it is sent), and the weekly loss ledger (`slippageBudget`)
+starts over with the owner's signature. A later guard can read its predecessor's ledgers if that's ever wanted.
 
 To add a policy:
 
@@ -595,7 +649,9 @@ account's owner signs:
   `CHAINLINK` or `SOURCE`, market hours `ALWAYS` or `US_EQUITY`) and its venues (adapter, target, settings). Listing a
   stock or a venue, or another chain, is a new catalog.
 - **A price source** (`IPriceSource`): prices an asset Chainlink doesn't (Pyth, Data Streams, a pool's average). An
-  operation may start with its `update` calls.
+  operation may start with its `update` calls: the executor asks `PriceReports` (`modules/market/`, a port with only a
+  test layer until a pull oracle is listed, read with `Effect.serviceOption`) for each sourced price the agent reads
+  and prepends them (`priceUpdateCalls`).
 - **A venue adapter** (`IVenue`, `venues/`): reads one **leg**, up to `MAX_SETUP` (3) setup calls then a call to the
   venue, into what it trades, checking that it pays the account and asks a minimum out, and lists any allowance its
   setup gives other than by ERC-20 `approve` (Permit2's). Slipstream (single pools and paths, transparent), Kyber and
@@ -626,7 +682,9 @@ To add:
    `test/unit/calls/`, a fork test of a real route (`test/fork/`), then a catalog listing it. `TradeGuard` doesn't
    change.
 2. **A price source.** An `IPriceSource` (USD × 1e18 per whole token, when it was updated, whether its market is open),
-   listed as an asset's `SOURCE` in a catalog.
+   given as the stock's `price: { source }` in the deployment, which the catalog lists as `SOURCE`; reference prices
+   read it (`readPrices`), and a closed market reads as paused. A source that needs signed reports needs its
+   `PriceReports` adapter.
 3. **A stock, or a chain.** A new catalog (`PaperDeploy` publishes paper's, which `contracts record` writes to
    `Sepolia.ts`; `Catalogs.addressOf` says where a catalog is). Agents move to it by their owner's change.
 4. **A rule.** As [agents and rules](#agents-and-rules) says.
@@ -650,11 +708,13 @@ To add a trigger, condition or action:
    or `ACTIONS` (`Automation.ts`); the stored unions and the API's catalog follow.
 2. **Runtime.** A trigger needs its watcher to produce it: schedule, price, portfolio or news in
    `apps/server/src/modules/automations/watchers/`, keeping its memory in `WatchState`; a new kind of watcher is wired
-   in `roles/Control.ts` (and its service in `roles/Features.ts`). Schedules are claimed with `SKIP LOCKED` on every runner (`claimDue`), portfolio automations are
+   in `roles/Control.ts` (and its service in `roles/Features.ts`). Schedules are claimed with `SKIP LOCKED` on every runner (`claimDue`), each started before its claim moves it on, portfolio automations are
    re-checked when the account's money moves (`PortfolioTriggers`, from the event log) and swept every 5 minutes, a run
-   waits out its jitter (`jitterSeconds`, `AUTOMATION_JITTER_SECONDS`) and at most 2 of a user's run at once
-   (`RUN_SLOTS`, on the platform's `Slots`). A run is skipped, before it counts against the day's runs, while
-   automations are switched off or its agent is paused. Conditions run in `AutomationRunner`, trades are planned by `Planner.ts` (`planLegs`); nothing
+   waits out its jitter (`jitterSeconds`, `AUTOMATION_JITTER_SECONDS`, which a cooldown allows as slack), one run of an
+   automation goes at a time (`AUTOMATION_SLOT`) and at most 2 of a user's at once (`RUN_SLOTS`, on the platform's
+   `Slots`). Outside the regular session a trigger that waits for the market (`waitsForMarket`) is left as it was, so
+   it fires at the open. A run is skipped, before it counts against the day's runs, while automations are switched
+   off, its agent is paused or can't trade, or its settings say no (`gate`, on the row as the run before left it). Conditions run in `AutomationRunner`, trades are planned by `Planner.ts` (`planLegs`); nothing
    else changes for a new condition or action.
 3. **Tests.** The conformance tests (`packages/domain/test/unit/automations/Conformance.test.ts`) check every
    registered entry; add the entry's own table in `test/unit/automations/{triggers,conditions}/` (or
@@ -681,21 +741,21 @@ only look.
 Where each limit is checked (`ENTITLEMENTS` in `packages/domain/src/plans/Entitlements.ts` lists them all, with the free
 plan's values):
 
-| Limit                       | Checked in                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------------- |
-| `agents.max`                | `AgentStore.create`, in its transaction                                                  |
-| `automations.maxActive`     | `Automations.create` and `resume`                                                        |
-| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)    |
-| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip |
-| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                    |
-| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals, never removals                             |
-| `exports.perMonth`          | `Exports.create`                                                                         |
-| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                        |
-| `assistant.usdPerDay`       | `Budgets`                                                                                |
-| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per run id)        |
-| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                           |
-| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                      |
-| `history.chatRetentionDays` | `History`: older chats are deleted                                                       |
+| Limit                       | Checked in                                                                                    |
+| --------------------------- | --------------------------------------------------------------------------------------------- |
+| `agents.max`                | `AgentStore.create`, in its transaction                                                       |
+| `automations.maxActive`     | `Automations.create` and `resume`                                                             |
+| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)         |
+| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip      |
+| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                         |
+| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals |
+| `exports.perMonth`          | `Exports.create`                                                                              |
+| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                             |
+| `assistant.usdPerDay`       | `Budgets`                                                                                     |
+| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)            |
+| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                |
+| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                           |
+| `history.chatRetentionDays` | `History`: older chats are deleted                                                            |
 
 Your own trades are never metered. A refusal reaches the person as one notice wherever it was refused
 (`LimitNotice`, worded in `apps/web/src/lib/limitWords.ts`), and a trade it stops is a `Limited` decision, never a
@@ -794,7 +854,7 @@ spans (`ChainClient.use`), bundler calls `bundler.<rpc method>` (`callBundler` i
   `TelemetryGauges` (every minute, or hourly).
 - **The web app's telemetry** goes through the server, never traced or logged per request: `POST /api/sync/{t,l,m}`
   (traces, logs, metrics; neutral paths, since ad blockers drop ones that look like telemetry) takes OTLP (JSON or
-  protobuf, gzip or not, 1 MiB), stamps `deployment.environment` and `network` on resources without them and forwards
+  protobuf, gzip or not, 1 MiB, at most 4 MiB unzipped) from a signed-in session (the browser sends its cookie), stamps `deployment.environment` and `network` on resources without them and forwards
   it with the server's ingest token (`204` when Axiom is off, `429` past its rate per address). posthog-js sends to
   PostHog's reverse proxy on our own domain (`VITE_POSTHOG_HOST`), not through the server. The web app sends
   `x-bluechip-replay-session` (its PostHog replay session), which lands on the request span as `posthog.session_id`.
@@ -930,7 +990,11 @@ its own domain, on Postgres with pgvector:
 `web` is the static build behind Caddy (`VITE_*` are build args); `server` is Node running the sources in the
 workspace's layout, migrations then the server: one or two copies of `ROLE=all` to start, beside PgBouncer, Valkey and
 an S3-compatible bucket (Cloudflare R2; SeaweedFS locally), splitting into roles by configuration later (a service per
-`ROLE`, each with its replica count and `RUNNER_HOST`; `deploy/compose.yaml` and the deploy guide).
+`ROLE`, each with its replica count; `deploy/compose.yaml` and the deploy guide). Each runner registers its own
+address (`RUNNER_HOST`, else its container's IPv4 in production), never a shared service name. Every request body is
+capped at 256 KiB (`platform/http/BodyLimit.ts`); the client's address is the `X-Forwarded-For` entry
+`TRUSTED_PROXY_HOPS` from the end (1 behind Traefik). In production the server requires `NETWORK`, checks the node's
+chain id against it, refuses to run as the migration user, and serves no OpenAPI docs.
 
 - **Settings.** Each deployment's are one git-ignored file, server runtime variables and web build args together, as
   Dokploy's Environment tab takes them: `deploy/.env.paper`, `deploy/.env.production`, `deploy/.env.landing`

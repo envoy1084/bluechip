@@ -1,7 +1,7 @@
 /**
  * The catalog's rules as `StandardRules` runs them: each rule's kind, the body the owner signs for it (each field
  * big-endian at its own width, values in USD × 1e18, one entry per agent asset in the agent's order for the rules about
- * each stock), and a sentence for each error it reverts with. The rules an agent keeps are packed one after another
+ * each stock, amounts in each token's decimals on the chain), and a sentence for each error it reverts with. The rules an agent keeps are packed one after another
  * (`[kind][length][body]`) into its configuration's rule set. A new rule is a library in `contracts/src/rules/`, a case
  * in `StandardRules`, a domain policy and one entry here.
  *
@@ -20,6 +20,8 @@ import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { unitLimits } from "@bluechip/domain/policies/UnitLimits"
 import type * as Schema from "effect/Schema"
 import { concat, encodePacked, type Hex, size } from "viem"
+import type { Deployment } from "../Deployment.ts"
+import { toRaw } from "../Units.ts"
 
 /**
  * The configuration of `policy` in `spec`; throws when the spec doesn't carry it, which `checkSpec` rules out for the
@@ -36,7 +38,7 @@ export const required = <S extends Schema.Top>(spec: AgentSpec, policy: PolicyTy
 }
 
 /**
- * USDC (6 decimals) to USD × 1e18, the unit every value rule reads.
+ * The app's USDC (6 decimals) to USD × 1e18, the unit every value rule reads, whatever the cash token's decimals.
  *
  * @stability unstable
  * @category encoding
@@ -45,7 +47,7 @@ export const required = <S extends Schema.Top>(spec: AgentSpec, policy: PolicyTy
 export const USDC_TO_USD18 = BigInt(1e12)
 
 /**
- * A Chainlink price (USD × 1e8 per share) to USD × 1e18 per whole token.
+ * The app's price (USD × 1e8 per share) to USD × 1e18 per whole token.
  *
  * @stability unstable
  * @category encoding
@@ -60,8 +62,8 @@ const UNLIMITED = (BigInt(1) << BigInt(128)) - BigInt(1)
 
 /**
  * A rule policy: its kind in `StandardRules`, its body from the spec for an agent whose assets are `assets` (rules
- * about each stock list one value per asset, in that order), and what each of its errors means (`stock`: the stock's
- * name, when the error names one).
+ * about each stock list one value per asset, in that order) on `deployment`, and what each of its errors means
+ * (`stock`: the stock's name, when the error names one).
  *
  * @stability unstable
  * @category models
@@ -70,7 +72,7 @@ const UNLIMITED = (BigInt(1) << BigInt(128)) - BigInt(1)
 export interface RuleBinding {
   readonly policy: PolicyId
   readonly kind: number
-  readonly body: (spec: AgentSpec, assets: ReadonlyArray<StockSymbol>) => Hex
+  readonly body: (spec: AgentSpec, assets: ReadonlyArray<StockSymbol>, deployment: Deployment) => Hex
   readonly errors: Readonly<Record<string, (stock: string) => string>>
 }
 
@@ -168,12 +170,15 @@ export const RULES: ReadonlyArray<RuleBinding> = [
   {
     policy: "unitLimits",
     kind: 8,
-    body: (spec, assets) => {
+    body: (spec, assets, deployment) => {
       const { limits } = required(spec, unitLimits)
+      // The guard counts each token's own units: a limit in shares, rounded down so it never allows more.
+      const units = (symbol: StockSymbol, limit: bigint | undefined) =>
+        u128(limit === undefined ? UNLIMITED : toRaw(deployment, symbol, limit, "down"))
       const of = (symbol: StockSymbol) => limits.find((limit) => limit.symbol === symbol)
       return concat([
-        ...assets.map((symbol) => u128(of(symbol)?.perOperation ?? UNLIMITED)),
-        ...assets.map((symbol) => u128(of(symbol)?.perDay ?? UNLIMITED))
+        ...assets.map((symbol) => units(symbol, of(symbol)?.perOperation)),
+        ...assets.map((symbol) => units(symbol, of(symbol)?.perDay))
       ])
     },
     errors: {
@@ -184,17 +189,17 @@ export const RULES: ReadonlyArray<RuleBinding> = [
 ]
 
 /**
- * The rules `spec` keeps, packed as `StandardRules` reads them: per rule its kind (1 byte), its body's length (2) and
+ * The rules `spec` keeps for an agent whose assets are `assets` on `deployment`, packed as `StandardRules` reads them: per rule its kind (1 byte), its body's length (2) and
  * its body.
  *
  * @stability unstable
  * @category encoding
  * @since 0.0.0
  */
-export const packRules = (spec: AgentSpec, assets: ReadonlyArray<StockSymbol>): Hex =>
+export const packRules = (spec: AgentSpec, assets: ReadonlyArray<StockSymbol>, deployment: Deployment): Hex =>
   concat(
     RULES.filter((binding) => spec.policies.some((entry) => entry.id === binding.policy)).map((binding) => {
-      const body = binding.body(spec, assets)
+      const body = binding.body(spec, assets, deployment)
       return concat([encodePacked(["uint8", "uint16"], [binding.kind, size(body)]), body])
     })
   )

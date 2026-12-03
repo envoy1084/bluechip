@@ -95,7 +95,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_load_automatio
               Effect.gen(function*() {
                 let total = 0
                 for (;;) {
-                  const batch = yield* automations.claimDue(now, { limit: 1000 })
+                  const batch = yield* automations.claimDue(now, () => Effect.void, { limit: 1000 })
                   total += batch.length
                   if (batch.length < 1000) return total
                 }

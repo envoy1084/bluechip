@@ -1,7 +1,9 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
-import { agentKey, agentSession, compileSession } from "@bluechip/chain/policies/Session"
+import { sessionContracts } from "@bluechip/chain/Deployment"
+import { agentKey, agentSession, compileSession, diffSessions } from "@bluechip/chain/policies/Session"
 import { draftSpec, TemplateId } from "@bluechip/domain/policies/Templates"
 import { assert, describe, it } from "@effect/vitest"
+import { baseOnV2, guardsOf, v1, V2_GUARD } from "../../fixtures/Versions.ts"
 
 const targets = [{ asset: "USDC", weight: 4000 }, { asset: "NVDA", weight: 6000 }] as const
 
@@ -42,6 +44,50 @@ describe("compileSession", () => {
       compileSession(deploymentOf("base"), spec, agentKey("agent_01")),
       compileSession(deploymentOf("base"), spec, agentKey("agent_01"))
     )
+  })
+})
+
+describe("compileSession across versions", () => {
+  const spec = draftSpec({ template: "stockPicker", preset: "balanced", stocks: ["NVDA"], targets: [] })
+
+  it("a new session on a deployment whose current version is v2: v2's guard in both slots", () => {
+    const policies = compileSession(baseOnV2, spec, agentKey("agent_01"))
+
+    assert.deepStrictEqual(
+      guardsOf(policies),
+      [V2_GUARD, V2_GUARD]
+    )
+  })
+
+  it("a session locked on v1, rebuilt after v2 is current: still v1's guard", () => {
+    const policies = compileSession(baseOnV2, spec, agentKey("agent_01"), v1)
+
+    assert.deepStrictEqual(
+      guardsOf(policies),
+      [v1.tradeGuard, v1.tradeGuard]
+    )
+  })
+})
+
+describe("diffSessions", () => {
+  const spec = draftSpec({ template: "stockPicker", preset: "balanced", stocks: ["NVDA"], targets: [] })
+
+  it("the same spec moved from v1 to v2: v1's guard out of both slots, v2's in", () => {
+    const diff = diffSessions(baseOnV2, agentKey("agent_01"), { spec, contracts: v1 }, {
+      spec,
+      contracts: sessionContracts(baseOnV2)
+    })
+
+    assert.deepStrictEqual([guardsOf(diff.remove), guardsOf(diff.add)], [
+      [v1.tradeGuard, v1.tradeGuard],
+      [V2_GUARD, V2_GUARD]
+    ])
+  })
+
+  it("the same spec on the same version: nothing to swap", () => {
+    const diff = diffSessions(baseOnV2, agentKey("agent_01"), { spec, contracts: v1 }, { spec, contracts: v1 })
+
+    assert.deepStrictEqual([diff.remove, diff.add], [[], []])
   })
 })
 

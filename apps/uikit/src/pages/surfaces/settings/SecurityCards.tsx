@@ -1,5 +1,6 @@
 // The security page's cards: the passkeys that own the account, the recovery key and the devices signed in. Owner
 // changes are signed with Face ID in a dialog that turns into where Base has the change.
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
@@ -16,6 +17,7 @@ import {
   AlertDialogTrigger
 } from "@bluechip/ui/components/alert-dialog"
 import { Button } from "@bluechip/ui/components/button"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { type ReactElement, type ReactNode, useState } from "react"
@@ -38,7 +40,8 @@ export function SignedChangeDialog(
     pending,
     done,
     doneDescription,
-    keep = "Keep it"
+    keep = "Keep it",
+    leftBehind = false
   }: {
     readonly trigger: ReactElement
     readonly triggerLabel: ReactNode
@@ -50,6 +53,11 @@ export function SignedChangeDialog(
     readonly done: string
     readonly doneDescription: string
     readonly keep?: string
+    /**
+     * Example: Face ID was closed on adding a passkey already made on the device, so the dialog says what nothing
+     * changed left behind (`leftBehindNote` in the web).
+     */
+    readonly leftBehind?: boolean
   }
 ) {
   const [landing, setLanding] = useState<"asking" | "pending" | "landed">("asking")
@@ -76,9 +84,22 @@ export function SignedChangeDialog(
                 <AlertDialogTitle>{title}</AlertDialogTitle>
                 <AlertDialogDescription>{description}</AlertDialogDescription>
               </AlertDialogHeader>
+              {leftBehind ?
+                (
+                  <output className="block text-label text-g-600">
+                    You cancelled Face ID. Nothing changed. The new passkey signs for nothing, so your device was asked
+                    to forget it. If it still lists it, delete it.
+                  </output>
+                ) :
+                null}
               <AlertDialogFooter className="flex-nowrap items-start max-[480px]:*:flex-none">
                 <AlertDialogCancel className="shrink-0">{keep}</AlertDialogCancel>
-                <PasskeyButton className="min-w-0 flex-1" doneLabel="Sent" onAuthenticate={send}>
+                <PasskeyButton
+                  className="min-w-0 flex-1"
+                  doneLabel="Sent"
+                  errorMessage={leftBehind ? null : undefined}
+                  onAuthenticate={send}
+                >
                   {action}
                 </PasskeyButton>
               </AlertDialogFooter>
@@ -98,7 +119,34 @@ export function SignedChangeDialog(
   )
 }
 
-export function PasskeysCard({ single = false }: { readonly single?: boolean }) {
+/** A security card before its list is read, or when it can't be: a skeleton, or a retry. */
+export function SecurityCardWaiting(
+  { title, illustration, what, failed }: {
+    readonly title: string
+    readonly illustration: "passkey" | "devices"
+    readonly what: string
+    readonly failed: boolean
+  }
+) {
+  return (
+    <SettingsSection title={title} illustration={illustration}>
+      {failed ?
+        <LoadProblem what={what} onRetry={() => undefined} size="sm" className="my-4" /> :
+        (
+          <div aria-busy className="grid gap-3 py-3.5">
+            <SkeletonBlock className="h-[38px] w-full" />
+            <SkeletonBlock className="h-[38px] w-full" />
+          </div>
+        )}
+    </SettingsSection>
+  )
+}
+
+export function PasskeysCard({ single = false, leftBehind = false }: {
+  readonly single?: boolean
+  /** Example: the add dialog after Face ID was closed on a passkey already made. */
+  readonly leftBehind?: boolean
+}) {
   return (
     <SettingsSection
       title="Passkeys"
@@ -161,6 +209,7 @@ export function PasskeysCard({ single = false }: { readonly single?: boolean }) 
           }
           title="Add a passkey"
           keep="Not now"
+          leftBehind={leftBehind}
           description="On this device, your phone or a hardware key."
           action="Add with Face ID"
           pending="Adding the passkey"

@@ -59,7 +59,7 @@ export const createAgentInChat = ({ mint }: ThreadContext): ReadonlyArray<Turn> 
     },
     {
       you: "Locked it with Face ID",
-      rounds: [[say("It's going onchain now. Base takes a couple of seconds."), shows(mint, "draftAgent", {}, locking)]]
+      rounds: [[say("It's going onchain now, usually a few seconds."), shows(mint, "draftAgent", {}, locking)]]
     },
     {
       you: "Is it live?",

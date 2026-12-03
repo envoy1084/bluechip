@@ -140,6 +140,8 @@ export const chatCard = (
       const name = escapeMarkdown(card.agentName ?? "the agent")
       const asked = card.action === "pauseAll" ?
         "Pause every agent? They stop trading until you resume them." :
+        card.action === "remove" ?
+        `Remove the draft **${name}**? It was never live.` :
         card.action === "pause" ?
         `Pause **${name}**? It stops trading until you resume it.` :
         `Resume **${name}**? It trades again inside its rules.`
@@ -192,6 +194,7 @@ export const chatCard = (
 const controlResult = (card: Extract<Card, { readonly _tag: "AgentControl" }>): string => {
   if (card.status === "dismissed") return "Nothing changed."
   if (card.action === "pauseAll") return "Every agent is paused."
+  if (card.action === "remove") return `The draft ${escapeMarkdown(card.agentName ?? "agent")} is removed.`
   return `${escapeMarkdown(card.agentName ?? "The agent")} is ${card.action === "pause" ? "paused" : "running again"}.`
 }
 
@@ -205,8 +208,8 @@ const controlResult = (card: Extract<Card, { readonly _tag: "AgentControl" }>): 
  * ```ts import.meta.vitest
  * import { chatNotification } from "@bluechip/domain/channels/ChatCards"
  *
- * chatNotification({ kind: "approvalNeeded", title: "Tech picker needs your approval", body: "Buy $150.00 of NVIDIA.", link: "/home?sheet=approvals" } as never)
- * // => { markdown: "**Tech picker needs your approval**\nBuy $150.00 of NVIDIA.", actions: [{ _tag: "Open", label: "Approve in bluechip", path: "/home?sheet=approvals" }] }
+ * chatNotification({ kind: "approvalNeeded", title: "Tech picker needs your approval", body: "Buy $150.00 of NVIDIA.", link: "/approvals" } as never)
+ * // => { markdown: "**Tech picker needs your approval**\nBuy $150.00 of NVIDIA.", actions: [{ _tag: "Open", label: "Approve in bluechip", path: "/approvals" }] }
  * ```
  *
  * @stability unstable

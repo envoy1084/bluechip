@@ -43,7 +43,8 @@ export const Remember = Tool.make("remember", {
  * @since 0.0.0
  */
 export const Forget = Tool.make("forget", {
-  description: "Forgets a memory the user no longer wants kept (its id from listMemories or the system prompt).",
+  description: "Forgets a memory the user no longer wants kept (its id from listMemories or the system prompt). It " +
+    "deletes the memory alone; the conversation it came from stays.",
   parameters: Schema.Struct({ memoryId: MemoryIdParam }),
   success: Card,
   failure: ToolProblem,

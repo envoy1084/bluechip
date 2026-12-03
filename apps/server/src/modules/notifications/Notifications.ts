@@ -19,7 +19,7 @@ import * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
-import { count as countMetric, NotificationsCreated } from "../../platform/telemetry/Metrics.ts"
+import { count as countMetric, NotificationsCreated, NotificationsRestarted } from "../../platform/telemetry/Metrics.ts"
 import { users } from "../accounts/tables.ts"
 import { DeliverNotification } from "./DeliverNotification.ts"
 import { notificationDeliveries, notificationRules, notifications, notificationSettings } from "./tables.ts"
@@ -93,46 +93,69 @@ export class Notifications extends Context.Service<Notifications, {
           .pipe(Effect.orDie)
         if (user === undefined) return undefined
 
-        const now = yield* DateTime.now
-        const [row] = yield* db.insert(notifications).values({
-          id: typeid("notification").toString() as `notification_${string}`,
-          userId: userId as `user_${string}`,
-          kind: draft.kind,
-          severity: kindOf(draft.kind).severity,
-          title: draft.title,
-          body: draft.body,
-          link: draft.link,
-          subjectType: draft.subjectType,
-          subjectId: draft.subjectId,
-          dedupeKey: draft.dedupeKey,
-          createdAt: now,
-          readAt: null
-        }).onConflictDoNothing().returning().pipe(Effect.orDie)
-        if (row === undefined) return undefined
-        yield* countMetric(NotificationsCreated, { kind: row.kind, severity: row.severity })
-
-        // The deliveries are stored before anyone hears of it, so whoever does can follow them.
-        const deliveries: Array<`delivery_${string}`> = []
-        for (const channel of deliveryChannels(yield* savedRule(userId, draft.kind))) {
-          const id = typeid("delivery").toString() as `delivery_${string}`
-          yield* db.insert(notificationDeliveries).values({
-            id,
-            notificationId: row.id,
-            channel,
-            status: "pending",
-            error: null,
-            at: now
-          }).pipe(Effect.orDie)
-          deliveries.push(id)
-        }
-
-        const notification = toNotification(row)
-        yield* live.publish(LiveEvent.cases.NotificationAdded.make({ notification }), userId)
-        for (const deliveryId of deliveries) {
-          yield* DeliverNotification.execute({ deliveryId }, { discard: true }).pipe(
+        const deliver = (deliveryId: string) =>
+          DeliverNotification.execute({ deliveryId }, { discard: true }).pipe(
             Effect.provideService(WorkflowEngine.WorkflowEngine, engine)
           )
+
+        // The notification and its deliveries in one transaction, stored before anyone hears of it, so whoever does
+        // can follow them.
+        const now = yield* DateTime.now
+        const channels = deliveryChannels(yield* savedRule(userId, draft.kind))
+        const added = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            const [row] = yield* tx.insert(notifications).values({
+              id: typeid("notification").toString() as `notification_${string}`,
+              userId: userId as `user_${string}`,
+              kind: draft.kind,
+              severity: kindOf(draft.kind).severity,
+              title: draft.title,
+              body: draft.body,
+              link: draft.link,
+              subjectType: draft.subjectType,
+              subjectId: draft.subjectId,
+              dedupeKey: draft.dedupeKey,
+              createdAt: now,
+              readAt: null
+            }).onConflictDoNothing().returning()
+            if (row === undefined) return undefined
+
+            const deliveries = channels.map((channel) => ({
+              id: typeid("delivery").toString() as `delivery_${string}`,
+              notificationId: row.id,
+              channel,
+              status: "pending" as const,
+              error: null,
+              at: now
+            }))
+            if (deliveries.length > 0) yield* tx.insert(notificationDeliveries).values(deliveries)
+            return { row, deliveries }
+          })
+        ).pipe(Effect.orDie)
+
+        // Added before: its deliveries still pending are started again (each once by its id), in case the add that
+        // stored them stopped before it started them.
+        if (added === undefined) {
+          const pending = yield* db.select({ id: notificationDeliveries.id, channel: notificationDeliveries.channel })
+            .from(notificationDeliveries)
+            .innerJoin(notifications, eq(notifications.id, notificationDeliveries.notificationId))
+            .where(and(
+              ofUser(userId),
+              eq(notifications.dedupeKey, draft.dedupeKey),
+              eq(notificationDeliveries.status, "pending")
+            )).pipe(Effect.orDie)
+          for (const delivery of pending) {
+            yield* deliver(delivery.id)
+            yield* countMetric(NotificationsRestarted, { channel: delivery.channel })
+          }
+          return undefined
         }
+
+        const { deliveries, row } = added
+        yield* countMetric(NotificationsCreated, { kind: row.kind, severity: row.severity })
+        const notification = toNotification(row)
+        yield* live.publish(LiveEvent.cases.NotificationAdded.make({ notification }), userId)
+        for (const delivery of deliveries) yield* deliver(delivery.id)
         return notification
       })
 

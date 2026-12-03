@@ -57,10 +57,9 @@ export interface GasModePickerProps {
   readonly onValueChange?: (mode: GasMode) => void
   /** The modes your plan allows; the others are shown, but can't be chosen. Every mode by default. */
   readonly allowed?: ReadonlyArray<GasMode>
-  /** Dollars of this month's sponsored gas used, and the month's budget. */
-  readonly budget: { readonly used: number; readonly limit: number }
-  /** When the budget starts again, in the reader's time: "1 December". */
-  readonly resetsAt: string
+  /** This month's sponsored gas: dollars used of the budget, and when it starts again in the reader's time ("1
+   * December"). Left out where the page shows it already, as the plan's usage does. */
+  readonly budget?: { readonly used: number; readonly limit: number; readonly resetsAt: string }
   /** While a change is on its way. */
   readonly disabled?: boolean
   /** The way to read it again, when it failed. */
@@ -71,7 +70,7 @@ export interface GasModePickerProps {
 }
 
 /**
- * Your gas setting for trades in words, with this month's sponsored budget left. Safety (pausing an agent, cancelling
+ * Your gas setting for trades in words, with this month's sponsored budget left when `budget` is given. Safety (pausing an agent, cancelling
  * a recovery) is always sponsored, whatever you choose. Arrow keys move the choice.
  *
  * **Example** (The default, with most of the budget left)
@@ -79,7 +78,7 @@ export interface GasModePickerProps {
  * ```tsx
  * import { GasModePicker } from "@bluechip/ui/bluechip/gas-mode-picker"
  *
- * <GasModePicker value="sponsoredFirst" onValueChange={save} budget={{ used: 0.6, limit: 2 }} resetsAt="1 December" />
+ * <GasModePicker value="sponsoredFirst" onValueChange={save} budget={{ used: 0.6, limit: 2, resetsAt: "1 December" }} />
  * ```
  *
  * @since 0.0.0
@@ -94,7 +93,6 @@ export function GasModePicker(
     onValueChange,
     allowed,
     budget,
-    resetsAt,
     disabled = false,
     onRetry,
     heading = true,
@@ -163,15 +161,17 @@ export function GasModePicker(
                 )
               })}
             </RadioGroup>
-            <UsageMeter
-              label="Sponsored gas this month"
-              used={budget.used}
-              limit={budget.limit}
-              format={formatMoney}
-              period="this month"
-              resetsAt={resetsAt}
-              className="rounded-md px-3 py-2.5 surface-well"
-            />
+            {budget === undefined ? null : (
+              <UsageMeter
+                label="Sponsored gas this month"
+                used={budget.used}
+                limit={budget.limit}
+                format={formatMoney}
+                period="this month"
+                resetsAt={budget.resetsAt}
+                className="rounded-md px-3 py-2.5 surface-well"
+              />
+            )}
           </>
         )}
     </section>

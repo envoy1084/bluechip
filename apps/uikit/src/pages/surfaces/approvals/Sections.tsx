@@ -1,4 +1,4 @@
-// The approvals page's sections: the approval card, the bell and its sheet, a trade's status, what its rules decided,
+// The approvals page's sections: the approval card, a trade's status, what its rules decided,
 // and your own trade from chat.
 import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
@@ -13,13 +13,13 @@ import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { faceId } from "../agents/faceId.ts"
 import { Decided } from "../agents/parts.tsx"
 import { type ApprovalFlow, ApprovalRequest } from "./ApprovalRequest.tsx"
-import { ApprovalsBell } from "./ApprovalsBell.tsx"
 import { INTENT_STATUS, KEEL_PLAN, NIMBUS_BUY } from "./examples.ts"
 
 const FLOWS: ReadonlyArray<readonly [string, ApprovalFlow]> = [
   ["Waiting", "waiting"],
   ["Cancelled", "cancelled"],
   ["Changed", "failed"],
+  ["No answer", "unknown"],
   ["Filled", "filled"]
 ]
 
@@ -52,23 +52,6 @@ export function ApprovalRequestSection() {
         ]}
       />
       <UsageNote when="Copy" copy={["Title from the agent: “Nimbus wants to buy $150 of Nvidia”."]} />
-    </KitSection>
-  )
-}
-
-export function ApprovalsBellSection() {
-  return (
-    <KitSection
-      name="Approvals bell"
-      purpose="A count in the top bar; it opens the sheet."
-      source="@bluechip/ui/components/sheet"
-      usedIn={["intents", "layout"]}
-    >
-      <InContext className="flex items-center gap-6">
-        <ApprovalsBell count={2} />
-        <ApprovalsBell count={0} />
-      </InContext>
-      <UsageNote when="Copy" copy={["“2 trades wait for your approval”, or “Nothing waits for your approval”."]} />
     </KitSection>
   )
 }

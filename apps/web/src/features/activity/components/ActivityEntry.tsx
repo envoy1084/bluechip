@@ -98,12 +98,9 @@ export function ActivityEntry(
         )}
 
       {problem === null ? null : (
-        <span className="grid gap-0.5 text-label-sm">
-          <span className="flex items-start gap-1.5 font-[550] text-loss">
-            <Icon name="error" size={14} className="mt-px shrink-0" />
-            {problem}
-          </span>
-          <span className="text-g-600">{activityDetail(item)}</span>
+        <span className="flex items-start gap-1.5 text-label-sm font-[550] text-loss">
+          <Icon name="error" size={14} className="mt-px shrink-0" />
+          {problem}
         </span>
       )}
 

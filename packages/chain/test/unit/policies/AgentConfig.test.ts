@@ -1,11 +1,13 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
+import { currentContracts } from "@bluechip/chain/Deployment"
 import { agentInit } from "@bluechip/chain/policies/AgentConfig"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
-import { Price, Usdc } from "@bluechip/domain/market/Units"
+import { Price, Shares, Usdc } from "@bluechip/domain/market/Units"
 import { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import type { TradeConfig } from "@bluechip/domain/policies/Trade"
 import { assert, describe, it } from "@effect/vitest"
 import { concat, encodePacked } from "viem"
+import { wideDeployment } from "../../fixtures/Deployments.ts"
 
 const AGENT = "0x00000000000000000000000000000000000000000000000000000000000a6e47"
 const SESSION_HOOK = "0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519"
@@ -46,7 +48,7 @@ describe("agentInit", () => {
       maxCashIn: 100_000_000n,
       dailyCash: 0n,
       ruleSets: [{
-        ruleSet: base.contracts.standardRules,
+        ruleSet: currentContracts(base).standardRules,
         rules: concat([
           encodePacked(["uint8", "uint16", "uint128", "uint128"], [1, 32, 5n * 10n ** 18n, 100n * 10n ** 18n]),
           encodePacked(["uint8", "uint16", "uint16", "uint16"], [2, 4, 100, 50]),
@@ -112,5 +114,30 @@ describe("agentInit", () => {
     const init = agentInit(base, spec, AGENT)
 
     assert.deepStrictEqual([init.assets, init.tradable, init.ruleSets.length], [[0, 12], 2, 1])
+  })
+
+  it("on 18-decimal cash and shares: its cash limits and share limits in the tokens' own units", () => {
+    const spec = new AgentSpec({
+      policies: [
+        trading({ stocks: ["TSLA"], direction: "sell", dailyBudget: Usdc.make(200_000_000n) }),
+        { id: "venues", config: { venues: ["pools"] } },
+        { id: "tradeSize", config: { maxPerTrade: Usdc.make(50_000_000n), minPerTrade: Usdc.make(5_000_000n) } },
+        {
+          id: "unitLimits",
+          config: {
+            limits: [{ symbol: "TSLA", perOperation: Shares.make(150_000_000n), perDay: Shares.make(400_000_000n) }]
+          }
+        }
+      ]
+    })
+
+    const init = agentInit(wideDeployment, spec, AGENT)
+
+    assert.deepStrictEqual([init.maxCashIn, init.dailyCash], [50n * 10n ** 18n, 200n * 10n ** 18n])
+    assert.isTrue(
+      init.ruleSets[0]!.rules.endsWith(
+        encodePacked(["uint8", "uint16", "uint128", "uint128"], [8, 32, 15n * 10n ** 17n, 4n * 10n ** 18n]).slice(2)
+      )
+    )
   })
 })

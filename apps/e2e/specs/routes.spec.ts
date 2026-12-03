@@ -53,35 +53,38 @@ test.describe("an agent's route", () => {
 
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $20.00 of NVIDIA" })).toBeVisible()
     await page.goto(`/agents/${agent.id}/history`)
-    const trade = agentActivity(page).getByRole("listitem").filter({ hasText: "Buy $20.00 of NVIDIA" })
+    const trade = agentActivity(page).getByRole("listitem").filter({ hasText: "Bought $20.00 of NVIDIA" })
     await expect(trade).toContainText("Filled")
-    await trade.getByRole("button", { name: /^Filled through/ }).click()
-    await expect(page.getByRole("region", { name: "How it was routed" })).toContainText("Aerodrome")
+    // Its row opens the same details as the activity page's.
+    await trade.getByRole("button").click()
+    const details = page.getByRole("dialog", { name: "Bought $20.00 of NVIDIA" })
+    await expect(details.getByRole("region", { name: "How it was routed" })).toContainText("Aerodrome")
   })
 
-  test("a switch from NVIDIA to Alphabet goes in one trade, through cash", async ({ page, user }) => {
-    await giveShares(user, { NVDA: 1 })
-    await user.fund(page)
-    const agent = await createAgent(page, { stocks: ["NVDA NVIDIA", "GOOGL Alphabet"] })
+  test(
+    "a switch from NVIDIA to Alphabet goes in one trade, through cash, and fills as a sale and a buy",
+    async ({ page, user }) => {
+      await giveShares(user, { NVDA: 1 })
+      await user.fund(page)
+      const agent = await createAgent(page, { stocks: ["NVDA NVIDIA", "GOOGL Alphabet"] })
 
-    const response = await page.request.post("/api/intents", {
-      headers: apiHeaders,
-      data: {
-        requestId: randomUUID(),
-        agentId: agent.id,
-        leg: { symbol: "NVDA", side: "switch", to: "GOOGL", amount: { shares: "10000000" } }
-      }
-    })
-    expect(response.status(), "POST /api/intents").toBe(200)
+      const response = await page.request.post("/api/intents", {
+        headers: apiHeaders,
+        data: {
+          requestId: randomUUID(),
+          agentId: agent.id,
+          leg: { symbol: "NVDA", side: "switch", to: "GOOGL", amount: { shares: "10000000" } }
+        }
+      })
+      expect(response.status(), "POST /api/intents").toBe(200)
 
-    await page.goto(`/agents/${agent.id}/history`)
-    const trade = agentActivity(page).getByRole("listitem").filter({
-      hasText: "Switch 0.1 shares of NVIDIA to Alphabet"
-    })
-    await expect(trade).toContainText("Filled")
-    await page.goto("/portfolio")
-    const holdings = page.getByRole("region", { name: "Holdings" })
-    await expect(holdings.getByRole("link", { name: /^NVDA NVIDIA 0\.9 shares,/ })).toBeVisible()
-    await expect(holdings.getByRole("link", { name: /^GOOGL Alphabet 0\.\d+ shares,/ })).toBeVisible()
-  })
+      await page.goto(`/agents/${agent.id}/history`)
+      await expect(agentActivity(page).getByRole("listitem").filter({ hasText: /of NVIDIA/ })).toContainText("Filled")
+      // The sale and the buy it was booked as: NVIDIA's shares went, Alphabet's arrived.
+      await page.goto("/portfolio")
+      const holdings = page.getByRole("region", { name: "Holdings" })
+      await expect(holdings.getByRole("link", { name: /^NVDA NVIDIA 0\.9 shares,/ })).toBeVisible()
+      await expect(holdings.getByRole("link", { name: /^GOOGL Alphabet 0\.\d+ shares,/ })).toBeVisible()
+    }
+  )
 })

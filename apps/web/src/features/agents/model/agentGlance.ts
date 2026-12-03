@@ -1,3 +1,4 @@
+import { DIRECTION_WORDS } from "../../../lib/specGlance.ts"
 // An agent's card in the list at a glance: what it does in a word with its stocks, and the one thing worth knowing
 // about it now: today's budget used, or what its state asks of you.
 import type { Agent } from "@bluechip/domain/agents/Agent"
@@ -7,7 +8,7 @@ import { configOf } from "@bluechip/domain/policies/Policy"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { dailyResetText } from "../../../lib/localTime.ts"
 import type { ListedAgent } from "./agentList.ts"
-import { dayLabel, DIRECTION_WORDS } from "./fieldText.ts"
+import { dayLabel } from "./fieldText.ts"
 import { limitOf } from "./usage.ts"
 
 /** How it trades, in a word or two before its stocks: "Buys and sells", "Only buys"; `null` when it trades nothing. */

@@ -14,7 +14,7 @@ const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1
  * shared approval body (every trade sent with it, why, its deadline, Approve or Decline).
  */
 export function ApprovalRequest(
-  { intent: asked, together, agentName, now, shortcuts, onHandled, onDone }: Readonly<{
+  { intent: asked, together, agentName, now, shortcuts, onHandled, onReleased, onDone }: Readonly<{
     intent: Intent
     together: ReadonlyArray<Intent>
     agentName: string
@@ -23,6 +23,8 @@ export function ApprovalRequest(
     shortcuts: boolean
     /** Approve or Decline was pressed: keep the card until Done. */
     onHandled: () => void
+    /** Nothing was sent after all: the card need not be kept. */
+    onReleased: () => void
     onDone: () => void
   }>
 ) {
@@ -51,6 +53,7 @@ export function ApprovalRequest(
         now={now}
         shortcuts={shortcuts}
         onHandled={onHandled}
+        onReleased={onReleased}
         onDone={onDone}
       />
     </section>

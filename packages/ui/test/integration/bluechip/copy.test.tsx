@@ -1,5 +1,6 @@
 import { AdminReasonField } from "@bluechip/ui/bluechip/admin-reason-field"
 import { AgentCard } from "@bluechip/ui/bluechip/agent-card"
+import { AgentGlance } from "@bluechip/ui/bluechip/agent-glance"
 import { AllocationBar, AllocationCompare } from "@bluechip/ui/bluechip/allocation-bar"
 import { ExportRow } from "@bluechip/ui/bluechip/export-row"
 import { GasModePicker } from "@bluechip/ui/bluechip/gas-mode-picker"
@@ -28,7 +29,7 @@ describe("copy", () => {
         <UsageMeter variant="dial" label="Daily budget" used={140} limit={200} dayGone={0.5} />
         <AllocationBar weight={30} cap={25} label="Nvidia" />
         <AllocationCompare changes={[{ id: "NVDA", label: "Nvidia", before: 40, after: 30 }]} />
-        <AgentCard layout="glance" stocks={[]} stats={[{ label: "A day", value: "$250" }]} direction="Buys only" />
+        <AgentGlance stocks={[]} stats={[{ label: "A day", value: "$250" }]} rules={[]} direction="Buys only" />
         {(["pending", "applied", "dismissed"] as const).map((status) => (
           <AgentCard
             key={status}
@@ -42,12 +43,10 @@ describe("copy", () => {
           />
         ))}
         <RouteBreakdown
-          venues={[{ name: "Kyber", share: 100, path: ["USDC", "WETH", "NVDA"] }]}
-          arrived="0.2391 NVDA"
-          minimum="0.2379 NVDA"
+          venues={[{ name: "KyberSwap", mark: "kyberSwap", share: 100, path: ["USDC", "WETH", "NVDA"] }]}
+          arrived="0.2391 shares"
           gas="$0.02"
           gasPaidBy="usdc"
-          reason="It brought the most after gas."
         />
         <RouteBreakdown state="error" onRetry={ignore} />
         {(["cash", "shares", "chain", "limit", "approval", "sponsoredGas", "prices", "gas", "dayEnding"] as const).map((
@@ -57,10 +56,9 @@ describe("copy", () => {
         <GasModePicker
           defaultValue="sponsoredFirst"
           allowed={["sponsoredFirst"]}
-          budget={{ used: 2, limit: 2 }}
-          resetsAt="1 December"
+          budget={{ used: 2, limit: 2, resetsAt: "1 December" }}
         />
-        <GasModePicker state="error" budget={{ used: 0, limit: 2 }} resetsAt="1 December" />
+        <GasModePicker state="error" budget={{ used: 0, limit: 2, resetsAt: "1 December" }} />
         {(["trading", "stocks", "sponsorship", "automations", "assistant", "telegram", "bundler"] as const).map((
           part
         ) => <SwitchBanner key={part} part={part} stocks={["Nvidia", "Tesla"]} reason="Back soon." />)}

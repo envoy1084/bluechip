@@ -63,7 +63,7 @@ export interface PolicyChangeCardProps {
   readonly changes?: ReadonlyArray<PolicyRuleChange>
   /** The update gives the agent more room than it has now. */
   readonly looser?: boolean
-  /** Its limits at a glance after an update: an `AgentGlance`. */
+  /** Its limits and rules at a glance after an update, in place of `can`/`never`: an `AgentGlance`. */
   readonly glance?: ReactNode
   /** What the agent can and can never do after an update. */
   readonly can?: ReadonlyArray<string>
@@ -127,8 +127,7 @@ export function PolicyChangeCard(
           {looser ?
             <ChatCardNote icon="warning" tone="warn">This gives the agent more room than it has now.</ChatCardNote> :
             null}
-          {glance}
-          <ChatCardRules can={can} never={never} />
+          {glance ?? <ChatCardRules can={can} never={never} />}
         </>
       )}
       <ChatCardProblem>{problem}</ChatCardProblem>

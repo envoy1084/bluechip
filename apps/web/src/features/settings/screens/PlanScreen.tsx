@@ -10,9 +10,13 @@ import { previousPage, track } from "../../../lib/analytics.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { templatePath } from "../../../lib/pagePath.ts"
 import { planLabel, usageItems } from "../../../lib/usageWords.ts"
+import { GasSection } from "../components/GasSection.tsx"
 import { overridesNote, planIncludes } from "../model/planText.ts"
 
-/** Your plan: what it includes as resolved for you, anything bluechip changed for you alone, and what you've used. */
+/**
+ * Your plan: what it includes as resolved for you, anything bluechip changed for you alone, what you've used, and who
+ * pays your trades' gas.
+ */
 export function PlanScreen() {
   const plan = useAtomValue(planAtom)
   const refresh = useAtomRefresh(planAtom)
@@ -28,6 +32,7 @@ export function PlanScreen() {
       <AppPage title="Your plan" actions={<BackToSettings />}>
         <PlanCard state={state} name="" includes={[]} onRetry={refresh} />
         <UsageList state={state} items={[]} onRetry={refresh} />
+        <GasSection />
       </AppPage>
     )
   }
@@ -41,6 +46,7 @@ export function PlanScreen() {
         {...(note === undefined ? {} : { note })}
       />
       <UsageList items={usageItems(plan.value, timeZone)} />
+      <GasSection />
     </AppPage>
   )
 }

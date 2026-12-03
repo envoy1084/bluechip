@@ -23,6 +23,15 @@ test.describe("asking an agent for a trade", () => {
     await expect(tradeCard(page).getByRole("button", { name: "Ask Stock picker to buy" })).toBeEnabled()
   })
 
+  test("an amount over your cash says so and isn't asked for", async ({ page, funded: _funded }) => {
+    await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
+
+    await typeBuy(page, 5000)
+
+    await expect(tradeCard(page).getByText("That's more than your cash.")).toBeVisible()
+    await expect(tradeCard(page).getByRole("button", { name: "Ask Stock picker to buy" })).toBeDisabled()
+  })
+
   test("a trade within its rules is sent and fills", async ({ page, funded: _funded }) => {
     await createAgent(page, { stocks: ["NVDA NVIDIA"], atOnce: 100 })
 
@@ -40,9 +49,8 @@ test.describe("asking an agent for a trade", () => {
     await page.getByRole("link", { name: "History" }).click()
     const today = page.getByRole("region", { name: "History" }).getByRole("region", { name: "Today" })
     const lines = today.getByRole("listitem")
-    await expect(lines.first()).toContainText("Buy $50.00 of NVIDIA")
+    await expect(lines.first()).toContainText("Bought $50.00 of NVIDIA")
     await expect(lines.first().getByText("Filled", { exact: true })).toBeVisible()
-    await expect(lines.first()).toContainText("Within its rules, so it sends it itself.")
     await expect(lines.last()).toContainText("Rules locked with Face ID")
 
     await page.getByRole("tablist", { name: "Show" }).getByRole("tab", { name: "Rules" }).click()
@@ -56,7 +64,7 @@ test.describe("asking an agent for a trade", () => {
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $50.00 of NVIDIA" })).toBeVisible()
 
     await page.getByRole("link", { name: "History" }).click()
-    const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Buy $50.00 of NVIDIA" })
+    const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Bought $50.00 of NVIDIA" })
     await expect(row.getByText("Filled", { exact: true })).toBeVisible()
     await page.getByRole("link", { name: "Usage" }).click()
     await expect(
@@ -80,7 +88,6 @@ test.describe("asking an agent for a trade", () => {
 
     await expect(tradeCard(page).getByText("Blocked", { exact: true })).toBeVisible()
     await expect(tradeCard(page).getByText(/Max in one stock/)).toBeVisible()
-    await expect(tradeCard(page).getByText("Nothing was bought. Your cash is where it was.")).toBeVisible()
   })
 
   test("a paused agent can't be asked to trade", async ({ page, funded: _funded }) => {

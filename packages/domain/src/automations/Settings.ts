@@ -78,7 +78,33 @@ export const SkipReason = Schema.Literals(["inactive", "cooldown", "quietHours",
 export type SkipReason = typeof SkipReason.Type
 
 /**
- * Whether a fire goes on (`null`) or why not.
+ * Whether an automation waits for the market: its settings' `marketHoursOnly`, else its trigger's default, while the
+ * regular session isn't on. Its watcher then leaves it as it was, so what it would fire on is seen again at the open.
+ *
+ * **Example** (A price trigger before the open)
+ *
+ * ```ts import.meta.vitest
+ * import { DEFAULT_SETTINGS, waitsForMarket } from "@bluechip/domain/automations/Settings"
+ *
+ * waitsForMarket(DEFAULT_SETTINGS, { marketHours: true, marketOpen: false }) // => true
+ * ```
+ *
+ * @stability unstable
+ * @category gating
+ * @since 0.0.0
+ */
+export const waitsForMarket = (
+  settings: Pick<Settings, "marketHoursOnly">,
+  state: {
+    /** The trigger's default for `marketHoursOnly`. */
+    readonly marketHours: boolean
+    readonly marketOpen: boolean
+  }
+): boolean => (settings.marketHoursOnly ?? state.marketHours) && !state.marketOpen
+
+/**
+ * Whether a fire goes on (`null`) or why not. A fire starts up to `jitterSeconds` after its window (runs due at one
+ * moment are spread out), so its cooldown allows that much: a daily schedule with a day's cooldown fires every day.
  *
  * **Example** (Fired 10 minutes ago, with an hour's cooldown)
  *
@@ -108,19 +134,22 @@ export const gate = (settings: Settings, state: {
   readonly marketOpen: boolean
   /** The trigger's default for `marketHoursOnly`. */
   readonly marketHours: boolean
+  /** How late after its window a fire may start; none when not given. */
+  readonly jitterSeconds?: number | undefined
 }): SkipReason | null => {
   if (!state.active) return "inactive"
   if (settings.expiresAt !== null && !DateTime.isLessThan(state.now, settings.expiresAt)) return "expired"
   if (settings.maxFires !== null && state.fires >= settings.maxFires) return "done"
-  if (
-    state.lastFiredAt !== null &&
-    DateTime.isLessThan(state.now, DateTime.add(state.lastFiredAt, { minutes: settings.cooldownMinutes }))
-  ) return "cooldown"
+  const cooledAt = state.lastFiredAt === null ? null : DateTime.add(state.lastFiredAt, {
+    minutes: settings.cooldownMinutes,
+    seconds: -Math.min(state.jitterSeconds ?? 0, settings.cooldownMinutes * 60)
+  })
+  if (cooledAt !== null && DateTime.isLessThan(state.now, cooledAt)) return "cooldown"
   if (settings.quietHours !== null) {
     const { minutes } = localClock(state.now, settings.quietHours.timeZone)
     if (isWithin(minutes, settings.quietHours.from, settings.quietHours.to)) return "quietHours"
   }
-  if ((settings.marketHoursOnly ?? state.marketHours) && !state.marketOpen) return "marketClosed"
+  if (waitsForMarket(settings, state)) return "marketClosed"
   return null
 }
 

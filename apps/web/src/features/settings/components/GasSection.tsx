@@ -8,13 +8,13 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { gasSettingAtom } from "../../../atoms/gas.ts"
 import { planReactivityKey } from "../../../lib/api/client.ts"
-import { localTimeZone } from "../../../lib/localTime.ts"
 import { changeGasModeAtom } from "../atoms/settings.ts"
-import { gasChangeProblem, gasPicker } from "../model/gasText.ts"
+import { gasChangeProblem } from "../model/gasText.ts"
 
-const NO_BUDGET = { used: 0, limit: 0 }
-
-/** Who pays your trades' gas, with this month's sponsored budget: a choice saved as soon as it's made. */
+/**
+ * Who pays your trades' gas, a choice saved as soon as it's made. The month's sponsored budget is in the plan's usage
+ * beside it.
+ */
 export function GasSection() {
   const setting = useAtomValue(gasSettingAtom)
   const refresh = useAtomRefresh(gasSettingAtom)
@@ -38,15 +38,13 @@ export function GasSection() {
         value={choosing ?? setting.value.mode}
         onValueChange={choose}
         disabled={choosing !== undefined}
-        {...gasPicker(setting.value, localTimeZone())}
+        allowed={setting.value.modes}
       />
     ) :
     (
       <GasModePicker
         heading={false}
         state={AsyncResult.isFailure(setting) ? "error" : "loading"}
-        budget={NO_BUDGET}
-        resetsAt=""
         onRetry={refresh}
       />
     )

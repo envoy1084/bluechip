@@ -15,11 +15,9 @@ test.describe("portfolio", () => {
   test("with cash only, the chart explains it starts today and cash is the whole mix", async ({ page, funded: _ }) => {
     await page.goto("/portfolio")
 
-    await expect(
-      page.getByText(
-        "Your chart starts building today. We record your portfolio's value every 4 hours and keep the last 30 days."
-      )
-    ).toBeVisible()
+    await expect(page.getByText("Your chart starts building today", { exact: true })).toBeVisible()
+    await expect(page.getByText("We record your portfolio's value every 4 hours and keep the last 30 days."))
+      .toBeVisible()
     await expect(holdingRows(page)).toHaveCount(1)
     await expect(holdingRows(page).nth(0)).toHaveAccessibleName("USDC Cash Ready to invest $1,000.00 100.0%")
     await expect(page.getByRole("list", { name: "Your mix" }).getByRole("button")).toHaveCount(1)

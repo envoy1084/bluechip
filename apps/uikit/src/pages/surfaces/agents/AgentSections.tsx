@@ -1,6 +1,7 @@
 // The agents page's sections for who an agent is: its card in each layout, its status, and its page's header.
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { AgentCard, type AgentControlAction } from "@bluechip/ui/bluechip/agent-card"
+import { AgentGlance } from "@bluechip/ui/bluechip/agent-glance"
 import { AGENT_STATES, type AgentState, AgentStatus } from "@bluechip/ui/bluechip/agent-status"
 import type { ChatCardStatus } from "@bluechip/ui/bluechip/chat-card"
 import { useState } from "react"
@@ -88,16 +89,22 @@ export function AgentCardSection() {
           {
             label: "Glance",
             render: () => (
-              <InContext className="max-w-[420px]">
-                <AgentCard
-                  layout="glance"
+              <InContext className="grid max-w-[420px] gap-3">
+                <AgentGlance
                   stocks={NIMBUS.stocks}
                   direction="Buys and sells"
                   stats={[{ label: "A day", value: "$250" }, { label: "At once", value: "$100" }, {
                     label: "Trades a day",
                     value: "12"
                   }]}
+                  rules={[
+                    { kind: "can", text: "Trade through Aerodrome" },
+                    { kind: "never", text: "Never trade more than 1% away from Chainlink's price" },
+                    { kind: "never", text: "Never lose more than $35 to prices in a week" }
+                  ]}
+                  footer={<span className="text-label-sm text-g-500">Locked with Face ID until 21 Feb</span>}
                 />
+                <AgentGlance tone="well" stocks={[]} stats={[{ label: "A day", value: "$250" }]} rules={[]} />
               </InContext>
             )
           },
@@ -130,7 +137,6 @@ export function AgentCardSection() {
             render: () => (
               <InContext className="grid max-w-[460px] gap-3">
                 <AgentCard state="loading" />
-                <AgentCard layout="glance" state="loading" />
               </InContext>
             )
           }

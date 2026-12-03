@@ -258,8 +258,8 @@ export const RenewAgent = Tool.make("renewAgent", {
  * @since 0.0.0
  */
 export const RemoveAgent = Tool.make("removeAgent", {
-  description: "Prepares the removal of an agent (revoking its session onchain) for the user's Face ID. A draft is " +
-    "removed at once.",
+  description: "Prepares the removal of an agent (revoking its session onchain) for the user's Face ID. A draft, " +
+    "never live, waits for the user to confirm its removal instead.",
   parameters: AgentParameters,
   success: Card,
   failure: ToolProblem,

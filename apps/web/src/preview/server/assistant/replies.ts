@@ -160,7 +160,7 @@ const agentReply = (mint: Mint, text: string): Reply => {
       ],
       [
         say(
-          "Look over what it can and can never do. Customize changes any of it; Lock with Face ID puts its rules " +
+          "Look over its rules. Customize changes any of them; Lock with Face ID puts its rules " +
             "onchain, and it starts."
         )
       ]
@@ -232,7 +232,7 @@ export const replyTo = (
         say(
           memories.length === 0 ?
             "Nothing yet. Tell me what matters to you, like \"I never want to own Tesla\", and I'll remember it." :
-            `${memories.length} things, all on the [memory page](/memory), where you can delete any of them.`
+            `${memories.length} things, all on the [memory page](/settings/memories), where you can delete any of them.`
         )
       ]],
       memories: []

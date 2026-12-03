@@ -6,7 +6,6 @@ test.describe("recovery", () => {
   test("a recovery key on a hardware key is set up with Face ID", async ({ page, funded: _funded }) => {
     const hardwareKey = await addAuthenticator(page, { transport: "usb" })
     await page.goto("/settings/security")
-    await expect(page.getByText("No recovery key yet")).toBeVisible()
 
     await page.getByRole("button", { name: "Set up a recovery key" }).click()
     await page.getByRole("button", { name: "Lock with Face ID" }).click()
@@ -29,8 +28,7 @@ test.describe("recovery", () => {
     const lost = await browser.newPage({ extraHTTPHeaders: { "x-forwarded-for": clientAddress() } })
     await addAuthenticator(lost)
     await hardwareKey.copyTo(await addAuthenticator(lost, { transport: "usb" }))
-    await lost.goto("/welcome")
-    await lost.getByRole("link", { name: "Lost your passkey? Recover your account" }).click()
+    await lost.goto("/recover")
     await lost.getByRole("button", { name: "Use my recovery key" }).click()
     await expect(lost.getByRole("heading", { name: "Ask for a recovery" })).toBeVisible()
     await lost.getByRole("button", { name: "Make a passkey and ask" }).click()

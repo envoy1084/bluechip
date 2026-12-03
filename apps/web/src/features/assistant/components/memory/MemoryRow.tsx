@@ -25,8 +25,8 @@ const CONFIRM_PROBLEM = "We couldn't reach bluechip just now. It isn't confirmed
 export function MemoryRow(
   { memory, agentName, now }: Readonly<{ memory: Memory; agentName: string | undefined; now: Date }>
 ) {
-  const remove = useAtomSet(deleteMemoryAtom, { mode: "promise" })
-  const confirm = useAtomSet(confirmMemoryAtom, { mode: "promise" })
+  const remove = useAtomSet(deleteMemoryAtom(memory.id), { mode: "promise" })
+  const confirm = useAtomSet(confirmMemoryAtom(memory.id), { mode: "promise" })
   const [deleting, setDeleting] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)

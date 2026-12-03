@@ -122,27 +122,34 @@ export class RecoveryKeys extends Context.Service<RecoveryKeys, {
         const locking = row.status === "locking"
         const now = yield* DateTime.now
 
+        // Every process follows the keys in flight: only the one whose change lands (`moveKey`) tells of it.
         if (!landed) {
-          yield* store.saveKey(
-            row.id,
-            locking ? { status: "removed", removedAt: now, userOpHash: null } : {
-              status: "active",
-              userOpHash: null
+          const undone = yield* db.transaction(Effect.fnUntraced(function*(tx) {
+            const moved = yield* store.moveKey(
+              tx,
+              row,
+              locking ? { status: "removed", removedAt: now, userOpHash: null } : { status: "active", userOpHash: null }
+            )
+            if (Option.isSome(moved) && locking) {
+              yield* accounts.savePasskey(row.passkeyId, { status: "removed", removedAt: now })
             }
-          )
-          if (locking) yield* accounts.savePasskey(row.passkeyId, { status: "removed", removedAt: now })
-          return yield* changed(userId)
+            return Option.isSome(moved)
+          })).pipe(Effect.orDie)
+          if (undone) yield* changed(userId)
+          return
         }
 
         // The key's change, its audit entry and its event (its notification is made from it), in one transaction.
-        yield* db.transaction((tx) =>
+        const moved = yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            yield* store.saveKey(
-              row.id,
+            const moved = yield* store.moveKey(
+              tx,
+              row,
               locking ?
                 { status: "active", lockedAt: now, userOpHash: null } :
                 { status: "removed", removedAt: now, userOpHash: null }
             )
+            if (Option.isNone(moved)) return false
             const passkey = yield* accounts.savePasskey(
               row.passkeyId,
               locking ? { status: "active" } : { status: "removed", removedAt: now }
@@ -163,8 +170,10 @@ export class RecoveryKeys extends Context.Service<RecoveryKeys, {
               recoveryKeyId: row.id as RecoveryKeyId,
               userOpHash: row.userOpHash ?? ""
             }, { userId, account: null })
+            return true
           })
         ).pipe(Effect.orDie)
+        if (!moved) return
         yield* events.wake
         yield* count(RecoveryMetric, { change: locking ? "key_added" : "key_removed" })
         if (locking) {

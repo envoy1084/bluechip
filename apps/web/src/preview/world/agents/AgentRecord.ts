@@ -100,6 +100,7 @@ export const toAgent = (record: AgentRecord): Agent => {
     scope: scopeOf(inForce.spec.policies),
     pendingSpec: current !== undefined && pending !== undefined ? pending.spec : null,
     lockedUntil: current?.validUntil ?? null,
+    upgrade: null,
     createdAt: record.createdAt
   })
 }

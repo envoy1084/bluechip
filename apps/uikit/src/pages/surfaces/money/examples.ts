@@ -140,12 +140,10 @@ export const DAY_CHANGE = HOLDINGS.reduce((sum, held) => sum + held.dayChange, 0
 /** Example: how $150 of Nvidia was routed, as a filled trade's receipt shows it. */
 export const NVIDIA_ROUTE = {
   venues: [
-    { name: "Aerodrome pool", share: 72 },
-    { name: "Kyber", share: 28, path: ["USDC", "WETH", "NVDA"] }
+    { name: "Aerodrome pool", mark: "aerodrome", share: 72 },
+    { name: "KyberSwap", mark: "kyberSwap", share: 28, path: ["USDC", "WETH", "NVDA"] }
   ],
-  arrived: "0.82141 NVDA",
-  minimum: "0.81772 NVDA",
+  arrived: "0.82141 shares",
   gas: "$0.02",
-  gasPaidBy: "sponsored",
-  reason: "Splitting it brought the most Nvidia after gas."
+  gasPaidBy: "sponsored"
 } as const

@@ -1,8 +1,6 @@
 /**
  * What an operation's gas costs: the most it can cost before it's sent (what a sponsored budget holds for it), and
- * what it cost once its receipt is read. Under Alchemy's bundler sponsorship the receipt's `actualGasCost` is 0 (the
- * bundler paid), so a sponsored operation's cost is its gas at the bundle's price, plus its share of the bundle's L1
- * fee by calldata, plus Alchemy's fee; one paid in USDC cost what the account paid.
+ * what it was charged, and to whom, once its receipt is read (`operationCost`).
  *
  * @since 0.0.0
  */
@@ -47,43 +45,121 @@ export const maxCostWei = (operation: {
 }
 
 /**
- * What an included operation cost, in wei: a sponsored one's gas at the bundle's price, its share of the bundle's L1
- * fee by calldata and Alchemy's fee; a USDC one's `actualGasCost`.
+ * How a deployment sponsors (`GAS_SPONSORSHIP`): Alchemy's bundler pays the bundle (`bundler`, zero fees on the
+ * operation), Alchemy's paymaster pays the operation (`paymaster`), or nothing does (`none`: the account pays in ETH).
  *
- * **Example** (A sponsored operation, a quarter of its bundle's calldata)
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type Sponsorship = "bundler" | "paymaster" | "none"
+
+/**
+ * What an included operation was charged, and to whom: `wei` is bluechip's bill when sponsored (Alchemy's fee in),
+ * the account's ETH when it paid itself, and the gas's worth in ETH when Circle took it in USDC, `usdc` that exact USDC.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface OperationCost {
+  readonly payer: Payer
+  readonly wei: bigint
+  readonly usdc: bigint | null
+}
+
+/**
+ * What an included operation was charged, from who was to pay (decided before it was sent), how the deployment
+ * sponsors, and its receipt:
+ *
+ * - **Alchemy's bundler**: the operation paid nothing, so its charge is its share of settling the bundle (the bundle's
+ *   gas by the operation's share of the bundle's operations' gas, at its price, plus its share of the L1 fee by
+ *   calldata) and Alchemy's fee.
+ * - **Alchemy's paymaster**: what the paymaster paid for it (`actualGasCost`) and Alchemy's fee.
+ * - **Circle's paymaster**: the USDC it took (`circleUsdc`, read from the operation's transfers), with its ETH worth.
+ * - **Nothing sponsoring**: the account paid `actualGasCost` in ETH.
+ *
+ * **Example** (Alone in a bundle Alchemy's bundler paid)
  *
  * ```ts import.meta.vitest
- * import { costWei } from "@bluechip/domain/gas/Costs"
+ * import { operationCost } from "@bluechip/domain/gas/Costs"
  *
- * costWei({
- *   payer: "sponsored",
- *   actualGasUsed: 277_249n,
- *   actualGasCost: 0n,
- *   effectiveGasPrice: 6_000_000n,
- *   l1Fee: 4_000_000_000n,
- *   operationBytes: 1_000,
- *   bundleBytes: 4_000
- * }) // => 1797653520000n
+ * operationCost({
+ *   decided: "sponsored",
+ *   sponsorship: "bundler",
+ *   circleUsdc: null,
+ *   included: {
+ *     actualGasUsed: 300_000n,
+ *     actualGasCost: 0n,
+ *     effectiveGasPrice: 6_000_000n,
+ *     l1Fee: 4_000_000_000n,
+ *     operationBytes: 1_000,
+ *     bundleBytes: 1_000,
+ *     bundleGasUsed: 250_000n,
+ *     bundleOperationsGasUsed: 300_000n
+ *   }
+ * }) // => { payer: "sponsored", wei: 1624320000000n, usdc: null }
  * ```
  *
  * @stability unstable
  * @category costs
  * @since 0.0.0
  */
-export const costWei = (included: {
-  readonly payer: Payer
-  readonly actualGasUsed: bigint
-  readonly actualGasCost: bigint
-  readonly effectiveGasPrice: bigint
-  readonly l1Fee: bigint
-  readonly operationBytes: number
-  readonly bundleBytes: number
-}): bigint => {
-  if (included.payer === "usdc") return included.actualGasCost
-  const share = included.bundleBytes === 0
+export const operationCost = (input: {
+  readonly decided: Payer
+  readonly sponsorship: Sponsorship
+  readonly circleUsdc: bigint | null
+  readonly included: {
+    readonly actualGasUsed: bigint
+    readonly actualGasCost: bigint
+    readonly effectiveGasPrice: bigint
+    readonly l1Fee: bigint
+    readonly operationBytes: number
+    readonly bundleBytes: number
+    /** The bundle transaction's gas. */
+    readonly bundleGasUsed: bigint
+    /** Every operation's `actualGasUsed` in the bundle, this one's included. */
+    readonly bundleOperationsGasUsed: bigint
+  }
+}): OperationCost => {
+  const { included } = input
+  if (input.decided === "usdc") return { payer: "usdc", wei: included.actualGasCost, usdc: input.circleUsdc }
+  if (input.decided === "account" || input.sponsorship === "none") {
+    return { payer: "account", wei: included.actualGasCost, usdc: null }
+  }
+  if (input.sponsorship === "paymaster") {
+    return { payer: "sponsored", wei: withFee(included.actualGasCost), usdc: null }
+  }
+
+  const execution = included.bundleGasUsed * included.effectiveGasPrice
+  const executionShare = included.bundleOperationsGasUsed === BigInt(0)
+    ? execution
+    : execution * included.actualGasUsed / included.bundleOperationsGasUsed
+  const l1Share = included.bundleBytes === 0
     ? BigInt(0)
     : included.l1Fee * BigInt(included.operationBytes) / BigInt(included.bundleBytes)
-  return withFee(included.actualGasUsed * included.effectiveGasPrice + share)
+  return { payer: "sponsored", wei: withFee(executionShare + l1Share), usdc: null }
+}
+
+/**
+ * An operation's charge in US dollars: the USDC Circle took, exactly, or its wei at ETH's price; `null` when it was
+ * charged in ETH and ETH's price isn't known.
+ *
+ * **Example** (0.001 ETH at $3,000)
+ *
+ * ```ts import.meta.vitest
+ * import { costUsd } from "@bluechip/domain/gas/Costs"
+ *
+ * costUsd({ payer: "sponsored", wei: 1_000_000_000_000_000n, usdc: null }, 300_000_000_000n) // => 3
+ * ```
+ *
+ * @stability unstable
+ * @category costs
+ * @since 0.0.0
+ */
+export const costUsd = (cost: OperationCost, ethUsd: bigint | null): number | null => {
+  if (cost.usdc !== null) return Number(cost.usdc) / 1_000_000
+  return ethUsd === null ? null : usdOfWei(cost.wei, ethUsd)
 }
 
 /**

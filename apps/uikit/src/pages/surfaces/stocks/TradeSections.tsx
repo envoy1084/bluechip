@@ -1,6 +1,8 @@
 // Trading: the trade box, the quote's order preview, a sent trade's outcome and a filled trade's receipt.
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { RouteBreakdown } from "@bluechip/ui/bluechip/route-breakdown"
 import { TradeReceipt } from "@bluechip/ui/bluechip/trade-receipt"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { toast } from "@bluechip/ui/components/toast"
 import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
@@ -64,14 +66,36 @@ export function TradeSections() {
         usedIn={["stocks"]}
       >
         <StateSwitch
-          states={SCENARIOS.map(([label, scenario]) => ({
-            label,
-            render: () => (
-              <InContext frame="sheet" className="p-0 shadow-none">
-                <TradeBox stock={scenario === "apart" ? apart : NVIDIA} scenario={scenario} />
-              </InContext>
-            )
-          }))}
+          states={[
+            ...SCENARIOS.map(([label, scenario]) => ({
+              label,
+              render: () => (
+                <InContext frame="sheet" className="p-0 shadow-none">
+                  <TradeBox stock={scenario === "apart" ? apart : NVIDIA} scenario={scenario} />
+                </InContext>
+              )
+            })),
+            {
+              label: "Cash loading",
+              render: () => (
+                <InContext frame="sheet">
+                  <div aria-busy className="grid gap-3.5">
+                    <SkeletonBlock className="h-[26px] w-[110px]" />
+                    <SkeletonBlock className="h-[88px] w-full" />
+                    <SkeletonBlock className="h-11 w-full" />
+                  </div>
+                </InContext>
+              )
+            },
+            {
+              label: "Cash didn't load",
+              render: () => (
+                <InContext frame="sheet">
+                  <LoadProblem what="your cash and shares" onRetry={() => toast("Reads them again")} size="sm" />
+                </InContext>
+              )
+            }
+          ]}
         />
         <UsageNote
           when="Copy"
@@ -203,7 +227,7 @@ export function TradeSections() {
           when="Props"
           props={[
             ["header", "false where the sheet's title already says it."],
-            ["venues, reason", "RouteBreakdown: each venue's share, and why this route."]
+            ["venues", "RouteBreakdown: each venue's mark and share; a split shows each as a bar."]
           ]}
         />
       </KitSection>

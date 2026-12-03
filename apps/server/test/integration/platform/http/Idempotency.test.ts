@@ -12,6 +12,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
 import { IdempotencyMiddleware } from "../../../../src/platform/http/Idempotency.ts"
+import { TestCallers } from "../../../utils/TestCallers.ts"
 import { TestValkey } from "../../../utils/TestStores.ts"
 
 // What the routes behind the middleware did: how many times each ran, and the gate the slow one waits at.
@@ -63,7 +64,8 @@ const TestServer = HttpRouter.serve(routes).pipe(
       release: Deferred.make<void>()
     })
   )),
-  Layer.provide(TestValkey())
+  Layer.provide(TestValkey()),
+  Layer.provide(TestCallers)
 )
 
 layer(TestServer)("IdempotencyMiddleware", (it) => {

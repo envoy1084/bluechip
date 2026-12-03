@@ -18,32 +18,21 @@ test.describe("approvals", () => {
 
     await expect(page.getByLabel("1 waiting")).toHaveText("1")
     await expect(page.getByText("1 trade waits for your approval")).toBeVisible()
-    await expect(
-      approvalRequest(page).getByText(
-        /^Over its \$100 limit, so it needs your approval\. Asked at \d{2}:\d{2}\.$/
-      )
-    ).toBeVisible()
     await expect(approvalRequest(page).getByText("Expires in 6 h")).toBeVisible()
     await expect(approvalRequest(page).getByRole("button", { name: "Approve with Face ID" })).toBeVisible()
   })
 
-  test("the top bar's Approvals button, on any page, opens them in a sheet", async ({ page, funded: _funded }) => {
+  test("the top bar has no approvals button: the sidebar leads to them", async ({ page, funded: _funded }) => {
     await askOverLargestTrade(page)
     await page.goto("/stocks")
 
-    await page.getByRole("button", { name: "Approvals, 1 to approve" }).click()
-
-    const sheet = page.getByRole("dialog", { name: "Approvals" })
-    await expect(sheet.getByText("1 trade waits for your approval")).toBeVisible()
-    await expect(sheet.getByRole("region", { name: "Stock picker wants to buy $150.00 of NVIDIA" })).toBeVisible()
+    await expect(page.getByRole("button", { name: /^Approvals/ })).toHaveCount(0)
   })
 
   test("the agent's history leads to its approval", async ({ page, funded: _funded }) => {
     await askOverLargestTrade(page)
     await page.getByRole("link", { name: "History" }).click()
     const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Buy $150.00 of NVIDIA" })
-    await expect(row.getByText("You asked this agent to trade.")).toBeVisible()
-
     await row.getByRole("link", { name: "Review and approve" }).click()
 
     await expect(page).toHaveURL(/\/approvals$/)
@@ -58,7 +47,6 @@ test.describe("approvals", () => {
     await approvalRequest(page).getByRole("button", { name: "Decline" }).click()
 
     const declined = page.getByRole("region", { name: "You declined: buy $150.00 of NVIDIA" })
-    await expect(declined.getByText("Nothing was bought. Your cash is where it was.")).toBeVisible()
     await expect(page.getByText("Nothing waits for your approval")).toBeVisible()
     await expect(page.getByLabel("1 waiting")).toBeHidden()
     await declined.getByRole("button", { name: "Done" }).click()

@@ -1,10 +1,12 @@
 // Trading with an agent from its page (`features/intents/components/agent/TradeWithAgent.tsx`): a trade box, a
 // rebalance for a rebalancer, or done for today.
 import type { LaneTrade } from "@bluechip/ui/bluechip/lane-queue"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Button } from "@bluechip/ui/components/button"
 import { InputGroup, InputGroupInput } from "@bluechip/ui/components/input-group"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -44,6 +46,14 @@ export function TradeBox({ agent }: { readonly agent: ExampleAgent }) {
   const [amount, setAmount] = useState("150")
   const [asked, setAsked] = useState<"idle" | "busy" | "done">("idle")
   const over = Number(amount) > 100
+  // The example's cash and shares: an amount over them, or a buy under $1, isn't asked for.
+  const problem = side === "buy" && Number(amount) > 1240 ?
+    "That's more than your cash." :
+    side === "sell" && Number(amount) > 437 ?
+    "That's more than you have." :
+    side === "buy" && Number(amount) > 0 && Number(amount) < 1 ?
+    "The smallest trade is $1." :
+    null
   const name = NAMES[symbol] ?? symbol
 
   const ask = () => {
@@ -110,6 +120,7 @@ export function TradeBox({ agent }: { readonly agent: ExampleAgent }) {
             Max
           </Button>
         </InputGroup>
+        {problem === null ? null : <span className="text-caption text-loss">{problem}</span>}
         {side === "buy" ?
           (
             <fieldset aria-label="Quick amounts" className="flex flex-wrap gap-1.5">
@@ -142,9 +153,31 @@ export function TradeBox({ agent }: { readonly agent: ExampleAgent }) {
         <Decided icon="face-id" tone="blue">Over its $100 limit, so it needs your approval.</Decided> :
         <Decided icon="check-circle" tone="gain">Within its rules, so it sends it itself.</Decided>}
 
-      <Button size="lg" loading={asked === "busy"} disabled={Number(amount || 0) === 0} onClick={ask}>
+      <Button
+        size="lg"
+        loading={asked === "busy"}
+        disabled={Number(amount || 0) === 0 || problem !== null}
+        onClick={ask}
+      >
         <TextMorph>{asked === "done" ? `Asked ${agent.name}` : `Ask ${agent.name} to ${side}`}</TextMorph>
       </Button>
+    </TradeSide>
+  )
+}
+
+/** Before your cash and shares are read the box waits; if they can't be, it says so with a retry. */
+export function TradeBoxWaiting({ failed }: { readonly failed: boolean }) {
+  return (
+    <TradeSide>
+      {failed ?
+        <LoadProblem what="your cash and shares" onRetry={() => undefined} size="sm" /> :
+        (
+          <div aria-busy className="grid gap-3.5">
+            <SkeletonBlock className="h-[26px] w-[110px]" />
+            <SkeletonBlock className="h-[88px] w-full" />
+            <SkeletonBlock className="h-11 w-full" />
+          </div>
+        )}
     </TradeSide>
   )
 }

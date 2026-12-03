@@ -35,13 +35,20 @@ export const originLabel = (origin: Origin): string =>
 export const originPresets = (origin: Origin): TemplateId | null => origin.kind === "builtIn" ? origin.template : null
 
 /**
- * The policies an origin starts with: a built-in's balanced preset over the stocks already picked (none are picked for
- * you, whatever the template), with the rules it offers switched on (a Stop-loss guard's floor: it's what the guard
+ * The policies an origin starts with: a built-in's balanced preset over the stocks already picked (its own starting
+ * stocks when none are), with the rules it offers switched on (a Stop-loss guard's floor: it's what the guard
  * is for). You switch off what you don't want.
  */
 export const originSpec = (origin: Origin, stocks: ReadonlyArray<StockSymbol>): AgentSpec => {
   if (origin.kind === "builtIn") {
-    return TEMPLATES[origin.template].options.reduce(addPolicy, templateSpec(origin.template, "balanced", stocks))
+    return TEMPLATES[origin.template].options.reduce(
+      addPolicy,
+      templateSpec(
+        origin.template,
+        "balanced",
+        stocks.length > 0 ? stocks : TEMPLATES[origin.template].defaultStocks
+      )
+    )
   }
   return origin.kind === "saved" ? origin.template.spec : scratchSpec()
 }

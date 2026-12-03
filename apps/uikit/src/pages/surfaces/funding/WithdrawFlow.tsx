@@ -27,6 +27,7 @@ export type WithdrawStep =
   | "prepareFailed"
   | "review"
   | "reviewFirst"
+  | "reviewUnknown"
   | "pending"
   | "sent"
   | "failed"
@@ -90,12 +91,16 @@ function WithdrawForm({ step, amount, onReview }: {
   )
 }
 
-function WithdrawReview({ amount, first, onSent, onChange }: {
+function WithdrawReview({ amount, first, unknown, onSent, onChange }: {
   readonly amount: number
   readonly first: boolean
+  /** No answer came after Face ID: whether it was sent isn't known yet, so it can't be changed. */
+  readonly unknown: boolean
   readonly onSent: () => void
   readonly onChange: () => void
 }) {
+  const [busy, setBusy] = useState(false)
+
   return (
     <div className="grid gap-4">
       <OrderPreview>
@@ -112,17 +117,28 @@ function WithdrawReview({ amount, first, onSent, onChange }: {
           </AlertDescription>
         </Alert>
       )}
+      {unknown && (
+        <Alert variant="warning">
+          <AlertDescription>
+            We didn't hear back after Face ID, so we can't tell yet whether the withdrawal went through. Check Activity
+            before you try again.
+          </AlertDescription>
+        </Alert>
+      )}
       <PasskeyButton
         size="lg"
         doneLabel="Approved"
-        onAuthenticate={() =>
-          new Promise<void>((resolve) => setTimeout(resolve, 900)).then(() => {
+        errorMessage={null}
+        onAuthenticate={() => {
+          setBusy(true)
+          return new Promise<void>((resolve) => setTimeout(resolve, 900)).then(() => {
             setTimeout(onSent, 500)
-          })}
+          })
+        }}
       >
         Withdraw with Face ID
       </PasskeyButton>
-      <Button variant="ghost" onClick={onChange}>Change amount or address</Button>
+      <Button variant="ghost" disabled={busy || unknown} onClick={onChange}>Change amount or address</Button>
     </div>
   )
 }
@@ -146,7 +162,7 @@ function WithdrawProgress({ amount, end, onDone, onRetry }: {
       description={end === "sent" ?
         `The USDC is at ${OTHER_ADDRESS} on Base.` :
         end === "failed" ?
-        "Base didn't take it. Your cash is still in your account." :
+        "Base turned it down. Your cash is still in your account." :
         `To ${OTHER_ADDRESS}. Base confirms it in a couple of seconds. It carries on if you close this.`}
       actions={end === "failed" ?
         (
@@ -182,11 +198,12 @@ export function WithdrawBody({ step: start, onDone }: { readonly step: WithdrawS
     onDone?.()
   }
 
-  if (amount !== null && (step === "review" || step === "reviewFirst")) {
+  if (amount !== null && (step === "review" || step === "reviewFirst" || step === "reviewUnknown")) {
     return (
       <WithdrawReview
         amount={amount}
         first={step === "reviewFirst"}
+        unknown={step === "reviewUnknown"}
         onSent={() => setStep("pending")}
         onChange={() => setStep("form")}
       />

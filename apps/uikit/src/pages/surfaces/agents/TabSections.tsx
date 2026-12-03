@@ -11,7 +11,7 @@ import { KEEL, MONDAY, NIMBUS } from "./examples.ts"
 import { AgentTrades } from "./HistoryTab.tsx"
 import { JournalTab } from "./JournalTab.tsx"
 import { ResultsTab } from "./ResultsTab.tsx"
-import { DoneForToday, IN_LINE, RebalanceNow, TradeBox } from "./TradeWithAgent.tsx"
+import { DoneForToday, IN_LINE, RebalanceNow, TradeBox, TradeBoxWaiting } from "./TradeWithAgent.tsx"
 import { UsageTab } from "./UsageTab.tsx"
 import { useRetry } from "./useRetry.ts"
 
@@ -34,6 +34,22 @@ export function TradeWithAgentSection() {
             )
           },
           {
+            label: "Cash loading",
+            render: () => (
+              <InContext className="max-w-[460px]">
+                <TradeBoxWaiting failed={false} />
+              </InContext>
+            )
+          },
+          {
+            label: "Cash didn't load",
+            render: () => (
+              <InContext className="max-w-[460px]">
+                <TradeBoxWaiting failed />
+              </InContext>
+            )
+          },
+          {
             label: "Rebalancer",
             render: () => (
               <InContext className="max-w-[460px]">
@@ -51,7 +67,13 @@ export function TradeWithAgentSection() {
           }
         ]}
       />
-      <UsageNote when="Copy" copy={["The button names the agent: “Ask Nimbus to buy”."]} />
+      <UsageNote
+        when="Copy"
+        copy={[
+          "The button names the agent: “Ask Nimbus to buy”.",
+          "An amount it can't ask for says why under the field, as the stock's trade box does."
+        ]}
+      />
     </KitSection>
   )
 }

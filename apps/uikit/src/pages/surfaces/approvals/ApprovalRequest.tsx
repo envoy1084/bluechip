@@ -31,8 +31,19 @@ export interface Approval {
   readonly expires: string
 }
 
-/** Where the approval is: waiting, Face ID on its way, cancelled or failed, approved and landing, or declined. */
-export type ApprovalFlow = "waiting" | "signing" | "cancelled" | "failed" | "sending" | "filled" | "declined"
+/**
+ * Where the approval is: waiting, Face ID on its way, cancelled or failed, no answer after Face ID (`unknown`),
+ * approved and landing, or declined.
+ */
+export type ApprovalFlow =
+  | "waiting"
+  | "signing"
+  | "cancelled"
+  | "failed"
+  | "unknown"
+  | "sending"
+  | "filled"
+  | "declined"
 
 /** The card for `approval` in `flow`; pressing its buttons moves it on. */
 export function ApprovalRequest(
@@ -67,13 +78,28 @@ export function ApprovalRequest(
             title={flow === "filled"
               ? `Bought ${approval.asks.replace(/^buy /, "")}`
               : `Buying ${approval.asks.replace(/^buy /, "")}`}
-            description={flow === "filled" ? "It's in your portfolio." : "Base confirms it in a couple of seconds."}
+            description={flow === "filled" ? "It's in your portfolio." : "Confirming on Base, usually a few seconds."}
             {...(flow === "filled"
               ? {
                 actions: <Button variant="secondary" className="w-full" onClick={() => setFlow("waiting")}>Done</Button>
               }
               : {})}
           />
+        ) :
+        flow === "unknown" ?
+        (
+          <div className="grid gap-3">
+            <Alert variant="warning">
+              <AlertDescription>
+                We didn't hear back after Face ID, so we can't tell yet whether the trade went through. Check Activity
+                before you try again.
+              </AlertDescription>
+            </Alert>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" size="sm">Open Activity</Button>
+              <Button variant="ghost" size="sm" onClick={() => setFlow("waiting")}>Done</Button>
+            </div>
+          </div>
         ) :
         flow === "declined" ?
         (
@@ -95,10 +121,7 @@ export function ApprovalRequest(
                 </li>
               ))}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-label-sm text-g-600">{approval.why} Asked at {approval.askedAt}.</span>
-              <StatusPill tone="attention" icon="clock">{approval.expires}</StatusPill>
-            </div>
+            <StatusPill tone="attention" icon="clock">{approval.expires}</StatusPill>
             {flow === "failed" ?
               (
                 <Alert variant="destructive">

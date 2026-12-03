@@ -54,6 +54,7 @@ test.describe("edit rules: the rules step", () => {
 
   test("a rule that can't be locked blocks the review", async ({ page, funded: _funded }) => {
     await editAgent(page)
+    await page.getByRole("switch", { name: "Cash reserve" }).click()
 
     await openRule(page, "Cash reserve")
     await page.getByRole("textbox", { name: "Cash reserve" }).fill("60")

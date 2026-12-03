@@ -1,6 +1,6 @@
 /**
- * A network's catalog, built from its deployment: USDC as cash, every stock on its Chainlink feed with US equity hours,
- * in the deployment's order, and the venues it has (Aerodrome's router over every pool it lists, KyberSwap, 0x). What
+ * A network's catalog, built from its deployment: USDC as cash, every stock on its Chainlink feed or price source with
+ * US equity hours, in the deployment's order, each token with its decimals on the chain, and the venues it has (Aerodrome's router over every pool it lists, KyberSwap, 0x). What
  * `Catalogs.publish` takes (`abi.encode(Catalog.Init)`), the bytes it stores (`Catalog.pack`), and so the catalog's
  * address, which follows from them. Byte for byte the same as `contracts/src/lib/Catalog.sol`, which
  * `contracts/test/encodings.json` checks.
@@ -22,7 +22,7 @@ import {
   size,
   zeroAddress
 } from "viem"
-import type { Deployment } from "../Deployment.ts"
+import { currentContracts, type Deployment, type Stock } from "../Deployment.ts"
 import { configPointer } from "./ConfigStore.ts"
 
 /**
@@ -62,21 +62,13 @@ export const MARKET_HOURS = { always: 0, usEquity: 1 } as const
 export const SEQUENCER_GRACE_SECONDS = 60 * 60
 
 /**
- * The decimals the catalog reads when it's published: USDC's 6, and 8 for every stock token and its feed.
- *
- * @stability unstable
- * @category constants
- * @since 0.0.0
- */
-export const DECIMALS = { usdc: 6, stock: 8, feed: 8 } as const
-
-/**
  * Aerodrome's settings allow both single pools and paths.
  */
 const BOTH_SHAPES = 3
 
 /**
- * How an asset or cash is priced, as the catalog lists it.
+ * How an asset or cash is priced, as the catalog lists it: with its feed's decimals, which `Catalog.pack` reads from a
+ * Chainlink feed (0 for a price source, which answers USD × 1e18, and for none).
  *
  * @stability unstable
  * @category models
@@ -86,6 +78,7 @@ export interface CatalogPrice {
   readonly kind: number
   readonly marketHours: number
   readonly source: Address
+  readonly feedDecimals: number
 }
 
 /**
@@ -113,17 +106,24 @@ export interface CatalogVenue {
 export interface CatalogInit {
   readonly version: number
   readonly cash: Address
+  readonly cashDecimals: number
   readonly cashPrice: CatalogPrice
   readonly sequencerFeed: Address
   readonly sequencerGrace: number
   readonly assets: ReadonlyArray<
-    { readonly symbol: StockSymbol; readonly token: Address; readonly price: CatalogPrice }
+    {
+      readonly symbol: StockSymbol
+      readonly token: Address
+      readonly decimals: number
+      readonly price: CatalogPrice
+    }
   >
   readonly venues: ReadonlyArray<CatalogVenue>
 }
 
 /**
- * What `packCatalog` reads of a catalog: the catalog without the stock each asset is or the venue each entry is.
+ * What `packCatalog` reads of a catalog: the catalog without the stock each asset is or the venue each entry is, with
+ * the decimals `Catalog.pack` reads from the chain when it's published.
  *
  * @stability unstable
  * @category models
@@ -132,10 +132,11 @@ export interface CatalogInit {
 export interface PackedCatalog {
   readonly version: number
   readonly cash: Address
+  readonly cashDecimals: number
   readonly cashPrice: CatalogPrice
   readonly sequencerFeed: Address
   readonly sequencerGrace: number
-  readonly assets: ReadonlyArray<{ readonly token: Address; readonly price: CatalogPrice }>
+  readonly assets: ReadonlyArray<{ readonly token: Address; readonly decimals: number; readonly price: CatalogPrice }>
   readonly venues: ReadonlyArray<
     { readonly adapter: Address; readonly target: Address; readonly opaque: boolean; readonly settings: Hex }
   >
@@ -178,15 +179,17 @@ const pools = (deployment: Deployment): ReadonlyArray<Hex> => {
 }
 
 /**
- * The network's catalog: USDC as cash (unpriced: worth $1), the sequencer feed, every stock on its feed (unpriced
- * where `UNPRICED_STOCKS` says), and Aerodrome, KyberSwap and 0x where the network has them, in that order.
+ * The network's catalog: USDC as cash (unpriced: worth $1), the sequencer feed, every stock on its Chainlink feed or
+ * its price source (unpriced where `UNPRICED_STOCKS` says), and Aerodrome, KyberSwap and 0x where the network has
+ * them, in that order.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.0
  */
 export const catalogInit = (deployment: Deployment): CatalogInit => {
-  const { aggregators, contracts, exchange } = deployment
+  const { aggregators, exchange } = deployment
+  const contracts = currentContracts(deployment)
   const venues: Array<CatalogVenue> = [{
     venue: "pools",
     adapter: contracts.slipstreamVenue,
@@ -213,18 +216,36 @@ export const catalogInit = (deployment: Deployment): CatalogInit => {
     })
   }
 
+  const unpriced = {
+    kind: PRICE_KINDS.unpriced,
+    marketHours: MARKET_HOURS.always,
+    source: zeroAddress,
+    feedDecimals: 0
+  }
+  const priceOf = (stock: Stock): CatalogPrice => {
+    if (!isPriced(stock.symbol as StockSymbol)) return unpriced
+    return "chainlink" in stock.price
+      ? {
+        kind: PRICE_KINDS.chainlink,
+        marketHours: MARKET_HOURS.usEquity,
+        source: stock.price.chainlink,
+        feedDecimals: stock.price.decimals
+      }
+      : { kind: PRICE_KINDS.source, marketHours: MARKET_HOURS.usEquity, source: stock.price.source, feedDecimals: 0 }
+  }
+
   return {
     version: CATALOG_VERSION,
     cash: deployment.usdc,
-    cashPrice: { kind: PRICE_KINDS.unpriced, marketHours: MARKET_HOURS.always, source: zeroAddress },
+    cashDecimals: deployment.usdcDecimals,
+    cashPrice: unpriced,
     sequencerFeed: deployment.sequencerFeed,
     sequencerGrace: SEQUENCER_GRACE_SECONDS,
     assets: deployment.stocks.map((stock) => ({
       symbol: stock.symbol as StockSymbol,
       token: stock.token,
-      price: isPriced(stock.symbol as StockSymbol)
-        ? { kind: PRICE_KINDS.chainlink, marketHours: MARKET_HOURS.usEquity, source: stock.feed }
-        : { kind: PRICE_KINDS.unpriced, marketHours: MARKET_HOURS.always, source: zeroAddress }
+      decimals: stock.decimals,
+      price: priceOf(stock)
     })),
     venues
   }
@@ -281,6 +302,8 @@ export const CATALOG_INIT_ABI = [{
   ]
 }] as const
 
+const priceArgs = ({ kind, marketHours, source }: CatalogPrice) => ({ kind, marketHours, source })
+
 /**
  * `abi.encode(Catalog.Init)`: what `Catalogs.publish` (and `PublishCatalog.s.sol`) takes.
  *
@@ -290,8 +313,12 @@ export const CATALOG_INIT_ABI = [{
  */
 export const encodeCatalogInit = (init: PackedCatalog): Hex =>
   encodeAbiParameters(CATALOG_INIT_ABI, [{
-    ...init,
-    assets: init.assets.map(({ price, token }) => ({ token, price })),
+    version: init.version,
+    cash: init.cash,
+    cashPrice: priceArgs(init.cashPrice),
+    sequencerFeed: init.sequencerFeed,
+    sequencerGrace: init.sequencerGrace,
+    assets: init.assets.map(({ price, token }) => ({ token, price: priceArgs(price) })),
     venues: init.venues.map(({ adapter, settings, target }) => ({ adapter, target, settings }))
   }])
 
@@ -299,17 +326,17 @@ const HEADER = 71
 const ASSET = 44
 const VENUE = 47
 
-const priceBlock = (price: CatalogPrice, feedDecimals: number): Hex =>
+const priceBlock = (price: CatalogPrice): Hex =>
   encodePacked(["uint8", "uint8", "address", "uint8"], [
     price.kind,
     price.marketHours,
     price.source,
-    price.kind === PRICE_KINDS.chainlink ? feedDecimals : 0
+    price.kind === PRICE_KINDS.chainlink ? price.feedDecimals : 0
   ])
 
 /**
- * The bytes `Catalogs` stores `init` as (`Catalog.pack`), reading USDC's and the stocks' and feeds' decimals as
- * `DECIMALS` says: a 71-byte header (version, the counts, cash and its decimals and price, the sequencer feed and
+ * The bytes `Catalogs` stores `init` as (`Catalog.pack`), with the cash's, the assets' and the feeds' decimals the
+ * catalog lists: a 71-byte header (version, the counts, cash and its decimals and price, the sequencer feed and
  * grace), 44 bytes per asset, 47 per venue (adapter, target, whether it's opaque, where its settings start and their
  * length), then the settings.
  *
@@ -336,14 +363,14 @@ export const packCatalog = (init: PackedCatalog): Hex => {
       init.assets.length,
       init.venues.length,
       init.cash,
-      DECIMALS.usdc
+      init.cashDecimals
     ]),
-    priceBlock(init.cashPrice, DECIMALS.feed),
+    priceBlock(init.cashPrice),
     encodePacked(["address", "uint32"], [init.sequencerFeed, init.sequencerGrace]),
     ...init.assets.map((asset) =>
       concat([
-        encodePacked(["address", "uint8"], [asset.token, DECIMALS.stock]),
-        priceBlock(asset.price, DECIMALS.feed)
+        encodePacked(["address", "uint8"], [asset.token, asset.decimals]),
+        priceBlock(asset.price)
       ])
     ),
     ...venues,
@@ -359,7 +386,7 @@ export const packCatalog = (init: PackedCatalog): Hex => {
  * @since 0.0.0
  */
 export const catalogOf = (deployment: Deployment): Address =>
-  configPointer(deployment.contracts.catalogs, packCatalog(catalogInit(deployment)))
+  configPointer(currentContracts(deployment).catalogs, packCatalog(catalogInit(deployment)))
 
 /**
  * The catalog's index of `venue` on the network, `null` where it has none.

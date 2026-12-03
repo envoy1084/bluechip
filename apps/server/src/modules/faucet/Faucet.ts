@@ -19,7 +19,7 @@ import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { count, FaucetMints, FaucetValue, record as recordMetric, usd } from "../../platform/telemetry/Metrics.ts"
 import { users } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
-import { Operator } from "../paper/Operator.ts"
+import { Operator, type OperatorUnconfirmed } from "../paper/Operator.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { faucetGrants } from "./tables.ts"
 
@@ -47,7 +47,10 @@ export class Faucet extends Context.Service<Faucet, {
       const analytics = yield* Analytics
 
       // Sends the test money and answers its transaction (none on the local chain, whose controls send at once).
-      const send = (account: `0x${string}`, amount: Usdc): Effect.Effect<TxHash | null, ChainError> => {
+      const send = (
+        account: `0x${string}`,
+        amount: Usdc
+      ): Effect.Effect<TxHash | null, ChainError | OperatorUnconfirmed> => {
         if (Option.isSome(operator)) return operator.value.mintUsdc(account, amount)
         if (Option.isSome(dev)) {
           return dev.value.setEthBalance(account, parseEther("0.05")).pipe(
@@ -119,11 +122,20 @@ export class Faucet extends Context.Service<Faucet, {
                 )
               )
             ),
-            Effect.catchTag("ChainError", () =>
-              db.delete(faucetGrants).where(eq(faucetGrants.id, grantId)).pipe(
-                Effect.orDie,
-                Effect.andThen(Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: null })))
-              ))
+            // Nothing was minted: the grant is given back. A mint that went out and may still land keeps its grant
+            // (with its transaction), so the day's limit still counts it.
+            Effect.catchTags({
+              ChainError: () =>
+                db.delete(faucetGrants).where(eq(faucetGrants.id, grantId)).pipe(
+                  Effect.orDie,
+                  Effect.andThen(Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: null })))
+                ),
+              OperatorUnconfirmed: (unconfirmed) =>
+                db.update(faucetGrants).set({ txHash: unconfirmed.txHash }).where(eq(faucetGrants.id, grantId)).pipe(
+                  Effect.orDie,
+                  Effect.andThen(Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: null })))
+                )
+            })
           )
           if (txHash !== null) {
             yield* db.update(faucetGrants).set({ txHash }).where(eq(faucetGrants.id, grantId)).pipe(Effect.orDie)

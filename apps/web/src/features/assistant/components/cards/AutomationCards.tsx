@@ -19,7 +19,8 @@ type OnCard = (card: Card) => void
 const STATE = {
   pending: { label: "Waiting for you", tone: "waiting" },
   applied: { label: "Done", tone: "done" },
-  dismissed: { label: "Dismissed", tone: "quiet" }
+  dismissed: { label: "Dismissed", tone: "quiet" },
+  expired: { label: "Ran out", tone: "quiet" }
 } as const
 
 // Its settings in one sentence: "At most once every 4 hours, up to 3 times, until 26 Dec 2026."
@@ -82,23 +83,13 @@ export function AutomationCard(
         ) :
         (
           <>
-            <ChatCardHeadline
-              title={name}
-              detail={card.status === "dismissed" ? "You left it as it was. Nothing was saved." : undefined}
-            />
+            <ChatCardHeadline title={name} />
             <p className="rounded-[12px] px-3 py-2.5 text-[14px] leading-snug text-g-800 surface-well">
               {card.description.sentence}
             </p>
             {card.description.settings.length === 0 ?
               null :
               <ChatCardNote icon="clock">{settingsSentence(card.description.settings)}</ChatCardNote>}
-            {card.status === "pending" ?
-              (
-                <ChatCardNote icon="shield">
-                  Nothing runs until you save it. Every trade it makes still goes through its agent's rules.
-                </ChatCardNote>
-              ) :
-              null}
           </>
         )}
       <ChatCardProblem>{answer.problem}</ChatCardProblem>
@@ -144,8 +135,8 @@ export function AutomationControlCard(
         (
           <ChatCardHeadline
             title={resume ? `Resume ${name}` : `Pause ${name}`}
-            detail={card.status === "dismissed" ?
-              "You left it as it was." :
+            detail={card.status === "dismissed" || card.status === "expired" ?
+              undefined :
               resume ?
               "It runs again from now." :
               "It stops running until you resume it. Nothing is sold."}

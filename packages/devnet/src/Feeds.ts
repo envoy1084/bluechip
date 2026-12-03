@@ -4,7 +4,7 @@
  *
  * @since 0.0.0
  */
-import type { Deployment } from "@bluechip/chain/Deployment"
+import { type Deployment, feedOf } from "@bluechip/chain/Deployment"
 import * as Effect from "effect/Effect"
 import { type Address, decodeFunctionResult, encodeFunctionData, pad, parseAbi } from "viem"
 import type { Anvil } from "./Anvil.ts"
@@ -22,7 +22,7 @@ const feedAbi = parseAbi(["function latestRoundData() view returns (uint80, int2
  * @since 0.0.0
  */
 export const feedsOf = (deployment: Deployment): ReadonlyArray<Address> => [
-  ...deployment.stocks.map((stock) => stock.feed),
+  ...deployment.stocks.flatMap((stock) => feedOf(stock) ?? []),
   deployment.hopTokens.weth.feed,
   deployment.hopTokens.cbBtc.feed
 ]

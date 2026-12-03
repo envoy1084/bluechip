@@ -1,10 +1,9 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import type { ChainError } from "@bluechip/chain/ChainError"
-import { readEthPrice } from "@bluechip/chain/market/Prices"
+import { ethPriceOrNull } from "@bluechip/chain/market/Prices"
 import { refusalFrom } from "@bluechip/chain/policies/Refusals"
 import { Conflict, NotFound, SignatureRejected, Unavailable } from "@bluechip/domain/Errors"
-import { maxCostWei, usdOfWei } from "@bluechip/domain/gas/Costs"
 import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { Address, IntentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { type IntentStatus, isEnded, type WaitReason } from "@bluechip/domain/intents/Intent"
@@ -23,7 +22,7 @@ import * as Activity from "effect/workflow/Activity"
 import * as DurableClock from "effect/workflow/DurableClock"
 import * as Workflow from "effect/workflow/Workflow"
 import { typeid } from "typeid-js"
-import type { Hex } from "viem"
+import { concat, type Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
 import { measuredWorkflow } from "../../platform/engine/Measured.ts"
 import { inGroup } from "../../platform/engine/ShardGroups.ts"
@@ -31,7 +30,7 @@ import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { events as eventsTable } from "../../platform/eventlog/tables.ts"
 import { BatchesWavesSent, count, GasPaid, record, UserOpsResent } from "../../platform/telemetry/Metrics.ts"
 import { Accounts } from "../accounts/Accounts.ts"
-import type { SessionRow } from "../agents/AgentSessions.ts"
+import { contractsOf, type SessionRow } from "../agents/AgentSessions.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
 import { GasPolicy } from "../gas/GasPolicy.ts"
 import { Sender } from "../sending/Sender.ts"
@@ -52,8 +51,11 @@ const PENDING: ReadonlyArray<IntentStatus> = ["proposed", "waiting", "deciding"]
 // How long a dropped operation waits before it's decided and sent again.
 const RESEND_SECONDS = 5
 
-// How long cash or shares promised to an operation are held: past its deadline and receipt, with room to spare.
-const RESERVED_FOR = { minutes: 10 }
+// How soon an operation that found no slot before its deadline is decided again, with fresh routes.
+const NO_SLOT_RETRY = { seconds: 15 }
+
+// How soon an operation whose gas couldn't be priced (ETH's price, the fees) is decided again.
+const UNPRICED_RETRY = { minutes: 1 }
 
 // How soon an intent short of cash or shares is decided again: another lane's operation lands within seconds.
 const SHORT_RETRY = { seconds: 30 }
@@ -157,7 +159,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         for (const sent of operation) {
           if (isEnded(sent.status)) continue
           const trade = sent.tradeId === null ? undefined : yield* ledger.row(sent.tradeId)
-          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, undefined, BigInt(0))
+          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, undefined)
           if (saved !== undefined) failed.push(saved)
           yield* intents.advance(sent, { _tag: "Dropped" }, { userOpHash: null, tradeId: null })
         }
@@ -175,34 +177,33 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
   const finish = Effect.fnUntraced(function*(operation: ReadonlyArray<IntentRow>, account: Hex) {
     const first = operation[0]!
     const followed = yield* sender.follow(first.userOpHash as Hex)
-    const receipt = followed._tag === "Included" ? followed.receipt : undefined
     if (followed._tag === "Dropped" && first.executor === "agent" && (yield* sendsOf(first)) <= 1) {
       return yield* resend(operation, account)
     }
 
-    // What its gas cost against its payer's month, each trade with its share of it, and each intent's end, in one
-    // transaction: a restart never finds a trade settled without its event or its gas.
-    const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
-    const paid = followed._tag === "Included" ?
-      {
-        payer: followed.included.actualGasCost === BigInt(0) ? "sponsored" as const : "usdc" as const,
-        usd: usdOfWei(followed.receipt.gas.wei, ethUsd)
-      } :
-      undefined
-    const settled = yield* db.transaction((tx) =>
+    // What its gas was charged against its payer's month, each trade with its share of it, and each intent's end, in
+    // one transaction: a restart never finds a trade settled without its event or its gas.
+    const ethUsd = yield* ethPriceOrNull(chain)
+    const { paid, settled } = yield* db.transaction((tx) =>
       Effect.gen(function*() {
-        if (followed._tag === "Included") {
+        const paid = followed._tag === "Included" ?
           yield* gas.record(tx, {
             userId: first.userId as UserId,
             key: gasKeyOf(first),
-            userOpHash: first.userOpHash!,
-            payer: paid!.payer,
-            usd: paid!.usd,
-            gasUsed: followed.included.actualGasUsed
-          })
-        } else {
-          yield* gas.release(gasKeyOf(first))
-        }
+            account: account as Address,
+            included: followed.included,
+            bundle: followed.bundle,
+            logs: followed.receipt.logs,
+            ethUsd
+          }) :
+          undefined
+        if (paid === undefined) yield* gas.release(gasKeyOf(first))
+        const receipt: Receipt | undefined = followed._tag === "Included" && paid !== undefined ?
+          {
+            ...followed.receipt,
+            gas: { wei: paid.wei, usd: paid.usd, paidBy: paid.payer === "sponsored" ? "sponsor" : "account" }
+          } :
+          undefined
 
         // Every trade the operation sent reads its own part of the receipt, so each is told only what it moved.
         const sentTrades: Array<TradeRow | undefined> = []
@@ -222,16 +223,16 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
           }
           const trade = sentTrades[index]
           const share = trade === undefined ? undefined : shares?.[traded.indexOf(trade)]
-          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, share, ethUsd)
+          const saved = trade === undefined ? undefined : yield* ledger.settle(tx, trade, account, share)
           const status = saved?.status ?? (receipt?.success === true ? "filled" : "failed")
           yield* intents.advance(row, { _tag: status === "filled" ? "Filled" : "Failed" })
           if (saved !== undefined) settled.push({ trade: saved, receipt: share })
         }
-        return settled
+        return { paid, settled }
       })
     ).pipe(Effect.catchTag("SqlError", Effect.die))
 
-    if (paid !== undefined) yield* record(GasPaid, paid.usd, { kind: "trade", payer: paid.payer })
+    if (paid?.usd != null) yield* record(GasPaid, paid.usd, { kind: "trade", payer: paid.payer })
     for (const { receipt: share, trade } of settled) yield* ledger.told(trade, account, share)
     for (const sent of operation) {
       if (!isEnded(sent.status)) yield* reservations.release(sent.id as IntentId)
@@ -272,10 +273,11 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     const totals = new Map<string, bigint>()
     for (const need of needs) totals.set(need.asset, (totals.get(need.asset) ?? BigInt(0)) + need.amount)
     const first = rows[0]!
+    const holdUntil = DateTime.addDuration(now, sender.holdFor)
     const held = yield* reservations.reserve(
-      { intentId: first.id as IntentId, userId: first.userId as UserId, account: context.address },
+      { holder: first.id as IntentId, userId: first.userId as UserId, account: context.address },
       [...totals].map(([asset, amount]) => ({ asset: asset as Need["asset"], amount })),
-      DateTime.add(now, RESERVED_FOR)
+      holdUntil
     )
     if (held._tag === "Short") {
       const until = DateTime.add(now, SHORT_RETRY)
@@ -289,20 +291,32 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     }
     for (const [index, row] of rows.entries()) yield* intents.routed(row, decided.routes![index]!)
 
-    // Who pays its gas, holding the most it can cost against the month when sponsored.
-    const ethUsd = yield* readEthPrice(chain).pipe(Effect.orElseSucceed(() => BigInt(0)))
+    // Who pays its gas, holding the most it can cost against the month when sponsored: priced at the market's fees
+    // with its L1 fee, never at nothing, so it waits while that can't be read.
     const gasLimits = decided.gas!.callGasLimit + decided.gas!.verificationGasLimit + decided.gas!.preVerificationGas
     const maxUsd = (payer: Payer) =>
-      usdOfWei(
-        maxCostWei({ gasLimits, maxFeePerGas: decided.maxFeePerGas ?? BigInt(0), l1Fee: BigInt(0), payer }),
-        ethUsd
-      )
+      gas.maxUsd({
+        gasLimits,
+        maxFeePerGas: decided.maxFeePerGas ?? BigInt(0),
+        data: concat(decided.calls!.map((call) => call.data)),
+        payer
+      })
+    const priced = yield* Effect.all([maxUsd("sponsored"), maxUsd("usdc")]).pipe(Effect.result)
+    if (priced._tag === "Failure") {
+      yield* Effect.logWarning(`Intents ${rows.map((row) => row.id)}: their gas couldn't be priced`, priced.failure)
+      yield* reservations.release(first.id as IntentId)
+      const until = DateTime.add(now, UNPRICED_RETRY)
+      const decision = { _tag: "Wait" as const, reason: "unavailable" as const, until }
+      for (const row of rows) yield* intents.advance(row, { _tag: "Decided", decision }, { retryAt: until })
+      return waitUntil(until)
+    }
+    const [sponsoredUsd, ownUsd] = priced.success
     const paying = yield* gas.decide({
       userId: first.userId as UserId,
       key: gasKeyOf(first),
       kind: "trade",
-      maxUsd: maxUsd("sponsored"),
-      until: DateTime.add(now, RESERVED_FOR)
+      maxUsd: sponsoredUsd,
+      until: holdUntil
     })
     if (paying._tag === "Wait") {
       yield* reservations.release(first.id as IntentId)
@@ -323,6 +337,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         source: "agent",
         symbol: quote.symbol,
         side: quote.side,
+        switchTo: row.leg.side === "switch" ? row.leg.to : null,
         status: "confirming",
         usdc: quote.usdc,
         shares: quote.shares,
@@ -350,12 +365,34 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
       kind: "trade",
       priority: first.source === "automation" ? "automation" : "agent",
       payer: paying.payer,
-      maxUsd: maxUsd(paying.payer),
+      maxUsd: paying.payer === "sponsored" ? sponsoredUsd : ownUsd,
+      // Its swaps' earliest deadline: past it, the operation would only revert.
+      deadline: decided.routes!.map((route) => route.plan.route.deadline).reduce((soonest, deadline) =>
+        DateTime.isLessThan(deadline, soonest) ? deadline : soonest
+      ),
       send: signed.send
     }).pipe(Effect.result)
+    if (sent._tag === "Failure" && sent.failure.reason === "noSlot") {
+      // Its routes are past their time: nothing went out, so its legs are decided again with fresh ones.
+      yield* gas.release(gasKeyOf(first))
+      yield* reservations.release(first.id as IntentId)
+      const failed = yield* db.transaction((tx) =>
+        Effect.gen(function*() {
+          const failed: Array<TradeRow> = []
+          for (const { row, trade } of recorded) {
+            const saved = yield* ledger.settle(tx, trade, context.address, undefined)
+            if (saved !== undefined) failed.push(saved)
+            yield* intents.advance(row, { _tag: "Dropped" }, { userOpHash: null, tradeId: null })
+          }
+          return failed
+        })
+      ).pipe(Effect.catchTag("SqlError", Effect.die))
+      for (const trade of failed) yield* ledger.told(trade, context.address, undefined)
+      return waitUntil(DateTime.add(yield* DateTime.now, NO_SLOT_RETRY))
+    }
     if (sent._tag === "Failure") {
       // Refused at the door (nothing was spent): said as the policy that refused it when one did.
-      const refusal = refusalFrom(deployment, sent.failure.cause)
+      const refusal = refusalFrom(deployment, contractsOf(context.session), sent.failure.cause)
       yield* gas.release(gasKeyOf(first))
       yield* Effect.logWarning(
         `Intents ${rows.map((row) => row.id)}: the bundler refused the agent's operation`,
@@ -366,7 +403,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         Effect.gen(function*() {
           const failed: Array<TradeRow> = []
           for (const { row, trade } of recorded) {
-            const saved = yield* ledger.settle(tx, trade, context.address, undefined, BigInt(0))
+            const saved = yield* ledger.settle(tx, trade, context.address, undefined)
             if (saved !== undefined) failed.push(saved)
             yield* intents.advance(
               row,
@@ -430,7 +467,8 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
       agentId: context.agentId,
       account: context.address,
       session: context.session,
-      legs: deciding.map((row) => row.leg)
+      legs: deciding.map((row) => row.leg),
+      mayPayUsdc: yield* gas.mayPayUsdc(deciding[0]!.userId as UserId)
     })
     const decision = decided.decision
 
@@ -468,13 +506,11 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
     yield* Effect.annotateCurrentSpan(spanAttributesOf(row))
     if (row.ask || row.executor === "owner") return yield* ask(row)
 
-    const { agent, canTrade, session } = yield* agentStore.tradingState(row.agentId!)
     const address = (yield* accounts.me(row.userId as UserId)).account.address as Hex
 
-    // A sent operation is only ever followed, never sent again.
-    if (row.userOpHash !== null && session !== undefined) {
-      return yield* finish(yield* operationOf(row), address)
-    }
+    // A sent operation is only ever followed, never sent again: by its hash, whatever its agent's session is now.
+    if (row.userOpHash !== null) return yield* finish(yield* operationOf(row), address)
+    const { agent, canTrade, session } = yield* agentStore.tradingState(row.agentId!)
 
     // A plan's earlier operations go first; each leg still to decide goes with the others of its wave.
     const batch = row.batchId === null ? [row] : yield* intents.batch(row.userId, row.batchId)

@@ -53,7 +53,8 @@ function DeleteChatDialog(
     returnFocus: RefObject<HTMLElement | null>
   }>
 ) {
-  const remove = useAtomSet(deleteConversationAtom, { mode: "promise" })
+  // A closed dialog has no chat: its atom is never set.
+  const remove = useAtomSet(deleteConversationAtom(conversation?.id ?? ("" as ConversationId)), { mode: "promise" })
   const navigate = useNavigate()
 
   const confirm = (id: ConversationId) =>

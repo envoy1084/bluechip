@@ -202,14 +202,18 @@ export function AuditRow(
                     </>
                   )}
                   <dt className="text-g-500">Ids</dt>
-                  <dd className="flex flex-wrap gap-1.5">
+                  <dd className="flex flex-wrap gap-1">
                     {auditIds(entry).map((each) => (
                       <span
                         key={each.label}
-                        className="inline-flex items-center gap-1 rounded-full bg-g-50 py-0.5 pr-0.5 pl-2.5 text-g-600 shadow-[inset_0_0_0_1px_var(--color-g-100)]"
+                        className="inline-flex items-center gap-0.5 rounded-full bg-g-50 py-px pr-px pl-2 text-caption text-g-600 shadow-[inset_0_0_0_1px_var(--color-g-100)]"
                       >
                         {each.label}
-                        <CopyButton text={each.id} what={`the ${each.label.toLowerCase()}'s id`} />
+                        <CopyButton
+                          text={each.id}
+                          what={`the ${each.label.toLowerCase()}'s id`}
+                          className="size-[18px]"
+                        />
                       </span>
                     ))}
                   </dd>

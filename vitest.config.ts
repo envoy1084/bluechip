@@ -89,6 +89,7 @@ export default defineConfig({
             "react-dom",
             "react/jsx-runtime",
             "@base-ui/react",
+            "@base-ui/react/popover",
             "@number-flow/react",
             "torph/react",
             "skullet/react",
@@ -105,7 +106,10 @@ export default defineConfig({
             "@tanstack/charts/react/tooltip",
             "@tanstack/charts/scales/band",
             "@tanstack/charts/scales/linear",
-            "@tanstack/charts/tooltip"
+            "@tanstack/charts/tooltip",
+            "streamdown",
+            "@streamdown/code",
+            "@streamdown/math"
           ]
         },
         test: {

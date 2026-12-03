@@ -35,7 +35,9 @@ test.describe("audit log", () => {
 
     await page.getByRole("combobox", { name: "Days" }).click()
     await page.getByRole("option", { name: "Custom range" }).click()
-    await page.getByRole("textbox", { name: "To" }).fill("2020-01-01")
+    await page.getByRole("button", { name: "To", exact: true }).click()
+    await page.getByRole("button", { name: "Previous month" }).click()
+    await page.getByRole("dialog").locator("[data-day]").first().click()
 
     await expect(page.getByText("Nothing your account did matches these filters.")).toBeVisible()
   })

@@ -158,9 +158,16 @@ const CONTROLS = { code: { copy: true, download: false }, table: false, mermaid:
 // Links go through `ChatLink`, which asks before another site in bluechip's own dialog.
 const LINK_SAFETY = { enabled: false } as const
 
+// An image is fetched as soon as it renders, so text written into an answer (a web page the assistant read) could send
+// anything in its address to another site with no click. Answers load no images: an image shows its alt text only.
+function NoImage({ alt }: Readonly<{ alt?: string | undefined }>) {
+  return alt === undefined || alt === "" ? null : <span>{alt}</span>
+}
+
 const components: Components = {
   ...prose,
   a: ({ node: _node, href, children }) => <ChatLink href={href}>{children}</ChatLink>,
+  img: ({ alt }) => <NoImage alt={alt} />,
   ticker: Ticker,
   citation: Citation
 }
@@ -179,7 +186,8 @@ export interface ChatMarkdownProps {
 /**
  * bluechip's answers as streaming markdown, rendered by Streamdown (Vercel's renderer for AI Elements): incomplete
  * markdown is closed as it streams, code is highlighted by Shiki (with a copy button), math typeset by KaTeX. Links to
- * the app's pages open in place (`internalLink`); links to other sites ask before leaving.
+ * the app's pages open in place (`internalLink`); links to other sites ask before leaving. Images are never loaded:
+ * one shows its alt text only.
  * `[[NVDA]]` shows a ticker chip and `[^1]` cites the first of `sources`.
  */
 export const ChatMarkdown = memo(function ChatMarkdown(

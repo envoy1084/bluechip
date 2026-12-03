@@ -171,8 +171,8 @@ export function ChatCardProblem({ children }: { readonly children: ReactNode }) 
   )
 }
 
-/** Where a card you confirm stands: waiting for you, applied, or dismissed. */
-export type ChatCardStatus = "pending" | "applied" | "dismissed"
+/** Where a card you confirm stands: waiting for you, applied, dismissed, or run out unanswered (`expired`). */
+export type ChatCardStatus = "pending" | "applied" | "dismissed" | "expired"
 
 export interface ChatCardAnswerProps {
   /** Which answer is on its way, if one is. */

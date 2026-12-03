@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { SkeletonBlock } from "../components/skeleton.tsx"
 import { cn } from "../lib/cn.ts"
 import { formatMoney, formatShareCount } from "../lib/format.ts"
 import { OrderPreview, OrderPreviewRow } from "./order-preview.tsx"
@@ -76,16 +76,42 @@ export interface TradeFillProps {
   readonly price: number
   /** The transaction on the network's explorer (BaseScan), for the link under the facts. */
   readonly txUrl?: string
-  /** How it was routed, in a few words, beside the link: "Filled through Aerodrome pool". */
-  readonly route?: ReactNode
   readonly className?: string
 }
 
 /**
- * What a filled trade moved, compact for a card or a row: paid or got, shares and the price they make, side by side on
- * a recessed panel, then how it was routed and the transaction on Base.
+ * `TradeFill`'s frame while its receipt is read, the same height, so the card doesn't grow when the facts arrive.
+ * `withTx` keeps the link's line too.
  */
-export function TradeFill({ side, total, shares, price, txUrl, route, className }: TradeFillProps) {
+export function TradeFillSkeleton(
+  { withTx = false, className }: { readonly withTx?: boolean; readonly className?: string }
+) {
+  return (
+    <div data-slot="trade-fill" aria-busy className={cn("grid gap-1.5", className)}>
+      <div className="grid grid-cols-3 gap-3 rounded-[10px] px-3 py-2.5 surface-well">
+        {["Paid", "Shares", "Price"].map((label) => (
+          <div key={label} className="grid content-start gap-0.5">
+            <span className="text-caption text-g-500">{label}</span>
+            {/* The value's own line, held by an invisible figure, so the height is the filled one's to the pixel. */}
+            <span className="relative text-[13.5px] font-semibold">
+              <span className="invisible">$0.00</span>
+              <SkeletonBlock className="absolute inset-y-[3px] left-0 w-16" />
+            </span>
+          </div>
+        ))}
+      </div>
+      {withTx
+        ? <OutcomeLink aria-hidden className="invisible justify-self-center">View on BaseScan</OutcomeLink>
+        : null}
+    </div>
+  )
+}
+
+/**
+ * What a filled trade moved, compact for a card or a row: paid or got, shares and the price they make, side by side on
+ * a recessed panel, then the transaction on Base, centred.
+ */
+export function TradeFill({ side, total, shares, price, txUrl, className }: TradeFillProps) {
   const facts = [
     { label: side === "buy" ? "Paid" : "Got", value: formatMoney(total) },
     { label: side === "buy" ? "Shares bought" : "Shares sold", value: formatShareCount(shares) },
@@ -102,15 +128,9 @@ export function TradeFill({ side, total, shares, price, txUrl, route, className 
           </div>
         ))}
       </dl>
-      {txUrl === undefined && route === undefined ?
-        null :
-        (
-          // Centred under the facts, as the outcome above them is.
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            {route}
-            {txUrl === undefined ? null : <OutcomeLink href={txUrl}>View on BaseScan</OutcomeLink>}
-          </div>
-        )}
+      {txUrl === undefined
+        ? null
+        : <OutcomeLink href={txUrl} className="justify-self-center">View on BaseScan</OutcomeLink>}
     </div>
   )
 }

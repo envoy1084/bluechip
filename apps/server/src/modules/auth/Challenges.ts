@@ -1,5 +1,5 @@
 import { SignatureRejected } from "@bluechip/domain/Errors"
-import { and, eq, gt, isNull } from "drizzle-orm"
+import { and, eq, gt, isNull, lt } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -20,6 +20,8 @@ export class Challenges extends Context.Service<Challenges, {
   readonly issue: (purpose: Purpose, challenge: string) => Effect.Effect<string>
   /** Marks the challenge used and returns it, in one statement, so it can never verify twice. */
   readonly consume: (purpose: Purpose, challengeId: string) => Effect.Effect<string, SignatureRejected>
+  /** Deletes the challenges past their time, used or not; returns how many. */
+  readonly sweep: Effect.Effect<number>
 }>()("@bluechip/server/Challenges") {
   static readonly layer = Layer.effect(
     Challenges,
@@ -51,7 +53,13 @@ export class Challenges extends Context.Service<Challenges, {
         return used.challenge
       })
 
-      return Challenges.of({ issue, consume })
+      const sweep = Effect.gen(function*() {
+        const deleted = yield* db.delete(authChallenges).where(lt(authChallenges.expiresAt, yield* DateTime.now))
+          .returning({ id: authChallenges.id }).pipe(Effect.orDie)
+        return deleted.length
+      }).pipe(Effect.withSpan("Challenges.sweep"))
+
+      return Challenges.of({ issue, consume, sweep })
     })
   )
 }

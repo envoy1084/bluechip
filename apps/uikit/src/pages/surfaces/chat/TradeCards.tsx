@@ -53,24 +53,14 @@ function TradeProgress({ stage, onAgain }: {
         description={stage === "filled" ?
           "It's in your portfolio." :
           stage === "failed" ?
-          "Base didn't take it. Nothing was bought, and your cash is where it was." :
-          "Base confirms it in a couple of seconds."}
+          "Base turned it down. You can try again in a moment." :
+          "Confirming on Base, usually a few seconds."}
         actions={stage === "sending" ?
           undefined :
           <Button variant="secondary" onClick={onAgain}>{stage === "filled" ? "Trade again" : "Done"}</Button>}
-      />
-      {stage === "filled" ?
-        (
-          <TradeFill
-            side="buy"
-            total={50}
-            shares={0.2756}
-            price={181.42}
-            txUrl={TX_URL}
-            route={<span className="text-label-sm text-g-600">Filled through Aerodrome pool</span>}
-          />
-        ) :
-        null}
+      >
+        {stage === "filled" ? <TradeFill side="buy" total={50} shares={0.2756} price={181.42} txUrl={TX_URL} /> : null}
+      </Outcome>
     </ChatCard>
   )
 }
@@ -130,7 +120,9 @@ export function TradeCardSections() {
                   preview={<NvidiaQuote outside />}
                   problem="You cancelled Face ID, so nothing was bought. Approve it when you're ready."
                   action={
-                    <PasskeyButton doneLabel="Sent" onAuthenticate={faceIdCancelled}>Buy with Face ID</PasskeyButton>
+                    <PasskeyButton doneLabel="Sent" errorMessage={null} onAuthenticate={faceIdCancelled}>
+                      Buy with Face ID
+                    </PasskeyButton>
                   }
                 />
               )
@@ -144,7 +136,8 @@ export function TradeCardSections() {
         props={[
           ["preview", "The quote: pay, price, get, the fair price check."],
           ["warnings", "Prices paused, or the pool far from Chainlink's."],
-          ["action", "A PasskeyButton; the card becomes the trade on its way."]
+          ["action", "A PasskeyButton; the card becomes the trade on its way."],
+          ["errorMessage", "On the PasskeyButton: null when the card's problem says why, so it isn't said twice."]
         ]}
         copy={["A failure says what didn't happen: Nothing was bought."]}
       />

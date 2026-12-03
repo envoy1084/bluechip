@@ -1,14 +1,5 @@
 import { expect, test } from "../fixtures/test.ts"
-import {
-  canRules,
-  createAgent,
-  dayFromNow,
-  neverRules,
-  openFineTuning,
-  openRule,
-  setFloors,
-  startAgent
-} from "../utils/agents.ts"
+import { canRules, createAgent, dayFromNow, openFineTuning, openRule, setFloors, startAgent } from "../utils/agents.ts"
 
 test.describe("new agent: template step", () => {
   test("it offers the four templates and scratch, the Stock picker first", async ({ page, user: _user }) => {
@@ -45,6 +36,13 @@ test.describe("new agent: template step", () => {
 
     await expect(page.getByRole("radio", { name: "Weekly buyer" })).toBeChecked()
   })
+
+  test("a Stock picker starts with Apple picked", async ({ page, user: _user }) => {
+    await startAgent(page, "Stock picker", { keepStocks: true })
+
+    await expect(page.getByRole("group", { name: "Can trade" }).getByRole("button", { name: "AAPL Apple" }))
+      .toHaveAttribute("data-pressed")
+  })
 })
 
 test.describe("new agent: from each template to live", () => {
@@ -78,7 +76,6 @@ test.describe("new agent: from each template to live", () => {
     const glance = page.getByRole("region", { name: "Its rules at a glance" })
     await expect(glance.getByRole("definition")).toHaveText(["$400", "$100", "No limit"])
     await expect(canRules(page).first()).toHaveText("Trade through Aerodrome")
-    await expect(neverRules(page).first()).toHaveText("Never trade anywhere else")
     await page.getByRole("link", { name: "Usage" }).click()
     await expect(
       page.getByRole("region", { name: "Today's usage" }).getByRole("heading", { name: "$400 left to spend today" })
@@ -239,7 +236,7 @@ test.describe("new agent: review", () => {
     await page.getByRole("button", { name: "Review" }).click()
 
     await expect(page.getByText("Target mix", { exact: true }).locator("xpath=..").filter({ hasText: "USDC" }))
-      .toHaveText(/^Target mix\s*AAPL\s*20%\s*NVDA\s*30%\s*USDC\s*50%$/)
+      .toHaveText(/^Target mix\s*AAPL\s*20%\s*NVDA\s*50%\s*USDC\s*30%$/)
   })
 
   test("renaming it renames the draft and the live agent", async ({ page, funded: _funded }) => {
@@ -290,7 +287,8 @@ test.describe("new agent: lock with Face ID", () => {
     await expect(page.getByRole("alert")).toHaveText(
       "You cancelled Face ID. Nothing changed."
     )
-    await expect(page.getByText("Face ID didn't work. Try again.")).toBeVisible()
+    // The step says why itself, so the button adds no line of its own.
+    await expect(page.getByText("Face ID didn't work. Try again.")).toBeHidden()
     await expect(page.getByRole("textbox", { name: "Name" })).toBeDisabled()
     await expect(page.getByText("Saved with its draft. Edit the rules to change it.")).toBeVisible()
 
@@ -305,7 +303,7 @@ test.describe("new agent: lock with Face ID", () => {
     await page.getByRole("button", { name: "Review" }).click()
     await authenticator.setVerified(false)
     await page.getByRole("button", { name: "Lock these rules with Face ID" }).click()
-    await expect(page.getByText("Face ID didn't work. Try again.")).toBeVisible()
+    await expect(page.getByRole("alert")).toHaveText("You cancelled Face ID. Nothing changed.")
 
     await page.getByRole("button", { name: "Back to rules" }).click()
 

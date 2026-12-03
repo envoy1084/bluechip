@@ -38,14 +38,12 @@ describe("filledRoute", () => {
       filledRoute(new SentRoute({ plan: buyPlan, gas: { usd: 0.0342, payer: "sponsored" } }), trade),
       {
         venues: [
-          { name: "Aerodrome pool", share: 60, path: ["USDC", "NVDA"] },
-          { name: "KyberSwap", share: 40, path: ["USDC", "NVDA"] }
+          { name: "Aerodrome pool", mark: "aerodrome", share: 60, path: ["USDC", "NVDA"] },
+          { name: "KyberSwap", mark: "kyberSwap", share: 40, path: ["USDC", "NVDA"] }
         ],
         arrived: "0.9835 shares",
-        minimum: "0.9791 shares",
         gas: "$0.03",
-        gasPaidBy: "sponsored",
-        reason: "It brought the most after gas."
+        gasPaidBy: "sponsored"
       }
     )
   })
@@ -57,9 +55,8 @@ describe("filledRoute", () => {
     })
     const result = filledRoute(new SentRoute({ plan: sale, gas: { usd: 0.05, payer: "usdc" } }), trade)
 
-    assert.deepStrictEqual([result.arrived, result.minimum, result.gas, result.gasPaidBy], [
+    assert.deepStrictEqual([result.arrived, result.gas, result.gasPaidBy], [
       "$150.00",
-      "$149.25",
       "$0.05",
       "usdc"
     ])

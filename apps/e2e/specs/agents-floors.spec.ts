@@ -16,7 +16,6 @@ test.describe("rules step: stop-loss floor", () => {
     await page.getByRole("textbox", { name: "Apple floor" }).fill("180")
 
     await expect(neverRules(page)).toHaveText([
-      "Never trade anywhere else",
       "Never trade more than 1% away from Chainlink's price",
       "Never sell Apple above $180",
       "Never lose more than $7 to prices in a week"

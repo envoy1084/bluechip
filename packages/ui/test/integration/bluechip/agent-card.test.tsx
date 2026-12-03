@@ -34,27 +34,6 @@ describe("AgentCard", () => {
     await expect.element(screen.getByText("Last: Bought $40 of Nvidia at 9:41")).toBeVisible()
   })
 
-  it("glance: lists its stocks, its direction and its numbers", async () => {
-    const screen = await render(
-      <AgentCard
-        layout="glance"
-        stocks={["NVDA", "AAPL"]}
-        direction="Buys only"
-        stats={[{ label: "A day", value: "$250" }]}
-      />
-    )
-
-    await expect.element(screen.getByRole("list", { name: "Its stocks" })).toHaveTextContent("NVDAAAPL")
-    await expect.element(screen.getByText("Buys only")).toBeVisible()
-    await expect.element(screen.getByRole("definition")).toHaveTextContent("$250")
-  })
-
-  it("glance: with no stocks says so", async () => {
-    const screen = await render(<AgentCard layout="glance" stocks={[]} stats={[]} />)
-
-    await expect.element(screen.getByText("No stocks yet")).toBeVisible()
-  })
-
   it("control: asks before pausing, and confirms on Enter", async () => {
     let confirmed = 0
     const screen = await render(
@@ -91,7 +70,7 @@ describe("AgentCard", () => {
     await expect.element(screen.getByText("Tech picker is trading again")).toBeVisible()
   })
 
-  it("control: dismissed, says nothing changed", async () => {
+  it("control: dismissed, says so in its state", async () => {
     const screen = await render(
       <AgentCard
         layout="control"
@@ -104,7 +83,7 @@ describe("AgentCard", () => {
       />
     )
 
-    await expect.element(screen.getByText("You left it as it was.")).toBeVisible()
+    await expect.element(screen.getByText("Dismissed", { exact: true })).toBeVisible()
   })
 
   it("loading: is busy and says what it loads", async () => {

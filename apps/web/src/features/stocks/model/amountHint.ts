@@ -1,3 +1,5 @@
+import { amountProblemText } from "../../../lib/tradeAmount.ts"
+
 /** Where the amount stands, as the trade box knows it. */
 type AmountState =
   | { readonly _tag: "Empty"; readonly side: "buy" | "sell"; readonly symbol: string; readonly held: bigint }
@@ -8,20 +10,19 @@ type AmountState =
   | { readonly _tag: "QuoteFailed" }
 
 /**
- * The sentence under the trade box's field. A quote says nothing here: the order preview under it shows what you'd
- * get, and a failed one's alert says what went wrong.
+ * The sentence under the trade box's field, only when the amount can't trade: too small, more than you have, or a sale
+ * of a stock you don't own. Anything else says nothing here: the order preview shows what you'd get, and a failed
+ * quote's alert says what went wrong.
  */
 export const amountHint = (state: AmountState): string | null => {
   switch (state._tag) {
     case "Empty":
-      if (state.side === "buy") return "Enter an amount. The smallest trade is $1."
-      return state.held === BigInt(0) ? `You don't own any ${state.symbol} yet.` : "Enter how much to sell."
+      return state.side === "sell" && state.held === BigInt(0) ? `You don't own any ${state.symbol} yet.` : null
     case "BelowMinimum":
-      return "The smallest trade is $1."
+      return amountProblemText("belowMinimum", "buy")
     case "OverAvailable":
-      return state.side === "buy" ? "That's more than your cash." : "That's more than you have."
+      return amountProblemText("overAvailable", state.side)
     case "Quoting":
-      return "Getting a price…"
     case "Quoted":
     case "QuoteFailed":
       return null

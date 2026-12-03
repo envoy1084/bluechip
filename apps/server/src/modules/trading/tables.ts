@@ -16,6 +16,11 @@ export const trades = pgTable("trades", {
   source: text("source", { enum: ["owner", "agent", "approval"] }).notNull().default("owner"),
   symbol: text("symbol").notNull(),
   side: text("side", { enum: ["buy", "sell"] }).notNull(),
+  /**
+   * The stock a switch moves into: the trade is sent as a sale of `symbol` that pays in this stock, never in cash.
+   * Once filled it is the switch's sale, beside a buy of this stock written with it (`TradeLedger.settle`).
+   */
+  switchTo: text("switch_to"),
   status: text("status", { enum: ["sending", "confirming", "filled", "failed"] }).notNull(),
   usdc: units("usdc").notNull(),
   shares: units("shares").notNull(),
@@ -29,8 +34,12 @@ export const trades = pgTable("trades", {
   fee: units("fee"),
   /** How much worse than Chainlink beyond the fee, in USDC base units (signed), once filled. */
   slippage: units("slippage"),
-  /** The gas the operation cost, in wei, once settled (`null` for trades before gas was recorded). */
+  /**
+   * The trade's share of its operation's gas, in wei, once settled (`null` for trades before gas was recorded): what
+   * it was charged, whoever paid.
+   */
   gasWei: units("gas_wei"),
+  /** Who paid it: the person (`account`: their ETH, or their cash through Circle) or bluechip (`sponsor`). */
   gasPaidBy: text("gas_paid_by", { enum: ["account", "sponsor"] }),
   createdAt: dateTimeUtc("created_at").notNull(),
   settledAt: dateTimeUtc("settled_at")

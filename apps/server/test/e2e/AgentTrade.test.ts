@@ -66,6 +66,8 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         yield* devnet.alignPools
         const user = yield* (yield* TestUsers).make
         yield* devnet.fund(user.account, "USDC", 200_000_000n)
+        // Gas from your cash: Circle's paymaster takes it in USDC, on the devnet as on Base (nothing sponsors there).
+        yield* user.client.gas.change({ payload: { requestId: crypto.randomUUID() as never, mode: "usdcOnly" } })
 
         const lock = yield* user.client.agents.create({
           payload: { requestId: crypto.randomUUID() as never, name: "Buyer" as never, template: null, spec: nvdaAgent }
@@ -114,6 +116,8 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         yield* devnet.alignPools
         const user = yield* (yield* TestUsers).make
         yield* devnet.fund(user.account, "USDC", 200_000_000n)
+        // Gas from your cash: Circle's paymaster takes it in USDC, on the devnet as on Base (nothing sponsors there).
+        yield* user.client.gas.change({ payload: { requestId: crypto.randomUUID() as never, mode: "usdcOnly" } })
 
         const lock = yield* user.client.agents.create({
           payload: { requestId: crypto.randomUUID() as never, name: "Payer" as never, template: null, spec: nvdaAgent }

@@ -1,0 +1,1 @@
+ALTER TABLE "trades" ADD COLUMN "switch_to" text;

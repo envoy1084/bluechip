@@ -44,7 +44,7 @@ describe("chatCard", () => {
     assert.deepStrictEqual(chatCard(card, context), {
       markdown: "**Buy $5.00 of Apple**\nOver its $1 limit, so it needs your approval. Nothing is sent until you " +
         "approve it with Face ID.",
-      actions: [{ _tag: "Open", label: "Approve in bluechip", path: "/home?sheet=approvals" }]
+      actions: [{ _tag: "Open", label: "Approve in bluechip", path: "/approvals" }]
     })
   })
 
@@ -124,13 +124,13 @@ describe("chatNotification", () => {
       kind: "automationFired",
       title: "Dip buyer ran",
       body: "Apple fell 5%. It waits for your approval with Face ID.",
-      link: "/home?sheet=approvals"
+      link: "/approvals"
     })
 
     assert.deepStrictEqual(reply.actions, [{
       _tag: "Open",
       label: "Approve in bluechip",
-      path: "/home?sheet=approvals"
+      path: "/approvals"
     }])
   })
 

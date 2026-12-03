@@ -62,9 +62,11 @@
 		# server on its own domain (API_ORIGIN: the API, its live stream, the chain through /api/rpc and telemetry
 		# through /api/sync), and PostHog through its own reverse proxy (POSTHOG_HOST, from the VITE_POSTHOG_HOST
 		# build arg), which also serves its scripts. Base Account (Coinbase's wallet SDK) talks to Coinbase from the
-		# page and opens its keys in a popup.
+		# page and opens its keys in a popup. Images come from the app itself (its logos are inline SVG, a QR code a data
+		# URL), PostHog and Coinbase only: an image from anywhere else would be fetched with no click, so text the
+		# assistant was fed couldn't send what's on the page away in an image's address.
 		header {
-			Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' {$POSTHOG_HOST:}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' {$API_ORIGIN:} {$POSTHOG_HOST:} https://*.coinbase.com wss://*.coinbase.com; frame-src https://*.coinbase.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' {$POSTHOG_HOST:}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$POSTHOG_HOST:} https://*.coinbase.com; font-src 'self' data:; connect-src 'self' {$API_ORIGIN:} {$POSTHOG_HOST:} https://*.coinbase.com wss://*.coinbase.com; frame-src https://*.coinbase.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 			Cross-Origin-Opener-Policy "same-origin-allow-popups"
 			X-Frame-Options "DENY"
 			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"

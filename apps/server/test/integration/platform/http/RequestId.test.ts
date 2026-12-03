@@ -8,6 +8,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
 import { EventContext, withCorrelation } from "../../../../src/platform/eventlog/EventContext.ts"
 import { RequestIdMiddleware } from "../../../../src/platform/http/RequestId.ts"
+import { TestCallers } from "../../../utils/TestCallers.ts"
 
 // A route answering with the work its writes would belong to.
 const server = HttpRouter.serve(Layer.merge(
@@ -19,7 +20,7 @@ const server = HttpRouter.serve(Layer.merge(
     })
   ),
   RequestIdMiddleware
-)).pipe(Layer.provideMerge(NodeHttpServer.layerTest))
+)).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(TestCallers))
 
 layer(server)("RequestIdMiddleware", (it) => {
   it.effect("a request is the work its writes belong to: its id, as their correlation, and the client", () =>

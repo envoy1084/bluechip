@@ -20,6 +20,7 @@ import {
 } from "viem"
 import { ChainClient } from "./ChainClient.ts"
 import { ChainError } from "./ChainError.ts"
+import { toRaw } from "./Units.ts"
 
 // Where test USDC comes from: an address with no code, whose balance is minted on the spot and sent on.
 const faucet: Address = "0x0000000000000000000000000000000000fa0ce7"
@@ -35,7 +36,7 @@ const faucet: Address = "0x0000000000000000000000000000000000fa0ce7"
 export class DevChain extends Context.Service<DevChain, {
   readonly setEthBalance: (account: Address, wei: bigint) => Effect.Effect<void, ChainError>
   readonly setUsdcBalance: (account: Address, units: bigint) => Effect.Effect<void, ChainError>
-  /** Sends `units` of USDC to `account` in a real transfer (a `Transfer` log, as a deposit from a wallet makes). */
+  /** Sends `units` of USDC (the app's 6 decimals) to `account` in a real transfer (a `Transfer` log, as a deposit from a wallet makes). */
   readonly sendUsdc: (account: Address, units: bigint) => Effect.Effect<void, ChainError>
   readonly mine: (blocks: number) => Effect.Effect<void, ChainError>
   readonly increaseTime: (seconds: number) => Effect.Effect<void, ChainError>
@@ -63,15 +64,17 @@ export class DevChain extends Context.Service<DevChain, {
       const { usdc } = chain.deployment
       const use = (operation: string, f: () => Promise<unknown>) =>
         Effect.tryPromise({ try: f, catch: (cause) => new ChainError({ operation, cause }) }).pipe(Effect.asVoid)
-      const setUsdcBalance = (account: Address, units: bigint) =>
+      const setRawUsdc = (account: Address, raw: bigint) =>
         use("anvil_setStorageAt", () =>
           anvil.setStorageAt({
             address: usdc,
             // FiatTokenV2_2 keeps balances in `balanceAndBlacklistStates`, storage slot 9; the balance is the low
             // 255 bits.
             index: keccak256(encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [account, BigInt(9)])),
-            value: numberToHex(units, { size: 32 })
+            value: numberToHex(raw, { size: 32 })
           }))
+      const setUsdcBalance = (account: Address, units: bigint) =>
+        setRawUsdc(account, toRaw(chain.deployment, "USDC", units, "down"))
 
       // One send at a time: each one tops up the faucet and sends from it, so two at once would spend one top-up and
       // share a nonce.
@@ -79,8 +82,9 @@ export class DevChain extends Context.Service<DevChain, {
       const sendUsdc = (account: Address, units: bigint) =>
         Semaphore.withPermit(faucetLock, sendFromFaucet(account, units))
       const sendFromFaucet = Effect.fnUntraced(function*(account: Address, units: bigint) {
+        const raw = toRaw(chain.deployment, "USDC", units, "down")
         yield* use("anvil_setBalance", () => anvil.setBalance({ address: faucet, value: BigInt(10) ** BigInt(18) }))
-        yield* setUsdcBalance(faucet, units)
+        yield* setRawUsdc(faucet, raw)
 
         yield* use("send USDC", async () => {
           await anvil.impersonateAccount({ address: faucet })
@@ -93,7 +97,7 @@ export class DevChain extends Context.Service<DevChain, {
             address: usdc,
             abi: erc20Abi,
             functionName: "transfer",
-            args: [account, units],
+            args: [account, raw],
             // A USDC transfer takes about 60k; without a limit the estimate can claim the whole block.
             gas: BigInt(100_000)
           })

@@ -12,7 +12,7 @@ export interface AgentDraftCardProps {
   readonly detail: ReactNode
   readonly can: ReadonlyArray<string>
   readonly never: ReadonlyArray<string>
-  /** Its limits at a glance, between the headline and its rules: an `AgentGlance`. */
+  /** Its limits and rules at a glance, as the agent's page shows them: an `AgentGlance`, in place of `can`/`never`. */
   readonly glance?: ReactNode
   /** The most it could do on its worst day, under its rules: a quiet `WorstCaseCard`. */
   readonly worstCase?: ReactNode
@@ -58,8 +58,8 @@ export function AgentDraftCard(
       {children ?? (
         <>
           <ChatCardHeadline media={<AgentAvatar agentId={agentId} size="lg" />} title={name} detail={detail} />
-          {glance}
-          <ChatCardRules can={can} never={never} />
+          {/* The glance lists every rule once, as the agent's page does; the sentences stand in only without one. */}
+          {glance ?? <ChatCardRules can={can} never={never} />}
           {worstCase}
         </>
       )}

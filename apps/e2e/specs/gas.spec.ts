@@ -3,21 +3,15 @@ import { createAgent } from "../utils/agents.ts"
 import { askToBuy, tradeCard } from "../utils/intents.ts"
 
 test.describe("the gas setting", () => {
-  test("a new person's gas is sponsored, then from their cash, with the month's budget", async ({ page, user: _user }) => {
-    await page.goto("/settings")
+  test("a new person's gas is sponsored, then from their cash, chosen on their plan", async ({ page, user: _user }) => {
+    await page.goto("/settings/plan")
 
     const gas = page.getByRole("region", { name: "Gas", exact: true })
     await expect(gas.getByRole("radio", { name: "Sponsored, then your cash" })).toBeChecked()
-    await expect(gas.getByRole("meter", { name: "Sponsored gas this month" })).toBeVisible()
-    await expect(gas).toMatchAriaSnapshot(`
-      - text: Sponsored gas this month $0.00 of $2.00
-      - meter "Sponsored gas this month"
-      - text: $2.00 left this month
-    `)
   })
 
   test("a choice is saved as soon as it's made", async ({ page, user: _user }) => {
-    await page.goto("/settings")
+    await page.goto("/settings/plan")
     const gas = page.getByRole("region", { name: "Gas", exact: true })
     const saved = page.waitForResponse((response) =>
       response.url().endsWith("/api/gas") && response.request().method() !== "GET"
@@ -31,7 +25,7 @@ test.describe("the gas setting", () => {
   })
 
   test("with gas from your cash, an agent's trade pays its gas from your cash", async ({ page, funded: _funded }) => {
-    await page.goto("/settings")
+    await page.goto("/settings/plan")
     const saved = page.waitForResponse((response) =>
       response.url().endsWith("/api/gas") && response.request().method() !== "GET"
     )
@@ -43,8 +37,10 @@ test.describe("the gas setting", () => {
     await askToBuy(page, 20)
 
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $20.00 of NVIDIA" })).toBeVisible()
-    await tradeCard(page).getByRole("button", { name: /^Filled (through|across)/ }).click()
-    await expect(page.getByRole("region", { name: "How it was routed" })).toContainText(
+    await page.goto("/activity")
+    await page.getByText("Bought $20.00 of NVIDIA").click()
+    const details = page.getByRole("dialog", { name: "Bought $20.00 of NVIDIA" })
+    await expect(details.getByRole("region", { name: "How it was routed" })).toContainText(
       /(Under \$0\.01|\$\d+\.\d{2}), paid from your cash/
     )
   })

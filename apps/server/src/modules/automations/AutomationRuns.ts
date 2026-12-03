@@ -252,14 +252,18 @@ export class AutomationRuns extends Context.Service<AutomationRuns, {
 
         const automation = yield* agentAutomationOf(input.runId)
         if (automation !== undefined) {
+          // The headline is the news feed's and the reason a model's about it: the assistant recalls journals, so each
+          // is kept to one short line with plain quotes, quoted in the entry, never able to pass for its own text.
+          const quotable = (text: string, length: number) =>
+            text.replaceAll(/\s+/g, " ").replaceAll(/["“”]/g, "'").trim().slice(0, length)
           yield* journal.write({
             userId: automation.userId as UserId,
             agentId: automation.agentId as AgentId,
             kind: "judgment",
             entry: journalOfJudgment({
               automationName: automation.name,
-              headline: input.headline,
-              answer: input.answer
+              headline: quotable(input.headline, 200),
+              answer: { ...input.answer, reason: quotable(input.answer.reason, 300) }
             }),
             refs: {
               automationId: automation.automationId as AutomationId,

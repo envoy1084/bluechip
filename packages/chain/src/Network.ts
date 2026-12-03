@@ -25,12 +25,17 @@ export type Network = "local" | "sepolia" | "base"
 export const networks: ReadonlyArray<Network> = ["local", "sepolia", "base"]
 
 /**
- * `NETWORK` from the environment, `local` by default.
+ * `NETWORK` from the environment: `local` by default, except in production (`NODE_ENV=production`), where it must be
+ * set, so a deployment missing it never runs as the local chain (with its dev endpoints).
  *
  * @stability unstable
  * @category config
  * @since 0.0.0
  */
-export const NetworkConfig: Config.Config<Network> = Config.Literals(networks, "NETWORK").pipe(
-  Config.withDefault("local")
+export const NetworkConfig: Config.Config<Network> = Config.String("NODE_ENV").pipe(
+  Config.withDefault("development"),
+  Config.flatMap((env) => {
+    const network = Config.Literals(networks, "NETWORK")
+    return env === "production" ? network : network.pipe(Config.withDefault("local" as const))
+  })
 )

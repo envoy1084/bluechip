@@ -23,6 +23,7 @@ import { Conversations } from "../modules/assistant/Conversations.ts"
 import { Titles } from "../modules/assistant/Titles.ts"
 import { AuditLog } from "../modules/audit/AuditLog.ts"
 import { SupportAccess } from "../modules/audit/SupportAccess.ts"
+import { LiveSessionsLive } from "../modules/auth/Authentication.ts"
 import { Challenges } from "../modules/auth/Challenges.ts"
 import { Sessions } from "../modules/auth/Sessions.ts"
 import { WebAuthn } from "../modules/auth/WebAuthn.ts"
@@ -46,6 +47,7 @@ import { Exports } from "../modules/exports/Exports.ts"
 import { Faucet } from "../modules/faucet/Faucet.ts"
 import { Transfers } from "../modules/funding/Transfers.ts"
 import { Withdrawals } from "../modules/funding/Withdrawals.ts"
+import { GasBilling } from "../modules/gas/GasBilling.ts"
 import { GasPolicy } from "../modules/gas/GasPolicy.ts"
 import { History } from "../modules/history/History.ts"
 import { AgentExecutor } from "../modules/intents/AgentExecutor.ts"
@@ -95,15 +97,17 @@ import { SigningRequests } from "../modules/signing/SigningRequests.ts"
 import { TelemetryGauges } from "../modules/telemetry/TelemetryGauges.ts"
 import { TradeLedger } from "../modules/trading/TradeLedger.ts"
 import { Trades } from "../modules/trading/Trades.ts"
+import { Callers } from "../platform/http/Caller.ts"
 import { LiveEvents } from "../platform/live/LiveEvents.ts"
 import { Namera } from "../platform/namera/Namera.ts"
+import type { Slots } from "../platform/slots/Slots.ts"
 
 /**
  * What only some networks have, read with `Effect.serviceOption`: the local chain's controls (`DevChain`, on `local`)
  * and paper money's operator (`Operator`, where the deployment has paper money). The dev endpoints and the faucet
  * answer from whichever is there, or refuse.
  */
-const NetworkLive: Layer.Layer<never, Config.ConfigError, ChainClient> = Layer.unwrap(Effect.gen(function*() {
+const NetworkLive: Layer.Layer<never, Config.ConfigError, ChainClient | Slots> = Layer.unwrap(Effect.gen(function*() {
   const chain = yield* ChainClient
   if (chain.network === "local") return DevChain.layer
   return chain.deployment.paper === null ? Layer.empty : Operator.layer
@@ -143,7 +147,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Agents.layer,
       AgentRequests.layer,
       Passkeys.layer,
-      ReconcileOnEvents.layer
+      ReconcileOnEvents.layer,
+      Callers.layer.pipe(Layer.provide(LiveSessionsLive))
     )
   ),
   Layer.provideMerge(Layer.mergeAll(
@@ -189,7 +194,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       AutomationRuns.layer,
       Recall.layer,
       Knowledge.layer,
-      Faucet.layer
+      Faucet.layer,
+      GasBilling.layer
     )
   ),
   Layer.provideMerge(

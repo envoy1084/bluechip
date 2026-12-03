@@ -46,10 +46,10 @@ const ACTION: Readonly<
 export function PolicyChangeCard({ card }: Readonly<{ card: PolicyChange }>) {
   const agent = useLiveAgent(card.agent)
   const standing = useAgentState(agent)
-  const change = useAtomSet(changeAgentAtom, { mode: "promise" })
-  const renew = useAtomSet(renewAgentAtom, { mode: "promise" })
-  const remove = useAtomSet(removeAgentAtom, { mode: "promise" })
-  const confirm = useAtomSet(confirmAgentAtom, { mode: "promise" })
+  const change = useAtomSet(changeAgentAtom(card.agent.id), { mode: "promise" })
+  const renew = useAtomSet(renewAgentAtom(card.agent.id), { mode: "promise" })
+  const remove = useAtomSet(removeAgentAtom(card.agent.id), { mode: "promise" })
+  const confirm = useAtomSet(confirmAgentAtom(card.agent.id), { mode: "promise" })
   const [request, setRequest] = useState(card.request)
   const [sent, setSent] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -132,7 +132,7 @@ export function PolicyChangeCard({ card }: Readonly<{ card: PolicyChange }>) {
       tone={waiting ? "waiting" : landed?.tone === "success" ? "done" : "quiet"}
       problem={problem}
       footer={waiting ?
-        <PasskeyButton doneLabel="Sent" onAuthenticate={approve}>{action.button}</PasskeyButton> :
+        <PasskeyButton doneLabel="Sent" errorMessage={null} onAuthenticate={approve}>{action.button}</PasskeyButton> :
         (
           <ButtonLink
             variant="secondary"

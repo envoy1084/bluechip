@@ -225,6 +225,65 @@ export const choose = (
 }
 
 /**
+ * Which of an operation's routes to plan again without a split, by position, so its venue calls fit in `maxLegs`:
+ * each split route takes one call more than a single one, so as many as the calls over, those whose split gains least
+ * over their best one-call candidate first (in basis points, since each route's output is in its own token). A split
+ * with no one-call candidate quoted is kept; when too few can be dropped, every one that can is.
+ *
+ * **Example** (Nine calls, eight allowed: the split that gains least goes)
+ *
+ * ```ts import.meta.vitest
+ * import { unsplitFor } from "@bluechip/domain/trading/Route"
+ *
+ * const leg = { venue: "single", path: ["USDC", "NVDA"] }
+ * const plan = (split: bigint, single: bigint) => ({
+ *   route: { legs: [leg, leg] },
+ *   chosen: 0,
+ *   candidates: [
+ *     { legs: [leg, leg], quotedOut: split, gasCost: 0n, rejected: null },
+ *     { legs: [leg], quotedOut: single, gasCost: 0n, rejected: null }
+ *   ]
+ * })
+ * const one = { route: { legs: [leg] }, chosen: 0, candidates: [] }
+ * unsplitFor([plan(1_010n, 1_000n), plan(1_001n, 1_000n), one, one, one, one, one] as never, 8) // => [1]
+ * ```
+ *
+ * @stability unstable
+ * @category scoring
+ * @since 0.0.0
+ */
+export const unsplitFor = (
+  plans: ReadonlyArray<Pick<RoutePlan, "route" | "candidates" | "chosen">>,
+  maxLegs: number
+): ReadonlyArray<number> => {
+  const over = plans.reduce((calls, plan) => calls + plan.route.legs.length, 0) - maxLegs
+  if (over <= 0) return []
+
+  const gains = plans.flatMap((plan, index) => {
+    if (plan.route.legs.length < 2) return []
+    const single = plan.candidates
+      .filter((candidate) => candidate.rejected === null && candidate.legs.length === 1)
+      .reduce<bigint | null>(
+        (most, candidate) => most === null || netOf(candidate) > most ? netOf(candidate) : most,
+        null
+      )
+    if (single === null || single <= BigInt(0)) return []
+    const chosen = plan.candidates[plan.chosen]
+    const gain = chosen === undefined ? BigInt(0) : (netOf(chosen) - single) * BigInt(10_000) / single
+    return [{ index, gain, saves: plan.route.legs.length - 1 }]
+  })
+
+  const dropped: Array<number> = []
+  let saved = 0
+  for (const split of [...gains].sort((a, b) => (a.gain < b.gain ? -1 : a.gain > b.gain ? 1 : a.index - b.index))) {
+    if (saved >= over) break
+    dropped.push(split.index)
+    saved += split.saves
+  }
+  return dropped.sort((a, b) => a - b)
+}
+
+/**
  * The route's tolerance by default: 0.5% under its quote.
  *
  * @stability unstable

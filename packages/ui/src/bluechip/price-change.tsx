@@ -44,10 +44,12 @@ export interface PriceChangeProps
 
 /**
  * A change, never by color alone: an arrow, a sign and the tone. Up is Gain, down is Loss, flat is grey with a dash.
- * The numbers roll when they change.
+ * With an amount, a move of cents on a large total whose percent rounds to 0.00 still goes the way its dollars did,
+ * so the arrow never says flat beside "+$0.03". The numbers roll when they change.
  */
 export function PriceChange({ value, amount, size, className, ...props }: PriceChangeProps) {
-  const direction = priceDirection(value)
+  const byAmount = amount === undefined ? "flat" : priceDirection(amount)
+  const direction = byAmount === "flat" ? priceDirection(value) : byAmount
   return (
     <span
       data-slot="price-change"

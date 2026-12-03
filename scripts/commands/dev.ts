@@ -29,18 +29,31 @@ interface DevProcess {
   readonly color: number
   readonly command: string
   readonly args: ReadonlyArray<string>
+  /** Set ahead of the app's own `.env.local`, which never overrides a variable already set. */
+  readonly env?: Readonly<Record<string, string>>
 }
 
-const script = (name: string, color: number, filter: string, run: string): DevProcess => ({
+const script = (
+  name: string,
+  color: number,
+  filter: string,
+  run: string,
+  env?: Readonly<Record<string, string>>
+): DevProcess => ({
   name,
   color,
   command: "pnpm",
-  args: ["--silent", "--filter", filter, run]
+  args: ["--silent", "--filter", filter, run],
+  ...(env === undefined ? {} : { env })
 })
 
-/** The apps `pnpm dev` runs, without the ones switched off. */
-export const devProcesses = (options: { readonly uikit: boolean }): Array<DevProcess> => [
-  script("server", 34, "@bluechip/server", "dev"),
+/**
+ * The apps `pnpm dev` runs, without the ones switched off. On the devnet, KyberSwap and 0x are stand-ins at their
+ * addresses, so their live routes can't run there: the server routes through the pools alone, as the browser suite
+ * does. A fork of Base runs them as on Base.
+ */
+export const devProcesses = (options: { readonly uikit: boolean; readonly devnet: boolean }): Array<DevProcess> => [
+  script("server", 34, "@bluechip/server", "dev", options.devnet ? { AGGREGATORS_ENABLED: "false" } : undefined),
   script("web", 32, "@bluechip/web", "dev"),
   ...(options.uikit ? [script("uikit", 35, "@bluechip/uikit", "dev")] : [])
 ]
@@ -99,7 +112,11 @@ export const localChainProcesses = (options: { readonly stateFile: string; reado
       "--polling-interval",
       "100",
       "--log-level",
-      "warn"
+      "warn",
+      // Safe mode reads each operation's contracts' code hashes by simulating a contract that always reverts with
+      // them (`CodeHashesResult`), and the public client logs every such revert as an error: twice an operation.
+      "--public-client-log-level",
+      "fatal"
     ]
   } satisfies DevProcess
 })
@@ -123,11 +140,11 @@ const waitForRpc = (name: string, url: string, method: string) =>
   }).pipe(Effect.retry({ schedule: Schedule.spaced("1 second"), times: 120 }))
 
 /** Starts one process and prints its output under its name until the scope closes, which stops it. */
-const runProcess = Effect.fnUntraced(function*(process: DevProcess, width: number) {
+const runProcess = Effect.fnUntraced(function*(app: DevProcess, width: number) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const handle = yield* spawner.spawn(
-    ChildProcess.make(process.command, [...process.args], {
-      env: { FORCE_COLOR: "1" },
+    ChildProcess.make(app.command, [...app.args], {
+      env: { FORCE_COLOR: "1", ...app.env },
       extendEnv: true
     })
   )
@@ -135,10 +152,10 @@ const runProcess = Effect.fnUntraced(function*(process: DevProcess, width: numbe
   yield* handle.all.pipe(
     Stream.decodeText(),
     Stream.splitLines,
-    Stream.runForEach((line) => Console.log(prefixLine(process, width, line)))
+    Stream.runForEach((line) => Console.log(prefixLine(app, width, line)))
   )
   const exitCode = yield* handle.exitCode
-  yield* Console.log(prefixLine(process, width, `stopped (exit ${exitCode})`))
+  yield* Console.log(prefixLine(app, width, `stopped (exit ${exitCode})`))
 }, Effect.scoped)
 
 const stopFork = Effect.gen(function*() {
@@ -189,7 +206,7 @@ const up = Effect.fn("dev.up")(
       "echo 's3.bucket.create -name bluechip' | weed shell"
     ]).pipe(Effect.ignore)
 
-    const processes = devProcesses(options)
+    const processes = devProcesses({ uikit: options.uikit, devnet: options.chain === "local" })
     const chain = options.chain === "local" ? yield* prepareLocalChain(process.cwd(), options.resetChain) : undefined
     const width = Math.max(
       ...Arr.map([...processes, ...(chain ? [chain.anvil, chain.alto] : [])], (p) => p.name.length)

@@ -12,7 +12,7 @@ import { PlanQuotes } from "../../../../components/trading/PlanQuotes.tsx"
 import { QuoteSummary } from "../../../../components/trading/QuoteSummary.tsx"
 import { liveIntentsAtom } from "../../../../lib/api/events.ts"
 import type { TradeSide } from "../../../../lib/tradeOutcome.ts"
-import { tradeProblem } from "../../../../lib/tradeProblem.ts"
+import { tradeConfirmProblem, tradeProblem } from "../../../../lib/tradeProblem.ts"
 import { confirmIntentAtom, prepareIntentAtom } from "../../atoms/assistant.ts"
 import { hasExpired, planTitle } from "../../model/cardText.ts"
 import type { CardViews } from "./CardViews.ts"
@@ -40,8 +40,8 @@ const WARNING: Readonly<Record<TradeWarning, string>> = {
 export function ApprovalCard(
   { card, nameOf, Trade }: Readonly<{ card: Extract<Card, { _tag: "Approval" }> } & CardViews>
 ) {
-  const prepare = useAtomSet(prepareIntentAtom, { mode: "promise" })
-  const confirm = useAtomSet(confirmIntentAtom, { mode: "promise" })
+  const prepare = useAtomSet(prepareIntentAtom(card.intent.id), { mode: "promise" })
+  const confirm = useAtomSet(confirmIntentAtom(card.intent.id), { mode: "promise" })
   const [request, setRequest] = useState(card.request)
   const [signed, setSigned] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -70,8 +70,8 @@ export function ApprovalCard(
 
   const approve = async () => {
     setProblem(null)
+    let ready = request
     try {
-      let ready = request
       if (hasExpired(request.expiresAt)) {
         ready = await prepare({
           params: { id: intent.id },
@@ -79,10 +79,17 @@ export function ApprovalCard(
         })
         setRequest(ready)
       }
+    } catch (error) {
+      setProblem(tradeProblem(error, intent.leg.side))
+      throw error
+    }
+
+    try {
       await confirm({ id: ready.id, options: ready.options })
       setSigned(true)
     } catch (error) {
-      setProblem(tradeProblem(error, intent.leg.side))
+      // After Face ID, whether it was sent may not be known yet: the card says what is.
+      setProblem(tradeConfirmProblem(error, intent.leg.side).text)
       throw error
     }
   }
@@ -101,7 +108,7 @@ export function ApprovalCard(
       setsUpAccount={request.deploysAccount}
       problem={problem}
       action={
-        <PasskeyButton doneLabel="Sent" onAuthenticate={approve}>
+        <PasskeyButton doneLabel="Sent" errorMessage={null} onAuthenticate={approve}>
           {many ? `Confirm ${plan.length} trades with Face ID` : SIGN_LABEL[intent.leg.side]}
         </PasskeyButton>
       }

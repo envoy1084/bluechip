@@ -1,3 +1,4 @@
+import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import { LimitReached, NotFound } from "@bluechip/domain/Errors"
@@ -13,7 +14,7 @@ import { trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { usesAggregator, venues } from "@bluechip/domain/policies/Venues"
 import * as Grant from "@namera-ai/sdk/Grant"
-import { and, asc, count as countRows, eq, inArray, lt, max, ne, sql } from "drizzle-orm"
+import { and, asc, count as countRows, eq, inArray, isNull, lt, max, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -37,9 +38,9 @@ export type AgentRow = typeof agents.$inferSelect
 
 /**
  * An agent as the API returns it, from its row and its sessions: the policies in force (a draft's are the ones it will
- * lock) and a change on its way.
+ * lock), a change on its way, and whether its session runs on contracts older than `currentVersion`.
  */
-const toAgent = (row: AgentRow, sessions: ReadonlyArray<SessionRow>): Agent => {
+const toAgent = (row: AgentRow, sessions: ReadonlyArray<SessionRow>, currentVersion: string): Agent => {
   const current = sessions.find((session) => session.id === row.currentSessionId)
   const pending = sessions.find((session) => session.id === row.pendingSessionId)
   const inForce = current ?? pending!
@@ -54,6 +55,9 @@ const toAgent = (row: AgentRow, sessions: ReadonlyArray<SessionRow>): Agent => {
     spec: inForce.spec,
     pendingSpec: current !== undefined && pending !== undefined ? pending.spec : null,
     lockedUntil: current?.validUntil ?? null,
+    upgrade: current === undefined || current.contractsVersion === currentVersion
+      ? null
+      : { from: current.contractsVersion, to: currentVersion },
     createdAt: row.createdAt
   })
 }
@@ -67,6 +71,11 @@ export interface SaveOptions {
     readonly replaced: SessionRow | undefined
   } | undefined
   readonly by?: "owner" | "system" | undefined
+  /**
+   * Saves only while the agent is still as `row` was read (its status and sessions): when another server, or a later
+   * change, moved it on meanwhile, nothing is written or told.
+   */
+  readonly ifUnchanged?: boolean | undefined
 }
 
 /** The agents table: each agent's row, read as the API returns it, and saved with word to its owner. */
@@ -134,6 +143,7 @@ export class AgentStore extends Context.Service<AgentStore, {
       const audit = yield* AuditLog
       const sessions = yield* AgentSessions
       const analytics = yield* Analytics
+      const deployment = yield* ChainDeployment
 
       const create = Effect.fn("AgentStore.create")(function*(owner: Owner, input: {
         readonly name: string
@@ -223,7 +233,9 @@ export class AgentStore extends Context.Service<AgentStore, {
           .where(and(eq(agents.userId, owner.id as `user_${string}`), ne(agents.status, "removed")))
           .orderBy(asc(agents.createdAt)).pipe(Effect.orDie)
         const all = yield* sessions.ofAgents(rows.map((row) => row.id))
-        return rows.map((row) => toAgent(row, all.filter((session) => session.agentId === row.id)))
+        return rows.map((row) =>
+          toAgent(row, all.filter((session) => session.agentId === row.id), deployment.contracts.current)
+        )
       })
 
       const running = Effect.fn("AgentStore.running")(function*(owner: Owner, paused: boolean) {
@@ -250,7 +262,7 @@ export class AgentStore extends Context.Service<AgentStore, {
       )
 
       const agentOf = Effect.fn("AgentStore.toAgent")(function*(row: AgentRow) {
-        return toAgent(row, yield* sessions.ofAgents([row.id]))
+        return toAgent(row, yield* sessions.ofAgents([row.id]), deployment.contracts.current)
       })
 
       // The agents' metrics for a move from `row` to `updated`: a lock that landed or failed, or a change of life.
@@ -382,10 +394,24 @@ export class AgentStore extends Context.Service<AgentStore, {
 
         // The change, what it does to the agent's automations (removed with it, or paused when it ends: a renewal
         // leaves them for you to resume), its audit entry and its event, in one transaction.
-        const { agent, updated, fact } = yield* db.transaction((tx) =>
+        const saved = yield* db.transaction((tx) =>
           Effect.gen(function*() {
             const [updated] = yield* tx.update(agents).set({ ...changes, updatedAt: now })
-              .where(eq(agents.id, row.id)).returning()
+              .where(and(
+                eq(agents.id, row.id),
+                options.ifUnchanged === true ?
+                  and(
+                    eq(agents.status, row.status),
+                    row.pendingSessionId === null ?
+                      isNull(agents.pendingSessionId) :
+                      eq(agents.pendingSessionId, row.pendingSessionId),
+                    row.currentSessionId === null ?
+                      isNull(agents.currentSessionId) :
+                      eq(agents.currentSessionId, row.currentSessionId)
+                  ) :
+                  undefined
+              )).returning()
+            if (updated === undefined) return undefined
             if (changes.status !== row.status && (changes.status === "removed" || changes.status === "expired")) {
               yield* tx.update(automations)
                 .set({ status: changes.status === "removed" ? "deleted" : "paused", nextRunAt: null, updatedAt: now })
@@ -412,6 +438,11 @@ export class AgentStore extends Context.Service<AgentStore, {
             return { agent: yield* agentOf(updated!), updated: updated!, fact }
           })
         ).pipe(Effect.orDie)
+        if (saved === undefined) {
+          const [current] = yield* db.select().from(agents).where(eq(agents.id, row.id)).pipe(Effect.orDie)
+          return yield* agentOf(current!)
+        }
+        const { agent, fact, updated } = saved
         if (fact !== undefined) yield* events.wake
 
         const change = fact?._tag === "AgentPaused" ? "paused" : fact?._tag === "AgentRenewed" ? "renewed" : undefined

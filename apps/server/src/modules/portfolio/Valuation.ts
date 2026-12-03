@@ -5,10 +5,13 @@ import type * as DateTime from "effect/DateTime"
 import type { Holdings } from "./AccountBalances.ts"
 
 const zero = BigInt(0)
+// Under half a cent: what a sale leaves behind when it can't take every last unit, shown nowhere ($0.00 held).
+const DUST = BigInt(5_000)
 
 /**
  * Values holdings at market prices: cash, each stock held (biggest first, with its share of the total) and what price
- * moves since the previous close did to them. A stock without a price counts as zero rather than hiding the rest.
+ * moves since the previous close did to them. A stock without a price counts as zero rather than hiding the rest; a
+ * priced one worth under half a cent is dust, left out as if sold.
  */
 export const valueHoldings = (
   holdings: Holdings,
@@ -23,6 +26,7 @@ export const valueHoldings = (
 
     const price = prices.get(symbol) ?? null
     const value = price === null ? Usdc.make(zero) : valueOf(shares, price.price)
+    if (price !== null && value < DUST) return []
     const before = price?.previousClose == null ? null : valueOf(shares, price.previousClose)
 
     return [{

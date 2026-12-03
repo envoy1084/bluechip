@@ -31,7 +31,7 @@ import { PAGES } from "../model/navigation.ts"
 /**
  * The frame of every signed-in page: the sidebar's navigation, ⌘K's palette and the go-to keys, then the page. What other features show in it comes
  * from the route: the approvals badge count, the sidebar's agents and kill switch, the cash dialogs, and what every
- * page's top bar ends with (approvals with their sheet, and the notifications panel).
+ * page's top bar ends with (the notifications panel).
  */
 export function AppLayout(
   { approvals, agents, pauseAll, dialogs, topBar }: Readonly<{
@@ -76,8 +76,7 @@ export function AppLayout(
                         <SidebarMenuItem key={item.to}>
                           <SidebarMenuButton
                             // An agent's pages and New agent light their own rows under "Your agents", not Agents.
-                            isActive={matchRoute({ to: item.to, fuzzy: item.to !== "/agents" }) !== false ||
-                              (item.to === "/settings" && matchRoute({ to: "/memory" }) !== false)}
+                            isActive={matchRoute({ to: item.to, fuzzy: item.to !== "/agents" }) !== false}
                             tooltip={item.label}
                             render={<Link to={item.to} params={{ conversationId: undefined }} />}
                           >
