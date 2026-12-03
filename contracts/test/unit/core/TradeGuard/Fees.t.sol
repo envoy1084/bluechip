@@ -103,13 +103,26 @@ contract FeesTest is GuardTest {
         run(withFee(sell(address(stocks[0]), 1e8, 100e6), 0.5e6));
 
         assertEq(usdc.balanceOf(account), 10_000e6 + 99.5e6, "the proceeds less the fee");
-        assertEq(guard.spent(AGENT, hook, account, NOW), 0, "cash came in: nothing charged");
+        assertEq(guard.spent(AGENT, hook, account, NOW), 0.5e6, "the day charged the fee, whatever the proceeds");
     }
 
     function test_aSalesFeeOneUnitOverTheMaximumIsRefused() public {
         stocks[0].mint(account, 1e8);
         bytes memory context = pre(withFee(sell(address(stocks[0]), 1e8, 100e6), 0.5e6 + 1));
         vm.expectRevert(TradeGuard.OverFee.selector);
+        post(context);
+    }
+
+    /// @dev A round trip leaves every asset as it was, so there's no trade for a fee to be on.
+    function test_aFeeOnARoundTripThatMovesNoAssetIsRefused() public {
+        stocks[0].mint(account, 1e8);
+        UserOpCalls.Call[] memory buying = buy(address(stocks[0]), 100e6, 1e8);
+        UserOpCalls.Call[] memory selling = sell(address(stocks[0]), 1e8, 101e6);
+        UserOpCalls.Call[] memory calls = new UserOpCalls.Call[](4);
+        (calls[0], calls[1], calls[2], calls[3]) = (buying[0], buying[1], selling[0], selling[1]);
+
+        bytes memory context = pre(withFee(calls, 0.5e6));
+        vm.expectRevert(TradeGuard.CashWithoutAsset.selector);
         post(context);
     }
 

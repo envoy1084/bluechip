@@ -126,6 +126,20 @@ contract AgentConfigsTest is GuardTest {
         configs.publish(abi.encode(init));
     }
 
+    /// @dev A move of an unpriced asset makes the outcome unpriced, which the slippage budget doesn't judge.
+    function test_anOpaqueVenueWithATradableUnpricedAssetIsRefused() public {
+        AgentConfig.Init memory init = withUnpriced(trader());
+        init.venues = venues(SLIPSTREAM, KYBER);
+        assertRefused(init, abi.encodeWithSelector(AgentConfigs.LossUnbounded.selector));
+    }
+
+    function test_anOpaqueVenueWithAnUnpricedAssetHeldOnlyIsAccepted() public {
+        AgentConfig.Init memory init = withRules(trader(), Rules.slippageBudget(40e18, 7 days));
+        init.assets[2] = UNPRICED;
+        init.venues = venues(SLIPSTREAM, KYBER);
+        configs.publish(abi.encode(init));
+    }
+
     /// @dev A fair-price collar judges one operation; an agent repeats operations as often as it likes.
     function test_anOpaqueVenueWithOnlyAFairPriceCollarIsRefused() public {
         AgentConfig.Init memory init = withRules(trader(), Rules.fairPrice(100, 50));

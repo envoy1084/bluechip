@@ -21,7 +21,7 @@ contract ConfigureTest is GuardTest {
 
         address validation = guard.configOf(SESSION, SMART_SESSIONS, account);
         assertTrue(validation != address(0), "stored");
-        assertEq(guard.configOf(SESSION, hook, account), validation, "the same data contract for both");
+        assertEq(guard.configOf(EXECUTION, hook, account), validation, "the same data contract for both");
     }
 
     function test_theGuardIsBothKindsOfPolicy() public view {
@@ -53,9 +53,9 @@ contract ConfigureTest is GuardTest {
         vm.prank(SMART_SESSIONS);
         guard.checkUserOpPolicy(SESSION, op);
 
-        vm.expectRevert(abi.encodeWithSelector(IPolicy.PolicyNotInitialized.selector, SESSION, hook, account));
+        vm.expectRevert(abi.encodeWithSelector(IPolicy.PolicyNotInitialized.selector, EXECUTION, hook, account));
         vm.prank(hook);
-        guard.preCheck(SESSION, account, "");
+        guard.preCheck(EXECUTION, account, "");
     }
 
     function test_configuringAgainWithTheSameSettingsStoresNothingNew() public {

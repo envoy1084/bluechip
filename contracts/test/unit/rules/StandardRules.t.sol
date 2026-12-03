@@ -86,6 +86,17 @@ contract StandardRulesTest is Test {
         rules.validate(abi.encodePacked(uint8(9), uint16(0)), assets(), 0);
     }
 
+    /// @dev A window of seconds empties itself every block, so it would bound one operation and nothing across them.
+    function test_aSlippageWindowUnderAnHourIsRefused() public {
+        vm.expectRevert(abi.encodeWithSelector(StandardRules.InvalidRule.selector, 7));
+        rules.validate(Rules.slippageBudget(40e18, 1 hours - 1), assets(), 0);
+    }
+
+    function test_aSlippageWindowOfAnHourBoundsLoss() public view {
+        (, uint256 bounds) = rules.validate(Rules.slippageBudget(40e18, 1 hours), assets(), 0);
+        assertEq(bounds, 1);
+    }
+
     function test_aRuleListedTwiceIsRefused() public {
         vm.expectRevert(abi.encodeWithSelector(StandardRules.InvalidRule.selector, 2));
         rules.validate(abi.encodePacked(Rules.fairPrice(100, 50), Rules.fairPrice(100, 50)), assets(), 0);

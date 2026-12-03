@@ -164,6 +164,9 @@ contract StandardRules is IRuleSet {
         bytes32 fromKey
     ) private {
         (uint256 theirs, uint256 theirsAt) = from.slippageLedger(fromGuard, fromKey, account);
+        // An answer past a ledger amount's 128 bits counts as the most it can hold: it may only tighten the ledger,
+        // never reach the time packed above the amount.
+        if (theirs > type(uint128).max) theirs = type(uint128).max;
         uint256 word = $slippage[msg.sender][key][account];
         // The low half of a ledger word is the amount.
         // forge-lint: disable-next-line(unsafe-typecast)
@@ -183,6 +186,7 @@ contract StandardRules is IRuleSet {
         uint256 day = block.timestamp / UnitLimits.DAY;
         for (uint256 i; i < tokens.length; ++i) {
             uint256 theirs = from.unitsMoved(fromGuard, fromKey, tokens[i], account, day);
+            if (theirs > type(uint128).max) theirs = type(uint128).max;
             mapping(address => uint256) storage ledger = $units[msg.sender][key][tokens[i]];
             uint256 word = ledger[account];
             // The low half of a ledger word is the amount; a day number, read from the clock as every day ledger is.

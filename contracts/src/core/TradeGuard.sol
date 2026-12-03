@@ -59,6 +59,9 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
     /// @notice The most any fee may be, in basis points of what the operation traded, whatever its schedule allows.
     uint256 public constant MAX_FEE_BPS = Fees.MAX_BPS;
 
+    /// @notice The most execution policies `SessionHook` runs for one session: where to look for this guard's slot.
+    uint256 public constant MAX_EXECUTION_POLICIES = 8;
+
     /// @dev Each session's configuration, per account.
     mapping(bytes32 key => mapping(address account => address pointer)) internal $configs;
     /// @dev Each agent's cash ledger word (`CashLedger`), per account.
@@ -107,13 +110,11 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
         address pointer = CONFIGS.publish(initData);
         $configs[PolicyStorage.configKey(configId, msg.sender)][account] = pointer;
 
-        // The execution slot arms the agent: from here validation lets its operations through, knowing the checks
-        // after the calls run too.
+        // The execution slot carries an agent moving from an earlier release.
         bytes memory config = ConfigStore.load(pointer);
         if (msg.sender == AgentConfig.hook(config)) {
-            bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), msg.sender);
-            $spent[key][account] = CashLedger.arm($spent[key][account]);
             AgentConfig.Carry memory carry = CONFIGS.carryOf(initData);
+            bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), msg.sender);
             if (carry.fromGuard != address(0)) _carry(config, key, account, carry);
         }
         // `publish` runs views (the catalog, its adapters, the rule sets' `validate`) and a data contract's deployment,
@@ -137,8 +138,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
     // ---------------------------------------------------------------------------------------------
 
     /// @inheritdoc IUserOpPolicy
-    /// @dev The agent was armed (its execution slot configured), and the operation's nonce key ends with its lane. The
-    /// calls, in a batch that reverts as a whole when one fails: price updates for the agent's sourced assets first (no
+    /// @dev This session runs the guard after the calls too (`_runsAfterCalls`), and the operation's nonce key ends with
+    /// the agent's lane. The calls, in a batch that reverts as a whole when one fails: price updates for the agent's sourced assets first (no
     /// value, `IPriceSource.update`), then legs (`Legs.check`), then at most one fee call (`Calls.takeFee`). Anything
     /// else fails. Fails rather than reverts, so the bundler drops it at no cost.
     function checkUserOpPolicy(bytes32 id, ERC4337.PackedUserOperation calldata userOp)
@@ -147,16 +148,15 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
         returns (uint256)
     {
         address account = userOp.sender;
-        bytes memory config = _config(id, msg.sender, account);
+        address pointer = _pointer(id, msg.sender, account);
+        bytes memory config = ConfigStore.load(pointer);
+        if (!_runsAfterCalls(id, config, account, pointer)) return VALIDATION_FAILED;
         // The EntryPoint's nonce is `key << 64 | sequence`, and Kernel's key ends with the two bytes of the lane: the
         // signed nonce says which agent's sequence the operation takes, so one agent can't spend another's.
         // forge-lint: disable-next-line(unsafe-typecast)
         if (uint16(userOp.nonce >> 64) != AgentConfig.lane(config)) return VALIDATION_FAILED;
         // A `try` batch skips a failing call and goes on: the guard would judge calls that didn't all happen.
         if (!Calls.revertsOnFailure(userOp.callData)) return VALIDATION_FAILED;
-        bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), AgentConfig.hook(config));
-        uint256 word = $spent[key][account];
-        if (!CashLedger.armed(word)) return VALIDATION_FAILED;
         address catalog = AgentConfig.catalog(config);
         Catalog.Header memory header = Catalog.header(catalog);
         AgentAssets.Assets memory assets = AgentAssets.load(config, catalog);
@@ -173,7 +173,7 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
         // assets than it names, so execution checks the cash that actually left against the same limits.
         if (!ok || cashIn > AgentConfig.maxCashIn(config) - total) return VALIDATION_FAILED;
         total += cashIn;
-        return _withinDailyCash(config, userOp, word, total) ? VALIDATION_SUCCESS : VALIDATION_FAILED;
+        return _withinDailyCash(config, userOp, total) ? VALIDATION_SUCCESS : VALIDATION_FAILED;
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -220,14 +220,14 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
         // pays out cash for nothing (gas paid in cash is the paymaster's, after the operation; a fee only with a
         // trade), so a route that did, through a venue validation can't read inside, is refused here.
         if (moved == 0) {
-            if (cashAfter < input.cashBefore) revert CashWithoutAsset();
+            if (cashAfter < input.cashBefore || fee != 0) revert CashWithoutAsset();
             return;
         }
 
+        // What the trade spent, and the fee whichever way the trade went: a sale's proceeds don't hide its fee.
         bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), msg.sender);
-        if (cashAfter < input.cashBefore) {
-            _chargeDailyCash(config, key, account, input.cashBefore - cashAfter, input.time);
-        }
+        uint256 cost = (input.cashAfter < input.cashBefore ? input.cashBefore - input.cashAfter : 0) + fee;
+        if (cost != 0) _chargeDailyCash(config, key, account, cost, input.time);
         if (priced) _price(config, catalog, input);
         Outcome memory outcome = Value.outcomeOf(input, priced);
         if (fee != 0) _checkFee(catalog, header, outcome, fee);
@@ -293,22 +293,35 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
         if (pointer == address(0)) revert PolicyNotInitialized(id, multiplexer, account);
     }
 
-    function _config(bytes32 id, address multiplexer, address account) private view returns (bytes memory) {
-        return ConfigStore.load(_pointer(id, multiplexer, account));
+    /// @dev Whether this session runs the guard after its calls: `SessionHook` configured it, with the same
+    /// configuration, as one of the session's execution policies. The hook keys a session's `index`th execution policy
+    /// `keccak256(abi.encode(id, index))`, where `id` is the session's user operation policies' (this slot's) id, so
+    /// each session proves its own: another session of the same agent can't lend it the checks after the calls.
+    function _runsAfterCalls(bytes32 id, bytes memory config, address account, address pointer)
+        private
+        view
+        returns (bool)
+    {
+        address hook = AgentConfig.hook(config);
+        for (uint256 i; i < MAX_EXECUTION_POLICIES; ++i) {
+            bytes32 executionId = keccak256(abi.encode(id, i));
+            if ($configs[PolicyStorage.configKey(executionId, hook)][account] == pointer) return true;
+        }
+        return false;
     }
 
-    /// @dev Whether the operation's buys fit what's left of the agent's day, as its ledger `word` says. Only when the
+    /// @dev Whether the operation's buys fit what's left of the agent's day, read from the hook's ledger. Only when the
     /// operation states its time (validation can't read the clock); the guard charges the day in execution anyway.
-    function _withinDailyCash(
-        bytes memory config,
-        ERC4337.PackedUserOperation calldata userOp,
-        uint256 word,
-        uint256 buys
-    ) private pure returns (bool) {
+    function _withinDailyCash(bytes memory config, ERC4337.PackedUserOperation calldata userOp, uint256 buys)
+        private
+        view
+        returns (bool)
+    {
         if (buys == 0) return true;
         (bool hasTime, uint256 time) = UserOpCalls.timestamp(userOp.callData);
         if (!hasTime) return true;
-        return CashLedger.spentOn(word, time) + buys <= AgentConfig.dailyCash(config);
+        bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), AgentConfig.hook(config));
+        return CashLedger.spentOn($spent[key][userOp.sender], time) + buys <= AgentConfig.dailyCash(config);
     }
 
     /// @dev Charges `cost`, the cash the operation spent (its fee included), to the agent's day, reverting past its most

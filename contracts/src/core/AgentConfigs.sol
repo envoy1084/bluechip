@@ -114,6 +114,9 @@ contract AgentConfigs is IAgentConfigs {
             bounds |= setBounds;
         }
         if (opaque && bounds & BOUNDS_LOSS == 0) revert LossUnbounded();
+        // A move of an unpriced asset makes the outcome unpriced, which no loss rule judges: with one tradable, an
+        // opaque route's loss would be bounded by the cash limits alone.
+        if (opaque && !tradablePriced) revert LossUnbounded();
         // A sale or a switch spends no cash, so only a rule bounds it: units for any asset, or loss across operations
         // when every asset it can sell is priced.
         if (init.mode != AgentConfig.BUY) {

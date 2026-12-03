@@ -20,8 +20,12 @@ library SlippageBudget {
     /// @notice The agent's losses to prices over its window passed its budget.
     error OverSlippageBudget();
 
+    /// @notice The shortest window a budget bounds loss over: a window of a few seconds empties itself every block,
+    /// so the budget would bound one operation and nothing across them.
+    uint256 internal constant MIN_WINDOW = 1 hours;
+
     function valid(Config memory limits) internal pure returns (bool) {
-        return limits.window != 0;
+        return limits.window >= MIN_WINDOW;
     }
 
     /// @notice The ledger's loss after this operation, from its loss `used` written at `updatedAt`; reverts past the

@@ -29,6 +29,8 @@ import {ISettler} from "../utils/Venues.sol";
 /// and a 0x sale. The agent trades NVDA, MSTR, AAPL and GOOGL; the account holds $100,000 and 2 AAPL.
 contract PaperTradesTest is PaperTest {
     bytes32 internal constant SESSION = keccak256("paper session");
+    /// @dev The id `SessionHook` gives the session's first execution policy.
+    bytes32 internal constant EXECUTION = keccak256(abi.encode(SESSION, uint256(0)));
 
     TradeGuard internal guard;
     StandardRules internal rules;
@@ -50,7 +52,7 @@ contract PaperTradesTest is PaperTest {
         catalog = catalogs.publish(abi.encode(paperCatalog(adapters)));
         vm.prank(multiplexer);
         guard.initializeWithMultiplexer(address(account), SESSION, abi.encode(agentConfig()));
-        account.configure(guard, SESSION, abi.encode(agentConfig()));
+        account.configure(guard, EXECUTION, abi.encode(agentConfig()));
     }
 
     function test_aMetaDexBuyPasses() public {
@@ -144,7 +146,7 @@ contract PaperTradesTest is PaperTest {
         uint256 validation = guard.checkUserOpPolicy(SESSION, op);
         assertEq(uint160(validation), 0, "validation passes");
 
-        account.run(guard, SESSION, calls);
+        account.run(guard, EXECUTION, calls);
     }
 
     /// @dev NVDA, MSTR, AAPL and GOOGL, every venue, both ways, in the traded scope: trade rules, a 3% collar and a

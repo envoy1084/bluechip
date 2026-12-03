@@ -76,6 +76,12 @@ contract CarryTest is GuardTest {
         assertEq(validateOnNext(buy(address(stocks[0]), 5e6, 0.05e8)), VALIDATION_FAILED);
     }
 
+    function test_aLedgerAnsweringPast128BitsOnlyMakesTheAgentStricter() public {
+        move(moved(address(new TestLedger(1 << 128)), false));
+
+        assertEq(next.spent(AGENT, hook, account, block.timestamp), type(uint128).max);
+    }
+
     function test_aLedgerAnsweringNothingChangesNothing() public {
         move(moved(address(new TestLedger(0)), false));
 
@@ -110,7 +116,7 @@ contract CarryTest is GuardTest {
         next.initializeWithMultiplexer(account, SESSION, abi.encode(init));
         vm.expectRevert(abi.encodeWithSelector(TradeGuard.NotTheAgentsRuleSet.selector, init.carry.ruleSets[0].to));
         vm.prank(hook);
-        next.initializeWithMultiplexer(account, SESSION, abi.encode(init));
+        next.initializeWithMultiplexer(account, EXECUTION, abi.encode(init));
     }
 
     /// @dev The trader with unit limits of 10 shares an operation and 50 a day, on the next release's rules, moving
@@ -144,7 +150,7 @@ contract CarryTest is GuardTest {
         vm.prank(SMART_SESSIONS);
         next.initializeWithMultiplexer(account, SESSION, abi.encode(init));
         vm.prank(hook);
-        next.initializeWithMultiplexer(account, SESSION, abi.encode(init));
+        next.initializeWithMultiplexer(account, EXECUTION, abi.encode(init));
     }
 
     function validateOnNext(UserOpCalls.Call[] memory calls) internal returns (uint256) {

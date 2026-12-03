@@ -45,24 +45,8 @@ contract CashLedgerTest is Test {
         assertEq(word, TODAY << 128 | 10e6);
     }
 
-    function test_anArmedWordSaysWhatWasSpentToday() public pure {
-        assertEq(CashLedger.spentOn(CashLedger.ARMED | TODAY << 128 | 40e6, NOW), 40e6);
-    }
-
-    function test_chargingKeepsTheWordArmed() public pure {
-        (uint256 word,) = CashLedger.charge(CashLedger.arm(0), NOW, 10e6);
-
-        assertEq(word, CashLedger.ARMED | TODAY << 128 | 10e6);
-    }
-
-    function test_aNewWordIsntArmed() public pure {
-        assertFalse(CashLedger.armed(0));
-    }
-
     function test_carryingMoreThanTodaysSpendRaisesIt() public pure {
-        assertEq(
-            CashLedger.carry(CashLedger.ARMED | TODAY << 128 | 10e6, NOW, 40e6), CashLedger.ARMED | TODAY << 128 | 40e6
-        );
+        assertEq(CashLedger.carry(TODAY << 128 | 10e6, NOW, 40e6), TODAY << 128 | 40e6);
     }
 
     function test_carryingLessThanTodaysSpendChangesNothing() public pure {
@@ -73,12 +57,18 @@ contract CashLedgerTest is Test {
         assertEq(CashLedger.carry((TODAY - 1) << 128 | 90e6, NOW, 10e6), TODAY << 128 | 10e6);
     }
 
-    function testFuzz_carryingNeverLowersTodaysSpend(uint128 ours, uint128 theirs, bool armed) public pure {
-        uint256 word = (armed ? CashLedger.ARMED : 0) | TODAY << 128 | ours;
+    /// @dev A hostile earlier release answering past 128 bits: the most the amount holds, never a changed day.
+    function test_carryingPast128BitsCountsAsTheMost() public pure {
+        uint256 word = CashLedger.carry(TODAY << 128 | 40e6, NOW, 1 << 128);
 
-        uint256 carried = CashLedger.carry(word, NOW, theirs);
+        assertEq(word, TODAY << 128 | type(uint128).max);
+    }
 
-        assertEq(CashLedger.spentOn(carried, NOW), ours > theirs ? ours : theirs, "the larger");
-        assertEq(CashLedger.armed(carried), armed, "armed as it was");
+    function testFuzz_carryingNeverLowersTodaysSpend(uint128 ours, uint256 theirs) public pure {
+        uint256 carried = CashLedger.carry(TODAY << 128 | ours, NOW, theirs);
+
+        uint256 expected = theirs > type(uint128).max ? type(uint128).max : theirs;
+        if (ours > expected) expected = ours;
+        assertEq(CashLedger.spentOn(carried, NOW), expected);
     }
 }

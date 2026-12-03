@@ -62,6 +62,12 @@ contract GuardHandler is Test {
     /// @notice Installs the agent's configuration, as its hook, for itself.
     function configure(bytes calldata initData) external {
         GUARD.initializeWithMultiplexer(address(this), SESSION, initData);
+        GUARD.initializeWithMultiplexer(address(this), _execution(), initData);
+    }
+
+    /// @dev The id `SessionHook` gives the session's first execution policy.
+    function _execution() private view returns (bytes32) {
+        return keccak256(abi.encode(SESSION, uint256(0)));
     }
 
     /// @notice Buys stock `which` for `cost` USDC at a price up to 10% either side of its feed's (`skewBps`), paying a
@@ -138,12 +144,12 @@ contract GuardHandler is Test {
     /// @notice One operation, reverting whole if the guard refuses it. Only this handler calls it.
     function operate(UserOpCalls.Call[] memory calls) external {
         require(msg.sender == address(this), "only the handler");
-        bytes memory context = GUARD.preCheck(SESSION, address(this), TradeCalls.execute(calls, block.timestamp));
+        bytes memory context = GUARD.preCheck(_execution(), address(this), TradeCalls.execute(calls, block.timestamp));
         for (uint256 i; i < calls.length; ++i) {
             (bool ok,) = calls[i].target.call(calls[i].data);
             require(ok, "call failed");
         }
-        GUARD.postCheck(SESSION, address(this), context);
+        GUARD.postCheck(_execution(), address(this), context);
     }
 
     /// @dev `calls`, then a fee of `fee` (none when 0), reverting whole if the guard refuses.

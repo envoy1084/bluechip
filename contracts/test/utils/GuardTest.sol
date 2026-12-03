@@ -31,6 +31,8 @@ abstract contract GuardTest is Test {
     /// @dev Monday 2026-11-30 13:20 UTC: the US market's week.
     uint256 internal constant NOW = 1_796_040_000;
     bytes32 internal constant SESSION = keccak256("session");
+    /// @dev The id `SessionHook` gives the session's first execution policy: `keccak256(abi.encode(id, 0))`.
+    bytes32 internal constant EXECUTION = keccak256(abi.encode(SESSION, uint256(0)));
     bytes32 internal constant AGENT = keccak256("momentum");
     address internal constant SMART_SESSIONS = 0x32651a86C9da0C494f6DE9F0A681c5f083f999f4;
     int24 internal constant SPACING = 10;
@@ -180,7 +182,7 @@ abstract contract GuardTest is Test {
         vm.prank(SMART_SESSIONS);
         guard.initializeWithMultiplexer(account, SESSION, abi.encode(init));
         vm.prank(hook);
-        guard.initializeWithMultiplexer(account, SESSION, abi.encode(init));
+        guard.initializeWithMultiplexer(account, EXECUTION, abi.encode(init));
     }
 
     /// @notice Validation of an operation making `calls` and stating the time, on lane 0.
@@ -205,7 +207,7 @@ abstract contract GuardTest is Test {
     /// @notice The guard's `preCheck` and then the operation's calls, made by the account; `post` finishes it.
     function pre(UserOpCalls.Call[] memory calls) internal returns (bytes memory context) {
         vm.prank(hook);
-        context = guard.preCheck(SESSION, account, TradeCalls.execute(calls, block.timestamp));
+        context = guard.preCheck(EXECUTION, account, TradeCalls.execute(calls, block.timestamp));
         for (uint256 i; i < calls.length; ++i) {
             vm.prank(account);
             (bool ok, bytes memory result) = calls[i].target.call{value: calls[i].value}(calls[i].data);
@@ -219,7 +221,7 @@ abstract contract GuardTest is Test {
 
     function post(bytes memory context) internal {
         vm.prank(hook);
-        guard.postCheck(SESSION, account, context);
+        guard.postCheck(EXECUTION, account, context);
     }
 
     /// @notice A whole operation: `pre`, then `post`.

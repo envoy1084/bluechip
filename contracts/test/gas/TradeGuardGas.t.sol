@@ -213,6 +213,7 @@ contract ValidationGasTest is Test {
     /// @dev Monday 2026-11-30 13:20 UTC.
     uint256 internal constant NOW = 1_796_040_000;
     bytes32 internal constant SESSION = keccak256("session");
+    bytes32 internal constant EXECUTION = keccak256(abi.encode(SESSION, uint256(0)));
     address internal constant SMART_SESSIONS = 0x32651a86C9da0C494f6DE9F0A681c5f083f999f4;
 
     Catalogs internal catalogs = new Catalogs();
@@ -240,7 +241,7 @@ contract ValidationGasTest is Test {
         guard.initializeWithMultiplexer(account, SESSION, momentum);
         // The execution slot arms the agent, as enabling the session does.
         vm.prank(hook);
-        guard.initializeWithMultiplexer(account, SESSION, momentum);
+        guard.initializeWithMultiplexer(account, EXECUTION, momentum);
     }
 
     function test_aSinglePoolBuy() public {

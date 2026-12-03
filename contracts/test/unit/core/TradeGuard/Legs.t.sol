@@ -165,7 +165,7 @@ contract LegsTest is LegTest {
 
         vm.expectRevert(abi.encodeWithSelector(Allowances.UnreadableLeg.selector, 1));
         vm.prank(hook);
-        guard.preCheck(SESSION, account, TradeCalls.execute(permitOnly(100e6), block.timestamp));
+        guard.preCheck(EXECUTION, account, TradeCalls.execute(permitOnly(100e6), block.timestamp));
     }
 
     // Helpers.

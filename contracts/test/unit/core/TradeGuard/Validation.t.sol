@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {ERC4337} from "solady/accounts/ERC4337.sol";
+
 import {VALIDATION_FAILED, VALIDATION_SUCCESS} from "namera/policies/lib/PolicyBase.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 import {LibERC7579} from "solady/accounts/LibERC7579.sol";
@@ -136,27 +138,6 @@ contract ValidationTest is GuardTest {
         assertEq(validate(buy(address(unpriced), 100e6, 1e8)), VALIDATION_SUCCESS);
     }
 
-    function test_anUnpricedBuyThroughAnOpaqueVenueFails() public {
-        AgentConfig.Init memory init = withUnpriced(trader());
-        init.venues = new uint8[](2);
-        (init.venues[0], init.venues[1]) = (SLIPSTREAM, KYBER);
-        configure(init);
-
-        UserOpCalls.Call[] memory calls = TradeCalls.pair(
-            TradeCalls.approve(address(usdc), kyberRouter, 100e6),
-            TradeCalls.kyberSwap(
-                kyberRouter, TradeCalls.kyberDescription(address(usdc), address(unpriced), account, 100e6, 1)
-            )
-        );
-        assertEq(validate(calls), VALIDATION_FAILED, "unpriced");
-
-        calls[0] = TradeCalls.approve(address(usdc), kyberRouter, 100e6);
-        calls[1] = TradeCalls.kyberSwap(
-            kyberRouter, TradeCalls.kyberDescription(address(usdc), address(stocks[0]), account, 100e6, 1)
-        );
-        assertEq(validate(calls), VALIDATION_SUCCESS, "priced");
-    }
-
     // The venues.
 
     function test_aVenueTheCatalogListsButTheAgentDoesntFails() public {
@@ -226,6 +207,28 @@ contract ValidationTest is GuardTest {
     }
 
     // What only the guard keeps, whatever an adapter reads.
+
+    /// @dev The agent's first session set its execution slot; a later one of the same agent sets only its validation.
+    function test_aLaterSessionOfTheSameAgentWithoutItsExecutionSlotFails() public {
+        bytes32 later = keccak256("later session");
+        vm.prank(SMART_SESSIONS);
+        guard.initializeWithMultiplexer(account, later, abi.encode(trader()));
+
+        ERC4337.PackedUserOperation memory op;
+        op.sender = account;
+        op.callData = TradeCalls.execute(buy(address(stocks[0]), 100e6, 1e8), block.timestamp);
+        vm.prank(SMART_SESSIONS);
+        assertEq(guard.checkUserOpPolicy(later, op), VALIDATION_FAILED);
+    }
+
+    function test_aSessionWhoseExecutionSlotHoldsAnotherConfigurationFails() public {
+        AgentConfig.Init memory other = trader();
+        other.dailyCash = 1;
+        vm.prank(hook);
+        guard.initializeWithMultiplexer(account, EXECUTION, abi.encode(other));
+
+        assertEq(validate(buy(address(stocks[0]), 100e6, 1e8)), VALIDATION_FAILED);
+    }
 
     function test_anAgentWhoseExecutionSlotWasNeverSetFails() public {
         AgentConfig.Init memory init = trader();
