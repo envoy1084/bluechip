@@ -170,7 +170,7 @@ export class Memories extends Context.Service<Memories, {
             text: turn.text,
             agentId: turn.agentId,
             excludeConversation: turn.conversationId,
-
+            kinds: ["memory", "message", "summary"],
             limit: 20
           })
         ], { concurrency: 2 })
