@@ -130,9 +130,9 @@ export function PlanOption(
               <p className="min-h-[1.4em] text-label-sm text-g-500">{priceNote}</p>
             </div>
 
-            <p className="flex items-baseline justify-between gap-3 rounded-md bg-blue-50 px-3.5 py-3">
-              <span className="text-label text-g-700">bluechip fee</span>
-              <span className="text-label text-g-600">
+            <p className="grid gap-0.5 rounded-md bg-blue-50 px-3.5 py-3">
+              <span className="text-label-sm text-g-600">bluechip fee</span>
+              <span className="text-label whitespace-nowrap text-g-600">
                 <b className="text-title-2 font-semibold text-blue tabular-nums">{feeRate}</b> per trade
               </span>
             </p>
