@@ -1,6 +1,8 @@
 import { describeLeg } from "@bluechip/domain/intents/Describe"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import { Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
+import { FeeRow } from "@bluechip/ui/bluechip/fee-row"
+import { OrderPreview } from "@bluechip/ui/bluechip/order-preview"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
@@ -11,6 +13,7 @@ import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { Link } from "@tanstack/react-router"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
+import { routeOfLeg, useTradeFee } from "../../../../hooks/useTradeFee.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../../lib/amounts.ts"
 import type { ApprovalEnd, useApproveIntent } from "../../hooks/useApproveIntent.ts"
 import { expiresIn } from "../../model/intentText.ts"
@@ -60,7 +63,8 @@ function Trades({ trades }: Readonly<{ trades: ReadonlyArray<Intent> }>) {
 
 /**
  * The body of an agent's trade waiting for you, the same on the approvals page, in the sheet and in a chat's trade
- * card: every trade one Face ID sends (price now, what each gets, its step in a plan), why it needs you, when the
+ * card: every trade one Face ID sends (price now, what each gets, its step in a plan), bluechip's fee on a single
+ * trade, why it needs you, when the
  * approval runs out, and Approve with Face ID or Decline (for all of them). Once approved it follows each trade sent
  * to its end; declined, it says nothing moved. A Face ID you close is a quiet note, and the approval waits on. With
  * no answer after Face ID, it says the outcome isn't known yet and links to Activity.
@@ -83,6 +87,8 @@ export function ApprovalBody(
   const trades = [intent, ...together]
   const busy = flow.status === "preparing" || flow.status === "signing" || flow.status === "declining"
   const answered = flow.status === "approved" || flow.status === "declined" || flow.status === "unknown"
+  // A plan pays one fee, on its larger side: a single trade's is said before Face ID.
+  const fee = useTradeFee(together.length === 0 ? routeOfLeg(intent.leg) : null)
 
   // Kept from the press, since a trade leaves the server's list as soon as it's sent, and let go when nothing was. One
   // whose answer never came stays, with where to look.
@@ -132,6 +138,11 @@ export function ApprovalBody(
   return (
     <div className="grid gap-3">
       <Trades trades={trades} />
+      {fee === null ? null : (
+        <OrderPreview>
+          <FeeRow state={fee.state} rate={fee.rate} {...(fee.amount === undefined ? {} : { amount: fee.amount })} />
+        </OrderPreview>
+      )}
       {intent.expiresAt === null ?
         null :
         <StatusPill tone="attention" icon="clock">{expiresIn(intent.expiresAt, now)}</StatusPill>}

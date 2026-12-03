@@ -70,6 +70,18 @@ describe("filledRoute", () => {
     )
   })
 
+  it("bluechip's fee: its rate and what it took", () => {
+    const paid = new RoutePlan({ ...buyPlan, fee: { bps: 30, usdc: Usdc.make(BigInt(448_654)) } })
+
+    assert.strictEqual(filledRoute(new SentRoute({ plan: paid, gas: null }), trade).fee, "0.30%, $0.45")
+  })
+
+  it("a fee of nothing (the other side of a plan paid it): no fee", () => {
+    const unpaid = new RoutePlan({ ...buyPlan, fee: { bps: 30, usdc: Usdc.make(BigInt(0)) } })
+
+    assert.isFalse("fee" in filledRoute(new SentRoute({ plan: unpaid, gas: null }), trade))
+  })
+
   it("gas not counted yet: no gas", () => {
     const result = filledRoute(new SentRoute({ plan: buyPlan, gas: null }), trade)
 

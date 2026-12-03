@@ -1,10 +1,12 @@
 import type { Quote, Stock } from "@bluechip/domain/market/Market"
+import { FeeRow } from "@bluechip/ui/bluechip/fee-row"
 import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import type { ReactNode } from "react"
 import { bpsPercent, priceDollars, shareCount, usdcDollars } from "../../lib/amounts.ts"
+import type { FeeLine } from "../../lib/feeWords.ts"
 
 const usdc = (units: bigint) => formatMoney(usdcDollars(units))
 const shares = (units: bigint) => formatShareCount(shareCount(units))
@@ -37,11 +39,16 @@ function FairPrice({ quote }: Readonly<{ quote: Quote }>) {
 
 /**
  * What a quoted trade does, in its side's words and in dollars, as the receipt will say it: the stock, what you pay
- * (a buy) or sell (a sell), at what price, what you get about, the fair price check and the least out, then any rows
- * of the caller's (the route and its gas).
+ * (a buy) or sell (a sell), at what price, what you get about, the fair price check and the least out, bluechip's
+ * fee (`fee`, from `useTradeFee`), then any rows of the caller's.
  */
 export function QuoteSummary(
-  { stock, quote, children }: Readonly<{ stock: Pick<Stock, "symbol" | "name">; quote: Quote; children?: ReactNode }>
+  { stock, quote, fee, children }: Readonly<{
+    stock: Pick<Stock, "symbol" | "name">
+    quote: Quote
+    fee?: FeeLine | null
+    children?: ReactNode
+  }>
 ) {
   const buying = quote.side === "buy"
   return (
@@ -61,6 +68,9 @@ export function QuoteSummary(
       <OrderPreviewRow label="At least, after 0.5% slippage">
         {buying ? shares(quote.minimumOut) : usdc(quote.minimumOut)}
       </OrderPreviewRow>
+      {fee === undefined || fee === null ?
+        null :
+        <FeeRow state={fee.state} rate={fee.rate} {...(fee.amount === undefined ? {} : { amount: fee.amount })} />}
       {children}
     </OrderPreview>
   )
