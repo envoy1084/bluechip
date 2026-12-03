@@ -298,6 +298,7 @@ export const AgentsLifecycle = counter("bluechip.agents.lifecycle", "{change}", 
 ])
 export const AgentsMoved = counter("bluechip.agents.moved", "{agent}", "Agents moved to newer contracts", ["to"])
 export const AgentsActive = gauge("bluechip.agents.active", "{agent}", "Agents by state", ["state"])
+export const PlansActive = gauge("bluechip.plans.active", "{user}", "Users by the plan in force", ["plan"])
 export const AgentsSessionsExpiring = gauge(
   "bluechip.agents.sessions_expiring",
   "{session}",

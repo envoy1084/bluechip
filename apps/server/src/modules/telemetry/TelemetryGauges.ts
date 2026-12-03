@@ -2,6 +2,7 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { readPrices } from "@bluechip/chain/market/Prices"
 import { TRIGGERS } from "@bluechip/domain/automations/Automation"
 import { bpsBetween, Price } from "@bluechip/domain/market/Units"
+import { PlanName } from "@bluechip/domain/plans/Plan"
 import { type SQL, sql } from "drizzle-orm"
 import * as Singleton from "effect/cluster/Singleton"
 import * as Context from "effect/Context"
@@ -30,6 +31,7 @@ import {
   IntentsOpen,
   MarketFeedGap,
   MarketPriceAge,
+  PlansActive,
   record,
   SwitchesOff,
   UserOpsInFlight,
@@ -97,6 +99,18 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
           yield* counts(sql`select case when status = 'expired' then 'needs_renewal'
               when paused then 'paused' else 'active' end as label, count(*)::int as n
             from agents where status in ('active', 'updating', 'expired') group by 1`)
+        )
+        // Each user's latest assignment, free once past its end (as `Entitlements` resolves it), free with none.
+        yield* setAll(
+          PlansActive,
+          "plan",
+          PlanName.literals,
+          yield* counts(sql`select case when assigned.plan is not null
+                and (assigned.until is null or assigned.until > now()) then assigned.plan else 'free' end as label,
+              count(*)::int as n
+            from users left join lateral (
+              select plan, until from user_plans where user_plans.user_id = users.id order by "from" desc limit 1
+            ) assigned on true group by 1`)
         )
         const triggers = TRIGGERS.map((trigger) => trigger.type as string)
         yield* setAll(

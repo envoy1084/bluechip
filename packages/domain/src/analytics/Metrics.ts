@@ -101,6 +101,7 @@ export const BUSINESS_METRICS: ReadonlyArray<MetricInfo> = [
   counter("bluechip.agents.lifecycle", "{change}", ["change"]),
   counter("bluechip.agents.moved", "{agent}", ["to"]),
   gauge("bluechip.agents.active", "{agent}", ["state"]),
+  gauge("bluechip.plans.active", "{user}", ["plan"]),
   gauge("bluechip.agents.sessions_expiring", "{session}", ["within"]),
   counter("bluechip.automations.created", "{automation}", ["trigger", "action", "created_by"]),
   counter("bluechip.automations.runs", "{run}", ["trigger", "action", "outcome"]),
