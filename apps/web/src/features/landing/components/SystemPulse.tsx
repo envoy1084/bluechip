@@ -2,18 +2,12 @@ import { StatusPill, type StatusTone } from "@bluechip/ui/bluechip/status-pill"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { systemStatusAtom } from "../../../atoms/system.ts"
-import { landingOnly } from "../../../lib/appUrl.ts"
 
 /**
  * How bluechip is doing right now, as the app's banners read it (`GET /api/system/status`): a live dot while
- * everything runs. The landing alone has no API to ask, so it says nothing rather than guess.
+ * everything runs.
  */
 export function SystemPulse() {
-  if (landingOnly) return null
-  return <Pulse />
-}
-
-function Pulse() {
   const status = useAtomValue(systemStatusAtom)
 
   const [tone, words]: readonly [StatusTone, string] = AsyncResult.isInitial(status) ?

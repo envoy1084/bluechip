@@ -1,5 +1,5 @@
 import { feeBpsOf, feeRateText } from "../../../lib/planOffers.ts"
-import { appPageUrl, canonicalUrl, markdownPath, type Site, SITE_DESCRIPTION } from "../../../lib/seo/site.ts"
+import { canonicalUrl, markdownPath, type Site, SITE_DESCRIPTION } from "../../../lib/seo/site.ts"
 
 /** `/index.md`: the landing for agents, what bluechip is and how it works in words, then its questions and the ways in. */
 export const landingMarkdown = (site: Site, questions: ReadonlyArray<readonly [string, string]>): string =>
@@ -43,7 +43,7 @@ export const landingMarkdown = (site: Site, questions: ReadonlyArray<readonly [s
     ...questions.flatMap(([question, answer]) => [`### ${question}`, "", answer, ""]),
     "## Links",
     "",
-    `- [Get started](${appPageUrl("/welcome", site)}): create an account with a passkey`,
+    `- [Get started](${canonicalUrl("/welcome", site)}): create an account with a passkey`,
     `- [Help](${canonicalUrl(markdownPath("/help"), site)}): how every part of bluechip works`,
     `- [Terms of use](${canonicalUrl(markdownPath("/legal/terms"), site)})`,
     `- [Risk disclosure](${canonicalUrl(markdownPath("/legal/risk"), site)})`,

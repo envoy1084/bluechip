@@ -9,11 +9,6 @@
 #
 # Its release is the commit checked out (the `release` stage), or the APP_VERSION build arg.
 #
-# With VITE_APP_URL (and no VITE_API_URL) it is the landing alone, the app on that site (deploy/README.md):
-#
-#   docker build -f apps/web/Dockerfile --build-arg VITE_NETWORK=base \
-#     --build-arg VITE_APP_URL=https://paper.bluechip.markets -t bluechip-landing .
-#
 # It serves on port 80.
 
 ARG NODE_IMAGE=node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
@@ -87,11 +82,9 @@ COPY content/help content/help
 # The deployment's settings, written into the bundle (apps/web/.env.example). Only public values: the bundle is
 # public (PostHog's project key too, so the secrets check is skipped above). VITE_NETWORK picks the chain, the site's
 # origin and whether search engines index it; VITE_API_URL is the server's origin (empty: this one); the release
-# analytics and telemetry report is the `release` stage's. VITE_APP_URL makes this build the landing alone, with the app
-# on that site.
+# analytics and telemetry report is the `release` stage's.
 ARG VITE_NETWORK=local
 ARG VITE_API_URL=
-ARG VITE_APP_URL=
 ARG VITE_SITE_URL=
 ARG VITE_POSTHOG_PROJECT_API_KEY=
 ARG VITE_POSTHOG_HOST=
@@ -99,7 +92,6 @@ ARG VITE_DEPLOYMENT_ENVIRONMENT=
 ENV NODE_ENV=production \
   VITE_NETWORK=${VITE_NETWORK} \
   VITE_API_URL=${VITE_API_URL} \
-  VITE_APP_URL=${VITE_APP_URL} \
   VITE_SITE_URL=${VITE_SITE_URL} \
   VITE_POSTHOG_PROJECT_API_KEY=${VITE_POSTHOG_PROJECT_API_KEY} \
   VITE_POSTHOG_HOST=${VITE_POSTHOG_HOST} \
@@ -119,12 +111,10 @@ FROM ${CADDY_IMAGE} AS runtime
 ARG VITE_NETWORK=local
 ARG VITE_API_URL=
 ARG VITE_POSTHOG_HOST=
-ARG VITE_APP_URL=
-# The CSP's connect-src names the server's origin; the landing alone redirects the app's paths to APP_URL (Caddyfile).
+# The CSP's connect-src names the server's origin (Caddyfile).
 ENV SITE_NETWORK=${VITE_NETWORK} \
   API_ORIGIN=${VITE_API_URL} \
-  POSTHOG_HOST=${VITE_POSTHOG_HOST} \
-  APP_URL=${VITE_APP_URL}
+  POSTHOG_HOST=${VITE_POSTHOG_HOST}
 # Caddy keeps its state in /data and /config; the binary may bind port 80 without root (cap_net_bind_service).
 RUN addgroup -S caddy && adduser -S -D -H -G caddy caddy && chown -R caddy:caddy /data /config
 COPY apps/web/Caddyfile /etc/caddy/Caddyfile

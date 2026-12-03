@@ -16,7 +16,7 @@ import {
   planTitle,
   priceText
 } from "../../../lib/planOffers.ts"
-import { appPageUrl, canonicalUrl, markdownPath, type Site } from "../../../lib/seo/site.ts"
+import { canonicalUrl, markdownPath, type Site } from "../../../lib/seo/site.ts"
 
 /** What search results and link previews say about the pricing page. */
 export const PRICING_DESCRIPTION =
@@ -152,7 +152,7 @@ export const pricingMarkdown = (site: Site): string =>
     ...PRICING_QUESTIONS.flatMap(([question, answer]) => [`### ${question}`, "", answer, ""]),
     "## Links",
     "",
-    `- [Get started](${appPageUrl("/welcome", site)}): create an account with a passkey`,
+    `- [Get started](${canonicalUrl("/welcome", site)}): create an account with a passkey`,
     `- [Fees and plans](${canonicalUrl(markdownPath("/help/fees-and-plans"), site)}): the help article`,
     `- [Terms of use](${canonicalUrl(markdownPath("/legal/terms"), site)})`,
     ""

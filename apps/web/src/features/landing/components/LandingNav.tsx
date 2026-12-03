@@ -7,10 +7,8 @@ import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useEffect, useState } from "react"
 import { meAtom } from "../../../atoms/account.ts"
-import { AppLink } from "../../../components/AppLink.tsx"
 import { PaperBadge } from "../../../components/layout/PaperBadge.tsx"
 import { track } from "../../../lib/analytics.ts"
-import { landingOnly } from "../../../lib/appUrl.ts"
 
 /** The page's sections the nav leads to, in order. */
 const LANDING_SECTIONS = [
@@ -67,7 +65,7 @@ export function LandingNav() {
             Pricing
           </Link>
         </nav>
-        {landingOnly ? <SignedOutActions /> : <AccountActions />}
+        <AccountActions />
       </div>
     </header>
   )
@@ -89,24 +87,24 @@ function AccountActions() {
   )
 }
 
-/** Sign in and Get started. The landing alone never asks who is signed in: it has no API, and the app is elsewhere. */
+/** Sign in and Get started, for someone not signed in. */
 function SignedOutActions() {
   return (
     <div className="flex items-center gap-1.5">
-      <AppLink
+      <Link
         to="/welcome"
         className={buttonVariants({ variant: "ghost", size: "sm" })}
         onClick={() => track({ _tag: "landing_cta_clicked", cta: "open_app", section: "nav" })}
       >
         Sign in
-      </AppLink>
-      <AppLink
+      </Link>
+      <Link
         to="/welcome"
         className={buttonVariants({ size: "sm" })}
         onClick={() => track({ _tag: "landing_cta_clicked", cta: "get_started", section: "nav" })}
       >
         Get started
-      </AppLink>
+      </Link>
     </div>
   )
 }

@@ -66,7 +66,7 @@ const crawlerFilesPlugin = (files: Readonly<Record<string, string>>): Plugin => 
 
 // A deployment's settings live in one file with its server's (`deploy/.env.<mode>`, the Dokploy Environment tab's);
 // development and the browser suite read this app's `.env.local`.
-const DEPLOYMENTS: ReadonlyArray<string> = ["paper", "production", "landing"]
+const DEPLOYMENTS: ReadonlyArray<string> = ["paper", "production"]
 
 export default defineConfig(({ mode }) => {
   const envDir = DEPLOYMENTS.includes(mode) ? Path.join(import.meta.dirname, "../../deploy") : import.meta.dirname
@@ -75,7 +75,7 @@ export default defineConfig(({ mode }) => {
   // a deployed build calls it on its own domain (VITE_API_URL).
   const server = env["SERVER_ORIGIN"] ?? "http://localhost:8080"
   const network = networks.find((candidate) => candidate === env["VITE_NETWORK"]) ?? "local"
-  const site = siteOf(network, env["VITE_SITE_URL"], env["VITE_APP_URL"])
+  const site = siteOf(network, env["VITE_SITE_URL"])
 
   const articles = readdirSync(HELP).filter((file) => file.endsWith(".md")).toSorted().map((file) =>
     helpArticle(slugOf(file), readFileSync(Path.join(HELP, file), "utf8"), updatedOf(Path.join(HELP, file)))

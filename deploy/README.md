@@ -28,9 +28,10 @@ This guide deploys to a VPS with Dokploy. For managed clouds: [Google Cloud](./g
 - A VPS with 4 GB of memory or more (the web build needs it) and Docker; [Dokploy](https://dokploy.com) installed.
 - DNS `A` records to the VPS: `paper.bluechip.markets` and `paper-api.bluechip.markets` (production: `bluechip.markets`
   and `api.bluechip.markets`).
-- Paper's contracts are deployed and verified on Base Sepolia (`packages/chain/src/deployments/Sepolia.ts`); a new
-  network's come from a workstation: `node scripts/bin.ts contracts deploy --network sepolia`. Base's wait on the
-  internal audit.
+- The contracts are deployed and verified: paper's on Base Sepolia (`packages/chain/src/deployments/Sepolia.ts`),
+  production's v0 on Base (`contracts/deployments/8453.json`). They come from a workstation:
+  `node scripts/bin.ts contracts deploy --network <sepolia|base> --broadcast`, then `contracts record` and
+  `contracts verify`.
 
 ## 2. Postgres
 
@@ -97,13 +98,22 @@ one-time link where they enroll a passkey of their own.
 - **Request sizes**: the server refuses a body over 256 KiB (`413`), except the web app's telemetry batches (1 MiB,
   4 MiB unzipped). `/api/openapi.json` and `/api/docs` are served only outside production.
 
-## 6. The landing until mainnet
+## 6. Production (Base)
 
-`bluechip.markets` serves the landing, `/help`, `/legal` and `/brand` alone and sends everything else to paper money.
-It's a third Compose service with compose path `./deploy/landing.yaml` (the web image only), domain `bluechip.markets`
-on port 80, and the settings in `deploy/.env.landing`: `VITE_NETWORK=base`,
-`VITE_APP_URL=https://paper.bluechip.markets`, `VITE_SITE_URL=https://bluechip.markets`, the PostHog key (one project for every deployment), no
-`VITE_API_URL`. At mainnet, remove it and attach the domain to production's web service.
+Production is a second Dokploy project deploying the same `./deploy/compose.yaml`, with its own database, bucket, bot
+and keys:
+
+1. A Postgres of its own (step 2), and an R2 bucket (`STORAGE_*`).
+2. A Compose service from `./deploy/compose.yaml`, its Environment tab `deploy/.env.production` (`NETWORK=base`,
+   `VITE_NETWORK=base`, `VITE_API_URL=https://api.bluechip.markets`, `PUBLIC_ORIGIN=https://bluechip.markets`,
+   `RP_ID=bluechip.markets`, `DEPLOYMENT_ENVIRONMENT=production`), with the databases' URLs and `PGBOUNCER_DB_HOST` filled
+   in. No `OPERATOR_PRIVATE_KEY`: production has no faucet or paper feeds. Leave `ZEROEX_API_KEY` empty (0x is off).
+3. Domains: service **web** on `bluechip.markets`, port 80; service **server** on `api.bluechip.markets`, port 8080.
+   Remove the domain from any earlier landing-only service first.
+4. Deploy, then check `https://api.bluechip.markets/api/version` and the site. The server registers
+   `bluechip_market_bot`'s webhook at `API_ORIGIN/telegram/webhook` on start.
+5. From a workstation: `node scripts/bin.ts posthog apply` and `node scripts/bin.ts axiom apply` (both read
+   `deploy/.env.production`), and add an admin on the server's host (step 4).
 
 ## Trying the images locally
 

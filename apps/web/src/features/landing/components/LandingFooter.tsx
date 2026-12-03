@@ -2,12 +2,11 @@ import { Logo } from "@bluechip/ui/bluechip/logo"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { Link } from "@tanstack/react-router"
 import { track } from "../../../lib/analytics.ts"
-import { landingOnly } from "../../../lib/appUrl.ts"
 import { network } from "../../../lib/network.ts"
 import { SystemPulse } from "./SystemPulse.tsx"
 
-// The app's bot: paper money's wherever the app is paper's, which the landing is until mainnet.
-const TELEGRAM_BOT = network === "base" && !landingOnly ? "bluechip_market_bot" : "bluechip_paper_bot"
+// The app's bot: production's on Base, paper money's elsewhere.
+const TELEGRAM_BOT = network === "base" ? "bluechip_market_bot" : "bluechip_paper_bot"
 
 const SOCIALS: ReadonlyArray<
   {

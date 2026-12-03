@@ -2,7 +2,7 @@ import type { BillingPeriod } from "@bluechip/domain/plans/Prices"
 import { PlanOption } from "@bluechip/ui/bluechip/plan-option"
 import { buttonVariants } from "@bluechip/ui/components/button"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
-import { AppLink } from "../../../../components/AppLink.tsx"
+import { Link } from "@tanstack/react-router"
 import { usdcDollars } from "../../../../lib/amounts.ts"
 import {
   dollarsText,
@@ -61,12 +61,12 @@ export function PricingPlans({ period }: Readonly<{ period: BillingPeriod }>) {
             includes={planHighlights(plan)}
             featured={plan === "plus"}
             action={
-              <AppLink
+              <Link
                 to={plan === "free" ? "/welcome" : "/settings/plan"}
                 className={buttonVariants({ variant: plan === "plus" ? "primary" : "secondary", className: "w-full" })}
               >
                 {plan === "free" ? "Get started" : `Choose ${planTitle(plan)}`}
-              </AppLink>
+              </Link>
             }
           />
         )

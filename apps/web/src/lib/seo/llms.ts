@@ -1,4 +1,4 @@
-import { appPageUrl, canonicalUrl, markdownPath, sendsToPaper, type Site, SITE_DESCRIPTION } from "./site.ts"
+import { canonicalUrl, markdownPath, type Site, SITE_DESCRIPTION } from "./site.ts"
 
 /** A public page as agents read it: where it is, what it is in a line, and the whole page in Markdown. */
 interface MarkdownPage {
@@ -22,13 +22,6 @@ interface PublicPages {
 
 /** What this site is, for a reader that lands on paper money or a local build instead of production. */
 const siteNote = (site: Site): ReadonlyArray<string> => {
-  if (sendsToPaper(site)) {
-    return [
-      `bluechip is in open beta on paper money, at ${appPageUrl("/", site)}: the same app on Base Sepolia, Base's ` +
-      "test network, with test USDC worth nothing, so nothing real is at stake.",
-      ""
-    ]
-  }
   if (site.indexed) return []
   if (site.paper) {
     return [
@@ -76,7 +69,7 @@ const llmsTxt = (site: Site, pages: PublicPages): string =>
     "",
     "## Optional",
     "",
-    `- [Get started](${appPageUrl("/welcome", site)}): create an account with a passkey, in a browser`,
+    `- [Get started](${canonicalUrl("/welcome", site)}): create an account with a passkey, in a browser`,
     `- [Everything in one file](${
       canonicalUrl("/llms-full.txt", site)
     }): the overview, pricing, every help article and the legal pages`,

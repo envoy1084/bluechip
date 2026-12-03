@@ -1,7 +1,7 @@
 import { buttonVariants } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Halftone } from "@bluechip/ui/motion/halftone"
-import { AppLink } from "../../../components/AppLink.tsx"
+import { Link } from "@tanstack/react-router"
 import { track } from "../../../lib/analytics.ts"
 
 const rise = "animate-[landing-rise_1000ms_var(--ease-brand)_both] motion-reduce:animate-none"
@@ -39,7 +39,7 @@ export function Hero() {
         <div
           className={`${rise} flex w-full flex-col gap-2.5 [animation-delay:650ms] min-[440px]:w-auto min-[440px]:flex-row`}
         >
-          <AppLink
+          <Link
             to="/welcome"
             className={buttonVariants({ size: "lg", className: "group" })}
             onClick={() => track({ _tag: "landing_cta_clicked", cta: "get_started", section: "hero" })}
@@ -50,7 +50,7 @@ export function Hero() {
               size={16}
               className="transition-transform duration-base ease-brand group-hover:translate-x-0.5"
             />
-          </AppLink>
+          </Link>
           <a
             href="#how"
             className={buttonVariants({ size: "lg", variant: "secondary" })}

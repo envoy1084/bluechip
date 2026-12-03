@@ -178,7 +178,7 @@ Paper money is `NETWORK=sepolia`: Base Sepolia, test dollars at live prices. Its
   the `TELEGRAM_*` lines out:
   `DATABASE_URL=postgres://… node --env-file=<(grep -v '^TELEGRAM_' deploy/.env.paper) apps/server/src/bin/migrate.ts`,
   then `src/main.ts` the same way. The web app: `pnpm --filter @bluechip/web exec vite dev --mode paper --port 3000`
-  (modes `paper`, `production` and `landing` read `deploy/.env.<mode>`, `envDir` in `apps/web/vite.config.ts`).
+  (modes `paper` and `production` read `deploy/.env.<mode>`, `envDir` in `apps/web/vite.config.ts`).
 
 ### Preview mode
 
@@ -1110,7 +1110,7 @@ capped at 256 KiB (`platform/http/BodyLimit.ts`); the client's address is the `X
 chain id against it, refuses to run as the migration user, and serves no OpenAPI docs.
 
 - **Settings.** Each deployment's are one git-ignored file, server runtime variables and web build args together, as
-  Dokploy's Environment tab takes them: `deploy/.env.paper`, `deploy/.env.production`, `deploy/.env.landing`
+  Dokploy's Environment tab takes them: `deploy/.env.paper`, `deploy/.env.production`
   (`DATABASE_URL` there is a placeholder for the database's internal URL). The workstation's commands read the same
   files (`contracts deploy`, `axiom apply`, `posthog apply`, the web's `--mode paper` and production builds).
 - **Origins.** Caddy (`apps/web/Caddyfile`) proxies nothing. The browser calls the server's domain (`VITE_API_URL`,
@@ -1121,12 +1121,10 @@ chain id against it, refuses to run as the migration user, and serves no OpenAPI
 - **Images** build from the repository root (`docker build -f apps/server/Dockerfile .`); `.dockerignore` keeps env
   files, tests and local state out. A new workspace member adds its
   `package.json` line to both Dockerfiles.
-- **The landing until mainnet.** `bluechip.markets` is a third deployment, the landing alone (`deploy/landing.yaml`:
-  the web image with `VITE_APP_URL=https://paper.bluechip.markets`, `VITE_NETWORK=base`, the one PostHog key, no
-  `VITE_API_URL`). Links into the app go through `appHref` or `AppLink` (`apps/web/src/lib/appUrl.ts`,
-  `components/AppLink.tsx`), never a hard-coded path; Caddy (`APP_URL`) and `client.tsx` send every path without a
-  page of its own to the app's site; it calls no API, sends no browser telemetry, and its analytics report as paper
-  money's. At mainnet, drop it and `VITE_APP_URL`.
+- **Base's contracts** (v0) are deployed and verified at the addresses `Deployed.ts` predicts, recorded in
+  `contracts/deployments/8453.json`, the catalog published (`contracts deploy --network base --broadcast`, signed with
+  paper's operator key; CREATE2 makes the addresses whoever sends). On Base, 0x is listed in the catalog but not offered
+  (`OFFERED_AGGREGATORS`) or quoted (`ZEROEX_API_KEY` empty).
 
 ## Repository scripts, tooling and dependencies
 
