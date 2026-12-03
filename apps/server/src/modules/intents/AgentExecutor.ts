@@ -348,10 +348,14 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         const client = yield* agentClient(agentId, session, payer)
         const account = client.account!
 
+        // The simulation ran sponsored, where Alchemy's bundler sponsorship asks no pre-verification gas (it settles
+        // the overhead itself) and no paymaster checks a permit. Paid otherwise (USDC through Circle's paymaster),
+        // only its call gas, with the swaps' floor, carries over: the bundler estimates the rest for that paymaster.
+        // With every gas limit given, viem doesn't ask the bundler to estimate again.
+        const limits = payer === "sponsored" ? gas : { callGasLimit: gas.callGasLimit }
         const prepared = yield* chain.use(
           "prepare agent operation",
-          // With every gas limit given, viem doesn't ask the bundler to estimate again.
-          () => client.prepareUserOperation({ account, calls: [...calls], ...gas })
+          () => client.prepareUserOperation({ account, calls: [...calls], ...limits })
         )
         const signature = yield* Effect.tryPromise({
           try: () => account.signUserOperation(prepared as never),
