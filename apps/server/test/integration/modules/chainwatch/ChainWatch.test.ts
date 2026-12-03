@@ -196,6 +196,32 @@ layer(
 
         assert.deepStrictEqual(facts.map((row) => row.txHash), [sent.transactionHash])
       }).pipe(Effect.scoped))
+
+    it.effect("to an account made after one dated a day ahead (a runner's clock running fast): still seen", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
+        const accounts = yield* TestAccounts
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "USDC", 1_000_000n)
+        yield* accounts.make(undefined, DateTime.add(yield* DateTime.now, { days: 1 }))
+        const started = yield* DateTime.now
+        yield* Effect.forkScoped(watch)
+        yield* accounts.awaitWatch(started)
+
+        const { address, userId } = yield* accounts.make()
+        const sent = yield* transfer(devnet.anvil, deployment, {
+          token: "USDC",
+          from: outsider,
+          to: address,
+          amount: 1_000_000n
+        })
+        const facts = yield* accounts.factsOf(userId).pipe(
+          Effect.repeat({ until: (rows) => rows.length > 0, schedule: Schedule.spaced("100 millis") })
+        )
+
+        assert.deepStrictEqual(facts.map((row) => row.txHash), [sent.transactionHash])
+      }).pipe(Effect.scoped))
   })
 
   describe("the recovery policy", () => {

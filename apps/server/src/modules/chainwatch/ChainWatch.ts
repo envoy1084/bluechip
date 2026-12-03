@@ -18,6 +18,7 @@ import * as Cause from "effect/Cause"
 import * as Singleton from "effect/cluster/Singleton"
 import * as Config from "effect/Config"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -55,6 +56,8 @@ const LOG_RANGE = BigInt(2_000)
 const LOG_ADDRESSES = 1_000
 // A new account's deposits may land before the watch knows it: this many blocks (about 10 minutes) are read again.
 const NEW_ACCOUNT_BLOCKS = BigInt(300)
+// How far back each look for new accounts reaches before the newest one seen.
+const ACCOUNT_OVERLAP = Duration.minutes(10)
 // Logs of the last blocks may still be on their way when the head is read: the cursor stays this far behind it.
 const CURSOR_MARGIN = BigInt(5)
 
@@ -200,12 +203,16 @@ const session = Effect.gen(function*() {
       topics: [TRANSFER, null, addresses.map((address) => pad(address.toLowerCase() as Hex, { size: 32 }))]
     })
 
-  // Accounts made since the last look, added to the last chunk with room (subscribed again) or a new one.
+  // Accounts made since the last look, added to the last chunk with room (subscribed again) or a new one. Each look
+  // reaches back `ACCOUNT_OVERLAP` before the newest account seen, and never past now: runners' clocks differ, so an
+  // account can be written with an earlier time than one already seen, or a later one than now.
   const newAccounts = Effect.gen(function*() {
+    const since = DateTime.subtractDuration(seenUntil, ACCOUNT_OVERLAP)
     const rows = yield* db.select({ address: accounts.address, createdAt: accounts.createdAt }).from(accounts)
-      .where(gte(accounts.createdAt, seenUntil)).orderBy(asc(accounts.createdAt)).pipe(Effect.orDie)
+      .where(gte(accounts.createdAt, since)).orderBy(asc(accounts.createdAt)).pipe(Effect.orDie)
     const added = rows.map((row) => row.address.toLowerCase() as Hex).filter((address) => !known.has(address))
-    if (rows.length > 0) seenUntil = rows[rows.length - 1]!.createdAt
+    const now = yield* DateTime.now
+    if (rows.length > 0) seenUntil = DateTime.min(rows[rows.length - 1]!.createdAt, now)
     for (const address of added) known.add(address)
     return added
   })
