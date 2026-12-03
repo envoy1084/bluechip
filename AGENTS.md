@@ -822,6 +822,17 @@ Your own trades are never metered. A refusal reaches the person as one notice wh
 failure. `GET /api/plan` serves the plan page: what the plan includes, the usage of each meter and the overrides in
 force.
 
+**Paying for a plan** (`modules/billing/`, `packages/domain/src/billing/`): prepaid in USDC from the account to the
+treasury Safe (the deployment's fee recipient), a month or a year (`PRICES`), with one Face ID and sponsored gas; no
+automatic renewal and no trial. `Payments.checkout` prices it with the domain's `termOf` (a new plan from now; the same
+plan again after the current one; a larger plan from now with the unused share of the smaller one credited; a smaller
+one after the larger ends) and prepares the transfer, idempotent by request id; `confirm` sends it, and its receipt
+decides: exactly its amount reached the treasury, so it is paid (`billing_payments`) and its plan assigned
+(`user_plans`, source `billing`, from its start to its end, an assignment that hasn't started waiting), with `PlanPaid`
+and an audit entry; otherwise it failed and nothing changed. `Reminders` tell the last paid plan's end a week and a day
+before, and once it has ended (`planEnding`, `planEnded`, `plan_lapsed`); a lapsed plan is free, deleting and pausing
+nothing. Admins give a plan until a date with a reason. The assistant runs on the plan's model (`assistant.model`).
+
 **Exports** (`modules/exports/`): `Exports.create` is idempotent by request id, counts `exports.perMonth`, builds trades,
 transfers, realised profit for a tax year or the audit log as CSV or JSON, writes it to object storage and links it
 signed for 7 days. **History** (`modules/history/`) keeps each log to its retention (`RETENTION_MONTHS`) and archives
