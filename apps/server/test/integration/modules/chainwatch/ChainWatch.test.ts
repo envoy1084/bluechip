@@ -27,7 +27,9 @@ const WatchConfig = Layer.unwrap(Effect.gen(function*() {
   return ConfigProvider.layer(ConfigProvider.fromEnvRecord({
     BASE_WS_URL: devnet.rpcUrl.replace(/^http/, "ws"),
     CONFIRMATIONS: "0",
-    CHUNK_SIZE: "500"
+    CHUNK_SIZE: "500",
+    // Only this file's accounts: the test database is shared with every other file's.
+    CHAIN_WATCH_ACCOUNTS_SINCE: DateTime.formatIso(yield* DateTime.now)
   }))
 }))
 

@@ -25,6 +25,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Queue from "effect/Queue"
 import * as Schedule from "effect/Schedule"
+import * as Schema from "effect/Schema"
 import {
   decodeEventLog,
   encodeEventTopics,
@@ -72,7 +73,12 @@ const settings = Effect.gen(function*() {
   const chain = yield* ChainClient
   return {
     url: yield* Config.String("BASE_WS_URL").pipe(Config.withDefault(chain.rpcUrl.replace(/^http/, "ws"))),
-    chunkSize: yield* Config.Int("CHUNK_SIZE").pipe(Config.withDefault(5_000))
+    chunkSize: yield* Config.Int("CHUNK_SIZE").pipe(Config.withDefault(5_000)),
+    // Accounts made before this aren't watched: every account by default. A test watching a database other tests
+    // share sets it to when it started, so it watches its own accounts, not everyone's.
+    accountsSince: yield* Config.schema(Schema.DateTimeUtcFromString, "CHAIN_WATCH_ACCOUNTS_SINCE").pipe(
+      Config.withDefault(DateTime.makeUnsafe(0))
+    )
   }
 })
 
@@ -91,7 +97,7 @@ const session = Effect.gen(function*() {
   const db = yield* Database
   const chain = yield* ChainClient
   const facts = yield* ChainFacts
-  const { chunkSize, url } = yield* settings
+  const { accountsSince, chunkSize, url } = yield* settings
   const { usdc } = chain.deployment
   const policy = currentContracts(chain.deployment).recoveryDelayPolicy
   // Every listed stock's token: its transfers into and out of the accounts.
@@ -244,7 +250,8 @@ const session = Effect.gen(function*() {
     }
   })
 
-  let seenUntil = DateTime.makeUnsafe(0)
+  // The first look reaches back `ACCOUNT_OVERLAP` from here: to `accountsSince`.
+  let seenUntil = DateTime.addDuration(accountsSince, ACCOUNT_OVERLAP)
   // A chunk's subscriptions: USDC into its accounts, and the stocks into and out of them.
   const subscribeChunk = (addresses: ReadonlyArray<Hex>) => {
     const topics = addresses.map((address) => pad(address.toLowerCase() as Hex, { size: 32 }))
