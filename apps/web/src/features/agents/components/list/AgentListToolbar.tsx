@@ -20,7 +20,7 @@ export function AgentListToolbar(
   }>
 ) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2.5">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5">
       <FilterTabs
         label="Show"
         value={filter}

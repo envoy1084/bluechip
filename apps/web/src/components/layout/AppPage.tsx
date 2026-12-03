@@ -41,8 +41,13 @@ export function AppPage(
           <ConnectionBanner />
         </div>
       </header>
-      <div className="grid flex-1 content-start px-4 pt-[18px] pb-7 [view-transition-name:page] md:px-8 md:pt-7 md:pb-14">
-        <div className={cn("mx-auto grid w-full gap-[18px]", width === "wide" ? "max-w-[1040px]" : "max-w-[760px]")}>
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] content-start px-4 pt-[18px] pb-7 [view-transition-name:page] md:px-8 md:pt-7 md:pb-14">
+        <div
+          className={cn(
+            "mx-auto grid w-full grid-cols-[minmax(0,1fr)] gap-[18px]",
+            width === "wide" ? "max-w-[1040px]" : "max-w-[760px]"
+          )}
+        >
           {children}
         </div>
       </div>
