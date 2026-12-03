@@ -1,14 +1,5 @@
 import { expect, test } from "../fixtures/test.ts"
-import {
-  canRules,
-  createAgent,
-  dayFromNow,
-  neverRules,
-  openFineTuning,
-  openRule,
-  setFloors,
-  startAgent
-} from "../utils/agents.ts"
+import { canRules, createAgent, dayFromNow, openFineTuning, openRule, setFloors, startAgent } from "../utils/agents.ts"
 
 test.describe("new agent: template step", () => {
   test("it offers the four templates and scratch, the Stock picker first", async ({ page, user: _user }) => {
