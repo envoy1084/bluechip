@@ -11,11 +11,11 @@ interface IPricing {
         bool open;
     }
 
-    /// @notice Cash's price and the quotes of `catalog`'s assets at the indices `entries` at `time`, after checking its
-    /// chain's sequencer: a Chainlink feed directly, an `IPriceSource` otherwise. Reverts when the sequencer is down, an
-    /// entry has no positive price, or cash's price is older than `cashMaxAge`.
-    function quote(address catalog, uint256[] calldata entries, uint256 time, uint256 cashMaxAge)
+    /// @notice Cash's quote and the quotes of `catalog`'s assets at the indices `entries` at `time`, after checking its
+    /// chain's sequencer: a Chainlink feed directly, an `IPriceSource` otherwise. Reverts when the sequencer is down or a
+    /// price is missing (none, or not positive); how old a price may be is the outcome's to judge.
+    function quote(address catalog, uint256[] calldata entries, uint256 time)
         external
         view
-        returns (uint256 cashPrice, Quote[] memory quotes);
+        returns (Quote memory cash, Quote[] memory quotes);
 }

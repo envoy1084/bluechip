@@ -336,9 +336,9 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
 
     /// @dev Fills in the prices a priced operation is valued at: cash's, and each measured asset's that `Value` needs.
     function _price(bytes memory config, address catalog, Moves.Input memory input) private view {
-        (uint256 cashPrice, IPricing.Quote[] memory quotes) =
-            PRICING.quote(catalog, _needingPrices(config, input), input.time, input.prices.pausedAge);
-        input.cashPrice = cashPrice;
+        (IPricing.Quote memory cash, IPricing.Quote[] memory quotes) =
+            PRICING.quote(catalog, _needingPrices(config, input), input.time);
+        (input.cashPrice, input.cashUpdatedAt, input.cashOpen) = (cash.price, cash.updatedAt, cash.open);
         uint256 next = 0;
         for (uint256 i; i < input.assets.length; ++i) {
             Moves.Asset memory asset = input.assets[i];

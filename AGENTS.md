@@ -721,7 +721,10 @@ To add:
 2. **A price source.** An `IPriceSource` (USD × 1e18 per whole token, when it was updated, whether its market is open),
    given as the stock's `price: { source }` in the deployment, which the catalog lists as `SOURCE`; reference prices
    read it (`readPrices`), and a closed market reads as paused. A source that needs signed reports needs its
-   `PriceReports` adapter.
+   `PriceReports` adapter. The agent writes the reports its operation posts and is judged at the price the source then
+   answers, so a source must refuse a report older than the one it holds, never read a price the operation can move
+   (a pool's spot price, a short average), and, for a pull oracle, agree with a second source within a bound
+   (`IPriceSource`'s NatSpec).
 3. **A stock, or a chain.** A new catalog (`PaperDeploy` publishes paper's, which `contracts record` writes to
    `Sepolia.ts`; `Catalogs.addressOf` says where a catalog is). Agents move to it by their owner's change.
 4. **A rule.** As [agents and rules](#agents-and-rules) says.

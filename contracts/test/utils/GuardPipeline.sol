@@ -117,6 +117,8 @@ contract GuardPipeline {
         result.cashAfter = input.cashAfter;
         result.cashDecimals = 6;
         result.cashPrice = 1e18;
+        // Unpriced cash: a dollar, now.
+        (result.cashUpdatedAt, result.cashOpen) = (input.time, true);
         result.time = input.time;
         result.assets = new Moves.Asset[](input.stocks.length);
         for (uint256 i = 0; i < input.stocks.length; ++i) {

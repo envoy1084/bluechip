@@ -15,6 +15,7 @@ import {MovesHarness} from "../../utils/Harnesses.sol";
 contract JudgeTest is Test {
     /// @dev Monday 2026-11-30 13:20 UTC.
     uint256 internal constant NOW = 1_796_040_000;
+    address internal constant CASH = address(0xCA54);
     address internal constant STOCK = address(0x5700c);
     address internal constant TOKEN = address(0x70ce);
 
@@ -139,10 +140,43 @@ contract JudgeTest is Test {
         Moves.Input memory i = input(1000e6, 1000e6, 1e8, 1e8);
         i.portfolio = true;
         i.cashPrice = 0.99e18;
+        (i.cashUpdatedAt, i.cashOpen) = (NOW, true);
 
         Outcome memory outcome = judge.value(i, true);
 
         assertEq(outcome.totalBefore, 990e18 + 100e18);
+    }
+
+    function test_movedCashPricedPastThePausedAgeIsStale() public {
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        (i.cashToken, i.cashUpdatedAt) = (CASH, NOW - 80 hours - 1);
+
+        vm.expectRevert(abi.encodeWithSelector(Value.PricesStale.selector, CASH));
+        judge.value(i, true);
+    }
+
+    function test_movedCashPricedPastTheLiveAgeIsPaused() public view {
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        (i.cashToken, i.cashUpdatedAt) = (CASH, NOW - 26 hours - 1);
+
+        assertTrue(judge.value(i, true).paused);
+    }
+
+    function test_movedCashInAClosedMarketIsRefusedWhenTheAgentWaits() public {
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        (i.cashToken, i.cashOpen) = (CASH, false);
+        i.prices.tradeWhilePaused = false;
+
+        vm.expectRevert(abi.encodeWithSelector(Value.PausedTradingOff.selector, CASH));
+        judge.value(i, true);
+    }
+
+    /// @dev A switch moves no cash: its price adds nothing to what was lost or traded, however old.
+    function test_unmovedCashIsValuedAtItsLastPriceHoweverOld() public view {
+        Moves.Input memory i = input(1000e6, 1000e6, 1e8, 1e8);
+        i.cashUpdatedAt = NOW - 30 days;
+
+        assertEq(judge.value(i, true).totalBefore, 1000e18);
     }
 
     function test_aPriceOlderThanThePausedAgeIsStale() public {
@@ -263,6 +297,7 @@ contract JudgeTest is Test {
         i.cashAfter = cashAfter;
         i.cashDecimals = 6;
         i.cashPrice = 1e18;
+        (i.cashUpdatedAt, i.cashOpen) = (NOW, true);
         i.time = NOW;
         i.assets = new Moves.Asset[](1);
         i.assets[0] = Moves.Asset(0, STOCK, 8, true, true, 0, before, afterward, 100e18, NOW, true);

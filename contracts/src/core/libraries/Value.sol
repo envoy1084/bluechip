@@ -36,6 +36,12 @@ library Value {
             return outcome;
         }
 
+        // Cash is judged as an asset is: a move of it on a price past the paused age is refused, one past the live age
+        // (or in a closed market) is paused. Unpriced cash is a dollar now, never either.
+        if (input.cashAfter != input.cashBefore) {
+            _judgeAge(input, input.cashToken, input.cashUpdatedAt, input.cashOpen, outcome);
+        }
+
         uint256 cashBefore = TradeMath.valueOf(input.cashBefore, input.cashPrice, input.cashDecimals);
         uint256 cashAfter = TradeMath.valueOf(input.cashAfter, input.cashPrice, input.cashDecimals);
         outcome.totalBefore = cashBefore;
@@ -59,12 +65,7 @@ library Value {
             // it adds nothing to what was lost or traded, and one late feed doesn't stop every trade of the portfolio.
             if (asset.afterward == asset.before) continue;
 
-            uint256 age = input.time > asset.updatedAt ? input.time - asset.updatedAt : 0;
-            if (age > input.prices.pausedAge) revert PricesStale(asset.token);
-            if (!asset.open || age > input.prices.liveAge) {
-                if (!input.prices.tradeWhilePaused) revert PausedTradingOff(asset.token);
-                outcome.paused = true;
-            }
+            _judgeAge(input, asset.token, asset.updatedAt, asset.open, outcome);
             if (afterward > before) valueIn += afterward - before;
             else valueOut += before - afterward;
         }
@@ -74,6 +75,20 @@ library Value {
         // One trade's size, whichever way it went: adding both legs of a switch would double it, and with it the loss
         // a fair-price collar allows.
         outcome.traded = valueIn > valueOut ? valueIn : valueOut;
+    }
+
+    /// @dev A moved price's age: past the paused age nothing trades on it; past the live age, or with its market closed,
+    /// it is paused, which the agent may trade on only when it says so.
+    function _judgeAge(Moves.Input memory input, address token, uint256 updatedAt, bool open, Outcome memory outcome)
+        private
+        pure
+    {
+        uint256 age = input.time > updatedAt ? input.time - updatedAt : 0;
+        if (age > input.prices.pausedAge) revert PricesStale(token);
+        if (!open || age > input.prices.liveAge) {
+            if (!input.prices.tradeWhilePaused) revert PausedTradingOff(token);
+            outcome.paused = true;
+        }
     }
 
     /// @dev Room for `length` pointers, without the zeroed struct `new` builds for each: every slot used is set before

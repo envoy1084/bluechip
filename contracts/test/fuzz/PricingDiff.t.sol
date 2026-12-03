@@ -74,6 +74,7 @@ contract PricingDiffTest is GuardTest {
         input.cashAfter = usdc.balanceOf(account);
         input.cashDecimals = 6;
         input.cashPrice = 1e18;
+        (input.cashToken, input.cashUpdatedAt, input.cashOpen) = (address(usdc), NOW, true);
         input.time = NOW;
         input.assets = new Moves.Asset[](ASSETS);
         uint256[ASSETS] memory afterward = balances();

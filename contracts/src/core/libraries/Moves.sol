@@ -37,6 +37,9 @@ library Moves {
         uint256 cashPrice;
         Asset[] assets;
         uint256 time;
+        address cashToken;
+        uint256 cashUpdatedAt;
+        bool cashOpen;
     }
 
     /// @notice An asset moved that the agent may not trade.
@@ -80,6 +83,7 @@ library Moves {
         input.cashBefore = _word(balancesBefore, 0);
         input.cashAfter = TokenReads.balanceOf(header.cash.token, account);
         input.cashDecimals = header.cash.decimals;
+        input.cashToken = header.cash.token;
         input.time = block.timestamp;
 
         uint256 measured = AgentAssets.measured(config);
