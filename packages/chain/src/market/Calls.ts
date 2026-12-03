@@ -8,6 +8,7 @@
 import type { Route, RouteLeg, RouteToken } from "@bluechip/domain/trading/Route"
 import { type Address, concat, encodeFunctionData, encodePacked, erc20Abi, type Hex } from "viem"
 import type { Deployment, Pool } from "../Deployment.ts"
+import { toRaw } from "../Units.ts"
 import { swapRouterAbi } from "./Aerodrome.ts"
 
 /**
@@ -111,7 +112,8 @@ export const encodePath = (deployment: Deployment, tokens: ReadonlyArray<RouteTo
 }
 
 /**
- * MetaDEX in one pool: swap `amountIn` of `tokenIn` for at least `minOut` of `tokenOut`, paid to `recipient`.
+ * MetaDEX in one pool: swap `amountIn` of `tokenIn` for at least `minOut` of `tokenOut`, paid to `recipient`, both in
+ * the chain's units (as {@link pathCalls} and {@link aggregatorCalls} take theirs).
  *
  * @stability unstable
  * @category calls
@@ -202,7 +204,8 @@ export const aggregatorCalls = (deployment: Deployment, swap: {
 
 /**
  * A route's calls: a pair per leg, each leg asking its share of the route's minimum out (`minOut × its quote / the
- * route's quote`, rounded up), aggregator legs with their API's calldata (`built`, by leg).
+ * route's quote`, rounded up), aggregator legs with their API's calldata (`built`, by leg). The route is in the app's
+ * units and the calls in the chain's: what a leg sends rounds down, the least it takes rounds up.
  *
  * @stability unstable
  * @category calls
@@ -216,13 +219,19 @@ export const routeCalls = (deployment: Deployment, route: Route, options: {
   const share = (leg: RouteLeg) =>
     route.quotedOut === BigInt(0) ? BigInt(0) : (route.minOut * leg.quotedOut + route.quotedOut - BigInt(1)) /
       route.quotedOut
+  const amountIn = (leg: RouteLeg) => toRaw(deployment, leg.path[0]!, leg.amountIn, "down")
   return route.legs.flatMap((leg, index): Pair => {
     if (leg.venue === "kyber" || leg.venue === "zeroEx") {
       const data = options.built?.[index]
       if (data === undefined || data === null) throw new Error(`leg ${index} has no built ${leg.venue} route`)
-      return aggregatorCalls(deployment, { venue: leg.venue, tokenIn: leg.path[0]!, amountIn: leg.amountIn, data })
+      return aggregatorCalls(deployment, { venue: leg.venue, tokenIn: leg.path[0]!, amountIn: amountIn(leg), data })
     }
-    const swap = { amountIn: leg.amountIn, minOut: share(leg), recipient: options.recipient, deadline }
+    const swap = {
+      amountIn: amountIn(leg),
+      minOut: toRaw(deployment, leg.path[leg.path.length - 1]!, share(leg), "up"),
+      recipient: options.recipient,
+      deadline
+    }
     return leg.path.length === 2
       ? singleCalls(deployment, { ...swap, tokenIn: leg.path[0]!, tokenOut: leg.path[1]! })
       : pathCalls(deployment, { ...swap, path: leg.path })

@@ -8,8 +8,8 @@
 import { type Address, decodeEventLog, erc20Abi, isAddressEqual, type Log } from "viem"
 
 /**
- * The amounts of `tokenIn` that left `account` and of `tokenOut` that reached it in `logs`; `undefined` when either is
- * none (the trade didn't happen).
+ * The amounts of `tokenIn` that left `account` and of `tokenOut` that reached it in `logs`, in the chain's units
+ * (`fromRaw` gives the app's); `undefined` when either is none (the trade didn't happen).
  *
  * @stability unstable
  * @category fills

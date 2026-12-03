@@ -11,8 +11,22 @@ import type { base, baseSepolia } from "viem/chains"
 import type { Network } from "./Network.ts"
 
 /**
- * A stock bluechip trades: its token (8 decimals) and its Chainlink-shaped total-return price feed (8 decimals, US
- * equity hours 24/5). Its symbol, name and logo are the same on every network.
+ * Where a stock's price comes from: a Chainlink-shaped feed (a total-return price, US equity hours 24/5) and the
+ * decimals of its answer, or an `IPriceSource` (`price(token)` answers USD × 1e18 per whole token, when it was set and
+ * whether its market is open; a pull oracle's source takes a signed report through `update(report)` first).
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type Pricing =
+  | { readonly chainlink: Address; readonly decimals: number }
+  | { readonly source: Address }
+
+/**
+ * A stock bluechip trades: its token and its decimals, and where its price comes from. Its symbol, name and logo are
+ * the same on every network. The app counts shares in 8 decimals and prices in USD × 1e8 whatever the chain's
+ * decimals are (`Units.ts` scales between them).
  *
  * @stability unstable
  * @category models
@@ -22,7 +36,8 @@ export interface Stock {
   readonly symbol: string
   readonly name: string
   readonly token: Address
-  readonly feed: Address
+  readonly decimals: number
+  readonly price: Pricing
   /** Its USDC pool in the network's exchange, with its tick spacing; `null` when it has none to trade in. */
   readonly pool: Pool | null
   /** Its pools against WETH and cbBTC, where it has one: the hops of a path (NVDA and GOOGL trade against WETH, MSTR
@@ -45,7 +60,7 @@ export interface Pool {
 }
 
 /**
- * A token a path goes through, priced by its feed: WETH or cbBTC.
+ * A token a path goes through, priced by its Chainlink feed: WETH or cbBTC, with the token's decimals and the feed's.
  *
  * @stability unstable
  * @category models
@@ -53,7 +68,9 @@ export interface Pool {
  */
 export interface HopToken {
   readonly token: Address
+  readonly decimals: number
   readonly feed: Address
+  readonly feedDecimals: number
   /** Its pool against USDC: the first hop of a buy through it, the last of a sale. */
   readonly usdcPool: Pool
 }
@@ -115,8 +132,10 @@ export interface Deployment {
   readonly network: Network
   readonly chain: typeof base | typeof baseSepolia
   readonly chainId: number
-  /** USDC (6 decimals): Circle's on Base, bluechip's test USDC on paper. */
+  /** USDC: Circle's on Base, bluechip's test USDC on paper. */
   readonly usdc: Address
+  /** USDC's decimals on this chain; the app counts it in 6 whatever they are. */
+  readonly usdcDecimals: number
   /** ERC-4337 EntryPoint v0.7, the one Kernel 3.3 and Namera use. */
   readonly entryPoint: Address
   /** Chainlink's L2 sequencer uptime feed (a stub that is always up on paper). */
@@ -141,3 +160,12 @@ export interface Deployment {
   /** Paper's operator and feed writer, and whether its addresses are only predicted (paper not deployed yet). */
   readonly paper: { readonly operator: Address; readonly feedWriter: Address; readonly predicted: boolean } | null
 }
+
+/**
+ * The Chainlink feed that prices `stock`, `null` when a price source does.
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const feedOf = (stock: Stock): Address | null => "chainlink" in stock.price ? stock.price.chainlink : null
