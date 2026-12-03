@@ -1,5 +1,5 @@
 // The panel's agents section: pick an agent and put it in any state its pages show (usage, a session ending soon,
-// journal entries), add one from a template, pause or resume them all, and pick an automation to set its state or
+// journal entries), add one from a template, pause or resume them all, put them on an earlier rules engine, and pick an automation to set its state or
 // run it with any outcome.
 import type { RunOutcome } from "@bluechip/domain/automations/Run"
 import { type Preset, TemplateId, TEMPLATES } from "@bluechip/domain/policies/Templates"
@@ -16,6 +16,7 @@ import {
   pauseAllAgents,
   resumeAllAgents,
   setAgentEndsIn,
+  setAgentsBehind,
   setAgentStateAction,
   setAgentUsage,
   setAutomationState
@@ -204,6 +205,13 @@ export function AgentsSection() {
           <Act onClick={() => store.act(pauseAllAgents())}>Pause all</Act>
           <Act onClick={() => store.act(resumeAllAgents())}>Resume all</Act>
         </div>
+        <Row label="Rules engine">
+          <Segmented<"latest" | "earlier">
+            value={store.world.agents.agents.some((record) => record.behind === true) ? "earlier" : "latest"}
+            options={[{ value: "latest", label: "Latest" }, { value: "earlier", label: "An earlier one" }]}
+            onChange={(engine) => store.act(setAgentsBehind(engine === "earlier"))}
+          />
+        </Row>
       </Group>
       <Automations />
     </>

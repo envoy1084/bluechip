@@ -1,4 +1,4 @@
-// The preview world's plan slice: the free plan's overrides support set, what the meters counted beyond the world's
+// The preview world's plan slice: the plan paid for (`billing.ts`), the overrides support set, what the meters counted beyond the world's
 // own records (the gas of operations other than trades, the assistant, agent locks), the gas setting, the exports,
 // what bluechip has switched off and whether the bundler answers. The plan page, the gas setting, the admin console
 // and the system status all read it, and trading checks it (`usage.ts` counts the meters).
@@ -9,6 +9,7 @@ import type { Meter } from "@bluechip/domain/plans/Meters"
 import { Override } from "@bluechip/domain/plans/Plan"
 import { Switch, SwitchName } from "@bluechip/domain/plans/Switches"
 import * as DateTime from "effect/DateTime"
+import { type BillingSlice, makeBilling } from "./billing.ts"
 import { type Cast, type ScenarioId, USER_ID } from "./cast.ts"
 import { previewId } from "./ids.ts"
 
@@ -30,6 +31,8 @@ export interface PlanSlice {
   exports: Array<Export>
   switches: Array<Switch>
   bundlerHealthy: boolean
+  /** What the account paid for a plan, and so the plan in force. */
+  billing: BillingSlice
 }
 
 const NOTHING: Readonly<Record<Meter, number>> = {
@@ -133,6 +136,7 @@ export const makePlan = (cast: Cast, now: Date): PlanSlice => {
     gasMode: GAS_MODES[cast.scenario],
     exports: startingExports(cast.scenario, at),
     switches: startingSwitches(cast.scenario, at),
-    bundlerHealthy: true
+    bundlerHealthy: true,
+    billing: makeBilling(cast.scenario, now)
   }
 }

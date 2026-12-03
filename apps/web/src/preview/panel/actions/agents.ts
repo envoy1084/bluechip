@@ -129,6 +129,17 @@ export const pauseAllAgents = setAllPaused("agents.pauseAll", true)
 
 export const resumeAllAgents = setAllPaused("agents.resumeAll", false)
 
+/** Puts every active agent on an earlier rules engine (`true`), so the agents page offers the update, or back. */
+export const setAgentsBehind = defineAction(
+  "agents.behind",
+  (world, behind) =>
+    world.agents.agents.flatMap((record) => {
+      if (record.status !== "active" || (record.behind === true) === behind) return []
+      record.behind = behind === true
+      return changed(record)
+    })
+)
+
 const runOf = (world: World, id: unknown, options: Omit<Parameters<typeof addRun>[2], "at" | "now">) => {
   const record = findAutomation(world.agents, id as AutomationId)
   if (record === undefined) return []
@@ -192,6 +203,7 @@ export const AGENTS_ACTIONS: ReadonlyArray<ActionDef> = [
   addAgentFromTemplate,
   pauseAllAgents,
   resumeAllAgents,
+  setAgentsBehind,
   setAutomationState,
   addAutomationRun
 ].map((action) => action.def)

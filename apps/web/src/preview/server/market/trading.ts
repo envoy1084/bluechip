@@ -9,10 +9,10 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import { chatTrade } from "../../world/assistant.ts"
-import { routePlanOf } from "../../world/market/routes.ts"
+import { routePlanOf, withFee } from "../../world/market/routes.ts"
 import { confirmPlan, prepareIntents, prepareTrade } from "../../world/market/signing.ts"
 import { addIntent, advanceIntent, agentOf, canTrade, checkFunds, decide } from "../../world/market/trading.ts"
-import { pausedBy, settleGas } from "../../world/usage.ts"
+import { feeBpsOf, pausedBy, settleGas } from "../../world/usage.ts"
 import type { World } from "../../world/World.ts"
 import { Preview } from "../Preview.ts"
 import { decideLater, followTrade, inWorld } from "./flows.ts"
@@ -34,7 +34,13 @@ const TradesHandlers = HttpApiBuilder.group(
 
     return handlers.handleAll({
       route: ({ payload }) =>
-        Effect.suspend(() => Effect.fromResult(routePlanOf(preview.world.market, Date.now(), payload))),
+        Effect.suspend(() => {
+          const now = Date.now()
+          const plan = routePlanOf(preview.world.market, now, payload)
+          return Effect.fromResult(
+            Result.map(plan, (each) => withFee(preview.world.market, each, feeBpsOf(preview.world, now), now))
+          )
+        }),
       prepare: ({ payload }) =>
         inWorld(preview, (world, now) =>
           Result.gen(function*() {
@@ -82,7 +88,9 @@ const IntentsHandlers = HttpApiBuilder.group(
           if (record?.plan === undefined) return Effect.fail(new NotFound({ resource: "route", id: params.id }))
           settleGas(preview.world, Date.now())
           const gas = preview.world.market.trades.find((trade) => trade.trade.id === record.intent.tradeId)?.gas
-          return Effect.succeed(new SentRoute({ plan: record.plan, gas: gas ?? null }))
+          const now = Date.now()
+          const plan = withFee(preview.world.market, record.plan, feeBpsOf(preview.world, now), now)
+          return Effect.succeed(new SentRoute({ plan, gas: gas ?? null }))
         }),
       preview: ({ payload }) =>
         inWorld(preview, (world, now) =>

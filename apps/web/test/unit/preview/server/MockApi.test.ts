@@ -2,6 +2,7 @@ import type { RequestId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { setAgentsBehind } from "../../../../src/preview/panel/actions/agents.ts"
 import type { ScenarioId } from "../../../../src/preview/world/cast.ts"
 import { USER_ID } from "../../../../src/preview/world/cast.ts"
 import { everyPage, PreviewApi } from "../../../fixtures/previewApi.ts"
@@ -61,9 +62,10 @@ for (const scenario of SCENARIOS) {
           yield* Effect.forEach(exports, (each) => client.exports.export({ params: { id: each.id } }))
           yield* client.system.status()
           yield* client.system.version()
-          assert.strictEqual(
-            gas.sponsored.usedUsd,
-            plan.meters.find((meter) => meter.meter === "gas.sponsoredUsd")!.used
+          const billing = yield* client.billing.mine()
+          assert.deepStrictEqual(
+            [gas.sponsored.usedUsd, billing.plan],
+            [plan.meters.find((meter) => meter.meter === "gas.sponsoredUsd")!.used, plan.plan]
           )
         }))
 
@@ -166,6 +168,15 @@ for (const scenario of SCENARIOS) {
   })
 }
 
+// A passkey's answer as the browser gives it: preview's mock takes any.
+const SIGNED = {
+  id: "cHJldmlldw",
+  rawId: "cHJldmlldw",
+  type: "public-key",
+  clientExtensionResults: {},
+  response: { clientDataJSON: "e30", authenticatorData: "AAAA", signature: "AAAA" }
+} as const
+
 layer(PreviewApi.layer("typical"))("the mock API's changes, typical", (it) => {
   const requestId = () => crypto.randomUUID() as RequestId
 
@@ -198,7 +209,44 @@ layer(PreviewApi.layer("typical"))("the mock API's changes, typical", (it) => {
       const request = yield* client.trades.prepare({
         payload: { requestId: requestId(), symbol: "AAPL", side: "buy", amount: { usdc: Usdc.make(50_000_000n) } }
       })
-      assert.deepStrictEqual([plan.route.tokenOut, request.quote.symbol], ["AAPL", "AAPL"])
+      assert.deepStrictEqual(
+        [plan.route.tokenOut, plan.fee, request.quote.symbol],
+        ["AAPL", { bps: 15, usdc: 74_887n }, "AAPL"]
+      )
+    }))
+
+  it.effect("POST /billing/checkout and its confirm: Pro now, the unused Plus credited, paid once it lands", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const checkout = yield* client.billing.checkout({
+        payload: { requestId: requestId(), plan: "pro", period: "month" }
+      })
+      const payment = yield* client.billing.confirm({
+        params: { id: checkout.id },
+        payload: { credential: SIGNED }
+      })
+      const billing = yield* client.billing.mine()
+      assert.deepStrictEqual(
+        [checkout.price, checkout.credit > 0n, checkout.amount, payment.status, billing.payments[0]!.id],
+        [29_000_000n, true, Usdc.make(29_000_000n - checkout.credit), "pending", payment.id]
+      )
+    }))
+
+  it.effect("POST /agents/upgrade and its confirm: the agents behind move to the latest rules engine", () =>
+    Effect.gen(function*() {
+      const { client, store } = yield* PreviewApi
+      store.update((world) => {
+        setAgentsBehind.def.apply(world, true)
+      })
+      const upgrade = yield* client.agents.upgradeAll({ payload: { requestId: requestId() } })
+      const moved = yield* client.agents.confirmUpgradeAll({
+        params: { id: upgrade.id },
+        payload: { credential: SIGNED }
+      })
+      assert.deepStrictEqual(
+        moved.map((agent) => [agent.status, agent.upgrade]),
+        upgrade.agents.map((agent) => ["updating", agent.upgrade])
+      )
     }))
 
   it.effect("POST /intents/preview and /intents: an agent's buy decided as its rules would", () =>

@@ -40,9 +40,14 @@ export interface AgentRecord {
   usage: Record<UsageLimit, number>
   /** Newest first. */
   journal: Array<JournalEntry>
+  /** Locked on an earlier rules engine, so an update would move it to the latest (god mode puts it there). */
+  behind?: boolean
 }
 
-/** A lock, change, renewal or removal prepared for the passkey, or the removal of every agent at once. */
+/**
+ * A lock, change, renewal or removal prepared for the passkey, or the removal of every agent at once, or every agent
+ * behind moved to the latest rules engine.
+ */
 export type SigningRequest =
   | {
     readonly kind: "agent"
@@ -56,6 +61,13 @@ export type SigningRequest =
   }
   | {
     readonly kind: "agents"
+    readonly id: SigningRequestId
+    readonly requestId: string
+    readonly agentIds: ReadonlyArray<AgentId>
+    readonly expiresAt: DateTime.Utc
+  }
+  | {
+    readonly kind: "upgrade"
     readonly id: SigningRequestId
     readonly requestId: string
     readonly agentIds: ReadonlyArray<AgentId>
@@ -83,6 +95,9 @@ export const saveSession = (
   )
 }
 
+// The releases an agent behind moves between, by their contracts' labels.
+const EARLIER_ENGINE = { from: "v0-rc", to: "v0" }
+
 /** The agent as the API returns it: the policies in force (a draft's to lock), the change on its way, its end. */
 export const toAgent = (record: AgentRecord): Agent => {
   const current = sessionOf(record, record.currentSessionId)
@@ -100,7 +115,7 @@ export const toAgent = (record: AgentRecord): Agent => {
     scope: scopeOf(inForce.spec.policies),
     pendingSpec: current !== undefined && pending !== undefined ? pending.spec : null,
     lockedUntil: current?.validUntil ?? null,
-    upgrade: null,
+    upgrade: record.behind === true ? EARLIER_ENGINE : null,
     createdAt: record.createdAt
   })
 }

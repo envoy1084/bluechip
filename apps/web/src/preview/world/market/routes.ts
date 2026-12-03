@@ -6,6 +6,7 @@ import type { Leg } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { type Price, Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import type { Asset } from "@bluechip/domain/policies/Rebalance"
+import { buyOf, feeOn } from "@bluechip/domain/trading/Fees"
 import {
   Candidate,
   type Choice,
@@ -159,4 +160,20 @@ export const gasUsdOf = (market: MarketSlice, plan: RoutePlan, now: number): num
   if (out === "USDC") return Number(gas) / DOLLAR
   const price = referenceOf(market, out, now)?.price
   return price === undefined ? 0 : Number(valueOf(Shares.make(gas), price)) / DOLLAR
+}
+
+/**
+ * `plan` with bluechip's fee at `bps`, as the server prices it: a buy pays from its amount, a sale on its minimum
+ * out, a switch on what it sells at Chainlink's price. A plan that already has its fee keeps it.
+ */
+export const withFee = (market: MarketSlice, plan: RoutePlan, bps: number, now: number): RoutePlan => {
+  if (plan.fee !== null) return plan
+  const { amountIn, minOut, tokenIn, tokenOut } = plan.route
+  const sold = tokenIn === "USDC" ? null : referenceOf(market, tokenIn as StockSymbol, now)?.price ?? null
+  const usdc = tokenIn === "USDC" ?
+    buyOf(Usdc.make(amountIn), bps).fee :
+    tokenOut === "USDC" ?
+    feeOn(Usdc.make(minOut), bps) :
+    feeOn(sold === null ? Usdc.make(BigInt(0)) : valueOf(Shares.make(amountIn), sold), bps)
+  return new RoutePlan({ ...plan, fee: { bps, usdc } })
 }
