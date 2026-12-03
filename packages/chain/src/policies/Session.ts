@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect"
 import { type Address, encodeFunctionData, type Hex, keccak256, stringToHex } from "viem"
 import { ChainClient } from "../ChainClient.ts"
 import { type Deployment, type SessionContracts, sessionContracts } from "../Deployment.ts"
-import { agentInit, encodeAgentInit } from "./AgentConfig.ts"
+import { agentInit, encodeAgentInit, type SessionAgent } from "./AgentConfig.ts"
 import { required } from "./Rules.ts"
 
 /**
@@ -68,14 +68,14 @@ export const PERMIT_TYPES = {
 export const MAX_GAS_PERMIT = BigInt(1_000_000)
 
 /**
- * The Namera policies of a session for `spec`, for the agent `agent` (`agentKey`), on `contracts` (the deployment's
+ * The Namera policies of a session for `spec`, for `agent` (its `agentKey` and lane), on `contracts` (the deployment's
  * current ones for a new session, a session's own when rebuilding one locked earlier):
  * - calls pass Namera's `AllowPolicy` (`Policy.anyCall`): `TradeGuard` checks every call of every operation more
  *   strictly than an allowlist would (its fallback action refuses a call whose calldata ends with the account's
  *   address, which no venue bluechip lists makes);
  * - `TradeGuard` in both slots with one configuration (`AgentConfig`): it validates each operation (the agent's stocks
- *   and venues from its catalog, its direction and cash limits), then runs around it through `SessionHook`, measuring
- *   what moved and running the agent's rules (`StandardRules`);
+ *   and venues from its catalog, its direction and cash limits, its lane), then runs around it through `SessionHook`,
+ *   measuring what moved and running the agent's rules (`StandardRules`);
  * - the daily trade count and gas budget (Namera's), counted under the agent's key (`usageKey`), so every session of
  *   the agent shares them and a renewal keeps what it used today;
  * - on a network with Circle's paymaster, the key may sign USDC's permit to it for at most `MAX_GAS_PERMIT`, so the
@@ -89,7 +89,7 @@ export const MAX_GAS_PERMIT = BigInt(1_000_000)
 export const compileSession = (
   deployment: Deployment,
   spec: AgentSpec,
-  agent: Hex,
+  agent: SessionAgent,
   contracts: SessionContracts = sessionContracts(deployment)
 ): ReadonlyArray<Policy.Policy> => [
   Policy.anyCall({ unsafe: true }),
@@ -102,8 +102,8 @@ export const compileSession = (
     address: contracts.tradeGuard,
     initData: encodeAgentInit(agentInit(deployment, spec, agent, contracts))
   }),
-  Policy.rateLimit({ count: required(spec, tradesPerDay).count, period: "day", usageKey: agent }),
-  Policy.gas({ maxCost: required(spec, gasBudget).weiPerDay, period: "day", usageKey: agent }),
+  Policy.rateLimit({ count: required(spec, tradesPerDay).count, period: "day", usageKey: agent.key }),
+  Policy.gas({ maxCost: required(spec, gasBudget).weiPerDay, period: "day", usageKey: agent.key }),
   ...(deployment.gas.circlePaymaster === null ? [] : [
     Policy.signTypedData({
       domain: { name: "USD Coin", version: "2", chainId: deployment.chainId, verifyingContract: deployment.usdc },
@@ -138,7 +138,12 @@ export interface SessionTerms {
  * @category constructors
  * @since 0.0.0
  */
-export const diffSessions = (deployment: Deployment, agent: Hex, before: SessionTerms, after: SessionTerms): {
+export const diffSessions = (
+  deployment: Deployment,
+  agent: SessionAgent,
+  before: SessionTerms,
+  after: SessionTerms
+): {
   readonly remove: ReadonlyArray<Policy.Policy>
   readonly add: ReadonlyArray<Policy.Policy>
 } => {
@@ -153,8 +158,8 @@ export const diffSessions = (deployment: Deployment, agent: Hex, before: Session
 }
 
 /**
- * The session `signer` signs in with `spec`'s policies until `validUntil` (Unix seconds), for the agent `agent`
- * (`agentKey`), on `contracts` (the deployment's current ones unless given). Its permission id depends on `salt`: pass
+ * The session `signer` signs in with `spec`'s policies until `validUntil` (Unix seconds), for `agent` (its `agentKey`
+ * and lane), on `contracts` (the deployment's current ones unless given). Its permission id depends on `salt`: pass
  * the same salt to build the same session again (Namera picks a random one otherwise).
  *
  * @stability experimental
@@ -164,7 +169,7 @@ export const diffSessions = (deployment: Deployment, agent: Hex, before: Session
 export const agentSession = (options: {
   readonly deployment: Deployment
   readonly spec: AgentSpec
-  readonly agent: Hex
+  readonly agent: SessionAgent
   readonly signer: Address
   readonly validUntil: number
   readonly salt?: Hex | undefined
@@ -208,7 +213,7 @@ export const lockCalls = (session: Session.Session): ReadonlyArray<{ readonly to
 export const changeCalls = (
   deployment: Deployment,
   grant: Grant.Grant,
-  change: { readonly agent: Hex; readonly before: SessionTerms; readonly after: SessionTerms }
+  change: { readonly agent: SessionAgent; readonly before: SessionTerms; readonly after: SessionTerms }
 ) => {
   const update = Grant.updateCalls(grant, diffSessions(deployment, change.agent, change.before, change.after))
   return { calls: ownerCalls(update.calls), session: update.session }

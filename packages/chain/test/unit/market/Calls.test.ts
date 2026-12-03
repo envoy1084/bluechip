@@ -1,6 +1,6 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
 import { swapRouterAbi } from "@bluechip/chain/market/Aerodrome"
-import { encodePath, routeCalls } from "@bluechip/chain/market/Calls"
+import { encodePath, feeCall, routeCalls } from "@bluechip/chain/market/Calls"
 import { Route, RouteLeg } from "@bluechip/domain/trading/Route"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
@@ -13,6 +13,23 @@ const USDC: Address = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 const NVDA: Address = "0xb20000000000000000000078ee7ce2fE4908108C"
 const ROUTER: Address = "0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418"
 const KYBER: Address = "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5"
+
+describe("feeCall", () => {
+  it("Base: a transfer of USDC to the fee's recipient, in 6 decimals", () => {
+    const call = feeCall(base, 1_500_000n)
+
+    assert.deepStrictEqual(
+      { to: call.to, ...decodeFunctionData({ abi: erc20Abi, data: call.data }) },
+      { to: USDC, functionName: "transfer", args: ["0x000000000000000000000000000000000000FEE0", 1_500_000n] }
+    )
+  })
+
+  it("18-decimal cash: the amount in the token's own units", () => {
+    const call = feeCall(wideDeployment, 1_500_000n)
+
+    assert.deepStrictEqual(decodeFunctionData({ abi: erc20Abi, data: call.data }).args[1], 15n * 10n ** 17n)
+  })
+})
 
 describe("encodePath", () => {
   it.each(

@@ -7,13 +7,73 @@
 import type { Address } from "viem"
 
 /**
+ * `BpsFee` (`bluechip.bps-fee.v1`): its address on Base and the devnet.
+ *
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.0
+ */
+export const bpsFee: Address = "0x447C047faeC6945D5323a14AFaE29911b37794Fa"
+
+/**
+ * `BpsFee`'s ABI.
+ *
+ * @stability unstable
+ * @category abis
+ * @since 0.0.0
+ */
+export const bpsFeeAbi = [{
+  "type": "function",
+  "name": "maxFee",
+  "inputs": [{
+    "name": "outcome",
+    "type": "tuple",
+    "internalType": "struct Outcome",
+    "components": [
+      { "name": "cashBefore", "type": "uint256", "internalType": "uint256" },
+      { "name": "cashAfter", "type": "uint256", "internalType": "uint256" },
+      { "name": "cashDecimals", "type": "uint256", "internalType": "uint256" },
+      { "name": "cashPrice", "type": "uint256", "internalType": "uint256" },
+      {
+        "name": "holdings",
+        "type": "tuple[]",
+        "internalType": "struct Holding[]",
+        "components": [
+          { "name": "index", "type": "uint256", "internalType": "uint256" },
+          { "name": "token", "type": "address", "internalType": "address" },
+          { "name": "decimals", "type": "uint256", "internalType": "uint256" },
+          { "name": "before", "type": "uint256", "internalType": "uint256" },
+          { "name": "afterward", "type": "uint256", "internalType": "uint256" },
+          { "name": "price", "type": "uint256", "internalType": "uint256" }
+        ]
+      },
+      { "name": "priced", "type": "bool", "internalType": "bool" },
+      { "name": "totalBefore", "type": "uint256", "internalType": "uint256" },
+      { "name": "totalAfter", "type": "uint256", "internalType": "uint256" },
+      { "name": "lost", "type": "uint256", "internalType": "uint256" },
+      { "name": "traded", "type": "uint256", "internalType": "uint256" },
+      { "name": "paused", "type": "bool", "internalType": "bool" },
+      { "name": "time", "type": "uint256", "internalType": "uint256" }
+    ]
+  }, { "name": "settings", "type": "bytes", "internalType": "bytes" }],
+  "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "recipient",
+  "inputs": [{ "name": "settings", "type": "bytes", "internalType": "bytes" }],
+  "outputs": [{ "name": "to", "type": "address", "internalType": "address" }],
+  "stateMutability": "pure"
+}, { "type": "error", "name": "InvalidSettings", "inputs": [] }] as const
+
+/**
  * `Catalogs` (`bluechip.catalogs.v1`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const catalogs: Address = "0x4F5e6f738B4B6d07745ca59bb4fF9Bee2474994c"
+export const catalogs: Address = "0x039eE1c5244F9b388007336bf354E8Ae7789DB93"
 
 /**
  * `Catalogs`'s ABI.
@@ -59,6 +119,11 @@ export const catalogsAbi = [
     "type": "error",
     "name": "InvalidDecimals",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidFee",
+    "inputs": [{ "name": "schedule", "type": "address", "internalType": "address" }]
   },
   {
     "type": "error",
@@ -674,7 +739,7 @@ export const standardRulesAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0x308bcb62c14e6AFC9612fB42cA896ac5e1bDd0E8"
+export const tradeGuard: Address = "0xc615f979218f04Ed0bB77a2004634a9ABb1f9F91"
 
 /**
  * `TradeGuard`'s ABI.
@@ -699,6 +764,13 @@ export const tradeGuardAbi = [
   {
     "type": "function",
     "name": "DAY",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_FEE_BPS",
     "inputs": [],
     "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
     "stateMutability": "view"
@@ -866,6 +938,7 @@ export const tradeGuardAbi = [
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
   { "type": "error", "name": "OverDailyCash", "inputs": [] },
+  { "type": "error", "name": "OverFee", "inputs": [] },
   { "type": "error", "name": "OverMaxCash", "inputs": [] },
   {
     "type": "error",

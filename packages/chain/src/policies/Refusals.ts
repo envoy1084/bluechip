@@ -63,6 +63,10 @@ export const GUARD_CHECKS: Readonly<
     policy: "trade",
     message: () => "The route didn't add up, so the trade was stopped. Nothing moved."
   },
+  OverFee: {
+    policy: "trade",
+    message: () => "The fee was more than the most it may be, so the trade was stopped. Nothing moved."
+  },
   ReadFailed: { policy: "trade", message: () => "A token or price feed couldn't be read." },
   SequencerDown: {
     policy: "trade",

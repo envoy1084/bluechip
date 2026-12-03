@@ -8,6 +8,7 @@
 import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { baseSepolia } from "viem/chains"
 import type { Deployment, Pool } from "../Deployment.ts"
+import { bpsFee } from "../policies/Deployed.ts"
 import { baseDeployment } from "./Base.ts"
 import { sepoliaAddresses } from "./Sepolia.ts"
 
@@ -79,6 +80,9 @@ export const sepoliaDeployment: Deployment = {
     current: "v1",
     versions: { v1: { ...sepoliaAddresses.contracts, sessionHook: SessionHook.addressV1 } }
   },
+  // `BpsFee` is at its CREATE2 address on every network (paper's lands with its next deploy); paper's fees go to the
+  // operator.
+  fee: { schedule: bpsFee, recipient: sepoliaAddresses.operator, maxBps: 50 },
   explorerUrl: "https://sepolia.basescan.org",
   paper: {
     operator: sepoliaAddresses.operator,

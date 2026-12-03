@@ -1,7 +1,7 @@
 /**
  * The calls of an agent's or your trade, in the shapes `TradeGuard`'s venue adapters read: each leg a pair, an approval
  * of exactly the input to the venue, then its swap (MetaDEX in one pool or along a path of up to three, Kyber's built
- * route, 0x's quote). A route of several legs is several pairs in one operation.
+ * route, 0x's quote). A route of several legs is several pairs in one operation, which may end with bluechip's fee.
  *
  * @since 0.0.0
  */
@@ -44,6 +44,24 @@ export const MAX_HOPS = 3
 const approve = (token: Address, spender: Address, amount: bigint): Call => ({
   to: token,
   data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] })
+})
+
+/**
+ * The call that pays bluechip's fee of `amount` (USDC in the app's units, rounded down to the chain's): a transfer of
+ * the deployment's cash to its fee recipient. `TradeGuard` takes it only as an agent's operation's last call, after its
+ * legs, within the catalog's maximum.
+ *
+ * @stability unstable
+ * @category calls
+ * @since 0.0.0
+ */
+export const feeCall = (deployment: Deployment, amount: bigint): Call => ({
+  to: deployment.usdc,
+  data: encodeFunctionData({
+    abi: erc20Abi,
+    functionName: "transfer",
+    args: [deployment.fee.recipient, toRaw(deployment, "USDC", amount, "down")]
+  })
 })
 
 /**

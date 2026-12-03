@@ -29,7 +29,7 @@ import { packRules, required } from "./Rules.ts"
  * @category constants
  * @since 0.0.0
  */
-export const AGENT_CONFIG_VERSION = 0xa1
+export const AGENT_CONFIG_VERSION = 0xa2
 
 /**
  * The most legs (setup calls and a venue's call) bluechip lets one operation carry: the most the guard reads.
@@ -59,6 +59,19 @@ export const PRICE_AGES = { liveAge: LIVE_PRICE_SECONDS, pausedAge: PAUSED_PRICE
 export const modeOf = (direction: Direction): number => ({ buy: 0, sell: 1, both: 2 })[direction]
 
 /**
+ * An agent as its sessions name it onchain: its key (`agentKey`), which every session of the agent shares, and its
+ * lane, the last two bytes of its operations' nonce key, which the guard holds it to.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface SessionAgent {
+  readonly key: Hex
+  readonly lane: number
+}
+
+/**
  * The configuration as the owner signs it.
  *
  * @stability unstable
@@ -70,6 +83,7 @@ export interface AgentInit {
   readonly catalog: Address
   readonly hook: Address
   readonly agent: Hex
+  readonly lane: number
   readonly mode: number
   readonly scope: 0 | 1
   readonly prices: { readonly tradeWhilePaused: boolean; readonly liveAge: number; readonly pausedAge: number }
@@ -99,8 +113,8 @@ export const agentAssets = (deployment: Deployment, spec: AgentSpec): ReadonlyAr
 }
 
 /**
- * `spec`'s configuration on `deployment` for the agent `agent` (`agentKey`), for the guard of `contracts` (the
- * deployment's current ones unless a session locked earlier says otherwise).
+ * `spec`'s configuration on `deployment` for `agent` (its key and lane), for the guard of `contracts` (the deployment's
+ * current ones unless a session locked earlier says otherwise).
  *
  * @stability unstable
  * @category constructors
@@ -109,7 +123,7 @@ export const agentAssets = (deployment: Deployment, spec: AgentSpec): ReadonlyAr
 export const agentInit = (
   deployment: Deployment,
   spec: AgentSpec,
-  agent: Hex,
+  agent: SessionAgent,
   contracts: SessionContracts = sessionContracts(deployment)
 ): AgentInit => {
   const config = required(spec, trade)
@@ -125,7 +139,8 @@ export const agentInit = (
     version: AGENT_CONFIG_VERSION,
     catalog: catalogOf(deployment),
     hook: contracts.sessionHook,
-    agent,
+    agent: agent.key,
+    lane: agent.lane,
     mode: modeOf(config.direction),
     scope: scopeOf(spec.policies) === "traded" ? 0 : 1,
     prices: { tradeWhilePaused: config.tradeWhilePaused, ...PRICE_AGES },
@@ -155,6 +170,7 @@ export const AGENT_INIT_ABI = [{
     { type: "address", name: "catalog" },
     { type: "address", name: "hook" },
     { type: "bytes32", name: "agent" },
+    { type: "uint16", name: "lane" },
     { type: "uint8", name: "mode" },
     { type: "uint8", name: "scope" },
     {
@@ -196,9 +212,9 @@ export const encodeAgentInit = (init: AgentInit): Hex =>
   }])
 
 /**
- * The bytes the guard stores `init` as: a 124-byte header (version, mode, scope, flags, the two price ages, the most
- * legs, the three counts, the catalog, the hook, the agent, the tradable mask, the cash limits), a byte per asset and
- * per venue index, then each rule set's address, its rules' length and its rules.
+ * The bytes the guard stores `init` as: a 126-byte header (version, mode, scope, flags, the two price ages, the most
+ * legs, the three counts, the catalog, the hook, the agent, the tradable mask, the cash limits, the lane), a byte per
+ * asset and per venue index, then each rule set's address, its rules' length and its rules.
  *
  * @stability unstable
  * @category encoding
@@ -222,8 +238,8 @@ export const packAgentConfig = (init: AgentInit): Hex =>
       ]
     ),
     encodePacked(
-      ["address", "address", "bytes32", "uint32", "uint128", "uint128"],
-      [init.catalog, init.hook, init.agent, init.tradable, init.maxCashIn, init.dailyCash]
+      ["address", "address", "bytes32", "uint32", "uint128", "uint128", "uint16"],
+      [init.catalog, init.hook, init.agent, init.tradable, init.maxCashIn, init.dailyCash, init.lane]
     ),
     ...init.assets.map((index) => encodePacked(["uint8"], [index])),
     ...init.venues.map((index) => encodePacked(["uint8"], [index])),

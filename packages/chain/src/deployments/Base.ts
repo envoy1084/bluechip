@@ -11,6 +11,7 @@ import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { base } from "viem/chains"
 import type { Deployment, Stock } from "../Deployment.ts"
 import {
+  bpsFee,
   catalogs,
   kyberVenue,
   recoveryDelayPolicy,
@@ -19,6 +20,15 @@ import {
   tradeGuard,
   zeroExVenue
 } from "../policies/Deployed.ts"
+
+/**
+ * Where Base's fees go: a placeholder until mainnet, when it becomes bluechip's treasury Safe (the catalog can never
+ * change it, so the Safe's signers rotate instead).
+ */
+const BASE_FEE_RECIPIENT = "0x000000000000000000000000000000000000FEE0"
+
+/** Where the local chain's fees go: an address of the devnet's own, which tests read. */
+const LOCAL_FEE_RECIPIENT = "0x000000000000000000000000000000000000FEE1"
 
 /**
  * Every Coinbase tokenized stock on Base with a Chainlink NAV feed: Coinbase's NAV feed list
@@ -241,15 +251,21 @@ export const baseDeployment: Deployment = {
       }
     }
   },
+  fee: { schedule: bpsFee, recipient: BASE_FEE_RECIPIENT, maxBps: 50 },
   explorerUrl: "https://basescan.org",
   paper: null
 }
 
 /**
- * The local chain: Base's deployment on the devnet (or an Anvil fork of Base), with Base's chain id.
+ * The local chain: Base's deployment on the devnet (or an Anvil fork of Base), with Base's chain id and fees paid to an
+ * address of its own.
  *
  * @stability unstable
  * @category deployments
  * @since 0.0.0
  */
-export const localDeployment: Deployment = { ...baseDeployment, network: "local" }
+export const localDeployment: Deployment = {
+  ...baseDeployment,
+  network: "local",
+  fee: { ...baseDeployment.fee, recipient: LOCAL_FEE_RECIPIENT }
+}

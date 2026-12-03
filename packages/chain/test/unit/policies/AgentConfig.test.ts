@@ -10,6 +10,7 @@ import { concat, encodePacked } from "viem"
 import { wideDeployment } from "../../fixtures/Deployments.ts"
 
 const AGENT = "0x00000000000000000000000000000000000000000000000000000000000a6e47"
+const ON_LANE_2 = { key: AGENT, lane: 2 } as const
 const SESSION_HOOK = "0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519"
 const base = deploymentOf("base")
 const trading = (config: Omit<TradeConfig, "held" | "tradeWhilePaused"> & Partial<TradeConfig>) => ({
@@ -30,13 +31,14 @@ describe("agentInit", () => {
       ]
     })
 
-    const init = agentInit(base, spec, AGENT)
+    const init = agentInit(base, spec, ON_LANE_2)
 
     assert.deepStrictEqual(init, {
-      version: 0xa1,
+      version: 0xa2,
       catalog: catalogOf(base),
       hook: SESSION_HOOK,
       agent: AGENT,
+      lane: 2,
       mode: 1,
       scope: 0,
       prices: { tradeWhilePaused: false, liveAge: 93_600, pausedAge: 288_000 },
@@ -80,7 +82,7 @@ describe("agentInit", () => {
       ]
     })
 
-    const init = agentInit(base, spec, AGENT)
+    const init = agentInit(base, spec, ON_LANE_2)
     const targets = [3000, 0, 0, 0, 0, 0, 0, 0, 0, 5000, 0, 0, 0]
 
     assert.deepStrictEqual([init.mode, init.scope, init.assets, init.tradable], [
@@ -111,7 +113,7 @@ describe("agentInit", () => {
       ]
     })
 
-    const init = agentInit(base, spec, AGENT)
+    const init = agentInit(base, spec, ON_LANE_2)
 
     assert.deepStrictEqual([init.assets, init.tradable, init.ruleSets.length], [[0, 12], 2, 1])
   })
@@ -131,7 +133,7 @@ describe("agentInit", () => {
       ]
     })
 
-    const init = agentInit(wideDeployment, spec, AGENT)
+    const init = agentInit(wideDeployment, spec, ON_LANE_2)
 
     assert.deepStrictEqual([init.maxCashIn, init.dailyCash], [50n * 10n ** 18n, 200n * 10n ** 18n])
     assert.isTrue(

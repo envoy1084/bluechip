@@ -103,6 +103,21 @@ export interface Exchange {
 }
 
 /**
+ * bluechip's fee on agents' trades, as the network's catalog lists it: the fee schedule (`BpsFee`, at its CREATE2
+ * address on every network), who it pays and the most it allows, in basis points of what an operation traded. The
+ * plan's rate is chosen off chain, up to `maxBps`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface Fee {
+  readonly schedule: Address
+  readonly recipient: Address
+  readonly maxBps: number
+}
+
+/**
  * One version of bluechip's contracts, as `contracts build` (Base) or paper's deploy placed them: where catalogs are
  * published, the guard an agent's session runs in both slots, the standard rules, Namera's session hook the guard runs
  * through, the venue adapters, and the recovery delay.
@@ -184,6 +199,8 @@ export interface Deployment {
   /** Every stock, in the order its catalog lists them (the same symbols, in the same order, on every network). */
   readonly stocks: ReadonlyArray<Stock>
   readonly contracts: ContractVersions
+  /** The fee the catalog lists: its schedule, recipient and maximum. */
+  readonly fee: Fee
   /**
    * The block explorer's base URL (`<url>/tx/<hash>`, `<url>/token/<address>`). The local chain links to BaseScan,
    * as its addresses are Base's.
