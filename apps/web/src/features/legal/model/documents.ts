@@ -94,7 +94,7 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Ending",
-      "You can stop using bluechip at any time, and withdraw your cash first. We may suspend or close access that breaks these terms. Questions about these terms go to vedant@envoy1084.xyz."
+      "You can stop using bluechip at any time, and withdraw your cash first. We may suspend or close access that breaks these terms. Questions about these terms go to support@bluechip.markets."
     ]
   ]
 }
@@ -182,7 +182,7 @@ export const PRIVACY: LegalDocument = {
     ],
     [
       "Changes and contact",
-      "When this policy changes, the date above changes and we tell you in the app if the change matters to you. Questions or requests about your data go to vedant@envoy1084.xyz."
+      "When this policy changes, the date above changes and we tell you in the app if the change matters to you. Questions or requests about your data go to privacy@bluechip.markets."
     ]
   ]
 }

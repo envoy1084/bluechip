@@ -20,5 +20,5 @@ messages, memories or keys, and is deleted after 30 days.
 ## Your data
 
 You can download your audit log, export and delete your memories, delete chats, unlink Telegram and sign out devices. To
-close your account and have bluechip delete what it holds, write to vedant@envoy1084.xyz. What is on Base is public and stays there.
+close your account and have bluechip delete what it holds, write to privacy@bluechip.markets. What is on Base is public and stays there.
 The privacy policy has the details.

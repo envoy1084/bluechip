@@ -5,7 +5,7 @@ They have had internal reviews but no external audit, and are deployed on Base o
 
 ## Report a vulnerability
 
-Report privately, by email to [vedant@envoy1084.xyz](mailto:vedant@envoy1084.xyz) or through
+Report privately, by email to [security@bluechip.markets](mailto:security@bluechip.markets) or through
 [GitHub private vulnerability reporting](https://github.com/envoy1084/bluechip/security/advisories/new). Do not open a
 public issue or pull request with exploit details before a fix is available.
 
