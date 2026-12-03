@@ -10,10 +10,17 @@ import { SystemPulse } from "./SystemPulse.tsx"
 const TELEGRAM_BOT = network === "base" && !landingOnly ? "bluechip_market_bot" : "bluechip_paper_bot"
 
 const SOCIALS: ReadonlyArray<
-  { readonly site: "github" | "telegram"; readonly label: string; readonly href: string; readonly icon: IconName }
+  {
+    readonly site: "x" | "github" | "telegram" | "email"
+    readonly label: string
+    readonly href: string
+    readonly icon: IconName
+  }
 > = [
+  { site: "x", label: "bluechip on X", href: "https://x.com/bluechip_hq", icon: "x-logo" },
   { site: "github", label: "bluechip on GitHub", href: "https://github.com/envoy1084/bluechip", icon: "github" },
-  { site: "telegram", label: "bluechip on Telegram", href: `https://t.me/${TELEGRAM_BOT}`, icon: "telegram" }
+  { site: "telegram", label: "bluechip on Telegram", href: `https://t.me/${TELEGRAM_BOT}`, icon: "telegram" },
+  { site: "email", label: "Email bluechip", href: "mailto:hello@bluechip.markets", icon: "mail" }
 ]
 
 const link = "rounded-sm text-body-sm text-g-600 transition-colors duration-base hover:text-ink"
@@ -34,8 +41,7 @@ export function LandingFooter() {
                 <li key={social.label}>
                   <a
                     href={social.href}
-                    target="_blank"
-                    rel="noreferrer"
+                    {...(social.site === "email" ? {} : { target: "_blank", rel: "noreferrer" })}
                     aria-label={social.label}
                     onClick={() => track({ _tag: "social_link_clicked", site: social.site, section: "footer" })}
                     className="grid size-9 place-items-center rounded-full text-g-500 transition-colors duration-base hover:bg-g-100 hover:text-ink"
