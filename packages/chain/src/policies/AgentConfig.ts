@@ -138,7 +138,9 @@ export const agentAssets = (deployment: Deployment, spec: AgentSpec): ReadonlyAr
 
 /**
  * `spec`'s configuration on `deployment` for `agent` (its key and lane), for the guard of `contracts` (the deployment's
- * current ones unless a session locked earlier says otherwise).
+ * current ones unless a session locked earlier says otherwise). When the session moved its agent from an earlier
+ * release (`contracts.movedFrom`), it carries that release's ledgers over: today's cash, and its rules' ledgers into
+ * the new rule set.
  *
  * @stability unstable
  * @category constructors
@@ -180,7 +182,11 @@ export const agentInit = (
     maxCashIn: toRaw(deployment, "USDC", required(spec, tradeSize).maxPerTrade, "down"),
     dailyCash: toRaw(deployment, "USDC", config.dailyBudget, "down"),
     ruleSets: size(rules) === 0 ? [] : [{ ruleSet: contracts.standardRules, rules }],
-    carry: NO_CARRY
+    carry: contracts.movedFrom === undefined ? NO_CARRY : {
+      fromGuard: contracts.movedFrom.tradeGuard,
+      fromHook: contracts.movedFrom.sessionHook,
+      ruleSets: size(rules) === 0 ? [] : [{ from: contracts.movedFrom.standardRules, to: contracts.standardRules }]
+    }
   }
 }
 

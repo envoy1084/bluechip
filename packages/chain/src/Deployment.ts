@@ -157,7 +157,9 @@ export interface ContractVersions {
 /**
  * The contracts one agent's session runs, recorded when it is locked: its version's label, the guard in both of its
  * slots, the rule set the guard calls and the hook it runs through. Reads about the session (its usage, a simulation as
- * the agent, a refusal) go to these, never to the deployment's current ones.
+ * the agent, a refusal) go to these, never to the deployment's current ones. `movedFrom` is the release the agent
+ * moved from (its guard, rule set and hook), whose ledgers the session's configuration carries over; every later
+ * session on the same release keeps it, so the guard's policies compile the same and a change swaps only what changed.
  *
  * @stability unstable
  * @category models
@@ -168,6 +170,7 @@ export interface SessionContracts {
   readonly tradeGuard: Address
   readonly standardRules: Address
   readonly sessionHook: Address
+  readonly movedFrom?: Omit<SessionContracts, "movedFrom"> | undefined
 }
 
 /**

@@ -100,6 +100,28 @@ describe("diffSessions", () => {
     ])
   })
 
+  it("a later change on the release it moved to: the carry compiles as installed, nothing to swap", () => {
+    const moved = { ...sessionContracts(baseOnV2), movedFrom: v1 }
+
+    const diff = diffSessions(baseOnV2, AGENT, { spec, contracts: moved }, { spec, contracts: moved })
+
+    assert.deepStrictEqual([diff.remove, diff.add], [[], []])
+  })
+
+  it("the same spec moved from v1 to v2: v2's guard configured with v1's ledgers carried", () => {
+    const diff = diffSessions(baseOnV2, AGENT, { spec, contracts: v1 }, {
+      spec,
+      contracts: { ...sessionContracts(baseOnV2), movedFrom: v1 }
+    })
+
+    const carried = diff.add.flatMap((policy) =>
+      policy.type === "execution"
+        ? [decodeAbiParameters(AGENT_INIT_ABI, policy.initData)[0].carry.fromGuard]
+        : []
+    )
+    assert.deepStrictEqual(carried, [v1.tradeGuard])
+  })
+
   it("the same spec on the same version: nothing to swap", () => {
     const diff = diffSessions(baseOnV2, AGENT, { spec, contracts: v1 }, { spec, contracts: v1 })
 

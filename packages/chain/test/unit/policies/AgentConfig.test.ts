@@ -1,5 +1,5 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
-import { currentContracts } from "@bluechip/chain/Deployment"
+import { currentContracts, sessionContracts } from "@bluechip/chain/Deployment"
 import { agentInit, NO_CARRY } from "@bluechip/chain/policies/AgentConfig"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
 import { Price, Shares, Usdc } from "@bluechip/domain/market/Units"
@@ -8,6 +8,7 @@ import type { TradeConfig } from "@bluechip/domain/policies/Trade"
 import { assert, describe, it } from "@effect/vitest"
 import { concat, encodePacked } from "viem"
 import { wideDeployment } from "../../fixtures/Deployments.ts"
+import { baseOnV2, v1, V2_RULES } from "../../fixtures/Versions.ts"
 
 const AGENT = "0x00000000000000000000000000000000000000000000000000000000000a6e47"
 const ON_LANE_2 = { key: AGENT, lane: 2 } as const
@@ -142,5 +143,31 @@ describe("agentInit", () => {
         encodePacked(["uint8", "uint16", "uint128", "uint128"], [8, 32, 15n * 10n ** 17n, 4n * 10n ** 18n]).slice(2)
       )
     )
+  })
+})
+
+describe("agentInit moving an agent", () => {
+  const spec = new AgentSpec({
+    policies: [
+      trading({ stocks: ["NVDA"], direction: "buy", dailyBudget: Usdc.make(200_000_000n) }),
+      { id: "venues", config: { venues: ["pools"] } },
+      { id: "tradeSize", config: { maxPerTrade: Usdc.make(50_000_000n), minPerTrade: Usdc.make(5_000_000n) } }
+    ]
+  })
+
+  it("a session that moved its agent from v1 to v2: v1's guard, hook and rules carried into v2's", () => {
+    const init = agentInit(baseOnV2, spec, ON_LANE_2, { ...sessionContracts(baseOnV2), movedFrom: v1 })
+
+    assert.deepStrictEqual(init.carry, {
+      fromGuard: v1.tradeGuard,
+      fromHook: v1.sessionHook,
+      ruleSets: [{ from: v1.standardRules, to: V2_RULES }]
+    })
+  })
+
+  it("a session that moved nothing: nothing to carry", () => {
+    const init = agentInit(baseOnV2, spec, ON_LANE_2, sessionContracts(baseOnV2))
+
+    assert.deepStrictEqual(init.carry, NO_CARRY)
   })
 })
