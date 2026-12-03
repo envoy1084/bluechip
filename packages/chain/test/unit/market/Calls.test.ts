@@ -5,6 +5,7 @@ import { Route, RouteLeg } from "@bluechip/domain/trading/Route"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import { type Address, decodeFunctionData, erc20Abi } from "viem"
+import { wideDeployment } from "../../fixtures/Deployments.ts"
 
 const base = deploymentOf("base")
 const ACCOUNT: Address = "0x00000000000000000000000000000000b1C0FfEE"
@@ -105,6 +106,35 @@ describe("routeCalls", () => {
         amountIn: 100_000_000n,
         amountOutMinimum: 693n
       }]
+    })
+  })
+
+  it("on 18-decimal USDC and shares: the input scaled down, the minimum out scaled up", () => {
+    const route = new Route({
+      tokenIn: "USDC",
+      tokenOut: "NVDA",
+      amountIn: 100_000_000n,
+      legs: [
+        new RouteLeg({ venue: "single", path: ["USDC", "NVDA"], amountIn: 100_000_000n, quotedOut: 50_000_001n })
+      ],
+      quotedOut: 50_000_001n,
+      minOut: 49_500_001n,
+      deadline: DateTime.makeUnsafe("2026-12-01T15:00:00Z")
+    })
+
+    const [approval, swap] = routeCalls(wideDeployment, route, { recipient: ACCOUNT })
+
+    assert.deepStrictEqual(decodeFunctionData({ abi: erc20Abi, data: approval!.data }).args, [
+      ROUTER,
+      100_000_000n * 10n ** 12n
+    ])
+    const { amountIn, amountOutMinimum } = decodeFunctionData({ abi: swapRouterAbi, data: swap!.data }).args[0] as {
+      readonly amountIn: bigint
+      readonly amountOutMinimum: bigint
+    }
+    assert.deepStrictEqual({ amountIn, amountOutMinimum }, {
+      amountIn: 100_000_000n * 10n ** 12n,
+      amountOutMinimum: 49_500_001n * 10n ** 10n
     })
   })
 

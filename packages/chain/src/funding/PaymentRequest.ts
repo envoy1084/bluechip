@@ -6,6 +6,7 @@
 import type { Address } from "viem"
 import { deploymentOf } from "../ChainDeployment.ts"
 import type { Network } from "../Network.ts"
+import { toRaw } from "../Units.ts"
 
 /**
  * An EIP-681 request to send USDC to `recipient` on `network`:
@@ -30,11 +31,11 @@ export const usdcTransferRequest = (
   { network, recipient, amount }: {
     readonly network: Network
     readonly recipient: Address
-    /** In USDC's units (6 decimals); without it the wallet asks how much. */
+    /** In the app's USDC units (6 decimals), scaled to the token's; without it the wallet asks how much. */
     readonly amount?: bigint
   }
 ): string => {
-  const { chainId, usdc } = deploymentOf(network)
-  const request = `ethereum:${usdc}@${chainId}/transfer?address=${recipient}`
-  return amount === undefined ? request : `${request}&uint256=${amount}`
+  const deployment = deploymentOf(network)
+  const request = `ethereum:${deployment.usdc}@${deployment.chainId}/transfer?address=${recipient}`
+  return amount === undefined ? request : `${request}&uint256=${toRaw(deployment, "USDC", amount, "down")}`
 }

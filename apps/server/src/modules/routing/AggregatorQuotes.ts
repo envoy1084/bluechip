@@ -4,6 +4,7 @@
 // bounds how long it waits. Only on Base: paper money's network has neither.
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { tokenOf } from "@bluechip/chain/market/Calls"
+import { fromRaw, toRaw } from "@bluechip/chain/Units"
 import type { Asset } from "@bluechip/domain/policies/Rebalance"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
@@ -21,7 +22,7 @@ import type { Hex } from "viem"
 /** An aggregator a route can go through. */
 export type Aggregator = "kyber" | "zeroEx"
 
-/** A route an aggregator offers: what it returns, and the calldata to send. */
+/** A route an aggregator offers: what it returns (in the app's units), and the calldata to send. */
 export interface AggregatorRoute {
   readonly quotedOut: bigint
   readonly data: Hex
@@ -121,10 +122,13 @@ export class AggregatorQuotes extends Context.Service<AggregatorQuotes, {
         return { quotedOut: BigInt(quote.buyAmount), data: quote.transaction.data as Hex }
       })
 
+      // The APIs speak the chain's units: the input scaled down to them, what comes out back to the app's, rounded down.
       const route = Effect.fn("AggregatorQuotes.route")(function*(request: AggregatorRequest) {
-        return yield* (request.aggregator === "kyber" ? kyber(request) : zeroEx(request)).pipe(
+        const raw = { ...request, amountIn: toRaw(deployment, request.tokenIn, request.amountIn, "down") }
+        const offered = yield* (request.aggregator === "kyber" ? kyber(raw) : zeroEx(raw)).pipe(
           Effect.mapError((cause) => new AggregatorFailed({ aggregator: request.aggregator, cause }))
         )
+        return { ...offered, quotedOut: fromRaw(deployment, request.tokenOut, offered.quotedOut, "down") }
       })
 
       return AggregatorQuotes.of({ available, route })

@@ -28,6 +28,8 @@ export const sepoliaDeployment: Deployment = {
   chain: baseSepolia,
   chainId: baseSepolia.id,
   usdc: sepoliaAddresses.usdc,
+  // Paper's tokens and feeds have Base's decimals (`contracts/src/paper/`).
+  usdcDecimals: 6,
   // The canonical EntryPoint v0.7 is at the same address on every chain.
   entryPoint: baseDeployment.entryPoint,
   sequencerFeed: sepoliaAddresses.sequencerFeed,
@@ -39,12 +41,16 @@ export const sepoliaDeployment: Deployment = {
   hopTokens: {
     weth: {
       token: sepoliaAddresses.weth,
+      decimals: 18,
       feed: sepoliaAddresses.ethFeed,
+      feedDecimals: 8,
       usdcPool: { address: sepoliaAddresses.usdcWethPool, tickSpacing: SPACING.usdcWeth }
     },
     cbBtc: {
       token: sepoliaAddresses.cbBtc,
+      decimals: 8,
       feed: sepoliaAddresses.cbBtcFeed,
+      feedDecimals: 8,
       usdcPool: { address: sepoliaAddresses.usdcCbBtcPool, tickSpacing: SPACING.usdcCbBtc }
     }
   },
@@ -61,7 +67,8 @@ export const sepoliaDeployment: Deployment = {
       symbol: paper.symbol,
       name: stock?.name ?? paper.symbol,
       token: paper.token,
-      feed: paper.feed,
+      decimals: 8,
+      price: { chainlink: paper.feed, decimals: 8 },
       pool: { address: paper.pool, tickSpacing: SPACING.stockUsdc },
       hops: { weth: pool(paper.wethPool, SPACING.stockWeth), cbBtc: pool(paper.cbBtcPool, SPACING.stockCbBtc) },
       logoUrl: stock?.logoUrl ?? null

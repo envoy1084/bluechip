@@ -9,6 +9,7 @@
 // their recent blocks backfilled.
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { recoveryDelayPolicyAbi } from "@bluechip/chain/policies/Deployed"
+import { fromRaw } from "@bluechip/chain/Units"
 import type { Address } from "@bluechip/domain/Ids"
 import { asc, gte } from "drizzle-orm"
 import * as Arr from "effect/Array"
@@ -98,7 +99,12 @@ const session = Effect.gen(function*() {
       const { args } = decodeEventLog({ abi: [transferEvent], data: log.data, topics: log.topics })
       const to = getAddress(args.to) as Address
       if (log.removed) return yield* facts.revert(landing, to)
-      return yield* facts.transferIn({ ...landing, from: args.from as Address, to, amount: args.value })
+      return yield* facts.transferIn({
+        ...landing,
+        from: args.from as Address,
+        to,
+        amount: fromRaw(chain.deployment, "USDC", args.value, "down")
+      })
     }
     if (log.address.toLowerCase() !== policy.toLowerCase()) return false
     const decoded = decodeEventLog({ abi: recoveryDelayPolicyAbi, data: log.data, topics: log.topics })

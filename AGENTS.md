@@ -10,9 +10,9 @@ file before changing anything, then load the [skills](#skills) that match the ta
    software passkey
 3. [Validation](#validation)
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
-5. [Domain guides](#domain-guides): trades and intents, venues and routes, gas and sending, lanes, the chain watch,
-   the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the contracts,
-   automations, plans, limits and switches, notifications, telemetry, product analytics
+5. [Domain guides](#domain-guides): trades and intents, units, venues and routes, gas and sending, lanes, the chain
+   watch, the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the
+   contracts, automations, plans, limits and switches, notifications, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -47,10 +47,11 @@ more detail:
   switches (`plans/`), the rules (`policies/`), automations, events, notifications and the wording the assistant and
   the app share.
 - **`packages/chain`**: `ChainClient` (viem); each network's `Deployment` (`deployments/`: USDC, EntryPoint, the
-  exchange, every stock with its feed and pool, bluechip's contracts, the explorer; `local` is Base's, `sepolia`
-  paper's), read through `ChainDeployment` (from `NETWORK`), never module constants; shared ABIs; the account's owners
-  and recovery sessions (`account/`); the exchange's candidate routes, the aggregators' calldata checks, route gas
-  shapes and fills (`market/`); in `policies/`, each network's catalog built from its deployment
+  exchange, every stock with its pool and its price (a Chainlink feed or an `IPriceSource`), each token's and feed's
+  decimals, bluechip's contracts, the explorer; `local` is Base's, `sepolia` paper's), read through `ChainDeployment`
+  (from `NETWORK`), never module constants; the units at the chain's edge (`Units.ts`); shared ABIs; the account's
+  owners and recovery sessions (`account/`); the exchange's candidate routes, the aggregators' calldata checks, route
+  gas shapes, fills and prices (`market/`); in `policies/`, each network's catalog built from its deployment
   (`CatalogConfig.ts`: `catalogInit`, its address `catalogOf`), an agent's `TradeGuard` configuration from its spec
   (`AgentConfig.ts`: `agentInit`, `packAgentConfig`, `agentConfigPointer`), the rules' encodings (`Rules.ts`),
   sessions, simulation, refusals and usage; Circle's paymaster (`gas/`); `DevChain` cheatcodes for the local fork.
@@ -410,6 +411,17 @@ decided and how it ended.
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
 
+### Units
+
+The app counts USDC in 6 decimals, shares in 8 and prices in USD × 1e8 per share (`packages/domain/src/market/Units.ts`),
+whatever a chain's tokens and feeds use. Each `Deployment` declares its decimals (`usdcDecimals`, each stock's
+`decimals` and its feed's, each hop token's and its feed's), and `packages/chain` scales between the two where it reads
+or writes the chain (`Units.ts`: `toRaw`, `fromRaw`, `scale`): balances, quotes and routes, calls and minimum outs,
+fills, deposits, withdrawals, feeds and sources, the catalog and an agent's cash and share limits. Rounding takes the
+safe side: what the account sends and a limit round down, a minimum out rounds up, a balance or a fill read rounds
+down, what counts against a limit rounds up. A hop token (WETH, cbBTC) has no unit of the app's: a path's middle
+amounts stay the chain's. Never write `10n ** 6n` or a feed's 8 for a chain amount anywhere else.
+
 ### Venues and routes
 
 A trade is routed, and the route is recorded with its intent (`intents.route`, `intent_routes`; the web app's
@@ -620,7 +632,9 @@ account's owner signs:
   `CHAINLINK` or `SOURCE`, market hours `ALWAYS` or `US_EQUITY`) and its venues (adapter, target, settings). Listing a
   stock or a venue, or another chain, is a new catalog.
 - **A price source** (`IPriceSource`): prices an asset Chainlink doesn't (Pyth, Data Streams, a pool's average). An
-  operation may start with its `update` calls.
+  operation may start with its `update` calls: the executor asks `PriceReports` (`modules/market/`, a port with only a
+  test layer until a pull oracle is listed, read with `Effect.serviceOption`) for each sourced price the agent reads
+  and prepends them (`priceUpdateCalls`).
 - **A venue adapter** (`IVenue`, `venues/`): reads one **leg**, up to `MAX_SETUP` (3) setup calls then a call to the
   venue, into what it trades, checking that it pays the account and asks a minimum out, and lists any allowance its
   setup gives other than by ERC-20 `approve` (Permit2's). Slipstream (single pools and paths, transparent), Kyber and
@@ -651,7 +665,9 @@ To add:
    `test/unit/calls/`, a fork test of a real route (`test/fork/`), then a catalog listing it. `TradeGuard` doesn't
    change.
 2. **A price source.** An `IPriceSource` (USD × 1e18 per whole token, when it was updated, whether its market is open),
-   listed as an asset's `SOURCE` in a catalog.
+   given as the stock's `price: { source }` in the deployment, which the catalog lists as `SOURCE`; reference prices
+   read it (`readPrices`), and a closed market reads as paused. A source that needs signed reports needs its
+   `PriceReports` adapter.
 3. **A stock, or a chain.** A new catalog (`PaperDeploy` publishes paper's, which `contracts record` writes to
    `Sepolia.ts`; `Catalogs.addressOf` says where a catalog is). Agents move to it by their owner's change.
 4. **A rule.** As [agents and rules](#agents-and-rules) says.

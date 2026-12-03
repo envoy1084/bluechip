@@ -79,7 +79,7 @@ function Wallet() {
                 <Badge variant="success">{connector?.name ?? status}</Badge>
               </div>
               <span className="text-body tabular-nums">
-                {balance === undefined ? "…" : `${formatUnits(balance, 6)} USDC`}
+                {balance === undefined ? "…" : `${formatUnits(balance, deployment.usdcDecimals)} USDC`}
               </span>
               <Button variant="ghost" onClick={() => disconnect()}>Disconnect</Button>
             </div>

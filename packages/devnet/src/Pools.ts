@@ -5,8 +5,9 @@
  *
  * @since 0.0.0
  */
-import type { Deployment } from "@bluechip/chain/Deployment"
+import { type Deployment, feedOf } from "@bluechip/chain/Deployment"
 import { poolBetween, tokenOf } from "@bluechip/chain/market/Calls"
+import { decimalsOf } from "@bluechip/chain/Units"
 import type { RouteToken } from "@bluechip/domain/trading/Route"
 import * as Effect from "effect/Effect"
 import { type Address, decodeFunctionResult, encodeFunctionData, hexToBigInt, maxUint256, parseAbi } from "viem"
@@ -14,7 +15,7 @@ import { ADMIN } from "./Accounts.ts"
 import type { Anvil } from "./Anvil.ts"
 import { readFeed } from "./Feeds.ts"
 import { liquidityFor, rangeAround, type Side, sqrtPriceX96Of, tickOf, unitsWorth } from "./PoolMath.ts"
-import { balanceOf, decimalsOf, fund } from "./Tokens.ts"
+import { balanceOf, fund } from "./Tokens.ts"
 
 /**
  * Where the devnet keeps the contract that seeds its pools and holds their liquidity.
@@ -116,12 +117,15 @@ export const poolsOf = (deployment: Deployment): ReadonlyArray<DevnetPool> => [
  */
 export const priceOf = (anvil: Anvil["Service"], deployment: Deployment, token: RouteToken) => {
   if (token === "USDC") return Effect.succeed(BigInt(100_000_000))
+  const stock = deployment.stocks.find((candidate) => candidate.symbol === token)
   const feed = token === "WETH"
     ? deployment.hopTokens.weth.feed
     : token === "cbBTC"
     ? deployment.hopTokens.cbBtc.feed
-    : deployment.stocks.find((stock) => stock.symbol === token)?.feed
-  if (feed === undefined) return Effect.die(new Error(`devnet: no feed for ${token}`))
+    : stock === undefined
+    ? null
+    : feedOf(stock)
+  if (feed === null) return Effect.die(new Error(`devnet: no feed for ${token}`))
   return readFeed(anvil, feed)
 }
 
@@ -141,7 +145,7 @@ export const sqrtPriceAt = Effect.fnUntraced(function*(
   const side = (token: RouteToken) =>
     Effect.map(
       prices[token] === undefined ? priceOf(anvil, deployment, token) : Effect.succeed(prices[token]),
-      (price): Side => ({ price, decimals: decimalsOf(token) })
+      (price): Side => ({ price, decimals: decimalsOf(deployment, token) })
     )
   return sqrtPriceX96Of(yield* side(pool.tokens[0]), yield* side(pool.tokens[1]))
 })
@@ -159,12 +163,13 @@ export const sqrtPriceOf = (anvil: Anvil["Service"], pool: DevnetPool) =>
   )
 
 // What the admin and the seeder keep on hand: a billion whole tokens, far more than any pool holds.
-const floatOf = (token: RouteToken) => BigInt(10) ** BigInt(decimalsOf(token) + 9)
+const floatOf = (deployment: Deployment, token: RouteToken) => BigInt(10) ** BigInt(decimalsOf(deployment, token) + 9)
 
 const topUp = Effect.fnUntraced(
   function*(anvil: Anvil["Service"], deployment: Deployment, account: Address, token: RouteToken) {
     const held = yield* balanceOf(anvil, deployment, account, token)
-    if (held < floatOf(token)) yield* fund(anvil, deployment, account, token, floatOf(token))
+    const float = floatOf(deployment, token)
+    if (held < float) yield* fund(anvil, deployment, account, token, float)
   }
 )
 
@@ -201,7 +206,7 @@ export const movePool = Effect.fnUntraced(
           tickSpacing: pool.tickSpacing,
           recipient: ADMIN,
           deadline: BigInt(2) ** BigInt(40),
-          amountIn: floatOf(tokenIn),
+          amountIn: floatOf(deployment, tokenIn),
           amountOutMinimum: BigInt(0),
           sqrtPriceLimitX96: target
         }]
@@ -222,7 +227,10 @@ export const setPoolDepth = Effect.fnUntraced(
   function*(anvil: Anvil["Service"], deployment: Deployment, pool: DevnetPool, usdc: bigint) {
     const sqrtPrice = yield* sqrtPriceOf(anvil, pool)
     const range = rangeAround(tickOf(sqrtPrice), POOL_WIDTH_TICKS, pool.tickSpacing)
-    const token0 = { price: yield* priceOf(anvil, deployment, pool.tokens[0]), decimals: decimalsOf(pool.tokens[0]) }
+    const token0 = {
+      price: yield* priceOf(anvil, deployment, pool.tokens[0]),
+      decimals: decimalsOf(deployment, pool.tokens[0])
+    }
     const liquidity = liquidityFor(unitsWorth(usdc, token0), sqrtPrice, range.upper)
 
     for (const token of pool.tokens) yield* topUp(anvil, deployment, POOL_SEEDER, token)

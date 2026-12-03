@@ -32,7 +32,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "AAPL",
     name: "Apple",
     token: "0xb200000000000000000000C2e324d24d7eEcd1fb",
-    feed: "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+    decimals: 8,
+    price: { chainlink: "0x787f13dEa48Db0897CbCDD985de77809D837F988", decimals: 8 },
     pool: { address: "0xF5FCB9CDAFcE67d50AfEf298F88E709d2B946BA6", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -42,7 +43,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "AMZN",
     name: "Amazon",
     token: "0xb200000000000000000000d9192b6B456483C2E8",
-    feed: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295",
+    decimals: 8,
+    price: { chainlink: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295", decimals: 8 },
     pool: { address: "0x532e0F46d1e528507FC9454d5847C231f23bDDf6", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -52,7 +54,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "ANT",
     name: "Anthropic",
     token: "0xb20000000000000000000016e38FD364d271Ba28",
-    feed: "0xeEDc7412E991a3F2BD693eb2aC7fB0F27d4660dA",
+    decimals: 8,
+    price: { chainlink: "0xeEDc7412E991a3F2BD693eb2aC7fB0F27d4660dA", decimals: 8 },
     pool: { address: "0x599C4225FE90214795a0be228D20d7680f8CED15", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -62,7 +65,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "CRCL",
     name: "Circle",
     token: "0xB20000000000000000000019f6E7C675b73C2e4D",
-    feed: "0x0231cF2635D1E17bB5c2462cc7504Ba1fBd61f33",
+    decimals: 8,
+    price: { chainlink: "0x0231cF2635D1E17bB5c2462cc7504Ba1fBd61f33", decimals: 8 },
     pool: { address: "0x294666AD6a415E8C33Af801225c04079BB4f1133", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -72,7 +76,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "GOOGL",
     name: "Alphabet",
     token: "0xb2000000000000000000002D0BA3164cc74f58B7",
-    feed: "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+    decimals: 8,
+    price: { chainlink: "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2", decimals: 8 },
     pool: { address: "0x16c70F04C3080a127486Cdf5a4C33c066bBF47C3", tickSpacing: 10 },
     hops: { weth: { address: "0x0cABC1f570FC7E80aF454b5bC839b4014B4AcFd1", tickSpacing: 50 }, cbBtc: null },
     logoUrl:
@@ -82,7 +87,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "INTC",
     name: "Intel",
     token: "0xB2000000000000000000004AFF16039bA04bdFBc",
-    feed: "0xAB657C39bac0D5886250D70849e2E3E008F2EECB",
+    decimals: 8,
+    price: { chainlink: "0xAB657C39bac0D5886250D70849e2E3E008F2EECB", decimals: 8 },
     pool: { address: "0x3D384288fA79B51De882B06B617aB7989CcAd4f3", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -92,7 +98,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "META",
     name: "Meta Platforms",
     token: "0xb2000000000000000000008bC8786B856E61707C",
-    feed: "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D",
+    decimals: 8,
+    price: { chainlink: "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D", decimals: 8 },
     pool: { address: "0xd072410fa13D242e1d53721Bcf7AF02e3455DC96", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -102,7 +109,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "MSFT",
     name: "Microsoft",
     token: "0xB200000000000000000000Ab99cFa739E253872B",
-    feed: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c",
+    decimals: 8,
+    price: { chainlink: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c", decimals: 8 },
     pool: { address: "0x2740C0faAb738F6e346e545fDE02aEF9B1A01ee7", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -112,7 +120,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "MSTR",
     name: "Strategy",
     token: "0xb2000000000000000000004884b426556b92883d",
-    feed: "0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a",
+    decimals: 8,
+    price: { chainlink: "0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a", decimals: 8 },
     pool: { address: "0x66DCd42E6314B287110922AE36cB2a8bdEECc153", tickSpacing: 10 },
     hops: { weth: null, cbBtc: { address: "0x988B949de9d3A3d2172F22C19694c7a5148c9E87", tickSpacing: 10 } },
     logoUrl:
@@ -122,7 +131,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "NVDA",
     name: "NVIDIA",
     token: "0xb20000000000000000000078ee7ce2fE4908108C",
-    feed: "0x04689a41629776563E6822F76f2e57D148d28513",
+    decimals: 8,
+    price: { chainlink: "0x04689a41629776563E6822F76f2e57D148d28513", decimals: 8 },
     pool: { address: "0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC", tickSpacing: 10 },
     hops: { weth: { address: "0xCe56168C09f4B7FCa30523822C48008705C01156", tickSpacing: 50 }, cbBtc: null },
     logoUrl:
@@ -132,7 +142,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "SNDK",
     name: "Sandisk",
     token: "0xb200000000000000000000397293Cb8cda9a10c5",
-    feed: "0x388b0dC46C0Fb05A74BeE0994fa5b02c6Fcca2eA",
+    decimals: 8,
+    price: { chainlink: "0x388b0dC46C0Fb05A74BeE0994fa5b02c6Fcca2eA", decimals: 8 },
     pool: { address: "0x2836e062a3fe75943a7F4A552E2365b98E414E75", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -142,7 +153,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "SPCX",
     name: "SpaceX",
     token: "0xb2000000000000000000007b9fcbd005511aCBd5",
-    feed: "0x6A634B235903C4ad6376892180d6fF8612e3Fa68",
+    decimals: 8,
+    price: { chainlink: "0x6A634B235903C4ad6376892180d6fF8612e3Fa68", decimals: 8 },
     pool: { address: "0x880dB7Dda4407D99508574E680d067D1164B3cFE", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -152,7 +164,8 @@ const stocks: ReadonlyArray<Stock> = [
     symbol: "TSLA",
     name: "Tesla",
     token: "0xb2000000000000000000001e800a7f5189430cD0",
-    feed: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4",
+    decimals: 8,
+    price: { chainlink: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4", decimals: 8 },
     pool: { address: "0x7A33000372f3F028f074182CCb9d16cBEEfBF920", tickSpacing: 10 },
     hops: { weth: null, cbBtc: null },
     logoUrl:
@@ -172,6 +185,7 @@ export const baseDeployment: Deployment = {
   chain: base,
   chainId: base.id,
   usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  usdcDecimals: 6,
   entryPoint: "0x0000000071727De22E5E9d8BAf0edAc6f37da032",
   sequencerFeed: "0xBCF85224fc0756B9Fa45aA7892530B47e10b6433",
   exchange: {
@@ -184,12 +198,16 @@ export const baseDeployment: Deployment = {
   hopTokens: {
     weth: {
       token: "0x4200000000000000000000000000000000000006",
+      decimals: 18,
       feed: "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+      feedDecimals: 8,
       usdcPool: { address: "0x4A7af46bC8aBc00048c6c7920a1488DAF568366c", tickSpacing: 50 }
     },
     cbBtc: {
       token: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+      decimals: 8,
       feed: "0x07DA0E54543a844a80ABE69c8A12F22B3aA59f9D",
+      feedDecimals: 8,
       usdcPool: { address: "0x42609aA1E58C5dD7E5a012DC74118fFf975F0Eac", tickSpacing: 50 }
     }
   },

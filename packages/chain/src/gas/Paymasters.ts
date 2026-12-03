@@ -43,8 +43,9 @@ export const paymasterFor = (
 }
 
 /**
- * The USDC Circle's paymaster took from `account` for one operation, read from its logs: what the account sent the
- * paymaster, less anything sent back; `null` when nothing went to it (the operation wasn't paid through it).
+ * The USDC Circle's paymaster took from `account` for one operation, in the chain's units, read from its logs: what
+ * the account sent the paymaster, less anything sent back; `null` when nothing went to it (the operation wasn't paid
+ * through it).
  *
  * @stability unstable
  * @category paymasters

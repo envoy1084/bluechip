@@ -13,7 +13,7 @@ describe("deployments", () => {
       ...[deployment.hopTokens.weth, deployment.hopTokens.cbBtc].flatMap((hop) => [hop.token, hop.usdcPool.address]),
       ...deployment.stocks.flatMap((stock) => [
         stock.token,
-        stock.feed,
+        "chainlink" in stock.price ? stock.price.chainlink : stock.price.source,
         ...[stock.pool, stock.hops.weth, stock.hops.cbBtc].flatMap((pool) => pool === null ? [] : [pool.address])
       ])
     ].map((address) => address.toLowerCase())

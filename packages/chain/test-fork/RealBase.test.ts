@@ -79,25 +79,39 @@ layer(Layer.succeed(ChainClient, ChainClient.make("local", "http://localhost:854
             ]))
         )
 
-        assert.deepStrictEqual(read, ["ETH / USD", 8, "cbBTC / USD", 8])
+        assert.deepStrictEqual(read, ["ETH / USD", weth.feedDecimals, "cbBTC / USD", cbBtc.feedDecimals])
       }))
 
-    // `TradeGuard` values every market as an 8-decimal token at an 8-decimal price (`TradeMath.SHARE_PRICE_TO_USDC`)
-    // and doesn't read decimals itself: a stock listed with others would be mispriced by every rule.
+    // bluechip scales every amount and price between the chain's decimals and its own by what the deployment says.
     it.effect.each(baseDeployment.stocks.map((stock) => [stock.symbol, stock] as const))(
-      "%s's token and feed both have 8 decimals",
+      "%s's token and feed have the decimals the deployment says",
       ([, stock]) =>
         Effect.gen(function*() {
           const chain = yield* ChainClient
+          const feed = "chainlink" in stock.price ? stock.price : undefined
+          assert.isDefined(feed)
           const read = yield* chain.use("read the stock's decimals", (client) =>
             Promise.all([
               client.readContract({ address: stock.token, abi: erc20Abi, functionName: "decimals" }),
-              client.readContract({ address: stock.feed, abi: aggregatorAbi, functionName: "decimals" })
+              client.readContract({ address: feed.chainlink, abi: aggregatorAbi, functionName: "decimals" })
             ]))
 
-          assert.deepStrictEqual(read, [8, 8])
+          assert.deepStrictEqual(read, [stock.decimals, feed.decimals])
         })
     )
+
+    it.effect("USDC and the hop tokens have the decimals the deployment says", () =>
+      Effect.gen(function*() {
+        const chain = yield* ChainClient
+        const { cbBtc, weth } = baseDeployment.hopTokens
+
+        const read = yield* chain.use("read the tokens' decimals", (client) =>
+          Promise.all([baseDeployment.usdc, weth.token, cbBtc.token].map((token) =>
+            client.readContract({ address: token, abi: erc20Abi, functionName: "decimals" })
+          )))
+
+        assert.deepStrictEqual(read, [baseDeployment.usdcDecimals, weth.decimals, cbBtc.decimals])
+      }))
 
     it.effect("WETH has 18 decimals and cbBTC 8", () =>
       Effect.gen(function*() {

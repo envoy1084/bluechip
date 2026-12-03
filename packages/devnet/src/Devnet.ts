@@ -9,6 +9,7 @@
  */
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { feedOf } from "@bluechip/chain/Deployment"
 import { localDeployment } from "@bluechip/chain/deployments/Base"
 import { DevChain } from "@bluechip/chain/DevChain"
 import type { RouteToken } from "@bluechip/domain/trading/Route"
@@ -82,12 +83,13 @@ export const handleOpsCall = (operations: ReadonlyArray<UserOperation<"0.7">>): 
   })
 })
 
-const feedOf = (token: Exclude<RouteToken, "USDC">): Address => {
+const feedFor = (token: Exclude<RouteToken, "USDC">): Address => {
   if (token === "WETH") return deployment.hopTokens.weth.feed
   if (token === "cbBTC") return deployment.hopTokens.cbBtc.feed
   const stock = deployment.stocks.find((candidate) => candidate.symbol === token)
-  if (stock === undefined) throw new Error(`devnet: no stock ${token}`)
-  return stock.feed
+  const feed = stock === undefined ? null : feedOf(stock)
+  if (feed === null) throw new Error(`devnet: no feed for ${token}`)
+  return feed
 }
 
 // Restarts Alto with its clock `seconds` ahead of the real one: it checks an operation's validAfter against its own
@@ -127,7 +129,7 @@ const make = Effect.fnUntraced(function*(rpcUrl: string, bundlerUrl: string) {
     rpcUrl,
     bundlerUrl,
     anvil,
-    setPrice: (token, price, options = {}) => setFeed(anvil, feedOf(token), price, now() - (options.ageSeconds ?? 0)),
+    setPrice: (token, price, options = {}) => setFeed(anvil, feedFor(token), price, now() - (options.ageSeconds ?? 0)),
     fund: (account, token, amount) => fund(anvil, deployment, account, token, amount),
     sendOut: (account, token, amount) =>
       transfer(anvil, deployment, { token, from: account, amount }).pipe(Effect.asVoid),

@@ -18,6 +18,7 @@ import { venues as venuesPolicy } from "@bluechip/domain/policies/Venues"
 import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { type Address, concat, encodeAbiParameters, encodePacked, type Hex, size } from "viem"
 import type { Deployment } from "../Deployment.ts"
+import { toRaw } from "../Units.ts"
 import { assetIndex, catalogInit, catalogOf, venueIndex } from "./CatalogConfig.ts"
 import { configPointer } from "./ConfigStore.ts"
 import { packRules, required } from "./Rules.ts"
@@ -109,7 +110,7 @@ export const agentInit = (deployment: Deployment, spec: AgentSpec, agent: Hex): 
   const config = required(spec, trade)
   const catalog = catalogInit(deployment)
   const assets = agentAssets(deployment, spec)
-  const rules = packRules(spec, assets)
+  const rules = packRules(spec, assets, deployment)
   const venues = required(spec, venuesPolicy).venues.flatMap((venue) => {
     const index = venueIndex(catalog, venue)
     return index === null ? [] : [index]
@@ -128,8 +129,9 @@ export const agentInit = (deployment: Deployment, spec: AgentSpec, agent: Hex): 
     // Bit `i` for the agent's `i`th asset, as an unsigned number: at most 32 assets.
     tradable: assets.reduce((mask, symbol, index) => config.stocks.includes(symbol) ? mask + 2 ** index : mask, 0),
     venues: [...venues].sort((a, b) => a - b),
-    maxCashIn: required(spec, tradeSize).maxPerTrade,
-    dailyCash: config.dailyBudget,
+    // The guard measures cash in the token's own units: limits rounded down, so they never allow more.
+    maxCashIn: toRaw(deployment, "USDC", required(spec, tradeSize).maxPerTrade, "down"),
+    dailyCash: toRaw(deployment, "USDC", config.dailyBudget, "down"),
     ruleSets: size(rules) === 0 ? [] : [{ ruleSet: deployment.contracts.standardRules, rules }]
   }
 }

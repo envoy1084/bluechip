@@ -15,6 +15,7 @@ import * as Grant from "@namera-ai/sdk/Grant"
 import * as Effect from "effect/Effect"
 import { type Address, encodeAbiParameters, type Hex, keccak256 } from "viem"
 import { ChainClient } from "../ChainClient.ts"
+import { fromRaw } from "../Units.ts"
 import { standardRulesAbi, tradeGuardAbi } from "./Deployed.ts"
 import { required, USDC_TO_USD18 } from "./Rules.ts"
 
@@ -66,7 +67,13 @@ export const readUsage = Effect.fnUntraced(function*(options: {
   const trades = limit("rateLimit")
   const gas = limit("gas")
   return [
-    new PolicyUsage({ policy: "trade", unit: "usd", used: spent, limit: required(options.spec, trade).dailyBudget }),
+    new PolicyUsage({
+      policy: "trade",
+      unit: "usd",
+      // The guard counts cash in the token's own units: in the app's, rounded up, as used against a limit.
+      used: fromRaw(chain.deployment, "USDC", spent, "up"),
+      limit: required(options.spec, trade).dailyBudget
+    }),
     ...(ledger === undefined ? [] : [
       new PolicyUsage({
         policy: "slippageBudget",

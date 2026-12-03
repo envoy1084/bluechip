@@ -6,10 +6,10 @@ import { gasPriceOracleAbi } from "@bluechip/chain/market/L1Fee"
 import { quoteExactIn } from "@bluechip/chain/market/Quotes"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
 import { catalogsAbi } from "@bluechip/chain/policies/Deployed"
+import { decimalsOf } from "@bluechip/chain/Units"
 import { Devnet } from "@bluechip/devnet/Devnet"
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import { poolsOf } from "@bluechip/devnet/Pools"
-import { decimalsOf } from "@bluechip/devnet/Tokens"
 import { assert, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { decodeFunctionResult, encodeFunctionData } from "viem"
@@ -65,7 +65,7 @@ layer(DevnetTest.layer)("the captured devnet", (it) => {
         const out = yield* quoteExactIn(chain, {
           pool: pool.address,
           tokenIn: tokenOf(localDeployment, pool.tokens[0]),
-          amountIn: 10n ** BigInt(decimalsOf(pool.tokens[0]) - 2)
+          amountIn: 10n ** BigInt(decimalsOf(localDeployment, pool.tokens[0]) - 2)
         })
 
         assert.isAbove(Number(out), 0)

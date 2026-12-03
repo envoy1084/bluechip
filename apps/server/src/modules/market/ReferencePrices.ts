@@ -12,9 +12,9 @@ import * as Layer from "effect/Layer"
 import { marketStatus, priceStatus } from "./Calendar.ts"
 
 /**
- * Every stock's Chainlink price, read on demand and shared for 15 seconds: one multicall serves every quote and page
- * view in that window, and nothing is read while nobody asks. Statuses follow the chain's own clock, which keeps a
- * pinned local fork consistent with the prices it has.
+ * Every stock's reference price (its Chainlink feed's, or its price source's), read on demand and shared for 15
+ * seconds: one multicall serves every quote and page view in that window, and nothing is read while nobody asks.
+ * Statuses follow the chain's own clock, which keeps a pinned local fork consistent with the prices it has.
  */
 export class ReferencePrices extends Context.Service<ReferencePrices, {
   readonly all: Effect.Effect<ReadonlyMap<StockSymbol, ReferencePrice>, ChainError>
@@ -35,7 +35,8 @@ export class ReferencePrices extends Context.Service<ReferencePrices, {
             symbol,
             price: Price.make(feed.price),
             updatedAt,
-            status: priceStatus(status, updatedAt)
+            // A price source says when its market is closed; a Chainlink feed's follows the calendar.
+            status: feed.marketOpen === false ? "paused" : priceStatus(status, updatedAt)
           })
         ]
       }))

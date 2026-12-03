@@ -33,7 +33,7 @@ export interface Landing {
   readonly logIndex: number
 }
 
-/** A USDC transfer into one of the accounts. */
+/** A USDC transfer into one of the accounts, its amount in the app's units. */
 export interface TransferIn extends Landing {
   readonly from: Address
   readonly to: Address
