@@ -1,5 +1,5 @@
 // What a tool row says: each tool in words, while it runs and once it's done.
-import { RESEARCH_TOOL } from "@bluechip/domain/tools/Toolkit"
+import { RESEARCH_TOOL, TOOL_SEARCH } from "@bluechip/domain/tools/Toolkit"
 import * as Predicate from "effect/Predicate"
 import type { ToolRow } from "./thread.ts"
 
@@ -41,7 +41,8 @@ const LABELS: Readonly<Record<string, readonly [running: string, done: string]>>
   getStockPerformance: ["Reading the stock's results", "Read the stock's results"],
   getAgentPerformance: ["Reading the agent's results", "Read the agent's results"],
   getAutomationPerformance: ["Reading the automation's results", "Read the automation's results"],
-  [RESEARCH_TOOL]: ["Searching the web", "Searched the web"]
+  [RESEARCH_TOOL]: ["Searching the web", "Searched the web"],
+  [TOOL_SEARCH]: ["Finding the right tool", "Found the right tool"]
 }
 
 const FALLBACK = ["Working on it", "Done"] as const

@@ -89,3 +89,13 @@ export const BluechipToolkit = Toolkit.merge(CoreToolkit, PerformanceToolkit, Ac
  * @since 0.0.0
  */
 export const RESEARCH_TOOL = "AnthropicWebSearch"
+
+/**
+ * The name the server gives Anthropic's tool search (`AnthropicTool.ToolSearchBM25_20251119`), which finds the tools it
+ * sends deferred.
+ *
+ * @stability unstable
+ * @category toolkits
+ * @since 0.0.0
+ */
+export const TOOL_SEARCH = "AnthropicToolSearchBM25"

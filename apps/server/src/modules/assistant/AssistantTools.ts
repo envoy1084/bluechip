@@ -28,6 +28,7 @@ import { applyPatch, draftAgentSpec, type PatchedSpec, type SpecDraft } from "@b
 import { BluechipToolkit, CoreToolkit } from "@bluechip/domain/tools/Toolkit"
 import type { ProposedTrade } from "@bluechip/domain/tools/TradeTools"
 import * as AnthropicTool from "@effect/ai-anthropic/AnthropicTool"
+import type * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -57,13 +58,24 @@ import { AccountToolsLive } from "./AccountTools.ts"
 import { Cards } from "./Cards.ts"
 import { PerformanceToolsLive } from "./PerformanceTools.ts"
 
+// The tools few turns use whose schemas are most of the catalog (an automation's every trigger, condition and action,
+// an agent's every rule): sent deferred, so a turn reads them only once tool search finds them.
+const deferred = <T extends Tool.Any>(tool: T): T => tool.annotate(AnthropicTool.DeferLoading, true) as T
+
 /**
- * The toolkit the assistant runs: bluechip's tools and Anthropic's web search (`research`), which Anthropic runs and
- * whose results are untrusted text.
+ * The toolkit the assistant runs: bluechip's tools, the largest deferred behind Anthropic's tool search, and Anthropic's
+ * web search (`research`), which Anthropic runs and whose results are untrusted text.
  */
 export const AssistantToolkit = Toolkit.merge(
   BluechipToolkit,
-  Toolkit.make(AnthropicTool.WebSearch_20250305({ maxUses: 3 }))
+  Toolkit.make(
+    deferred(BluechipToolkit.tools.createAutomation),
+    deferred(BluechipToolkit.tools.checkAgentSpec),
+    deferred(BluechipToolkit.tools.saveTemplate),
+    deferred(BluechipToolkit.tools.draftAgent),
+    deferred(BluechipToolkit.tools.changeAgentPolicies)
+  ),
+  Toolkit.make(AnthropicTool.WebSearch_20250305({ maxUses: 3 }), AnthropicTool.ToolSearchBM25_20251119())
 )
 
 type Failure =
