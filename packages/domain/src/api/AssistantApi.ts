@@ -24,9 +24,9 @@ import { Page, PageQuery } from "../Page.ts"
  * bluechip's records. `resume` entries (`interruptId` a card's id) confirm (`resolved`) or dismiss (`cancelled`) cards
  * before the turn. The run streams AG-UI events: text, tool calls and results, and each card as a `CUSTOM` event
  * (`CardEvent`). It ends with `RUN_FINISHED` (its outcome an `interrupt` listing the cards waiting for you) or
- * `RUN_ERROR`. A thread that isn't yours, a run already going in it, or no new message is `400`; a new message past the
- * plan's turns for today is `LimitReached` (each run counts once, by its `runId`), and one while bluechip has switched
- * the assistant off is `Paused`. None of them stores the message.
+ * `RUN_ERROR`. A thread that isn't yours, a run already going in it, or no new message is `400`, and a message while
+ * bluechip has switched the assistant off is `Paused`; neither stores the message. A day's spending used up ends the
+ * turn with a notice card.
  *
  * @stability unstable
  * @category groups
@@ -57,8 +57,8 @@ export class AssistantApi extends HttpApiGroup.make("assistant").add(
     success: Schema.Void,
     error: NotFound
   }),
-  // `AgUiServer.endpoint`'s run, with the refusals before it starts: the plan's turns for today used
-  // (`assistant.turnsPerDay`), or bluechip's `assistant` switch off.
+  // `AgUiServer.endpoint`'s run, with the refusal before it starts: bluechip's `assistant` switch off. A day's spending
+  // used up (`assistant.usdPerDay`) ends the turn with a notice instead.
   HttpApiEndpoint.post("run", "/assistant/run", {
     payload: AgUiSchema.RunAgentInput,
     success: HttpApiSchema.WithHeaders(

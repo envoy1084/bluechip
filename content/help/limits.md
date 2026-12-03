@@ -6,15 +6,19 @@ In Settings, See your plan opens Your plan: what your plan includes, and how muc
 and this month. Free, which everyone starts on, includes:
 
 - 2 agents and 5 active automations, with an automation at most every hour.
-- 50 agent trades a day and 24 automation runs a day.
+- 24 automation runs a day.
 - 20 agent locks, changes and renewals a month.
 - $1 of sponsored gas a month.
-- 30 assistant replies and $0.15 of assistant spending a day, 100 memories and chats kept for 30 days.
+- $0.15 of assistant spending a day on its quick model, 100 memories and chats kept for 90 days.
 - 2 exports a month.
 - Telegram.
 
-Plus and Pro raise each of these and lower bluechip's fee on each trade. Fees and plans compares them, and the pricing
-page lists every figure.
+Plus and Pro raise each of these and lower bluechip's fee on each trade. Their assistant runs on its standard model,
+and you can pick the quick one for a message in the box you type in, or for every message in Settings, under Assistant
+model. Fees and plans compares them, and the pricing page lists every figure.
+
+Every plan's agents may send up to 500 trades a day between them, a limit there to stop a runaway agent rather than one
+you're meant to reach. A sale an automation makes to protect you, such as a stop loss, never counts against it.
 
 Your own trades are never limited, and neither is anything that keeps you safe: pausing or removing an agent, cancelling
 a recovery, signing in and reading your own money.
@@ -34,9 +38,9 @@ The Plan limit reached notification tells you too, in the app.
 - Agents and active automations are counted as you have them: removing an agent, or pausing an automation, makes room.
 - An automation's wait between runs is checked when you save it: sooner than your plan allows (an hour on Free), it isn't saved. A schedule runs at
   most once a day, so any wait suits it.
-- Agent trades, automation runs, assistant replies and exports are counted as they happen. A message to the assistant
-  past the day's replies isn't sent, and sending the same message again doesn't count twice. An automation run that your
-  plan's limit skips shows in its runs with the limit's words.
+- Agent trades, automation runs, assistant spending and exports are counted as they happen. Once the day's assistant
+  spending is used, a new message isn't sent. An automation run that your plan's limit skips shows in its runs with the
+  limit's words.
 - Locking, changing or renewing an agent counts against the month's agent locks. Removing one never does.
 - Sponsored gas counts what everything bluechip sponsors for you really cost. Gas explains it.
 

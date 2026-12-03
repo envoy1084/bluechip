@@ -1,4 +1,5 @@
 import { Devnet } from "@bluechip/devnet/Devnet"
+import { AutomationDraft } from "@bluechip/domain/automations/Automation"
 import { assert, describe, layer } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -73,6 +74,53 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_automation
 
         // Your own sale waits for your Face ID: the run asked, nothing counted against the day.
         assert.deepStrictEqual(detail.runs.map((run) => [run.outcome, run.skip]), [["asked", null]])
+      }))
+
+    it.effect("an agent's sale with the day's agent trades used up: proposed, counting nothing", () =>
+      Effect.gen(function*() {
+        const users = yield* TestUsers
+        const user = yield* users.make
+        const admin = yield* users.admin("admin")
+        yield* admin.client.admin.setOverride({
+          params: { id: user.id },
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            key: "intents.agentPerDay",
+            value: 0,
+            until: null,
+            reason: "No agent trades for this test"
+          }
+        })
+        const lock = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Guard" as never, template: null, spec: nvdaAgent }
+        })
+        yield* user.client.agents.confirm({
+          params: { id: lock.id },
+          payload: { credential: user.passkey.assert(lock.options["challenge"] as string) }
+        })
+        yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
+          Effect.repeat({
+            until: (agent) => agent.status === "active",
+            schedule: Schedule.spaced("250 millis"),
+            times: 40
+          })
+        )
+        yield* (yield* Devnet).fund(user.account, "NVDA", 10_000_000n)
+        const automation = yield* user.client.automations.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            draft: new AutomationDraft({ ...morningSale, agentId: lock.agent.id })
+          }
+        })
+
+        yield* (yield* AutomationRunner).fire(automation.id, "guard:1", scheduleFired)
+        const detail = yield* user.client.automations.automation({ params: { id: automation.id } })
+        const plan = yield* user.client.plans.mine()
+        const intent = yield* user.client.intents.intent({ params: { id: detail.runs[0]!.intentIds[0]! } })
+
+        assert.deepStrictEqual(detail.runs.map((run) => run.outcome), ["proposed"])
+        assert.notStrictEqual(intent.decision?._tag, "Limited")
+        assert.deepStrictEqual(plan.meters.find((meter) => meter.meter === "intents.agent")?.used ?? 0, 0)
       }))
 
     it.effect("its agent paused: skipped, naming the agent", () =>

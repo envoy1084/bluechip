@@ -149,6 +149,8 @@ export type IntentInput = {
   readonly ask?: boolean | undefined
   /** One of several trades planned together, and the operation of the plan it goes out in. */
   readonly batch?: { readonly id: string; readonly wave: number } | undefined
+  /** A sale that protects what's held (a stop-loss, a floor): never counted against the day's agent trades. */
+  readonly protective?: boolean | undefined
 }
 
 /** An intent as the API returns it. */

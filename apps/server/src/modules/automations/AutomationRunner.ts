@@ -201,7 +201,8 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
                 source: "automation",
                 sourceId: runId,
                 ask: asking,
-                batch: legs.length > 1 ? { id: runId, wave } : undefined
+                batch: legs.length > 1 ? { id: runId, wave } : undefined,
+                protective: isProtective(row.action)
               })
             )
           }

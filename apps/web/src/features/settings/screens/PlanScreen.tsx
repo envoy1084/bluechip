@@ -74,7 +74,7 @@ export function PlanScreen() {
             ))}
           </div>
         )}
-      <UsageList items={usageItems(plan.value, timeZone)} />
+      <UsageList items={usageItems(plan.value, timeZone, { guards: false })} />
       <GasSection />
     </AppPage>
   )

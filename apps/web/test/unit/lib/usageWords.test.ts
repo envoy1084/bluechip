@@ -88,4 +88,24 @@ describe("usageItems", () => {
       []
     )
   })
+
+  it("your own page: a guard's meter left out", () => {
+    const meters = [
+      new MeterUsage({
+        meter: "intents.agent",
+        used: 3,
+        limit: 500,
+        resetsAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z")
+      }),
+      new MeterUsage({ meter: "exports", used: 1, limit: 2, resetsAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z") })
+    ]
+
+    const items = usageItems(
+      new PlanUsage({ plan: "free", version: 1, entitlements: FREE_PLAN.entitlements, overrides: [], meters }),
+      "UTC",
+      { guards: false }
+    )
+
+    assert.deepStrictEqual(items.map((item) => item.id), ["exports"])
+  })
 })

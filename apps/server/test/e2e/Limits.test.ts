@@ -2,7 +2,6 @@ import { AutomationDraft } from "@bluechip/domain/automations/Automation"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Stream from "effect/Stream"
 import { morningNote, nvdaDropNote } from "../fixtures/Automations.ts"
 import { nvdaAgent } from "../fixtures/Specs.ts"
 import { TestModels } from "../utils/TestModels.ts"
@@ -175,71 +174,6 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
 
         assert.deepStrictEqual(refused._tag === "LimitReached" && refused.key, "automations.minInterval")
         assert.strictEqual(kept.automation.settings.cooldownMinutes, 60)
-      }))
-  })
-
-  describe("POST /api/assistant/run", () => {
-    it.effect("a second message past a plan of one turn a day: refused, not stored", () =>
-      Effect.gen(function*() {
-        const users = yield* TestUsers
-        const user = yield* users.make
-        const admin = yield* users.admin("admin")
-        yield* admin.client.admin.setOverride({
-          params: { id: user.id },
-          payload: {
-            requestId: crypto.randomUUID() as never,
-            key: "assistant.turnsPerDay",
-            value: 1,
-            until: null,
-            reason: "One reply a day"
-          }
-        })
-        const conversation = yield* user.client.assistant.startConversation({ payload: { agentId: null } })
-        const input = (runId: string, text: string) => ({
-          threadId: conversation.id,
-          runId,
-          messages: [{ id: crypto.randomUUID(), role: "user" as const, content: text }],
-          tools: [],
-          context: []
-        })
-        const first = yield* user.client.assistant.run({ payload: input(crypto.randomUUID(), "Hello") })
-        yield* Stream.runDrain(first.body)
-
-        const refused = yield* user.client.assistant.run({ payload: input(crypto.randomUUID(), "Again") }).pipe(
-          Effect.flip
-        )
-        const thread = yield* user.client.assistant.conversation({ params: { id: conversation.id } })
-        const plan = yield* user.client.plans.mine()
-
-        assert.deepStrictEqual(refused._tag === "LimitReached" && [refused.key, refused.limit, refused.used], [
-          "assistant.turnsPerDay",
-          1,
-          1
-        ])
-        assert.deepStrictEqual(
-          thread.messages.filter((message) => message.role === "user").length,
-          1
-        )
-        assert.strictEqual(plan.meters.find((meter) => meter.meter === "assistant.turns")?.used, 1)
-      }))
-
-    it.effect("a run sent again with its id: each message counted", () =>
-      Effect.gen(function*() {
-        const user = yield* (yield* TestUsers).make
-        const conversation = yield* user.client.assistant.startConversation({ payload: { agentId: null } })
-        const input = {
-          threadId: conversation.id,
-          runId: crypto.randomUUID(),
-          messages: [{ id: crypto.randomUUID(), role: "user" as const, content: "Hello" }],
-          tools: [],
-          context: []
-        }
-
-        yield* Stream.runDrain((yield* user.client.assistant.run({ payload: input })).body)
-        yield* Stream.runDrain((yield* user.client.assistant.run({ payload: input })).body)
-        const plan = yield* user.client.plans.mine()
-
-        assert.strictEqual(plan.meters.find((meter) => meter.meter === "assistant.turns")?.used, 2)
       }))
   })
 })

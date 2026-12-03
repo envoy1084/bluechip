@@ -19,7 +19,7 @@ describe("planIncludes", () => {
         "Sponsored gas, or gas from your cash",
         "100 memories",
         "Telegram",
-        "Chats kept for 30 days",
+        "Chats kept for 90 days",
         "The assistant's quick model"
       ]
     )
@@ -51,7 +51,7 @@ describe("planIncludes", () => {
         "Automations as often as every minute",
         "Gas from your cash",
         "1 memory",
-        "Chats kept for 30 days",
+        "Chats kept for 90 days",
         "The assistant's quick model"
       ]
     )

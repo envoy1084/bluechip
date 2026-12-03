@@ -32,7 +32,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_history"))
         yield* db.insert(usageEvents).values([1, 2, 3].map((n) => ({
           id: crypto.randomUUID(),
           userId: user.id as `user_${string}`,
-          meter: "assistant.turns" as const,
+          meter: "assistant.usd" as const,
           quantity: 1,
           fact: `old-${n}`,
           period: "2021-03-01",

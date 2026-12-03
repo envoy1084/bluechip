@@ -3,7 +3,7 @@
 // for itself. Every figure is the domain's (`ENTITLEMENTS`, `PRICES`, `feeOn`, `savingsOf`, `breakEven`).
 import type { PaidPlan } from "@bluechip/domain/billing/Billing"
 import { Usdc } from "@bluechip/domain/market/Units"
-import { type EntitlementKey, ENTITLEMENTS, type EntitlementValue } from "@bluechip/domain/plans/Entitlements"
+import { type EntitlementKey, ENTITLEMENTS, type EntitlementValue, GUARDS } from "@bluechip/domain/plans/Entitlements"
 import type { PlanName } from "@bluechip/domain/plans/Plan"
 import { type BillingPeriod, PRICES } from "@bluechip/domain/plans/Prices"
 import { breakEven, feeOn, savingsOf } from "@bluechip/domain/trading/Fees"
@@ -82,9 +82,6 @@ export const offerValueText = (key: EntitlementKey, value: EntitlementValue): st
   }
 }
 
-// What the comparison leaves out: the request rate is the same everywhere and nobody feels it.
-const UNCOMPARED: ReadonlySet<EntitlementKey> = new Set(["rate.class"])
-
 /** One line of the comparison: what it is, and its value on each plan. */
 export interface ComparisonRow {
   readonly key: EntitlementKey
@@ -94,7 +91,7 @@ export interface ComparisonRow {
 
 /** Every entitlement in the catalog's order, as the comparison table shows it. */
 export const comparisonRows = (): ReadonlyArray<ComparisonRow> =>
-  (Object.keys(ENTITLEMENTS) as ReadonlyArray<EntitlementKey>).filter((key) => !UNCOMPARED.has(key)).map((key) => ({
+  (Object.keys(ENTITLEMENTS) as ReadonlyArray<EntitlementKey>).filter((key) => !GUARDS.has(key)).map((key) => ({
     key,
     label: key === "automations.minInterval" ? "How often an automation may run" : entitlementLabel(key),
     values: {
@@ -107,7 +104,7 @@ export const comparisonRows = (): ReadonlyArray<ComparisonRow> =>
 const count = (value: number, one: string, many: string) =>
   `${value.toLocaleString("en-US")} ${value === 1 ? one : many}`
 
-/** A plan's card in a few lines, from the catalog: its agents, automations, trades, gas and assistant. */
+/** A plan's card in a few lines, from the catalog: its agents, automations, gas and assistant. */
 export const planHighlights = (plan: PlanName): ReadonlyArray<string> => {
   const of = <K extends EntitlementKey>(key: K) => ENTITLEMENTS[key][plan] as number
   return [
@@ -115,11 +112,10 @@ export const planHighlights = (plan: PlanName): ReadonlyArray<string> => {
     `${count(of("automations.maxActive"), "active automation", "active automations")}, ${
       offerValueText("automations.minInterval", of("automations.minInterval")).toLowerCase()
     } at most`,
-    `${count(of("intents.agentPerDay"), "agent trade", "agent trades")} a day`,
     `${formatMoney(of("gas.sponsoredUsdPerMonth"))} of sponsored gas a month`,
-    `${count(of("assistant.turnsPerDay"), "assistant reply", "assistant replies")} a day, its ${
-      MODELS[ENTITLEMENTS["assistant.model"][plan]]!.toLowerCase()
-    } model`
+    ENTITLEMENTS["assistant.model"][plan] === "standard" ?
+      "The assistant on its standard model, or its quick one when you pick it" :
+      "The assistant on its quick model"
   ]
 }
 

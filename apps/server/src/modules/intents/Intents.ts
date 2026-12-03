@@ -271,9 +271,9 @@ export class Intents extends Context.Service<Intents, {
       const propose = Effect.fn("Intents.propose")(function*(owner: Owner, input: IntentInput) {
         const { row } = yield* store.insert(owner, input)
 
-        // An agent's intent counts against the plan's day, once per intent (its fact is its dedupe key); past the
-        // limit it stays, decided `Limited`, so the run says why nothing traded.
-        if (input.agentId !== null && row.status === "proposed") {
+        // An agent's intent counts against the day's ceiling, once per intent (its fact is its dedupe key); past it the
+        // intent stays, decided `Limited`, so the run says why nothing traded. A protective sale never counts.
+        if (input.agentId !== null && row.status === "proposed" && input.protective !== true) {
           const counted = yield* entitlements.consume(owner.id, "intents.agent", 1, {
             fact: input.dedupeKey ?? `request:${input.requestId}`
           }).pipe(Effect.result)

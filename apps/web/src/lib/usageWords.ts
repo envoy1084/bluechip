@@ -1,6 +1,6 @@
 // A plan's usage in words, for the usage page and the admin console: each meter's name, its limit, and when it starts
 // again in the viewer's time.
-import { ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
+import { ENTITLEMENTS, GUARDS } from "@bluechip/domain/plans/Entitlements"
 import { METERS, type MeterUsage } from "@bluechip/domain/plans/Meters"
 import type { PlanName } from "@bluechip/domain/plans/Plan"
 import type { PlanUsage } from "@bluechip/domain/plans/Usage"
@@ -19,16 +19,23 @@ const METER_LABELS: Readonly<Record<MeterUsage["meter"], string>> = {
   "intents.agent": "Agent trades",
   "sessions.installs": "Agent locks and renewals",
   "assistant.usd": "Assistant spending",
-  "assistant.turns": "Assistant replies",
   exports: "Exports"
 }
 
 /**
  * Every meter as the usage list shows it. A daily meter resets at a time ("05:30 your time"), a monthly one on a day
- * ("Tue 1 Dec, 05:30 your time"); a meter with no limit counts by the month.
+ * ("Tue 1 Dec, 05:30 your time"); a meter with no limit counts by the month. Your own page leaves out the meters of
+ * guards (`guards: false`), which no plan offers; the admin console shows them.
  */
-export const usageItems = (usage: PlanUsage, timeZone: string): ReadonlyArray<UsageItem> =>
-  usage.meters.map((meter) => {
+export const usageItems = (
+  usage: PlanUsage,
+  timeZone: string,
+  { guards = true }: { readonly guards?: boolean } = {}
+): ReadonlyArray<UsageItem> =>
+  usage.meters.filter((meter) => {
+    const { limit } = METERS[meter.meter]
+    return guards || limit === null || !GUARDS.has(limit)
+  }).map((meter) => {
     const { limit, unit } = METERS[meter.meter]
     const period = limit === null ? "month" : ENTITLEMENTS[limit].period ?? "month"
     const resetsAt = DateTime.toDateUtc(meter.resetsAt)

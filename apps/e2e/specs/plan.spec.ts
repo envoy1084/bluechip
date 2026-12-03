@@ -18,7 +18,7 @@ test.describe("your plan", () => {
       "Sponsored gas, or gas from your cash",
       "100 memories",
       "Telegram",
-      "Chats kept for 30 days",
+      "Chats kept for 90 days",
       "The assistant's quick model"
     ])
     await expect(plan).toContainText("You're on Free.")

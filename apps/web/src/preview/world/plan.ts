@@ -42,7 +42,6 @@ const NOTHING: Readonly<Record<Meter, number>> = {
   "intents.agent": 0,
   "sessions.installs": 0,
   "assistant.usd": 0,
-  "assistant.turns": 0,
   exports: 0
 }
 
@@ -50,9 +49,9 @@ const NOTHING: Readonly<Record<Meter, number>> = {
 // month's sponsored gas, so their trades this month pay in USDC.
 const EXTRA: Readonly<Record<ScenarioId, Partial<Record<Meter, number>>>> = {
   newPerson: {},
-  starter: { "gas.sponsoredUsd": 0.06, "sessions.installs": 1, "assistant.usd": 0.04, "assistant.turns": 6 },
-  typical: { "gas.sponsoredUsd": 0.31, "sessions.installs": 3, "assistant.usd": 0.18, "assistant.turns": 14 },
-  heavy: { "gas.sponsoredUsd": 2, "sessions.installs": 6, "assistant.usd": 0.94, "assistant.turns": 61 }
+  starter: { "gas.sponsoredUsd": 0.06, "sessions.installs": 1, "assistant.usd": 0.04 },
+  typical: { "gas.sponsoredUsd": 0.31, "sessions.installs": 3, "assistant.usd": 0.18 },
+  heavy: { "gas.sponsoredUsd": 2, "sessions.installs": 6, "assistant.usd": 0.94 }
 }
 
 const GAS_MODES: Readonly<Record<ScenarioId, GasMode>> = {

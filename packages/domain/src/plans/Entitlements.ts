@@ -80,7 +80,6 @@ export interface Entitlement {
     | "intents"
     | "usd"
     | "installs"
-    | "turns"
     | "memories"
     | "exports"
     | "seconds"
@@ -137,9 +136,9 @@ export const ENTITLEMENTS = {
     unit: "intents",
     period: "day",
     noun: "agent trades",
-    free: 50,
-    plus: 200,
-    pro: 1_000
+    free: 500,
+    plus: 500,
+    pro: 500
   },
   "gas.sponsoredUsdPerMonth": {
     kind: "meter",
@@ -174,17 +173,8 @@ export const ENTITLEMENTS = {
     period: "day",
     noun: "assistant spending",
     free: 0.15,
-    plus: 1,
-    pro: 3
-  },
-  "assistant.turnsPerDay": {
-    kind: "meter",
-    unit: "turns",
-    period: "day",
-    noun: "assistant replies",
-    free: 30,
-    plus: 150,
-    pro: 500
+    plus: 0.1,
+    pro: 0.32
   },
   "assistant.model": {
     kind: "name",
@@ -212,7 +202,7 @@ export const ENTITLEMENTS = {
     unit: "days",
     period: null,
     noun: "chat history",
-    free: 30,
+    free: 90,
     plus: 365,
     pro: 36_500
   },
@@ -256,3 +246,22 @@ export type EntitlementKey = typeof EntitlementKey.Type
  * @since 0.0.0
  */
 export const entitlementOf = (key: EntitlementKey): Entitlement => ENTITLEMENTS[key]
+
+/**
+ * Guards: limits the same on every plan, there against abuse rather than offered. They're enforced like any other
+ * (and admins see them), but a plan's page, the pricing page and its comparison leave them out.
+ *
+ * **Example** (Agent trades a day are a guard)
+ *
+ * ```ts import.meta.vitest
+ * import { GUARDS } from "@bluechip/domain/plans/Entitlements"
+ *
+ * GUARDS.has("intents.agentPerDay") // => true
+ * GUARDS.has("agents.max") // => false
+ * ```
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const GUARDS: ReadonlySet<EntitlementKey> = new Set<EntitlementKey>(["intents.agentPerDay", "rate.class"])

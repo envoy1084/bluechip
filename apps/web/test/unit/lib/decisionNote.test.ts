@@ -33,15 +33,14 @@ describe("decisionNote", () => {
       decision: {
         _tag: "Limited",
         key: "intents.agentPerDay",
-        limit: 100,
+        limit: 500,
         resetsAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z")
       },
       expected: {
         _tag: "Limited",
         title: "No more agent trades today",
-        text: "Your plan's limit of 100 agent trades a day is reached.",
-        resetsAt: "00:00 your time",
-        lift: "Plus allows 200 agent trades a day."
+        text: "Your plan's limit of 500 agent trades a day is reached.",
+        resetsAt: "00:00 your time"
       }
     },
     {

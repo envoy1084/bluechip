@@ -2,7 +2,7 @@
 // when it frees up in the viewer's time. The sentence is the domain's `limitSentence` for meters and counts.
 import type { LimitReached } from "@bluechip/domain/Errors"
 import type { Decision } from "@bluechip/domain/intents/Intent"
-import { type EntitlementKey, entitlementOf } from "@bluechip/domain/plans/Entitlements"
+import { type EntitlementKey, entitlementOf, GUARDS } from "@bluechip/domain/plans/Entitlements"
 import { limitSentence } from "@bluechip/domain/plans/Limits"
 import * as DateTime from "effect/DateTime"
 import { localTimeZone, yourDateTime, yourTime } from "./localTime.ts"
@@ -22,7 +22,6 @@ export const LIMIT_TITLES: Readonly<Record<EntitlementKey, string>> = {
   "gas.modes": "That gas setting isn't on your plan",
   "sessions.installsPerMonth": "No more agent locks this month",
   "assistant.usdPerDay": "The assistant is done for today",
-  "assistant.turnsPerDay": "The assistant is done for today",
   "memory.maxItems": "No room for more memories",
   "channels.telegram": "Telegram isn't on your plan",
   "exports.perMonth": "No more exports this month",
@@ -66,9 +65,10 @@ export const limitResetText = (limit: Pick<Limit, "key" | "resetsAt">, timeZone 
 
 /**
  * The smallest plan that allows more than `limit`, in a sentence: "Plus allows 5 agents.", "Pro runs an automation
- * every minute at most."; `undefined` when no plan does.
+ * every minute at most."; `undefined` when no plan does, or for a guard, which no plan offers more of.
  */
 export const liftText = (limit: Pick<Limit, "key" | "limit">): string | undefined => {
+  if (GUARDS.has(limit.key)) return undefined
   const plan = planThatLifts(limit.key, limit.limit)
   if (plan === null) return undefined
 

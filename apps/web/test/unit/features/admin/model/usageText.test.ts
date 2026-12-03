@@ -24,7 +24,7 @@ describe("planIncludes", () => {
         "Assistant model: small",
         "Memories: 100",
         "Telegram: On",
-        "Chat history: 30 days",
+        "Chat history: 90 days",
         "Request rate: standard"
       ]
     )

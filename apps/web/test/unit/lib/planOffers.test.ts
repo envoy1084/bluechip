@@ -101,9 +101,8 @@ describe("planHighlights", () => {
     assert.deepStrictEqual(planHighlights("plus"), [
       "5 agents",
       "25 active automations, every 5 minutes at most",
-      "200 agent trades a day",
       "$5.00 of sponsored gas a month",
-      "150 assistant replies a day, its standard model"
+      "The assistant on its standard model, or its quick one when you pick it"
     ])
   })
 })

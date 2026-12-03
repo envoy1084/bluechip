@@ -27,7 +27,6 @@ describe("LIMIT_TITLES", () => {
       "gas.modes": "That gas setting isn't on your plan",
       "sessions.installsPerMonth": "No more agent locks this month",
       "assistant.usdPerDay": "The assistant is done for today",
-      "assistant.turnsPerDay": "The assistant is done for today",
       "memory.maxItems": "No room for more memories",
       "channels.telegram": "Telegram isn't on your plan",
       "exports.perMonth": "No more exports this month",
@@ -107,19 +106,19 @@ describe("limitNotice", () => {
   it("a meter with its reset", () => {
     const notice = limitNotice(
       {
-        key: "assistant.turnsPerDay",
-        limit: 100,
-        used: 100,
+        key: "automations.runsPerDay",
+        limit: 24,
+        used: 24,
         resetsAt: DateTime.makeUnsafe("2026-12-01T00:00:00Z")
       },
       "UTC"
     )
 
     assert.deepStrictEqual(notice, {
-      title: "The assistant is done for today",
-      text: "You've used your 100 assistant replies today.",
+      title: "No more automation runs today",
+      text: "You've used your 24 automation runs today.",
       resetsAt: "00:00 your time",
-      lift: "Plus allows 150 assistant replies a day."
+      lift: "Plus allows 200 automation runs a day."
     })
   })
 
