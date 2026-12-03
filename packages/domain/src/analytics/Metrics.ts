@@ -82,6 +82,7 @@ export const BUSINESS_METRICS: ReadonlyArray<MetricInfo> = [
   counter("bluechip.deposits", "{deposit}", ["network"]),
   counter("bluechip.deposits.value", "USD", ["network"]),
   counter("bluechip.withdrawals", "{withdrawal}", ["outcome"]),
+  counter("bluechip.billing.payments", "{payment}", ["plan", "outcome"]),
   counter("bluechip.withdrawals.value", "USD", ["outcome"]),
   counter("bluechip.faucet.mints", "{mint}", ["outcome"]),
   counter("bluechip.faucet.value", "USD"),

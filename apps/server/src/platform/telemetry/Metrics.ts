@@ -247,6 +247,10 @@ export const ExportsCreated = counter("bluechip.exports.created", "{export}", "E
 export const Deposits = counter("bluechip.deposits", "{deposit}", "USDC deposits seen", ["network"])
 export const DepositsValue = counter("bluechip.deposits.value", "USD", "Dollars deposited", ["network"])
 export const Withdrawals = counter("bluechip.withdrawals", "{withdrawal}", "Withdrawals", ["outcome"])
+export const PaymentsMetric = counter("bluechip.billing.payments", "{payment}", "Plan payments, paid or failed", [
+  "plan",
+  "outcome"
+])
 export const WithdrawalsValue = counter("bluechip.withdrawals.value", "USD", "Dollars withdrawn", ["outcome"])
 export const FaucetMints = counter("bluechip.faucet.mints", "{mint}", "Paper money faucet requests", ["outcome"])
 export const FaucetValue = counter("bluechip.faucet.value", "USD", "Paper dollars minted")

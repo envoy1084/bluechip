@@ -1,0 +1,125 @@
+import { Devnet } from "@bluechip/devnet/Devnet"
+import { InsufficientCash } from "@bluechip/domain/Errors"
+import { Usdc } from "@bluechip/domain/market/Units"
+import { assert, describe, layer } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Schedule from "effect/Schedule"
+import { TestServer } from "../utils/TestServer.ts"
+import { TestUsers } from "../utils/TestUsers.ts"
+
+layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_billing"))), {
+  excludeTestServices: true, // Payments land on the devnet on the real clock.
+  timeout: "90 seconds"
+})("paying for a plan", (it) => {
+  describe("POST /api/billing/checkout, then POST /api/billing/checkout/:id/confirm", () => {
+    it.effect("Plus for a month with Face ID: paid, and the plan is Plus at once", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* (yield* Devnet).fund(user.account, "USDC", 50_000_000n)
+
+        const checkout = yield* user.client.billing.checkout({
+          payload: { requestId: crypto.randomUUID() as never, plan: "plus", period: "month" }
+        })
+        yield* user.client.billing.confirm({
+          params: { id: checkout.id },
+          payload: { credential: user.passkey.assert(checkout.options["challenge"] as string) }
+        })
+        const billing = yield* user.client.billing.mine().pipe(
+          Effect.repeat({
+            until: (current) => current.payments[0]?.status !== "pending",
+            schedule: Schedule.spaced("250 millis"),
+            times: 80
+          })
+        )
+        const plan = yield* user.client.plans.mine()
+
+        assert.deepStrictEqual([checkout.price, checkout.credit, checkout.amount], [9_000_000n, 0n, 9_000_000n])
+        assert.deepStrictEqual(
+          [billing.plan, billing.payments.map((payment) => payment.status), plan.entitlements["agents.max"]],
+          ["plus", ["paid"], 5]
+        )
+      }))
+
+    it.effect("Pro during Plus: the unused part of Plus credited, Pro at once", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* (yield* Devnet).fund(user.account, "USDC", 50_000_000n)
+        const settled = user.client.billing.mine().pipe(
+          Effect.repeat({
+            until: (current) => current.payments.every((payment) => payment.status !== "pending"),
+            schedule: Schedule.spaced("250 millis"),
+            times: 80
+          })
+        )
+        for (const plan of ["plus", "pro"] as const) {
+          const checkout = yield* user.client.billing.checkout({
+            payload: { requestId: crypto.randomUUID() as never, plan, period: "month" }
+          })
+          yield* user.client.billing.confirm({
+            params: { id: checkout.id },
+            payload: { credential: user.passkey.assert(checkout.options["challenge"] as string) }
+          })
+          yield* settled
+        }
+
+        const billing = yield* settled
+        const [pro] = billing.payments
+
+        // Plus was paid seconds ago: nearly all of its $9 comes off Pro's $29.
+        assert.deepStrictEqual([billing.plan, pro!.plan, pro!.credit > 8_990_000n], ["pro", "pro", true])
+        assert.strictEqual(pro!.amount, Usdc.make(29_000_000n - pro!.credit))
+      }))
+
+    it.effect("Plus during Pro: Pro stays, Plus starts when Pro ends", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* (yield* Devnet).fund(user.account, "USDC", 50_000_000n)
+        const settled = user.client.billing.mine().pipe(
+          Effect.repeat({
+            until: (current) => current.payments.every((payment) => payment.status !== "pending"),
+            schedule: Schedule.spaced("250 millis"),
+            times: 80
+          })
+        )
+        for (const plan of ["pro", "plus"] as const) {
+          const checkout = yield* user.client.billing.checkout({
+            payload: { requestId: crypto.randomUUID() as never, plan, period: "month" }
+          })
+          yield* user.client.billing.confirm({
+            params: { id: checkout.id },
+            payload: { credential: user.passkey.assert(checkout.options["challenge"] as string) }
+          })
+          yield* settled
+        }
+
+        const billing = yield* settled
+
+        assert.deepStrictEqual([billing.plan, billing.next?.plan, billing.next?.from], ["pro", "plus", billing.until])
+      }))
+
+    it.effect("the same request id twice: the same checkout", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* (yield* Devnet).fund(user.account, "USDC", 50_000_000n)
+        const requestId = crypto.randomUUID() as never
+
+        const first = yield* user.client.billing.checkout({ payload: { requestId, plan: "pro", period: "month" } })
+        const second = yield* user.client.billing.checkout({ payload: { requestId, plan: "pro", period: "month" } })
+
+        assert.strictEqual(second.id, first.id)
+      }))
+
+    it.effect("Pro for a year with $10 in the account: refused, nothing prepared", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* (yield* Devnet).fund(user.account, "USDC", 10_000_000n)
+
+        const refused = yield* user.client.billing.checkout({
+          payload: { requestId: crypto.randomUUID() as never, plan: "pro", period: "year" }
+        }).pipe(Effect.flip)
+
+        assert.deepStrictEqual(refused, new InsufficientCash({ available: Usdc.make(10_000_000n) }))
+      }))
+  })
+})

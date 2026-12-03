@@ -61,6 +61,17 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("withdrawal_sent", { usd_bucket: UsdBucket }),
   Schema.TaggedStruct("withdrawal_failed", { usd_bucket: UsdBucket, reason: Schema.String }),
   Schema.TaggedStruct("faucet_minted", { usd: Usd }),
+  // Plans: a payment landed (its plan, how long and what it cost), a larger plan began, a paid plan ran out.
+  Schema.TaggedStruct("plan_paid", {
+    plan: Schema.Literals(["plus", "pro"]),
+    period: Schema.Literals(["month", "year"]),
+    usd: Usd
+  }),
+  Schema.TaggedStruct("plan_upgraded", {
+    from: Schema.Literals(["free", "plus", "pro"]),
+    to: Schema.Literals(["plus", "pro"])
+  }),
+  Schema.TaggedStruct("plan_lapsed", { plan: Schema.Literals(["plus", "pro"]) }),
   Schema.TaggedStruct("faucet_refused", { usd: Usd, reason: Schema.Literals(["daily_limit", "failed"]) }),
 
   // Market and trading

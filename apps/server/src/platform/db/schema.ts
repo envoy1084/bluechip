@@ -14,6 +14,7 @@ export {
   newsItems,
   portfolioDue
 } from "../../modules/automations/tables.ts"
+export { billingPayments } from "../../modules/billing/tables.ts"
 export { chainWatchCursors } from "../../modules/chainwatch/tables.ts"
 export { channelLinkCodes, channelLinks } from "../../modules/channels/tables.ts"
 export { exports } from "../../modules/exports/tables.ts"

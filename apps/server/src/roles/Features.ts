@@ -38,6 +38,7 @@ import { PortfolioTriggers } from "../modules/automations/watchers/PortfolioTrig
 import { PortfolioWatcher } from "../modules/automations/watchers/PortfolioWatcher.ts"
 import { PriceWatcher } from "../modules/automations/watchers/PriceWatcher.ts"
 import { ScheduleWatcher } from "../modules/automations/watchers/ScheduleWatcher.ts"
+import { Payments } from "../modules/billing/Payments.ts"
 import { ChainFacts } from "../modules/chainwatch/ChainFacts.ts"
 import { Receipts } from "../modules/chainwatch/Receipts.ts"
 import { ChannelLinks } from "../modules/channels/ChannelLinks.ts"
@@ -145,6 +146,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
     Layer.mergeAll(
       Trades.layer,
       Withdrawals.layer,
+      Payments.layer,
       Agents.layer,
       AgentRequests.layer,
       Passkeys.layer,

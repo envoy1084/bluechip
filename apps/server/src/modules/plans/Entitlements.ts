@@ -11,7 +11,7 @@ import { type EntitlementKey, entitlementOf, type EntitlementValue } from "@blue
 import { type Meter, METERS, MeterUsage } from "@bluechip/domain/plans/Meters"
 import { FREE_PLAN, Override, periodOf, type Plan, PLANS, resetsAt, resolve } from "@bluechip/domain/plans/Plan"
 import { PlanUsage } from "@bluechip/domain/plans/Usage"
-import { and, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, desc, eq, isNull, lte, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
@@ -106,7 +106,9 @@ export class Entitlements extends Context.Service<Entitlements, {
 
       const fromDatabase = Effect.fnUntraced(function*(userId: UserId) {
         const now = yield* DateTime.now
-        const [assigned] = yield* db.select().from(userPlans).where(eq(userPlans.userId, userId as `user_${string}`))
+        // The latest assignment that has started: one paid to start later (a smaller plan after a larger) waits.
+        const [assigned] = yield* db.select().from(userPlans)
+          .where(and(eq(userPlans.userId, userId as `user_${string}`), lte(userPlans.from, now)))
           .orderBy(desc(userPlans.from)).limit(1).pipe(Effect.orDie)
         // A plan past its `until` has lapsed: back to free, with nothing deleted or paused.
         const inForce = assigned !== undefined &&

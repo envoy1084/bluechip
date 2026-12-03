@@ -109,7 +109,8 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
                 and (assigned.until is null or assigned.until > now()) then assigned.plan else 'free' end as label,
               count(*)::int as n
             from users left join lateral (
-              select plan, until from user_plans where user_plans.user_id = users.id order by "from" desc limit 1
+              select plan, until from user_plans where user_plans.user_id = users.id and "from" <= now()
+              order by "from" desc limit 1
             ) assigned on true group by 1`)
         )
         const triggers = TRIGGERS.map((trigger) => trigger.type as string)
