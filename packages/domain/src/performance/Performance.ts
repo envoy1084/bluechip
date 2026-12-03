@@ -13,8 +13,8 @@ import { Shares, Usdc } from "../market/Units.ts"
 import { PolicyId } from "../policies/AgentSpec.ts"
 
 /**
- * What trades cost beyond the stock: the pools' fees and slippage against Chainlink (USDC base units, slippage
- * negative when fills beat it), and gas paid (wei).
+ * What trades cost beyond the stock: the pools' fees, bluechip's fees and slippage against Chainlink (USDC base units,
+ * slippage negative when fills beat it), and gas paid (wei).
  *
  * @stability unstable
  * @category models
@@ -22,6 +22,7 @@ import { PolicyId } from "../policies/AgentSpec.ts"
  */
 export class Costs extends Schema.Class<Costs>("@bluechip/domain/performance/Performance/Costs")({
   fees: Schema.BigInt,
+  bluechipFees: Schema.BigInt,
   slippage: Schema.BigInt,
   gasWei: Schema.BigInt
 }) {}

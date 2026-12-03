@@ -29,6 +29,8 @@ export interface DailyRow {
   readonly agentId: string | null
   readonly realised: bigint
   readonly fees: bigint
+  /** What the day's trades paid bluechip. */
+  readonly bluechipFees: bigint
   readonly slippage: bigint
   readonly gasWei: bigint
   readonly trades: number
@@ -48,12 +50,12 @@ const zero = BigInt(0)
  *
  * dailyRows(
  *   [
- *     { day: "2026-11-27", symbol: "NVDA", agentId: null, fee: 50n, slippage: 10n, gasWei: 7n },
- *     { day: "2026-11-27", symbol: "NVDA", agentId: null, fee: 40n, slippage: -5n, gasWei: 7n }
+ *     { day: "2026-11-27", symbol: "NVDA", agentId: null, fee: 50n, bluechipFee: 30n, slippage: 10n, gasWei: 7n },
+ *     { day: "2026-11-27", symbol: "NVDA", agentId: null, fee: 40n, bluechipFee: 0n, slippage: -5n, gasWei: 7n }
  *   ],
  *   [{ day: "2026-11-27", symbol: "NVDA", agentId: null, realised: 300n }]
  * )
- * // => [{ day: "2026-11-27", symbol: "NVDA", agentId: null, realised: 300n, fees: 90n, slippage: 5n, gasWei: 14n, trades: 2 }]
+ * // => [{ day: "2026-11-27", symbol: "NVDA", agentId: null, realised: 300n, fees: 90n, bluechipFees: 30n, slippage: 5n, gasWei: 14n, trades: 2 }]
  * ```
  *
  * @stability unstable
@@ -66,6 +68,7 @@ export const dailyRows = (
     readonly symbol: string
     readonly agentId: string | null
     readonly fee: bigint
+    readonly bluechipFee: bigint
     readonly slippage: bigint
     readonly gasWei: bigint
   }>,
@@ -80,7 +83,7 @@ export const dailyRows = (
   const rowOf = (day: string, symbol: string, agentId: string | null): DailyRow => {
     const key = `${day}|${symbol}|${agentId ?? ""}`
     const row = rows.get(key) ??
-      { day, symbol, agentId, realised: zero, fees: zero, slippage: zero, gasWei: zero, trades: 0 }
+      { day, symbol, agentId, realised: zero, fees: zero, bluechipFees: zero, slippage: zero, gasWei: zero, trades: 0 }
     rows.set(key, row)
     return row
   }
@@ -91,6 +94,7 @@ export const dailyRows = (
     update(row, {
       ...row,
       fees: row.fees + trade.fee,
+      bluechipFees: row.bluechipFees + trade.bluechipFee,
       slippage: row.slippage + trade.slippage,
       gasWei: row.gasWei + trade.gasWei,
       trades: row.trades + 1

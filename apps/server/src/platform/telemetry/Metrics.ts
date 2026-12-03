@@ -136,10 +136,15 @@ export const TradesSize = histogram(
   [5, 10, 25, 50, 100, 250, 500, 1_000, 5_000, 10_000],
   ["side", "source"]
 )
-export const TradesFees = counter("bluechip.trades.fees", "USD", "What fills cost: the pool's fee and slippage", [
-  "kind",
-  "gas_paid_by"
-])
+export const TradesFees = counter(
+  "bluechip.trades.fees",
+  "USD",
+  "What fills cost: the pool's fee, slippage and bluechip's fee",
+  [
+    "kind",
+    "gas_paid_by"
+  ]
+)
 export const TradesSlippage = histogram(
   "bluechip.trades.slippage",
   "{bp}",

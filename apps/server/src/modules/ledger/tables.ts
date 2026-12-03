@@ -75,6 +75,8 @@ export const pnlDaily = pgTable("pnl_daily", {
   realised: units("realised").notNull(),
   unrealised: units("unrealised"),
   fees: units("fees").notNull(),
+  /** What the day's trades paid bluechip. */
+  bluechipFees: units("bluechip_fees").notNull().default(BigInt(0)),
   slippage: units("slippage").notNull(),
   gasWei: units("gas_wei").notNull(),
   trades: integer("trades").notNull()

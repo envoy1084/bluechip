@@ -84,6 +84,9 @@ export const SERVER_EVENTS = [
     batch_id: Schema.NullOr(Schema.String),
     slippage_bps: Schema.Finite,
     fee_usd: Usd,
+    /** What it paid bluechip, and at what rate. */
+    bluechip_fee_usd: Usd,
+    fee_bps: Schema.Int,
     /** The route it took: one venue, or `split` across two. */
     venue: Schema.NullOr(Schema.Union([Venue, Schema.Literal("split")])),
     route_choice: Schema.NullOr(Choice),

@@ -1,5 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { routeCalls } from "@bluechip/chain/market/Calls"
+import { feeCall, routeCalls } from "@bluechip/chain/market/Calls"
 import { shapeOf } from "@bluechip/chain/market/Candidates"
 import { SHAPE_GAS } from "@bluechip/chain/market/Gas"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
@@ -17,10 +17,11 @@ import {
 } from "@bluechip/domain/Errors"
 import type { Address, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { Leg } from "@bluechip/domain/intents/Intent"
-import { Quote } from "@bluechip/domain/market/Market"
-import { bpsBetween } from "@bluechip/domain/market/Units"
+import { Quote, type StockSymbol } from "@bluechip/domain/market/Market"
+import { bpsBetween, Shares, Usdc } from "@bluechip/domain/market/Units"
 import type { Asset } from "@bluechip/domain/policies/Rebalance"
-import type { RoutePlan } from "@bluechip/domain/trading/Route"
+import { legFees, routedAmounts } from "@bluechip/domain/trading/Fees"
+import { RoutePlan } from "@bluechip/domain/trading/Route"
 import { MINIMUM_BUY, type Trade, TradeRequest, type TradeWarning } from "@bluechip/domain/trading/Trade"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
 import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm"
@@ -43,6 +44,7 @@ import { type IntentRow, IntentStore } from "../intents/IntentStore.ts"
 import { type Need, Reservations } from "../intents/Reservations.ts"
 import { MarketPrices } from "../market/MarketPrices.ts"
 import { Quoter } from "../market/Quoter.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { RoutePlanner } from "../routing/RoutePlanner.ts"
 import { Sender } from "../sending/Sender.ts"
@@ -135,6 +137,7 @@ export class Trades extends Context.Service<Trades, {
       const switches = yield* Switches
       const reservations = yield* Reservations
       const sender = yield* Sender
+      const entitlements = yield* Entitlements
 
       // Each leg of a request as its payload keeps it: the trade, its quote, and the intent it carries out.
       const PreparedLegs = Schema.fromJsonString(Schema.toCodecJson(Schema.Array(Schema.Struct({
@@ -142,7 +145,10 @@ export class Trades extends Context.Service<Trades, {
         quote: Quote,
         intentId: Schema.String,
         agentId: Schema.NullOr(Schema.String),
-        source: Schema.Literals(["owner", "approval"])
+        source: Schema.Literals(["owner", "approval"]),
+        /** bluechip's fee on the leg, and its rate (`legFees`). */
+        fee: Usdc,
+        feeBps: Schema.Int
       }))))
 
       const legsOf = (row: SigningRequestRow) => Schema.decodeSync(PreparedLegs)(row.payload["legs"]!)
@@ -324,12 +330,15 @@ export class Trades extends Context.Service<Trades, {
             }
           }
 
-          // Each leg's route across every venue, recorded with its intent.
-          const planned = yield* Effect.forEach(ordered, ({ leg }) =>
+          // Each leg's route across every venue, recorded with its intent; a paying buy routes its amount less the fee.
+          const feeBps = yield* entitlements.feeBps(owner.id)
+          const feeLegs = ordered.map(({ leg }, index) => ({ side: leg.side, value: quotes[index]!.usdc }))
+          const routed = routedAmounts(feeLegs, feeBps)
+          const routes = yield* Effect.forEach(ordered, ({ leg }, index) =>
             planner.plan({
               tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
               tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
-              amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
+              amountIn: routed[index] ?? ("usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares),
               account: owner.account as Hex,
               venues: ACCOUNT_VENUES,
               collarBps: ACCOUNT_COLLAR_BPS
@@ -339,6 +348,23 @@ export class Trades extends Context.Service<Trades, {
                 ChainError: unavailable
               })
             ))
+          const fees = legFees(
+            feeLegs.map((leg, index) => ({ ...leg, minOut: Usdc.make(routes[index]!.plan.route.minOut) })),
+            feeBps
+          )
+          const fee = fees.reduce((total, each) => total + each, BigInt(0))
+          // A switch pays its fee from cash: it has to be there, beside the buys.
+          const switchFees = fees.reduce(
+            (total, each, index) => ordered[index]!.leg.side === "switch" ? total + each : total,
+            BigInt(0)
+          )
+          if (switchFees > BigInt(0) && buying + switchFees > cash + fromSales) {
+            return yield* new InsufficientCash({ available: cash })
+          }
+          const planned = routes.map((route, index) => ({
+            ...route,
+            plan: new RoutePlan({ ...route.plan, fee: { bps: feeBps, usdc: fees[index]! } })
+          }))
           for (const [index, { link }] of ordered.entries()) {
             const intent = yield* intents.find(link.intentId)
             if (intent !== undefined) yield* intents.routed(intent, planned[index]!)
@@ -352,17 +378,22 @@ export class Trades extends Context.Service<Trades, {
                 quote: quotes[index]!,
                 intentId: link.intentId,
                 agentId: link.agentId,
-                source: link.source
+                source: link.source,
+                fee: fees[index]!,
+                feeBps
               }))),
               warnings: [...warnings].join(",")
             },
-            calls: planned.flatMap((route) =>
-              routeCalls(deployment, route.plan.route, {
-                recipient: owner.account as Hex,
-                built: route.built,
-                revokeAllowances: true
-              })
-            ),
+            calls: [
+              ...planned.flatMap((route) =>
+                routeCalls(deployment, route.plan.route, {
+                  recipient: owner.account as Hex,
+                  built: route.built,
+                  revokeAllowances: true
+                })
+              ),
+              ...(fee > BigInt(0) ? [feeCall(deployment, fee)] : [])
+            ],
             // A swap's estimate comes in short (Aerodrome's swap hook): at least twice each leg's measured gas.
             minCallGas: planned.flatMap((route) => route.plan.route.legs)
               .reduce((total, leg) => total + SHAPE_GAS[shapeOf(leg)] * BigInt(2), BigInt(0))
@@ -412,6 +443,8 @@ export class Trades extends Context.Service<Trades, {
               reference: quote.reference.price,
               referenceStatus: quote.reference.status,
               gapBps: quote.gapBps,
+              bluechipFee: item.fee,
+              feeBps: item.feeBps,
               userOpHash,
               createdAt: now
             })
@@ -523,8 +556,22 @@ export class Trades extends Context.Service<Trades, {
           "trading",
           [trade.tokenIn, trade.tokenOut].flatMap((asset) => asset === "USDC" ? [] : [asset])
         )
+        // What the trade would pay bluechip, as `prepare` charges it: a buy from its amount, a sale on its minimum out,
+        // a switch on what it sells at its quote.
+        const feeBps = yield* entitlements.feeBps(owner.id)
+        const side = trade.tokenIn === "USDC" ? "buy" : trade.tokenOut === "USDC" ? "sell" : "switch"
+        const value = side === "switch" ?
+          (yield* quoter.quote({
+            symbol: trade.tokenIn as StockSymbol,
+            side: "sell",
+            shares: Shares.make(trade.amountIn)
+          }))
+            .usdc :
+          Usdc.make(trade.amountIn)
+        const feeLeg = { side, value } as const
         const planned = yield* planner.plan({
           ...trade,
+          amountIn: routedAmounts([feeLeg], feeBps)[0] ?? trade.amountIn,
           account: owner.account as Hex,
           venues: ACCOUNT_VENUES,
           collarBps: ACCOUNT_COLLAR_BPS
@@ -534,7 +581,8 @@ export class Trades extends Context.Service<Trades, {
             ChainError: () => Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: 5 }))
           })
         )
-        return planned.plan
+        const [fee] = legFees([{ ...feeLeg, minOut: Usdc.make(planned.plan.route.minOut) }], feeBps)
+        return new RoutePlan({ ...planned.plan, fee: { bps: feeBps, usdc: fee! } })
       })
 
       return Trades.of({ prepare, confirm, route })

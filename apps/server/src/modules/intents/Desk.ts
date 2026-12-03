@@ -33,6 +33,7 @@ import { Accounts } from "../accounts/Accounts.ts"
 import { contractsOf, type SessionRow } from "../agents/AgentSessions.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
 import { GasPolicy } from "../gas/GasPolicy.ts"
+import { Entitlements } from "../plans/Entitlements.ts"
 import { Sender } from "../sending/Sender.ts"
 import type { Receipt } from "../signing/OwnerOperations.ts"
 import type { TradeRow } from "../trading/TradeLedger.ts"
@@ -117,6 +118,7 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
   const reservations = yield* Reservations
   const sender = yield* Sender
   const gas = yield* GasPolicy
+  const entitlements = yield* Entitlements
   const events = yield* EventLog
   const chain = yield* ChainClient
   const db = yield* Database
@@ -345,6 +347,8 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
         reference: quote.reference.price,
         referenceStatus: quote.reference.status,
         gapBps: quote.gapBps,
+        bluechipFee: decided.routes![index]!.plan.fee?.usdc ?? BigInt(0),
+        feeBps: decided.routes![index]!.plan.fee?.bps ?? 0,
         userOpHash: signed.hash,
         createdAt: now
       })
@@ -468,7 +472,8 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
       account: context.address,
       session: context.session,
       legs: deciding.map((row) => row.leg),
-      mayPayUsdc: yield* gas.mayPayUsdc(deciding[0]!.userId as UserId)
+      mayPayUsdc: yield* gas.mayPayUsdc(deciding[0]!.userId as UserId),
+      feeBps: yield* entitlements.feeBps(deciding[0]!.userId as UserId)
     })
     const decision = decided.decision
 

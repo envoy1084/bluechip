@@ -201,11 +201,18 @@ export class Reconciliation extends Context.Service<Reconciliation, {
         }
         const readyIds = ready.map((owner) => owner.userId)
         if (readyIds.length > 0) {
-          const filled = yield* db.select({ userId: trades.userId, side: trades.side, usdc: sum(trades.usdc) })
+          const filled = yield* db.select({
+            userId: trades.userId,
+            side: trades.side,
+            usdc: sum(trades.usdc),
+            bluechipFee: sum(trades.bluechipFee)
+          })
             .from(trades).where(and(inArray(trades.userId, readyIds), eq(trades.status, "filled")))
             .groupBy(trades.userId, trades.side).pipe(Effect.orDie)
           for (const row of filled) {
             add(row.userId, "USDC", (row.side === "sell" ? one : -one) * BigInt(row.usdc ?? 0))
+            // What each trade paid bluechip left the account on top of its fill.
+            add(row.userId, "USDC", -BigInt(row.bluechipFee ?? 0))
           }
 
           const moved = yield* db.select({

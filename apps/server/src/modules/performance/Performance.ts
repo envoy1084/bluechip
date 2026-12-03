@@ -42,9 +42,10 @@ type DailyRow = typeof pnlDaily.$inferSelect
 
 const DRIFT_KEPT = { days: 30 }
 
-const costsOf = (rows: ReadonlyArray<Pick<DailyRow, "fees" | "slippage" | "gasWei">>) =>
+const costsOf = (rows: ReadonlyArray<Pick<DailyRow, "fees" | "bluechipFees" | "slippage" | "gasWei">>) =>
   new Costs({
     fees: rows.reduce((total, row) => total + row.fees, zero),
+    bluechipFees: rows.reduce((total, row) => total + row.bluechipFees, zero),
     slippage: rows.reduce((total, row) => total + row.slippage, zero),
     gasWei: rows.reduce((total, row) => total + row.gasWei, zero)
   })
@@ -247,6 +248,7 @@ export class Performance extends Context.Service<Performance, {
           side: trades.side,
           usdc: trades.usdc,
           fee: trades.fee,
+          bluechipFee: trades.bluechipFee,
           slippage: trades.slippage,
           gasWei: trades.gasWei,
           gasPaidBy: trades.gasPaidBy
@@ -286,6 +288,7 @@ export class Performance extends Context.Service<Performance, {
           realised: closed.reduce((total, closing) => total + closing.realised, zero),
           costs: new Costs({
             fees: filled.reduce((total, t) => total + (t.fee ?? zero), zero),
+            bluechipFees: filled.reduce((total, t) => total + t.bluechipFee, zero),
             slippage: filled.reduce((total, t) => total + (t.slippage ?? zero), zero),
             // Only gas the person paid is theirs: what bluechip sponsored cost them nothing.
             gasWei: filled.reduce((total, t) => total + (t.gasPaidBy === "account" ? t.gasWei ?? zero : zero), zero)

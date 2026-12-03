@@ -47,11 +47,12 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_own_trade"
 
         const settled = yield* (yield* EventLog).read({ userId: user.id, types: ["IntentSettled"], limit: 10 })
 
-        assert.deepStrictEqual([trade.status, trade.usdc], ["filled", 25_000_000n])
+        // The $25 less free's 30 bps fee ($0.074775) bought the NVDA.
+        assert.deepStrictEqual([trade.status, trade.usdc], ["filled", 24_925_225n])
         // Settled with its event, in the trade's transaction.
         assert.deepStrictEqual(
           settled.map(({ event }) => event._tag === "IntentSettled" && [event.tradeId, event.amountIn]),
-          [[trade.id, 25_000_000n]]
+          [[trade.id, 24_925_225n]]
         )
         // The challenge is single-use: the same signature never sends twice.
         assert.deepStrictEqual(replayed._tag === "SignatureRejected" && replayed.reason, "challenge")

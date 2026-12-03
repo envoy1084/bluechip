@@ -32,6 +32,12 @@ export const trades = pgTable("trades", {
   txHash: text("tx_hash"),
   /** The pool's fee, in USDC base units, once filled. */
   fee: units("fee"),
+  /**
+   * bluechip's fee on the trade, in USDC base units, and its rate: this trade's share of its operation's one transfer
+   * to bluechip (`legFees`), 0 for a trade on the side of an operation that didn't pay it.
+   */
+  bluechipFee: units("bluechip_fee").notNull().default(BigInt(0)),
+  feeBps: integer("fee_bps").notNull().default(0),
   /** How much worse than Chainlink beyond the fee, in USDC base units (signed), once filled. */
   slippage: units("slippage"),
   /**

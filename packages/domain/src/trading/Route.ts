@@ -12,6 +12,7 @@
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { Payer } from "../gas/Gas.ts"
+import { Usdc } from "../market/Units.ts"
 import { Asset } from "../policies/Rebalance.ts"
 import type { Venue } from "../policies/Venues.ts"
 
@@ -152,7 +153,9 @@ export class RoutePlan extends Schema.Class<RoutePlan>("@bluechip/domain/trading
   route: Route,
   candidates: Schema.Array(Candidate),
   chosen: Schema.Int,
-  choice: Choice
+  choice: Choice,
+  /** bluechip's fee on the trade at its rate (`null` for a plan of a route alone, before its operation is built). */
+  fee: Schema.NullOr(Schema.Struct({ bps: Schema.Int, usdc: Usdc }))
 }) {}
 
 /**

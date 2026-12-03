@@ -176,7 +176,8 @@ export class Intents extends Context.Service<Intents, {
           account: owner.account as Hex,
           session,
           legs: [leg],
-          mayPayUsdc: yield* gas.mayPayUsdc(owner.id)
+          mayPayUsdc: yield* gas.mayPayUsdc(owner.id),
+          feeBps: yield* entitlements.feeBps(owner.id)
         })
           .pipe(
             Effect.catchTag(

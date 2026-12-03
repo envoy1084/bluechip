@@ -2,13 +2,17 @@ import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { Devnet } from "@bluechip/devnet/Devnet"
 import { transfer } from "@bluechip/devnet/Tokens"
 import type { Address } from "@bluechip/domain/Ids"
+import { Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, layer } from "@effect/vitest"
+import { eq } from "drizzle-orm"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts"
 import { ChainFacts } from "../../src/modules/chainwatch/ChainFacts.ts"
 import { Reconciliation } from "../../src/modules/ledger/Reconciliation.ts"
+import { ledgerAdjustments } from "../../src/modules/ledger/tables.ts"
+import { Database } from "../../src/platform/db/Database.ts"
 import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
 
@@ -97,6 +101,59 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_reconcile"
         )
 
         assert.strictEqual(notified.items.filter((item) => item.kind === "balanceUnexplained").length, 1)
+      }))
+
+    it.effect("a $10 buy of yours with bluechip's fee: the fee's transfer explained, nothing flagged", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        const reconciliation = yield* Reconciliation
+        // $20 deposited the way the chain watch sees deposits, so the account starts explained.
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "USDC", 20_000_000n)
+        const sent = yield* transfer(devnet.anvil, deployment, {
+          token: "USDC",
+          from: outsider,
+          to: user.account,
+          amount: 20_000_000n
+        })
+        const log = sent.logs.find((entry) => entry.address.toLowerCase() === deployment.usdc.toLowerCase())!
+        yield* (yield* ChainFacts).transferIn({
+          blockNumber: sent.blockNumber,
+          blockHash: sent.blockHash,
+          txHash: sent.transactionHash,
+          logIndex: log.logIndex,
+          from: outsider as Address,
+          to: user.account as Address,
+          amount: 20_000_000n
+        })
+        const request = yield* user.client.trades.prepare({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            symbol: "NVDA",
+            side: "buy",
+            amount: { usdc: Usdc.make(10_000_000n) }
+          }
+        })
+        const bought = yield* user.client.trades.confirm({
+          params: { id: request.id },
+          payload: { credential: user.passkey.assert(request.options["challenge"] as string) }
+        })
+        yield* user.client.trades.trade({ params: { id: bought.id } }).pipe(
+          Effect.repeat({
+            until: (current) => current.status !== "confirming" && current.status !== "sending",
+            schedule: Schedule.spaced("250 millis"),
+            times: 40
+          })
+        )
+
+        yield* reconciliation.check({ userId: user.id })
+        const adjusted = yield* (yield* Database).select().from(ledgerAdjustments)
+          .where(eq(ledgerAdjustments.userId, user.id as `user_${string}`))
+
+        assert.deepStrictEqual(adjusted, [])
       }))
   })
 })

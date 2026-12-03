@@ -94,7 +94,8 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_intent_pla
             )
         )
 
-        assert.deepStrictEqual(spent, [["AAPL", "filled", 20_000_000n], ["MSFT", "filled", 30_000_000n]])
+        // Each less its own share of the one fee at free's 30 bps.
+        assert.deepStrictEqual(spent, [["AAPL", "filled", 19_940_180n], ["MSFT", "filled", 29_910_270n]])
       }))
   })
 })
