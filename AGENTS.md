@@ -48,11 +48,11 @@ more detail:
   the app share.
 - **`packages/chain`**: `ChainClient` (viem); each network's `Deployment` (`deployments/`: USDC, EntryPoint, the
   exchange, every stock with its pool and its price (a Chainlink feed or an `IPriceSource`), each token's and feed's
-  decimals, bluechip's contracts, the explorer; `local` is Base's, `sepolia` paper's), read through `ChainDeployment`
+  decimals, bluechip's contracts, the fee its catalog lists, the explorer; `local` is Base's, `sepolia` paper's), read through `ChainDeployment`
   (from `NETWORK`), never module constants; the units at the chain's edge (`Units.ts`); shared ABIs; the account's
   owners and recovery sessions (`account/`); the exchange's candidate routes, the aggregators' calldata checks, route
-  gas shapes, fills and prices (`market/`); in `policies/`, each network's catalog built from its deployment
-  (`CatalogConfig.ts`: `catalogInit`, its address `catalogOf`), an agent's `TradeGuard` configuration from its spec
+  gas shapes, fills, prices and the fee's call (`feeCall`) (`market/`); in `policies/`, each network's catalog built from its deployment
+  (`CatalogConfig.ts`: `catalogInit`, its address `catalogOf`), an agent's `TradeGuard` configuration from its spec and lane
   (`AgentConfig.ts`: `agentInit`, `packAgentConfig`, `agentConfigPointer`), the rules' encodings (`Rules.ts`),
   sessions, simulation, refusals and usage; Circle's paymaster (`gas/`); `DevChain` cheatcodes for the local fork.
 - **`packages/devnet`**: Effect services over Anvil (`Anvil`, failing `DevnetError`). It starts from a state captured
@@ -90,7 +90,7 @@ more detail:
   authenticator (`pnpm test:e2e`, see its README and [below](#chain-and-browser-suites)).
 - **`contracts/`**: `TradeGuard` (an agent's session's policy in both slots, Smart Sessions' validation and
   `SessionHook`'s execution: [the contracts](#the-contracts)), `Catalogs` (where each chain's catalog is published),
-  the venue adapters (`src/venues/`), `StandardRules` (the rules, `src/rules/`), `RecoveryDelayPolicy` (a recovery
+  the venue adapters (`src/venues/`), the fee schedule (`src/fees/BpsFee`), `StandardRules` (the rules, `src/rules/`), `RecoveryDelayPolicy` (a recovery
   key's owner changes wait 48 hours) and Namera v2 policies, all deployed by CREATE2 at the same address everywhere
   (`script/config/Contracts.sol`), labels `v1` until Base mainnet. Paper money's exchange, feeds and tokens are in
   `src/paper/`. `contracts build` writes their addresses and ABIs to `packages/chain/src/policies/Deployed.ts`.
@@ -502,7 +502,8 @@ against the month; an agent's `trade` follows your gas setting (`payerFor`):
 
 Every agent has a **lane**: a number given at creation (`max + 1` in its account, never given again), which is the
 nonce key of its operations (the agent's signer runs on it), so two agents of one account send at once without colliding on a
-nonce. The desk is per `account:lane` (`deskOf`; `owner` for your own trades); the chain watch, sessions and
+nonce. The lane is in the agent's configuration (`SessionAgent`: its `agentKey` and lane), and `TradeGuard` refuses an
+operation whose nonce key ends with another lane, so one agent's key can't take another's sequence. The desk is per `account:lane` (`deskOf`; `owner` for your own trades); the chain watch, sessions and
 `agentKey` (the usage key every session of one agent shares) stay per agent. Alchemy's bundler holds at most 4
 operations of an unstaked sender, which `Sender` enforces per account.
 
@@ -646,8 +647,9 @@ account's owner signs:
 
 - **A catalog** (`lib/Catalog.sol`, published once through `Catalogs.publish`, content-addressed): one chain's cash
   token (optionally priced), its sequencer feed and grace, up to 255 assets (token, decimals, price kind `UNPRICED`,
-  `CHAINLINK` or `SOURCE`, market hours `ALWAYS` or `US_EQUITY`) and its venues (adapter, target, settings). Listing a
-  stock or a venue, or another chain, is a new catalog.
+  `CHAINLINK` or `SOURCE`, market hours `ALWAYS` or `US_EQUITY`), its venues (adapter, target, settings) and its fee
+  schedule (or none). Listing a stock or a venue, or another chain, or changing the fee's recipient or maximum, is a
+  new catalog.
 - **A price source** (`IPriceSource`): prices an asset Chainlink doesn't (Pyth, Data Streams, a pool's average). An
   operation may start with its `update` calls: the executor asks `PriceReports` (`modules/market/`, a port with only a
   test layer until a pull oracle is listed, read with `Effect.serviceOption`) for each sourced price the agent reads
@@ -658,11 +660,16 @@ account's owner signs:
   0x (opaque: an agent using them needs a rule that bounds its loss) each take one exact approval (`ApproveCalls`).
 - **A rule set** (`IRuleSet`, `StandardRules`): judges each operation's `Outcome` after the calls; `validate` says what
   its rules need (portfolio scope, prices) and whether they bound loss.
+- **A fee schedule** (`IFeeSchedule`, `fees/BpsFee`): who bluechip's fee pays (`recipient`, read once at publish, never
+  zero) and the most one operation may pay (`maxFee`, from the `Outcome` the rules see). `BpsFee`'s settings are
+  `(recipient, maxBps)`: at most `maxBps` of what was traded (the cash a buy spends or a sale brings, the value a
+  switch sells), 50 on paper, local and Base (`Deployment.fee`; Base's recipient is a placeholder until mainnet's
+  Safe). The plan's rate is the server's, up to it.
 
 An **agent's configuration** (`lib/AgentConfig.sol`, signed at its lock and at each change, content-addressed) names its
 catalog and the assets (up to 32, some tradable) and venues (up to 16) it uses from it, its direction (buy, sell or
 both), its scope (what it trades, or the whole portfolio), how old a price may be, the most legs per operation, the most
-cash per operation and per UTC day, and its rule sets. Values are USD × 1e18; amounts are raw in each token's
+cash per operation and per UTC day, its rule sets and its lane. Values are USD × 1e18; amounts are raw in each token's
 decimals.
 
 What the guard keeps whatever an adapter or rule set says: a setup touches the agent's tokens only to approve the leg's
@@ -671,8 +678,13 @@ move, in the agent's direction, against cash or (both ways, priced) each other; 
 unpriced asset trades only against cash, all one way, never through an opaque venue; an operation's and a day's cash are
 charged from what was measured; an agent that may sell needs a rule bounding what its sales give away (unit limits, or a
 slippage budget when all it sells is priced), and one with an opaque venue a slippage budget, since a sale brings cash
-in and a fair-price collar judges only one operation; prices are fresh, the sequencer up and US equities closed at the
-weekend. Smart Sessions' fallback action refuses a call whose calldata ends with the account's address (an ERC-2771
+in and a fair-price collar judges only one operation; the prices of what moves are fresh, the sequencer up and US
+equities closed at the weekend (an asset the operation doesn't move is valued at its last price however old, so one
+late feed doesn't stop the portfolio; one with no price at all still refuses); the operation's nonce key is the
+agent's lane. The fee: at most one call, the operation's last, after a leg, exactly `cash.transfer(recipient, amount)`
+in a batch that reverts on a failing call; the most per operation and the day count it, the rules judge the trade with
+it added back (never "lost"), and it is within the schedule's `maxFee` and `MAX_FEE_BPS` (1%) of what was traded,
+whatever the schedule says (`OverFee`). Smart Sessions' fallback action refuses a call whose calldata ends with the account's address (an ERC-2771
 sender, to it): a venue whose calls do needs an explicit action in the session.
 
 To add:
@@ -688,6 +700,9 @@ To add:
 3. **A stock, or a chain.** A new catalog (`PaperDeploy` publishes paper's, which `contracts record` writes to
    `Sepolia.ts`; `Catalogs.addressOf` says where a catalog is). Agents move to it by their owner's change.
 4. **A rule.** As [agents and rules](#agents-and-rules) says.
+5. **A fee schedule.** An `IFeeSchedule` in `contracts/src/fees/` (a `view`, ownerless contract whose `recipient`
+   refuses settings it doesn't read), its address in `script/config/Contracts.sol`, tests beside `BpsFee`'s, then a
+   catalog listing it (`Deployment.fee`, `catalogInit`). The guard's ceiling holds whatever it answers.
 
 ### Automations
 
