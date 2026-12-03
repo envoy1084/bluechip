@@ -22,6 +22,8 @@ const catalogOf = (initData: Hex) => {
   })
   return {
     ...init,
+    // `Encodings.t.sol` publishes as Base.
+    chainId: 8453,
     cashDecimals: 6,
     cashPrice: withDecimals(init.cashPrice),
     assets: init.assets.map((asset) => ({ ...asset, decimals: 8, price: withDecimals(asset.price) })),

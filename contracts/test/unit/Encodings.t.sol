@@ -34,6 +34,8 @@ contract EncodingsTest is Test {
     address internal agentConfigs;
 
     function setUp() public {
+        // As Base: a catalog records the chain it's published on.
+        vm.chainId(8453);
         ContractSpec[] memory all = Contracts.all();
         for (uint256 i; i < all.length; ++i) {
             Contracts.deploy(all[i]);

@@ -13,7 +13,7 @@ import type { Address } from "viem"
  * @category contracts
  * @since 0.0.0
  */
-export const agentConfigs: Address = "0xa3AC7bfc113e07c53377D7A9a4407177B080875d"
+export const agentConfigs: Address = "0x4c35A6D07e6eC7A55B826Ea5D41a81A9f7cA6BE4"
 
 /**
  * `AgentConfigs`'s ABI.
@@ -44,10 +44,42 @@ export const agentConfigsAbi = [
   },
   {
     "type": "function",
+    "name": "carryOf",
+    "inputs": [{ "name": "initData", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [{
+      "name": "",
+      "type": "tuple",
+      "internalType": "struct AgentConfig.Carry",
+      "components": [{ "name": "fromGuard", "type": "address", "internalType": "address" }, {
+        "name": "fromHook",
+        "type": "address",
+        "internalType": "address"
+      }, {
+        "name": "ruleSets",
+        "type": "tuple[]",
+        "internalType": "struct AgentConfig.RuleSetCarry[]",
+        "components": [{ "name": "from", "type": "address", "internalType": "address" }, {
+          "name": "to",
+          "type": "address",
+          "internalType": "address"
+        }]
+      }]
+    }],
+    "stateMutability": "pure"
+  },
+  {
+    "type": "function",
     "name": "publish",
     "inputs": [{ "name": "initData", "type": "bytes", "internalType": "bytes" }],
     "outputs": [{ "name": "config", "type": "address", "internalType": "address" }],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "termsOf",
+    "inputs": [{ "name": "config", "type": "address", "internalType": "address" }],
+    "outputs": [{ "name": "", "type": "bytes32", "internalType": "bytes32" }],
+    "stateMutability": "view"
   },
   {
     "type": "error",
@@ -74,7 +106,7 @@ export const agentConfigsAbi = [
   {
     "type": "error",
     "name": "InvalidTradable",
-    "inputs": [{ "name": "tradable", "type": "uint32", "internalType": "uint32" }]
+    "inputs": [{ "name": "tradable", "type": "uint64", "internalType": "uint64" }]
   },
   { "type": "error", "name": "LossUnbounded", "inputs": [] },
   {
@@ -85,6 +117,11 @@ export const agentConfigsAbi = [
       "type": "uint256",
       "internalType": "uint256"
     }]
+  },
+  {
+    "type": "error",
+    "name": "NotARuleSet",
+    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }]
   },
   { "type": "error", "name": "NotAscending", "inputs": [] },
   {
@@ -108,7 +145,7 @@ export const agentConfigsAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const bpsFee: Address = "0x570d9831FC1f6205fb731aAd12118F5E9AB9b032"
+export const bpsFee: Address = "0x4904AeAd59A7f8A856e1C25946D388a2a0842aB8"
 
 /**
  * `BpsFee`'s ABI.
@@ -139,7 +176,8 @@ export const bpsFeeAbi = [{
           { "name": "decimals", "type": "uint256", "internalType": "uint256" },
           { "name": "before", "type": "uint256", "internalType": "uint256" },
           { "name": "afterward", "type": "uint256", "internalType": "uint256" },
-          { "name": "price", "type": "uint256", "internalType": "uint256" }
+          { "name": "price", "type": "uint256", "internalType": "uint256" },
+          { "name": "flags", "type": "uint8", "internalType": "uint8" }
         ]
       },
       { "name": "priced", "type": "bool", "internalType": "bool" },
@@ -159,6 +197,12 @@ export const bpsFeeAbi = [{
   "inputs": [{ "name": "settings", "type": "bytes", "internalType": "bytes" }],
   "outputs": [{ "name": "to", "type": "address", "internalType": "address" }],
   "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "supportsInterface",
+  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
 }, { "type": "error", "name": "InvalidSettings", "inputs": [] }] as const
 
 /**
@@ -168,7 +212,7 @@ export const bpsFeeAbi = [{
  * @category contracts
  * @since 0.0.0
  */
-export const catalogs: Address = "0x8d615B52e80b8Db9D47d559a994a9E1Ddb19ACBe"
+export const catalogs: Address = "0x90DD16960FFA37C05b13821939086E2268f8a44a"
 
 /**
  * `Catalogs`'s ABI.
@@ -222,6 +266,16 @@ export const catalogsAbi = [
   },
   {
     "type": "error",
+    "name": "InvalidFlags",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidPlugin",
+    "inputs": [{ "name": "plugin", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
     "name": "InvalidPrice",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
@@ -245,7 +299,7 @@ export const catalogsAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const kyberVenue: Address = "0x4e94bC5a7abfF7e0Ffbc91103afecf2677b5cC03"
+export const kyberVenue: Address = "0x480d9e05BCAB56E1DEC7248168703D720432CC5A"
 
 /**
  * `KyberVenue`'s ABI.
@@ -321,6 +375,12 @@ export const kyberVenueAbi = [{
   "stateMutability": "pure"
 }, {
   "type": "function",
+  "name": "supportsInterface",
+  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
   "name": "validateSettings",
   "inputs": [{ "name": "", "type": "address", "internalType": "address" }, {
     "name": "settings",
@@ -338,7 +398,7 @@ export const kyberVenueAbi = [{
  * @category contracts
  * @since 0.0.0
  */
-export const pricing: Address = "0xfA832429D86574E6C7F61b56C2d70Eff21D0f73b"
+export const pricing: Address = "0xf0769F9FDa143ab8584Add60F40eC20d4d835BC3"
 
 /**
  * `Pricing`'s ABI.
@@ -555,7 +615,7 @@ export const recoveryDelayPolicyAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const slipstreamVenue: Address = "0xd44F2a58aE42864b10f2a67F45BC6047BE329eF7"
+export const slipstreamVenue: Address = "0xb7be6374f57badE25a4827413d3Fe2732e52d5BC"
 
 /**
  * `SlipstreamVenue`'s ABI.
@@ -659,6 +719,12 @@ export const slipstreamVenueAbi = [{
   "stateMutability": "pure"
 }, {
   "type": "function",
+  "name": "supportsInterface",
+  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
   "name": "validateSettings",
   "inputs": [{ "name": "", "type": "address", "internalType": "address" }, {
     "name": "settings",
@@ -676,7 +742,7 @@ export const slipstreamVenueAbi = [{
  * @category contracts
  * @since 0.0.0
  */
-export const standardRules: Address = "0xca59Fd95aDCEb5Ee14A583842A4301994c6e28E0"
+export const standardRules: Address = "0xe9E5D95e1DdfE7D41e8ac4528630832d23978AFE"
 
 /**
  * `StandardRules`'s ABI.
@@ -744,6 +810,21 @@ export const standardRulesAbi = [
   },
   {
     "type": "function",
+    "name": "carry",
+    "inputs": [
+      { "name": "key", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "account", "type": "address", "internalType": "address" },
+      { "name": "rules", "type": "bytes", "internalType": "bytes" },
+      { "name": "from", "type": "address", "internalType": "address" },
+      { "name": "fromGuard", "type": "address", "internalType": "address" },
+      { "name": "fromKey", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "tokens", "type": "address[]", "internalType": "address[]" }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "check",
     "inputs": [
       { "name": "key", "type": "bytes32", "internalType": "bytes32" },
@@ -768,7 +849,8 @@ export const standardRulesAbi = [
               { "name": "decimals", "type": "uint256", "internalType": "uint256" },
               { "name": "before", "type": "uint256", "internalType": "uint256" },
               { "name": "afterward", "type": "uint256", "internalType": "uint256" },
-              { "name": "price", "type": "uint256", "internalType": "uint256" }
+              { "name": "price", "type": "uint256", "internalType": "uint256" },
+              { "name": "flags", "type": "uint8", "internalType": "uint8" }
             ]
           },
           { "name": "priced", "type": "bool", "internalType": "bool" },
@@ -801,6 +883,13 @@ export const standardRulesAbi = [
   },
   {
     "type": "function",
+    "name": "supportsInterface",
+    "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+    "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+    "stateMutability": "pure"
+  },
+  {
+    "type": "function",
     "name": "unitsMoved",
     "inputs": [
       { "name": "guard", "type": "address", "internalType": "address" },
@@ -823,7 +912,7 @@ export const standardRulesAbi = [
         "name": "tradable",
         "type": "bool",
         "internalType": "bool"
-      }]
+      }, { "name": "flags", "type": "uint8", "internalType": "uint8" }]
     }, { "name": "", "type": "uint8", "internalType": "uint8" }],
     "outputs": [{ "name": "needs", "type": "uint256", "internalType": "uint256" }, {
       "name": "bounds",
@@ -884,7 +973,7 @@ export const standardRulesAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0xb5C4581A2Ab05EA6519b6195c3C61c73c6A33778"
+export const tradeGuard: Address = "0xcD8fd5e4B9D2304A9F9f1a877F07572da00F3c4C"
 
 /**
  * `TradeGuard`'s ABI.
@@ -1047,6 +1136,11 @@ export const tradeGuardAbi = [
   { "type": "error", "name": "NoCashSide", "inputs": [] },
   {
     "type": "error",
+    "name": "NotTheAgentsRuleSet",
+    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
     "name": "NotTradable",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
@@ -1106,7 +1200,7 @@ export const tradeGuardAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const zeroExVenue: Address = "0xd9416af5077D72B14236E383331f4b6937f611Cc"
+export const zeroExVenue: Address = "0xf0b604A1F70005A52b7a9DDfb46A3426B675F5c7"
 
 /**
  * `ZeroExVenue`'s ABI.
@@ -1179,6 +1273,12 @@ export const zeroExVenueAbi = [{
       "internalType": "address"
     }, { "name": "amountIn", "type": "uint256", "internalType": "uint256" }]
   }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "supportsInterface",
+  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
   "stateMutability": "pure"
 }, {
   "type": "function",

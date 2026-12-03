@@ -32,7 +32,7 @@ import { configPointer } from "./ConfigStore.ts"
  * @category constants
  * @since 0.0.0
  */
-export const CATALOG_VERSION = 0xc2
+export const CATALOG_VERSION = 0xc3
 
 /**
  * How an asset is priced: none, a Chainlink feed, or an `IPriceSource`.
@@ -42,6 +42,16 @@ export const CATALOG_VERSION = 0xc2
  * @since 0.0.0
  */
 export const PRICE_KINDS = { unpriced: 0, chainlink: 1, source: 2 } as const
+
+/**
+ * An asset's flags in its catalog entry (`Catalog.CASH_LIKE`): rule sets may count a cash-like asset as cash. Every
+ * stock lists none.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const ASSET_FLAGS = { cashLike: 1 } as const
 
 /**
  * When an asset's market is open: always, or US equity hours (closed at the weekend).
@@ -118,6 +128,7 @@ export interface CatalogFee {
  */
 export interface CatalogInit {
   readonly version: number
+  readonly chainId: number
   readonly cash: Address
   readonly cashDecimals: number
   readonly cashPrice: CatalogPrice
@@ -129,6 +140,7 @@ export interface CatalogInit {
       readonly token: Address
       readonly decimals: number
       readonly price: CatalogPrice
+      readonly flags: number
     }
   >
   readonly venues: ReadonlyArray<CatalogVenue>
@@ -145,12 +157,15 @@ export interface CatalogInit {
  */
 export interface PackedCatalog {
   readonly version: number
+  readonly chainId: number
   readonly cash: Address
   readonly cashDecimals: number
   readonly cashPrice: CatalogPrice
   readonly sequencerFeed: Address
   readonly sequencerGrace: number
-  readonly assets: ReadonlyArray<{ readonly token: Address; readonly decimals: number; readonly price: CatalogPrice }>
+  readonly assets: ReadonlyArray<
+    { readonly token: Address; readonly decimals: number; readonly price: CatalogPrice; readonly flags: number }
+  >
   readonly venues: ReadonlyArray<
     { readonly adapter: Address; readonly target: Address; readonly opaque: boolean; readonly settings: Hex }
   >
@@ -261,6 +276,7 @@ export const catalogInit = (deployment: Deployment): CatalogInit => {
 
   return {
     version: CATALOG_VERSION,
+    chainId: deployment.chainId,
     cash: deployment.usdc,
     cashDecimals: deployment.usdcDecimals,
     cashPrice: unpriced,
@@ -270,7 +286,8 @@ export const catalogInit = (deployment: Deployment): CatalogInit => {
       symbol: stock.symbol as StockSymbol,
       token: stock.token,
       decimals: stock.decimals,
-      price: priceOf(stock)
+      price: priceOf(stock),
+      flags: 0
     })),
     venues,
     fee: {
@@ -317,7 +334,8 @@ export const CATALOG_INIT_ABI = [{
             { type: "uint8", name: "marketHours" },
             { type: "address", name: "source" }
           ]
-        }
+        },
+        { type: "uint8", name: "flags" }
       ]
     },
     {
@@ -353,13 +371,13 @@ export const encodeCatalogInit = (init: PackedCatalog): Hex =>
     cashPrice: priceArgs(init.cashPrice),
     sequencerFeed: init.sequencerFeed,
     sequencerGrace: init.sequencerGrace,
-    assets: init.assets.map(({ price, token }) => ({ token, price: priceArgs(price) })),
+    assets: init.assets.map(({ flags, price, token }) => ({ token, price: priceArgs(price), flags })),
     venues: init.venues.map(({ adapter, settings, target }) => ({ adapter, target, settings })),
     fee: { schedule: init.fee.schedule, settings: init.fee.settings }
   }])
 
-const HEADER = 117
-const ASSET = 44
+const HEADER = 126
+const ASSET = 45
 const VENUE = 47
 
 const priceBlock = (price: CatalogPrice): Hex =>
@@ -372,8 +390,9 @@ const priceBlock = (price: CatalogPrice): Hex =>
 
 /**
  * The bytes `Catalogs` stores `init` as (`Catalog.pack`), with the cash's, the assets' and the feeds' decimals the
- * catalog lists: a 117-byte header (version, the counts, cash and its decimals and price, the sequencer feed and
- * grace, the fee schedule, its recipient, where its settings start and their length), 44 bytes per asset, 47 per venue
+ * catalog lists, on the chain it's published on: a 126-byte header (version, the chain id, the counts, cash and its
+ * decimals and price, the sequencer feed and grace, the fee schedule, its recipient, where its settings start and their
+ * length), 45 bytes per asset (token, decimals, price, flags), 47 per venue
  * (adapter, target, whether it's opaque, where its settings start and their length), then the venues' settings and the
  * fee schedule's.
  *
@@ -395,8 +414,9 @@ export const packCatalog = (init: PackedCatalog): Hex => {
     return entry
   })
   return concat([
-    encodePacked(["uint8", "uint8", "uint8", "address", "uint8"], [
+    encodePacked(["uint8", "uint64", "uint16", "uint8", "address", "uint8"], [
       init.version,
+      BigInt(init.chainId),
       init.assets.length,
       init.venues.length,
       init.cash,
@@ -413,7 +433,8 @@ export const packCatalog = (init: PackedCatalog): Hex => {
     ...init.assets.map((asset) =>
       concat([
         encodePacked(["address", "uint8"], [asset.token, asset.decimals]),
-        priceBlock(asset.price)
+        priceBlock(asset.price),
+        numberToHex(asset.flags, { size: 1 })
       ])
     ),
     ...venues,

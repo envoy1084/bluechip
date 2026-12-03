@@ -67,13 +67,13 @@ describe("packCatalog", () => {
 
     const packed = packCatalog(init)
 
-    // The header's cash decimals at byte 23; an asset's 44 bytes after the 117-byte header.
-    assert.strictEqual(slice(packed, 23, 24), "0x12")
+    // The header's cash decimals at byte 32; an asset's 45 bytes after the 126-byte header, its flags last.
+    assert.strictEqual(slice(packed, 32, 33), "0x12")
     assert.strictEqual(
-      slice(packed, 117 + index * 44, 117 + (index + 1) * 44),
+      slice(packed, 126 + index * 45, 126 + (index + 1) * 45),
       concat([
         encodePacked(["address", "uint8"], [nvda.token, 18]),
-        encodePacked(["uint8", "uint8", "address", "uint8"], [2, 1, NVDA_SOURCE, 0])
+        encodePacked(["uint8", "uint8", "address", "uint8", "uint8"], [2, 1, NVDA_SOURCE, 0, 0])
       ]).toLowerCase()
     )
   })

@@ -1,6 +1,6 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
 import { currentContracts } from "@bluechip/chain/Deployment"
-import { agentInit } from "@bluechip/chain/policies/AgentConfig"
+import { agentInit, NO_CARRY } from "@bluechip/chain/policies/AgentConfig"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
 import { Price, Shares, Usdc } from "@bluechip/domain/market/Units"
 import { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
@@ -34,18 +34,18 @@ describe("agentInit", () => {
     const init = agentInit(base, spec, ON_LANE_2)
 
     assert.deepStrictEqual(init, {
-      version: 0xa2,
-      catalog: catalogOf(base),
-      hook: SESSION_HOOK,
+      version: 0xa3,
       agent: AGENT,
       lane: 2,
+      hook: SESSION_HOOK,
+      catalog: catalogOf(base),
       mode: 1,
       scope: 0,
       prices: { tradeWhilePaused: false, liveAge: 93_600, pausedAge: 288_000 },
       maxLegs: 8,
       // NVDA is the catalog's tenth stock.
       assets: [9],
-      tradable: 1,
+      tradable: 1n,
       venues: [0, 1],
       maxCashIn: 100_000_000n,
       dailyCash: 0n,
@@ -57,7 +57,8 @@ describe("agentInit", () => {
           encodePacked(["uint8", "uint16", "uint128"], [5, 16, 90n * 10n ** 18n]),
           encodePacked(["uint8", "uint16", "uint128", "uint32"], [7, 20, 7n * 10n ** 18n, 604_800])
         ])
-      }]
+      }],
+      carry: NO_CARRY
     })
   })
 
@@ -90,7 +91,7 @@ describe("agentInit", () => {
       1,
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
       // AAPL (first) and NVDA (tenth).
-      2 ** 0 + 2 ** 9
+      (1n << 0n) | (1n << 9n)
     ])
     // The trade size, the fair price, then the target mix (the weekly loss limit follows it).
     const expected = concat([
@@ -115,7 +116,7 @@ describe("agentInit", () => {
 
     const init = agentInit(base, spec, ON_LANE_2)
 
-    assert.deepStrictEqual([init.assets, init.tradable, init.ruleSets.length], [[0, 12], 2, 1])
+    assert.deepStrictEqual([init.assets, init.tradable, init.ruleSets.length], [[0, 12], 2n, 1])
   })
 
   it("on 18-decimal cash and shares: its cash limits and share limits in the tokens' own units", () => {

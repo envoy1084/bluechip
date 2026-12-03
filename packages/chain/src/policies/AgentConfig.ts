@@ -15,7 +15,7 @@ import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { type Direction, trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { venues as venuesPolicy } from "@bluechip/domain/policies/Venues"
-import { type Address, concat, encodeAbiParameters, encodePacked, type Hex, size } from "viem"
+import { type Address, concat, encodeAbiParameters, encodePacked, type Hex, size, zeroAddress } from "viem"
 import { type Contracts, type Deployment, type SessionContracts, sessionContracts } from "../Deployment.ts"
 import { toRaw } from "../Units.ts"
 import { assetIndex, catalogInit, catalogOf, venueIndex } from "./CatalogConfig.ts"
@@ -29,7 +29,7 @@ import { packRules, required } from "./Rules.ts"
  * @category constants
  * @since 0.0.0
  */
-export const AGENT_CONFIG_VERSION = 0xa2
+export const AGENT_CONFIG_VERSION = 0xa3
 
 /**
  * The most legs (setup calls and a venue's call) bluechip lets one operation carry: the most the guard reads.
@@ -72,6 +72,29 @@ export interface SessionAgent {
 }
 
 /**
+ * Where an agent moving from an earlier release kept its ledgers: that release's guard and hook, and which of its rule
+ * sets fills which of the new ones. The guard carries them over when the session's execution slot is configured.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface AgentCarry {
+  readonly fromGuard: Address
+  readonly fromHook: Address
+  readonly ruleSets: ReadonlyArray<{ readonly from: Address; readonly to: Address }>
+}
+
+/**
+ * A new agent's carry: nothing to carry.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const NO_CARRY: AgentCarry = { fromGuard: zeroAddress, fromHook: zeroAddress, ruleSets: [] }
+
+/**
  * The configuration as the owner signs it.
  *
  * @stability unstable
@@ -80,20 +103,21 @@ export interface SessionAgent {
  */
 export interface AgentInit {
   readonly version: number
-  readonly catalog: Address
-  readonly hook: Address
   readonly agent: Hex
   readonly lane: number
+  readonly hook: Address
+  readonly catalog: Address
   readonly mode: number
   readonly scope: 0 | 1
   readonly prices: { readonly tradeWhilePaused: boolean; readonly liveAge: number; readonly pausedAge: number }
   readonly maxLegs: number
   readonly assets: ReadonlyArray<number>
-  readonly tradable: number
+  readonly tradable: bigint
   readonly venues: ReadonlyArray<number>
   readonly maxCashIn: bigint
   readonly dailyCash: bigint
   readonly ruleSets: ReadonlyArray<{ readonly ruleSet: Address; readonly rules: Hex }>
+  readonly carry: AgentCarry
 }
 
 /**
@@ -137,22 +161,26 @@ export const agentInit = (
 
   return {
     version: AGENT_CONFIG_VERSION,
-    catalog: catalogOf(deployment),
-    hook: contracts.sessionHook,
     agent: agent.key,
     lane: agent.lane,
+    hook: contracts.sessionHook,
+    catalog: catalogOf(deployment),
     mode: modeOf(config.direction),
     scope: scopeOf(spec.policies) === "traded" ? 0 : 1,
     prices: { tradeWhilePaused: config.tradeWhilePaused, ...PRICE_AGES },
     maxLegs: MAX_LEGS,
     assets: assets.map((symbol) => assetIndex(catalog, symbol)!),
-    // Bit `i` for the agent's `i`th asset, as an unsigned number: at most 32 assets.
-    tradable: assets.reduce((mask, symbol, index) => config.stocks.includes(symbol) ? mask + 2 ** index : mask, 0),
+    // Bit `i` for the agent's `i`th asset: at most 64 assets.
+    tradable: assets.reduce(
+      (mask, symbol, index) => config.stocks.includes(symbol) ? mask | BigInt(1) << BigInt(index) : mask,
+      BigInt(0)
+    ),
     venues: [...venues].sort((a, b) => a - b),
     // The guard measures cash in the token's own units: limits rounded down, so they never allow more.
     maxCashIn: toRaw(deployment, "USDC", required(spec, tradeSize).maxPerTrade, "down"),
     dailyCash: toRaw(deployment, "USDC", config.dailyBudget, "down"),
-    ruleSets: size(rules) === 0 ? [] : [{ ruleSet: contracts.standardRules, rules }]
+    ruleSets: size(rules) === 0 ? [] : [{ ruleSet: contracts.standardRules, rules }],
+    carry: NO_CARRY
   }
 }
 
@@ -167,10 +195,10 @@ export const AGENT_INIT_ABI = [{
   type: "tuple",
   components: [
     { type: "uint8", name: "version" },
-    { type: "address", name: "catalog" },
-    { type: "address", name: "hook" },
     { type: "bytes32", name: "agent" },
     { type: "uint16", name: "lane" },
+    { type: "address", name: "hook" },
+    { type: "address", name: "catalog" },
     { type: "uint8", name: "mode" },
     { type: "uint8", name: "scope" },
     {
@@ -183,8 +211,8 @@ export const AGENT_INIT_ABI = [{
       ]
     },
     { type: "uint8", name: "maxLegs" },
-    { type: "uint8[]", name: "assets" },
-    { type: "uint32", name: "tradable" },
+    { type: "uint16[]", name: "assets" },
+    { type: "uint64", name: "tradable" },
     { type: "uint8[]", name: "venues" },
     { type: "uint128", name: "maxCashIn" },
     { type: "uint128", name: "dailyCash" },
@@ -192,6 +220,19 @@ export const AGENT_INIT_ABI = [{
       type: "tuple[]",
       name: "ruleSets",
       components: [{ type: "address", name: "ruleSet" }, { type: "bytes", name: "rules" }]
+    },
+    {
+      type: "tuple",
+      name: "carry",
+      components: [
+        { type: "address", name: "fromGuard" },
+        { type: "address", name: "fromHook" },
+        {
+          type: "tuple[]",
+          name: "ruleSets",
+          components: [{ type: "address", name: "from" }, { type: "address", name: "to" }]
+        }
+      ]
     }
   ]
 }] as const
@@ -208,13 +249,15 @@ export const encodeAgentInit = (init: AgentInit): Hex =>
     ...init,
     assets: [...init.assets],
     venues: [...init.venues],
-    ruleSets: [...init.ruleSets]
+    ruleSets: [...init.ruleSets],
+    carry: { ...init.carry, ruleSets: [...init.carry.ruleSets] }
   }])
 
 /**
- * The bytes `AgentConfigs` stores `init` as: a 126-byte header (version, mode, scope, flags, the two price ages, the most
- * legs, the three counts, the catalog, the hook, the agent, the tradable mask, the cash limits, the lane), a byte per
- * asset and per venue index, then each rule set's address, its rules' length and its rules.
+ * The bytes `AgentConfigs` stores `init` as (`AgentConfig.pack`): the bindings (version, the agent, its lane, the
+ * hook), then the terms (the catalog, mode, scope, flags, the two price ages, the most legs, the three counts, the
+ * tradable mask, the cash limits), two bytes per asset index and one per venue index, then each rule set's address, its
+ * rules' length and its rules. The carry is never packed.
  *
  * @stability unstable
  * @category encoding
@@ -223,9 +266,12 @@ export const encodeAgentInit = (init: AgentInit): Hex =>
 export const packAgentConfig = (init: AgentInit): Hex =>
   concat([
     encodePacked(
-      ["uint8", "uint8", "uint8", "uint8", "uint32", "uint32", "uint8", "uint8", "uint8", "uint8"],
+      ["uint8", "bytes32", "uint16", "address", "address"],
+      [init.version, init.agent, init.lane, init.hook, init.catalog]
+    ),
+    encodePacked(
+      ["uint8", "uint8", "uint8", "uint32", "uint32", "uint8", "uint8", "uint8", "uint8"],
       [
-        init.version,
         init.mode,
         init.scope,
         init.prices.tradeWhilePaused ? 1 : 0,
@@ -237,11 +283,8 @@ export const packAgentConfig = (init: AgentInit): Hex =>
         init.ruleSets.length
       ]
     ),
-    encodePacked(
-      ["address", "address", "bytes32", "uint32", "uint128", "uint128", "uint16"],
-      [init.catalog, init.hook, init.agent, init.tradable, init.maxCashIn, init.dailyCash, init.lane]
-    ),
-    ...init.assets.map((index) => encodePacked(["uint8"], [index])),
+    encodePacked(["uint64", "uint128", "uint128"], [init.tradable, init.maxCashIn, init.dailyCash]),
+    ...init.assets.map((index) => encodePacked(["uint16"], [index])),
     ...init.venues.map((index) => encodePacked(["uint8"], [index])),
     ...init.ruleSets.map((set) =>
       concat([encodePacked(["address", "uint16"], [set.ruleSet, size(set.rules)]), set.rules])
