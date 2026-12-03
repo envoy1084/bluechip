@@ -3,7 +3,7 @@ import { sepoliaAddresses } from "@bluechip/chain/deployments/Sepolia"
 import { catalogInit, packCatalog } from "@bluechip/chain/policies/CatalogConfig"
 import { bpsFee } from "@bluechip/chain/policies/Deployed"
 import { assert, describe, it } from "@effect/vitest"
-import { concat, encodePacked, pad, slice } from "viem"
+import { concat, encodePacked, type Hex, pad, slice } from "viem"
 import { NVDA_SOURCE, wideDeployment } from "../../fixtures/Deployments.ts"
 
 const assetOf = (init: ReturnType<typeof catalogInit>, symbol: string) =>
@@ -38,7 +38,7 @@ describe("catalogInit", () => {
       schedule: bpsFee,
       recipient,
       // `abi.encode(recipient, uint16(50))`.
-      settings: concat([pad(recipient), pad("0x32")]).toLowerCase()
+      settings: concat([pad(recipient), pad("0x32")]).toLowerCase() as Hex
     })
   })
 
