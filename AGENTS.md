@@ -612,10 +612,14 @@ deployment lists its contract versions by label (`Deployment.contracts`: `curren
 **Moving agents to new contracts.** The guard and its plug-ins are immutable, so a new version is new addresses (a
 `versions` entry, then `current`), and an agent moves only when its owner signs a new session: its next change or
 renewal compiles against `current`, swapping the guard in both slots. Until then the agent reports
-`upgrade: { from, to }` and the change review says "Moves it to the latest rules engine". A new guard starts with empty
-ledgers, so a move waits for the next UTC day once the agent has spent today (`Conflict` `upgradeWaitsForTomorrow`,
-checked when the change or renewal is prepared and again when it is sent), and the weekly loss ledger (`slippageBudget`)
-starts over with the owner's signature. A later guard can read its predecessor's ledgers if that's ever wanted.
+`upgrade: { from, to }` and the change review says "Moves it to the latest rules engine". From `v0` on, the contracts
+carry an agent's ledgers to the release it moves to: the configuration's `carry` (never packed) names the release it
+leaves (its guard, hook and which of its rule sets fills which), and when the execution slot is configured the new
+guard takes today's cash from the old one (`IGuardLedger.spent`) and each rule set its ledgers (`IRuleSet.carry`: the
+slippage budget decayed to now, each token's units today), keeping the larger, so a hostile or wrong source only makes
+the agent stricter. The server doesn't send a carry yet: until it does, a move waits for the next UTC day once the
+agent has spent today (`Conflict` `upgradeWaitsForTomorrow`, checked when the change or renewal is prepared and again
+when it is sent). Sessions on contracts before `v0` are never moved.
 
 To add a policy:
 
@@ -653,11 +657,14 @@ and the quotes the outcome needs). Each is under its size budget (`test/unit/scr
 bytes, a module 22,528). Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
 account's owner signs:
 
-- **A catalog** (`core/libraries/Catalog.sol`, published once through `Catalogs.publish`, content-addressed): one chain's cash
-  token (optionally priced), its sequencer feed and grace, up to 255 assets (token, decimals, price kind `UNPRICED`,
-  `CHAINLINK` or `SOURCE`, market hours `ALWAYS` or `US_EQUITY`), its venues (adapter, target, settings) and its fee
-  schedule (or none). Listing a stock or a venue, or another chain, or changing the fee's recipient or maximum, is a
-  new catalog.
+- **A catalog** (`core/libraries/Catalog.sol`, `0xC3`, published once through `Catalogs.publish`, content-addressed):
+  the chain it's published on (so the same catalog on two chains is two addresses), one cash token (optionally
+  priced), its sequencer feed and grace, up to 65,535 assets (token, decimals, price kind `UNPRICED`, `CHAINLINK` or
+  `SOURCE`, market hours `ALWAYS` or `US_EQUITY`, flags: `CASH_LIKE`, for rule sets, the rest reserved and refused),
+  its venues (adapter, target, settings) and its fee schedule (or none). Every venue adapter, price source and fee
+  schedule must answer ERC-165 for its interface (`InvalidPlugin`), and every rule set when a configuration names it
+  (`NotARuleSet`). Listing a stock or a venue, or another chain, or changing the fee's recipient or maximum, is a new
+  catalog.
 - **A price source** (`IPriceSource`): prices an asset Chainlink doesn't (Pyth, Data Streams, a pool's average). An
   operation may start with its `update` calls: the executor asks `PriceReports` (`modules/market/`, a port with only a
   test layer until a pull oracle is listed, read with `Effect.serviceOption`) for each sourced price the agent reads
@@ -674,14 +681,20 @@ account's owner signs:
   switch sells), 50 on paper, local and Base (`Deployment.fee`; Base's recipient is a placeholder until mainnet's
   Safe). The plan's rate is the server's, up to it.
 
-An **agent's configuration** (`core/libraries/AgentConfig.sol`, signed at its lock and at each change, content-addressed) names its
-catalog and the assets (up to 32, some tradable) and venues (up to 16) it uses from it, its direction (buy, sell or
-both), its scope (what it trades, or the whole portfolio), how old a price may be, the most legs per operation, the most
-cash per operation and per UTC day, its rule sets and its lane. Values are USD × 1e18; amounts are raw in each token's
-decimals.
+An **agent's configuration** (`core/libraries/AgentConfig.sol`, `0xA3`, signed at its lock and at each change,
+content-addressed) starts with its bindings, whose agent it is (its key, its lane, the hook), then its terms: its
+catalog and the assets (up to 64, some tradable, by two-byte catalog index) and venues (up to 16) it uses from it, its
+direction (buy, sell or both), its scope (what it trades, or the whole portfolio), how old a price may be, the most
+legs per operation, the most cash per operation and per UTC day and its rule sets. `AgentConfigs.termsOf` hashes the
+terms alone: two configurations with the same terms limit their agents the same way. Values are USD × 1e18; amounts
+are raw in each token's decimals.
 
-What the guard keeps whatever an adapter or rule set says: a setup touches the agent's tokens only to approve the leg's
-input, and every allowance it gives (ERC-20's, and those the adapter lists) is used up by the end; only tradable assets
+What the guard keeps whatever an adapter or rule set says: the agent was armed (its execution slot configured, the top
+bit of its cash ledger), so no session runs the guard's validation without its checks after the calls; every operation
+is a batch that reverts as a whole when a call fails; legs' amounts that would overflow fail validation rather than
+revert it; a setup touches the agent's tokens only to approve the leg's input, never calls the agent's rule sets, its
+catalog's fee schedule or its price sources (those are updated only by the operation's leading calls), and every
+allowance it gives (ERC-20's, and those the adapter lists) is used up by the end; only tradable assets
 move, in the agent's direction, against cash or (both ways, priced) each other; cash never leaves for nothing; an
 unpriced asset trades only against cash, all one way, never through an opaque venue; an operation's and a day's cash are
 charged from what was measured; an agent that may sell needs a rule bounding what its sales give away (unit limits, or a
