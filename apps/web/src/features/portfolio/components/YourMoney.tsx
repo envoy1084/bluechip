@@ -10,6 +10,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { portfolioHistoryAtom } from "../../../atoms/portfolio.ts"
 import { moneySummary } from "../../../lib/moneySummary.ts"
+import { costsSentence } from "../../../lib/performance.ts"
 import { performanceAtom } from "../atoms/performance.ts"
 import { profitRanges, valueRanges } from "../model/chartRanges.ts"
 
@@ -100,6 +101,12 @@ export function YourMoney(
             className="rounded-none bg-transparent pt-3 shadow-none"
           />
         )}
+
+      {AsyncResult.isSuccess(performance) && performance.value.trades > 0 && (
+        <p className="border-t border-g-100 px-5 py-3.5 text-label-sm text-g-600">
+          Your trades cost {costsSentence(performance.value.costs)}.
+        </p>
+      )}
 
       {AsyncResult.isSuccess(performance) && performance.value.flagged > 0 && (
         <p className="border-t border-g-100 px-5 py-3.5 text-label-sm text-g-500">

@@ -2,13 +2,14 @@
 import type { Costs, PnlPoint } from "@bluechip/domain/performance/Performance"
 
 /**
- * What trades cost in dollars (pool fees and slippage; slippage that beat Chainlink takes some back), and as a share of
+ * What trades cost in dollars (pool fees, bluechip's fees and slippage; slippage that beat Chainlink takes some back),
+ * and as a share of
  * what they moved, in percent: `null` when nothing moved.
  */
 export const costShare = (
   performance: { readonly costs: Costs; readonly bought: bigint; readonly sold: bigint }
 ): { readonly dollars: bigint; readonly percent: number | null } => {
-  const dollars = performance.costs.fees + performance.costs.slippage
+  const dollars = performance.costs.fees + performance.costs.bluechipFees + performance.costs.slippage
   const moved = performance.bought + performance.sold
   return { dollars, percent: moved === BigInt(0) ? null : (Number(dollars) / Number(moved)) * 100 }
 }
