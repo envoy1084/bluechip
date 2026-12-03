@@ -38,8 +38,8 @@ test.describe("the gas setting", () => {
 
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $20.00 of NVIDIA" })).toBeVisible()
     await page.goto("/activity")
-    await page.getByText("Bought $20.00 of NVIDIA").click()
-    const details = page.getByRole("dialog", { name: "Bought $20.00 of NVIDIA" })
+    await page.getByText("Bought $19.94 of NVIDIA").click()
+    const details = page.getByRole("dialog", { name: "Bought $19.94 of NVIDIA" })
     await expect(details.getByRole("region", { name: "How it was routed" })).toContainText(
       /(Under \$0\.01|\$\d+\.\d{2}), paid from your cash/
     )

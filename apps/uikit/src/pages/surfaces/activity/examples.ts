@@ -51,7 +51,13 @@ export interface ExampleActivity {
   /** Why a waiting trade waits, and when it tries again. */
   readonly waiting?: { readonly reason: WaitingReason; readonly retryAt: string }
   /** The plan limit that stopped it, as `limitSentence` says it. */
-  readonly limit?: { readonly title: string; readonly sentence: string; readonly resetsAt: string }
+  readonly limit?: {
+    readonly title: string
+    readonly sentence: string
+    readonly resetsAt: string
+    /** The plan that allows more: "Plus allows 200 a day." */
+    readonly lift: string
+  }
 }
 
 const at = (day: number, hours: number, minutes: number) => new Date(Date.UTC(2026, 10, day, hours, minutes))
@@ -140,6 +146,7 @@ export const ACTIVITY: ReadonlyArray<ExampleActivity> = [
     limit: {
       title: "No more agent trades today",
       sentence: "You've used your 100 agent trades today.",
+      lift: "Plus allows 200 agent trades a day.",
       resetsAt: "01:00"
     },
     trade: {

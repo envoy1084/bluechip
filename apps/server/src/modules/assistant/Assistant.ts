@@ -10,6 +10,7 @@ import {
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
 import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
+import type { FeedbackAbout } from "@bluechip/domain/feedback/Feedback"
 import { type AgentId, type ConversationId, MessageId } from "@bluechip/domain/Ids"
 import { Caller, type UntrustedSource } from "@bluechip/domain/tools/Caller"
 import { riskOf } from "@bluechip/domain/tools/Risk"
@@ -31,6 +32,7 @@ import * as Effect from "effect/Effect"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
@@ -49,12 +51,13 @@ import {
 } from "../../platform/telemetry/Metrics.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
+import { FeedbackInbox } from "../feedback/FeedbackInbox.ts"
 import { ConversationMemory } from "../memory/ConversationMemory.ts"
 import { Memories } from "../memory/Memories.ts"
 import { MemoryExtractor } from "../memory/MemoryExtractor.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
-import { AssistantModels } from "./AssistantModels.ts"
+import { AssistantModels, type AssistantTier } from "./AssistantModels.ts"
 import { AssistantToolkit } from "./AssistantTools.ts"
 import { Budgets } from "./Budgets.ts"
 import { type CardInput, Cards } from "./Cards.ts"
@@ -139,6 +142,7 @@ export class Assistant extends Context.Service<Assistant, {
       const toolkit = yield* AssistantToolkit
       const analytics = yield* Analytics
       const stops = yield* RunStops
+      const inbox = yield* FeedbackInbox
       const money = (yield* ChainDeployment).network === "base" ? "real" as const : "paper" as const
       const runs = new Map<string, Run>()
       const deleting = new Set<ConversationId>()
@@ -283,13 +287,15 @@ export class Assistant extends Context.Service<Assistant, {
               return stop("budget", BUDGET_SPENT)
             }
             const startedAt = yield* Clock.currentTimeMillis
+            // The plan's model: the small one on free, the standard on Plus, the best on Pro.
+            const tier = (yield* entitlements.resolve(owner.id)).entitlements["assistant.model"] as AssistantTier
 
             const parts: Array<Response.AnyPart> = []
             const shown = new Map<string, ReadonlyArray<Card>>()
             let failure: unknown = undefined
             madeByTools.clear()
 
-            const events = models.converse(LanguageModel.streamText({ prompt, toolkit })).pipe(
+            const events = models.converse(LanguageModel.streamText({ prompt, toolkit }), tier).pipe(
               Stream.provideService(Caller, caller),
               Stream.tap((part) =>
                 Effect.andThen(
@@ -335,7 +341,7 @@ export class Assistant extends Context.Service<Assistant, {
               const metadata = parts.find((part) => part.type === "response-metadata")
               const model = metadata?.type === "response-metadata" && metadata.modelId !== undefined ?
                 metadata.modelId :
-                models.conversationModel
+                models.modelOf(tier)
               const usage = usageOf(parts, prompt)
               const latencyMs = (yield* Clock.currentTimeMillis) - startedAt
               const spanId = `${traceId}:round-${step}`
@@ -368,13 +374,41 @@ export class Assistant extends Context.Service<Assistant, {
                 ...llm,
                 outcome: failure === undefined ? "ok" : "error"
               })
+              // bluechip's own reports: a turn the model couldn't finish, and a tool call that failed with anything
+              // but a problem its tool words for the model (parameters that didn't decode, a defect), once an hour each.
+              const hour = DateTime.formatIso(yield* DateTime.now).slice(0, 13)
+              const reportFailure = (key: string, text: string, about: FeedbackAbout, error: string) =>
+                inbox.report(owner.id, {
+                  source: "automatic",
+                  kind: "broken",
+                  text,
+                  expected: null,
+                  about: { conversationId, ...about },
+                  surface: context.surface,
+                  context: { model, error: error.slice(0, 500) },
+                  dedupeKey: `automatic:${owner.id}:${key}:${hour}`
+                }).pipe(Effect.catchCause((cause) => Effect.logWarning("Feedback: a failure wasn't reported", cause)))
               if (errorKind !== undefined) {
                 traced.error = errorKind
                 yield* count(LlmErrors, { ...llm, kind: errorKind })
                 yield* analytics.capture(owner.id, { _tag: "assistant_error", kind: "model_error" }, { id: spanId })
+                yield* reportFailure(
+                  `turn:${errorKind}`,
+                  `A turn ended with a model error (${errorKind}).`,
+                  {},
+                  errorKind
+                )
               }
               for (const part of parts) {
                 if (part.type !== "tool-result" || part.providerExecuted === true) continue
+                if (part.isFailure && !Predicate.isTagged(part.result, "ToolProblem")) {
+                  yield* reportFailure(
+                    `tool:${part.name}`,
+                    `${part.name} failed unexpectedly.`,
+                    { tool: part.name, toolCallId: part.id },
+                    JSON.stringify(part.result) ?? "no result"
+                  )
+                }
                 const tool = (AssistantToolkit.tools as Record<string, Tool.Any | undefined>)[part.name]
                 const risk = tool === undefined ? "none" : riskOf(tool) ?? "none"
                 const outcome = part.isFailure ? "error" : "ok"
@@ -540,12 +574,13 @@ export class Assistant extends Context.Service<Assistant, {
             // turns, users, the web and chats; the surface's part follows the breakpoint. The history after them only
             // grows (each turn's context follows its message, as a system message), so earlier turns' thinking stays
             // valid and the history's cache (the request's last breakpoint) carries over to the next turn; only a new
-            // summary changes what comes first.
+            // summary changes what comes first. Its breakpoint lasts as long as the request's (an hour): Anthropic refuses
+            // a longer one after a shorter one.
             Prompt.make([
               {
                 role: "system",
                 content: system.instructions,
-                options: { anthropic: { cacheControl: { type: "ephemeral" } } }
+                options: { anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } } }
               },
               { role: "system", content: system.surface },
               ...(system.earlier === null ? [] : [{ role: "system" as const, content: system.earlier }])

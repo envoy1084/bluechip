@@ -9,10 +9,10 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import { chatTrade } from "../../world/assistant.ts"
-import { routePlanOf } from "../../world/market/routes.ts"
-import { confirmPlan, prepareIntents, prepareTrade } from "../../world/market/signing.ts"
+import { routePlanOf, withFee } from "../../world/market/routes.ts"
+import { approvalFeeOf, confirmPlan, prepareIntents, prepareTrade } from "../../world/market/signing.ts"
 import { addIntent, advanceIntent, agentOf, canTrade, checkFunds, decide } from "../../world/market/trading.ts"
-import { pausedBy, settleGas } from "../../world/usage.ts"
+import { feeBpsOf, pausedBy, settleGas } from "../../world/usage.ts"
 import type { World } from "../../world/World.ts"
 import { Preview } from "../Preview.ts"
 import { decideLater, followTrade, inWorld } from "./flows.ts"
@@ -34,7 +34,13 @@ const TradesHandlers = HttpApiBuilder.group(
 
     return handlers.handleAll({
       route: ({ payload }) =>
-        Effect.suspend(() => Effect.fromResult(routePlanOf(preview.world.market, Date.now(), payload))),
+        Effect.suspend(() => {
+          const now = Date.now()
+          const plan = routePlanOf(preview.world.market, now, payload)
+          return Effect.fromResult(
+            Result.map(plan, (each) => withFee(preview.world.market, each, feeBpsOf(preview.world, now), now))
+          )
+        }),
       prepare: ({ payload }) =>
         inWorld(preview, (world, now) =>
           Result.gen(function*() {
@@ -42,7 +48,7 @@ const TradesHandlers = HttpApiBuilder.group(
             const paused = pausedBy(preview.world, "trading", [leg.symbol])
             if (paused !== null) return yield* Result.fail(paused)
             yield* checkFunds(world.market, leg)
-            return [yield* prepareTrade(world.market, leg, now), []] as const
+            return [yield* prepareTrade(world.market, leg, feeBpsOf(world, now), now), []] as const
           })),
       confirm: ({ params }) =>
         Effect.gen(function*() {
@@ -82,7 +88,9 @@ const IntentsHandlers = HttpApiBuilder.group(
           if (record?.plan === undefined) return Effect.fail(new NotFound({ resource: "route", id: params.id }))
           settleGas(preview.world, Date.now())
           const gas = preview.world.market.trades.find((trade) => trade.trade.id === record.intent.tradeId)?.gas
-          return Effect.succeed(new SentRoute({ plan: record.plan, gas: gas ?? null }))
+          const now = Date.now()
+          const plan = withFee(preview.world.market, record.plan, feeBpsOf(preview.world, now), now)
+          return Effect.succeed(new SentRoute({ plan, gas: gas ?? null }))
         }),
       preview: ({ payload }) =>
         inWorld(preview, (world, now) =>
@@ -111,7 +119,7 @@ const IntentsHandlers = HttpApiBuilder.group(
                   decision: null,
                   at: now
                 })
-                const prepared = prepareIntents(world, intent.id, now)
+                const prepared = prepareIntents(world, intent.id, feeBpsOf(world, now), now)
                 // A trade that can't be prepared leaves no intent behind.
                 if (Result.isFailure(prepared)) world.market.intents.pop()
                 const { events, request } = yield* prepared
@@ -160,6 +168,13 @@ const IntentsHandlers = HttpApiBuilder.group(
             (intent.agentId !== null || intent.source === "automation") && WAITING_FOR_YOU.includes(intent.status)
           ).sort(newestFirst)
         ),
+      // A read: the world doesn't change.
+      approvalFee: ({ params }) =>
+        Effect.suspend(() => {
+          const now = Date.now()
+          const fee = approvalFeeOf(preview.world, params.id, feeBpsOf(preview.world, now), now)
+          return Result.isFailure(fee) ? Effect.fail(fee.failure) : Effect.succeed(fee.success)
+        }),
       approve: ({ params }) =>
         inWorld(preview, (world, now) =>
           Result.gen(function*() {
@@ -168,7 +183,7 @@ const IntentsHandlers = HttpApiBuilder.group(
             if (!WAITING_FOR_YOU.includes(record.intent.status)) {
               return yield* Result.fail(new Conflict({ reason: "intentClosed" }))
             }
-            const { events, request } = yield* prepareIntents(world, params.id, now)
+            const { events, request } = yield* prepareIntents(world, params.id, feeBpsOf(world, now), now)
             return [request, events] as const
           })),
       confirm: ({ params }) =>

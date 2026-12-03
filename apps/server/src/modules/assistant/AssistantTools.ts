@@ -28,6 +28,7 @@ import { applyPatch, draftAgentSpec, type PatchedSpec, type SpecDraft } from "@b
 import { BluechipToolkit, CoreToolkit } from "@bluechip/domain/tools/Toolkit"
 import type { ProposedTrade } from "@bluechip/domain/tools/TradeTools"
 import * as AnthropicTool from "@effect/ai-anthropic/AnthropicTool"
+import type * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -55,15 +56,27 @@ import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { valueHoldings } from "../portfolio/Valuation.ts"
 import { AccountToolsLive } from "./AccountTools.ts"
 import { Cards } from "./Cards.ts"
+import { FeedbackToolsLive } from "./FeedbackTools.ts"
 import { PerformanceToolsLive } from "./PerformanceTools.ts"
 
+// The tools few turns use whose schemas are most of the catalog (an automation's every trigger, condition and action,
+// an agent's every rule): sent deferred, so a turn reads them only once tool search finds them.
+const deferred = <T extends Tool.Any>(tool: T): T => tool.annotate(AnthropicTool.DeferLoading, true) as T
+
 /**
- * The toolkit the assistant runs: bluechip's tools and Anthropic's web search (`research`), which Anthropic runs and
- * whose results are untrusted text.
+ * The toolkit the assistant runs: bluechip's tools, the largest deferred behind Anthropic's tool search, and Anthropic's
+ * web search (`research`), which Anthropic runs and whose results are untrusted text.
  */
 export const AssistantToolkit = Toolkit.merge(
   BluechipToolkit,
-  Toolkit.make(AnthropicTool.WebSearch_20250305({ maxUses: 3 }))
+  Toolkit.make(
+    deferred(BluechipToolkit.tools.createAutomation),
+    deferred(BluechipToolkit.tools.checkAgentSpec),
+    deferred(BluechipToolkit.tools.saveTemplate),
+    deferred(BluechipToolkit.tools.draftAgent),
+    deferred(BluechipToolkit.tools.changeAgentPolicies)
+  ),
+  Toolkit.make(AnthropicTool.WebSearch_20250305({ maxUses: 3 }), AnthropicTool.ToolSearchBM25_20251119())
 )
 
 type Failure =
@@ -96,8 +109,6 @@ const problemOf = (failure: Failure): ToolProblem => {
       return new ToolProblem({
         problem: failure.reason === "agentBusy" ?
           "The agent can't do that now: it isn't active, is paused, or has a change on its way." :
-          failure.reason === "upgradeWaitsForTomorrow" ?
-          "The agent has traded today, so moving it to the latest rules engine waits until midnight UTC." :
           `That can't be done now (${failure.reason}).`
       })
     case "InvalidSpec":
@@ -307,24 +318,26 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
     listAgents: Effect.fn("AssistantTools.listAgents")(function*() {
       return yield* agents.list(yield* Caller)
     }),
-    getAgent: Effect.fn("AssistantTools.getAgent")(function*({ agentId }) {
-      const agent = yield* agents.find(yield* Caller, agentId)
-      return { agent, description: describeSpec(agent.spec, nameOf) }
-    }, asProblem),
-    getAgentUsage: Effect.fn("AssistantTools.getAgentUsage")(function*({ agentId }) {
-      return yield* agents.usage(yield* Caller, agentId)
-    }, asProblem),
-    getAgentHistory: Effect.fn("AssistantTools.getAgentHistory")(function*({ agentId }) {
+    getAgent: Effect.fn("AssistantTools.getAgent")(function*({ agentId, show }) {
       const caller = yield* Caller
-      const sessions = yield* agents.sessions(caller, agentId)
-      const page = yield* intents.list(caller, { agentId, pageSize: 10 })
-      return { sessions, intents: page.items }
-    }, asProblem),
-    getAgentJournal: Effect.fn("AssistantTools.getAgentJournal")(function*({ agentId, limit }) {
-      const caller = yield* Caller
-      const entries = yield* journal.read(caller, agentId, { limit: limit ?? undefined })
-      if (entries.length > 0) yield* caller.readUntrusted("journal")
-      return entries
+      switch (show) {
+        case "rules": {
+          const agent = yield* agents.find(caller, agentId)
+          return { _tag: "rules", agent, description: describeSpec(agent.spec, nameOf) } as const
+        }
+        case "usage":
+          return { _tag: "usage", usage: yield* agents.usage(caller, agentId) } as const
+        case "history": {
+          const sessions = yield* agents.sessions(caller, agentId)
+          const page = yield* intents.list(caller, { agentId, pageSize: 10 })
+          return { _tag: "history", sessions, intents: page.items } as const
+        }
+        case "journal": {
+          const entries = yield* journal.read(caller, agentId, { limit: 10 })
+          if (entries.length > 0) yield* caller.readUntrusted("journal")
+          return { _tag: "journal", entries } as const
+        }
+      }
     }, asProblem),
     explainDecision: Effect.fn("AssistantTools.explainDecision")(function*({ intentId }) {
       const intent = yield* intents.find(yield* Caller, intentId)
@@ -586,4 +599,9 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
 }))
 
 /** Every handler of bluechip's toolkit. */
-export const AssistantToolsLive = Layer.mergeAll(CoreToolsLive, PerformanceToolsLive, AccountToolsLive)
+export const AssistantToolsLive = Layer.mergeAll(
+  CoreToolsLive,
+  PerformanceToolsLive,
+  AccountToolsLive,
+  FeedbackToolsLive
+)

@@ -14,13 +14,15 @@ export interface LimitNoticeProps extends Omit<ComponentProps<"div">, "children"
   readonly children: ReactNode
   /** When it frees up, in the reader's time: "01:00", "1 December". A count that never resets leaves it out. */
   readonly resetsAt?: string
+  /** The plan that allows more, in a sentence: "Plus allows 5 agents." Left out when no plan does. */
+  readonly lift?: string
   /** What you can do now: see your plan, remove an agent. */
   readonly action?: ReactNode
 }
 
 /**
- * Something your plan's limit stopped, in words: what was used, of what, when it resets, and what you can do. It's a
- * plain fact, not an error: nothing broke, and nothing was spent.
+ * Something your plan's limit stopped, in words: what was used, of what, when it resets, the plan that allows more,
+ * and what you can do. It's a plain fact, not an error: nothing broke, and nothing was spent.
  *
  * **Example** (A daily meter)
  *
@@ -37,7 +39,8 @@ export interface LimitNoticeProps extends Omit<ComponentProps<"div">, "children"
  * @stability unstable
  */
 export function LimitNotice(
-  { title = "You've reached your plan's limit", children, resetsAt, action, className, ...props }: LimitNoticeProps
+  { title = "You've reached your plan's limit", children, resetsAt, lift, action, className, ...props }:
+    LimitNoticeProps
 ) {
   return (
     <div
@@ -51,13 +54,19 @@ export function LimitNotice(
       )}
       {...props}
     >
-      <Icon name="hourglass" size={18} className="row-span-3 mt-px text-blue" />
+      <Icon name="hourglass" size={18} className="row-span-4 mt-px text-blue" />
       <strong className="text-body-sm font-semibold tracking-[-0.01em]">{title}</strong>
       <p className="text-[13.5px] text-g-600">{children}</p>
       {resetsAt === undefined ? null : (
         <p className="inline-flex items-center gap-1.5 text-label-sm text-g-500">
           <Icon name="clock" size={13} />
           Resets at {resetsAt}
+        </p>
+      )}
+      {lift === undefined ? null : (
+        <p className="inline-flex items-center gap-1.5 text-label-sm text-g-600">
+          <Icon name="arrow-up-right" size={13} className="text-blue" />
+          {lift}
         </p>
       )}
       {action === undefined ? null : <div className="col-start-2 mt-1.5">{action}</div>}

@@ -83,6 +83,33 @@ export const BUSY = "I'm still answering your last message. Ask again once I'm d
  * @category replies
  * @since 0.0.0
  */
+/**
+ * How to send feedback from a chat, when `/feedback` came without words.
+ *
+ * @stability unstable
+ * @category replies
+ * @since 0.0.0
+ */
+export const FEEDBACK_HOW = "Write it after the command, like: /feedback The pause button didn't answer."
+
+/**
+ * The reply once feedback is sent.
+ *
+ * @stability unstable
+ * @category replies
+ * @since 0.0.0
+ */
+export const FEEDBACK_THANKS = "Thanks, bluechip's team will read it."
+
+/**
+ * The reply when an account has sent a day's worth of feedback.
+ *
+ * @stability unstable
+ * @category replies
+ * @since 0.0.0
+ */
+export const FEEDBACK_TOO_MUCH = "That's a lot of feedback for one day. Send more tomorrow."
+
 export const HELP = [
   "Ask me anything you'd ask bluechip's assistant: prices, your portfolio, your agents, a trade.",
   "",
@@ -92,6 +119,7 @@ export const HELP = [
   "- /pause\\_all: pause every agent at once",
   "- /cancel\\_recovery: cancel a recovery of your account you didn't ask for",
   "- /unlink: unlink this chat",
+  "- /feedback: tell bluechip's team what went wrong, or an idea",
   "",
   "An agent trades only inside its rules. Anything beyond them, and anything you sign, finishes in the app with " +
   "Face ID."

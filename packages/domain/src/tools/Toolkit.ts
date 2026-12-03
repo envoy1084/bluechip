@@ -12,9 +12,6 @@ import {
   DraftAgent,
   ExplainDecision,
   GetAgent,
-  GetAgentHistory,
-  GetAgentJournal,
-  GetAgentUsage,
   ListAgents,
   PauseAgent,
   PauseAll,
@@ -23,6 +20,7 @@ import {
   ResumeAgent
 } from "./AgentTools.ts"
 import { CreateAutomation, ListAutomations, PauseAutomation } from "./AutomationTools.ts"
+import { FeedbackToolkit } from "./FeedbackTools.ts"
 import { GetStockFacts, SearchHelp } from "./KnowledgeTools.ts"
 import { GetActivity, GetPortfolio, GetPrices, GetQuote, GetStock } from "./MarketTools.ts"
 import { Forget, ListMemories, Remember, SearchMemory } from "./MemoryTools.ts"
@@ -31,7 +29,7 @@ import { CheckAgentSpec, ListPolicies, ListTemplates, SaveTemplate } from "./Pol
 import { ProposeRebalance, ProposeTrades } from "./TradeTools.ts"
 
 /**
- * Every tool but the performance tools ({@link PerformanceToolkit}), which the server implements on their own.
+ * Every tool but the performance, account and feedback tools, which the server implements on their own.
  *
  * @stability unstable
  * @category toolkits
@@ -46,9 +44,6 @@ export const CoreToolkit = Toolkit.make(
   GetActivity,
   ListAgents,
   GetAgent,
-  GetAgentUsage,
-  GetAgentHistory,
-  GetAgentJournal,
   ExplainDecision,
   ListPolicies,
   ListTemplates,
@@ -78,7 +73,7 @@ export const CoreToolkit = Toolkit.make(
  * @category toolkits
  * @since 0.0.0
  */
-export const BluechipToolkit = Toolkit.merge(CoreToolkit, PerformanceToolkit, AccountToolkit)
+export const BluechipToolkit = Toolkit.merge(CoreToolkit, PerformanceToolkit, AccountToolkit, FeedbackToolkit)
 
 /**
  * The name the server gives Anthropic's web search tool in the toolkit it runs (`AnthropicTool.WebSearch_20250305`):
@@ -89,3 +84,13 @@ export const BluechipToolkit = Toolkit.merge(CoreToolkit, PerformanceToolkit, Ac
  * @since 0.0.0
  */
 export const RESEARCH_TOOL = "AnthropicWebSearch"
+
+/**
+ * The name the server gives Anthropic's tool search (`AnthropicTool.ToolSearchBM25_20251119`), which finds the tools it
+ * sends deferred.
+ *
+ * @stability unstable
+ * @category toolkits
+ * @since 0.0.0
+ */
+export const TOOL_SEARCH = "AnthropicToolSearchBM25"

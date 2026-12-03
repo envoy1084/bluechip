@@ -7,9 +7,11 @@ import {ERC4337} from "solady/accounts/ERC4337.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 import {PermissionId} from "namera/smart-sessions/DataTypes.sol";
 
-import {Catalogs} from "../../src/Catalogs.sol";
-import {TradeGuard} from "../../src/TradeGuard.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {AgentConfigs} from "../../src/core/AgentConfigs.sol";
+import {Catalogs} from "../../src/core/Catalogs.sol";
+import {Pricing} from "../../src/core/Pricing.sol";
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {StandardRules} from "../../src/rules/StandardRules.sol";
 import {KyberVenue} from "../../src/venues/KyberVenue.sol";
 import {SlipstreamVenue} from "../../src/venues/SlipstreamVenue.sol";
@@ -39,9 +41,10 @@ abstract contract BaseForkTest is Test {
     StandardRules internal rules;
     address internal catalog;
 
-    function setUpGuard() internal {
+    /// @dev `hook` is the runner, which runs the guard's checks after the calls itself.
+    function setUpGuard(address hook) internal {
         Catalogs catalogs = new Catalogs();
-        guard = new TradeGuard(catalogs);
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing(), hook);
         rules = new StandardRules();
         Agents.Adapters memory adapters =
             Agents.Adapters(address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue()));
@@ -81,7 +84,7 @@ contract TradeGuardForkTest is BaseForkTest {
         runner.run(TradeGuard(address(0)), 0, buyCalls(address(runner), Base.NVDA, 2000e6));
         runner.run(TradeGuard(address(0)), 0, buyCalls(address(runner), Base.AAPL, 2000e6));
 
-        setUpGuard();
+        setUpGuard(address(runner));
         runner.configure(guard, STOCK_PICKER, abi.encode(stockPicker()));
         runner.configure(guard, TRADER, abi.encode(trader()));
         runner.run(guard, STOCK_PICKER, buyCalls(address(runner), Base.NVDA, 100e6));
@@ -163,7 +166,7 @@ abstract contract AggregatorForkTest is BaseForkTest {
         deployCodeTo("GuardRunner.sol:GuardRunner", address(runner));
         fund(address(runner), 510e6);
 
-        setUpGuard();
+        setUpGuard(address(runner));
         runner.configure(guard, TRADER, abi.encode(BaseStocks.trader(catalog, address(rules), address(runner))));
         // Steady state, as the other measurements: the ledgers written once, by a small MetaDEX buy at a small loss.
         runner.run(guard, TRADER, buyCalls(address(runner), Base.NVDA, 10e6));
@@ -230,8 +233,8 @@ contract TradeGuardAccountForkTest is AccountTest {
     }
 
     function testFork_aSinglePoolBuyFills() public {
-        PermissionId permissionId = start(false);
-        handle(agentOp(permissionId, buyCalls(account, Base.NVDA, 400e6), block.timestamp));
+        PermissionId permissionId = start(true);
+        handle(guardedOp(permissionId, buyCalls(account, Base.NVDA, 400e6), block.timestamp));
 
         assertEq(IERC20(Base.USDC).balanceOf(account), 1600e6, "paid $400");
         assertGt(IERC20(Base.NVDA).balanceOf(account), 0, "received NVDAc");
@@ -239,7 +242,7 @@ contract TradeGuardAccountForkTest is AccountTest {
     }
 
     function testFork_aBuyThroughCbBtcFills() public {
-        PermissionId permissionId = start(false);
+        PermissionId permissionId = start(true);
         bytes memory route =
             TradeCalls.path(Base.USDC, Base.USDC_CBBTC_SPACING, Base.CBBTC, Base.CBBTC_MSTR_SPACING, Base.MSTR);
         UserOpCalls.Call[] memory calls = TradeCalls.pair(
@@ -247,7 +250,7 @@ contract TradeGuardAccountForkTest is AccountTest {
             TradeCalls.exactInput(Base.METADEX_ROUTER, route, account, 450e6, 1)
         );
 
-        handle(agentOp(permissionId, calls, block.timestamp));
+        handle(guardedOp(permissionId, calls, block.timestamp));
 
         assertEq(IERC20(Base.USDC).balanceOf(account), 1550e6);
         assertGt(IERC20(Base.MSTR).balanceOf(account), 0);
@@ -255,8 +258,8 @@ contract TradeGuardAccountForkTest is AccountTest {
     }
 
     function testFork_aSwitchThroughUsdcFills() public {
-        PermissionId permissionId = start(false);
-        handle(agentOp(permissionId, buyCalls(account, Base.AAPL, 500e6), block.timestamp));
+        PermissionId permissionId = start(true);
+        handle(guardedOp(permissionId, buyCalls(account, Base.AAPL, 500e6), block.timestamp));
         uint256 aapl = IERC20(Base.AAPL).balanceOf(account);
         bytes memory route =
             TradeCalls.path(Base.AAPL, Base.STOCK_USDC_SPACING, Base.USDC, Base.STOCK_USDC_SPACING, Base.NVDA);
@@ -265,7 +268,7 @@ contract TradeGuardAccountForkTest is AccountTest {
             TradeCalls.exactInput(Base.METADEX_ROUTER, route, account, aapl, 1)
         );
 
-        handle(agentOp(permissionId, calls, block.timestamp));
+        handle(guardedOp(permissionId, calls, block.timestamp));
 
         assertEq(IERC20(Base.AAPL).balanceOf(account), 0, "all of the AAPLc switched");
         assertGt(IERC20(Base.NVDA).balanceOf(account), 0);

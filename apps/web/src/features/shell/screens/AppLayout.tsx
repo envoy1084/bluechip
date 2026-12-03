@@ -15,12 +15,13 @@ import {
 } from "@bluechip/ui/components/sidebar"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { FrameActionsProvider } from "@bluechip/ui/layout/frame-actions"
-import { useAtomMount, useAtomValue } from "@effect/atom-react/Hooks"
+import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import { useHotkeys } from "@tanstack/react-hotkeys"
 import { Link, Navigate, Outlet, useMatchRoute, useNavigate } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
 import { meAtom } from "../../../atoms/account.ts"
+import { feedbackDialogAtom } from "../../../atoms/feedback.ts"
 import { PaperBadge, PaperBanner } from "../../../components/layout/PaperBadge.tsx"
 import { SwitchBanners } from "../../../components/layout/SwitchBanners.tsx"
 import { SignedIn } from "../../../components/SignedIn.tsx"
@@ -29,7 +30,8 @@ import { CommandPalette } from "../components/CommandPalette.tsx"
 import { PAGES } from "../model/navigation.ts"
 
 /**
- * The frame of every signed-in page: the sidebar's navigation, ⌘K's palette and the go-to keys, then the page. What other features show in it comes
+ * The frame of every signed-in page: the sidebar's navigation (and Feedback), ⌘K's palette and the go-to keys,
+ * then the page. What other features show in it comes
  * from the route: the approvals badge count, the sidebar's agents and kill switch, the cash dialogs, and what every
  * page's top bar ends with (the notifications panel).
  */
@@ -46,6 +48,7 @@ export function AppLayout(
   const onChat = matchRoute({ to: "/chat/{-$conversationId}", fuzzy: true }) !== false
   // Answering eligibility reads the account again: until that answer comes, the one shown may be from before it.
   const rereading = AsyncResult.isWaiting(useAtomValue(meAtom))
+  const askFeedback = useAtomSet(feedbackDialogAtom)
   return (
     <SignedIn>
       {(me) =>
@@ -98,6 +101,15 @@ export function AppLayout(
                       <SidebarMenuButton tooltip="Help" render={<Link to="/help" />}>
                         <Icon name="help" />
                         <span>Help</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    <SidebarMenuItem>
+                      <SidebarMenuButton
+                        tooltip="Feedback"
+                        onClick={() => askFeedback({ kind: null, about: {}, rating: null })}
+                      >
+                        <Icon name="flag" />
+                        <span>Feedback</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   </SidebarMenu>

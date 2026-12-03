@@ -60,7 +60,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         )
       }))
 
-    it.effect("GET /api/intents/:id/route: the filled trade's plan, and the gas it paid", () =>
+    it.effect("GET /api/intents/:id/route: the filled trade's plan, bluechip's fee from its $20, and the gas it paid", () =>
       Effect.gen(function*() {
         const devnet = yield* Devnet
         yield* devnet.alignPools
@@ -99,14 +99,16 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
 
         const sent = yield* user.client.intents.route({ params: { id } })
 
+        // Free's 30 bps, taken from the $20: $19.940180 bought with, $0.059820 to bluechip.
         assert.deepStrictEqual(
           [
             sent.plan.route.legs.map((leg) => leg.venue),
             sent.plan.route.amountIn,
+            sent.plan.fee,
             sent.gas?.payer,
             (sent.gas?.usd ?? 0) > 0
           ],
-          [["single"], 20_000_000n, "usdc", true]
+          [["single"], 19_940_180n, { bps: 30, usdc: 59_820n }, "usdc", true]
         )
       }))
 

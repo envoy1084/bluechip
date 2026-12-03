@@ -1,6 +1,7 @@
 {
-  "enableStockPicker": "150659",
-  "enableStockPickerBothSlots": "191368",
-  "stockPickerBuy": "144826",
-  "traderBuy": "114714"
+  "enableStockPicker": "167337",
+  "enableStockPickerBothSlots": "221039",
+  "stockPickerBuy": "159632",
+  "traderBuy": "127448",
+  "traderBuyWithFee": "135263"
 }

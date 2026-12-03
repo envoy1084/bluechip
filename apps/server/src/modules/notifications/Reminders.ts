@@ -4,11 +4,14 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import {
   digestOf,
   notificationOfExpiring,
+  notificationOfPlanEnded,
+  notificationOfPlanEnding,
   notificationOfSessionEnding,
   notificationOfWaiting
 } from "@bluechip/domain/notifications/Drafts"
 import { digestDue } from "@bluechip/domain/notifications/QuietHours"
-import { and, between, eq, gte, inArray, isNotNull, lt, or } from "drizzle-orm"
+import { and, between, eq, gt, gte, inArray, isNotNull, lt, notExists, or } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -16,6 +19,8 @@ import * as Layer from "effect/Layer"
 import { Database } from "../../platform/db/Database.ts"
 import { users } from "../accounts/tables.ts"
 import { agents, agentSessions } from "../agents/tables.ts"
+import { Analytics } from "../analytics/Analytics.ts"
+import { billingPayments } from "../billing/tables.ts"
 import { toIntent } from "../intents/IntentStore.ts"
 import { intents } from "../intents/tables.ts"
 import { Notifications } from "./Notifications.ts"
@@ -44,6 +49,7 @@ export class Reminders extends Context.Service<Reminders, {
     Effect.gen(function*() {
       const db = yield* Database
       const notifications = yield* Notifications
+      const analytics = yield* Analytics
       const { stocks } = yield* ChainDeployment
       const stockName = (symbol: StockSymbol) => stocks.find((stock) => stock.symbol === symbol)?.name ?? symbol
 
@@ -99,6 +105,37 @@ export class Reminders extends Context.Service<Reminders, {
               days
             })
           )
+        }
+
+        // A paid plan ending within a week, or ended within two days, with no later payment after it: nothing
+        // renews by itself, so the user is told a week and a day before, and once when it has ended.
+        const later = alias(billingPayments, "later")
+        const lastPaid = (window: ReturnType<typeof between>) =>
+          db.select().from(billingPayments).where(and(
+            eq(billingPayments.status, "paid"),
+            options.userId === undefined ? undefined : eq(billingPayments.userId, options.userId as `user_${string}`),
+            window,
+            notExists(
+              db.select().from(later).where(and(
+                eq(later.userId, billingPayments.userId),
+                eq(later.status, "paid"),
+                gt(later.until, billingPayments.until)
+              ))
+            )
+          )).pipe(Effect.orDie)
+        for (const row of yield* lastPaid(between(billingPayments.until, now, DateTime.add(now, { days: 7 })))) {
+          const days = DateTime.isLessThanOrEqualTo(row.until, DateTime.add(now, { days: 1 })) ? 1 : 7
+          yield* notifications.add(
+            row.userId as UserId,
+            notificationOfPlanEnding({ paymentId: row.id, plan: row.plan, until: row.until, days })
+          )
+        }
+        for (const row of yield* lastPaid(between(billingPayments.until, DateTime.subtract(now, { days: 2 }), now))) {
+          yield* notifications.add(row.userId as UserId, notificationOfPlanEnded({ paymentId: row.id, plan: row.plan }))
+          yield* analytics.capture(row.userId as UserId, { _tag: "plan_lapsed", plan: row.plan }, {
+            id: `${row.id}:lapsed`,
+            at: row.until
+          })
         }
       })
 

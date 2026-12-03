@@ -187,6 +187,22 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     defaults: ["inApp"]
   }),
   kind({
+    kind: "planEnding",
+    group: "money",
+    label: "Your plan is ending",
+    description: "A week and a day before your paid plan runs out.",
+    severity: "important",
+    defaults: ["inApp", "push"]
+  }),
+  kind({
+    kind: "planEnded",
+    group: "money",
+    label: "Your plan ended",
+    description: "Back on Free, with nothing deleted or paused.",
+    severity: "important",
+    defaults: ["inApp", "push"]
+  }),
+  kind({
     kind: "sponsorshipLow",
     group: "money",
     label: "Sponsored gas running low",
@@ -214,6 +230,14 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "newDevice",
     group: "security",
     label: "A new device signed in",
+    description: "Always on, on every channel.",
+    severity: "security",
+    defaults: EVERYWHERE
+  }),
+  kind({
+    kind: "foreignSession",
+    group: "security",
+    label: "A session bluechip didn't make",
     description: "Always on, on every channel.",
     severity: "security",
     defaults: EVERYWHERE

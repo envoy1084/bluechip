@@ -103,9 +103,25 @@ export interface Exchange {
 }
 
 /**
+ * bluechip's fee on agents' trades, as the network's catalog lists it: the fee schedule (`BpsFee`, at its CREATE2
+ * address on every network), who it pays and the most it allows, in basis points of what an operation traded. The
+ * plan's rate is chosen off chain, up to `maxBps`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface Fee {
+  readonly schedule: Address
+  readonly recipient: Address
+  readonly maxBps: number
+}
+
+/**
  * One version of bluechip's contracts, as `contracts build` (Base) or paper's deploy placed them: where catalogs are
- * published, the guard an agent's session runs in both slots, the standard rules, Namera's session hook the guard runs
- * through, the venue adapters, and the recovery delay.
+ * published, the guard an agent's session runs in both slots and its modules (`agentConfigs`, which stores agents'
+ * configurations, and `pricing`), the standard rules, Namera's session hook the guard runs through, the venue
+ * adapters, and the recovery delay.
  *
  * @stability unstable
  * @category models
@@ -113,6 +129,8 @@ export interface Exchange {
  */
 export interface Contracts {
   readonly catalogs: Address
+  readonly agentConfigs: Address
+  readonly pricing: Address
   readonly tradeGuard: Address
   readonly standardRules: Address
   readonly sessionHook: Address
@@ -123,7 +141,7 @@ export interface Contracts {
 }
 
 /**
- * bluechip's contracts by version label (`v1`): the `current` one, which every new lock, change and renewal compiles
+ * bluechip's contracts by version label (`v0` until the external audit): the `current` one, which every new lock, change and renewal compiles
  * against, and the earlier ones sessions locked before still run on. The guard and its plug-ins are immutable, so a new
  * version is new addresses, and an agent moves to it only by its owner signing a new session.
  *
@@ -139,7 +157,9 @@ export interface ContractVersions {
 /**
  * The contracts one agent's session runs, recorded when it is locked: its version's label, the guard in both of its
  * slots, the rule set the guard calls and the hook it runs through. Reads about the session (its usage, a simulation as
- * the agent, a refusal) go to these, never to the deployment's current ones.
+ * the agent, a refusal) go to these, never to the deployment's current ones. `movedFrom` is the release the agent
+ * moved from (its guard, rule set and hook), whose ledgers the session's configuration carries over; every later
+ * session on the same release keeps it, so the guard's policies compile the same and a change swaps only what changed.
  *
  * @stability unstable
  * @category models
@@ -150,6 +170,7 @@ export interface SessionContracts {
   readonly tradeGuard: Address
   readonly standardRules: Address
   readonly sessionHook: Address
+  readonly movedFrom?: Omit<SessionContracts, "movedFrom"> | undefined
 }
 
 /**
@@ -184,6 +205,8 @@ export interface Deployment {
   /** Every stock, in the order its catalog lists them (the same symbols, in the same order, on every network). */
   readonly stocks: ReadonlyArray<Stock>
   readonly contracts: ContractVersions
+  /** The fee the catalog lists: its schedule, recipient and maximum. */
+  readonly fee: Fee
   /**
    * The block explorer's base URL (`<url>/tx/<hash>`, `<url>/token/<address>`). The local chain links to BaseScan,
    * as its addresses are Base's.
@@ -236,7 +259,7 @@ export const currentContracts = (deployment: Deployment): Contracts => {
  * import { sessionContracts } from "@bluechip/chain/Deployment"
  *
  * sessionContracts(deploymentOf("base")).version
- * // => "v1"
+ * // => "v0"
  * ```
  *
  * @stability unstable

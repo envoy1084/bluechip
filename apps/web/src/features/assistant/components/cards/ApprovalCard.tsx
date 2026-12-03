@@ -11,6 +11,7 @@ import { useState } from "react"
 import { PlanQuotes } from "../../../../components/trading/PlanQuotes.tsx"
 import { QuoteSummary } from "../../../../components/trading/QuoteSummary.tsx"
 import { liveIntentsAtom } from "../../../../lib/api/events.ts"
+import { feeLineOf } from "../../../../lib/feeWords.ts"
 import type { TradeSide } from "../../../../lib/tradeOutcome.ts"
 import { tradeConfirmProblem, tradeProblem } from "../../../../lib/tradeProblem.ts"
 import { confirmIntentAtom, prepareIntentAtom } from "../../atoms/assistant.ts"
@@ -50,6 +51,8 @@ export function ApprovalCard(
   const { intent, quote } = request
   const plan = [{ intent, quote }, ...request.together]
   const current = plan.map((trade) => live.get(trade.intent.id) ?? trade.intent)
+  // The fee the operation pays, as prepared: a plan's one fee, on its larger side.
+  const fee = request.fee === null ? null : feeLineOf(request.fee, null)
 
   // Signed here, in another tab or before you came back: the trades have moved on, so show where they are, a plan
   // sent as one outcome. One that ran out or was declined unsent says so for each.
@@ -102,8 +105,14 @@ export function ApprovalCard(
         "One Face ID sends them together, all or nothing, each checked against Chainlink's price" :
         "At the pool's price now, checked against Chainlink's"}
       preview={many ?
-        <PlanQuotes trades={plan.map((trade) => ({ leg: trade.intent.leg, quote: trade.quote }))} nameOf={nameOf} /> :
-        <QuoteSummary stock={{ symbol: intent.leg.symbol, name: nameOf(intent.leg.symbol) }} quote={quote} />}
+        (
+          <PlanQuotes
+            trades={plan.map((trade) => ({ leg: trade.intent.leg, quote: trade.quote }))}
+            fee={fee}
+            nameOf={nameOf}
+          />
+        ) :
+        <QuoteSummary stock={{ symbol: intent.leg.symbol, name: nameOf(intent.leg.symbol) }} quote={quote} fee={fee} />}
       warnings={request.warnings.map((warning) => WARNING[warning])}
       setsUpAccount={request.deploysAccount}
       problem={problem}

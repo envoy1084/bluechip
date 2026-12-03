@@ -3,9 +3,10 @@
 // aggregator, then a split for the largest), with the candidates it compared and why the winner won.
 import { NotTradable, QuoteUnavailable } from "@bluechip/domain/Errors"
 import type { Leg } from "@bluechip/domain/intents/Intent"
-import type { StockSymbol } from "@bluechip/domain/market/Market"
+import type { Quote, StockSymbol } from "@bluechip/domain/market/Market"
 import { type Price, Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import type { Asset } from "@bluechip/domain/policies/Rebalance"
+import { buyOf, feeOn, legFees } from "@bluechip/domain/trading/Fees"
 import {
   Candidate,
   type Choice,
@@ -127,7 +128,8 @@ export const routePlanOf = (
       }),
       candidates: compared,
       chosen: compared.indexOf(chosen),
-      choice
+      choice,
+      fee: null
     })
   )
 }
@@ -158,4 +160,33 @@ export const gasUsdOf = (market: MarketSlice, plan: RoutePlan, now: number): num
   if (out === "USDC") return Number(gas) / DOLLAR
   const price = referenceOf(market, out, now)?.price
   return price === undefined ? 0 : Number(valueOf(Shares.make(gas), price)) / DOLLAR
+}
+
+/**
+ * `plan` with bluechip's fee at `bps`, as the server prices it: a buy pays from its amount, a sale on its minimum
+ * out, a switch on what it sells at Chainlink's price. A plan that already has its fee keeps it.
+ */
+export const withFee = (market: MarketSlice, plan: RoutePlan, bps: number, now: number): RoutePlan => {
+  if (plan.fee !== null) return plan
+  const { amountIn, minOut, tokenIn, tokenOut } = plan.route
+  const sold = tokenIn === "USDC" ? null : referenceOf(market, tokenIn as StockSymbol, now)?.price ?? null
+  const usdc = tokenIn === "USDC" ?
+    buyOf(Usdc.make(amountIn), bps).fee :
+    tokenOut === "USDC" ?
+    feeOn(Usdc.make(minOut), bps) :
+    feeOn(sold === null ? Usdc.make(BigInt(0)) : valueOf(Shares.make(amountIn), sold), bps)
+  return new RoutePlan({ ...plan, fee: { bps, usdc } })
+}
+
+/**
+ * bluechip's fee on an operation of `quotes` at `bps`, as a prepared request says it: one fee, on the plan's larger
+ * side, a sale's on its quote (`null` at no rate).
+ */
+export const feeOfQuotes = (
+  quotes: ReadonlyArray<Quote>,
+  bps: number
+): { readonly bps: number; readonly usdc: Usdc } | null => {
+  if (bps === 0) return null
+  const fees = legFees(quotes.map((quote) => ({ side: quote.side, value: quote.usdc, minOut: quote.usdc })), bps)
+  return { bps, usdc: Usdc.make(fees.reduce((total, fee) => total + fee, BigInt(0))) }
 }

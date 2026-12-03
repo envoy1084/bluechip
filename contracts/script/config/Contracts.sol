@@ -6,8 +6,8 @@ import {Vm} from "forge-std/Vm.sol";
 import {DeterministicDeployer} from "../lib/DeterministicDeployer.sol";
 
 /// @param label Versioned name; the CREATE2 salt is `keccak256(label)`. The address also follows the bytecode and
-/// arguments, so changed code always lands at a new address. Labels stay `v1` until Base mainnet; after it, a change
-/// gets a new label, so a version names one deployed code for good.
+/// arguments, so changed code always lands at a new address. Labels are `v0` until the external audit, then `v1`; after
+/// that a change gets a new label (a plug-in's own, its core's untouched), so a label names one deployed code for good.
 /// @param artifact Foundry artifact identifier, e.g. "TradeGuard.sol:TradeGuard".
 /// @param args The ABI-encoded constructor arguments, which differ by network.
 struct ContractSpec {
@@ -40,6 +40,9 @@ library Contracts {
     /// @notice Namera's Smart Sessions, at the same address on every network: the only caller `RecoveryDelayPolicy`
     /// lets consume a recovery request.
     address internal constant SMART_SESSION = 0x32651a86C9da0C494f6DE9F0A681c5f083f999f4;
+    /// @notice Namera's `SessionHook`, at the same address on every network: the only hook an agent's configuration may
+    /// name.
+    address internal constant SESSION_HOOK = 0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519;
 
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
@@ -47,21 +50,30 @@ library Contracts {
         return Network(BASE, BASE_USDC, BASE_SEQUENCER_FEED, SEQUENCER_GRACE);
     }
 
-    /// @notice bluechip's contracts, `Catalogs` first. None takes a network's address (the guard takes `Catalogs'`, the
-    /// same everywhere), so each is at the same address on every network: what differs by network is a catalog.
+    /// @notice bluechip's contracts, `Catalogs` first, then the guard's modules before it. None takes a network's address
+    /// (`AgentConfigs` takes `Catalogs'`, the guard its modules', the same everywhere), so each is at the same address on every network: what differs by network is a catalog (which
+    /// lists `BpsFee` with that network's fee recipient and maximum).
     function all() internal view returns (ContractSpec[] memory specs) {
-        specs = new ContractSpec[](7);
-        specs[0] = ContractSpec("bluechip.catalogs.v1", "Catalogs.sol:Catalogs", "");
-        specs[1] = ContractSpec("bluechip.trade-guard.v1", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[0])));
-        specs[2] = ContractSpec("bluechip.standard-rules.v1", "StandardRules.sol:StandardRules", "");
-        specs[3] = ContractSpec("bluechip.slipstream-venue.v1", "SlipstreamVenue.sol:SlipstreamVenue", "");
-        specs[4] = ContractSpec("bluechip.kyber-venue.v1", "KyberVenue.sol:KyberVenue", "");
-        specs[5] = ContractSpec("bluechip.zerox-venue.v1", "ZeroExVenue.sol:ZeroExVenue", "");
-        specs[6] = ContractSpec(
-            "bluechip.recovery-delay-policy.v1",
+        specs = new ContractSpec[](10);
+        specs[0] = ContractSpec("bluechip.catalogs.v0", "Catalogs.sol:Catalogs", "");
+        specs[1] =
+            ContractSpec("bluechip.agent-configs.v0", "AgentConfigs.sol:AgentConfigs", abi.encode(addressOf(specs[0])));
+        specs[2] = ContractSpec("bluechip.pricing.v0", "Pricing.sol:Pricing", "");
+        specs[3] = ContractSpec(
+            "bluechip.trade-guard.v0",
+            "TradeGuard.sol:TradeGuard",
+            abi.encode(addressOf(specs[1]), addressOf(specs[2]), SESSION_HOOK)
+        );
+        specs[4] = ContractSpec("bluechip.standard-rules.v0", "StandardRules.sol:StandardRules", "");
+        specs[5] = ContractSpec("bluechip.slipstream-venue.v0", "SlipstreamVenue.sol:SlipstreamVenue", "");
+        specs[6] = ContractSpec("bluechip.kyber-venue.v0", "KyberVenue.sol:KyberVenue", "");
+        specs[7] = ContractSpec("bluechip.zerox-venue.v0", "ZeroExVenue.sol:ZeroExVenue", "");
+        specs[8] = ContractSpec(
+            "bluechip.recovery-delay-policy.v0",
             "RecoveryDelayPolicy.sol:RecoveryDelayPolicy",
             abi.encode(SMART_SESSION)
         );
+        specs[9] = ContractSpec("bluechip.bps-fee.v0", "BpsFee.sol:BpsFee", "");
     }
 
     function salt(ContractSpec memory spec) internal pure returns (bytes32) {

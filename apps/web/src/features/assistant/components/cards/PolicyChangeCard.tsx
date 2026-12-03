@@ -30,7 +30,7 @@ const ACTION: Readonly<
   },
   renew: {
     button: "Renew with Face ID",
-    note: "Locks the same rules with a new key for 90 more days."
+    note: "Locks the same rules for 90 more days."
   },
   remove: {
     button: "Remove with Face ID",
@@ -114,7 +114,7 @@ export function PolicyChangeCard({ card }: Readonly<{ card: PolicyChange }>) {
   const note = !waiting ?
     "Nothing to approve here now." :
     card.action === "renew" && agent.status === "expired" ?
-    `${agent.name} ran out. Renewing locks the same rules with a new key for 90 more days.` :
+    `${agent.name} ran out. Renewing locks the same rules for 90 more days.` :
     action.note
 
   return (

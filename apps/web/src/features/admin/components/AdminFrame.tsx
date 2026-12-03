@@ -12,7 +12,7 @@ import { roleLabel } from "../model/adminAccess.ts"
 const navClassName =
   "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-label font-medium text-g-600 transition-colors duration-fast ease-brand hover:bg-g-100 hover:text-ink data-[status=active]:bg-white data-[status=active]:text-ink data-[status=active]:shadow-e1"
 
-/** The console's frame: the lockup, its two places, who's signed in and their role, and signing out. */
+/** The console's frame: the lockup, its places, who's signed in and their role, and signing out. */
 export function AdminFrame({ admin, children }: Readonly<{ admin: Admin | undefined; children: ReactNode }>) {
   const signOut = useAtomSet(adminSignOutAtom, { mode: "promise" })
   const navigate = useNavigate()
@@ -31,6 +31,9 @@ export function AdminFrame({ admin, children }: Readonly<{ admin: Admin | undefi
             </Link>
             <Link to="/admin/switches" className={navClassName}>
               <Icon name="bolt-off" size={15} />Switches
+            </Link>
+            <Link to="/admin/feedback" className={navClassName}>
+              <Icon name="flag" size={15} />Feedback
             </Link>
           </nav>
           <div className="flex min-w-0 items-center gap-2">

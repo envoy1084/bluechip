@@ -22,8 +22,14 @@ import { Database } from "../../src/platform/db/Database.ts"
 
 /** Test users with accounts. */
 export class TestAccounts extends Context.Service<TestAccounts, {
-  /** A new user whose account is at `address` (a new random one by default). */
-  readonly make: (address?: Hex | undefined) => Effect.Effect<{ readonly userId: UserId; readonly address: Hex }>
+  /**
+   * A new user whose account is at `address` (a new random one by default), made at `createdAt` (now by default, as a
+   * runner whose clock runs ahead would write a later one).
+   */
+  readonly make: (
+    address?: Hex | undefined,
+    createdAt?: DateTime.Utc | undefined
+  ) => Effect.Effect<{ readonly userId: UserId; readonly address: Hex }>
   /**
    * An operation of the user's that landed, paid by `payer` as decided when it was sent: what recording its gas
    * reads (`GasPolicy.record`, `billed`).
@@ -41,10 +47,10 @@ export class TestAccounts extends Context.Service<TestAccounts, {
     Effect.gen(function*() {
       const db = yield* Database
       return TestAccounts.of({
-        make: Effect.fnUntraced(function*(address?: Hex | undefined) {
+        make: Effect.fnUntraced(function*(address?: Hex | undefined, createdAt?: DateTime.Utc | undefined) {
           const userId = typeid("user").toString() as `user_${string}`
           const at = getAddress(address ?? privateKeyToAddress(generatePrivateKey()))
-          const now = yield* DateTime.now
+          const now = createdAt ?? (yield* DateTime.now)
           yield* db.insert(users).values({ id: userId, createdAt: now }).pipe(Effect.orDie)
           yield* db.insert(accounts).values({ userId, address: at, createdAt: now }).pipe(Effect.orDie)
           return { userId: userId as UserId, address: at as Hex }

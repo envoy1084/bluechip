@@ -11,18 +11,21 @@ test.describe("your plan", () => {
     const plan = page.getByRole("region", { name: "Your plan" })
     await expect(plan.getByRole("heading", { name: "Free" })).toBeVisible()
     await expect(plan.getByRole("list", { name: "What it includes" }).getByRole("listitem")).toHaveText([
-      "3 agents",
-      "10 active automations",
-      "Automations as often as every 15 minutes",
+      "A 0.30% bluechip fee on each trade",
+      "2 agents",
+      "5 active automations",
+      "Automations as often as every hour",
       "Sponsored gas, or gas from your cash",
-      "500 memories",
+      "100 memories",
       "Telegram",
-      "Chats kept for 90 days"
+      "Chats kept for 30 days",
+      "The assistant's quick model"
     ])
+    await expect(plan).toContainText("You're on Free.")
     // Numbers morph, repeating their digits in the DOM: read as the accessibility tree reads them.
     await expect(page.getByRole("region", { name: "Your usage" })).toMatchAriaSnapshot(`
       - listitem:
-        - text: Exports 0 of 5
+        - text: Exports 0 of 2
         - meter "Exports"
     `)
   })
@@ -36,15 +39,15 @@ test.describe("your plan", () => {
 
     await expect(page.getByRole("region", { name: "Your usage" })).toMatchAriaSnapshot(`
       - listitem:
-        - text: Exports 1 of 5
+        - text: Exports 1 of 2
         - meter "Exports"
     `)
   })
 })
 
 test.describe("a limit reached", () => {
-  test("the month's sixth export is refused, in words, with when it resets and the way to your plan", async ({ page, user: _user }) => {
-    for (let count = 0; count < 5; count++) {
+  test("the month's third export is refused, in words, with when it resets, the plan that allows more and the way to your plan", async ({ page, user: _user }) => {
+    for (let count = 0; count < 2; count++) {
       const response = await page.request.post("/api/exports", {
         headers: apiHeaders,
         data: { requestId: randomUUID(), kind: "trades", format: "csv", taxYear: null }
@@ -56,12 +59,54 @@ test.describe("a limit reached", () => {
     await page.getByRole("button", { name: "Ask for it" }).click()
 
     const notice = page.getByRole("status").filter({ hasText: "No more exports this month" })
-    await expect(notice).toContainText("You've used your 5 exports this month.")
+    await expect(notice).toContainText("You've used your 2 exports this month.")
     await expect(notice).toContainText(/^.*Resets at .+ your time/)
+    await expect(notice).toContainText("Plus allows 20 exports a month.")
     await notice.getByRole("link", { name: "See your plan" }).click()
     await expect(page.getByRole("region", { name: "Your usage" })).toMatchAriaSnapshot(`
       - listitem:
-        - text: Exports 5 of 5
+        - text: Exports 2 of 2
     `)
+  })
+})
+
+test.describe("paying for a plan", () => {
+  test("Plus with Face ID: its price and term before signing, then paid, and the plan follows", async ({ page, funded: _funded }) => {
+    await page.goto("/settings/plan")
+    const plans = page.getByRole("region", { name: "Plans" })
+    await expect(plans.getByRole("article", { name: "Free" })).toContainText("Your plan")
+
+    await plans.getByRole("article", { name: "Plus" }).getByRole("button", { name: "Get Plus" }).click()
+
+    const dialog = page.getByRole("alertdialog")
+    await expect(dialog.getByRole("heading", { name: "Pay for Plus" })).toBeVisible()
+    await expect(dialog).toContainText("Plus for a month$9.00")
+    await expect(dialog).toContainText("You pay now, in USDC$9.00")
+    await expect(dialog).toContainText("StartsNow")
+    await expect(dialog).toContainText(/Runs until\w{3} \d{1,2} \w{3}/)
+    await expect(dialog).not.toContainText("unused part")
+
+    await dialog.getByRole("button", { name: "Pay with Face ID" }).click()
+
+    await expect(dialog.getByRole("heading", { name: "Plus is paid for" })).toBeVisible({ timeout: 30_000 })
+    await dialog.getByRole("button", { name: "Done" }).click()
+    await expect(page.getByRole("region", { name: "Your plan" }).getByRole("heading", { name: "Plus" })).toBeVisible()
+    await expect(plans.getByRole("article", { name: "Plus" })).toContainText("Your plan")
+    await expect(plans.getByRole("button", { name: "Add a month of Plus" })).toBeVisible()
+    await expect(page.getByRole("region", { name: "Payments" })).toContainText(/Plus for a month.+\$9\.00Paid/)
+  })
+
+  test("too little cash says so, with the way to add some, and nothing is paid", async ({ page, user: _user }) => {
+    await page.goto("/settings/plan")
+
+    await page.getByRole("button", { name: "Get Pro" }).click()
+
+    // A warning, told as a status: nothing failed, there just isn't the cash for it.
+    await expect(page.getByRole("status").filter({ hasText: "less than this costs" })).toContainText(
+      "You have $0.00 in cash, less than this costs."
+    )
+    await expect(page.getByRole("button", { name: "Add cash" })).toBeVisible()
+    await expect(page.getByRole("alertdialog")).toBeHidden()
+    await expect(page.getByRole("region", { name: "Payments" })).toContainText("No payments yet.")
   })
 })

@@ -24,7 +24,7 @@ export const LANDING_SECTIONS = [
 ] as const
 
 /**
- * The bar over the page: the lockup, the sections, then Sign in and Get started (both to the welcome page), or Open
+ * The bar over the page: the lockup, the sections and Pricing, then Sign in and Get started (both to the welcome page), or Open
  * bluechip for someone already signed in. It frosts once the page scrolls.
  */
 export function LandingNav() {
@@ -62,6 +62,12 @@ export function LandingNav() {
               {section.label}
             </a>
           ))}
+          <Link
+            to="/pricing"
+            className="rounded-sm px-3 py-1.5 text-label font-medium text-g-600 transition-colors duration-base hover:bg-g-100/70 hover:text-ink"
+          >
+            Pricing
+          </Link>
         </nav>
         {landingOnly ? <SignedOutActions /> : <AccountActions />}
       </div>

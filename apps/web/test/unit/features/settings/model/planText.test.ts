@@ -12,13 +12,15 @@ describe("planIncludes", () => {
         new PlanUsage({ plan: "free", version: 1, entitlements: FREE_PLAN.entitlements, overrides: [], meters: [] })
       ),
       [
-        "3 agents",
-        "10 active automations",
-        "Automations as often as every 15 minutes",
+        "A 0.30% bluechip fee on each trade",
+        "2 agents",
+        "5 active automations",
+        "Automations as often as every hour",
         "Sponsored gas, or gas from your cash",
-        "500 memories",
+        "100 memories",
         "Telegram",
-        "Chats kept for 90 days"
+        "Chats kept for 30 days",
+        "The assistant's quick model"
       ]
     )
   })
@@ -43,12 +45,14 @@ describe("planIncludes", () => {
         })
       ),
       [
+        "A 0.30% bluechip fee on each trade",
         "1 agent",
         "1 active automation",
         "Automations as often as every minute",
         "Gas from your cash",
         "1 memory",
-        "Chats kept for 90 days"
+        "Chats kept for 30 days",
+        "The assistant's quick model"
       ]
     )
   })

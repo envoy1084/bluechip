@@ -37,6 +37,7 @@ export function DecisionNote({ decision }: Readonly<{ decision: Decision }>) {
         <LimitNotice
           title={note.title}
           {...(note.resetsAt === undefined ? {} : { resetsAt: note.resetsAt })}
+          {...(note.lift === undefined ? {} : { lift: note.lift })}
           action={
             <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/plan" />}>
               See your plan

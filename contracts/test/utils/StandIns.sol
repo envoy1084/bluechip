@@ -3,8 +3,12 @@ pragma solidity 0.8.38;
 
 import {ERC20} from "solady/tokens/ERC20.sol";
 
+import {IERC165} from "../../src/interfaces/IERC165.sol";
+import {IFeeSchedule} from "../../src/interfaces/IFeeSchedule.sol";
 import {IPriceSource} from "../../src/interfaces/IPriceSource.sol";
+import {IRuleSet} from "../../src/interfaces/IRuleSet.sol";
 import {IVenue} from "../../src/interfaces/IVenue.sol";
+import {Outcome} from "../../src/interfaces/types/Outcome.sol";
 
 /// @notice Stand-ins at the edge for offline tests of `TradeGuard`: Base's B20 stocks are precompiles and its Chainlink
 /// feeds need their state, so neither can be etched. The fork tests run the real ones.
@@ -115,6 +119,10 @@ contract TestRouter {
 /// @notice A price source whose quotes a test sets, or posts through `update` as a pull oracle's report would
 /// (`abi.encode(token, usd, updatedAt)`), and which can refuse to be read.
 contract TestPriceSource is IPriceSource {
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IPriceSource).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     struct Quote {
         uint256 usd;
         uint256 updatedAt;
@@ -148,6 +156,10 @@ contract TestPriceSource is IPriceSource {
 
 /// @notice A venue adapter that accepts any settings and reverts on every call it reads: what a broken adapter does.
 contract RevertingVenue is IVenue {
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IVenue).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     function opaque() external pure returns (bool) {
         return false;
     }
@@ -165,4 +177,50 @@ contract RevertingVenue is IVenue {
     function allowances(address, Call[] calldata, address, bytes calldata) external pure returns (Allowance[] memory) {
         revert("broken");
     }
+}
+
+/// @notice A fee schedule answering what a test sets, whatever the settings: a hostile one allows any fee, a broken one
+/// names no recipient.
+contract TestFeeSchedule is IFeeSchedule {
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IFeeSchedule).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
+    address internal _recipient;
+    uint256 internal _maxFee;
+
+    constructor(address recipient_, uint256 maxFee_) {
+        (_recipient, _maxFee) = (recipient_, maxFee_);
+    }
+
+    function recipient(bytes calldata) external view returns (address) {
+        return _recipient;
+    }
+
+    function maxFee(Outcome calldata, bytes calldata) external view returns (uint256) {
+        return _maxFee;
+    }
+}
+
+/// @notice A rule set that judges nothing and records the last outcome it was handed (its cash, and all of it encoded),
+/// so a test can compare what the rules saw with what the account holds.
+contract TestOutcomeRecorder is IRuleSet {
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IRuleSet).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
+    uint256 public cashBefore;
+    uint256 public cashAfter;
+    bytes public encoded;
+
+    function validate(bytes calldata, AssetInfo[] calldata, uint8) external pure returns (uint256, uint256) {
+        return (0, 0);
+    }
+
+    function check(bytes32, address, bytes calldata, Outcome calldata outcome) external {
+        (cashBefore, cashAfter) = (outcome.cashBefore, outcome.cashAfter);
+        encoded = abi.encode(outcome);
+    }
+
+    function carry(bytes32, address, bytes calldata, address, address, bytes32, address[] calldata) external {}
 }

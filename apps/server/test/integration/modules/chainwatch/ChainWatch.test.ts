@@ -27,7 +27,9 @@ const WatchConfig = Layer.unwrap(Effect.gen(function*() {
   return ConfigProvider.layer(ConfigProvider.fromEnvRecord({
     BASE_WS_URL: devnet.rpcUrl.replace(/^http/, "ws"),
     CONFIRMATIONS: "0",
-    CHUNK_SIZE: "500"
+    CHUNK_SIZE: "500",
+    // Only this file's accounts: the test database is shared with every other file's.
+    CHAIN_WATCH_ACCOUNTS_SINCE: DateTime.formatIso(yield* DateTime.now)
   }))
 }))
 
@@ -195,6 +197,74 @@ layer(
         )
 
         assert.deepStrictEqual(facts.map((row) => row.txHash), [sent.transactionHash])
+      }).pipe(Effect.scoped))
+
+    it.effect("to an account made after one dated a day ahead (a runner's clock running fast): still seen", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
+        const accounts = yield* TestAccounts
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "USDC", 1_000_000n)
+        yield* accounts.make(undefined, DateTime.add(yield* DateTime.now, { days: 1 }))
+        const started = yield* DateTime.now
+        yield* Effect.forkScoped(watch)
+        yield* accounts.awaitWatch(started)
+
+        const { address, userId } = yield* accounts.make()
+        const sent = yield* transfer(devnet.anvil, deployment, {
+          token: "USDC",
+          from: outsider,
+          to: address,
+          amount: 1_000_000n
+        })
+        const facts = yield* accounts.factsOf(userId).pipe(
+          Effect.repeat({ until: (rows) => rows.length > 0, schedule: Schedule.spaced("100 millis") })
+        )
+
+        assert.deepStrictEqual(facts.map((row) => row.txHash), [sent.transactionHash])
+      }).pipe(Effect.scoped))
+  })
+
+  describe("a stock into or out of an account", () => {
+    it.effect("0.5 NVDA from an outsider, then 0.2 back out: both seen, in shares", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
+        const accounts = yield* TestAccounts
+        const { address, userId } = yield* accounts.make()
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "NVDA", 50_000_000n)
+        const started = yield* DateTime.now
+        yield* Effect.forkScoped(watch)
+        yield* accounts.awaitWatch(started)
+
+        const received = yield* transfer(devnet.anvil, deployment, {
+          token: "NVDA",
+          from: outsider,
+          to: address,
+          amount: 50_000_000n
+        })
+        const sent = yield* transfer(devnet.anvil, deployment, {
+          token: "NVDA",
+          from: address,
+          to: outsider,
+          amount: 20_000_000n
+        })
+        yield* accounts.factsOf(userId).pipe(
+          Effect.repeat({ until: (rows) => rows.length === 2, schedule: Schedule.spaced("100 millis") })
+        )
+        const events = yield* (yield* EventLog).read({ userId, limit: 10 })
+
+        assert.deepStrictEqual(
+          events.map(({ event }) =>
+            event._tag === "TransferSeen" && [event.asset, event.direction, event.amount, event.txHash]
+          ),
+          [
+            ["NVDA", "in", 50_000_000n, received.transactionHash],
+            ["NVDA", "out", 20_000_000n, sent.transactionHash]
+          ]
+        )
       }).pipe(Effect.scoped))
   })
 

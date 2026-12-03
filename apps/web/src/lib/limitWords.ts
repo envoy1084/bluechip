@@ -6,9 +6,13 @@ import { type EntitlementKey, entitlementOf } from "@bluechip/domain/plans/Entit
 import { limitSentence } from "@bluechip/domain/plans/Limits"
 import * as DateTime from "effect/DateTime"
 import { localTimeZone, yourDateTime, yourTime } from "./localTime.ts"
+import { offerValueText, planThatLifts, planTitle } from "./planOffers.ts"
 
 /** What a refusal stopped, short, for `LimitNotice`'s title. */
 export const LIMIT_TITLES: Readonly<Record<EntitlementKey, string>> = {
+  // Never refused: a rate and a model are what the plan sets, not a limit something reaches.
+  "trading.feeBps": "Your plan's fee",
+  "assistant.model": "Your plan's assistant",
   "agents.max": "No more agents on your plan",
   "automations.maxActive": "No more active automations on your plan",
   "automations.runsPerDay": "No more automation runs today",
@@ -45,6 +49,8 @@ export const limitText = (limit: Limit): string => {
       return `Your plan doesn't include ${limit.key === "gas.modes" ? "that gas setting" : entitlement.noun}.`
     case "name":
       return "You're sending more requests than your plan allows at once. Try again in a moment."
+    case "rate":
+      return `Your plan's fee is ${(limit.limit / 100).toFixed(2)}% of each trade.`
   }
 }
 
@@ -58,14 +64,46 @@ export const limitResetText = (limit: Pick<Limit, "key" | "resetsAt">, timeZone 
   return entitlementOf(limit.key).period === "day" ? yourTime(at, timeZone) : yourDateTime(at, timeZone)
 }
 
-/** `LimitNotice`'s props for a refusal: what it stopped, the limit in a sentence, and when it frees up. */
+/**
+ * The smallest plan that allows more than `limit`, in a sentence: "Plus allows 5 agents.", "Pro runs an automation
+ * every minute at most."; `undefined` when no plan does.
+ */
+export const liftText = (limit: Pick<Limit, "key" | "limit">): string | undefined => {
+  const plan = planThatLifts(limit.key, limit.limit)
+  if (plan === null) return undefined
+
+  const entitlement = entitlementOf(limit.key)
+  const value = entitlement[plan] as number
+  const name = planTitle(plan)
+  const period = entitlement.period === null ? "" : ` a ${entitlement.period}`
+  switch (entitlement.unit) {
+    case "seconds":
+      return `${name} runs an automation ${offerValueText(limit.key, value).toLowerCase()} at most.`
+    case "days":
+      return `${name} keeps ${entitlement.noun} for ${offerValueText(limit.key, value).toLowerCase()}.`
+    case "usd":
+      return `${name} allows ${offerValueText(limit.key, value)} of ${entitlement.noun}${period}.`
+    default:
+      return `${name} allows ${value.toLocaleString("en-US")} ${entitlement.noun}${period}.`
+  }
+}
+
+/**
+ * `LimitNotice`'s props for a refusal: what it stopped, the limit in a sentence, when it frees up and the plan that
+ * allows more.
+ */
 export const limitNotice = (
   limit: Limit,
   timeZone = localTimeZone()
-): { readonly title: string; readonly text: string; readonly resetsAt?: string } => {
+): { readonly title: string; readonly text: string; readonly resetsAt?: string; readonly lift?: string } => {
   const resetsAt = limitResetText(limit, timeZone)
-  const notice = { title: LIMIT_TITLES[limit.key], text: limitText(limit) }
-  return resetsAt === undefined ? notice : { ...notice, resetsAt }
+  const lift = liftText(limit)
+  return {
+    title: LIMIT_TITLES[limit.key],
+    text: limitText(limit),
+    ...(resetsAt === undefined ? {} : { resetsAt }),
+    ...(lift === undefined ? {} : { lift })
+  }
 }
 
 /** Why a trade the plan's limit stopped wasn't sent: "Your plan's limit of 100 agent trades a day is reached." */

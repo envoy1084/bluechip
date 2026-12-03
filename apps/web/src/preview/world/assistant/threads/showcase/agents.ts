@@ -82,7 +82,7 @@ export const agentActions = (context: ThreadContext): ReadonlyArray<Turn> => {
     ...editLimits(context),
     card(
       `${agent.name} ran out. Renew it`,
-      "Renewing locks the same rules with a new key for 90 more days.",
+      "Renewing locks the same rules for 90 more days.",
       "renewAgent",
       policyChangeCard(mint, agent, live("expired"), "renew")
     ),

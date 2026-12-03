@@ -15,6 +15,8 @@ import { AgentRequests } from "../modules/agents/AgentRequests.ts"
 import { Agents } from "../modules/agents/Agents.ts"
 import { AgentSessions } from "../modules/agents/AgentSessions.ts"
 import { AgentStore } from "../modules/agents/AgentStore.ts"
+import { AgentUpgrades } from "../modules/agents/AgentUpgrades.ts"
+import { ForeignSessions } from "../modules/agents/ForeignSessions.ts"
 import { Assistant } from "../modules/assistant/Assistant.ts"
 import { AssistantToolsLive } from "../modules/assistant/AssistantTools.ts"
 import { Budgets } from "../modules/assistant/Budgets.ts"
@@ -37,6 +39,7 @@ import { PortfolioTriggers } from "../modules/automations/watchers/PortfolioTrig
 import { PortfolioWatcher } from "../modules/automations/watchers/PortfolioWatcher.ts"
 import { PriceWatcher } from "../modules/automations/watchers/PriceWatcher.ts"
 import { ScheduleWatcher } from "../modules/automations/watchers/ScheduleWatcher.ts"
+import { Payments } from "../modules/billing/Payments.ts"
 import { ChainFacts } from "../modules/chainwatch/ChainFacts.ts"
 import { Receipts } from "../modules/chainwatch/Receipts.ts"
 import { ChannelLinks } from "../modules/channels/ChannelLinks.ts"
@@ -45,6 +48,7 @@ import { ChatNotifier } from "../modules/channels/ChatNotifier.ts"
 import { TelegramConfig } from "../modules/channels/telegram/TelegramConfig.ts"
 import { Exports } from "../modules/exports/Exports.ts"
 import { Faucet } from "../modules/faucet/Faucet.ts"
+import { FeedbackInbox } from "../modules/feedback/FeedbackInbox.ts"
 import { Transfers } from "../modules/funding/Transfers.ts"
 import { Withdrawals } from "../modules/funding/Withdrawals.ts"
 import { GasBilling } from "../modules/gas/GasBilling.ts"
@@ -139,11 +143,12 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
   Layer.provideMerge(Conversations.layer),
   Layer.provideMerge(Layer.mergeAll(Cards.layer, Budgets.layer)),
   Layer.provideMerge(Layer.mergeAll(Intents.layer, Memories.layer, Automations.layer, RecoveryKeys.layer, Drift.layer)),
-  Layer.provideMerge(Recoveries.layer),
+  Layer.provideMerge(Layer.mergeAll(Recoveries.layer, AgentUpgrades.layer)),
   Layer.provideMerge(
     Layer.mergeAll(
       Trades.layer,
       Withdrawals.layer,
+      Payments.layer,
       Agents.layer,
       AgentRequests.layer,
       Passkeys.layer,
@@ -151,6 +156,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Callers.layer.pipe(Layer.provide(LiveSessionsLive))
     )
   ),
+  Layer.provideMerge(ForeignSessions.layer),
   Layer.provideMerge(Layer.mergeAll(
     SigningRequests.layer,
     AgentStore.layer,
@@ -208,6 +214,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       AdminActions.layer,
       AdminUsers.layer,
       Exports.layer,
+      FeedbackInbox.layer,
       History.layer,
       SupportAccess.layer
     )

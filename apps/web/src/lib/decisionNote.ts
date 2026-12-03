@@ -1,8 +1,8 @@
 // How a trade's decision shows where it has room: a wait as a `WaitingNote` (why, and when it tries again), a plan's
-// limit as a `LimitNotice` (the limit, and when it resets), anything else as its decision line.
+// limit as a `LimitNotice` (the limit, when it resets and the plan that allows more), anything else as its decision line.
 import type { Decision } from "@bluechip/domain/intents/Intent"
 import type { WaitingReason } from "@bluechip/ui/bluechip/waiting-note"
-import { LIMIT_TITLES, limitedReason, limitResetText } from "./limitWords.ts"
+import { liftText, LIMIT_TITLES, limitedReason, limitResetText } from "./limitWords.ts"
 import { localTimeZone } from "./localTime.ts"
 import { waitNote } from "./waitWords.ts"
 
@@ -15,7 +15,14 @@ export type DecisionNote =
     /** Where to fix it, when a setting can: your gas setting, for gas that won't be sponsored or paid. */
     readonly fix: "gasSetting" | null
   }
-  | { readonly _tag: "Limited"; readonly title: string; readonly text: string; readonly resetsAt?: string }
+  | {
+    readonly _tag: "Limited"
+    readonly title: string
+    readonly text: string
+    readonly resetsAt?: string
+    /** The plan that allows more. */
+    readonly lift?: string
+  }
   | { readonly _tag: "Line" }
 
 /** The note `decision` calls for, in the viewer's time. */
@@ -31,8 +38,14 @@ export const decisionNote = (decision: Decision, now: Date, timeZone = localTime
       const resetsAt = limitResetText(decision, timeZone)
       // The notice says when it resets on its own line.
       const text = limitedReason({ ...decision, resetsAt: null }, timeZone)
-      const notice = { _tag: "Limited" as const, title: LIMIT_TITLES[decision.key], text }
-      return resetsAt === undefined ? notice : { ...notice, resetsAt }
+      const lift = liftText(decision)
+      return {
+        _tag: "Limited",
+        title: LIMIT_TITLES[decision.key],
+        text,
+        ...(resetsAt === undefined ? {} : { resetsAt }),
+        ...(lift === undefined ? {} : { lift })
+      }
     }
     default:
       return { _tag: "Line" }

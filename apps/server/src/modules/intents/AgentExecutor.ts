@@ -3,7 +3,7 @@ import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { ChainError } from "@bluechip/chain/ChainError"
 import { callBundler } from "@bluechip/chain/ChainTelemetry"
 import { baseFees } from "@bluechip/chain/gas/Fees"
-import { routeCalls } from "@bluechip/chain/market/Calls"
+import { feeCall, routeCalls } from "@bluechip/chain/market/Calls"
 import { shapeOf } from "@bluechip/chain/market/Candidates"
 import { priceUpdateCalls, sourcedStocks } from "@bluechip/chain/market/Prices"
 import { agentAssets, MAX_LEGS } from "@bluechip/chain/policies/AgentConfig"
@@ -11,13 +11,15 @@ import { simulateAsAgent } from "@bluechip/chain/policies/Simulate"
 import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { Decision, Leg } from "@bluechip/domain/intents/Intent"
 import type { Quote } from "@bluechip/domain/market/Market"
+import { Usdc } from "@bluechip/domain/market/Units"
 import { fairPrice } from "@bluechip/domain/policies/FairPrice"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { scopeOf } from "@bluechip/domain/policies/Scope"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { venues } from "@bluechip/domain/policies/Venues"
-import { unsplitFor } from "@bluechip/domain/trading/Route"
+import { legFees, routedAmounts } from "@bluechip/domain/trading/Fees"
+import { RoutePlan, unsplitFor } from "@bluechip/domain/trading/Route"
 import * as Grant from "@namera-ai/sdk/Grant"
 import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
@@ -92,7 +94,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
    * anyway); then the waits (the day's last minute, prices bluechip can't trade on, no ETH for gas); then the agent's
    * onchain policies, by simulating the operation as the agent, which judge its legs' net result. `mayPayUsdc` says
    * whether its gas may end up paid in USDC (`GasPolicy.mayPayUsdc`): the agent's gas budget is then checked at the
-   * market's fees, which it would be charged, rather than a sponsor's.
+   * market's fees, which it would be charged, rather than a sponsor's. bluechip's fee at `feeBps` is the operation's
+   * last call (`legFees`): a paying buy routes its amount less its fee, and each route's plan carries its share.
    */
   readonly decide: (options: {
     readonly agentId: string
@@ -100,6 +103,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
     readonly session: SessionRow
     readonly legs: ReadonlyArray<Leg>
     readonly mayPayUsdc: boolean
+    readonly feeBps: number
   }) => Effect.Effect<Decided, ChainError>
   /**
    * Signs the agent's operation and returns its hash before sending it, so the hash is stored first and a restart
@@ -174,6 +178,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         readonly session: SessionRow
         readonly legs: ReadonlyArray<Leg>
         readonly mayPayUsdc: boolean
+        readonly feeBps: number
       }) {
         yield* Effect.annotateCurrentSpan({ "agent.id": options.agentId, "intent.legs": options.legs.length })
         const now = yield* DateTime.now
@@ -227,11 +232,13 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         // Each leg's route across the venues the agent may use, never looser than its collar.
         const allowed = configOf(spec.policies, venues)?.venues ?? ["pools"]
         const collarBps = configOf(spec.policies, fairPrice)?.collarBps ?? DEFAULT_COLLAR_BPS
+        const feeLegs = options.legs.map((leg, index) => ({ side: leg.side, value: quotes[index]!.usdc }))
+        const routed = routedAmounts(feeLegs, options.feeBps)
         const planLeg = (leg: Leg, split: boolean) =>
           planner.plan({
             tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
             tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
-            amountIn: "usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares,
+            amountIn: routed[options.legs.indexOf(leg)] ?? ("usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares),
             account: options.account,
             venues: allowed,
             collarBps,
@@ -250,7 +257,15 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
           Effect.result
         )
         if (planned._tag === "Failure") return waitFor("unavailable", DateTime.addDuration(now, RETRY.unavailable))
-        const routes = planned.success
+        const fees = legFees(
+          feeLegs.map((leg, index) => ({ ...leg, minOut: Usdc.make(planned.success[index]!.plan.route.minOut) })),
+          options.feeBps
+        )
+        const routes = planned.success.map((route, index) => ({
+          ...route,
+          plan: new RoutePlan({ ...route.plan, fee: { bps: options.feeBps, usdc: fees[index]! } })
+        }))
+        const fee = fees.reduce((total, each) => total + each, BigInt(0))
 
         // A stock whose price source takes reports has the newest posted first, for every price the guard reads for
         // the agent, so it judges the trade at a fresh price.
@@ -267,7 +282,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
           ...priceUpdateCalls(deployment, reported.success),
           ...routes.flatMap((route) =>
             routeCalls(deployment, route.plan.route, { recipient: options.account, built: route.built })
-          )
+          ),
+          ...(fee > BigInt(0) ? [feeCall(deployment, fee)] : [])
         ]
         const shapes = routes.flatMap((route) => route.plan.route.legs.map(shapeOf))
 

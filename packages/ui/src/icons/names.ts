@@ -97,6 +97,8 @@ import {
   Target02Icon,
   TaskDone01Icon,
   TextIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
   Tick02Icon,
   Timer02Icon,
   TrendingDownIcon,
@@ -216,7 +218,9 @@ export const icons = {
   hourglass: HourglassIcon,
   "bolt-off": FlashOffIcon,
   hand: HandIcon,
-  "stop-sign": OctagonXIcon
+  "stop-sign": OctagonXIcon,
+  "thumbs-up": ThumbsUpIcon,
+  "thumbs-down": ThumbsDownIcon
 } as const
 
 /** Every icon name the app may use. */

@@ -24,7 +24,7 @@ import { typeid } from "typeid-js"
 import { Database } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
-import { AgentsCreated, AgentsLifecycle, AgentsLocked, count } from "../../platform/telemetry/Metrics.ts"
+import { AgentsCreated, AgentsLifecycle, AgentsLocked, AgentsMoved, count } from "../../platform/telemetry/Metrics.ts"
 import { users } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
@@ -177,6 +177,7 @@ export class AgentStore extends Context.Service<AgentStore, {
             })
             const session = yield* sessions.insert(tx, {
               agentId: id,
+              lane,
               spec: input.spec,
               sessionKey: yield* sessions.newKey(tx, id, now),
               permissionId: null,
@@ -266,8 +267,24 @@ export class AgentStore extends Context.Service<AgentStore, {
       })
 
       // The agents' metrics for a move from `row` to `updated`: a lock that landed or failed, or a change of life.
-      const measure = Effect.fnUntraced(function*(row: AgentRow, updated: AgentRow, change: string | undefined) {
+      const measure = Effect.fnUntraced(function*(
+        row: AgentRow,
+        updated: AgentRow,
+        change: string | undefined,
+        landed: SaveOptions["landed"]
+      ) {
         const template = templateOf(row.templateId)
+        const from = landed?.replaced?.contractsVersion
+        if (updated.status === "active" && from !== undefined && from !== landed!.session.contractsVersion) {
+          const to = landed!.session.contractsVersion
+          yield* count(AgentsMoved, { to })
+          yield* analytics.capture(row.userId as UserId, {
+            _tag: "agent_moved",
+            template,
+            from_version: from,
+            to_version: to
+          }, { id: `${row.id}:${landed!.session.id}:moved`, at: updated.updatedAt })
+        }
         if (row.status === "locking" && updated.status !== "locking") {
           yield* count(AgentsLocked, { template, outcome: updated.status === "active" ? "locked" : "failed" })
         }
@@ -363,8 +380,8 @@ export class AgentStore extends Context.Service<AgentStore, {
             lockedUntil
           }
         }
-        // A renewal locks a new key; a change of policies keeps the current one.
-        return landed.replaced.sessionKey !== landed.session.sessionKey ?
+        // A renewal moves the session's end; a change of policies keeps it.
+        return !DateTime.Equivalence(landed.replaced.validUntil!, landed.session.validUntil!) ?
           { _tag: "AgentRenewed", agentId, userOpHash: landed.userOpHash, lockedUntil } :
           {
             _tag: "AgentChanged",
@@ -446,7 +463,7 @@ export class AgentStore extends Context.Service<AgentStore, {
         if (fact !== undefined) yield* events.wake
 
         const change = fact?._tag === "AgentPaused" ? "paused" : fact?._tag === "AgentRenewed" ? "renewed" : undefined
-        yield* measure(row, updated, change)
+        yield* measure(row, updated, change, options.landed)
         yield* live.publish(
           LiveEvent.cases.AgentChanged.make(change === undefined ? { agent } : { agent, change }),
           userId

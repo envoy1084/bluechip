@@ -7,11 +7,11 @@ import {LibString} from "solady/utils/LibString.sol";
 import {Contracts} from "../../script/config/Contracts.sol";
 import {PaperListing} from "../../script/config/PaperListing.sol";
 import {PaperAddresses, PaperExchange, PaperStock, SeedPrices} from "../../script/lib/PaperExchange.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
-import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
 import {PaperFactory} from "../../src/paper/PaperFactory.sol";
 import {PaperPaths} from "../../src/paper/PaperPaths.sol";
+import {SlipstreamCalls} from "../../src/venues/calls/SlipstreamCalls.sol";
 
 /// @notice Paper's exchange as `PaperDeploy.s.sol` deploys it, with the test as its operator and round prices: every
 /// stock $100 but AAPL ($200) and MSTR ($300), ETH $3,000, cbBTC $90,000; default depth (2 bps per $10,000). A
@@ -90,7 +90,7 @@ abstract contract PaperTest is Test {
         for (uint256 i; i < paper.stocks.length; ++i) {
             PaperStock memory listed = paper.stocks[i];
             init.assets[i] =
-                Catalog.Asset(listed.token, Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listed.feed));
+                Catalog.Asset(listed.token, Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listed.feed), 0);
             pools = abi.encodePacked(
                 pools, SlipstreamCalls.poolKey(paper.usdc, listed.token, PaperListing.STOCK_USDC_SPACING)
             );

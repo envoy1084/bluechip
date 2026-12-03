@@ -85,3 +85,29 @@ export const switchesChanged = [adminSwitchesKey]
  * only when asked, never as a query that refetches by itself.
  */
 export const adminAuditAtom = BluechipApiClient.mutation("admin", "audit")
+
+/** Feedback refetches when this key is invalidated (one moved on). */
+const adminFeedbackKey = "admin:feedback"
+
+/** A page of everyone's feedback; the key is the filters and the page token, as JSON. */
+export const adminFeedbackAtom = Atom.family((key: string) => {
+  const { pageToken, source, status } = JSON.parse(key) as {
+    status: "new" | "seen" | "resolved" | null
+    source: "user" | "assistant" | "automatic" | null
+    pageToken: string | null
+  }
+  return BluechipApiClient.query("admin", "feedback", {
+    query: {
+      pageSize: 50,
+      ...(status === null ? {} : { status }),
+      ...(source === null ? {} : { source }),
+      ...(pageToken === null ? {} : { pageToken })
+    },
+    reactivityKeys: [adminFeedbackKey]
+  })
+})
+
+export const setFeedbackStatusAtom = BluechipApiClient.mutation("admin", "setFeedbackStatus")
+
+/** What moving feedback on refetches. */
+export const feedbackChanged = [adminFeedbackKey]

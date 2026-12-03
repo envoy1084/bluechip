@@ -80,25 +80,27 @@ export function MoneyMoved({ performance }: Readonly<{ performance: AgentPerform
   )
 }
 
-/** What its trades cost beyond the stocks: the pools' fees and slippage against Chainlink. */
+/** What its trades cost beyond the stocks: the pools' fees, bluechip's fees and slippage against Chainlink. */
 export function TradeCosts({ performance }: Readonly<{ performance: AgentPerformance }>) {
   const { costs } = performance
   const { dollars, percent } = costShare(performance)
   const fees = usdcDollars(costs.fees)
+  const bluechip = usdcDollars(costs.bluechipFees)
   const slippage = usdcDollars(costs.slippage)
-  const most = Math.max(fees, Math.abs(slippage), 0.01)
+  const most = Math.max(fees, bluechip, Math.abs(slippage), 0.01)
 
   return (
     <Panel
       illustration="receipt"
       title="What it cost"
-      sub="Pool fees and slippage"
+      sub="Pool fees, bluechip's fees and slippage"
     >
       <b className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">
         {formatMoney(usdcDollars(dollars))}
       </b>
       <div className="grid gap-3">
         <ShareRow label="Pool fees" value={formatMoney(fees)} share={fees / most} tone="bg-[#f5b400]" />
+        <ShareRow label="bluechip fees" value={formatMoney(bluechip)} share={bluechip / most} tone="bg-blue" />
         <ShareRow
           label={slippage < 0 ? "Better than Chainlink" : "Slippage"}
           value={formatMoney(Math.abs(slippage))}

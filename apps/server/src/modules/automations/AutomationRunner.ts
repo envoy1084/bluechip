@@ -1,4 +1,4 @@
-import { actionOf, asksFirst, conditionOf, triggerOf } from "@bluechip/domain/automations/Automation"
+import { actionOf, asksFirst, conditionOf, isProtective, triggerOf } from "@bluechip/domain/automations/Automation"
 import type { Facts } from "@bluechip/domain/automations/Condition"
 import type { JudgmentConfig } from "@bluechip/domain/automations/conditions/Judgment"
 import { planLegs } from "@bluechip/domain/automations/Planner"
@@ -20,6 +20,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import type { Address } from "viem"
 import { type SlotKind, Slots } from "../../platform/slots/Slots.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
@@ -297,9 +298,12 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
               return yield* skip({ reason: "Its agent is paused or can't trade." }, "agent_cant_trade")
             }
 
-            // Past the day's runs, the run is recorded as skipped and nothing is traded.
-            const limited = yield* entitlements.consume(userId, "automations.runs", 1, { fact: started.row.id })
-              .pipe(Effect.flip, Effect.option)
+            // Past the day's runs, the run is recorded as skipped and nothing is traded; one that only sells (a
+            // stop-loss, a floor) protects what's held, so it never counts against them.
+            const limited = isProtective(row.action) ?
+              Option.none() :
+              yield* entitlements.consume(userId, "automations.runs", 1, { fact: started.row.id })
+                .pipe(Effect.flip, Effect.option)
             if (limited._tag === "Some") {
               const { key, limit, resetsAt, used } = limited.value
               return yield* skip({

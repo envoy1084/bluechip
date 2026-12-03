@@ -1,5 +1,5 @@
 /**
- * Where a contract stores a configuration: `TradeGuard` (an agent's) and `Catalogs` (a catalog) write each packed
+ * Where a contract stores a configuration: `AgentConfigs` (an agent's) and `Catalogs` (a catalog) write each packed
  * configuration once, as the code of a data contract at the CREATE2 address its bytes determine (Solady's
  * `SSTORE2.writeCounterfactual`, salt 0, from the contract), so a renewal with the same configuration writes nothing and
  * its address is known before it lands.

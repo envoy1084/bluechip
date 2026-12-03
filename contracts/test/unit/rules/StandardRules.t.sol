@@ -11,16 +11,16 @@ import {
     NEEDS_PORTFOLIO,
     NEEDS_TRADABLE_PRICED
 } from "../../../src/interfaces/IRuleSet.sol";
-import {Holding, Outcome} from "../../../src/lib/Outcome.sol";
-import {CashReserve} from "../../../src/rules/CashReserve.sol";
-import {FairPrice} from "../../../src/rules/FairPrice.sol";
-import {Rebalance} from "../../../src/rules/Rebalance.sol";
-import {SlippageBudget} from "../../../src/rules/SlippageBudget.sol";
+import {Holding, Outcome} from "../../../src/interfaces/types/Outcome.sol";
 import {StandardRules} from "../../../src/rules/StandardRules.sol";
-import {StockCap} from "../../../src/rules/StockCap.sol";
-import {StopLossFloor} from "../../../src/rules/StopLossFloor.sol";
-import {TradeSize} from "../../../src/rules/TradeSize.sol";
-import {UnitLimits} from "../../../src/rules/UnitLimits.sol";
+import {CashReserve} from "../../../src/rules/standard/CashReserve.sol";
+import {FairPrice} from "../../../src/rules/standard/FairPrice.sol";
+import {Rebalance} from "../../../src/rules/standard/Rebalance.sol";
+import {SlippageBudget} from "../../../src/rules/standard/SlippageBudget.sol";
+import {StockCap} from "../../../src/rules/standard/StockCap.sol";
+import {StopLossFloor} from "../../../src/rules/standard/StopLossFloor.sol";
+import {TradeSize} from "../../../src/rules/standard/TradeSize.sol";
+import {UnitLimits} from "../../../src/rules/standard/UnitLimits.sol";
 import {Rules} from "../../utils/Rules.sol";
 
 /// @notice bluechip's standard rule set: what `validate` says each rule needs and bounds and what it refuses, and each
@@ -84,6 +84,17 @@ contract StandardRulesTest is Test {
     function test_anUnknownKindIsRefused() public {
         vm.expectRevert(abi.encodeWithSelector(StandardRules.InvalidRule.selector, 9));
         rules.validate(abi.encodePacked(uint8(9), uint16(0)), assets(), 0);
+    }
+
+    /// @dev A window of seconds empties itself every block, so it would bound one operation and nothing across them.
+    function test_aSlippageWindowUnderAnHourIsRefused() public {
+        vm.expectRevert(abi.encodeWithSelector(StandardRules.InvalidRule.selector, 7));
+        rules.validate(Rules.slippageBudget(40e18, 1 hours - 1), assets(), 0);
+    }
+
+    function test_aSlippageWindowOfAnHourBoundsLoss() public view {
+        (, uint256 bounds) = rules.validate(Rules.slippageBudget(40e18, 1 hours), assets(), 0);
+        assertEq(bounds, 1);
     }
 
     function test_aRuleListedTwiceIsRefused() public {
@@ -255,15 +266,15 @@ contract StandardRulesTest is Test {
     /// @dev One STOCK share bought for `cost` from $1,000, OTHER held at 2 shares.
     function buy(uint256 cost) internal pure returns (Outcome memory outcome) {
         Holding[] memory holdings = new Holding[](2);
-        holdings[0] = Holding(0, STOCK, 8, 0, 1e8, 100e18);
-        holdings[1] = Holding(1, OTHER, 8, 2e8, 2e8, 50e18);
+        holdings[0] = Holding(0, STOCK, 8, 0, 1e8, 100e18, 0);
+        holdings[1] = Holding(1, OTHER, 8, 2e8, 2e8, 50e18, 0);
         outcome = _outcome(1000e6, 1000e6 - cost, holdings);
     }
 
     /// @dev One STOCK share sold for $100.
     function sale() internal pure returns (Outcome memory outcome) {
         Holding[] memory holdings = new Holding[](1);
-        holdings[0] = Holding(0, STOCK, 8, 1e8, 0, 100e18);
+        holdings[0] = Holding(0, STOCK, 8, 1e8, 0, 100e18, 0);
         outcome = _outcome(1000e6, 1100e6, holdings);
     }
 
@@ -297,8 +308,8 @@ contract StandardRulesTest is Test {
 
     function assets() internal pure returns (IRuleSet.AssetInfo[] memory list) {
         list = new IRuleSet.AssetInfo[](2);
-        list[0] = IRuleSet.AssetInfo(true, true);
-        list[1] = IRuleSet.AssetInfo(true, false);
+        list[0] = IRuleSet.AssetInfo(true, true, 0);
+        list[1] = IRuleSet.AssetInfo(true, false, 0);
     }
 
     function floors(uint128 a, uint128 b) internal pure returns (uint128[] memory list) {

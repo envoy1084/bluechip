@@ -35,3 +35,13 @@ export const nvdaDropNote = (cooldownMinutes: number) =>
     action: { type: "notify", config: { message: "Nvidia fell." } },
     settings: { ...DEFAULT_SETTINGS, cooldownMinutes }
   } as never)
+
+/** A daily 09:00 sale of half your Nvidia: an action that only sells. */
+export const morningSale = new AutomationDraft({
+  name: "Morning sale",
+  agentId: null,
+  trigger: { type: "schedule", config: { days: [], time: "09:00" as never, timeZone: "UTC" as never } },
+  conditions: [],
+  action: { type: "sellShare", config: { symbol: "NVDA", bps: 5_000 } },
+  settings: DEFAULT_SETTINGS
+} as never)

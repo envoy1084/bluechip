@@ -8,14 +8,15 @@ export const ENTITLEMENT_KEYS = Object.keys(ENTITLEMENTS) as ReadonlyArray<Entit
 /** An entitlement's name: "Agents", "Sponsored gas a month", "Telegram". */
 export const entitlementLabel = (key: EntitlementKey): string => {
   const { noun, period } = ENTITLEMENTS[key]
-  const name = noun[0]!.toUpperCase() + noun.slice(1)
+  // bluechip's name stays lowercase, even first.
+  const name = noun.startsWith("bluechip") ? noun : noun[0]!.toUpperCase() + noun.slice(1)
   return period === null ? name : `${name} a ${period}`
 }
 
 // The members of a set in words: the gas settings' payers say who pays.
 const MEMBER_WORDS: Readonly<Record<string, string>> = { sponsored: "sponsored", usdc: "your cash" }
 
-/** A value as people read it: "On", "$5.00", "15 minutes", "90 days", "sponsored, your cash", "10". */
+/** A value as people read it: "On", "$5.00", "15 minutes", "90 days", "0.30%", "sponsored, your cash", "10". */
 export const entitlementValueText = (key: EntitlementKey, value: EntitlementValue): string => {
   if (typeof value === "boolean") return value ? "On" : "Off"
   if (typeof value === "string") return value
@@ -27,6 +28,8 @@ export const entitlementValueText = (key: EntitlementKey, value: EntitlementValu
       return value % 60 === 0 ? `${value / 60} minutes` : `${value} seconds`
     case "days":
       return `${value} days`
+    case "bps":
+      return `${(value / 100).toFixed(2)}%`
     default:
       return String(value)
   }

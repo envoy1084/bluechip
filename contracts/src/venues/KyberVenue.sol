@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {ApproveCalls} from "../core/libraries/ApproveCalls.sol";
+import {IERC165} from "../interfaces/IERC165.sol";
 import {IVenue} from "../interfaces/IVenue.sol";
-import {ApproveCalls} from "../lib/calls/ApproveCalls.sol";
-import {CallArgs, Swap} from "../lib/calls/CallArgs.sol";
-import {KyberCalls} from "../lib/calls/KyberCalls.sol";
+import {CallArgs, Swap} from "./calls/CallArgs.sol";
+import {KyberCalls} from "./calls/KyberCalls.sol";
 
 /// @title KyberVenue
 /// @notice KyberSwap's `MetaAggregationRouterV2.swap`, read at its outer layer (`KyberCalls`): the route is opaque, so
 /// an agent using it needs a rule bounding what it loses across trades.
 /// @dev No settings. The setup is one exact approval of the input to the router.
 contract KyberVenue is IVenue {
+    /// @inheritdoc IERC165
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IVenue).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     /// @inheritdoc IVenue
     function opaque() external pure returns (bool) {
         return true;

@@ -8,10 +8,11 @@ import { GasSetting } from "@bluechip/domain/gas/GasSetting"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { type EntitlementKey, ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
 import { type Meter, METERS, MeterUsage } from "@bluechip/domain/plans/Meters"
-import { FREE_PLAN, resetsAt, resolve } from "@bluechip/domain/plans/Plan"
+import { PLANS, resetsAt, resolve } from "@bluechip/domain/plans/Plan"
 import { stops, type Switch, type SwitchName } from "@bluechip/domain/plans/Switches"
 import { PlanUsage } from "@bluechip/domain/plans/Usage"
 import * as DateTime from "effect/DateTime"
+import { planInForce } from "./billing.ts"
 import { gasUsdOf, routeOfTrade } from "./market/routes.ts"
 import type { World } from "./World.ts"
 
@@ -22,9 +23,16 @@ const startOf = (period: "day" | "month", now: number): number => {
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
 }
 
+/** The plan in force now: the one paid for, else Free. */
+export const planOf = (world: World, now: number) =>
+  PLANS.find((plan) => plan.name === planInForce(world.plan.billing, now))!
+
 /** The plan's entitlements with the overrides on top, now. */
 export const entitlementsOf = (world: World, now: number) =>
-  resolve(FREE_PLAN, world.plan.overrides, DateTime.makeUnsafe(now))
+  resolve(planOf(world, now), world.plan.overrides, DateTime.makeUnsafe(now))
+
+/** bluechip's fee on a trade now, in basis points: the plan's rate. */
+export const feeBpsOf = (world: World, now: number): number => limitOf(world, "trading.feeBps", now) ?? 0
 
 /** A numeric limit of the plan now (`null`: none). */
 export const limitOf = (world: World, key: EntitlementKey, now: number): number | null => {
@@ -112,8 +120,8 @@ export const planUsageOf = (world: World, now: number): PlanUsage => {
   const at = DateTime.makeUnsafe(now)
   const entitlements = entitlementsOf(world, now)
   return new PlanUsage({
-    plan: FREE_PLAN.name,
-    version: FREE_PLAN.version,
+    plan: planOf(world, now).name,
+    version: planOf(world, now).version,
     entitlements,
     overrides: world.plan.overrides,
     meters: (Object.keys(METERS) as ReadonlyArray<Meter>).map((meter) => {

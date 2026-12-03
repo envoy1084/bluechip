@@ -15,8 +15,8 @@ export const TERMS: LegalDocument = {
   title: "Terms of use",
   path: "/legal/terms",
   description:
-    "The terms of bluechip's early access: what bluechip is, paper and real money, who can use it, agents, fees, and what you agree to.",
-  updated: "2026-11-30",
+    "The terms of bluechip's early access: what bluechip is, paper and real money, who can use it, agents, fees and paid plans, and what you agree to.",
+  updated: "2026-12-03",
   intro:
     "These are preview terms for bluechip's early access. Reviewed terms will replace them before bluechip opens to everyone, and we will tell you when they do. By creating an account you agree to them and to the risk disclosure.",
   sections: [
@@ -66,11 +66,15 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Fees",
-      "bluechip charges no fee of its own today. Each trade pays its venues' fees and any slippage, shown with the trade and in your activity. bluechip sponsors your account's gas up to your plan's monthly budget. Past it, an agent's trades pay their gas in USDC from your cash, through Circle's paymaster, or wait for the next month, as your gas setting says. Your own trades, approvals, withdrawals and safety actions stay sponsored, and on paper money all gas is sponsored. We will tell you before bluechip charges anything."
+      "Each trade, yours or an agent's, pays bluechip a fee: a share of the trade at your plan's rate (0.30% on Free, 0.15% on Plus and 0.05% on Pro), sent to bluechip in the same transaction as the trade. A buy pays it from the amount you put in, a sale from what it brings, a switch from your cash on the value it sells, and trades sent together pay once, on their larger side. The fee is shown before you sign and with every trade. Each trade also pays its venues' fees and any slippage. bluechip sponsors your account's gas up to your plan's monthly budget. Past it, an agent's trades pay their gas in USDC from your cash, through Circle's paymaster, or wait for the next month, as your gas setting says. Your own trades, approvals, withdrawals and safety actions stay sponsored, and on paper money all gas is sponsored. We will tell you before a fee rate goes up."
+    ],
+    [
+      "Paid plans",
+      "Plus and Pro are paid in advance, in USDC from your account to bluechip, for a month or a year at the price shown when you pay. A plan doesn't renew by itself: we remind you before it ends, and when it ends without a new payment your account returns to Free, with nothing deleted or paused. A larger plan starts when its payment lands, and the unused part of your current paid plan is credited against its price. A smaller plan, or the same plan again, starts when your current one ends. Payments are not refunded, in full or in part, other than that credit. On paper money, plans are paid with test USDC."
     ],
     [
       "Plans and limits",
-      "Each account is on a plan that sets how many agents and active automations it may have, how many trades its agents may ask for and automations may run in a day, its sponsored gas, its assistant use and how long chats are kept. When something reaches a limit, bluechip says so, and a trade it stops waits or ends without moving money. Your own trades and safety actions (pausing or removing an agent, cancelling a recovery, withdrawing) are never limited. We will tell you before a plan's limits get smaller."
+      "Each account is on a plan that sets bluechip's fee on its trades, how many agents and active automations it may have, how many trades its agents may ask for and automations may run in a day, its sponsored gas, its assistant use and how long chats are kept. When something reaches a limit, bluechip says so, and a trade it stops waits or ends without moving money. Your own trades and safety actions (pausing or removing an agent, cancelling a recovery, withdrawing) are never limited. We will tell you before a plan's limits get smaller."
     ],
     [
       "Market hours",

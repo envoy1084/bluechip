@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {IERC165} from "./IERC165.sol";
+
 /// @notice A venue adapter: reads one leg of an agent's operation (the calls that set a trade up, then the call to the
 /// venue that makes it), so `TradeGuard` can check it without knowing the venue. Adapters are immutable, own nothing
 /// and keep no storage: `TradeGuard` calls them during ERC-4337 validation, where only the account's storage may be
@@ -8,7 +10,7 @@ pragma solidity 0.8.38;
 /// @dev `TradeGuard` splits an operation into legs by the agent's venues' targets: a call to one ends a leg, and the
 /// calls since the previous leg are its setup (at most `TradeGuard.MAX_SETUP`, none sending value). An adapter accepts
 /// a leg only when it can account for every one of those calls.
-interface IVenue {
+interface IVenue is IERC165 {
     /// @notice One call of a leg. It sends no value: the guard refuses any that does.
     struct Call {
         address target;

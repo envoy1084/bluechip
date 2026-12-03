@@ -11,13 +11,13 @@ import { AdminId, OverrideId, UserId } from "../Ids.ts"
 import { EntitlementKey, ENTITLEMENTS, EntitlementValue, type Period } from "./Entitlements.ts"
 
 /**
- * The plans bluechip offers. One for now; paid plans add their names.
+ * The plans bluechip offers: `free`, and the paid `plus` and `pro`.
  *
  * @stability unstable
  * @category schemas
  * @since 0.0.0
  */
-export const PlanName = Schema.Literals(["free"])
+export const PlanName = Schema.Literals(["free", "plus", "pro"])
 
 /**
  * @stability unstable
@@ -39,6 +39,15 @@ export class Plan extends Schema.Class<Plan>("@bluechip/domain/plans/Plan/Plan")
   entitlements: Schema.Record(EntitlementKey, EntitlementValue)
 }) {}
 
+const planFrom = (name: PlanName) =>
+  new Plan({
+    name,
+    version: 1,
+    entitlements: Object.fromEntries(
+      Object.entries(ENTITLEMENTS).map(([key, entitlement]) => [key, entitlement[name]])
+    ) as Record<EntitlementKey, EntitlementValue>
+  })
+
 /**
  * The `free` plan's first version, from the catalog.
  *
@@ -46,13 +55,34 @@ export class Plan extends Schema.Class<Plan>("@bluechip/domain/plans/Plan/Plan")
  * @category constants
  * @since 0.0.0
  */
-export const FREE_PLAN = new Plan({
-  name: "free",
-  version: 1,
-  entitlements: Object.fromEntries(
-    Object.entries(ENTITLEMENTS).map(([key, entitlement]) => [key, entitlement.free])
-  ) as Record<EntitlementKey, EntitlementValue>
-})
+export const FREE_PLAN = planFrom("free")
+
+/**
+ * The `plus` plan's first version, from the catalog.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const PLUS_PLAN = planFrom("plus")
+
+/**
+ * The `pro` plan's first version, from the catalog.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const PRO_PLAN = planFrom("pro")
+
+/**
+ * Every plan version a user can be on: an assignment names one by name and version.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const PLANS: ReadonlyArray<Plan> = [FREE_PLAN, PLUS_PLAN, PRO_PLAN]
 
 /**
  * Why a user is on a plan: everyone starts on the default, an admin moved them, or (later) they paid.

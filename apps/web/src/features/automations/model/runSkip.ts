@@ -5,7 +5,13 @@ import { limitNotice } from "../../../lib/limitWords.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 
 export type RunSkipNote =
-  | { readonly _tag: "Limited"; readonly title: string; readonly text: string; readonly resetsAt?: string }
+  | {
+    readonly _tag: "Limited"
+    readonly title: string
+    readonly text: string
+    readonly resetsAt?: string
+    readonly lift?: string
+  }
   | { readonly _tag: "Switched"; readonly text: string }
   | { readonly _tag: "Sentence" }
 

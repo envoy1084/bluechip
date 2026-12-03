@@ -5,6 +5,8 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { AgentJournal } from "../journal/AgentJournal.ts"
 import { AgentRequests } from "./AgentRequests.ts"
 import { Agents } from "./Agents.ts"
+import { AgentUpgrades } from "./AgentUpgrades.ts"
+import { ForeignSessions } from "./ForeignSessions.ts"
 
 export const AgentsHandlers = HttpApiBuilder.group(
   BluechipApi,
@@ -12,11 +14,14 @@ export const AgentsHandlers = HttpApiBuilder.group(
   Effect.fn(function*(handlers) {
     const agents = yield* Agents
     const requests = yield* AgentRequests
+    const upgrades = yield* AgentUpgrades
     const journal = yield* AgentJournal
+    const foreign = yield* ForeignSessions
 
     return handlers.handleAll({
       list: () => CurrentUser.use((user) => agents.list(user)),
       agent: ({ params }) => CurrentUser.use((user) => agents.find(user, params.id)),
+      foreignSessions: () => CurrentUser.use((user) => foreign.list(user.id)),
       usage: ({ params }) => CurrentUser.use((user) => agents.usage(user, params.id)),
       journal: ({ params, query }) => CurrentUser.use((user) => journal.page(user, params.id, query)),
       sessions: ({ params }) => CurrentUser.use((user) => agents.sessions(user, params.id)),
@@ -33,7 +38,10 @@ export const AgentsHandlers = HttpApiBuilder.group(
         CurrentUser.use((user) => requests.confirm(user, params.id, payload.credential)),
       removeAll: ({ payload }) => CurrentUser.use((user) => requests.removeAll(user, payload.requestId)),
       confirmRemoveAll: ({ params, payload }) =>
-        CurrentUser.use((user) => requests.confirmRemoveAll(user, params.id, payload.credential))
+        CurrentUser.use((user) => requests.confirmRemoveAll(user, params.id, payload.credential)),
+      upgradeAll: ({ payload }) => CurrentUser.use((user) => upgrades.prepare(user, payload.requestId)),
+      confirmUpgradeAll: ({ params, payload }) =>
+        CurrentUser.use((user) => upgrades.confirm(user, params.id, payload.credential))
     })
   })
 )

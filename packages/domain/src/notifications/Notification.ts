@@ -64,6 +64,7 @@ export const NotificationKind = Schema.Literals([
   "passkeyAdded",
   "passkeyRemoved",
   "newDevice",
+  "foreignSession",
   "recoveryKeyChanged",
   "recoveryRequested",
   "recoveryCancelled",
@@ -74,6 +75,8 @@ export const NotificationKind = Schema.Literals([
   "withdrawal",
   "balanceUnexplained",
   "limitReached",
+  "planEnding",
+  "planEnded",
   "sponsorshipLow",
   "dailyDigest"
 ])

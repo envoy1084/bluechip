@@ -145,5 +145,6 @@ export const NVIDIA_ROUTE = {
   ],
   arrived: "0.82141 shares",
   gas: "$0.02",
-  gasPaidBy: "sponsored"
+  gasPaidBy: "sponsored",
+  fee: "0.30%, $0.45"
 } as const

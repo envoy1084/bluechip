@@ -36,8 +36,8 @@ export interface ModelPrice {
 }
 
 /**
- * Anthropic's list prices: cache writes (five minutes) at 1.25× input; cache reads are Sonnet 5.5's $0.10 and Haiku
- * 5.5's $0.01 per million. A model missing here is charged as Sonnet,
+ * Anthropic's list prices: cache writes at 2× input (the assistant caches its conversations for an hour); cache reads
+ * are Opus 5.5's $0.20, Sonnet 5.5's $0.10 and Haiku 5.5's $0.01 per million. A model missing here is charged as Opus,
  * the dearest one the assistant uses, so a new id never runs free.
  *
  * @stability unstable
@@ -45,8 +45,9 @@ export interface ModelPrice {
  * @since 0.0.0
  */
 export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
-  "claude-sonnet-5-5": { input: 2_000_000, output: 10_000_000, cacheRead: 100_000, cacheWrite: 2_500_000 },
-  "claude-haiku-5-5": { input: 100_000, output: 500_000, cacheRead: 10_000, cacheWrite: 125_000 }
+  "claude-opus-5-5": { input: 4_000_000, output: 20_000_000, cacheRead: 200_000, cacheWrite: 8_000_000 },
+  "claude-sonnet-5-5": { input: 2_000_000, output: 10_000_000, cacheRead: 100_000, cacheWrite: 4_000_000 },
+  "claude-haiku-5-5": { input: 100_000, output: 500_000, cacheRead: 10_000, cacheWrite: 200_000 }
 }
 
 /**
@@ -65,7 +66,7 @@ export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
  * @since 0.0.0
  */
 export const costMicros = (model: string, usage: TokenUsage): number => {
-  const price = MODEL_PRICES[model] ?? MODEL_PRICES["claude-sonnet-5-5"]!
+  const price = MODEL_PRICES[model] ?? MODEL_PRICES["claude-opus-5-5"]!
   const total = usage.inputTokens * price.input +
     usage.outputTokens * price.output +
     usage.cacheReadTokens * price.cacheRead +

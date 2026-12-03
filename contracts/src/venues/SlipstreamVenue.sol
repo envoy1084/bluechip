@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {ApproveCalls} from "../core/libraries/ApproveCalls.sol";
+import {IERC165} from "../interfaces/IERC165.sol";
 import {IVenue} from "../interfaces/IVenue.sol";
-import {ApproveCalls} from "../lib/calls/ApproveCalls.sol";
-import {CallArgs, Swap} from "../lib/calls/CallArgs.sol";
-import {SlipstreamCalls} from "../lib/calls/SlipstreamCalls.sol";
+import {CallArgs, Swap} from "./calls/CallArgs.sol";
+import {SlipstreamCalls} from "./calls/SlipstreamCalls.sol";
 
 /// @title SlipstreamVenue
 /// @notice An Aerodrome Slipstream router (and any router with its `exactInputSingle` and `exactInput`): a swap in one
@@ -14,6 +15,11 @@ import {SlipstreamCalls} from "../lib/calls/SlipstreamCalls.sol";
 /// (`SlipstreamCalls.poolKey`), at most `MAX_POOLS`, none twice. The setup is one exact approval of the input to the
 /// router.
 contract SlipstreamVenue is IVenue {
+    /// @inheritdoc IERC165
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IVenue).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     uint8 public constant SINGLE = 1;
     uint8 public constant PATH = 2;
     uint256 public constant MAX_POOLS = 128;

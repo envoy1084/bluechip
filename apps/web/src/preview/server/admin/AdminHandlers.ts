@@ -1,7 +1,7 @@
 // The mock API's admin console: signed in as an admin (or as support with `?adminRole=support`, kept for the tab until
 // `?adminRole=admin`), finding the cast's user, their free plan with the world's overrides (the user's plan page reads
 // the same), plan changes, the world's switches (the app's banners follow them), and the user's audit log with each
-// look and change written to it. Support's changes are `Forbidden`, as on the server.
+// look and change written to it, and everyone's feedback. Support's changes are `Forbidden`, as on the server.
 import { BluechipApi } from "@bluechip/domain/Api"
 import { AdminUser } from "@bluechip/domain/api/AdminApi"
 import { Admin } from "@bluechip/domain/api/AdminAuthApi"
@@ -17,6 +17,7 @@ import type { AuditDraft } from "../../world/account/audit.ts"
 import { accountAgeDays } from "../../world/account/security.ts"
 import { auditLog } from "../../world/audit.ts"
 import { ACCOUNT_ADDRESS, USER_ID } from "../../world/cast.ts"
+import { allFeedback, setFeedbackStatus } from "../../world/feedback.ts"
 import { previewId } from "../../world/ids.ts"
 import { ADMIN_ID } from "../../world/plan.ts"
 import { planUsageOf } from "../../world/usage.ts"
@@ -156,6 +157,23 @@ const AdminHandlers = HttpApiBuilder.group(
             changes: null
           })
           return pageOf(auditLog(preview.world), { pageSize: query.pageSize ?? 50, pageToken: query.pageToken })
+        }),
+      feedback: ({ query }) =>
+        Effect.sync(() =>
+          pageOf(
+            allFeedback().filter((item) =>
+              (query.status === undefined || item.status === query.status) &&
+              (query.source === undefined || item.source === query.source)
+            ),
+            { pageSize: query.pageSize ?? 25, pageToken: query.pageToken }
+          )
+        ),
+      setFeedbackStatus: ({ params, payload }) =>
+        Effect.gen(function*() {
+          yield* mayChange
+          const moved = setFeedbackStatus(params.id, payload.status)
+          if (moved === undefined) return yield* new NotFound({ resource: "feedback", id: params.id })
+          return moved
         })
     })
   })

@@ -14,27 +14,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
   timeout: "60 seconds"
 })("limits", (it) => {
   describe("POST /api/agents", () => {
-    it.effect("a fourth agent on free: the limit reached, with how many are allowed", () =>
-      Effect.gen(function*() {
-        const user = yield* (yield* TestUsers).make
-        for (const name of ["First", "Second", "Third"]) {
-          yield* user.client.agents.create({
-            payload: { requestId: crypto.randomUUID() as never, name: name as never, template: null, spec: nvdaAgent }
-          })
-        }
-
-        const refused = yield* user.client.agents.create({
-          payload: { requestId: crypto.randomUUID() as never, name: "Fourth" as never, template: null, spec: nvdaAgent }
-        }).pipe(Effect.flip)
-
-        assert.deepStrictEqual(refused._tag === "LimitReached" && [refused.key, refused.limit, refused.used], [
-          "agents.max",
-          3,
-          3
-        ])
-      }))
-
-    it.effect("two of the last allowed agent at once: one made, one refused", () =>
+    it.effect("a third agent on free: the limit reached, with how many are allowed", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         for (const name of ["First", "Second"]) {
@@ -43,8 +23,26 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
           })
         }
 
+        const refused = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Third" as never, template: null, spec: nvdaAgent }
+        }).pipe(Effect.flip)
+
+        assert.deepStrictEqual(refused._tag === "LimitReached" && [refused.key, refused.limit, refused.used], [
+          "agents.max",
+          2,
+          2
+        ])
+      }))
+
+    it.effect("two of the last allowed agent at once: one made, one refused", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "First" as never, template: null, spec: nvdaAgent }
+        })
+
         const both = yield* Effect.all(
-          ["Third", "Also third"].map((name) =>
+          ["Second", "Also second"].map((name) =>
             user.client.agents.create({
               payload: { requestId: crypto.randomUUID() as never, name: name as never, template: null, spec: nvdaAgent }
             }).pipe(Effect.result)
@@ -57,11 +55,11 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
   })
 
   describe("POST /api/agents/:id/remove", () => {
-    it.effect("three agents on free, one draft removed: a fourth is made", () =>
+    it.effect("two agents on free, one draft removed: a third is made", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const made = []
-        for (const name of ["First", "Second", "Third"]) {
+        for (const name of ["First", "Second"]) {
           made.push(
             yield* user.client.agents.create({
               payload: { requestId: crypto.randomUUID() as never, name: name as never, template: null, spec: nvdaAgent }
@@ -73,11 +71,11 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
           payload: { requestId: crypto.randomUUID() as never }
         })
 
-        const fourth = yield* user.client.agents.create({
-          payload: { requestId: crypto.randomUUID() as never, name: "Fourth" as never, template: null, spec: nvdaAgent }
+        const third = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Third" as never, template: null, spec: nvdaAgent }
         })
 
-        assert.strictEqual(fourth.agent.status, "draft")
+        assert.strictEqual(third.agent.status, "draft")
       }))
   })
 
@@ -117,7 +115,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
   })
 
   describe("POST /api/automations", () => {
-    it.effect("a price alert with no wait, on free (every 15 minutes at most): refused, nothing saved", () =>
+    it.effect("a price alert with no wait, on free (every hour at most): refused, nothing saved", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
 
@@ -128,21 +126,21 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
 
         assert.deepStrictEqual(refused._tag === "LimitReached" && [refused.key, refused.limit, refused.used], [
           "automations.minInterval",
-          900,
+          3600,
           0
         ])
         assert.deepStrictEqual(saved, [])
       }))
 
-    it.effect("a price alert waiting 15 minutes, the plan's least: saved", () =>
+    it.effect("a price alert waiting an hour, the plan's least: saved", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
 
         const saved = yield* user.client.automations.create({
-          payload: { requestId: crypto.randomUUID() as never, draft: nvdaDropNote(15) }
+          payload: { requestId: crypto.randomUUID() as never, draft: nvdaDropNote(60) }
         })
 
-        assert.deepStrictEqual([saved.status, saved.settings.cooldownMinutes], ["active", 15])
+        assert.deepStrictEqual([saved.status, saved.settings.cooldownMinutes], ["active", 60])
       }))
 
     it.effect("a daily schedule with no wait: saved, a day apart", () =>
@@ -162,11 +160,11 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
   })
 
   describe("PATCH /api/automations/:id", () => {
-    it.effect("an edit to no wait: refused, the 15-minute wait kept", () =>
+    it.effect("an edit to no wait: refused, the hour's wait kept", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
         const saved = yield* user.client.automations.create({
-          payload: { requestId: crypto.randomUUID() as never, draft: nvdaDropNote(15) }
+          payload: { requestId: crypto.randomUUID() as never, draft: nvdaDropNote(60) }
         })
 
         const refused = yield* user.client.automations.update({
@@ -176,7 +174,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_limits", {
         const kept = yield* user.client.automations.automation({ params: { id: saved.id } })
 
         assert.deepStrictEqual(refused._tag === "LimitReached" && refused.key, "automations.minInterval")
-        assert.strictEqual(kept.automation.settings.cooldownMinutes, 15)
+        assert.strictEqual(kept.automation.settings.cooldownMinutes, 60)
       }))
   })
 

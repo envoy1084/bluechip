@@ -18,7 +18,7 @@ const guard: DeploymentRecord = {
   runtimeCodeHash: "0x04"
 }
 
-const observed: DeploymentFile = { chainId: 8453, contracts: { "bluechip.trade-guard.v1": guard } }
+const observed: DeploymentFile = { chainId: 8453, contracts: { "bluechip.trade-guard.v0": guard } }
 
 const source = {
   commit: "abc",
@@ -50,7 +50,7 @@ describe("broadcastCreations", () => {
       ]
     } as const
 
-    assert.deepStrictEqual([...broadcastCreations(observed, run)], [["bluechip.trade-guard.v1", "0xaa"]])
+    assert.deepStrictEqual([...broadcastCreations(observed, run)], [["bluechip.trade-guard.v0", "0xaa"]])
   })
 
   it("finds nothing for a contract the run didn't create", () => {
@@ -76,7 +76,7 @@ describe("broadcastCreations", () => {
 
 describe("completeRecords", () => {
   it("adds the creating transaction and the source to a new record", () => {
-    const created = new Map([["bluechip.trade-guard.v1", creation]])
+    const created = new Map([["bluechip.trade-guard.v0", creation]])
 
     const result = completeRecords(observed, undefined, created, () => source)
 
@@ -84,7 +84,7 @@ describe("completeRecords", () => {
       file: {
         chainId: 8453,
         contracts: {
-          "bluechip.trade-guard.v1": {
+          "bluechip.trade-guard.v0": {
             ...guard,
             address: "0x8D78FA2e59eF67208033d6Ff1c7C61EFdf62819d",
             transaction: creation,
@@ -99,7 +99,7 @@ describe("completeRecords", () => {
   it("records a contract already on chain without a transaction", () => {
     const result = completeRecords(observed, undefined, new Map(), () => source)
 
-    assert.deepStrictEqual(result.file.contracts["bluechip.trade-guard.v1"], {
+    assert.deepStrictEqual(result.file.contracts["bluechip.trade-guard.v0"], {
       ...guard,
       address: "0x8D78FA2e59eF67208033d6Ff1c7C61EFdf62819d",
       source
@@ -110,7 +110,7 @@ describe("completeRecords", () => {
     const earlier: DeploymentFile = {
       chainId: 8453,
       contracts: {
-        "bluechip.trade-guard.v1": { ...guard, transaction: creation, source: { ...source, commit: "old" } }
+        "bluechip.trade-guard.v0": { ...guard, transaction: creation, source: { ...source, commit: "old" } }
       }
     }
 
@@ -122,13 +122,13 @@ describe("completeRecords", () => {
   it("reports code on chain that differs from its record at the same address", () => {
     const earlier: DeploymentFile = {
       chainId: 8453,
-      contracts: { "bluechip.trade-guard.v1": { ...guard, runtimeCodeHash: "0x05" } }
+      contracts: { "bluechip.trade-guard.v0": { ...guard, runtimeCodeHash: "0x05" } }
     }
 
     const result = completeRecords(observed, earlier, new Map(), () => source)
 
     assert.deepStrictEqual(result.problems, [
-      "bluechip.trade-guard.v1: the code on chain differs from the recorded code"
+      "bluechip.trade-guard.v0: the code on chain differs from the recorded code"
     ])
   })
 })
@@ -138,8 +138,8 @@ describe("sepoliaModule", () => {
   const paper: DeploymentFile = {
     chainId: 84_532,
     contracts: {
-      "bluechip.trade-guard.v1": { ...guard, address: address(1) },
-      "bluechip.catalogs.v1": { ...guard, artifact: "Catalogs.sol:Catalogs", address: address(25) }
+      "bluechip.trade-guard.v0": { ...guard, address: address(1) },
+      "bluechip.catalogs.v0": { ...guard, artifact: "Catalogs.sol:Catalogs", address: address(25) }
     },
     paper: {
       operator: address(2),

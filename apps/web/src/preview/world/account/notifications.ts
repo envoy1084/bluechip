@@ -20,6 +20,8 @@ import {
   notificationOfChatLink,
   notificationOfExpiring,
   notificationOfIntent,
+  notificationOfPlanEnded,
+  notificationOfPlanEnding,
   notificationOfRun,
   notificationOfSessionEnding,
   notificationOfTransfer,
@@ -35,6 +37,7 @@ import {
 import { notificationOfLimit, notificationOfSponsorship } from "@bluechip/domain/notifications/PlanDrafts"
 import {
   notificationOfDevice,
+  notificationOfForeignSession,
   notificationOfPasskey,
   notificationOfRecovery,
   notificationOfRecoveryKey
@@ -252,6 +255,8 @@ export const sampleDraft = (kind: NotificationKind, cast: Cast, when: Date, n: n
       return notificationOfPasskey({ id: previewId("passkey", 90_000 + n), label: "YubiKey 5C" }, false)
     case "newDevice":
       return notificationOfDevice({ id: previewId("session", 90_000 + n), device: "Firefox on Windows" })
+    case "foreignSession":
+      return notificationOfForeignSession({ permissionId: `0x${(91_000 + n).toString(16).padStart(64, "0")}` })
     case "recoveryKeyChanged":
       return notificationOfRecoveryKey(
         { id: previewId("recoverykey", 90_000 + n), label: "YubiKey 5 NFC" },
@@ -314,6 +319,15 @@ export const sampleDraft = (kind: NotificationKind, cast: Cast, when: Date, n: n
         notificationOfLimit({ key: "gas.sponsoredUsdPerMonth", limit: 2 }, `day-${n}`)
     case "sponsorshipLow":
       return notificationOfSponsorship({ usedUsd: 1.7, limitUsd: 2 }, `month-${n}`)!
+    case "planEnding":
+      return notificationOfPlanEnding({
+        paymentId: previewId("payment", 90_000 + n),
+        plan: "plus",
+        until: DateTime.add(at, { days: variant === 0 ? 7 : 1 }),
+        days: variant === 0 ? 7 : 1
+      })
+    case "planEnded":
+      return notificationOfPlanEnded({ paymentId: previewId("payment", 90_000 + n), plan: "plus" })
     case "dailyDigest": {
       const agent = agentOf(cast, ["active"])
       const automation = automationOf(cast, ["newsSell", "stopLoss"])

@@ -3,7 +3,6 @@ import { Conflict, InvalidSpec, LimitReached, Unavailable } from "@bluechip/doma
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
 import { limitProblem } from "../../../lib/limitWords.ts"
-import { dailyResetText } from "../../../lib/localTime.ts"
 import { passkeyProblem } from "../../../lib/passkeyProblem.ts"
 import { unavailableProblem } from "../../../lib/unavailableProblem.ts"
 import { confirmAgentAtom } from "../atoms/agents.ts"
@@ -19,11 +18,7 @@ export type AgentSigning =
 /** Why a lock, change, renewal or removal didn't start, in words: nothing changed onchain in any of these. */
 const problemOf = (error: unknown): string => {
   if (error instanceof InvalidSpec) return error.problems.map((problem) => problem.message).join(" ")
-  if (error instanceof Conflict) {
-    return error.reason === "upgradeWaitsForTomorrow" ?
-      `It has traded today, so the move to the latest rules engine waits until ${dailyResetText(new Date())}.` :
-      "This agent has another change on its way. Try again once it lands."
-  }
+  if (error instanceof Conflict) return "This agent has another change on its way. Try again once it lands."
   if (error instanceof Unavailable) return unavailableProblem(error)
   if (error instanceof LimitReached) return limitProblem(error)
   return passkeyProblem(error, "Nothing changed.").text

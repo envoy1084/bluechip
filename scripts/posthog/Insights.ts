@@ -309,8 +309,32 @@ export const engagement: ReadonlyArray<InsightSpec> = [
   )
 ]
 
-/** Plans and settings: limits reached, the plan page, gas settings, exports and help. */
+/** Plans and settings: what plans earn, limits reached, the plan and pricing pages, gas settings, exports and help. */
 export const plans: ReadonlyArray<InsightSpec> = [
+  insight(
+    "Revenue from plans",
+    "Dollars paid for plans, by plan.",
+    () =>
+      trends([event("plan_paid", { math: "sum", property: "usd" })], {
+        breakdown: { by: "plan" },
+        display: "ActionsBar"
+      })
+  ),
+  insight(
+    "Plans paid",
+    "Payments that landed, by plan and period.",
+    () => trends([event("plan_paid")], { breakdown: { by: "period" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Upgrades and lapses",
+    "People moving onto a larger plan, and paid plans running out.",
+    () => trends([event("plan_upgraded"), event("plan_lapsed")], { interval: "week", from: "-12w" })
+  ),
+  insight(
+    "Pricing to checkout",
+    "The pricing page looked at, purchases begun before Face ID, and payments that landed.",
+    () => trends([event("pricing_viewed"), event("checkout_started"), event("plan_paid")], { interval: "week" })
+  ),
   insight(
     "Limits reached",
     "Refusals at the plan's limit, by entitlement.",

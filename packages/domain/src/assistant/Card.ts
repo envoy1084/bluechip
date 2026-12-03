@@ -357,7 +357,7 @@ export const describeCard = (card: Card): string => {
             (card.description === null ? "" : `After it: ${policiesOf(card.description)} `) +
             "Nothing changes until the user approves it with Face ID."
         case "renew":
-          return `Prepared a renewal of ${agent}: a new key with the same policies for 90 more days, once the user ` +
+          return `Prepared a renewal of ${agent}: the same policies for 90 more days, once the user ` +
             "approves it with Face ID."
         case "remove":
           return `Prepared the removal of ${agent}: once the user approves it with Face ID its key is revoked onchain ` +

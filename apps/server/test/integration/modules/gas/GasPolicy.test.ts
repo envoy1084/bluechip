@@ -70,8 +70,8 @@ layer(
         const gas = yield* GasPolicy
         const until = DateTime.add(yield* DateTime.now, { minutes: 10 })
 
-        const first = yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 1.5, until })
-        const second = yield* gas.decide({ userId, key: `${userId}:b`, kind: "trade", maxUsd: 1.5, until })
+        const first = yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 0.75, until })
+        const second = yield* gas.decide({ userId, key: `${userId}:b`, kind: "trade", maxUsd: 0.75, until })
 
         assert.deepStrictEqual([first, second], [{ _tag: "Pay", payer: "sponsored" }, { _tag: "Pay", payer: "usdc" }])
       }))
@@ -125,9 +125,9 @@ layer(
         const { userId } = yield* (yield* TestAccounts).make()
         const gas = yield* GasPolicy
         const until = DateTime.add(yield* DateTime.now, { minutes: 10 })
-        yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 1.5, until })
+        yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 0.75, until })
 
-        const again = yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 1.5, until })
+        const again = yield* gas.decide({ userId, key: `${userId}:a`, kind: "trade", maxUsd: 0.75, until })
 
         assert.deepStrictEqual(again, { _tag: "Pay", payer: "sponsored" })
       }))
@@ -332,7 +332,7 @@ layer(
 
         assert.deepStrictEqual(
           [setting.mode, setting.modes, setting.sponsored.usedUsd, setting.sponsored.limitUsd],
-          ["sponsoredFirst", ["sponsoredFirst", "usdcOnly", "sponsoredOnly"], 0, 2]
+          ["sponsoredFirst", ["sponsoredFirst", "usdcOnly", "sponsoredOnly"], 0, 1]
         )
       }))
   })

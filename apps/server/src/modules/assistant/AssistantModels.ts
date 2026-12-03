@@ -26,57 +26,73 @@ const retryable = (error: unknown): boolean => {
 const retries = Schedule.exponential("500 millis").pipe(Schedule.jittered, Schedule.upTo({ times: 2 }))
 
 /**
- * The models the assistant runs on: the conversation model for the conversation and its memory notes, retried when it
- * fails for a reason worth retrying (never once it has streamed), and the small model for conversation titles. A
- * port: production runs Anthropic's models, tests recorded ones.
+ * Which conversation model a user's plan gives the assistant (`assistant.model`): the small one (Free) or the standard
+ * one (Plus and Pro).
+ */
+export type AssistantTier = "small" | "standard"
+
+type Model = { readonly id: string; readonly layer: Layer.Layer<LanguageModel.LanguageModel> }
+
+/**
+ * The models the assistant runs on: the conversation model for the conversation, on the tier the user's plan gives
+ * (the standard one unless it says otherwise), retried when it fails for a reason worth retrying (never once it has
+ * streamed), and the small model for every side task: titles, memory notes, summaries and judgments. A port: production runs Anthropic's
+ * models, tests recorded ones.
  */
 export class AssistantModels extends Context.Service<AssistantModels, {
   /** The conversation model's id, as budgets price it. */
   readonly conversationModel: string
+  /** The conversation model's id on `tier`. */
+  readonly modelOf: (tier: AssistantTier) => string
   readonly smallModel: string
-  /** Streams on the conversation model. */
+  /** Streams on the conversation model of `tier` (the standard one by default). */
   readonly converse: <A, E, R>(
-    stream: Stream.Stream<A, E, R>
+    stream: Stream.Stream<A, E, R>,
+    tier?: AssistantTier
   ) => Stream.Stream<A, E | AiError.AiError, Exclude<R, LanguageModel.LanguageModel>>
-  /** Runs a side task on the conversation model (memory notes). */
-  readonly onConversation: <A, E, R>(
-    effect: Effect.Effect<A, E, R>
-  ) => Effect.Effect<A, E | AiError.AiError, Exclude<R, LanguageModel.LanguageModel>>
-  /** Runs a side task on the small model (titles). */
+  /** Runs a side task on the small model: titles, memory notes, summaries and judgments. */
   readonly small: <A, E, R>(
     effect: Effect.Effect<A, E, R>
   ) => Effect.Effect<A, E | AiError.AiError, Exclude<R, LanguageModel.LanguageModel>>
 }>()("@bluechip/server/AssistantModels") {
   /** The assistant on two language models. */
   static readonly make = (models: {
-    readonly conversation: { readonly id: string; readonly layer: Layer.Layer<LanguageModel.LanguageModel> }
-    readonly small: { readonly id: string; readonly layer: Layer.Layer<LanguageModel.LanguageModel> }
-  }) =>
-    AssistantModels.of({
+    readonly conversation: Model
+    readonly small: Model
+    /** The small tier's conversation model; without one it runs on `conversation`. */
+    readonly tiers?: { readonly small?: Model | undefined } | undefined
+  }) => {
+    // Any tier but small (an admin's override naming one that no longer exists too) runs on `conversation`.
+    const tierOf = (tier: AssistantTier = "standard") =>
+      (tier === "small" ? models.tiers?.small : undefined) ?? models.conversation
+    return AssistantModels.of({
       conversationModel: models.conversation.id,
+      modelOf: (tier) => tierOf(tier).id,
       smallModel: models.small.id,
-      converse: (stream) =>
+      converse: (stream, tier) =>
         Stream.suspend(() => {
           // Once a part has reached the client, a retry would repeat it: only a stream that sent nothing is retried.
           let streamed = false
           return stream.pipe(
             Stream.tap(() => Effect.sync(() => (streamed = true))),
             Stream.retry(retries.pipe(Schedule.while(({ input }) => !streamed && retryable(input)))),
-            Stream.provide(models.conversation.layer)
+            Stream.provide(tierOf(tier).layer)
           )
         }) as never,
-      onConversation: (effect) =>
+      small: (effect) =>
         effect.pipe(
           Effect.retry(retries.pipe(Schedule.while(({ input }) => retryable(input)))),
-          Effect.provide(models.conversation.layer)
-        ) as never,
-      small: (effect) => Effect.provide(effect, models.small.layer) as never
+          Effect.provide(models.small.layer)
+        ) as never
     })
+  }
 
   /**
-   * Anthropic with `ANTHROPIC_API_KEY`: `ASSISTANT_MODEL` (default `claude-sonnet-5-5`) for conversations and memory
-   * notes, `ASSISTANT_SMALL_MODEL` (default `claude-haiku-5-5`) for titles. Requests cache everything up to the newest
-   * message (tools, system prompt and history), so each round of a turn reads the rest from the cache. Reaches
+   * Anthropic with `ANTHROPIC_API_KEY`: `ASSISTANT_MODEL` (default `claude-sonnet-5-5`) for Plus's and Pro's
+   * conversations, `ASSISTANT_SMALL_MODEL` (default `claude-haiku-5-5`) for Free's and for every side task (titles,
+   * memory notes, summaries, judgments). Requests cache everything up to the newest
+   * message (tools, system prompt and history) for an hour, so each round of a turn, and the user's next message
+   * after a pause, reads the rest from the cache. Reaches
    * Anthropic with the `HttpClient` it is given (tests answer in process).
    */
   static readonly layerNoDeps = Layer.unwrap(Effect.gen(function*() {
@@ -103,13 +119,23 @@ export class AssistantModels extends Context.Service<AssistantModels, {
           id: conversation,
           layer: model(conversation, {
             max_tokens: 8000,
-            cache_control: { type: "ephemeral" },
+            cache_control: { type: "ephemeral", ttl: "1h" },
             output_config: { effort: "medium" }
           })
         },
         small: {
           id: small,
           layer: model(small, { max_tokens: 2000, cache_control: { type: "ephemeral" } })
+        },
+        tiers: {
+          small: {
+            id: small,
+            layer: model(small, {
+              max_tokens: 8000,
+              cache_control: { type: "ephemeral", ttl: "1h" },
+              output_config: { effort: "medium" }
+            })
+          }
         }
       })
     )

@@ -1,6 +1,6 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
-import { currentContracts } from "@bluechip/chain/Deployment"
-import { agentInit } from "@bluechip/chain/policies/AgentConfig"
+import { currentContracts, sessionContracts } from "@bluechip/chain/Deployment"
+import { agentInit, NO_CARRY } from "@bluechip/chain/policies/AgentConfig"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
 import { Price, Shares, Usdc } from "@bluechip/domain/market/Units"
 import { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
@@ -8,8 +8,10 @@ import type { TradeConfig } from "@bluechip/domain/policies/Trade"
 import { assert, describe, it } from "@effect/vitest"
 import { concat, encodePacked } from "viem"
 import { wideDeployment } from "../../fixtures/Deployments.ts"
+import { baseOnV2, v1, V2_RULES } from "../../fixtures/Versions.ts"
 
 const AGENT = "0x00000000000000000000000000000000000000000000000000000000000a6e47"
+const ON_LANE_2 = { key: AGENT, lane: 2 } as const
 const SESSION_HOOK = "0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519"
 const base = deploymentOf("base")
 const trading = (config: Omit<TradeConfig, "held" | "tradeWhilePaused"> & Partial<TradeConfig>) => ({
@@ -30,20 +32,21 @@ describe("agentInit", () => {
       ]
     })
 
-    const init = agentInit(base, spec, AGENT)
+    const init = agentInit(base, spec, ON_LANE_2)
 
     assert.deepStrictEqual(init, {
-      version: 0xa1,
-      catalog: catalogOf(base),
-      hook: SESSION_HOOK,
+      version: 0xa3,
       agent: AGENT,
+      lane: 2,
+      hook: SESSION_HOOK,
+      catalog: catalogOf(base),
       mode: 1,
       scope: 0,
       prices: { tradeWhilePaused: false, liveAge: 93_600, pausedAge: 288_000 },
       maxLegs: 8,
       // NVDA is the catalog's tenth stock.
       assets: [9],
-      tradable: 1,
+      tradable: 1n,
       venues: [0, 1],
       maxCashIn: 100_000_000n,
       dailyCash: 0n,
@@ -55,7 +58,8 @@ describe("agentInit", () => {
           encodePacked(["uint8", "uint16", "uint128"], [5, 16, 90n * 10n ** 18n]),
           encodePacked(["uint8", "uint16", "uint128", "uint32"], [7, 20, 7n * 10n ** 18n, 604_800])
         ])
-      }]
+      }],
+      carry: NO_CARRY
     })
   })
 
@@ -80,7 +84,7 @@ describe("agentInit", () => {
       ]
     })
 
-    const init = agentInit(base, spec, AGENT)
+    const init = agentInit(base, spec, ON_LANE_2)
     const targets = [3000, 0, 0, 0, 0, 0, 0, 0, 0, 5000, 0, 0, 0]
 
     assert.deepStrictEqual([init.mode, init.scope, init.assets, init.tradable], [
@@ -88,7 +92,7 @@ describe("agentInit", () => {
       1,
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
       // AAPL (first) and NVDA (tenth).
-      2 ** 0 + 2 ** 9
+      (1n << 0n) | (1n << 9n)
     ])
     // The trade size, the fair price, then the target mix (the weekly loss limit follows it).
     const expected = concat([
@@ -111,9 +115,9 @@ describe("agentInit", () => {
       ]
     })
 
-    const init = agentInit(base, spec, AGENT)
+    const init = agentInit(base, spec, ON_LANE_2)
 
-    assert.deepStrictEqual([init.assets, init.tradable, init.ruleSets.length], [[0, 12], 2, 1])
+    assert.deepStrictEqual([init.assets, init.tradable, init.ruleSets.length], [[0, 12], 2n, 1])
   })
 
   it("on 18-decimal cash and shares: its cash limits and share limits in the tokens' own units", () => {
@@ -131,7 +135,7 @@ describe("agentInit", () => {
       ]
     })
 
-    const init = agentInit(wideDeployment, spec, AGENT)
+    const init = agentInit(wideDeployment, spec, ON_LANE_2)
 
     assert.deepStrictEqual([init.maxCashIn, init.dailyCash], [50n * 10n ** 18n, 200n * 10n ** 18n])
     assert.isTrue(
@@ -139,5 +143,31 @@ describe("agentInit", () => {
         encodePacked(["uint8", "uint16", "uint128", "uint128"], [8, 32, 15n * 10n ** 17n, 4n * 10n ** 18n]).slice(2)
       )
     )
+  })
+})
+
+describe("agentInit moving an agent", () => {
+  const spec = new AgentSpec({
+    policies: [
+      trading({ stocks: ["NVDA"], direction: "buy", dailyBudget: Usdc.make(200_000_000n) }),
+      { id: "venues", config: { venues: ["pools"] } },
+      { id: "tradeSize", config: { maxPerTrade: Usdc.make(50_000_000n), minPerTrade: Usdc.make(5_000_000n) } }
+    ]
+  })
+
+  it("a session that moved its agent from v1 to v2: v1's guard, hook and rules carried into v2's", () => {
+    const init = agentInit(baseOnV2, spec, ON_LANE_2, { ...sessionContracts(baseOnV2), movedFrom: v1 })
+
+    assert.deepStrictEqual(init.carry, {
+      fromGuard: v1.tradeGuard,
+      fromHook: v1.sessionHook,
+      ruleSets: [{ from: v1.standardRules, to: V2_RULES }]
+    })
+  })
+
+  it("a session that moved nothing: nothing to carry", () => {
+    const init = agentInit(baseOnV2, spec, ON_LANE_2, sessionContracts(baseOnV2))
+
+    assert.deepStrictEqual(init.carry, NO_CARRY)
   })
 })

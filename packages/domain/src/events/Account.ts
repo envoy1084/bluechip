@@ -6,7 +6,8 @@
  */
 import * as Schema from "effect/Schema"
 import { Platform } from "../channels/Channel.ts"
-import { ChannelLinkId, PasskeyId, RecoveryKeyId, RecoveryRequestId, SessionId } from "../Ids.ts"
+import { FeedbackKind, FeedbackSource } from "../feedback/Feedback.ts"
+import { ChannelLinkId, FeedbackId, PasskeyId, RecoveryKeyId, RecoveryRequestId, SessionId } from "../Ids.ts"
 
 /**
  * @stability unstable
@@ -27,5 +28,6 @@ export const AccountEvents = {
   RecoveryCompleted: { recoveryId: RecoveryRequestId, userOpHash: Schema.String },
   ChannelLinked: { linkId: ChannelLinkId, platform: Platform },
   /** `blocked`: bluechip unlinked it because the bot was blocked there. */
-  ChannelUnlinked: { linkId: ChannelLinkId, platform: Platform, blocked: Schema.Boolean }
+  ChannelUnlinked: { linkId: ChannelLinkId, platform: Platform, blocked: Schema.Boolean },
+  FeedbackGiven: { feedbackId: FeedbackId, source: FeedbackSource, kind: FeedbackKind }
 }

@@ -29,6 +29,8 @@ export interface ChatMessageProps extends Omit<ComponentProps<"div">, "children"
   /** With `status="error"`: what went wrong and what to try next. */
   readonly error?: string
   readonly onRetry?: () => void
+  /** Under bluechip's answer, last: what you can do with it (rate it). */
+  readonly footer?: ReactNode
 }
 
 const NO_SOURCES: ReadonlyArray<CitationSource> = []
@@ -73,6 +75,7 @@ export function ChatMessage({
   internalLink,
   error,
   onRetry,
+  footer,
   className,
   ...props
 }: ChatMessageProps) {
@@ -126,6 +129,7 @@ export function ChatMessage({
             {onRetry && <Button variant="ghost" size="sm" onClick={onRetry}>Retry</Button>}
           </div>
         )}
+        {footer}
       </div>
     </div>
   )

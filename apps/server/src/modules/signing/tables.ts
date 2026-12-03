@@ -13,7 +13,10 @@ export const signingRequests = pgTable("signing_requests", {
   userId: typeId("user")("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   /** The client's request id: preparing the same action again returns this request. */
   requestId: text("request_id").notNull(),
-  kind: text("kind", { enum: ["withdrawal", "trade", "agent", "agents", "passkey", "recoveryKey"] }).notNull(),
+  kind: text("kind", {
+    enum: ["withdrawal", "trade", "agent", "agents", "agentsUpgrade", "billing", "passkey", "recoveryKey"]
+  })
+    .notNull(),
   payload: jsonb("payload").$type<Record<string, string>>().notNull(),
   userOperation: jsonb("user_operation").$type<Record<string, unknown>>().notNull(),
   hash: text("hash").notNull(),

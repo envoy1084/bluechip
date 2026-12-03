@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {Agents} from "./Agents.sol";
 import {Base} from "./Base.sol";
 import {Rules} from "./Rules.sol";
@@ -62,7 +62,7 @@ library BaseStocks {
         init.assets = new Catalog.Asset[](COUNT);
         for (uint256 i; i < COUNT; ++i) {
             init.assets[i] =
-                Catalog.Asset(listed[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listedFeeds[i]));
+                Catalog.Asset(listed[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listedFeeds[i]), 0);
         }
         init.venues[Agents.ZEROX].settings = abi.encodePacked(settler);
     }
@@ -78,7 +78,7 @@ library BaseStocks {
         init.prices.tradeWhilePaused = true;
         init.maxCashIn = 1_000_000e6;
         init.dailyCash = 1_000_000e6;
-        init.assets = new uint8[](COUNT);
+        init.assets = new uint16[](COUNT);
         for (uint256 i; i < COUNT; ++i) {
             init.assets[i] = uint8(i);
         }

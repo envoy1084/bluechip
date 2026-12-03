@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { ActivityProjection } from "../modules/activity/ActivityProjection.ts"
 import { ExpireAgentsCron } from "../modules/agents/ExpireCron.ts"
+import { ForeignSessionsCron } from "../modules/agents/ForeignSessionsCron.ts"
 import { AuditVerifier } from "../modules/audit/AuditVerifier.ts"
 import { ChallengesCron } from "../modules/auth/ChallengesCron.ts"
 import { NewsWatcher } from "../modules/automations/watchers/NewsWatcher.ts"
@@ -45,6 +46,7 @@ const Sweeps = whenScheduled(Layer.mergeAll(
   PortfolioSnapshotCron,
   LedgerCron,
   ReconcileSweep,
+  ForeignSessionsCron,
   ReconcileOnEvents.live,
   UsageCheck,
   DriftCron,

@@ -9,9 +9,9 @@ integrity = "fa706c8a7caf3426c90f75e6aafa3224b0a6c899b490800cf6944e4ec42f9344"
 
 [[dependencies]]
 name = "namera"
-version = "2.0.0-rc.1"
+version = "2.0.0-rc.2"
 git = "https://github.com/thenamespace/namera-core.git"
-rev = "cc4fd9e1c0300a96e3e6db18f68574c8f1ff43ed"
+rev = "8c15abbaaae977c123b698b62398634364f80a0c"
 
 [[dependencies]]
 name = "solady"

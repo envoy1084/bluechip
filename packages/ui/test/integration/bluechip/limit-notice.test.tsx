@@ -23,6 +23,18 @@ describe("LimitNotice", () => {
     )
   })
 
+  it("names the plan that allows more", async () => {
+    const screen = await render(
+      <LimitNotice title="No more agents on your plan" lift="Plus allows 5 agents.">
+        You have 2 agents, the most your plan allows.
+      </LimitNotice>
+    )
+
+    await expect.element(screen.getByRole("status")).toHaveTextContent(
+      "No more agents on your planYou have 2 agents, the most your plan allows.Plus allows 5 agents."
+    )
+  })
+
   it("shows its action", async () => {
     const screen = await render(
       <LimitNotice action={<a href="/settings/plan">See your plan</a>}>

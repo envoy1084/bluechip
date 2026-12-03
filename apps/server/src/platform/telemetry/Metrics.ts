@@ -136,10 +136,15 @@ export const TradesSize = histogram(
   [5, 10, 25, 50, 100, 250, 500, 1_000, 5_000, 10_000],
   ["side", "source"]
 )
-export const TradesFees = counter("bluechip.trades.fees", "USD", "What fills cost: the pool's fee and slippage", [
-  "kind",
-  "gas_paid_by"
-])
+export const TradesFees = counter(
+  "bluechip.trades.fees",
+  "USD",
+  "What fills cost: the pool's fee, slippage and bluechip's fee",
+  [
+    "kind",
+    "gas_paid_by"
+  ]
+)
 export const TradesSlippage = histogram(
   "bluechip.trades.slippage",
   "{bp}",
@@ -239,9 +244,17 @@ export const ExportsCreated = counter("bluechip.exports.created", "{export}", "E
   "format",
   "outcome"
 ])
+export const FeedbackGiven = counter("bluechip.feedback", "{report}", "Feedback received, by who told it", [
+  "source",
+  "kind"
+])
 export const Deposits = counter("bluechip.deposits", "{deposit}", "USDC deposits seen", ["network"])
 export const DepositsValue = counter("bluechip.deposits.value", "USD", "Dollars deposited", ["network"])
 export const Withdrawals = counter("bluechip.withdrawals", "{withdrawal}", "Withdrawals", ["outcome"])
+export const PaymentsMetric = counter("bluechip.billing.payments", "{payment}", "Plan payments, paid or failed", [
+  "plan",
+  "outcome"
+])
 export const WithdrawalsValue = counter("bluechip.withdrawals.value", "USD", "Dollars withdrawn", ["outcome"])
 export const FaucetMints = counter("bluechip.faucet.mints", "{mint}", "Paper money faucet requests", ["outcome"])
 export const FaucetValue = counter("bluechip.faucet.value", "USD", "Paper dollars minted")
@@ -291,7 +304,9 @@ export const AgentsLocked = counter("bluechip.agents.locked", "{agent}", "Agents
 export const AgentsLifecycle = counter("bluechip.agents.lifecycle", "{change}", "Agents paused, resumed, removed…", [
   "change"
 ])
+export const AgentsMoved = counter("bluechip.agents.moved", "{agent}", "Agents moved to newer contracts", ["to"])
 export const AgentsActive = gauge("bluechip.agents.active", "{agent}", "Agents by state", ["state"])
+export const PlansActive = gauge("bluechip.plans.active", "{user}", "Users by the plan in force", ["plan"])
 export const AgentsSessionsExpiring = gauge(
   "bluechip.agents.sessions_expiring",
   "{session}",

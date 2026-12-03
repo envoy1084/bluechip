@@ -14,6 +14,7 @@ import {
 import type { AgentId, IntentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { waves } from "@bluechip/domain/intents/Batch"
 import { type Decision, type Intent, IntentRequest, type Leg } from "@bluechip/domain/intents/Intent"
+import type { Usdc } from "@bluechip/domain/market/Units"
 import { complete } from "@bluechip/domain/policies/Catalog"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
@@ -82,6 +83,17 @@ export class Intents extends Context.Service<Intents, {
   readonly find: (owner: Owner, id: IntentId) => Effect.Effect<Intent, NotFound>
   readonly approvals: (owner: Owner) => Effect.Effect<ReadonlyArray<Intent>>
   readonly approve: (owner: Owner, id: IntentId, requestId: string) => Effect.Effect<IntentRequest, TradeError>
+  /**
+   * bluechip's fee on approving intent `id` now, with the other trades of its plan approving it sends: what its
+   * request would say once prepared, before anything is (`null` at no rate).
+   */
+  readonly approvalFee: (
+    owner: Owner,
+    id: IntentId
+  ) => Effect.Effect<
+    { readonly bps: number; readonly usdc: Usdc } | null,
+    NotFound | NotTradable | QuoteUnavailable | Paused | Unavailable
+  >
   readonly confirm: (
     owner: Owner,
     id: SigningRequestId,
@@ -164,6 +176,7 @@ export class Intents extends Context.Service<Intents, {
           quote: quoteOf(prepared[0]!),
           warnings: request.warnings,
           together: prepared.slice(1).map((leg) => ({ intent: toIntent(leg), quote: quoteOf(leg) })),
+          fee: request.fee,
           deploysAccount: request.deploysAccount,
           expiresAt: request.expiresAt
         })
@@ -176,7 +189,8 @@ export class Intents extends Context.Service<Intents, {
           account: owner.account as Hex,
           session,
           legs: [leg],
-          mayPayUsdc: yield* gas.mayPayUsdc(owner.id)
+          mayPayUsdc: yield* gas.mayPayUsdc(owner.id),
+          feeBps: yield* entitlements.feeBps(owner.id)
         })
           .pipe(
             Effect.catchTag(
@@ -292,6 +306,11 @@ export class Intents extends Context.Service<Intents, {
         return yield* prepareForOwner(owner, yield* waitingWith(row), requestId, "approval")
       })
 
+      const approvalFee = Effect.fn("Intents.approvalFee")(function*(owner: Owner, id: IntentId) {
+        const row = yield* store.owned(owner, id)
+        return yield* trades.feeOf(owner, (yield* waitingWith(row)).map((leg) => leg.leg))
+      })
+
       const confirm = Effect.fn("Intents.confirm")(function*(
         owner: Owner,
         id: SigningRequestId,
@@ -332,6 +351,7 @@ export class Intents extends Context.Service<Intents, {
         find,
         approvals: store.approvals,
         approve,
+        approvalFee,
         confirm,
         decline: Effect.fn("Intents.decline")(end("Declined")),
         cancel: Effect.fn("Intents.cancel")(end("Cancelled"))

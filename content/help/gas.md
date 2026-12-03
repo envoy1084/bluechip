@@ -3,8 +3,8 @@
 ## Who pays gas
 
 Every trade on Base costs a little gas, the network's fee. bluechip pays it for the trades you sign yourself, always.
-For your agents' trades it pays up to a monthly budget of sponsored gas that your plan sets, $2 a month on the free
-plan, and your gas setting says what happens when that budget is spent. You don't need ETH in your account for any of
+For your agents' trades it pays up to a monthly budget of sponsored gas that your plan sets, $1 a month on Free,
+$5 on Plus and $15 on Pro, and your gas setting says what happens when that budget is spent. You don't need ETH in your account for any of
 it.
 
 ## Your gas setting

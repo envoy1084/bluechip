@@ -1,7 +1,8 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
 import { catalogInit, packCatalog } from "@bluechip/chain/policies/CatalogConfig"
+import { bpsFee } from "@bluechip/chain/policies/Deployed"
 import { assert, describe, it } from "@effect/vitest"
-import { concat, encodePacked, slice } from "viem"
+import { concat, encodePacked, type Hex, pad, slice } from "viem"
 import { NVDA_SOURCE, wideDeployment } from "../../fixtures/Deployments.ts"
 
 const assetOf = (init: ReturnType<typeof catalogInit>, symbol: string) =>
@@ -21,6 +22,23 @@ describe("catalogInit", () => {
       },
       { cashDecimals: 6, decimals: 8, kind: 1, feed: 8 }
     )
+  })
+
+  it.each(
+    [
+      { network: "base", recipient: "0xA9C870F7De3a9d9a4f9fC8a5C287a283c33348B3" },
+      { network: "local", recipient: "0x000000000000000000000000000000000000FEE1" },
+      { network: "sepolia", recipient: "0xA9C870F7De3a9d9a4f9fC8a5C287a283c33348B3" }
+    ] as const
+  )("$network: BpsFee, paying its recipient at most 50 bps", ({ network, recipient }) => {
+    const { fee } = catalogInit(deploymentOf(network))
+
+    assert.deepStrictEqual(fee, {
+      schedule: bpsFee,
+      recipient,
+      // `abi.encode(recipient, uint16(50))`.
+      settings: concat([pad(recipient), pad("0x32")]).toLowerCase() as Hex
+    })
   })
 
   it("a stock priced by a source: SOURCE with its address, no feed decimals", () => {
@@ -48,13 +66,13 @@ describe("packCatalog", () => {
 
     const packed = packCatalog(init)
 
-    // The header's cash decimals at byte 23; an asset's 44 bytes after the 71-byte header.
-    assert.strictEqual(slice(packed, 23, 24), "0x12")
+    // The header's cash decimals at byte 32; an asset's 45 bytes after the 126-byte header, its flags last.
+    assert.strictEqual(slice(packed, 32, 33), "0x12")
     assert.strictEqual(
-      slice(packed, 71 + index * 44, 71 + (index + 1) * 44),
+      slice(packed, 126 + index * 45, 126 + (index + 1) * 45),
       concat([
         encodePacked(["address", "uint8"], [nvda.token, 18]),
-        encodePacked(["uint8", "uint8", "address", "uint8"], [2, 1, NVDA_SOURCE, 0])
+        encodePacked(["uint8", "uint8", "address", "uint8", "uint8"], [2, 1, NVDA_SOURCE, 0, 0])
       ]).toLowerCase()
     )
   })

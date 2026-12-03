@@ -21,12 +21,7 @@ import {
 import { Holding, Portfolio } from "@bluechip/domain/portfolio/Portfolio"
 import { GetStockFacts } from "@bluechip/domain/tools/KnowledgeTools"
 import { GetActivity, GetPortfolio, GetPrices, GetStock } from "@bluechip/domain/tools/MarketTools"
-import {
-  GetAgentPerformance,
-  GetAutomationPerformance,
-  GetPerformance,
-  GetStockPerformance
-} from "@bluechip/domain/tools/PerformanceTools"
+import { GetPerformance } from "@bluechip/domain/tools/PerformanceTools"
 import { Trade } from "@bluechip/domain/trading/Trade"
 import * as DateTime from "effect/DateTime"
 import { changeOf } from "../market/prices.ts"
@@ -135,7 +130,12 @@ export const getActivity = (mint: Mint, count: number): Beat =>
     })
   )
 
-const COSTS = new Costs({ fees: BigInt(1_240_000), slippage: BigInt(380_000), gasWei: BigInt(21_000_000_000_000) })
+const COSTS = new Costs({
+  fees: BigInt(1_240_000),
+  bluechipFees: BigInt(2_150_000),
+  slippage: BigInt(380_000),
+  gasWei: BigInt(21_000_000_000_000)
+})
 
 const series = (mint: Mint, total: number) =>
   Array.from({ length: 7 }, (_, index) => {
@@ -162,7 +162,7 @@ export const getPerformance = (mint: Mint, gain: number, empty = false): Beat =>
   return read(
     mint,
     "getPerformance",
-    { period: "7d" },
+    { symbol: null, agentId: null, automationId: null },
     GetPerformance.successSchema,
     new PortfolioPerformance({
       realised: BigInt(Math.round(gain * 0.2e6)),
@@ -191,9 +191,9 @@ export const getPerformance = (mint: Mint, gain: number, empty = false): Beat =>
 export const getStockPerformance = (mint: Mint, symbol: StockSymbol, gain: number): Beat =>
   read(
     mint,
-    "getStockPerformance",
-    { symbol },
-    GetStockPerformance.successSchema,
+    "getPerformance",
+    { symbol, agentId: null, automationId: null },
+    GetPerformance.successSchema,
     new StockPerformance({
       symbol,
       shares: shares(4),
@@ -212,9 +212,9 @@ export const getStockPerformance = (mint: Mint, symbol: StockSymbol, gain: numbe
 export const getAgentPerformance = (mint: Mint, agentId: AgentId, gain: number, trades = 9): Beat =>
   read(
     mint,
-    "getAgentPerformance",
-    { agentId },
-    GetAgentPerformance.successSchema,
+    "getPerformance",
+    { symbol: null, agentId, automationId: null },
+    GetPerformance.successSchema,
     new AgentPerformance({
       agentId,
       realised: BigInt(Math.round(gain * 0.3e6)),
@@ -236,9 +236,9 @@ export const getAgentPerformance = (mint: Mint, agentId: AgentId, gain: number, 
 export const getAutomationPerformance = (mint: Mint, automationId: AutomationId, runs: number): Beat =>
   read(
     mint,
-    "getAutomationPerformance",
-    { automationId },
-    GetAutomationPerformance.successSchema,
+    "getPerformance",
+    { symbol: null, agentId: null, automationId },
+    GetPerformance.successSchema,
     new AutomationPerformance({
       automationId,
       runs,

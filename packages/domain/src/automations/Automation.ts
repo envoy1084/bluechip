@@ -112,6 +112,24 @@ export const Action = Schema.Union(ACTIONS.map((action) => action.entry))
  */
 export type Action = typeof Action.Type
 
+/**
+ * Whether an action only sells: a stop-loss, a floor, taking profit. Its runs protect money already in the market,
+ * so a plan's runs a day never hold one back.
+ *
+ * **Example** (A stop-loss sells)
+ *
+ * ```ts import.meta.vitest
+ * import { isProtective } from "@bluechip/domain/automations/Automation"
+ *
+ * isProtective({ type: "sellShare", config: { symbol: "NVDA", bps: 10_000 } } as never) // => true
+ * ```
+ *
+ * @stability unstable
+ * @category predicates
+ * @since 0.0.0
+ */
+export const isProtective = (action: Action): boolean => action.type === "sell" || action.type === "sellShare"
+
 type AnyEntry = EntryType<string, Schema.Codec<unknown>>
 
 /**

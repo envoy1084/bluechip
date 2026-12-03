@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
-import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
+import {SlipstreamCalls} from "../../src/venues/calls/SlipstreamCalls.sol";
 import {Base} from "./Base.sol";
 import {Rules} from "./Rules.sol";
 
@@ -50,7 +50,7 @@ library Agents {
         address[4] memory stocks = [Base.NVDA, Base.MSTR, Base.AAPL, Base.TSLA];
         init.assets = new Catalog.Asset[](4);
         for (uint256 i; i < 4; ++i) {
-            init.assets[i] = Catalog.Asset(stocks[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, feeds[i]));
+            init.assets[i] = Catalog.Asset(stocks[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, feeds[i]), 0);
         }
         init.venues = new Catalog.Venue[](3);
         init.venues[METADEX] =
@@ -75,7 +75,7 @@ library Agents {
         init.scope = AgentConfig.TRADED;
         init.prices = AgentConfig.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
         init.maxLegs = 4;
-        init.assets = new uint8[](4);
+        init.assets = new uint16[](4);
         (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) = (0, 1, 2, 3);
         init.tradable = 0xf;
         init.venues = new uint8[](3);

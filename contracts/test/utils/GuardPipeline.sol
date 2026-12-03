@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Judge} from "../../src/lib/Judge.sol";
-import {Outcome} from "../../src/lib/Outcome.sol";
-import {Prices} from "../../src/lib/Prices.sol";
-import {CashReserve} from "../../src/rules/CashReserve.sol";
-import {FairPrice} from "../../src/rules/FairPrice.sol";
-import {Rebalance} from "../../src/rules/Rebalance.sol";
-import {SlippageBudget} from "../../src/rules/SlippageBudget.sol";
-import {StockCap} from "../../src/rules/StockCap.sol";
-import {TradeSize} from "../../src/rules/TradeSize.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Moves} from "../../src/core/libraries/Moves.sol";
+import {Prices} from "../../src/core/libraries/Prices.sol";
+import {Value} from "../../src/core/libraries/Value.sol";
+import {Outcome} from "../../src/interfaces/types/Outcome.sol";
+import {CashReserve} from "../../src/rules/standard/CashReserve.sol";
+import {FairPrice} from "../../src/rules/standard/FairPrice.sol";
+import {Rebalance} from "../../src/rules/standard/Rebalance.sol";
+import {SlippageBudget} from "../../src/rules/standard/SlippageBudget.sol";
+import {StockCap} from "../../src/rules/standard/StockCap.sol";
+import {TradeSize} from "../../src/rules/standard/TradeSize.sol";
 
 /// @notice One operation as the shared vectors (`test/vectors.json`) describe it: every setting of every rule, the
 /// account's cash and stocks before and after, and its slippage ledger. Frozen in the units it was written in: dollars
@@ -70,10 +71,10 @@ contract GuardPipeline {
     /// rule.
     function check(GuardVector.Input memory input) public pure returns (bool traded, uint256 slippageUsed) {
         GuardVector.Settings memory s = input.settings;
-        Judge.Input memory judged = judgeInput(input);
-        (uint256 moved, bool priced) = Judge.checkMoves(judged);
+        Moves.Input memory judged = judgeInput(input);
+        (uint256 moved, bool priced) = Moves.check(judged);
         if (moved == 0) return (false, input.slippageUsed * DOLLARS);
-        Outcome memory outcome = Judge.value(judged, priced);
+        Outcome memory outcome = Value.outcomeOf(judged, priced);
 
         TradeSize.check(outcome, TradeSize.Config(uint128(s.minTradeUsd * DOLLARS), uint128(s.maxTradeUsd * DOLLARS)));
         FairPrice.check(outcome, FairPrice.Config(s.collarBps, s.pausedCollarBps));
@@ -107,7 +108,7 @@ contract GuardPipeline {
     }
 
     /// @notice The vector as `Judge`'s input: USDC at $1, each stock a US equity on an 8-decimal feed, at its position.
-    function judgeInput(GuardVector.Input memory input) public pure returns (Judge.Input memory result) {
+    function judgeInput(GuardVector.Input memory input) public pure returns (Moves.Input memory result) {
         GuardVector.Settings memory s = input.settings;
         result.mode = s.mode == REBALANCER ? AgentConfig.BOTH : s.mode;
         result.prices = AgentConfig.Prices(s.tradeWhilePaused, s.liveAge, s.pausedAge);
@@ -116,19 +117,21 @@ contract GuardPipeline {
         result.cashAfter = input.cashAfter;
         result.cashDecimals = 6;
         result.cashPrice = 1e18;
+        // Unpriced cash: a dollar, now.
+        (result.cashUpdatedAt, result.cashOpen) = (input.time, true);
         result.time = input.time;
-        result.assets = new Judge.Asset[](input.stocks.length);
+        result.assets = new Moves.Asset[](input.stocks.length);
         for (uint256 i = 0; i < input.stocks.length; ++i) {
             GuardVector.Stock memory stock = input.stocks[i];
-            result.assets[i] = Judge.Asset({
+            result.assets[i] = Moves.Asset({
                 index: i,
                 token: stock.token,
                 decimals: 8,
                 priced: true,
                 tradable: stock.allowed,
+                flags: 0,
                 before: stock.balanceBefore,
-                afterward: stock.balanceAfter,
-                // A feed's answer of 0 or below is no price.
+                afterward: stock.balanceAfter, // A feed's answer of 0 or below is no price.
                 // forge-lint: disable-next-line(unsafe-typecast)
                 price: stock.price > 0 ? uint256(stock.price) * PRICE : 0,
                 updatedAt: stock.updatedAt,

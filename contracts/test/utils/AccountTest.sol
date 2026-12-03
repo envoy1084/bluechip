@@ -20,10 +20,12 @@ import {ISessionValidator} from "namera/smart-sessions/interfaces/ISessionValida
 
 import {SessionHook} from "namera/hooks/SessionHook.sol";
 
-import {Catalogs} from "../../src/Catalogs.sol";
-import {TradeGuard} from "../../src/TradeGuard.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
+import {AgentConfigs} from "../../src/core/AgentConfigs.sol";
+import {Catalogs} from "../../src/core/Catalogs.sol";
+import {Pricing} from "../../src/core/Pricing.sol";
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {StandardRules} from "../../src/rules/StandardRules.sol";
 import {KyberVenue} from "../../src/venues/KyberVenue.sol";
 import {SlipstreamVenue} from "../../src/venues/SlipstreamVenue.sol";
@@ -85,7 +87,7 @@ abstract contract AccountTest is Test {
 
     function deployContracts() internal {
         catalogs = new Catalogs();
-        guard = new TradeGuard(catalogs);
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing(), Base.SESSION_HOOK);
         rules = new StandardRules();
         slipstream = new SlipstreamVenue();
         kyber = new KyberVenue();
@@ -171,16 +173,34 @@ abstract contract AccountTest is Test {
         view
         returns (ERC4337.PackedUserOperation memory)
     {
+        return guardedOp(permissionId, calls, time, 0);
+    }
+
+    /// @notice As `guardedOp`, on the Smart Sessions lane `lane`.
+    function guardedOp(PermissionId permissionId, UserOpCalls.Call[] memory calls, uint256 time, uint16 lane)
+        internal
+        view
+        returns (ERC4337.PackedUserOperation memory)
+    {
         bytes memory tag = abi.encodePacked(PermissionId.unwrap(permissionId), keccak256("namera.session-hook.tag"));
-        return agentOp(permissionId, abi.encodePacked(EXECUTE_USER_OP, TradeCalls.execute(calls, time), tag));
+        return agentOp(permissionId, abi.encodePacked(EXECUTE_USER_OP, TradeCalls.execute(calls, time), tag), lane);
     }
 
     function agentOp(PermissionId permissionId, bytes memory callData)
         internal
         view
+        returns (ERC4337.PackedUserOperation memory)
+    {
+        return agentOp(permissionId, callData, 0);
+    }
+
+    /// @dev Kernel's nonce key for Smart Sessions (mode, validator type, the validator), ending with `lane`.
+    function agentOp(PermissionId permissionId, bytes memory callData, uint16 lane)
+        internal
+        view
         returns (ERC4337.PackedUserOperation memory op)
     {
-        uint192 key = uint192(bytes24(abi.encodePacked(bytes1(0), bytes1(0x01), address(smartSession), bytes2(0))));
+        uint192 key = uint192(bytes24(abi.encodePacked(bytes1(0), bytes1(0x01), address(smartSession), lane)));
         op.sender = account;
         op.nonce = entryPoint.getNonce(account, key);
         op.callData = callData;

@@ -91,7 +91,7 @@ test.describe("renew", () => {
     await expect(page.getByText(`Locked with Face ID until ${dayFromNow(90)}`)).toBeVisible()
     const history = await rulesHistory(page)
     await expect(history).toHaveText([
-      new RegExp(`^Rules renewed[\\s\\S]*The same rules with a new key, until ${dayFromNow(90)}\\.`),
+      new RegExp(`^Rules renewed[\\s\\S]*The same rules, until ${dayFromNow(90)}\\.`),
       /^Rules locked with Face ID[\s\S]*Its first rules\./
     ])
     await expect(statePill(page)).toContainText("Active")

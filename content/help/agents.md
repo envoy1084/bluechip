@@ -27,7 +27,7 @@ Every agent has this rule stay; the others can be turned on or off.
 
 Review shows its rules at a glance, what it can do and what it can never do, and asks for its name. Lock these rules
 with Face ID signs them onchain with your passkey, and Base takes a couple of seconds. A lock lasts 90 days: bluechip
-tells you seven days and one day before it ends, and renewing keeps it trading for another 90 days, with a new key.
+tells you seven days and one day before it ends, and renewing keeps it trading for another 90 days, with the same rules.
 Changing its rules or renewing it doesn't start its day again: what it spent today still counts against its daily
 budget. An agent whose lock ended trades no more until you renew it, and its automations are paused; resume them after
 you renew it.

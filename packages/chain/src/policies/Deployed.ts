@@ -7,13 +7,212 @@
 import type { Address } from "viem"
 
 /**
- * `Catalogs` (`bluechip.catalogs.v1`): its address on Base and the devnet.
+ * `AgentConfigs` (`bluechip.agent-configs.v0`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const catalogs: Address = "0x4F5e6f738B4B6d07745ca59bb4fF9Bee2474994c"
+export const agentConfigs: Address = "0x80AcddE695187A91752B8907c34329B591017d59"
+
+/**
+ * `AgentConfigs`'s ABI.
+ *
+ * @stability unstable
+ * @category abis
+ * @since 0.0.0
+ */
+export const agentConfigsAbi = [
+  {
+    "type": "constructor",
+    "inputs": [{ "name": "catalogs", "type": "address", "internalType": "contract Catalogs" }],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "CATALOGS",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "address", "internalType": "contract Catalogs" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "addressOf",
+    "inputs": [{ "name": "initData", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [{ "name": "config", "type": "address", "internalType": "address" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "carryOf",
+    "inputs": [{ "name": "initData", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [{
+      "name": "",
+      "type": "tuple",
+      "internalType": "struct AgentConfig.Carry",
+      "components": [{ "name": "fromGuard", "type": "address", "internalType": "address" }, {
+        "name": "fromHook",
+        "type": "address",
+        "internalType": "address"
+      }, {
+        "name": "ruleSets",
+        "type": "tuple[]",
+        "internalType": "struct AgentConfig.RuleSetCarry[]",
+        "components": [{ "name": "from", "type": "address", "internalType": "address" }, {
+          "name": "to",
+          "type": "address",
+          "internalType": "address"
+        }]
+      }]
+    }],
+    "stateMutability": "pure"
+  },
+  {
+    "type": "function",
+    "name": "publish",
+    "inputs": [{ "name": "initData", "type": "bytes", "internalType": "bytes" }],
+    "outputs": [{ "name": "config", "type": "address", "internalType": "address" }],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "termsOf",
+    "inputs": [{ "name": "config", "type": "address", "internalType": "address" }],
+    "outputs": [{ "name": "", "type": "bytes32", "internalType": "bytes32" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "error",
+    "name": "CatalogNotPublished",
+    "inputs": [{ "name": "catalog", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidMaxLegs",
+    "inputs": [{ "name": "maxLegs", "type": "uint8", "internalType": "uint8" }]
+  },
+  { "type": "error", "name": "InvalidMode", "inputs": [{ "name": "mode", "type": "uint8", "internalType": "uint8" }] },
+  { "type": "error", "name": "InvalidPriceAges", "inputs": [] },
+  {
+    "type": "error",
+    "name": "InvalidRuleSet",
+    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidScope",
+    "inputs": [{ "name": "scope", "type": "uint8", "internalType": "uint8" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidTradable",
+    "inputs": [{ "name": "tradable", "type": "uint64", "internalType": "uint64" }]
+  },
+  { "type": "error", "name": "LossUnbounded", "inputs": [] },
+  {
+    "type": "error",
+    "name": "NeedsNotMet",
+    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }, {
+      "name": "needs",
+      "type": "uint256",
+      "internalType": "uint256"
+    }]
+  },
+  {
+    "type": "error",
+    "name": "NotARuleSet",
+    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }]
+  },
+  { "type": "error", "name": "NotAscending", "inputs": [] },
+  {
+    "type": "error",
+    "name": "NotInCatalog",
+    "inputs": [{ "name": "index", "type": "uint256", "internalType": "uint256" }]
+  },
+  { "type": "error", "name": "SalesUnbounded", "inputs": [] },
+  { "type": "error", "name": "TooManyEntries", "inputs": [] },
+  {
+    "type": "error",
+    "name": "UnsupportedVersion",
+    "inputs": [{ "name": "version", "type": "uint8", "internalType": "uint8" }]
+  }
+] as const
+
+/**
+ * `BpsFee` (`bluechip.bps-fee.v0`): its address on Base and the devnet.
+ *
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.0
+ */
+export const bpsFee: Address = "0x4904AeAd59A7f8A856e1C25946D388a2a0842aB8"
+
+/**
+ * `BpsFee`'s ABI.
+ *
+ * @stability unstable
+ * @category abis
+ * @since 0.0.0
+ */
+export const bpsFeeAbi = [{
+  "type": "function",
+  "name": "maxFee",
+  "inputs": [{
+    "name": "outcome",
+    "type": "tuple",
+    "internalType": "struct Outcome",
+    "components": [
+      { "name": "cashBefore", "type": "uint256", "internalType": "uint256" },
+      { "name": "cashAfter", "type": "uint256", "internalType": "uint256" },
+      { "name": "cashDecimals", "type": "uint256", "internalType": "uint256" },
+      { "name": "cashPrice", "type": "uint256", "internalType": "uint256" },
+      {
+        "name": "holdings",
+        "type": "tuple[]",
+        "internalType": "struct Holding[]",
+        "components": [
+          { "name": "index", "type": "uint256", "internalType": "uint256" },
+          { "name": "token", "type": "address", "internalType": "address" },
+          { "name": "decimals", "type": "uint256", "internalType": "uint256" },
+          { "name": "before", "type": "uint256", "internalType": "uint256" },
+          { "name": "afterward", "type": "uint256", "internalType": "uint256" },
+          { "name": "price", "type": "uint256", "internalType": "uint256" },
+          { "name": "flags", "type": "uint8", "internalType": "uint8" }
+        ]
+      },
+      { "name": "priced", "type": "bool", "internalType": "bool" },
+      { "name": "totalBefore", "type": "uint256", "internalType": "uint256" },
+      { "name": "totalAfter", "type": "uint256", "internalType": "uint256" },
+      { "name": "lost", "type": "uint256", "internalType": "uint256" },
+      { "name": "traded", "type": "uint256", "internalType": "uint256" },
+      { "name": "paused", "type": "bool", "internalType": "bool" },
+      { "name": "time", "type": "uint256", "internalType": "uint256" }
+    ]
+  }, { "name": "settings", "type": "bytes", "internalType": "bytes" }],
+  "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "recipient",
+  "inputs": [{ "name": "settings", "type": "bytes", "internalType": "bytes" }],
+  "outputs": [{ "name": "to", "type": "address", "internalType": "address" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "supportsInterface",
+  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
+}, { "type": "error", "name": "InvalidSettings", "inputs": [] }] as const
+
+/**
+ * `Catalogs` (`bluechip.catalogs.v0`): its address on Base and the devnet.
+ *
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.0
+ */
+export const catalogs: Address = "0x90DD16960FFA37C05b13821939086E2268f8a44a"
 
 /**
  * `Catalogs`'s ABI.
@@ -62,6 +261,21 @@ export const catalogsAbi = [
   },
   {
     "type": "error",
+    "name": "InvalidFee",
+    "inputs": [{ "name": "schedule", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidFlags",
+    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "InvalidPlugin",
+    "inputs": [{ "name": "plugin", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
     "name": "InvalidPrice",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
@@ -79,13 +293,13 @@ export const catalogsAbi = [
 ] as const
 
 /**
- * `KyberVenue` (`bluechip.kyber-venue.v1`): its address on Base and the devnet.
+ * `KyberVenue` (`bluechip.kyber-venue.v0`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const kyberVenue: Address = "0xf25067a26e125CaF78f85beF08376DBb9B863711"
+export const kyberVenue: Address = "0x480d9e05BCAB56E1DEC7248168703D720432CC5A"
 
 /**
  * `KyberVenue`'s ABI.
@@ -161,6 +375,12 @@ export const kyberVenueAbi = [{
   "stateMutability": "pure"
 }, {
   "type": "function",
+  "name": "supportsInterface",
+  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
   "name": "validateSettings",
   "inputs": [{ "name": "", "type": "address", "internalType": "address" }, {
     "name": "settings",
@@ -172,13 +392,67 @@ export const kyberVenueAbi = [{
 }, { "type": "error", "name": "InvalidSettings", "inputs": [] }] as const
 
 /**
- * `RecoveryDelayPolicy` (`bluechip.recovery-delay-policy.v1`): its address on Base and the devnet.
+ * `Pricing` (`bluechip.pricing.v0`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const recoveryDelayPolicy: Address = "0x9Cf73BB9379466B08fA25f727a7cEAc37200e173"
+export const pricing: Address = "0x07e82831f8d6bC9252589991d7790963469F4AF9"
+
+/**
+ * `Pricing`'s ABI.
+ *
+ * @stability unstable
+ * @category abis
+ * @since 0.0.0
+ */
+export const pricingAbi = [{
+  "type": "function",
+  "name": "quote",
+  "inputs": [{ "name": "catalog", "type": "address", "internalType": "address" }, {
+    "name": "entries",
+    "type": "uint256[]",
+    "internalType": "uint256[]"
+  }, { "name": "time", "type": "uint256", "internalType": "uint256" }],
+  "outputs": [{
+    "name": "cash",
+    "type": "tuple",
+    "internalType": "struct IPricing.Quote",
+    "components": [{ "name": "price", "type": "uint256", "internalType": "uint256" }, {
+      "name": "updatedAt",
+      "type": "uint256",
+      "internalType": "uint256"
+    }, { "name": "open", "type": "bool", "internalType": "bool" }]
+  }, {
+    "name": "quotes",
+    "type": "tuple[]",
+    "internalType": "struct IPricing.Quote[]",
+    "components": [{ "name": "price", "type": "uint256", "internalType": "uint256" }, {
+      "name": "updatedAt",
+      "type": "uint256",
+      "internalType": "uint256"
+    }, { "name": "open", "type": "bool", "internalType": "bool" }]
+  }],
+  "stateMutability": "view"
+}, {
+  "type": "error",
+  "name": "PriceUnavailable",
+  "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
+}, {
+  "type": "error",
+  "name": "ReadFailed",
+  "inputs": [{ "name": "target", "type": "address", "internalType": "address" }]
+}, { "type": "error", "name": "SequencerDown", "inputs": [] }] as const
+
+/**
+ * `RecoveryDelayPolicy` (`bluechip.recovery-delay-policy.v0`): its address on Base and the devnet.
+ *
+ * @stability unstable
+ * @category contracts
+ * @since 0.0.0
+ */
+export const recoveryDelayPolicy: Address = "0x0B32C87EAE4a29D110d932B6091E9b2Bb6Da461c"
 
 /**
  * `RecoveryDelayPolicy`'s ABI.
@@ -339,13 +613,13 @@ export const recoveryDelayPolicyAbi = [
 ] as const
 
 /**
- * `SlipstreamVenue` (`bluechip.slipstream-venue.v1`): its address on Base and the devnet.
+ * `SlipstreamVenue` (`bluechip.slipstream-venue.v0`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const slipstreamVenue: Address = "0xA7aDb2CFD25218fA242139461049b4ca2558a665"
+export const slipstreamVenue: Address = "0xb7be6374f57badE25a4827413d3Fe2732e52d5BC"
 
 /**
  * `SlipstreamVenue`'s ABI.
@@ -449,6 +723,12 @@ export const slipstreamVenueAbi = [{
   "stateMutability": "pure"
 }, {
   "type": "function",
+  "name": "supportsInterface",
+  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
   "name": "validateSettings",
   "inputs": [{ "name": "", "type": "address", "internalType": "address" }, {
     "name": "settings",
@@ -460,13 +740,13 @@ export const slipstreamVenueAbi = [{
 }, { "type": "error", "name": "InvalidSettings", "inputs": [] }] as const
 
 /**
- * `StandardRules` (`bluechip.standard-rules.v1`): its address on Base and the devnet.
+ * `StandardRules` (`bluechip.standard-rules.v0`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const standardRules: Address = "0xDD2F5C13f43c6196Cf81c75E296e2d11AF373ddD"
+export const standardRules: Address = "0x76821CF6b2D5885C71F357E0282b559b7eD8CE93"
 
 /**
  * `StandardRules`'s ABI.
@@ -534,6 +814,21 @@ export const standardRulesAbi = [
   },
   {
     "type": "function",
+    "name": "carry",
+    "inputs": [
+      { "name": "key", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "account", "type": "address", "internalType": "address" },
+      { "name": "rules", "type": "bytes", "internalType": "bytes" },
+      { "name": "from", "type": "address", "internalType": "address" },
+      { "name": "fromGuard", "type": "address", "internalType": "address" },
+      { "name": "fromKey", "type": "bytes32", "internalType": "bytes32" },
+      { "name": "tokens", "type": "address[]", "internalType": "address[]" }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "check",
     "inputs": [
       { "name": "key", "type": "bytes32", "internalType": "bytes32" },
@@ -558,7 +853,8 @@ export const standardRulesAbi = [
               { "name": "decimals", "type": "uint256", "internalType": "uint256" },
               { "name": "before", "type": "uint256", "internalType": "uint256" },
               { "name": "afterward", "type": "uint256", "internalType": "uint256" },
-              { "name": "price", "type": "uint256", "internalType": "uint256" }
+              { "name": "price", "type": "uint256", "internalType": "uint256" },
+              { "name": "flags", "type": "uint8", "internalType": "uint8" }
             ]
           },
           { "name": "priced", "type": "bool", "internalType": "bool" },
@@ -591,6 +887,13 @@ export const standardRulesAbi = [
   },
   {
     "type": "function",
+    "name": "supportsInterface",
+    "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+    "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
+    "stateMutability": "pure"
+  },
+  {
+    "type": "function",
     "name": "unitsMoved",
     "inputs": [
       { "name": "guard", "type": "address", "internalType": "address" },
@@ -613,7 +916,7 @@ export const standardRulesAbi = [
         "name": "tradable",
         "type": "bool",
         "internalType": "bool"
-      }]
+      }, { "name": "flags", "type": "uint8", "internalType": "uint8" }]
     }, { "name": "", "type": "uint8", "internalType": "uint8" }],
     "outputs": [{ "name": "needs", "type": "uint256", "internalType": "uint256" }, {
       "name": "bounds",
@@ -668,13 +971,13 @@ export const standardRulesAbi = [
 ] as const
 
 /**
- * `TradeGuard` (`bluechip.trade-guard.v1`): its address on Base and the devnet.
+ * `TradeGuard` (`bluechip.trade-guard.v0`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0x308bcb62c14e6AFC9612fB42cA896ac5e1bDd0E8"
+export const tradeGuard: Address = "0x51438Fac3DE15641F92178464bb18FDC08854B42"
 
 /**
  * `TradeGuard`'s ABI.
@@ -686,14 +989,18 @@ export const tradeGuard: Address = "0x308bcb62c14e6AFC9612fB42cA896ac5e1bDd0E8"
 export const tradeGuardAbi = [
   {
     "type": "constructor",
-    "inputs": [{ "name": "catalogs", "type": "address", "internalType": "contract Catalogs" }],
+    "inputs": [{ "name": "configs", "type": "address", "internalType": "contract IAgentConfigs" }, {
+      "name": "pricing",
+      "type": "address",
+      "internalType": "contract IPricing"
+    }, { "name": "sessionHook", "type": "address", "internalType": "address" }],
     "stateMutability": "nonpayable"
   },
   {
     "type": "function",
-    "name": "CATALOGS",
+    "name": "CONFIGS",
     "inputs": [],
-    "outputs": [{ "name": "", "type": "address", "internalType": "contract Catalogs" }],
+    "outputs": [{ "name": "", "type": "address", "internalType": "contract IAgentConfigs" }],
     "stateMutability": "view"
   },
   {
@@ -705,9 +1012,37 @@ export const tradeGuardAbi = [
   },
   {
     "type": "function",
+    "name": "MAX_EXECUTION_POLICIES",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_FEE_BPS",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "MAX_SETUP",
     "inputs": [],
     "outputs": [{ "name": "", "type": "uint256", "internalType": "uint256" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "PRICING",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "address", "internalType": "contract IPricing" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "SESSION_HOOK",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
     "stateMutability": "view"
   },
   {
@@ -816,49 +1151,11 @@ export const tradeGuardAbi = [
     }]
   },
   { "type": "error", "name": "CashWithoutAsset", "inputs": [] },
-  {
-    "type": "error",
-    "name": "CatalogNotPublished",
-    "inputs": [{ "name": "catalog", "type": "address", "internalType": "address" }]
-  },
-  {
-    "type": "error",
-    "name": "InvalidMaxLegs",
-    "inputs": [{ "name": "maxLegs", "type": "uint8", "internalType": "uint8" }]
-  },
-  { "type": "error", "name": "InvalidMode", "inputs": [{ "name": "mode", "type": "uint8", "internalType": "uint8" }] },
-  { "type": "error", "name": "InvalidPriceAges", "inputs": [] },
-  {
-    "type": "error",
-    "name": "InvalidRuleSet",
-    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }]
-  },
-  {
-    "type": "error",
-    "name": "InvalidScope",
-    "inputs": [{ "name": "scope", "type": "uint8", "internalType": "uint8" }]
-  },
-  {
-    "type": "error",
-    "name": "InvalidTradable",
-    "inputs": [{ "name": "tradable", "type": "uint32", "internalType": "uint32" }]
-  },
-  { "type": "error", "name": "LossUnbounded", "inputs": [] },
-  {
-    "type": "error",
-    "name": "NeedsNotMet",
-    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }, {
-      "name": "needs",
-      "type": "uint256",
-      "internalType": "uint256"
-    }]
-  },
   { "type": "error", "name": "NoCashSide", "inputs": [] },
-  { "type": "error", "name": "NotAscending", "inputs": [] },
   {
     "type": "error",
-    "name": "NotInCatalog",
-    "inputs": [{ "name": "index", "type": "uint256", "internalType": "uint256" }]
+    "name": "NotTheAgentsRuleSet",
+    "inputs": [{ "name": "ruleSet", "type": "address", "internalType": "address" }]
   },
   {
     "type": "error",
@@ -866,6 +1163,7 @@ export const tradeGuardAbi = [
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
   { "type": "error", "name": "OverDailyCash", "inputs": [] },
+  { "type": "error", "name": "OverFee", "inputs": [] },
   { "type": "error", "name": "OverMaxCash", "inputs": [] },
   {
     "type": "error",
@@ -883,11 +1181,6 @@ export const tradeGuardAbi = [
   },
   {
     "type": "error",
-    "name": "PriceUnavailable",
-    "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
-  },
-  {
-    "type": "error",
     "name": "PricesStale",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   },
@@ -896,9 +1189,11 @@ export const tradeGuardAbi = [
     "name": "ReadFailed",
     "inputs": [{ "name": "target", "type": "address", "internalType": "address" }]
   },
-  { "type": "error", "name": "SalesUnbounded", "inputs": [] },
-  { "type": "error", "name": "SequencerDown", "inputs": [] },
-  { "type": "error", "name": "TooManyEntries", "inputs": [] },
+  {
+    "type": "error",
+    "name": "UnknownHook",
+    "inputs": [{ "name": "hook", "type": "address", "internalType": "address" }]
+  },
   {
     "type": "error",
     "name": "UnpricedMove",
@@ -916,24 +1211,19 @@ export const tradeGuardAbi = [
   },
   {
     "type": "error",
-    "name": "UnsupportedVersion",
-    "inputs": [{ "name": "version", "type": "uint8", "internalType": "uint8" }]
-  },
-  {
-    "type": "error",
     "name": "WrongDirection",
     "inputs": [{ "name": "token", "type": "address", "internalType": "address" }]
   }
 ] as const
 
 /**
- * `ZeroExVenue` (`bluechip.zerox-venue.v1`): its address on Base and the devnet.
+ * `ZeroExVenue` (`bluechip.zerox-venue.v0`): its address on Base and the devnet.
  *
  * @stability unstable
  * @category contracts
  * @since 0.0.0
  */
-export const zeroExVenue: Address = "0xA6F71F2D37567031204bBE7F6CCF51035538fb59"
+export const zeroExVenue: Address = "0xf0b604A1F70005A52b7a9DDfb46A3426B675F5c7"
 
 /**
  * `ZeroExVenue`'s ABI.
@@ -1006,6 +1296,12 @@ export const zeroExVenueAbi = [{
       "internalType": "address"
     }, { "name": "amountIn", "type": "uint256", "internalType": "uint256" }]
   }],
+  "stateMutability": "pure"
+}, {
+  "type": "function",
+  "name": "supportsInterface",
+  "inputs": [{ "name": "interfaceId", "type": "bytes4", "internalType": "bytes4" }],
+  "outputs": [{ "name": "", "type": "bool", "internalType": "bool" }],
   "stateMutability": "pure"
 }, {
   "type": "function",

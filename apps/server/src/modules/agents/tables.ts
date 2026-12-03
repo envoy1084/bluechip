@@ -39,7 +39,7 @@ export const agentSessions = pgTable("agent_sessions", {
   spec: jsonbSchema(AgentSpec)("spec").notNull(),
   /** The catalog it was locked with: a renewal keeps it, a change can move it to a newer one. */
   catalog: text("catalog").notNull(),
-  /** Where `TradeGuard` stores the configuration its owner signed, to check against what the chain has. */
+  /** Where `AgentConfigs` stores the configuration its owner signed, to check against what the chain has. */
   configPointer: text("config_pointer").notNull(),
   /**
    * The contracts it was locked with (`SessionContracts`): their version's label, the guard in both slots, the rule set
@@ -50,6 +50,14 @@ export const agentSessions = pgTable("agent_sessions", {
   tradeGuard: text("trade_guard").notNull(),
   standardRules: text("standard_rules").notNull(),
   sessionHook: text("session_hook").notNull(),
+  /**
+   * The release the agent moved from (`SessionContracts.movedFrom`), whose ledgers its configuration carries; set by the
+   * session that moved it and kept by every later one on the same release, null if it never moved.
+   */
+  movedFromVersion: text("moved_from_version"),
+  movedFromGuard: text("moved_from_guard"),
+  movedFromRules: text("moved_from_rules"),
+  movedFromHook: text("moved_from_hook"),
   sessionKey: text("session_key").notNull(),
   permissionId: text("permission_id"),
   grant: text("grant"),
@@ -72,3 +80,15 @@ export const sessionKeys = pgTable("session_keys", {
   ciphertext: text("ciphertext").notNull(),
   createdAt: dateTimeUtc("created_at").notNull()
 })
+
+/**
+ * Sessions on an account that bluechip didn't make, as the daily check found them: one row per account and permission
+ * id, told once (`ForeignSessionFound`), `gone_at` once the account no longer holds it.
+ */
+export const foreignSessions = pgTable("foreign_sessions", {
+  id: typeId("foreignsession")("id").primaryKey(),
+  userId: typeId("user")("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  permissionId: text("permission_id").notNull(),
+  foundAt: dateTimeUtc("found_at").notNull(),
+  goneAt: dateTimeUtc("gone_at")
+}, (table) => [uniqueIndex("foreign_sessions_user_permission_idx").on(table.userId, table.permissionId)])

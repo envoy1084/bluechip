@@ -12,7 +12,7 @@ import * as GasPolicy from "@namera-ai/contracts/GasPolicy"
 import * as RateLimitPolicy from "@namera-ai/contracts/RateLimitPolicy"
 import { type Abi, type Address, decodeErrorResult, type Hex, isAddressEqual, parseAbi, zeroAddress } from "viem"
 import type { Deployment, SessionContracts } from "../Deployment.ts"
-import { standardRulesAbi, tradeGuardAbi } from "./Deployed.ts"
+import { agentConfigsAbi, pricingAbi, standardRulesAbi, tradeGuardAbi } from "./Deployed.ts"
 import { RULES } from "./Rules.ts"
 
 /**
@@ -62,6 +62,10 @@ export const GUARD_CHECKS: Readonly<
   UnreadableLeg: {
     policy: "trade",
     message: () => "The route didn't add up, so the trade was stopped. Nothing moved."
+  },
+  OverFee: {
+    policy: "trade",
+    message: () => "The fee was more than the most it may be, so the trade was stopped. Nothing moved."
   },
   ReadFailed: { policy: "trade", message: () => "A token or price feed couldn't be read." },
   SequencerDown: {
@@ -126,7 +130,8 @@ export const refusalOf = (deployment: Deployment, contracts: SessionContracts, d
   }
   if (!isAddressEqual(policy, contracts.tradeGuard) || reason === undefined) return undefined
 
-  const found = decode([...tradeGuardAbi, ...standardRulesAbi] as Abi, reason)
+  // The guard bubbles up its modules' reverts, and its rule sets'.
+  const found = decode([...tradeGuardAbi, ...pricingAbi, ...agentConfigsAbi, ...standardRulesAbi] as Abi, reason)
   if (found === undefined) return undefined
   const asset = found.args?.[0]
   const stock = stockNamed(deployment, asset)

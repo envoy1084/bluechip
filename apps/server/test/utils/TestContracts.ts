@@ -1,5 +1,5 @@
-// A deployment whose contracts a test releases, for moving agents between versions on the devnet. `v1` is the devnet's
-// own (Base's); `v2` runs a copy of v1's guard at another address, as a new, immutable guard would be: the same code
+// A deployment whose contracts a test releases, for moving agents between versions on the devnet. `v0` is the devnet's
+// own (Base's); `v1` runs a copy of v0's guard at another address, as a new, immutable guard would be: the same code
 // with empty ledgers. `release` makes a version current, as shipping a server with it would.
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { currentContracts, type Deployment, type SessionContracts, sessionContracts } from "@bluechip/chain/Deployment"
@@ -9,39 +9,39 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
-const V2_GUARD = "0xb1c0000000000000000000000000000000000002"
+const V1_GUARD = "0xb1c0000000000000000000000000000000000002"
 
 export class TestContracts extends Context.Service<TestContracts, {
   /** Makes `version` the deployment's current one: new sessions compile against it. */
-  readonly release: (version: "v1" | "v2") => Effect.Effect<void>
+  readonly release: (version: "v0" | "v1") => Effect.Effect<void>
   /** What a session locked on each version runs. */
-  readonly sessions: { readonly v1: SessionContracts; readonly v2: SessionContracts }
+  readonly sessions: { readonly v0: SessionContracts; readonly v1: SessionContracts }
 }>()("@bluechip/server/test/TestContracts") {
   static readonly layer = Layer.effectContext(
     Effect.gen(function*() {
       const { anvil } = yield* Devnet
-      const v1 = currentContracts(localDeployment)
-      const code = yield* anvil.use("eth_getCode", (client) => client.getCode({ address: v1.tradeGuard }))
-      yield* anvil.setCode(V2_GUARD, code!)
+      const v0 = currentContracts(localDeployment)
+      const code = yield* anvil.use("eth_getCode", (client) => client.getCode({ address: v0.tradeGuard }))
+      yield* anvil.setCode(V1_GUARD, code!)
 
-      let current: "v1" | "v2" = "v1"
+      let current: "v0" | "v1" = "v0"
       const deployment: Deployment = {
         ...localDeployment,
         contracts: {
           get current() {
             return current
           },
-          versions: { v1, v2: { ...v1, tradeGuard: V2_GUARD } }
+          versions: { v0, v1: { ...v0, tradeGuard: V1_GUARD } }
         }
       }
-      const release = (version: "v1" | "v2") =>
+      const release = (version: "v0" | "v1") =>
         Effect.sync(() => {
           current = version
         })
 
       const sessions = {
-        v1: sessionContracts(localDeployment),
-        v2: { ...sessionContracts(localDeployment), version: "v2", tradeGuard: V2_GUARD }
+        v0: sessionContracts(localDeployment),
+        v1: { ...sessionContracts(localDeployment), version: "v1", tradeGuard: V1_GUARD }
       } as const
 
       return Context.make(ChainDeployment, deployment).pipe(

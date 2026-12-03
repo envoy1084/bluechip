@@ -8,6 +8,7 @@ import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { DangerZone, ExportExample } from "./settings/AccountCards.tsx"
 import { AuditLog } from "./settings/AuditLog.tsx"
+import { PlanOptions } from "./settings/PlanOptions.tsx"
 import { PlanAndUsage } from "./settings/PlanUsage.tsx"
 import { DevicesCard, PasskeysCard, RecoveryCard, SecurityCardWaiting } from "./settings/SecurityCards.tsx"
 
@@ -135,6 +136,31 @@ export function SettingsPage() {
               "This month's sponsored dollars used, the limit and when it resets; left out where the page shows it."
             ],
             ["heading", "Off when its settings card already says what it is."]
+          ]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Plan options"
+        purpose="The three plans side by side, each with its price, its fee per trade and what it includes."
+        source="@bluechip/ui/bluechip/plan-option"
+        usedIn={["pricing", "landing", "settings"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              { label: "Pricing", render: () => <PlanOptions state="pricing" /> },
+              { label: "Your plan", render: () => <PlanOptions state="yours" /> },
+              { label: "Loading", render: () => <PlanOptions state="loading" /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="Props"
+          props={[
+            ["feeRate", "The plan's headline figure: bluechip's fee per trade."],
+            ["price", "Dollars for the period shown; the digits roll when it changes. null for Free."],
+            ["featured", "The plan the page suggests, or yours on your plan page."]
           ]}
         />
       </KitSection>

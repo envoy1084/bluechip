@@ -26,7 +26,7 @@ interface JournalWrite {
 
 /**
  * Each agent's journal, written by the services where things happen (intents as they move, automation runs as they
- * end, judgments as they are answered) and read by the assistant (`getAgentJournal`); every entry is also indexed for
+ * end, judgments as they are answered) and read by the assistant (`getAgent`'s journal); every entry is also indexed for
  * recall, embedded in the background so a trade never waits for the embedder.
  */
 export class AgentJournal extends Context.Service<AgentJournal, {

@@ -16,6 +16,7 @@ const counted = (value: EntitlementValue, one: string, many: string): string | n
 const minutes = (value: EntitlementValue): string | null => {
   if (typeof value !== "number") return null
   const whole = Math.round(value / 60)
+  if (whole === 60) return "hour"
   return whole === 1 ? "minute" : `${whole} minutes`
 }
 
@@ -23,7 +24,14 @@ const GAS_PAYERS: Readonly<Record<string, string>> = { sponsored: "Sponsored gas
 
 // Each entitlement the usage list doesn't show, as a line of what the plan includes; `null` leaves it out (a flag
 // that's off, the request rate people never feel).
+const MODELS: Readonly<Record<string, string>> = {
+  small: "The assistant's quick model",
+  standard: "The assistant's standard model"
+}
+
 const INCLUDES: { readonly [K in Counted]: (value: EntitlementValue) => string | null } = {
+  "trading.feeBps": (value) =>
+    typeof value === "number" ? `A ${(value / 100).toFixed(2)}% bluechip fee on each trade` : null,
   "agents.max": (value) => counted(value, "agent", "agents"),
   "automations.maxActive": (value) => counted(value, "active automation", "active automations"),
   "automations.minInterval": (value) => {
@@ -37,7 +45,13 @@ const INCLUDES: { readonly [K in Counted]: (value: EntitlementValue) => string |
   },
   "memory.maxItems": (value) => counted(value, "memory", "memories"),
   "channels.telegram": (value) => value === true ? "Telegram" : null,
-  "history.chatRetentionDays": (value) => typeof value === "number" ? `Chats kept for ${value} days` : null,
+  "history.chatRetentionDays": (value) =>
+    typeof value !== "number"
+      ? null
+      : value >= 36_500
+      ? "Chats kept as long as your account"
+      : `Chats kept for ${value} days`,
+  "assistant.model": (value) => typeof value === "string" ? MODELS[value] ?? null : null,
   "rate.class": () => null
 }
 

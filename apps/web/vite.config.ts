@@ -15,6 +15,7 @@ import {
 } from "./src/features/help/model/articles.ts"
 import { helpIndexMarkdown } from "./src/features/help/model/markdown.ts"
 import { landingMarkdown } from "./src/features/landing/model/markdown.ts"
+import { PRICING_DESCRIPTION, pricingMarkdown } from "./src/features/landing/model/pricing.ts"
 import { QUESTIONS } from "./src/features/landing/model/questions.ts"
 import { LEGAL_DOCUMENTS, legalMarkdown } from "./src/features/legal/model/documents.ts"
 import { crawlerFiles, type SitemapPage } from "./src/lib/seo/crawling.ts"
@@ -85,6 +86,7 @@ export default defineConfig(({ mode }) => {
   // with each release, so its sitemap date is the build's; the help center's is its newest article's.
   const pages: ReadonlyArray<SitemapPage> = [
     { path: "/", updated: new Date().toISOString().slice(0, 10), priority: 1 },
+    { path: "/pricing", updated: new Date().toISOString().slice(0, 10), priority: 0.8 },
     ...helpSitemapPages(groups),
     ...LEGAL_DOCUMENTS.map((legal) => ({ path: legal.path, updated: legal.updated, priority: 0.3 })),
     { path: "/brand", updated: new Date().toISOString().slice(0, 10), priority: 0.3 }
@@ -96,6 +98,12 @@ export default defineConfig(({ mode }) => {
       title: "bluechip",
       description: SITE_DESCRIPTION,
       markdown: landingMarkdown(site, QUESTIONS)
+    },
+    pricing: {
+      path: "/pricing",
+      title: "Pricing",
+      description: PRICING_DESCRIPTION,
+      markdown: pricingMarkdown(site)
     },
     help: {
       path: "/help",

@@ -2,7 +2,7 @@
 export { accounts, passkeys, users } from "../../modules/accounts/tables.ts"
 export { activityItems } from "../../modules/activity/tables.ts"
 export { adminInvites, adminPasskeys, admins, adminSessions } from "../../modules/admin/tables.ts"
-export { agents, agentSessions, sessionKeys } from "../../modules/agents/tables.ts"
+export { agents, agentSessions, foreignSessions, sessionKeys } from "../../modules/agents/tables.ts"
 export { assistantCards, conversations, messages, usageBudgets } from "../../modules/assistant/tables.ts"
 export { auditHeads } from "../../modules/audit/tables.ts"
 export { authChallenges, sessions } from "../../modules/auth/tables.ts"
@@ -14,10 +14,12 @@ export {
   newsItems,
   portfolioDue
 } from "../../modules/automations/tables.ts"
+export { billingPayments } from "../../modules/billing/tables.ts"
 export { chainWatchCursors } from "../../modules/chainwatch/tables.ts"
 export { channelLinkCodes, channelLinks } from "../../modules/channels/tables.ts"
 export { exports } from "../../modules/exports/tables.ts"
 export { faucetGrants } from "../../modules/faucet/tables.ts"
+export { feedback } from "../../modules/feedback/tables.ts"
 export { transfers } from "../../modules/funding/tables.ts"
 export { gasDays, gasReservations, gasSettings } from "../../modules/gas/tables.ts"
 export { intentRoutes, intents, reservations } from "../../modules/intents/tables.ts"

@@ -35,7 +35,12 @@ function AssignPlanForm(
       setProblem(null)
       return assign({
         params: { id: userId },
-        payload: { requestId: RequestId.make(crypto.randomUUID()), plan: value.plan, reason: value.reason.trim() },
+        payload: {
+          requestId: RequestId.make(crypto.randomUUID()),
+          plan: value.plan,
+          reason: value.reason.trim(),
+          until: null
+        },
         reactivityKeys: usageChanged
       }).then(onDone, () => setProblem("We couldn't move them. Nothing changed. Try again."))
     }

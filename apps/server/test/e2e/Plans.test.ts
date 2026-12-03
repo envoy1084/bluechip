@@ -1,4 +1,5 @@
 import { assert, describe, layer } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
@@ -20,7 +21,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_plans"))),
 
         assert.deepStrictEqual(
           [plan.plan, plan.version, plan.entitlements["agents.max"], plan.overrides.length],
-          ["free", 1, 3, 0]
+          ["free", 1, 2, 0]
         )
         assert.deepStrictEqual(
           plan.meters.find((meter) => meter.meter === "gas.sponsoredUsd")!.used,
@@ -46,6 +47,27 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_plans"))),
         assert.deepStrictEqual([plan.entitlements["agents.max"], plan.overrides.map((override) => override.reason)], [
           10,
           [reason]
+        ])
+      }))
+
+    it.effect("an admin gives a user Pro for a week: Pro at once, until then", () =>
+      Effect.gen(function*() {
+        const users = yield* TestUsers
+        const user = yield* users.make
+        const admin = yield* users.admin("admin")
+        const until = DateTime.add(DateTime.startOf(yield* DateTime.now, "day"), { days: 7 })
+
+        const assigned = yield* admin.client.admin.assignPlan({
+          params: { id: user.id },
+          payload: { requestId: crypto.randomUUID() as never, plan: "pro", reason, until }
+        })
+        const plan = yield* user.client.plans.mine()
+
+        assert.deepStrictEqual([assigned.plan, assigned.until, plan.plan, plan.entitlements["trading.feeBps"]], [
+          "pro",
+          until,
+          "pro",
+          5
         ])
       }))
 
@@ -98,7 +120,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_plans"))),
     it.effect("refused twice past the month's exports: told once that day", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
-        for (let n = 0; n < 7; n++) {
+        for (let n = 0; n < 4; n++) {
           yield* user.client.exports.create({
             payload: { requestId: crypto.randomUUID() as never, kind: "audit", format: "json", taxYear: null }
           }).pipe(Effect.ignore)
@@ -118,10 +140,10 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_plans"))),
         )
       }))
 
-    it.effect("the sixth export of a month on free: the limit reached", () =>
+    it.effect("the third export of a month on free: the limit reached", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make
-        for (let n = 0; n < 5; n++) {
+        for (let n = 0; n < 2; n++) {
           yield* user.client.exports.create({
             payload: { requestId: crypto.randomUUID() as never, kind: "audit", format: "json", taxYear: null }
           })
@@ -133,8 +155,8 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_plans"))),
 
         assert.deepStrictEqual(refused._tag === "LimitReached" && [refused.key, refused.limit, refused.used], [
           "exports.perMonth",
-          5,
-          5
+          2,
+          2
         ])
       }))
   })

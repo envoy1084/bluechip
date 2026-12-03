@@ -285,7 +285,13 @@ export class RoutePlanner extends Context.Service<RoutePlanner, {
           minOut: minOutOf(winner.quotedOut, { collarBps: request.collarBps })
         })
         return {
-          plan: new RoutePlan({ route, candidates, chosen: chosen.success.index, choice: chosen.success.choice }),
+          plan: new RoutePlan({
+            route,
+            candidates,
+            chosen: chosen.success.index,
+            choice: chosen.success.choice,
+            fee: null
+          }),
           built: winner.built
         }
       })

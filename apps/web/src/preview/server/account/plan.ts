@@ -1,4 +1,4 @@
-// The mock API's plan, gas setting and exports, read from the world's plan slice and counted from its records
+// The mock API's plan, billing (`billing.ts`), gas setting and exports, read from the world's plan slice and counted from its records
 // (`world/usage.ts`): the admin console reads and changes the same overrides. An export asked for counts against the
 // month's, builds for a few seconds, then is ready to download; a gas setting chosen stays.
 import { BluechipApi } from "@bluechip/domain/Api"
@@ -13,6 +13,7 @@ import { previewId } from "../../world/ids.ts"
 import { exportFileOf, type PlanSlice } from "../../world/plan.ts"
 import { gasSettingOf, limitReached, planUsageOf } from "../../world/usage.ts"
 import { Preview } from "../Preview.ts"
+import { BillingHandlers } from "./billing.ts"
 
 const DAY_MS = 86_400_000
 
@@ -102,4 +103,4 @@ const ExportsHandlers = HttpApiBuilder.group(
   })
 )
 
-export const PlanGroupsLive = Layer.mergeAll(PlansHandlers, GasHandlers, ExportsHandlers)
+export const PlanGroupsLive = Layer.mergeAll(PlansHandlers, GasHandlers, ExportsHandlers, BillingHandlers)

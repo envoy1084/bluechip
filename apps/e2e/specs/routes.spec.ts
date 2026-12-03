@@ -14,13 +14,13 @@ test.describe("your trade's route", () => {
     await form.getByRole("textbox", { name: "Buy NVIDIA" }).fill("20")
     await form.getByRole("button", { name: "Buy with Face ID" }).click()
     await expect(
-      page.getByRole("region", { name: "Trade status" }).getByRole("heading", { name: "Bought $20.00 of NVIDIA" })
+      page.getByRole("region", { name: "Trade status" }).getByRole("heading", { name: "Bought $19.94 of NVIDIA" })
     )
       .toBeVisible()
 
     await page.goto("/activity")
-    await page.getByText("Bought $20.00 of NVIDIA").click()
-    const details = page.getByRole("dialog", { name: "Bought $20.00 of NVIDIA" })
+    await page.getByText("Bought $19.94 of NVIDIA").click()
+    const details = page.getByRole("dialog", { name: "Bought $19.94 of NVIDIA" })
     await expect(details.getByRole("list", { name: "Venues" }).getByRole("listitem")).toHaveCount(1)
   })
 
@@ -34,13 +34,13 @@ test.describe("your trade's route", () => {
     await form.getByRole("textbox", { name: "Buy Strategy" }).fill("2000")
     await form.getByRole("button", { name: "Buy with Face ID" }).click()
     await expect(
-      page.getByRole("region", { name: "Trade status" }).getByRole("heading", { name: "Bought $2,000.00 of Strategy" })
+      page.getByRole("region", { name: "Trade status" }).getByRole("heading", { name: "Bought $1,994.02 of Strategy" })
     )
       .toBeVisible()
 
     await page.goto("/activity")
-    await page.getByText("Bought $2,000.00 of Strategy").click()
-    const details = page.getByRole("dialog", { name: "Bought $2,000.00 of Strategy" })
+    await page.getByText("Bought $1,994.02 of Strategy").click()
+    const details = page.getByRole("dialog", { name: "Bought $1,994.02 of Strategy" })
     await expect(details.getByRole("list", { name: "Venues" }).getByRole("listitem")).toHaveCount(2)
   })
 })
@@ -53,11 +53,11 @@ test.describe("an agent's route", () => {
 
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $20.00 of NVIDIA" })).toBeVisible()
     await page.goto(`/agents/${agent.id}/history`)
-    const trade = agentActivity(page).getByRole("listitem").filter({ hasText: "Bought $20.00 of NVIDIA" })
+    const trade = agentActivity(page).getByRole("listitem").filter({ hasText: "Bought $19.94 of NVIDIA" })
     await expect(trade).toContainText("Filled")
     // Its row opens the same details as the activity page's.
     await trade.getByRole("button").click()
-    const details = page.getByRole("dialog", { name: "Bought $20.00 of NVIDIA" })
+    const details = page.getByRole("dialog", { name: "Bought $19.94 of NVIDIA" })
     await expect(details.getByRole("region", { name: "How it was routed" })).toContainText("Aerodrome")
   })
 

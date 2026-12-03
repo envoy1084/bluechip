@@ -1,5 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { type Deployment, type SessionContracts, sessionContracts } from "@bluechip/chain/Deployment"
+import { currentContracts, type Deployment, type SessionContracts, sessionContracts } from "@bluechip/chain/Deployment"
 import { agentConfigPointer, agentInit } from "@bluechip/chain/policies/AgentConfig"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
 import { agentKey, agentSession } from "@bluechip/chain/policies/Session"
@@ -43,19 +43,39 @@ export const contractsOf = (row: SessionRow): SessionContracts => ({
   version: row.contractsVersion,
   tradeGuard: row.tradeGuard as Address,
   standardRules: row.standardRules as Address,
-  sessionHook: row.sessionHook as Address
+  sessionHook: row.sessionHook as Address,
+  ...(row.movedFromVersion === null ? {} : {
+    movedFrom: {
+      version: row.movedFromVersion,
+      tradeGuard: row.movedFromGuard as Address,
+      standardRules: row.movedFromRules as Address,
+      sessionHook: row.movedFromHook as Address
+    }
+  })
 })
 
 /**
- * The Namera session a session row locks: its spec's policies on its own contracts, signed by its key, until its end,
- * for its agent (every session of one agent shares the day's budget onchain). The salt comes from the row, so building
- * it again (to read its grant once locked) gives the same permission id.
+ * What the next session of an agent whose session in force is `current` runs on `deployment`'s current contracts: a
+ * session on an earlier release moves the agent, carrying that release's ledgers; one on the current release keeps
+ * the release its agent moved from, if any, so its policies compile as they were installed.
  */
-export const nameraSession = (deployment: Deployment, row: SessionRow): Session.Session =>
+export const nextContracts = (deployment: Deployment, current: SessionRow): SessionContracts => {
+  const { movedFrom, ...from } = contractsOf(current)
+  const next = sessionContracts(deployment)
+  if (from.version !== next.version) return { ...next, movedFrom: from }
+  return movedFrom === undefined ? next : { ...next, movedFrom }
+}
+
+/**
+ * The Namera session a session row locks: its spec's policies on its own contracts, signed by its key, until its end,
+ * for its agent on the agent's `lane` (every session of one agent shares the day's budget onchain). The salt comes
+ * from the row, so building it again (to read its grant once locked) gives the same permission id.
+ */
+export const nameraSession = (deployment: Deployment, row: SessionRow, lane: number): Session.Session =>
   agentSession({
     deployment,
     spec: row.spec,
-    agent: agentKey(row.agentId),
+    agent: { key: agentKey(row.agentId), lane },
     signer: row.sessionKey as Address,
     validUntil: Math.floor(DateTime.toEpochMillis(row.validUntil!) / 1000),
     salt: keccak256(stringToHex(row.id)),
@@ -67,15 +87,18 @@ export const nameraSession = (deployment: Deployment, row: SessionRow): Session.
  * `AGENT_KEY_ENCRYPTION_KEY`.
  */
 export class AgentSessions extends Context.Service<AgentSessions, {
-  /** A new draft session of `spec` for an agent, on the deployment's current contracts. */
+  /** A new draft session of `spec` for an agent on its lane, on the deployment's current contracts. */
   readonly insert: (tx: Transaction, session: {
     readonly agentId: `agent_${string}`
+    readonly lane: number
     readonly spec: AgentSpec
     readonly sessionKey: string
     readonly permissionId: string | null
     readonly validUntil: DateTime.Utc
     readonly createdBy: SessionAuthor
     readonly now: DateTime.Utc
+    /** The contracts it runs: the deployment's current ones unless it moves its agent (`nextContracts`). */
+    readonly contracts?: SessionContracts | undefined
   }) => Effect.Effect<SessionRow, unknown>
   /** A new key for the agent; returns its address. */
   readonly newKey: (tx: Transaction, agentId: `agent_${string}`, now: DateTime.Utc) => Effect.Effect<Address, unknown>
@@ -97,28 +120,34 @@ export class AgentSessions extends Context.Service<AgentSessions, {
 
       const insert = Effect.fn("AgentSessions.insert")(function*(tx: Transaction, session: {
         readonly agentId: `agent_${string}`
+        readonly lane: number
         readonly spec: AgentSpec
         readonly sessionKey: string
         readonly permissionId: string | null
         readonly validUntil: DateTime.Utc
         readonly createdBy: SessionAuthor
         readonly now: DateTime.Utc
+        readonly contracts?: SessionContracts | undefined
       }) {
         const id = typeid("agentsession").toString() as `agentsession_${string}`
-        const contracts = sessionContracts(deployment)
+        const contracts = session.contracts ?? sessionContracts(deployment)
         const [row] = yield* tx.insert(agentSessions).values({
           id,
           agentId: session.agentId,
           spec: session.spec,
           catalog: catalogOf(deployment),
           configPointer: agentConfigPointer(
-            contracts,
-            agentInit(deployment, session.spec, agentKey(session.agentId), contracts)
+            currentContracts(deployment),
+            agentInit(deployment, session.spec, { key: agentKey(session.agentId), lane: session.lane }, contracts)
           ),
           contractsVersion: contracts.version,
           tradeGuard: contracts.tradeGuard,
           standardRules: contracts.standardRules,
           sessionHook: contracts.sessionHook,
+          movedFromVersion: contracts.movedFrom?.version ?? null,
+          movedFromGuard: contracts.movedFrom?.tradeGuard ?? null,
+          movedFromRules: contracts.movedFrom?.standardRules ?? null,
+          movedFromHook: contracts.movedFrom?.sessionHook ?? null,
           sessionKey: session.sessionKey,
           permissionId: session.permissionId,
           validUntil: session.validUntil,

@@ -3,14 +3,15 @@
 // (`check`, inside its transaction with the user's row locked), and meters consumed atomically (`consume`: the
 // usage event and its counter in one transaction, refused past the limit). A metered fact is counted once however
 // often it is replayed: its event's id is a UUIDv5 of the user, the meter and the fact.
+import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { LimitReached } from "@bluechip/domain/Errors"
 import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { UserId } from "@bluechip/domain/Ids"
 import { type EntitlementKey, entitlementOf, type EntitlementValue } from "@bluechip/domain/plans/Entitlements"
 import { type Meter, METERS, MeterUsage } from "@bluechip/domain/plans/Meters"
-import { FREE_PLAN, Override, periodOf, type Plan, resetsAt, resolve } from "@bluechip/domain/plans/Plan"
+import { FREE_PLAN, Override, periodOf, type Plan, PLANS, resetsAt, resolve } from "@bluechip/domain/plans/Plan"
 import { PlanUsage } from "@bluechip/domain/plans/Usage"
-import { and, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, desc, eq, isNull, lte, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
@@ -28,9 +29,7 @@ import { entitlementOverrides, usageCounters, usageEvents, userPlans } from "./t
 
 const CACHE_SECONDS = 60
 
-// Every version of every plan, by name and version.
-const PLANS: ReadonlyArray<Plan> = [FREE_PLAN]
-
+// A plan version by name and version (`PLANS`), or free.
 const planOf = (name: string, version: number): Plan =>
   PLANS.find((plan) => plan.name === name && plan.version === version) ?? FREE_PLAN
 
@@ -63,6 +62,8 @@ export class Entitlements extends Context.Service<Entitlements, {
   readonly resolve: (userId: UserId) => Effect.Effect<Resolution>
   /** A number-valued entitlement's limit for the user (a count, a meter's, a duration's). */
   readonly limitOf: (userId: UserId, key: EntitlementKey) => Effect.Effect<number>
+  /** bluechip's fee on the user's trades, in basis points: the plan's rate, never over the catalog's maximum. */
+  readonly feeBps: (userId: UserId) => Effect.Effect<number>
   /** Refuses with `LimitReached` when `using` (the count now, before creating one more) is at the limit. */
   readonly check: (userId: UserId, key: EntitlementKey, using: number) => Effect.Effect<void, LimitReached>
   /** Refuses with `LimitReached` when `value` is under the plan's least (a duration, as `automations.minInterval`). */
@@ -90,6 +91,7 @@ export class Entitlements extends Context.Service<Entitlements, {
     Entitlements,
     Effect.gen(function*() {
       const db = yield* Database
+      const deployment = yield* ChainDeployment
       const redis = yield* Redis.Redis
       const events = yield* EventLog
       const analytics = yield* Analytics
@@ -104,9 +106,14 @@ export class Entitlements extends Context.Service<Entitlements, {
 
       const fromDatabase = Effect.fnUntraced(function*(userId: UserId) {
         const now = yield* DateTime.now
-        const [assigned] = yield* db.select().from(userPlans).where(eq(userPlans.userId, userId as `user_${string}`))
+        // The latest assignment that has started: one paid to start later (a smaller plan after a larger) waits.
+        const [assigned] = yield* db.select().from(userPlans)
+          .where(and(eq(userPlans.userId, userId as `user_${string}`), lte(userPlans.from, now)))
           .orderBy(desc(userPlans.from)).limit(1).pipe(Effect.orDie)
-        const plan = assigned === undefined ? FREE_PLAN : planOf(assigned.plan, assigned.version)
+        // A plan past its `until` has lapsed: back to free, with nothing deleted or paused.
+        const inForce = assigned !== undefined &&
+          (assigned.until === null || DateTime.isGreaterThan(assigned.until, now))
+        const plan = inForce ? planOf(assigned.plan, assigned.version) : FREE_PLAN
         return { plan, entitlements: resolve(plan, yield* overridesOf(userId), now) }
       })
 
@@ -278,9 +285,13 @@ export class Entitlements extends Context.Service<Entitlements, {
 
       const invalidate = (userId: UserId) => redis.send("DEL", cacheKey(userId)).pipe(Effect.ignore)
 
+      const feeBps = (userId: UserId) =>
+        Effect.map(limitOf(userId, "trading.feeBps"), (bps) => Math.min(bps, deployment.fee.maxBps))
+
       return Entitlements.of({
         resolve: resolveUser,
         limitOf,
+        feeBps,
         check,
         checkAtLeast,
         requireFlag,

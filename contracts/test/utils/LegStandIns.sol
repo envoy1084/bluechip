@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {ApproveCalls} from "../../src/core/libraries/ApproveCalls.sol";
+import {IERC165} from "../../src/interfaces/IERC165.sol";
 import {IVenue} from "../../src/interfaces/IVenue.sol";
-import {ApproveCalls} from "../../src/lib/calls/ApproveCalls.sol";
 import {TestToken} from "./StandIns.sol";
 
 /// @notice Permit2's allowance transfer, as much as a venue that pulls through it uses: an owner allows a spender an
@@ -69,6 +70,10 @@ contract TestPermitRouter {
 /// accepts any setup, so tests can show what the guard refuses whatever an adapter accepts, and can be told to refuse
 /// every leg, as an adapter answering differently later would.
 contract TestPermitVenue is IVenue {
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IVenue).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     bytes4 internal constant SWAP = TestPermitRouter.swap.selector;
     bytes4 internal constant PERMIT2_APPROVE = TestPermit2.approve.selector;
 
@@ -174,6 +179,10 @@ contract TestVault is TestToken {
 
 /// @notice An adapter for `TestVault`: no setup, the vault's shares (its target) in, its cash out.
 contract TestVaultVenue is IVenue {
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IVenue).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     function opaque() external pure returns (bool) {
         return false;
     }

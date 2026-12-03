@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as BrandRouteImport } from './routes/brand'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
@@ -49,6 +50,7 @@ import { Route as AppSettingsPlanRouteImport } from './routes/_app/settings_.pla
 import { Route as AppSettingsSecurityRouteImport } from './routes/_app/settings_.security'
 import { Route as AppStocksIndexRouteImport } from './routes/_app/stocks/index'
 import { Route as AppStocksSymbolRouteImport } from './routes/_app/stocks/$symbol'
+import { Route as AdminConsoleFeedbackRouteImport } from './routes/admin/_console/feedback'
 import { Route as AdminConsoleSwitchesRouteImport } from './routes/admin/_console/switches'
 import { Route as AppAgentsAgentIdIndexRouteImport } from './routes/_app/agents/$agentId.index'
 import { Route as AppAgentsAgentIdAutomationsRouteImport } from './routes/_app/agents/$agentId.automations'
@@ -72,6 +74,11 @@ const AppRoute = AppRouteImport.update({
 const BrandRoute = BrandRouteImport.update({
   id: '/brand',
   path: '/brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecoverRoute = RecoverRouteImport.update({
@@ -262,6 +269,11 @@ const AppStocksSymbolRoute = AppStocksSymbolRouteImport.update({
   path: '/stocks/$symbol',
   getParentRoute: () => AppRoute,
 } as any)
+const AdminConsoleFeedbackRoute = AdminConsoleFeedbackRouteImport.update({
+  id: '/feedback',
+  path: '/feedback',
+  getParentRoute: () => AdminConsoleRoute,
+} as any)
 const AdminConsoleSwitchesRoute = AdminConsoleSwitchesRouteImport.update({
   id: '/switches',
   path: '/switches',
@@ -317,6 +329,7 @@ const AdminConsoleUsersUserIdRoute = AdminConsoleUsersUserIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/brand': typeof BrandRoute
+  '/pricing': typeof PricingRoute
   '/recover': typeof RecoverRoute
   '/signin': typeof SigninRoute
   '/approvals': typeof AppApprovalsRoute
@@ -349,6 +362,7 @@ export interface FileRoutesByFullPath {
   '/settings/plan': typeof AppSettingsPlanRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/stocks/$symbol': typeof AppStocksSymbolRoute
+  '/admin/feedback': typeof AdminConsoleFeedbackRoute
   '/admin/switches': typeof AdminConsoleSwitchesRoute
   '/activity/': typeof AppActivityIndexRoute
   '/agents/': typeof AppAgentsIndexRoute
@@ -368,6 +382,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/brand': typeof BrandRoute
+  '/pricing': typeof PricingRoute
   '/recover': typeof RecoverRoute
   '/signin': typeof SigninRoute
   '/approvals': typeof AppApprovalsRoute
@@ -398,6 +413,7 @@ export interface FileRoutesByTo {
   '/settings/plan': typeof AppSettingsPlanRoute
   '/settings/security': typeof AppSettingsSecurityRoute
   '/stocks/$symbol': typeof AppStocksSymbolRoute
+  '/admin/feedback': typeof AdminConsoleFeedbackRoute
   '/admin/switches': typeof AdminConsoleSwitchesRoute
   '/activity': typeof AppActivityIndexRoute
   '/agents': typeof AppAgentsIndexRoute
@@ -419,6 +435,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/brand': typeof BrandRoute
+  '/pricing': typeof PricingRoute
   '/recover': typeof RecoverRoute
   '/signin': typeof SigninRoute
   '/_app/approvals': typeof AppApprovalsRoute
@@ -451,6 +468,7 @@ export interface FileRoutesById {
   '/_app/settings_/plan': typeof AppSettingsPlanRoute
   '/_app/settings_/security': typeof AppSettingsSecurityRoute
   '/_app/stocks/$symbol': typeof AppStocksSymbolRoute
+  '/admin/_console/feedback': typeof AdminConsoleFeedbackRoute
   '/admin/_console/switches': typeof AdminConsoleSwitchesRoute
   '/_app/activity/': typeof AppActivityIndexRoute
   '/_app/agents/': typeof AppAgentsIndexRoute
@@ -472,6 +490,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/brand'
+    | '/pricing'
     | '/recover'
     | '/signin'
     | '/approvals'
@@ -504,6 +523,7 @@ export interface FileRouteTypes {
     | '/settings/plan'
     | '/settings/security'
     | '/stocks/$symbol'
+    | '/admin/feedback'
     | '/admin/switches'
     | '/activity/'
     | '/agents/'
@@ -523,6 +543,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/brand'
+    | '/pricing'
     | '/recover'
     | '/signin'
     | '/approvals'
@@ -553,6 +574,7 @@ export interface FileRouteTypes {
     | '/settings/plan'
     | '/settings/security'
     | '/stocks/$symbol'
+    | '/admin/feedback'
     | '/admin/switches'
     | '/activity'
     | '/agents'
@@ -573,6 +595,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/brand'
+    | '/pricing'
     | '/recover'
     | '/signin'
     | '/_app/approvals'
@@ -605,6 +628,7 @@ export interface FileRouteTypes {
     | '/_app/settings_/plan'
     | '/_app/settings_/security'
     | '/_app/stocks/$symbol'
+    | '/admin/_console/feedback'
     | '/admin/_console/switches'
     | '/_app/activity/'
     | '/_app/agents/'
@@ -626,6 +650,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   BrandRoute: typeof BrandRoute
+  PricingRoute: typeof PricingRoute
   RecoverRoute: typeof RecoverRoute
   SigninRoute: typeof SigninRoute
   AdminConsoleRoute: typeof AdminConsoleRouteWithChildren
@@ -665,6 +690,13 @@ declare module '@tanstack/react-router' {
       path: '/brand'
       fullPath: '/brand'
       preLoaderRoute: typeof BrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/recover': {
@@ -926,6 +958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStocksSymbolRouteImport
       parentRoute: typeof AppRoute
     }
+    '/admin/_console/feedback': {
+      id: '/admin/_console/feedback'
+      path: '/feedback'
+      fullPath: '/admin/feedback'
+      preLoaderRoute: typeof AdminConsoleFeedbackRouteImport
+      parentRoute: typeof AdminConsoleRoute
+    }
     '/admin/_console/switches': {
       id: '/admin/_console/switches'
       path: '/switches'
@@ -1074,12 +1113,14 @@ const AppRouteChildren: AppRouteChildren = {
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface AdminConsoleRouteChildren {
+  AdminConsoleFeedbackRoute: typeof AdminConsoleFeedbackRoute
   AdminConsoleSwitchesRoute: typeof AdminConsoleSwitchesRoute
   AdminConsoleUsersUserIdRoute: typeof AdminConsoleUsersUserIdRoute
   AdminConsoleUsersIndexRoute: typeof AdminConsoleUsersIndexRoute
 }
 
 const AdminConsoleRouteChildren: AdminConsoleRouteChildren = {
+  AdminConsoleFeedbackRoute: AdminConsoleFeedbackRoute,
   AdminConsoleSwitchesRoute: AdminConsoleSwitchesRoute,
   AdminConsoleUsersUserIdRoute: AdminConsoleUsersUserIdRoute,
   AdminConsoleUsersIndexRoute: AdminConsoleUsersIndexRoute,
@@ -1093,6 +1134,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   BrandRoute: BrandRoute,
+  PricingRoute: PricingRoute,
   RecoverRoute: RecoverRoute,
   SigninRoute: SigninRoute,
   AdminConsoleRoute: AdminConsoleRouteWithChildren,

@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
-import {Judge} from "../../src/lib/Judge.sol";
-import {Outcome} from "../../src/lib/Outcome.sol";
-import {Prices} from "../../src/lib/Prices.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
+import {Moves} from "../../src/core/libraries/Moves.sol";
+import {Prices} from "../../src/core/libraries/Prices.sol";
+import {Value} from "../../src/core/libraries/Value.sol";
+import {Outcome} from "../../src/interfaces/types/Outcome.sol";
 
 /// @notice `Catalog`'s readers as external functions, over a published catalog.
 contract CatalogHarness {
     function header(address catalog) external view returns (Catalog.Header memory) {
         return Catalog.header(catalog);
+    }
+
+    function feeSettings(address catalog) external view returns (bytes memory) {
+        Catalog.Header memory header = Catalog.header(catalog);
+        return Catalog.read(catalog, header.feeSettingsAt, header.feeSettingsLength);
     }
 
     function asset(address catalog, uint256 index) external view returns (Catalog.Entry memory) {
@@ -33,6 +39,18 @@ contract CatalogHarness {
 contract AgentConfigHarness {
     function pack(bytes calldata initData) external pure returns (bytes memory packed) {
         (packed,) = AgentConfig.pack(initData);
+    }
+
+    function termsHash(bytes memory packed) external pure returns (bytes32) {
+        return AgentConfig.termsHash(packed);
+    }
+
+    function assetAt(bytes memory packed, uint256 i) external pure returns (uint256) {
+        return AgentConfig.assetAt(packed, i);
+    }
+
+    function tradable(bytes memory packed) external pure returns (uint256) {
+        return AgentConfig.tradable(packed);
     }
 
     function read(bytes calldata initData)
@@ -66,6 +84,11 @@ contract AgentConfigHarness {
         );
     }
 
+    function lane(bytes calldata initData) external pure returns (uint256) {
+        (bytes memory packed,) = AgentConfig.pack(initData);
+        return AgentConfig.lane(packed);
+    }
+
     function lists(bytes calldata initData)
         external
         pure
@@ -96,18 +119,18 @@ contract AgentConfigHarness {
     }
 }
 
-/// @notice `Judge` as external functions, so its reverts can be expected.
-contract JudgeHarness {
-    function checkMoves(Judge.Input memory input) external pure returns (uint256 moved, bool priced) {
-        return Judge.checkMoves(input);
+/// @notice `Moves` and `Value` as external functions, so its reverts can be expected.
+contract MovesHarness {
+    function checkMoves(Moves.Input memory input) external pure returns (uint256 moved, bool priced) {
+        return Moves.check(input);
     }
 
-    function value(Judge.Input memory input, bool priced) external pure returns (Outcome memory) {
-        return Judge.value(input, priced);
+    function value(Moves.Input memory input, bool priced) external pure returns (Outcome memory) {
+        return Value.outcomeOf(input, priced);
     }
 
-    function needsPrice(Judge.Input memory input, Judge.Asset memory asset) external pure returns (bool) {
-        return Judge.needsPrice(input, asset);
+    function needsPrice(Moves.Input memory input, Moves.Asset memory asset) external pure returns (bool) {
+        return Moves.needsPrice(input, asset);
     }
 }
 

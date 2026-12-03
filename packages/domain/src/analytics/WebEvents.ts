@@ -24,6 +24,12 @@ export const WEB_EVENTS = [
   /** A logo file saved from the brand page, by its file (`bluechip-mark.svg`). */
   Schema.TaggedStruct("brand_file_downloaded", { file: Schema.String }),
   Schema.TaggedStruct("signup_started", {}),
+  // Plans: the public pricing page looked at (the plan page is `plan_viewed`), a purchase begun before Face ID.
+  Schema.TaggedStruct("pricing_viewed", { from: Schema.String }),
+  Schema.TaggedStruct("checkout_started", {
+    plan: Schema.Literals(["plus", "pro"]),
+    period: Schema.Literals(["month", "year"])
+  }),
   Schema.TaggedStruct("passkey_prompt_failed", {
     step: Schema.Literals(["create", "get"]),
     reason: Schema.Literals(["cancelled", "not_allowed", "timeout", "unsupported"])

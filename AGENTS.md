@@ -12,7 +12,7 @@ file before changing anything, then load the [skills](#skills) that match the ta
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
 5. [Domain guides](#domain-guides): trades and intents, units, venues and routes, gas and sending, lanes, the chain
    watch, the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the
-   contracts, automations, plans, limits and switches, notifications, telemetry, product analytics
+   contracts, automations, plans, limits and switches, notifications, feedback, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -48,11 +48,11 @@ more detail:
   the app share.
 - **`packages/chain`**: `ChainClient` (viem); each network's `Deployment` (`deployments/`: USDC, EntryPoint, the
   exchange, every stock with its pool and its price (a Chainlink feed or an `IPriceSource`), each token's and feed's
-  decimals, bluechip's contracts, the explorer; `local` is Base's, `sepolia` paper's), read through `ChainDeployment`
+  decimals, bluechip's contracts, the fee its catalog lists, the explorer; `local` is Base's, `sepolia` paper's), read through `ChainDeployment`
   (from `NETWORK`), never module constants; the units at the chain's edge (`Units.ts`); shared ABIs; the account's
   owners and recovery sessions (`account/`); the exchange's candidate routes, the aggregators' calldata checks, route
-  gas shapes, fills and prices (`market/`); in `policies/`, each network's catalog built from its deployment
-  (`CatalogConfig.ts`: `catalogInit`, its address `catalogOf`), an agent's `TradeGuard` configuration from its spec
+  gas shapes, fills, prices and the fee's call (`feeCall`) (`market/`); in `policies/`, each network's catalog built from its deployment
+  (`CatalogConfig.ts`: `catalogInit`, its address `catalogOf`), an agent's `TradeGuard` configuration from its spec and lane
   (`AgentConfig.ts`: `agentInit`, `packAgentConfig`, `agentConfigPointer`), the rules' encodings (`Rules.ts`),
   sessions, simulation, refusals and usage; Circle's paymaster (`gas/`); `DevChain` cheatcodes for the local fork.
 - **`packages/devnet`**: Effect services over Anvil (`Anvil`, failing `DevnetError`). It starts from a state captured
@@ -88,11 +88,13 @@ more detail:
   them; the PNGs are committed).
 - **`apps/e2e`**: the web app in Chromium against the real server and its own devnet, with a virtual passkey
   authenticator (`pnpm test:e2e`, see its README and [below](#chain-and-browser-suites)).
-- **`contracts/`**: `TradeGuard` (an agent's session's policy in both slots, Smart Sessions' validation and
-  `SessionHook`'s execution: [the contracts](#the-contracts)), `Catalogs` (where each chain's catalog is published),
-  the venue adapters (`src/venues/`), `StandardRules` (the rules, `src/rules/`), `RecoveryDelayPolicy` (a recovery
-  key's owner changes wait 48 hours) and Namera v2 policies, all deployed by CREATE2 at the same address everywhere
-  (`script/config/Contracts.sol`), labels `v1` until Base mainnet. Paper money's exchange, feeds and tokens are in
+- **`contracts/`**: the audited core in `src/core/` (`TradeGuard`, an agent's session's policy in both slots, Smart
+  Sessions' validation and `SessionHook`'s execution: [the contracts](#the-contracts); `Catalogs`, where each chain's
+  catalog is published; their libraries in `src/core/libraries/`), the seams in `src/interfaces/`, and the plug-ins:
+  venue adapters (`src/venues/`), the fee schedule (`src/fees/BpsFee`), `StandardRules` (`src/rules/`, its rules in
+  `src/rules/standard/`); `RecoveryDelayPolicy` (`src/recovery/`, a recovery key's owner changes wait 48 hours) and
+  Namera v2 policies. The core never imports a plug-in. All are deployed by CREATE2 at the same address everywhere
+  (`script/config/Contracts.sol`), labels `v0` until the external audit, then `v1`. Paper money's exchange, feeds and tokens are in
   `src/paper/`. `contracts build` writes their addresses and ABIs to `packages/chain/src/policies/Deployed.ts`.
   `test/vectors.json` is a frozen fixture of the rules' behaviour and `test/encodings.json` the catalogs' and agents'
   configurations as they're signed, which `packages/chain`'s encoders must match. A change to their bytecode moves
@@ -184,7 +186,8 @@ For reviewing the UI: `pnpm dev:preview` runs only the web app and opens `/home?
 `?preview=newPerson`, `typical`, `heavy`; `?preview=off` leaves it) the app talks to a mock of `BluechipApi` served in
 the browser from a made-up world (`apps/web/src/preview/`: the cast of each scenario in `world/cast.ts`, a slice per
 area in `world/`, the mock's handlers in `server/`), with fake Face ID. The god mode panel (the pill in the corner, or
-⌘.) switches the account, puts agents, trades, automations, chats and the account in any state, and slows, hangs or
+⌘.) switches the account, puts agents (on an earlier rules engine too), trades, automations, chats, the plan paid for
+and its payments, and the account in any state, and slows, hangs or
 breaks any area's requests. Only `client.tsx` loads it, in development (`pnpm lint` fails on any other import of
 `preview/`), so it never ships. Tests in `apps/web/test/unit/preview/` decode every mocked answer with the real API: a
 change to the API that the mock doesn't follow fails them.
@@ -304,7 +307,7 @@ never imports features. When a screen shows another feature's piece, its route c
 a prop (the agent page's trade and activity sections, the app frame's sidebar and notifications).
 
 Every route names its page in `head()` with `pageHead` (`lib/seo/`): `Portfolio | bluechip`, a public page's canonical
-URL and its social image. Only production's public pages (landing, help, legal) are indexed; signed-in pages, paper
+URL and its social image. Only production's public pages (landing, pricing, help, legal) are indexed; signed-in pages, paper
 money and local are `noindex`. The build's network (`VITE_NETWORK`, `VITE_SITE_URL` for another origin) decides
 `robots.txt`, `manifest.webmanifest` and production's `sitemap.xml`, written by the Vite config's
 `bluechip:crawler-files` plugin (and served by `vite dev`) with the files for agents (`lib/seo/llms.ts`): `llms.txt`,
@@ -313,7 +316,7 @@ linked from its head (`pageHead({ markdown: true })`). The help center (`feature
 `content/help/*.md` at `/help/<slug>`, its sections anchored as the assistant cites them (`anchorOf`), dated from git.
 
 The web app ships as static files: `pnpm --filter @bluechip/web build` (production's settings from
-`deploy/.env.production`, or `--mode paper` for `deploy/.env.paper`) prerenders the public pages (`/`, `/help`,
+`deploy/.env.production`, or `--mode paper` for `deploy/.env.paper`) prerenders the public pages (`/`, `/pricing`, `/help`,
 `/help/*`, `/legal/*`) to `dist/client/**/index.html` with their head, and writes `dist/client/_shell.html`, the SPA
 shell (the root's `noindex` tags) for every other path. A new public page goes in `pages` in
 `apps/web/vite.config.ts`. Serve `dist/client` with Caddy (the image's is `apps/web/Caddyfile`); the server has its
@@ -336,7 +339,7 @@ Paper's site can add `header X-Robots-Tag "noindex, nofollow"` for crawlers that
 feature): a `Context.Service` is a port, a `Layer` its adapter.
 
 - `modules/<feature>/`: one folder per feature: `accounts`, `activity`, `admin`, `agents`, `analytics`, `assistant`,
-  `audit`, `auth`, `automations`, `chainwatch`, `channels`, `dev`, `events`, `exports`, `faucet`, `funding`, `gas`,
+  `audit`, `auth`, `automations`, `chainwatch`, `channels`, `dev`, `events`, `exports`, `faucet`, `feedback`, `funding`, `gas`,
   `history`, `intents`, `journal`, `knowledge`, `ledger`, `market`, `memory`, `notifications`, `paper`, `performance`,
   `plans`, `policies` (saved templates), `portfolio`, `push`, `recovery`, `routing`, `rpc`, `sending`, `signing`,
   `system`, `telemetry`, `trading`. Each holds its services (`Agents.ts`, `AgentSessions.ts`), its HTTP handlers
@@ -410,6 +413,13 @@ decided and how it ended.
   operation holds under its first intent; one you signed (your trades, a withdrawal) under its signing request, as it is
   sent, whatever the agents hold (`force`), so their lanes wait for it.
 
+- Every trade pays bluechip's fee (`packages/domain/src/trading/Fees.ts`): the plan's `trading.feeBps`, capped at the
+  catalog's maximum (`Entitlements.feeBps`), in one `feeCall` to the deployment's recipient, the operation's last
+  call. A buy pays it from its amount (`routedAmounts`: "$50 of Nvidia" spends $50, fee included), a sale on its route's
+  minimum out, a switch on its value from cash; an operation of several trades pays only on its larger side, as the
+  guard measures it (`legFees`). Each trade keeps its share (`trades.bluechip_fee`, `fee_bps`, the route plan's `fee`):
+  in a buy's cost basis and off a sale's proceeds in the ledger, expected by reconciliation, never read as a fill.
+
 Never send money any other way; new sources (the assistant, automations, chat platforms, MCP) create intents through
 `Intents`.
 
@@ -466,7 +476,7 @@ against the month; an agent's `trade` follows your gas setting (`payerFor`):
 | `sponsoredOnly`                | Sponsored only: once the budget is spent, trades wait as `sponsoredGas`        |
 
 - **Sponsored** means bluechip's bundler sponsorship (`GAS_SPONSORSHIP`, Alchemy's Gas Manager) within the plan's
-  month (`gas.sponsoredUsdPerMonth`, $2 on free) and everyone's day (`SPONSORED_GAS_USD_DAY`), and only while the
+  month (`gas.sponsoredUsdPerMonth`, $1 on free) and everyone's day (`SPONSORED_GAS_USD_DAY`), and only while the
   `sponsorship` switch is on. `decide` locks the user's row, adds the live holds (`gas_reservations`, the most an
   operation can cost) and holds the operation's; `record(tx, paid)` books the true cost on the `gas.sponsoredUsd` or
   `gas.usdcUsd` meter and writes `GasPaid`. The modes a plan offers are `gas.modes`; `GET`/`PUT /api/gas` read and
@@ -502,7 +512,8 @@ against the month; an agent's `trade` follows your gas setting (`payerFor`):
 
 Every agent has a **lane**: a number given at creation (`max + 1` in its account, never given again), which is the
 nonce key of its operations (the agent's signer runs on it), so two agents of one account send at once without colliding on a
-nonce. The desk is per `account:lane` (`deskOf`; `owner` for your own trades); the chain watch, sessions and
+nonce. The lane is in the agent's configuration (`SessionAgent`: its `agentKey` and lane), and `TradeGuard` refuses an
+operation whose nonce key ends with another lane, so one agent's key can't take another's sequence. The desk is per `account:lane` (`deskOf`; `owner` for your own trades); the chain watch, sessions and
 `agentKey` (the usage key every session of one agent shares) stay per agent. Alchemy's bundler holds at most 4
 operations of an unstaked sender, which `Sender` enforces per account.
 
@@ -515,7 +526,9 @@ is written once each through `ChainFacts`, as a `chain_events` row (partitioned 
 - **`Receipts.await(userOpHash)`**: our own operations, by hash: the bundler's receipt, then the bundle's for its price,
   L1 fee and calldata (`UserOperationIncluded`).
 - **`ChainWatch`**: a `control` singleton holding one WebSocket (`BASE_WS_URL`): USDC `Transfer` logs to the accounts'
-  addresses (`CHUNK_SIZE` a subscription) and `RecoveryDelayPolicy`'s events. USDC from outside bluechip
+  addresses, every listed stock's transfers into and out of them (`ChainFacts.stockTransfer`, `TransferSeen` in
+  shares, so reconciliation finds a stock moved outside bluechip within a minute), `CHUNK_SIZE` accounts a subscription,
+  and `RecoveryDelayPolicy`'s events. USDC from outside bluechip
   (`isOwnCounterparty`, and not the account's own operation) is also `DepositReceived`. A session subscribes, then
   backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; every 30 s it sweeps the blocks since its
   cursors the same way and moves them only over what a sweep read; new accounts join within seconds; a removed
@@ -592,12 +605,20 @@ a trade"), never policy. Its definition is an `AgentSpec`
 by simulating it as the agent (`simulateAsAgent` in `packages/chain/src/policies/`) and reading the chain's answer;
 never write a TypeScript copy of a contract's rule.
 
-Every session of one agent (its lock, each change, each renewal with a new key) carries the same `agentKey(agentId)`
+Every session of one agent (its lock, each change, each renewal) carries the same `agentKey(agentId)`
 (`packages/chain/src/policies/Session.ts`): `TradeGuard` keys the day's cash by it, `StandardRules` its rules'
 state, and Namera its trade count and gas budget (`usageKey`), so a renewal keeps what the agent spent and traded
 today. Removing
 an agent deletes its automations and its expiry pauses them, in the transaction of the agent's change
 (`AgentStore.save`).
+
+**Sessions bluechip didn't make.** Smart Sessions holds an account's sessions by permission id, and an app or a key
+other than bluechip's can enable one. `ForeignSessions` (`apps/server/src/modules/agents/`) reads every account's
+(`Grant.list`) once a day (`ForeignSessionsCron`, 05:00 UTC) and compares them with the ones bluechip made: its agents'
+(`agent_sessions.permission_id`), the recovery key's and the guard's (rebuilt with `RecoveryOperations.sessions`).
+One it didn't make is told once (`ForeignSessionFound`, the `foreignSession` security notification) and listed
+(`foreign_sessions`, `GET /api/agents/foreign-sessions`) until the account no longer holds it; Remove all agents removes
+them too, by permission id (`removeSessionCalls`), never the recovery or guard sessions.
 
 Every session records the contracts it was locked with (`agent_sessions`: `contracts_version`, `trade_guard`,
 `standard_rules`, `session_hook`; `SessionContracts`, read with `contractsOf`), and everything read about it goes there,
@@ -608,15 +629,25 @@ deployment lists its contract versions by label (`Deployment.contracts`: `curren
 
 **Moving agents to new contracts.** The guard and its plug-ins are immutable, so a new version is new addresses (a
 `versions` entry, then `current`), and an agent moves only when its owner signs a new session: its next change or
-renewal compiles against `current`, swapping the guard in both slots. Until then the agent reports
-`upgrade: { from, to }` and the change review says "Moves it to the latest rules engine". A new guard starts with empty
-ledgers, so a move waits for the next UTC day once the agent has spent today (`Conflict` `upgradeWaitsForTomorrow`,
-checked when the change or renewal is prepared and again when it is sent), and the weekly loss ledger (`slippageBudget`)
-starts over with the owner's signature. A later guard can read its predecessor's ledgers if that's ever wanted.
+renewal compiles against `current`, swapping the guard in both slots: a change or renewal is one update of the session in force (`changeCalls`, Namera's
+`Grant.updateCalls`), the same key and permission, removing the old guard's policies and adding the new ones, and a
+renewal moves its window 90 days (an expired one too), so the agent never has two guards to spend on. Until then the agent reports `upgrade: { from, to }`, the agents page offers
+"A newer rules engine is available" (`POST /api/agents/upgrade`, `AgentUpgrades`: every active agent behind, up to
+`MAX_AGENTS_UPGRADED`, its rules, key and end unchanged, in one owner operation for one Face ID, never counted against
+`sessions.installsPerMonth`), and the change review says "Moves it to the latest rules engine". The contracts carry an
+agent's ledgers to the release it moves to: the configuration's `carry` (never packed) names the release it leaves
+(its guard, hook and which of its rule sets fills which), and when the execution slot is configured the new guard takes
+today's cash from the old one (`IGuardLedger.spent`) and each rule set its ledgers (`IRuleSet.carry`: the slippage
+budget decayed to now, each token's units today), keeping the larger (an answer past a ledger's 128 bits counts as the
+most it holds), so a hostile or wrong source only makes the agent stricter. The server records the release a session
+moved its agent from (`agent_sessions.moved_from_*`, `SessionContracts.movedFrom`, set by `nextContracts`), and every
+later session on the same release keeps it, so its policies compile exactly as installed (Namera removes a policy only
+by an exact match) and carrying again only keeps the larger. A move lands as the agent's change (`AgentChanged`), and
+counts `bluechip.agents.moved` and `agent_moved`. Sessions on contracts before `v0` are never moved.
 
 To add a policy:
 
-1. **Contract.** A rule is a library in `contracts/src/rules/` with its settings, a `check` over the operation's
+1. **Contract.** A rule is a library in `contracts/src/rules/standard/` with its settings, a `check` over the operation's
    `Outcome` (USD × 1e18) and its own errors; `StandardRules` gives it a kind in its encoding, a case in `validate`
    (its settings' range, what it needs and whether it bounds loss) and one in `check`, with Foundry tests and a gas
    check. A different family of rules can be a rule set of its own (`IRuleSet`), named in an agent's configuration
@@ -638,16 +669,26 @@ To add a policy:
 
 ### The contracts
 
-An agent's onchain limits are one contract, `TradeGuard` (`contracts/src/`), installed in both of its session's slots
-with one configuration: Smart Sessions runs `checkUserOpPolicy` before the operation (a refusal fails validation, so
-the bundler drops it at no cost) and `SessionHook` runs `preCheck` and `postCheck` around its calls. It has no owner
-and no admin key. Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
+An agent's onchain limits are one contract, `TradeGuard` (`contracts/src/core/`), installed in both of its session's
+slots with one configuration: Smart Sessions runs `checkUserOpPolicy` before the operation (a refusal fails
+validation, so the bundler drops it at no cost) and `SessionHook` runs `preCheck` and `postCheck` around its calls. It
+has no owner and no admin key. The guard is orchestration over its libraries (`core/libraries/`: `Calls` for the price
+updates and fee around the legs, `Legs`, `Allowances`, `Moves`, `Value`, `CashLedger`), and two modules fixed in its
+constructor, audited with it and never replaceable on their own (a new module is a new guard): `AgentConfigs`
+(configure time only: checks a configuration against its catalog and rule sets and stores it, content-addressed; the
+guard keeps only the pointers it returns) and `Pricing` (after the calls, by `STATICCALL`: the sequencer, cash's price
+and the quotes the outcome needs). Each keeps 2 KB of EIP-170's 24,576 bytes free (`test/unit/script/Sizes.t.sol`: at
+most 22,528). Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
 account's owner signs:
 
-- **A catalog** (`lib/Catalog.sol`, published once through `Catalogs.publish`, content-addressed): one chain's cash
-  token (optionally priced), its sequencer feed and grace, up to 255 assets (token, decimals, price kind `UNPRICED`,
-  `CHAINLINK` or `SOURCE`, market hours `ALWAYS` or `US_EQUITY`) and its venues (adapter, target, settings). Listing a
-  stock or a venue, or another chain, is a new catalog.
+- **A catalog** (`core/libraries/Catalog.sol`, `0xC3`, published once through `Catalogs.publish`, content-addressed):
+  the chain it's published on (so the same catalog on two chains is two addresses), one cash token (optionally
+  priced), its sequencer feed and grace, up to 65,535 assets (token, decimals, price kind `UNPRICED`, `CHAINLINK` or
+  `SOURCE`, market hours `ALWAYS` or `US_EQUITY`, flags: `CASH_LIKE`, for rule sets, the rest reserved and refused),
+  its venues (adapter, target, settings) and its fee schedule (or none). Every venue adapter, price source and fee
+  schedule must answer ERC-165 for its interface (`InvalidPlugin`), and every rule set when a configuration names it
+  (`NotARuleSet`). Listing a stock or a venue, or another chain, or changing the fee's recipient or maximum, is a new
+  catalog.
 - **A price source** (`IPriceSource`): prices an asset Chainlink doesn't (Pyth, Data Streams, a pool's average). An
   operation may start with its `update` calls: the executor asks `PriceReports` (`modules/market/`, a port with only a
   test layer until a pull oracle is listed, read with `Effect.serviceOption`) for each sourced price the agent reads
@@ -658,36 +699,63 @@ account's owner signs:
   0x (opaque: an agent using them needs a rule that bounds its loss) each take one exact approval (`ApproveCalls`).
 - **A rule set** (`IRuleSet`, `StandardRules`): judges each operation's `Outcome` after the calls; `validate` says what
   its rules need (portfolio scope, prices) and whether they bound loss.
+- **A fee schedule** (`IFeeSchedule`, `fees/BpsFee`): who bluechip's fee pays (`recipient`, read once at publish, never
+  zero) and the most one operation may pay (`maxFee`, from the `Outcome` the rules see). `BpsFee`'s settings are
+  `(recipient, maxBps)`: at most `maxBps` of what was traded (the cash a buy spends or a sale brings, the value a
+  switch sells), 50 on paper, local and Base (`Deployment.fee`; Base's recipient is a placeholder until mainnet's
+  Safe). The plan's rate is the server's, up to it.
 
-An **agent's configuration** (`lib/AgentConfig.sol`, signed at its lock and at each change, content-addressed) names its
-catalog and the assets (up to 32, some tradable) and venues (up to 16) it uses from it, its direction (buy, sell or
-both), its scope (what it trades, or the whole portfolio), how old a price may be, the most legs per operation, the most
-cash per operation and per UTC day, and its rule sets. Values are USD × 1e18; amounts are raw in each token's
-decimals.
+An **agent's configuration** (`core/libraries/AgentConfig.sol`, `0xA3`, signed at its lock and at each change,
+content-addressed) starts with its bindings, whose agent it is (its key, its lane, the hook), then its terms: its
+catalog and the assets (up to 64, some tradable, by two-byte catalog index) and venues (up to 16) it uses from it, its
+direction (buy, sell or both), its scope (what it trades, or the whole portfolio), how old a price may be, the most
+legs per operation, the most cash per operation and per UTC day and its rule sets. `AgentConfigs.termsOf` hashes the
+terms alone: two configurations with the same terms limit their agents the same way. Values are USD × 1e18; amounts
+are raw in each token's decimals.
 
-What the guard keeps whatever an adapter or rule set says: a setup touches the agent's tokens only to approve the leg's
-input, and every allowance it gives (ERC-20's, and those the adapter lists) is used up by the end; only tradable assets
+What the guard keeps whatever an adapter or rule set says: each session runs it after its calls too (validation finds
+this session's own execution slot, `SessionHook`'s `keccak256(abi.encode(id, index))`, holding the same configuration,
+so no session runs the guard's validation without its checks after the calls, and another session of the agent can't
+lend them; the hook is `SessionHook`'s address, fixed in the guard's constructor, and a configuration naming another
+is refused); every operation
+is a batch that reverts as a whole when a call fails; legs' amounts that would overflow fail validation rather than
+revert it; a setup touches the agent's tokens only to approve the leg's input, never calls the agent's rule sets, its
+catalog's fee schedule or its price sources (those are updated only by the operation's leading calls), and every
+allowance it gives (ERC-20's, and those the adapter lists) is used up by the end; only tradable assets
 move, in the agent's direction, against cash or (both ways, priced) each other; cash never leaves for nothing; an
 unpriced asset trades only against cash, all one way, never through an opaque venue; an operation's and a day's cash are
-charged from what was measured; an agent that may sell needs a rule bounding what its sales give away (unit limits, or a
-slippage budget when all it sells is priced), and one with an opaque venue a slippage budget, since a sale brings cash
-in and a fair-price collar judges only one operation; prices are fresh, the sequencer up and US equities closed at the
-weekend. Smart Sessions' fallback action refuses a call whose calldata ends with the account's address (an ERC-2771
+charged from what was measured, a fee always counting against the day (a sale's proceeds never hide it, and an
+operation that moves no asset may pay none); an agent that may sell needs a rule bounding what its sales give away (unit limits, or a
+slippage budget when all it sells is priced), and one with an opaque venue a slippage budget (over a window of an hour or more)
+and no tradable unpriced asset, since a sale brings cash in, a fair-price collar judges only one operation and an
+unpriced move leaves the outcome unpriced; the prices of what moves are fresh, the sequencer up and US
+equities closed at the weekend (an asset the operation doesn't move is valued at its last price however old, so one
+late feed doesn't stop the portfolio; one with no price at all still refuses); the operation's nonce key is the
+agent's lane. The fee: at most one call, the operation's last, after a leg, exactly `cash.transfer(recipient, amount)`
+in a batch that reverts on a failing call; the most per operation and the day count it, the rules judge the trade with
+it added back (never "lost"), and it is within the schedule's `maxFee` and `MAX_FEE_BPS` (1%) of what was traded,
+whatever the schedule says (`OverFee`). Smart Sessions' fallback action refuses a call whose calldata ends with the account's address (an ERC-2771
 sender, to it): a venue whose calls do needs an explicit action in the session.
 
 To add:
 
-1. **A venue.** An adapter in `contracts/src/venues/` (its call library in `src/lib/calls/`, reading calldata as the
+1. **A venue.** An adapter in `contracts/src/venues/` (its call library in `src/venues/calls/`, reading calldata as the
    venue's ABI decoder would, failing rather than reverting) with its tests in `test/unit/venues/` and
-   `test/unit/calls/`, a fork test of a real route (`test/fork/`), then a catalog listing it. `TradeGuard` doesn't
+   `test/unit/venues/calls/`, a fork test of a real route (`test/fork/`), then a catalog listing it. `TradeGuard` doesn't
    change.
 2. **A price source.** An `IPriceSource` (USD × 1e18 per whole token, when it was updated, whether its market is open),
    given as the stock's `price: { source }` in the deployment, which the catalog lists as `SOURCE`; reference prices
    read it (`readPrices`), and a closed market reads as paused. A source that needs signed reports needs its
-   `PriceReports` adapter.
+   `PriceReports` adapter. The agent writes the reports its operation posts and is judged at the price the source then
+   answers, so a source must refuse a report older than the one it holds, never read a price the operation can move
+   (a pool's spot price, a short average), and, for a pull oracle, agree with a second source within a bound
+   (`IPriceSource`'s NatSpec).
 3. **A stock, or a chain.** A new catalog (`PaperDeploy` publishes paper's, which `contracts record` writes to
    `Sepolia.ts`; `Catalogs.addressOf` says where a catalog is). Agents move to it by their owner's change.
 4. **A rule.** As [agents and rules](#agents-and-rules) says.
+5. **A fee schedule.** An `IFeeSchedule` in `contracts/src/fees/` (a `view`, ownerless contract whose `recipient`
+   refuses settings it doesn't read), its address in `script/config/Contracts.sol`, tests beside `BpsFee`'s, then a
+   catalog listing it (`Deployment.fee`, `catalogInit`). The guard's ceiling holds whatever it answers.
 
 ### Automations
 
@@ -725,8 +793,9 @@ To add a trigger, condition or action:
 
 ### Plans, limits and switches
 
-A user's entitlements are their plan version's (`FREE_PLAN`, versioned data in `packages/domain/src/plans/`) with
-their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
+A user's entitlements are their plan version's (`free`, `plus` or `pro`: `FREE_PLAN`, `PLUS_PLAN`, `PRO_PLAN`,
+versioned data in `packages/domain/src/plans/`, each entitlement's value per plan in `ENTITLEMENTS`; an assignment past
+its `until` lapses to free, deleting and pausing nothing) with their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
 A flag is required where its feature starts (`requireFlag`: a plan without Telegram gets no link code). A count is
 checked where its thing is made (`check`, inside the creating transaction with the user's row locked); a
 meter is consumed atomically (`consume`: a `usage_events` row, a UUIDv5 of user, meter and fact, and its
@@ -741,26 +810,38 @@ only look.
 Where each limit is checked (`ENTITLEMENTS` in `packages/domain/src/plans/Entitlements.ts` lists them all, with the free
 plan's values):
 
-| Limit                       | Checked in                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `agents.max`                | `AgentStore.create`, in its transaction                                                       |
-| `automations.maxActive`     | `Automations.create` and `resume`                                                             |
-| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)         |
-| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip      |
-| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                         |
-| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals |
-| `exports.perMonth`          | `Exports.create`                                                                              |
-| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                             |
-| `assistant.usdPerDay`       | `Budgets`                                                                                     |
-| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)            |
-| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                |
-| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                           |
-| `history.chatRetentionDays` | `History`: older chats are deleted                                                            |
+| Limit                       | Checked in                                                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agents.max`                | `AgentStore.create`, in its transaction                                                                                                    |
+| `automations.maxActive`     | `Automations.create` and `resume`                                                                                                          |
+| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)                                                      |
+| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip; never an action that only sells (`isProtective`) |
+| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                                                                      |
+| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals or updates                                   |
+| `exports.perMonth`          | `Exports.create`                                                                                                                           |
+| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                                                                          |
+| `assistant.usdPerDay`       | `Budgets`                                                                                                                                  |
+| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)                                                         |
+| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                                                             |
+| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                                                                        |
+| `history.chatRetentionDays` | `History`: older chats are deleted                                                                                                         |
 
 Your own trades are never metered. A refusal reaches the person as one notice wherever it was refused
 (`LimitNotice`, worded in `apps/web/src/lib/limitWords.ts`), and a trade it stops is a `Limited` decision, never a
 failure. `GET /api/plan` serves the plan page: what the plan includes, the usage of each meter and the overrides in
 force.
+
+**Paying for a plan** (`modules/billing/`, `packages/domain/src/billing/`): prepaid in USDC from the account to the
+treasury Safe (the deployment's fee recipient), a month or a year (`PRICES`), with one Face ID and sponsored gas; no
+automatic renewal and no trial. `Payments.checkout` prices it with the domain's `termOf` (a new plan from now; the same
+plan again after the current one; a larger plan from now with the unused share of the smaller one credited; a smaller
+one after the larger ends) and prepares the transfer, idempotent by request id; `confirm` sends it, and its receipt
+decides: exactly its amount reached the treasury, so it is paid (`billing_payments`) and its plan assigned
+(`user_plans`, source `billing`, from its start to its end, an assignment that hasn't started waiting), with `PlanPaid`
+and an audit entry; otherwise it failed and nothing changed. `Reminders` tell the last paid plan's end a week and a day
+before, and once it has ended (`planEnding`, `planEnded`, `plan_lapsed`); a lapsed plan is free, deleting and pausing
+nothing. Admins give a plan until a date with a reason. The assistant runs on the plan's model (`assistant.model`: Haiku on Free, Sonnet on Plus and Pro); its side tasks
+(titles, memory notes, summaries, judgments) always run on the small one.
 
 **Exports** (`modules/exports/`): `Exports.create` is idempotent by request id, counts `exports.perMonth`, builds trades,
 transfers, realised profit for a tax year or the audit log as CSV or JSON, writes it to object storage and links it
@@ -826,6 +907,26 @@ To add a chat platform (Slack, Discord):
 3. **Tests.** Conversations on `ChatTest` with the platform's capabilities (as `TelegramTest` in `TestServer.ts`,
    through `TestTelegram`), and the transport against an in-process API (as `BotApiTest`). Tests never reach the
    platform; a live probe goes in `research/scratchpad/` and is deleted after.
+
+### Feedback
+
+What went wrong, was confusing or missing, or went well reaches bluechip's team as feedback
+(`packages/domain/src/feedback/`, `apps/server/src/modules/feedback/`, `FeedbackInbox`), stored once with what it was
+about (a conversation and answer, a trade, an agent, a tool call), where it was seen and what bluechip knew (the
+release, the trace, the PostHog replay session, the model, the failure):
+
+- **Users**: `POST /api/feedback` from the app (Feedback in the sidebar and ⌘K, thumbs under every answer, the
+  dialog in `features/feedback/`, opened through `feedbackDialogAtom`) and `/feedback` in Telegram; a request id makes a
+  repeat the same feedback.
+- **The assistant**: its `reportProblem` tool, when a tool fails, answers wrongly or can't do what was asked; a report
+  written after untrusted text says so.
+- **bluechip itself**: a tool call that fails with anything but its own `ToolProblem` (parameters that don't decode, a
+  defect) and a turn the model can't finish, once an hour each (`Assistant`).
+
+Each source is capped per account a day (50 from a user, 10 from the assistant, 20 of bluechip's own), and writes
+`FeedbackGiven`, `bluechip.feedback` and `feedback_given`. Admins and support read it in the console's Feedback page
+(`GET /api/admin/feedback`); only admins move it on. A new place to ask for feedback opens the same dialog with what
+it is about; never a form of its own.
 
 ### Telemetry (Axiom)
 

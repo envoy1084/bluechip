@@ -192,6 +192,25 @@ export const TransferId = typeId("transfer").pipe(
 export type TransferId = typeof TransferId.Type
 
 /**
+ * A payment for a plan.
+ *
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export const PaymentId = typeId("payment").pipe(
+  Schema.brand("PaymentId"),
+  Schema.annotate({ identifier: "@bluechip/domain/Ids/PaymentId" })
+)
+
+/**
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export type PaymentId = typeof PaymentId.Type
+
+/**
  * A prepared owner operation waiting for the user's passkey.
  *
  * @stability unstable
@@ -609,6 +628,25 @@ export const EventId = Schema.String.check(Schema.isUUID()).pipe(
  * @since 0.0.0
  */
 export type EventId = typeof EventId.Type
+
+/**
+ * Feedback: what a user, the assistant or bluechip itself reported as wrong, confusing, missing or good.
+ *
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export const FeedbackId = typeId("feedback").pipe(
+  Schema.brand("FeedbackId"),
+  Schema.annotate({ identifier: "@bluechip/domain/Ids/FeedbackId" })
+)
+
+/**
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export type FeedbackId = typeof FeedbackId.Type
 
 /**
  * An export of your history (trades, transfers, realised profit by tax year).

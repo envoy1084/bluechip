@@ -7,9 +7,11 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {PaperListing} from "../../script/config/PaperListing.sol";
 import {PaperExchange} from "../../script/lib/PaperExchange.sol";
-import {Catalogs} from "../../src/Catalogs.sol";
-import {TradeGuard} from "../../src/TradeGuard.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {AgentConfigs} from "../../src/core/AgentConfigs.sol";
+import {Catalogs} from "../../src/core/Catalogs.sol";
+import {Pricing} from "../../src/core/Pricing.sol";
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
 import {PaperPaths} from "../../src/paper/PaperPaths.sol";
 import {StandardRules} from "../../src/rules/StandardRules.sol";
@@ -27,6 +29,8 @@ import {ISettler} from "../utils/Venues.sol";
 /// and a 0x sale. The agent trades NVDA, MSTR, AAPL and GOOGL; the account holds $100,000 and 2 AAPL.
 contract PaperTradesTest is PaperTest {
     bytes32 internal constant SESSION = keccak256("paper session");
+    /// @dev The id `SessionHook` gives the session's first execution policy.
+    bytes32 internal constant EXECUTION = keccak256(abi.encode(SESSION, uint256(0)));
 
     TradeGuard internal guard;
     StandardRules internal rules;
@@ -41,14 +45,14 @@ contract PaperTradesTest is PaperTest {
         MintableToken(stock(AAPL)).mint(address(account), 2e8);
 
         Catalogs catalogs = new Catalogs();
-        guard = new TradeGuard(catalogs);
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing(), address(account));
         rules = new StandardRules();
         address[3] memory adapters =
             [address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue())];
         catalog = catalogs.publish(abi.encode(paperCatalog(adapters)));
         vm.prank(multiplexer);
         guard.initializeWithMultiplexer(address(account), SESSION, abi.encode(agentConfig()));
-        account.configure(guard, SESSION, abi.encode(agentConfig()));
+        account.configure(guard, EXECUTION, abi.encode(agentConfig()));
     }
 
     function test_aMetaDexBuyPasses() public {
@@ -142,7 +146,7 @@ contract PaperTradesTest is PaperTest {
         uint256 validation = guard.checkUserOpPolicy(SESSION, op);
         assertEq(uint160(validation), 0, "validation passes");
 
-        account.run(guard, SESSION, calls);
+        account.run(guard, EXECUTION, calls);
     }
 
     /// @dev NVDA, MSTR, AAPL and GOOGL, every venue, both ways, in the traded scope: trade rules, a 3% collar and a
@@ -156,7 +160,7 @@ contract PaperTradesTest is PaperTest {
         init.scope = AgentConfig.TRADED;
         init.prices = AgentConfig.Prices({tradeWhilePaused: false, liveAge: 26 hours, pausedAge: 80 hours});
         init.maxLegs = 4;
-        init.assets = new uint8[](4);
+        init.assets = new uint16[](4);
         // Catalog indices, ascending: paper lists its stocks in `PaperListing` order.
         (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) =
         (uint8(AAPL), uint8(GOOGL), uint8(MSTR), uint8(NVDA));

@@ -34,13 +34,13 @@ export const sepoliaAddresses = {
     settler: "0x9A021d7ae6941c24d033d6E3Ddb85E922B2ba814"
   },
   contracts: {
-    catalogs: "0x4F5e6f738B4B6d07745ca59bb4fF9Bee2474994c",
-    tradeGuard: "0x308bcb62c14e6AFC9612fB42cA896ac5e1bDd0E8",
-    standardRules: "0xDD2F5C13f43c6196Cf81c75E296e2d11AF373ddD",
-    slipstreamVenue: "0xA7aDb2CFD25218fA242139461049b4ca2558a665",
-    kyberVenue: "0xf25067a26e125CaF78f85beF08376DBb9B863711",
-    zeroExVenue: "0xA6F71F2D37567031204bBE7F6CCF51035538fb59",
-    recoveryDelayPolicy: "0x9Cf73BB9379466B08fA25f727a7cEAc37200e173"
+    catalogs: "0x90DD16960FFA37C05b13821939086E2268f8a44a",
+    tradeGuard: "0x51438Fac3DE15641F92178464bb18FDC08854B42",
+    standardRules: "0x76821CF6b2D5885C71F357E0282b559b7eD8CE93",
+    slipstreamVenue: "0xb7be6374f57badE25a4827413d3Fe2732e52d5BC",
+    kyberVenue: "0x480d9e05BCAB56E1DEC7248168703D720432CC5A",
+    zeroExVenue: "0xf0b604A1F70005A52b7a9DDfb46A3426B675F5c7",
+    recoveryDelayPolicy: "0x0B32C87EAE4a29D110d932B6091E9b2Bb6Da461c"
   },
   stocks: [
     {

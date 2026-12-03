@@ -7,6 +7,7 @@
  */
 import * as Schema from "effect/Schema"
 import { ExportFormat, ExportKind } from "../exports/Export.ts"
+import { FeedbackKind, FeedbackSource } from "../feedback/Feedback.ts"
 import { GasMode } from "../gas/Gas.ts"
 import { RefusalKind } from "../intents/RefusalKind.ts"
 import { Direction } from "../policies/Trade.ts"
@@ -61,6 +62,17 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("withdrawal_sent", { usd_bucket: UsdBucket }),
   Schema.TaggedStruct("withdrawal_failed", { usd_bucket: UsdBucket, reason: Schema.String }),
   Schema.TaggedStruct("faucet_minted", { usd: Usd }),
+  // Plans: a payment landed (its plan, how long and what it cost), a larger plan began, a paid plan ran out.
+  Schema.TaggedStruct("plan_paid", {
+    plan: Schema.Literals(["plus", "pro"]),
+    period: Schema.Literals(["month", "year"]),
+    usd: Usd
+  }),
+  Schema.TaggedStruct("plan_upgraded", {
+    from: Schema.Literals(["free", "plus", "pro"]),
+    to: Schema.Literals(["plus", "pro"])
+  }),
+  Schema.TaggedStruct("plan_lapsed", { plan: Schema.Literals(["plus", "pro"]) }),
   Schema.TaggedStruct("faucet_refused", { usd: Usd, reason: Schema.Literals(["daily_limit", "failed"]) }),
 
   // Market and trading
@@ -84,6 +96,9 @@ export const SERVER_EVENTS = [
     batch_id: Schema.NullOr(Schema.String),
     slippage_bps: Schema.Finite,
     fee_usd: Usd,
+    /** What it paid bluechip, and at what rate. */
+    bluechip_fee_usd: Usd,
+    fee_bps: Schema.Int,
     /** The route it took: one venue, or `split` across two. */
     venue: Schema.NullOr(Schema.Union([Venue, Schema.Literal("split")])),
     route_choice: Schema.NullOr(Choice),
@@ -123,6 +138,12 @@ export const SERVER_EVENTS = [
   agentLifecycle("agent_changed"),
   agentLifecycle("agent_removed"),
   agentLifecycle("agent_expired"),
+  // A session landed on newer contracts than the one it replaced.
+  Schema.TaggedStruct("agent_moved", {
+    template: Schema.String,
+    from_version: Schema.String,
+    to_version: Schema.String
+  }),
 
   // Intents and approvals
   Schema.TaggedStruct("intent_created", {
@@ -184,6 +205,11 @@ export const SERVER_EVENTS = [
     kind: ExportKind,
     format: ExportFormat,
     outcome: Schema.Literals(["ready", "failed"])
+  }),
+  Schema.TaggedStruct("feedback_given", {
+    source: FeedbackSource,
+    kind: FeedbackKind,
+    rating: Schema.Literals(["up", "down", "none"])
   }),
 
   // Assistant

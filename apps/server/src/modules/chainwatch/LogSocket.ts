@@ -17,7 +17,7 @@ export class LogSocketError extends Data.TaggedError("LogSocketError")<{
 
 /** A `logs` subscription's filter. */
 export interface LogFilter {
-  readonly address: Hex
+  readonly address: Hex | ReadonlyArray<Hex>
   readonly topics: ReadonlyArray<Hex | ReadonlyArray<Hex> | null>
 }
 

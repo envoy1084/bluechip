@@ -1,8 +1,8 @@
 /**
  * A network's catalog, built from its deployment: USDC as cash, every stock on its Chainlink feed or price source with
- * US equity hours, in the deployment's order, each token with its decimals on the chain, and the venues it has (Aerodrome's router over every pool it lists, KyberSwap, 0x). What
+ * US equity hours, in the deployment's order, each token with its decimals on the chain, the venues it has (Aerodrome's router over every pool it lists, KyberSwap, 0x), and its fee schedule. What
  * `Catalogs.publish` takes (`abi.encode(Catalog.Init)`), the bytes it stores (`Catalog.pack`), and so the catalog's
- * address, which follows from them. Byte for byte the same as `contracts/src/lib/Catalog.sol`, which
+ * address, which follows from them. Byte for byte the same as `contracts/src/core/libraries/Catalog.sol`, which
  * `contracts/test/encodings.json` checks.
  *
  * @since 0.0.0
@@ -32,7 +32,7 @@ import { configPointer } from "./ConfigStore.ts"
  * @category constants
  * @since 0.0.0
  */
-export const CATALOG_VERSION = 0xc1
+export const CATALOG_VERSION = 0xc3
 
 /**
  * How an asset is priced: none, a Chainlink feed, or an `IPriceSource`.
@@ -42,6 +42,16 @@ export const CATALOG_VERSION = 0xc1
  * @since 0.0.0
  */
 export const PRICE_KINDS = { unpriced: 0, chainlink: 1, source: 2 } as const
+
+/**
+ * An asset's flags in its catalog entry (`Catalog.CASH_LIKE`): rule sets may count a cash-like asset as cash. Every
+ * stock lists none.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const ASSET_FLAGS = { cashLike: 1 } as const
 
 /**
  * When an asset's market is open: always, or US equity hours (closed at the weekend).
@@ -97,6 +107,19 @@ export interface CatalogVenue {
 }
 
 /**
+ * The fee schedule a catalog lists, with its settings and the recipient `Catalog.pack` reads from it at publish.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export interface CatalogFee {
+  readonly schedule: Address
+  readonly recipient: Address
+  readonly settings: Hex
+}
+
+/**
  * A catalog as `Catalogs.publish` takes it, with the stock each asset is.
  *
  * @stability unstable
@@ -105,6 +128,7 @@ export interface CatalogVenue {
  */
 export interface CatalogInit {
   readonly version: number
+  readonly chainId: number
   readonly cash: Address
   readonly cashDecimals: number
   readonly cashPrice: CatalogPrice
@@ -116,9 +140,11 @@ export interface CatalogInit {
       readonly token: Address
       readonly decimals: number
       readonly price: CatalogPrice
+      readonly flags: number
     }
   >
   readonly venues: ReadonlyArray<CatalogVenue>
+  readonly fee: CatalogFee
 }
 
 /**
@@ -131,15 +157,19 @@ export interface CatalogInit {
  */
 export interface PackedCatalog {
   readonly version: number
+  readonly chainId: number
   readonly cash: Address
   readonly cashDecimals: number
   readonly cashPrice: CatalogPrice
   readonly sequencerFeed: Address
   readonly sequencerGrace: number
-  readonly assets: ReadonlyArray<{ readonly token: Address; readonly decimals: number; readonly price: CatalogPrice }>
+  readonly assets: ReadonlyArray<
+    { readonly token: Address; readonly decimals: number; readonly price: CatalogPrice; readonly flags: number }
+  >
   readonly venues: ReadonlyArray<
     { readonly adapter: Address; readonly target: Address; readonly opaque: boolean; readonly settings: Hex }
   >
+  readonly fee: CatalogFee
 }
 
 /**
@@ -179,9 +209,19 @@ const pools = (deployment: Deployment): ReadonlyArray<Hex> => {
 }
 
 /**
+ * `BpsFee`'s settings: `abi.encode(recipient, maxBps)`.
+ *
+ * @stability unstable
+ * @category encoding
+ * @since 0.0.0
+ */
+export const encodeBpsFeeSettings = (recipient: Address, maxBps: number): Hex =>
+  encodeAbiParameters([{ type: "address" }, { type: "uint16" }], [recipient, maxBps])
+
+/**
  * The network's catalog: USDC as cash (unpriced: worth $1), the sequencer feed, every stock on its Chainlink feed or
- * its price source (unpriced where `UNPRICED_STOCKS` says), and Aerodrome, KyberSwap and 0x where the network has
- * them, in that order.
+ * its price source (unpriced where `UNPRICED_STOCKS` says), Aerodrome, KyberSwap and 0x where the network has them, in
+ * that order, and the deployment's fee (`BpsFee`, paying its recipient at most its basis points).
  *
  * @stability unstable
  * @category constructors
@@ -236,6 +276,7 @@ export const catalogInit = (deployment: Deployment): CatalogInit => {
 
   return {
     version: CATALOG_VERSION,
+    chainId: deployment.chainId,
     cash: deployment.usdc,
     cashDecimals: deployment.usdcDecimals,
     cashPrice: unpriced,
@@ -245,9 +286,15 @@ export const catalogInit = (deployment: Deployment): CatalogInit => {
       symbol: stock.symbol as StockSymbol,
       token: stock.token,
       decimals: stock.decimals,
-      price: priceOf(stock)
+      price: priceOf(stock),
+      flags: 0
     })),
-    venues
+    venues,
+    fee: {
+      schedule: deployment.fee.schedule,
+      recipient: deployment.fee.recipient,
+      settings: encodeBpsFeeSettings(deployment.fee.recipient, deployment.fee.maxBps)
+    }
   }
 }
 
@@ -287,7 +334,8 @@ export const CATALOG_INIT_ABI = [{
             { type: "uint8", name: "marketHours" },
             { type: "address", name: "source" }
           ]
-        }
+        },
+        { type: "uint8", name: "flags" }
       ]
     },
     {
@@ -298,6 +346,11 @@ export const CATALOG_INIT_ABI = [{
         { type: "address", name: "target" },
         { type: "bytes", name: "settings" }
       ]
+    },
+    {
+      type: "tuple",
+      name: "fee",
+      components: [{ type: "address", name: "schedule" }, { type: "bytes", name: "settings" }]
     }
   ]
 }] as const
@@ -318,12 +371,13 @@ export const encodeCatalogInit = (init: PackedCatalog): Hex =>
     cashPrice: priceArgs(init.cashPrice),
     sequencerFeed: init.sequencerFeed,
     sequencerGrace: init.sequencerGrace,
-    assets: init.assets.map(({ price, token }) => ({ token, price: priceArgs(price) })),
-    venues: init.venues.map(({ adapter, settings, target }) => ({ adapter, target, settings }))
+    assets: init.assets.map(({ flags, price, token }) => ({ token, price: priceArgs(price), flags })),
+    venues: init.venues.map(({ adapter, settings, target }) => ({ adapter, target, settings })),
+    fee: { schedule: init.fee.schedule, settings: init.fee.settings }
   }])
 
-const HEADER = 71
-const ASSET = 44
+const HEADER = 126
+const ASSET = 45
 const VENUE = 47
 
 const priceBlock = (price: CatalogPrice): Hex =>
@@ -336,9 +390,11 @@ const priceBlock = (price: CatalogPrice): Hex =>
 
 /**
  * The bytes `Catalogs` stores `init` as (`Catalog.pack`), with the cash's, the assets' and the feeds' decimals the
- * catalog lists: a 71-byte header (version, the counts, cash and its decimals and price, the sequencer feed and
- * grace), 44 bytes per asset, 47 per venue (adapter, target, whether it's opaque, where its settings start and their
- * length), then the settings.
+ * catalog lists, on the chain it's published on: a 126-byte header (version, the chain id, the counts, cash and its
+ * decimals and price, the sequencer feed and grace, the fee schedule, its recipient, where its settings start and their
+ * length), 45 bytes per asset (token, decimals, price, flags), 47 per venue
+ * (adapter, target, whether it's opaque, where its settings start and their length), then the venues' settings and the
+ * fee schedule's.
  *
  * @stability unstable
  * @category encoding
@@ -358,8 +414,9 @@ export const packCatalog = (init: PackedCatalog): Hex => {
     return entry
   })
   return concat([
-    encodePacked(["uint8", "uint8", "uint8", "address", "uint8"], [
+    encodePacked(["uint8", "uint64", "uint16", "uint8", "address", "uint8"], [
       init.version,
+      BigInt(init.chainId),
       init.assets.length,
       init.venues.length,
       init.cash,
@@ -367,14 +424,22 @@ export const packCatalog = (init: PackedCatalog): Hex => {
     ]),
     priceBlock(init.cashPrice),
     encodePacked(["address", "uint32"], [init.sequencerFeed, init.sequencerGrace]),
+    encodePacked(["address", "address", "uint32", "uint16"], [
+      init.fee.schedule,
+      init.fee.recipient,
+      settingsAt,
+      size(init.fee.settings)
+    ]),
     ...init.assets.map((asset) =>
       concat([
         encodePacked(["address", "uint8"], [asset.token, asset.decimals]),
-        priceBlock(asset.price)
+        priceBlock(asset.price),
+        numberToHex(asset.flags, { size: 1 })
       ])
     ),
     ...venues,
-    ...init.venues.map((venue) => venue.settings)
+    ...init.venues.map((venue) => venue.settings),
+    init.fee.settings
   ])
 }
 

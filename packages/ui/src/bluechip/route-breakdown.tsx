@@ -42,6 +42,8 @@ export interface RouteBreakdownReadyProps extends Omit<ComponentProps<"section">
    * (where nothing sponsors, as on the local chain).
    */
   readonly gasPaidBy?: "sponsored" | "usdc" | "account"
+  /** What bluechip's fee took, its rate and its amount: "0.30%, $0.15". Left out when the trade paid none. */
+  readonly fee?: string
 }
 
 const GAS_PAID_BY = {
@@ -79,7 +81,7 @@ const percent = (share: number) => `${Math.round(share)}%`
 
 /**
  * How a filled trade went to market: each venue with its mark and share (and its path when it hopped), then what
- * arrived and the gas with who paid it. A split shows each venue's share as a bar.
+ * arrived, the gas with who paid it, and bluechip's fee. A split shows each venue's share as a bar.
  *
  * **Example** (A trade split across two venues)
  *
@@ -94,6 +96,7 @@ const percent = (share: number) => `${Math.round(share)}%`
  *   arrived="0.2391 shares"
  *   gas="$0.02"
  *   gasPaidBy="sponsored"
+ *   fee="0.30%, $0.15"
  * />
  * ```
  *
@@ -104,7 +107,7 @@ const percent = (share: number) => `${Math.round(share)}%`
 export function RouteBreakdown(props: RouteBreakdownProps) {
   if (isPending(props)) return <RoutePending {...props} />
 
-  const { state: _state, venues, arrived, gas, gasPaidBy, className, ...rest } = props
+  const { state: _state, venues, arrived, gas, gasPaidBy, fee, className, ...rest } = props
   const split = venues.length > 1
 
   return (
@@ -152,6 +155,12 @@ export function RouteBreakdown(props: RouteBreakdownProps) {
           <>
             <dt className="text-g-500">Gas</dt>
             <dd className="text-right text-g-700 tabular-nums">{`${gas}, ${GAS_PAID_BY[gasPaidBy]}`}</dd>
+          </>
+        )}
+        {fee === undefined ? null : (
+          <>
+            <dt className="text-g-500">bluechip fee</dt>
+            <dd className="text-right text-g-700 tabular-nums">{fee}</dd>
           </>
         )}
       </dl>

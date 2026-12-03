@@ -108,6 +108,8 @@ export const ICONS: Readonly<Record<IconName, IconGroup>> = {
   zap: "Status",
   "bolt-off": "Status",
   star: "Status",
+  "thumbs-up": "Actions",
+  "thumbs-down": "Actions",
   user: "Things",
   mail: "Things",
   qr: "Things",

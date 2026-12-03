@@ -96,6 +96,34 @@ export const notificationOfDevice = (session: { readonly id: string; readonly de
 })
 
 /**
+ * A session found on the account that bluechip didn't make: it can act for the account within its own limits, so
+ * the person removes it unless they added it themselves.
+ *
+ * **Example** (Found in the daily check)
+ *
+ * ```ts import.meta.vitest
+ * import { notificationOfForeignSession } from "@bluechip/domain/notifications/SecurityDrafts"
+ *
+ * notificationOfForeignSession({ permissionId: "0xab" }).dedupeKey
+ * // => "foreignSession:0xab"
+ * ```
+ *
+ * @stability unstable
+ * @category drafts
+ * @since 0.0.0
+ */
+export const notificationOfForeignSession = (session: { readonly permissionId: string }): NotificationDraft => ({
+  kind: "foreignSession",
+  title: "A session bluechip didn't make is on your account",
+  body: "It can act for your account within its own limits. If you didn't add it yourself, remove it with Remove " +
+    "all agents in Settings.",
+  link: "/settings",
+  subjectType: "session",
+  subjectId: session.permissionId,
+  dedupeKey: `foreignSession:${session.permissionId}`
+})
+
+/**
  * The recovery key set up, or removed.
  *
  * @stability unstable

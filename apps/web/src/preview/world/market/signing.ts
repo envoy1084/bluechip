@@ -16,6 +16,7 @@ import { automationOfAgent } from "./history.ts"
 import type { MarketSlice, MarketWorld, SigningPlan, TradeRecord } from "./model.ts"
 import { nameOf } from "./prices.ts"
 import { nextNumber, signingIdOf, utc } from "./records.ts"
+import { feeOfQuotes } from "./routes.ts"
 import {
   addIntent,
   advanceIntent,
@@ -49,10 +50,11 @@ const newPlan = (market: MarketSlice, plan: Omit<SigningPlan, "id" | "expiresAt"
   return signing
 }
 
-/** Your own trade, quoted and checked, for your passkey. */
+/** Your own trade, quoted and checked, for your passkey, with bluechip's fee at `feeBps`. */
 export const prepareTrade = (
   market: MarketSlice,
   leg: Leg,
+  feeBps: number,
   now: number
 ): Result.Result<TradeRequest, QuoteUnavailable | PriceCheckFailed> =>
   Result.gen(function*() {
@@ -64,9 +66,36 @@ export const prepareTrade = (
       options: ceremonyOptions(plan),
       quote,
       warnings,
+      fee: feeOfQuotes([quote], feeBps),
       deploysAccount: deploysAccount(market),
       expiresAt: utc(plan.expiresAt)
     })
+  })
+
+// An intent with the other trades of its plan still waiting for you, one per stock: what approving it sends together.
+const waitingWith = (market: MarketSlice, root: Intent): Array<Intent> => {
+  const rows: Array<Intent> = [root]
+  for (const { intent } of market.intents) {
+    const waiting = intent.status === "needsApproval" || intent.status === "awaitingSignature"
+    const mate = root.batch !== null && intent.batch?.id === root.batch.id && intent.agentId === root.agentId
+    if (waiting && mate && !rows.some((taken) => taken.leg.symbol === intent.leg.symbol)) rows.push(intent)
+  }
+  return rows
+}
+
+/** bluechip's fee on approving intent `id` now, with the other trades approving it sends, as the server prices it. */
+export const approvalFeeOf = (
+  world: MarketWorld,
+  id: IntentId,
+  feeBps: number,
+  now: number
+): Result.Result<{ readonly bps: number; readonly usdc: Usdc } | null, NotFound | QuoteUnavailable> =>
+  Result.gen(function*() {
+    const root = world.market.intents.find((record) => record.intent.id === id)?.intent
+    if (root === undefined) return yield* Result.fail(new NotFound({ resource: "intent", id }))
+    const quotes: Array<Quote> = []
+    for (const row of waitingWith(world.market, root)) quotes.push(yield* quoteOf(world.market, now, row.leg))
+    return feeOfQuotes(quotes, feeBps)
   })
 
 /**
@@ -76,6 +105,7 @@ export const prepareTrade = (
 export const prepareIntents = (
   world: MarketWorld,
   id: IntentId,
+  feeBps: number,
   now: number
 ): Result.Result<
   { readonly request: IntentRequest; readonly events: ReadonlyArray<LiveEvent> },
@@ -90,12 +120,7 @@ export const prepareIntents = (
       : world.cast.agents.find((candidate) => candidate.id === root.agentId)
     if (agent !== undefined && !canTrade(agent)) return yield* Result.fail(new Conflict({ reason: "agentBusy" }))
 
-    const rows: Array<Intent> = [root]
-    for (const { intent } of market.intents) {
-      const waiting = intent.status === "needsApproval" || intent.status === "awaitingSignature"
-      const mate = root.batch !== null && intent.batch?.id === root.batch.id && intent.agentId === root.agentId
-      if (waiting && mate && !rows.some((taken) => taken.leg.symbol === intent.leg.symbol)) rows.push(intent)
-    }
+    const rows = waitingWith(market, root)
 
     const quotes: Array<Quote> = []
     for (const row of rows) quotes.push(yield* quoteOf(market, now, row.leg))
@@ -128,6 +153,7 @@ export const prepareIntents = (
         quote: quotes[0]!,
         warnings,
         together: prepared.slice(1).map((intent, index) => ({ intent, quote: quotes[index + 1]! })),
+        fee: feeOfQuotes(quotes, feeBps),
         deploysAccount: deploysAccount(market),
         expiresAt: utc(plan.expiresAt)
       })

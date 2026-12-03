@@ -12,17 +12,20 @@ import { currentContracts } from "@bluechip/chain/Deployment"
 import { recoveryDelayPolicyAbi } from "@bluechip/chain/policies/Deployed"
 import { fromRaw } from "@bluechip/chain/Units"
 import type { Address } from "@bluechip/domain/Ids"
+import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { asc, gte } from "drizzle-orm"
 import * as Arr from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Singleton from "effect/cluster/Singleton"
 import * as Config from "effect/Config"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Queue from "effect/Queue"
 import * as Schedule from "effect/Schedule"
+import * as Schema from "effect/Schema"
 import {
   decodeEventLog,
   encodeEventTopics,
@@ -55,6 +58,8 @@ const LOG_RANGE = BigInt(2_000)
 const LOG_ADDRESSES = 1_000
 // A new account's deposits may land before the watch knows it: this many blocks (about 10 minutes) are read again.
 const NEW_ACCOUNT_BLOCKS = BigInt(300)
+// How far back each look for new accounts reaches before the newest one seen.
+const ACCOUNT_OVERLAP = Duration.minutes(10)
 // Logs of the last blocks may still be on their way when the head is read: the cursor stays this far behind it.
 const CURSOR_MARGIN = BigInt(5)
 
@@ -68,7 +73,12 @@ const settings = Effect.gen(function*() {
   const chain = yield* ChainClient
   return {
     url: yield* Config.String("BASE_WS_URL").pipe(Config.withDefault(chain.rpcUrl.replace(/^http/, "ws"))),
-    chunkSize: yield* Config.Int("CHUNK_SIZE").pipe(Config.withDefault(5_000))
+    chunkSize: yield* Config.Int("CHUNK_SIZE").pipe(Config.withDefault(5_000)),
+    // Accounts made before this aren't watched: every account by default. A test watching a database other tests
+    // share sets it to when it started, so it watches its own accounts, not everyone's.
+    accountsSince: yield* Config.schema(Schema.DateTimeUtcFromString, "CHAIN_WATCH_ACCOUNTS_SINCE").pipe(
+      Config.withDefault(DateTime.makeUnsafe(0))
+    )
   }
 })
 
@@ -87,9 +97,17 @@ const session = Effect.gen(function*() {
   const db = yield* Database
   const chain = yield* ChainClient
   const facts = yield* ChainFacts
-  const { chunkSize, url } = yield* settings
+  const { accountsSince, chunkSize, url } = yield* settings
   const { usdc } = chain.deployment
   const policy = currentContracts(chain.deployment).recoveryDelayPolicy
+  // Every listed stock's token: its transfers into and out of the accounts.
+  const symbolOfToken = new Map(
+    chain.deployment.stocks.map((stock) => [stock.token.toLowerCase(), stock.symbol as StockSymbol])
+  )
+  const stockTokens = chain.deployment.stocks.map((stock) => stock.token)
+  // The accounts, and the chunks their subscriptions cover.
+  const known = new Set<string>()
+  const chunks: Array<{ addresses: Array<Hex>; subscriptions: ReadonlyArray<string> }> = []
 
   const socket = yield* LogSocket.open(url)
   const head = chain.use("read the head", (client) => client.getBlockNumber({ cacheTime: 0 }))
@@ -106,6 +124,28 @@ const session = Effect.gen(function*() {
         to,
         amount: fromRaw(chain.deployment, "USDC", args.value, "down")
       })
+    }
+    const symbol = symbolOfToken.get(log.address.toLowerCase())
+    if (symbol !== undefined) {
+      const { args } = decodeEventLog({ abi: [transferEvent], data: log.data, topics: log.topics })
+      const sides = [[args.to, "in", args.from], [args.from, "out", args.to]] as const
+      let recorded = false
+      for (const [account, direction, counterparty] of sides) {
+        if (!known.has(account.toLowerCase())) continue
+        const at = getAddress(account) as Address
+        const written = log.removed ?
+          yield* facts.revert(landing, at) :
+          yield* facts.stockTransfer({
+            ...landing,
+            symbol,
+            direction,
+            account: at,
+            counterparty: getAddress(counterparty) as Address,
+            amount: fromRaw(chain.deployment, symbol, args.value, "down")
+          })
+        recorded = recorded || written
+      }
+      return recorded
     }
     if (log.address.toLowerCase() !== policy.toLowerCase()) return false
     const decoded = decodeEventLog({ abi: recoveryDelayPolicyAbi, data: log.data, topics: log.topics })
@@ -176,6 +216,26 @@ const session = Effect.gen(function*() {
             to
           )
         )
+        for (const side of ["to", "from"] as const) {
+          logs.push(
+            ...yield* readLogs(
+              (fromBlock, toBlock) =>
+                chain.use(
+                  "read stock transfers",
+                  (client) =>
+                    client.getLogs({
+                      address: stockTokens,
+                      event: transferEvent,
+                      args: { [side]: [...chunk] },
+                      fromBlock,
+                      toBlock
+                    })
+                ),
+              from,
+              to
+            )
+          )
+        }
       }
     }
     for (const log of logs.sort(byPosition)) yield* handle(log)
@@ -190,22 +250,28 @@ const session = Effect.gen(function*() {
     }
   })
 
-  // The accounts, and the chunks their subscriptions cover.
-  const known = new Set<string>()
-  const chunks: Array<{ addresses: Array<Hex>; subscription: string }> = []
-  let seenUntil = DateTime.makeUnsafe(0)
-  const subscribeUsdc = (addresses: ReadonlyArray<Hex>) =>
-    socket.subscribe({
-      address: usdc,
-      topics: [TRANSFER, null, addresses.map((address) => pad(address.toLowerCase() as Hex, { size: 32 }))]
-    })
+  // The first look reaches back `ACCOUNT_OVERLAP` from here: to `accountsSince`.
+  let seenUntil = DateTime.addDuration(accountsSince, ACCOUNT_OVERLAP)
+  // A chunk's subscriptions: USDC into its accounts, and the stocks into and out of them.
+  const subscribeChunk = (addresses: ReadonlyArray<Hex>) => {
+    const topics = addresses.map((address) => pad(address.toLowerCase() as Hex, { size: 32 }))
+    return Effect.all([
+      socket.subscribe({ address: usdc, topics: [TRANSFER, null, topics] }),
+      socket.subscribe({ address: stockTokens, topics: [TRANSFER, null, topics] }),
+      socket.subscribe({ address: stockTokens, topics: [TRANSFER, topics, null] })
+    ])
+  }
 
-  // Accounts made since the last look, added to the last chunk with room (subscribed again) or a new one.
+  // Accounts made since the last look, added to the last chunk with room (subscribed again) or a new one. Each look
+  // reaches back `ACCOUNT_OVERLAP` before the newest account seen, and never past now: runners' clocks differ, so an
+  // account can be written with an earlier time than one already seen, or a later one than now.
   const newAccounts = Effect.gen(function*() {
+    const since = DateTime.subtractDuration(seenUntil, ACCOUNT_OVERLAP)
     const rows = yield* db.select({ address: accounts.address, createdAt: accounts.createdAt }).from(accounts)
-      .where(gte(accounts.createdAt, seenUntil)).orderBy(asc(accounts.createdAt)).pipe(Effect.orDie)
+      .where(gte(accounts.createdAt, since)).orderBy(asc(accounts.createdAt)).pipe(Effect.orDie)
     const added = rows.map((row) => row.address.toLowerCase() as Hex).filter((address) => !known.has(address))
-    if (rows.length > 0) seenUntil = rows[rows.length - 1]!.createdAt
+    const now = yield* DateTime.now
+    if (rows.length > 0) seenUntil = DateTime.min(rows[rows.length - 1]!.createdAt, now)
     for (const address of added) known.add(address)
     return added
   })
@@ -214,20 +280,20 @@ const session = Effect.gen(function*() {
     for (const address of added) {
       const last = chunks[chunks.length - 1]
       if (last === undefined || last.addresses.length >= chunkSize) {
-        chunks.push({ addresses: [address], subscription: yield* subscribeUsdc([address]) })
+        chunks.push({ addresses: [address], subscriptions: yield* subscribeChunk([address]) })
         continue
       }
-      const previous = last.subscription
+      const previous = last.subscriptions
       last.addresses.push(address)
-      last.subscription = yield* subscribeUsdc(last.addresses)
-      yield* socket.unsubscribe(previous)
+      last.subscriptions = yield* subscribeChunk(last.addresses)
+      for (const subscription of previous) yield* socket.unsubscribe(subscription)
     }
   })
 
   // Subscribe first, then backfill: nothing between the cursor and the subscription is missed.
   const first = yield* newAccounts
   for (const chunk of Arr.chunksOf(first, chunkSize)) {
-    chunks.push({ addresses: [...chunk], subscription: yield* subscribeUsdc(chunk) })
+    chunks.push({ addresses: [...chunk], subscriptions: yield* subscribeChunk(chunk) })
   }
   yield* socket.subscribe({ address: policy, topics: [RECOVERY_TOPICS] })
 

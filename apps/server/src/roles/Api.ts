@@ -19,6 +19,7 @@ import { AuditHandlers } from "../modules/audit/http.ts"
 import { AuthenticationLive, RecoveryAuthenticationLive } from "../modules/auth/Authentication.ts"
 import { AuthHandlers } from "../modules/auth/http.ts"
 import { AutomationsHandlers } from "../modules/automations/http.ts"
+import { BillingHandlers } from "../modules/billing/http.ts"
 import { BotInteractionsLive, ChatHandlerLive } from "../modules/channels/BotHandlers.ts"
 import { ChannelsHandlers } from "../modules/channels/http.ts"
 import { TelegramLive } from "../modules/channels/telegram/Telegram.ts"
@@ -26,6 +27,7 @@ import { DevHandlers } from "../modules/dev/http.ts"
 import { EventsHandlers } from "../modules/events/http.ts"
 import { ExportsHandlers } from "../modules/exports/http.ts"
 import { FaucetHandlers } from "../modules/faucet/http.ts"
+import { FeedbackHandlers } from "../modules/feedback/http.ts"
 import { TransfersHandlers } from "../modules/funding/http.ts"
 import { GasHandlers } from "../modules/gas/http.ts"
 import { IntentsHandlers } from "../modules/intents/http.ts"
@@ -62,6 +64,7 @@ const ApiHandlers = Layer.mergeAll(
   PortfolioHandlers,
   PerformanceHandlers,
   TransfersHandlers,
+  BillingHandlers,
   TradesHandlers,
   GasHandlers,
   PoliciesHandlers,
@@ -79,6 +82,7 @@ const ApiHandlers = Layer.mergeAll(
   RpcHandlers,
   PlansHandlers,
   ExportsHandlers,
+  FeedbackHandlers,
   AdminAuthHandlers,
   AdminHandlers
 )

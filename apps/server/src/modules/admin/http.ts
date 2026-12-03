@@ -4,11 +4,13 @@ import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { Switches } from "../../platform/switches/Switches.ts"
 import { SupportAccess } from "../audit/SupportAccess.ts"
+import { FeedbackInbox } from "../feedback/FeedbackInbox.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import { AdminActions } from "./AdminActions.ts"
 import { AdminUsers } from "./AdminUsers.ts"
 
-// Admins' and support's routes, behind the admin cookie: finding users and reading their usage is open to both;
+// Admins' and support's routes, behind the admin cookie: finding users, reading their usage and reading feedback is
+// open to both;
 // changes need a reason and the `admin` role; reading a user's audit trail is recorded on it, in the reader's role.
 export const AdminHandlers = HttpApiBuilder.group(
   BluechipApi,
@@ -19,6 +21,7 @@ export const AdminHandlers = HttpApiBuilder.group(
     const switches = yield* Switches
     const support = yield* SupportAccess
     const directory = yield* AdminUsers
+    const inbox = yield* FeedbackInbox
 
     return handlers.handleAll({
       users: ({ query }) => directory.search({ q: query.q, size: query.pageSize ?? 25, before: query.pageToken }),
@@ -27,7 +30,7 @@ export const AdminHandlers = HttpApiBuilder.group(
       removeOverride: ({ params, payload }) =>
         CurrentAdmin.use((admin) => actions.removeOverride(admin, params.id, payload.reason)),
       assignPlan: ({ params, payload }) =>
-        CurrentAdmin.use((admin) => actions.assignPlan(admin, params.id, payload.plan, payload.reason)),
+        CurrentAdmin.use((admin) => actions.assignPlan(admin, params.id, payload.plan, payload.reason, payload.until)),
       switches: () => switches.all,
       setSwitch: ({ params, payload }) => CurrentAdmin.use((admin) => actions.setSwitch(admin, params.name, payload)),
       audit: ({ params, query }) =>
@@ -35,7 +38,16 @@ export const AdminHandlers = HttpApiBuilder.group(
           support.open(admin, params.id, query.reason).pipe(
             Effect.map(({ audit }) => ({ items: audit.items, nextPageToken: audit.nextPageToken }))
           )
-        )
+        ),
+      feedback: ({ query }) =>
+        inbox.list({
+          status: query.status,
+          source: query.source,
+          size: query.pageSize ?? 25,
+          before: query.pageToken
+        }),
+      setFeedbackStatus: ({ params, payload }) =>
+        CurrentAdmin.use((admin) => inbox.setStatus(admin, params.id, payload.status))
     })
   })
 )

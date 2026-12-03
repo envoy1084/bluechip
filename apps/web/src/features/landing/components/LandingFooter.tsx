@@ -7,7 +7,7 @@ import { SystemPulse } from "./SystemPulse.tsx"
 
 const link = "rounded-sm text-body-sm text-g-600 transition-colors duration-base hover:text-ink"
 
-/** The sections again, the way into an account, the help center and the legal pages. */
+/** The sections again with pricing, the way into an account, the help center and the legal pages. */
 export function LandingFooter() {
   return (
     <footer className="border-t border-g-100 bg-g-50 px-4 pt-14 pb-10 sm:px-6">
@@ -25,6 +25,7 @@ export function LandingFooter() {
               {LANDING_SECTIONS.map((section) => (
                 <a key={section.id} href={`/#${section.id}`} className={link}>{section.label}</a>
               ))}
+              <Link to="/pricing" className={link}>Pricing</Link>
             </nav>
             <nav aria-label="Account" className="grid content-start gap-2.5">
               <b className="text-label-sm font-semibold text-g-500">Account</b>
@@ -42,6 +43,7 @@ export function LandingFooter() {
               <Link to="/help" className={link}>Help center</Link>
               <Link to="/help/$slug" params={{ slug: "getting-started" }} className={link}>Getting started</Link>
               <Link to="/help/$slug" params={{ slug: "policies" }} className={link}>Agent rules</Link>
+              <Link to="/help/$slug" params={{ slug: "fees-and-plans" }} className={link}>Fees and plans</Link>
               <Link to="/brand" className={link}>Brand</Link>
             </nav>
             <nav aria-label="Legal" className="grid content-start gap-2.5">

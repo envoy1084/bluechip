@@ -251,6 +251,62 @@ export const notificationOfSessionEnding = (
   dedupeKey: `sessionEnding:${session.sessionId}:${session.days}`
 })
 
+const PLAN_NAMES = { plus: "Plus", pro: "Pro" } as const
+
+/**
+ * Your paid plan ending in 7 days or in 1 day, once each, unless another payment follows it.
+ *
+ * **Example** (Plus ends tomorrow)
+ *
+ * ```ts import.meta.vitest
+ * import { notificationOfPlanEnding } from "@bluechip/domain/notifications/Drafts"
+ * import * as DateTime from "effect/DateTime"
+ *
+ * notificationOfPlanEnding({ paymentId: "payment_01", plan: "plus", until: DateTime.makeUnsafe("2027-02-24T10:00:00Z"), days: 1 }).title
+ * // => "Plus ends tomorrow"
+ * ```
+ *
+ * @stability unstable
+ * @category drafts
+ * @since 0.0.0
+ */
+export const notificationOfPlanEnding = (ending: {
+  readonly paymentId: string
+  readonly plan: "plus" | "pro"
+  readonly until: DateTime.Utc
+  readonly days: 1 | 7
+}): NotificationDraft => ({
+  kind: "planEnding",
+  title: ending.days === 1 ? `${PLAN_NAMES[ending.plan]} ends tomorrow` : `${PLAN_NAMES[ending.plan]} ends in a week`,
+  body: `It runs until ${
+    dateFormat.format(DateTime.toDateUtc(ending.until))
+  }, then you're back on Free. Pay again from your plan page to keep it.`,
+  link: "/settings/plan",
+  subjectType: "plan",
+  subjectId: ending.paymentId,
+  dedupeKey: `planEnding:${ending.paymentId}:${ending.days}`
+})
+
+/**
+ * Your paid plan ended: back on Free, nothing deleted or paused.
+ *
+ * @stability unstable
+ * @category drafts
+ * @since 0.0.0
+ */
+export const notificationOfPlanEnded = (ended: {
+  readonly paymentId: string
+  readonly plan: "plus" | "pro"
+}): NotificationDraft => ({
+  kind: "planEnded",
+  title: `${PLAN_NAMES[ended.plan]} ended`,
+  body: "You're on Free now. Your agents and automations are as they were; Free's limits apply to anything new.",
+  link: "/settings/plan",
+  subjectType: "plan",
+  subjectId: ended.paymentId,
+  dedupeKey: `planEnded:${ended.paymentId}`
+})
+
 /** What a transfer's notification reads: a deposit the chain watch saw is told before its transfer is booked. */
 type TransferFacts = Pick<Transfer, "kind" | "status" | "asset" | "amount"> & { readonly id: string }
 

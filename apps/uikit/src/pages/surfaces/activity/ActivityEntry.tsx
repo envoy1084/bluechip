@@ -123,7 +123,8 @@ export function ActivityEntry({ item, onOpen }: { readonly item: ExampleActivity
         <LimitNotice
           title={item.limit.title}
           resetsAt={item.limit.resetsAt}
-          action={<Button variant="secondary" size="sm" onClick={opens("your plan")}>See your plan</Button>}
+          lift={item.limit.lift}
+          action={<Button variant="secondary" size="sm" onClick={opens("your plan")}>See plans</Button>}
           className="mr-5 mb-4 ml-[86px]"
         >
           {item.limit.sentence}

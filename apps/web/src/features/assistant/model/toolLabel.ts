@@ -1,6 +1,7 @@
 // What a tool row says: each tool in words, while it runs and once it's done.
-import { RESEARCH_TOOL } from "@bluechip/domain/tools/Toolkit"
+import { RESEARCH_TOOL, TOOL_SEARCH } from "@bluechip/domain/tools/Toolkit"
 import * as Predicate from "effect/Predicate"
+import { readViewOf } from "./readResult.ts"
 import type { ToolRow } from "./thread.ts"
 
 const LABELS: Readonly<Record<string, readonly [running: string, done: string]>> = {
@@ -11,7 +12,7 @@ const LABELS: Readonly<Record<string, readonly [running: string, done: string]>>
   getQuote: ["Getting a quote", "Got a quote"],
   getActivity: ["Reading your activity", "Read your activity"],
   listAgents: ["Reading your agents", "Read your agents"],
-  getAgent: ["Reading the agent", "Read the agent"],
+  getAgent: ["Reading the agent's rules", "Read the agent's rules"],
   getAgentUsage: ["Checking what the agent has used", "Checked what the agent has used"],
   getAgentHistory: ["Reading the agent's history", "Read the agent's history"],
   getAgentJournal: ["Reading the agent's journal", "Read the agent's journal"],
@@ -41,7 +42,9 @@ const LABELS: Readonly<Record<string, readonly [running: string, done: string]>>
   getStockPerformance: ["Reading the stock's results", "Read the stock's results"],
   getAgentPerformance: ["Reading the agent's results", "Read the agent's results"],
   getAutomationPerformance: ["Reading the automation's results", "Read the automation's results"],
-  [RESEARCH_TOOL]: ["Searching the web", "Searched the web"]
+  reportProblem: ["Telling bluechip's team", "Told bluechip's team"],
+  [RESEARCH_TOOL]: ["Searching the web", "Searched the web"],
+  [TOOL_SEARCH]: ["Finding the right tool", "Found the right tool"]
 }
 
 const FALLBACK = ["Working on it", "Done"] as const
@@ -61,7 +64,10 @@ const labelsOf = (row: ToolRow): readonly [running: string, done: string] => {
   ) {
     return ONE_TRADE
   }
-  return LABELS[row.name] ?? FALLBACK
+  // getPerformance and getAgent read one view a call, as their parameters ask: each says which, as the tools it
+  // replaced did (and conversations stored before still name).
+  const view = row.name === "getPerformance" || row.name === "getAgent" ? readViewOf(row.name, row.params) : null
+  return LABELS[view ?? row.name] ?? FALLBACK
 }
 
 /** "Reading your portfolio…", "Read your portfolio", or "Didn't finish reading your portfolio". */

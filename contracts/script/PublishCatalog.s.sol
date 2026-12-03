@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {Script, console2} from "forge-std/Script.sol";
 
-import {Catalogs} from "../src/Catalogs.sol";
+import {Catalogs} from "../src/core/Catalogs.sol";
 import {Contracts} from "./config/Contracts.sol";
 
 /// @notice Publishes a network's catalog in `Catalogs`, after its contracts are deployed: `initData` is

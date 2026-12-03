@@ -1,3 +1,4 @@
+import { Devnet } from "@bluechip/devnet/Devnet"
 import { assert, describe, layer } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -6,7 +7,7 @@ import * as Schedule from "effect/Schedule"
 import { AutomationRunner } from "../../src/modules/automations/AutomationRunner.ts"
 import { AutomationRuns } from "../../src/modules/automations/AutomationRuns.ts"
 import { EventLog } from "../../src/platform/eventlog/EventLog.ts"
-import { morningNote, scheduleFired } from "../fixtures/Automations.ts"
+import { morningNote, morningSale, scheduleFired } from "../fixtures/Automations.ts"
 import { nvdaAgent } from "../fixtures/Specs.ts"
 import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
@@ -45,6 +46,33 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_automation
           { _tag: "Limited", key: "automations.runsPerDay", limit: 0, used: 0, resetsAt: tomorrow }
         ]])
         assert.deepStrictEqual(told.map(({ event }) => event._tag === "AutomationSkipped" && event.reason), ["limit"])
+      }))
+
+    it.effect("the day's runs used up, an action that only sells: run all the same", () =>
+      Effect.gen(function*() {
+        const users = yield* TestUsers
+        const user = yield* users.make
+        const admin = yield* users.admin("admin")
+        yield* admin.client.admin.setOverride({
+          params: { id: user.id },
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            key: "automations.runsPerDay",
+            value: 0,
+            until: null,
+            reason: "No runs for this test"
+          }
+        })
+        yield* (yield* Devnet).fund(user.account, "NVDA", 10_000_000n)
+        const automation = yield* user.client.automations.create({
+          payload: { requestId: crypto.randomUUID() as never, draft: morningSale }
+        })
+
+        yield* (yield* AutomationRunner).fire(automation.id, "protective:1", scheduleFired)
+        const detail = yield* user.client.automations.automation({ params: { id: automation.id } })
+
+        // Your own sale waits for your Face ID: the run asked, nothing counted against the day.
+        assert.deepStrictEqual(detail.runs.map((run) => [run.outcome, run.skip]), [["asked", null]])
       }))
 
     it.effect("its agent paused: skipped, naming the agent", () =>

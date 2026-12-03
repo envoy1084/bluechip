@@ -84,7 +84,7 @@ export class Conflict extends Schema.TaggedError<Conflict>("@bluechip/domain/Err
       "requestIdReused",
       "staleUpdate",
       "agentBusy",
-      "upgradeWaitsForTomorrow",
+      "agentsUpToDate",
       "intentClosed",
       "intentChanged",
       "cardClosed",
@@ -98,7 +98,9 @@ export class Conflict extends Schema.TaggedError<Conflict>("@bluechip/domain/Err
       "noRecoveryRequest",
       "recoveryNotDue",
       "recoveryExpired",
-      "samePlan"
+      "samePlan",
+      "paymentPending",
+      "tooMuchFeedback"
     ])
   },
   { httpApiStatus: 409 }

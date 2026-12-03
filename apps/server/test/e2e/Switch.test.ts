@@ -131,6 +131,8 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_switch")))
         yield* devnet.alignPools
         const user = yield* (yield* TestUsers).make
         yield* devnet.fund(user.account, "NVDA", 10_000_000n)
+        // A switch pays bluechip's fee from cash.
+        yield* devnet.fund(user.account, "USDC", 1_000_000n)
 
         const request = yield* user.client.intents.create({
           payload: {

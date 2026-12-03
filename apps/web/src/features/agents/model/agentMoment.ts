@@ -44,7 +44,7 @@ export const momentText = (
     case "renewed":
       return {
         title: `${agent.name} is renewed`,
-        description: until === null ? "Same rules, new key." : `Same rules, locked until ${until}.`
+        description: until === null ? "Same rules, 90 more days." : `Same rules, locked until ${until}.`
       }
     case "removed":
       return {

@@ -2,6 +2,7 @@ import { LimitReached } from "@bluechip/domain/Errors"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import {
+  liftText,
   LIMIT_TITLES,
   limitedReason,
   limitedText,
@@ -15,6 +16,8 @@ import {
 describe("LIMIT_TITLES", () => {
   it("names every entitlement", () => {
     assert.deepStrictEqual(LIMIT_TITLES, {
+      "trading.feeBps": "Your plan's fee",
+      "assistant.model": "Your plan's assistant",
       "agents.max": "No more agents on your plan",
       "automations.maxActive": "No more active automations on your plan",
       "automations.runsPerDay": "No more automation runs today",
@@ -115,7 +118,8 @@ describe("limitNotice", () => {
     assert.deepStrictEqual(notice, {
       title: "The assistant is done for today",
       text: "You've used your 100 assistant replies today.",
-      resetsAt: "00:00 your time"
+      resetsAt: "00:00 your time",
+      lift: "Plus allows 150 assistant replies a day."
     })
   })
 
@@ -124,8 +128,33 @@ describe("limitNotice", () => {
 
     assert.deepStrictEqual(notice, {
       title: "No more agents on your plan",
-      text: "You have 3 agents, the most your plan allows."
+      text: "You have 3 agents, the most your plan allows.",
+      lift: "Plus allows 5 agents."
     })
+  })
+
+  it("a limit no plan lifts", () => {
+    const notice = limitNotice({ key: "agents.max", limit: 20, used: 20, resetsAt: null }, "UTC")
+
+    assert.deepStrictEqual(notice, {
+      title: "No more agents on your plan",
+      text: "You have 20 agents, the most your plan allows."
+    })
+  })
+})
+
+describe("liftText", () => {
+  it.each(
+    [
+      ["agents.max", 2, "Plus allows 5 agents."],
+      ["agents.max", 5, "Pro allows 20 agents."],
+      ["gas.sponsoredUsdPerMonth", 1, "Plus allows $5.00 of sponsored gas a month."],
+      ["automations.minInterval", 3_600, "Plus runs an automation every 5 minutes at most."],
+      ["history.chatRetentionDays", 30, "Plus keeps chat history for a year."],
+      ["exports.perMonth", 100, undefined]
+    ] as const
+  )("%s at %s", (key, limit, expected) => {
+    assert.strictEqual(liftText({ key, limit }), expected)
   })
 })
 

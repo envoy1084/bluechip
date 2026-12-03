@@ -142,6 +142,7 @@ export class Ledger extends Context.Service<Ledger, {
             symbol: trade.symbol,
             agentId: trade.agentId,
             fee: trade.fee ?? zero,
+            bluechipFee: trade.bluechipFee,
             slippage: trade.slippage ?? zero,
             // Only gas the person paid is a cost of theirs: what bluechip sponsored cost them nothing.
             gasWei: trade.gasPaidBy === "account" ? trade.gasWei ?? zero : zero
@@ -157,12 +158,20 @@ export class Ledger extends Context.Service<Ledger, {
         // Rows of the day nothing fills any more keep their unrealised measurement and lose the rest.
         yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            yield* tx.update(pnlDaily).set({ realised: zero, fees: zero, slippage: zero, gasWei: zero, trades: 0 })
+            yield* tx.update(pnlDaily).set({
+              realised: zero,
+              fees: zero,
+              bluechipFees: zero,
+              slippage: zero,
+              gasWei: zero,
+              trades: 0
+            })
               .where(and(eq(pnlDaily.userId, user), eq(pnlDaily.day, day)))
             for (const row of rows) {
               const values = {
                 realised: row.realised,
                 fees: row.fees,
+                bluechipFees: row.bluechipFees,
                 slippage: row.slippage,
                 gasWei: row.gasWei,
                 trades: row.trades
@@ -202,9 +211,20 @@ export class Ledger extends Context.Service<Ledger, {
               ...fills.map((trade): LotEntry & { readonly order: string } => {
                 const at = DateTime.toEpochMillis(trade.settledAt ?? trade.createdAt)
                 const base = { source: trade.id, agentId: trade.agentId, at, flagged: false, order: trade.id }
+                // bluechip's fee is part of what a buy cost and comes off what a sale brought.
                 return trade.side === "buy" ?
-                  { ...base, _tag: "Open", shares: Shares.make(trade.shares), cost: Usdc.make(trade.usdc) } :
-                  { ...base, _tag: "Close", shares: Shares.make(trade.shares), proceeds: Usdc.make(trade.usdc) }
+                  {
+                    ...base,
+                    _tag: "Open",
+                    shares: Shares.make(trade.shares),
+                    cost: Usdc.make(trade.usdc + trade.bluechipFee)
+                  } :
+                  {
+                    ...base,
+                    _tag: "Close",
+                    shares: Shares.make(trade.shares),
+                    proceeds: Usdc.make(trade.usdc > trade.bluechipFee ? trade.usdc - trade.bluechipFee : zero)
+                  }
               }),
               ...adjustments.map((adjustment): LotEntry & { readonly order: string } => {
                 const base = {

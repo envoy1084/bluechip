@@ -95,7 +95,8 @@ test.describe("activity", () => {
         /^Filled$/,
         /^0x[\da-f]{4}…[\da-f]{4}$/,
         /^\d+\.\d+ shares$/,
-        /^(Under \$0\.01|\$\d+\.\d{2}), paid from your account$/
+        /^(Under \$0\.01|\$\d+\.\d{2}), paid from your account$/,
+        /^0\.30%, (Under \$0\.01|\$\d+\.\d{2})$/
       ])
     }
   )

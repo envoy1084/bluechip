@@ -1,6 +1,6 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
 import { currentContracts, sessionContracts } from "@bluechip/chain/Deployment"
-import { standardRulesAbi, tradeGuardAbi } from "@bluechip/chain/policies/Deployed"
+import { agentConfigsAbi, pricingAbi, standardRulesAbi, tradeGuardAbi } from "@bluechip/chain/policies/Deployed"
 import { GUARD_CHECKS, refusalFrom, refusalOf } from "@bluechip/chain/policies/Refusals"
 import { RULES } from "@bluechip/chain/policies/Rules"
 import { assert, describe, it } from "@effect/vitest"
@@ -17,7 +17,7 @@ const sessionErrors = parseAbi([
 ])
 
 describe("refusalOf", () => {
-  it("every error the guard and its rules revert with while trading has a sentence", () => {
+  it("every error the guard, its modules and its rules revert with while trading has a sentence", () => {
     // Reverts of installing a configuration, which the owner's signature never reaches with bluechip's encoders and
     // checks, and of a call type bluechip never sends.
     const setup = [
@@ -30,16 +30,19 @@ describe("refusalOf", () => {
       "InvalidTradable",
       "LossUnbounded",
       "NeedsNotMet",
+      "NotARuleSet",
       "NotAscending",
       "NotInCatalog",
+      "NotTheAgentsRuleSet",
       "SalesUnbounded",
       "TooManyEntries",
+      "UnknownHook",
       "UnsupportedCallType",
       "UnsupportedVersion"
     ]
     const said = [...Object.keys(GUARD_CHECKS), ...RULES.flatMap((rule) => Object.keys(rule.errors))]
 
-    const unsaid = [...tradeGuardAbi, ...standardRulesAbi].flatMap((item) =>
+    const unsaid = [...tradeGuardAbi, ...pricingAbi, ...agentConfigsAbi, ...standardRulesAbi].flatMap((item) =>
       item.type === "error" && !setup.includes(item.name) && !said.includes(item.name) ? [item.name] : []
     )
 

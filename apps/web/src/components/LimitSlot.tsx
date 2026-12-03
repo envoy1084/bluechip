@@ -50,6 +50,7 @@ export function LimitSlot(
     <LimitNotice
       title={notice.title}
       {...(notice.resetsAt === undefined ? {} : { resetsAt: notice.resetsAt })}
+      {...(notice.lift === undefined ? {} : { lift: notice.lift })}
       action={action}
       {...(className === undefined ? {} : { className })}
     >

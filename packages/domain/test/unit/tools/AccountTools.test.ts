@@ -27,7 +27,8 @@ describe("getIntentRoute", () => {
         })
       ],
       chosen: 0,
-      choice: "onlyCandidate"
+      choice: "onlyCandidate",
+      fee: null
     })
 
     assert.strictEqual(

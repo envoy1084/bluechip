@@ -1,4 +1,4 @@
-// The panel's Plan tab: use up any of the plan's limits, spend the month's sponsored gas, choose the gas setting, flip
+// The panel's Plan tab: the plan paid for and its payments (`BillingGroup`), use up any of the plan's limits, spend the month's sponsored gas, choose the gas setting, flip
 // bluechip's switches (trading for everyone or one stock, sponsored gas, automations) and make the bundler stop
 // answering. Agents' next trades and automations' next runs follow what it sets; trades waiting for cash or Base are in
 // the Money tab's trade outcomes.
@@ -11,6 +11,7 @@ import { LISTINGS } from "../../world/market/prices.ts"
 import { limitOf, meterUsed } from "../../world/usage.ts"
 import { freshPeriod, setBundler, setGasMode, setSwitch, spendLimit } from "../actions/plan.ts"
 import { Act, Group, Pick, Row, Segmented, usePreview } from "../controls.tsx"
+import { BillingGroup } from "./BillingGroup.tsx"
 
 const METER_LABELS: Readonly<Record<Meter, string>> = {
   "gas.sponsoredUsd": "Sponsored gas",
@@ -56,6 +57,7 @@ export function PlanSection() {
 
   return (
     <>
+      <BillingGroup />
       <Group title="Limits" hint="Use one up: the next thing it counts is refused, and its notice shows.">
         <div className="grid gap-1.5">
           {limited.map((meter) => (

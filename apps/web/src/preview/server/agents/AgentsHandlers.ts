@@ -1,5 +1,5 @@
 // The mock's `agents` group, answered from the preview's agents as the server's `Agents` and `AgentRequests` answer:
-// reads, pausing, and locks, changes, renewals and removals prepared for Face ID, sent once confirmed, and landing a
+// reads, pausing, and locks, changes, renewals, removals and updates to the latest rules engine prepared for Face ID, sent once confirmed, and landing a
 // moment later with `AgentChanged` events.
 import {
   type Agent,
@@ -7,6 +7,8 @@ import {
   AgentGas,
   AgentRequest,
   AgentsRemoval,
+  AgentsUpgrade,
+  MAX_AGENTS_UPGRADED,
   SESSION_DAYS,
   transition
 } from "@bluechip/domain/agents/Agent"
@@ -144,6 +146,16 @@ export const AgentsHandlers = HttpApiBuilder.group(
 
     const toRemoval = (request: Extract<SigningRequest, { kind: "agents" }>) =>
       new AgentsRemoval({
+        id: request.id,
+        options: ceremonyOptions(request.id),
+        agents: request.agentIds.map((id) => toAgent(findAgent(preview.world.agents, id)!)),
+        // The preview's accounts hold only sessions bluechip made.
+        foreign: [],
+        expiresAt: request.expiresAt
+      })
+
+    const toUpgrade = (request: Extract<SigningRequest, { kind: "upgrade" }>) =>
+      new AgentsUpgrade({
         id: request.id,
         options: ceremonyOptions(request.id),
         agents: request.agentIds.map((id) => toAgent(findAgent(preview.world.agents, id)!)),
@@ -360,6 +372,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
       resume: setPaused(false),
       pauseAll: setAllPaused(true),
       resumeAll: setAllPaused(false),
+      foreignSessions: () => Effect.succeed([]),
       removeAll: ({ payload }) =>
         Effect.gen(function*() {
           const existing = preview.world.agents.requests.find((request) =>
@@ -398,6 +411,59 @@ export const AgentsHandlers = HttpApiBuilder.group(
             })
           })
           yield* Effect.forEach(records, (record) => landLater(record.id), { discard: true })
+          return agents
+        }),
+      // Every active agent on an earlier rules engine (god mode puts them there), up to the most one update moves.
+      upgradeAll: ({ payload }) =>
+        Effect.gen(function*() {
+          const existing = preview.world.agents.requests.find((request) =>
+            request.kind === "upgrade" && request.requestId === payload.requestId
+          )
+          if (existing?.kind === "upgrade") return toUpgrade(existing)
+          const records = preview.world.agents.agents
+            .filter((record) => record.status === "active" && record.behind === true)
+            .slice(0, MAX_AGENTS_UPGRADED)
+          if (records.length === 0) return yield* new Conflict({ reason: "agentsUpToDate" })
+
+          const now = yield* DateTime.now
+          return change((slice) => {
+            const request = {
+              kind: "upgrade" as const,
+              id: nextId(slice.ids, "signing") as SigningRequestId,
+              requestId: payload.requestId,
+              agentIds: records.map((record) => record.id),
+              expiresAt: expiresAt(now)
+            }
+            slice.requests.push(request)
+            return toUpgrade(request)
+          })
+        }),
+      // Each moves to the latest engine with its rules, key and end as they were, once Base takes the operation.
+      confirmUpgradeAll: ({ params }) =>
+        Effect.gen(function*() {
+          const request = yield* claim(params.id, "upgrade")
+          const records = request.agentIds.map((id) => findAgent(preview.world.agents, id)!)
+          if (records.some((record) => record.status !== "active")) return yield* agentBusy()
+
+          const agents = change((slice) => {
+            slice.requests = slice.requests.filter((each) => each.id !== request.id)
+            return records.map((record) => {
+              send(record, "update", "updating", null)
+              return told(record)
+            })
+          })
+          yield* afterLanding(() =>
+            change((slice) => {
+              for (const id of request.agentIds) {
+                const record = findAgent(slice, id)
+                if (record === undefined || record.status !== "updating") continue
+                record.status = "active"
+                record.behind = false
+                audited(record, "change")
+                told(record)
+              }
+            })
+          )
           return agents
         })
     })

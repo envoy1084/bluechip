@@ -194,6 +194,9 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         if (costs?.slippage != null) {
           yield* recordMetric(TradesFees, usd(costs.slippage), { kind: "slippage", gas_paid_by: gasPaidBy })
         }
+        if (trade.bluechipFee > BigInt(0)) {
+          yield* recordMetric(TradesFees, usd(trade.bluechipFee), { kind: "bluechip", gas_paid_by: gasPaidBy })
+        }
 
         // Fills by intent: a switch's sale and buy are one.
         const [filled] = yield* db.select({
@@ -215,6 +218,8 @@ export class TradeLedger extends Context.Service<TradeLedger, {
           batch_id: intent?.batchId ?? null,
           slippage_bps: gapBps,
           fee_usd: costs?.fee == null ? 0 : usd(costs.fee),
+          bluechip_fee_usd: usd(trade.bluechipFee),
+          fee_bps: trade.feeBps,
           venue,
           route_choice: routed?.plan.choice ?? null,
           gas_sponsored: gasPaidBy === "sponsor",
@@ -238,16 +243,19 @@ export class TradeLedger extends Context.Service<TradeLedger, {
       }
 
       // The USDC Circle's paymaster takes for gas (and gives back) is no trade's: it's the operation's gas, recorded by
-      // `GasPolicy.record`.
+      // `GasPolicy.record`. Nor is the USDC paid to bluechip: each trade keeps its share of the fee (`bluechip_fee`).
       const paymaster = deployment.gas.circlePaymaster
-      const isGasPayment = (log: Log) => {
-        if (paymaster === null || !isAddressEqual(log.address, deployment.usdc) || log.topics.length < 3) return false
+      const isNotAFill = (log: Log) => {
+        if (!isAddressEqual(log.address, deployment.usdc) || log.topics.length < 3) return false
         const [, from, to] = log.topics
-        return [from, to].some((topic) => topic !== undefined && isAddressEqual(`0x${topic.slice(26)}`, paymaster))
+        const touches = (address: Hex) =>
+          [from, to].some((topic) => topic !== undefined && isAddressEqual(`0x${topic.slice(26)}`, address))
+        return (paymaster !== null && touches(paymaster)) || (to !== undefined &&
+          isAddressEqual(`0x${to.slice(26)}`, deployment.fee.recipient))
       }
 
       const receiptsOf = (receipt: Receipt, rows: ReadonlyArray<TradeRow>, account: Hex) => {
-        const logs = fillLogsOf(receipt.logs.filter((log) => !isGasPayment(log)), rows.map(tokensOf), account)
+        const logs = fillLogsOf(receipt.logs.filter((log) => !isNotAFill(log)), rows.map(tokensOf), account)
         return rows.map((_, index) => ({ ...shareOf(receipt, index, rows.length), logs: logs[index]! }))
       }
 

@@ -10,7 +10,7 @@ import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { type DailyBrief, dailyBrief, isQuietDay } from "./dailyBrief.ts"
-import { isReadTool, problemOf, type ReadOf, type ReadResult, readResult, type ReadTool } from "./readResult.ts"
+import { problemOf, type ReadOf, type ReadResult, readResult, type ReadTool, readViewOf } from "./readResult.ts"
 import { planLegs } from "./rebalancePlan.ts"
 import type { BluechipTurn } from "./thread.ts"
 
@@ -145,14 +145,15 @@ export const resultCardsOf = (turn: BluechipTurn): ReadonlyArray<ResultCard> => 
   const cards: Array<ResultCard> = []
   const stocks = new Map<StockSymbol, number>()
   for (const row of turn.tools) {
-    if (!isReadTool(row.name)) continue
-    if (acts && row.name !== "proposeRebalance") continue
+    const view = readViewOf(row.name, row.params)
+    if (view === null) continue
+    if (acts && view !== "proposeRebalance") continue
     if (row.state === "running") {
-      cards.push({ _tag: "Loading", id: row.id, tool: row.name })
+      cards.push({ _tag: "Loading", id: row.id, tool: view })
       continue
     }
     if (row.state === "failed") {
-      cards.push({ _tag: "Failed", id: row.id, tool: row.name, problem: problemOf(row.result) })
+      cards.push({ _tag: "Failed", id: row.id, tool: view, problem: problemOf(row.result) })
       continue
     }
 

@@ -9,8 +9,8 @@ shown, with its code, in a private chat. You can link more than one chat.
 ## What you can do there
 
 Talk to the same assistant as in the app, and get the notifications you send to Telegram. Commands: /portfolio (your
-cash, stocks and total value), /agents, /pause (one agent), /pause_all, /cancel_recovery, /unlink and /help. Only the
-person who linked a chat can use it.
+cash, stocks and total value), /agents, /pause (one agent), /pause_all, /cancel_recovery, /unlink, /feedback
+(followed by what you want to tell bluechip's team) and /help. Only the person who linked a chat can use it.
 
 ## What needs the app
 

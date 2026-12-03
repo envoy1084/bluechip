@@ -2,23 +2,18 @@
 // decoded from the tool's result with its own success schema. Tools whose answer is a card say nothing here; the card
 // shows it.
 import type { Stock } from "@bluechip/domain/market/Market"
-import { GetAgent, GetAgentHistory, GetAgentJournal, ListAgents } from "@bluechip/domain/tools/AgentTools"
+import { ListAgents } from "@bluechip/domain/tools/AgentTools"
 import { ListAutomations } from "@bluechip/domain/tools/AutomationTools"
 import { GetStockFacts, SearchHelp } from "@bluechip/domain/tools/KnowledgeTools"
 import { GetActivity, GetPortfolio, GetPrices, GetQuote, GetStock } from "@bluechip/domain/tools/MarketTools"
 import { ListMemories, SearchMemory } from "@bluechip/domain/tools/MemoryTools"
-import {
-  GetAgentPerformance,
-  GetAutomationPerformance,
-  GetPerformance,
-  GetStockPerformance
-} from "@bluechip/domain/tools/PerformanceTools"
 import { CheckAgentSpec, ListPolicies, ListTemplates } from "@bluechip/domain/tools/PolicyTools"
 import { ProposeRebalance } from "@bluechip/domain/tools/TradeTools"
 import { formatChange, formatMoney } from "@bluechip/ui/lib/format"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { priceDollars, usdcDollars } from "../../../lib/amounts.ts"
+import { readResult } from "./readResult.ts"
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
@@ -55,15 +50,20 @@ const SUMMARIES: Readonly<Record<string, (result: unknown) => string | null>> = 
     ListAgents.successSchema,
     (agents) => agents.length === 0 ? "No agents yet" : count(agents.length, "agent", "agents")
   ),
-  getAgent: summarize(GetAgent.successSchema, ({ agent }) => agent.name),
-  getAgentHistory: summarize(
-    GetAgentHistory.successSchema,
-    ({ intents }) => intents.length === 0 ? "No trades yet" : count(intents.length, "trade", "trades")
-  ),
-  getAgentJournal: summarize(
-    GetAgentJournal.successSchema,
-    (entries) => entries.length === 0 ? "Nothing yet" : count(entries.length, "entry", "entries")
-  ),
+  // One agent, as asked: its rules, usage, history or journal.
+  getAgent: (result) => {
+    const read = readResult("getAgent", result)
+    switch (read?.tool) {
+      case "getAgent":
+        return read.value.agent.name
+      case "getAgentHistory":
+        return read.value.intents.length === 0 ? "No trades yet" : count(read.value.intents.length, "trade", "trades")
+      case "getAgentJournal":
+        return read.value.length === 0 ? "Nothing yet" : count(read.value.length, "entry", "entries")
+      default:
+        return null
+    }
+  },
   listAutomations: summarize(
     ListAutomations.successSchema,
     (automations) => automations.length === 0 ? "None yet" : count(automations.length, "automation", "automations")
@@ -89,22 +89,15 @@ const SUMMARIES: Readonly<Record<string, (result: unknown) => string | null>> = 
     (hits) => hits.length === 0 ? "Nothing found" : count(hits.length, "thing", "things")
   ),
   searchHelp: summarize(SearchHelp.successSchema, (passages) => passages[0]?.citation.title ?? "Nothing found"),
-  getPerformance: summarize(
-    GetPerformance.successSchema,
-    ({ realised, unrealised }) => `${formatChange(usdcDollars(realised + unrealised))} in all`
-  ),
-  getStockPerformance: summarize(
-    GetStockPerformance.successSchema,
-    ({ realised, unrealised }) => `${formatChange(usdcDollars(realised + unrealised))} in all`
-  ),
-  getAgentPerformance: summarize(
-    GetAgentPerformance.successSchema,
-    ({ realised, unrealised }) => `${formatChange(usdcDollars(realised + unrealised))} in all`
-  ),
-  getAutomationPerformance: summarize(
-    GetAutomationPerformance.successSchema,
-    ({ runs }) => count(runs, "run", "runs")
-  ),
+  // The account's, a stock's, an agent's or an automation's results, as asked.
+  getPerformance: (result) => {
+    const read = readResult("getPerformance", result)
+    if (read === null) return null
+    if (read.tool === "getAutomationPerformance") return count(read.value.runs, "run", "runs")
+    return "realised" in read.value ?
+      `${formatChange(usdcDollars(read.value.realised + read.value.unrealised))} in all` :
+      null
+  },
   getStockFacts: summarize(GetStockFacts.successSchema, (facts) => facts.name),
   proposeRebalance: summarize(
     ProposeRebalance.successSchema,
@@ -112,5 +105,26 @@ const SUMMARIES: Readonly<Record<string, (result: unknown) => string | null>> = 
   )
 }
 
+// Tools merged into getPerformance and getAgent, as conversations stored before then still name them: their results
+// are the views the merged tools answer.
+const EARLIER: Readonly<Record<string, (result: unknown) => string | null>> = {
+  getStockPerformance: SUMMARIES["getPerformance"]!,
+  getAgentPerformance: SUMMARIES["getPerformance"]!,
+  getAutomationPerformance: SUMMARIES["getPerformance"]!,
+  getAgentHistory: (result) => {
+    const read = readResult("getAgentHistory", result)
+    return read?.tool !== "getAgentHistory" ? null : read.value.intents.length === 0 ?
+      "No trades yet" :
+      count(read.value.intents.length, "trade", "trades")
+  },
+  getAgentJournal: (result) => {
+    const read = readResult("getAgentJournal", result)
+    return read?.tool !== "getAgentJournal" ? null : read.value.length === 0 ?
+      "Nothing yet" :
+      count(read.value.length, "entry", "entries")
+  }
+}
+
 /** The row's answer from the result a tool returned, or `null` when it has none to show (or it doesn't decode). */
-export const toolSummary = (name: string, result: unknown): string | null => SUMMARIES[name]?.(result) ?? null
+export const toolSummary = (name: string, result: unknown): string | null =>
+  (SUMMARIES[name] ?? EARLIER[name])?.(result) ?? null

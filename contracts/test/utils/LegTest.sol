@@ -3,8 +3,8 @@ pragma solidity 0.8.38;
 
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {GuardTest} from "./GuardTest.sol";
 import {TestPermit2, TestPermitRouter, TestPermitVenue, TestVault, TestVaultVenue} from "./LegStandIns.sol";
 import {Rules} from "./Rules.sol";
@@ -38,7 +38,7 @@ abstract contract LegTest is GuardTest {
             assets[i] = init.assets[i];
         }
         assets[VAULT_SHARES] =
-            Catalog.Asset(address(vault), Catalog.Price(Catalog.UNPRICED, Catalog.ALWAYS, address(0)));
+            Catalog.Asset(address(vault), Catalog.Price(Catalog.UNPRICED, Catalog.ALWAYS, address(0)), 0);
         Catalog.Venue[] memory venues = new Catalog.Venue[](6);
         for (uint256 i; i < 3; ++i) {
             venues[i] = init.venues[i];
@@ -59,7 +59,7 @@ abstract contract LegTest is GuardTest {
     /// @dev The trader, with the vault's shares tradable and `venue` beside Slipstream.
     function agent(uint8 venue) internal view returns (AgentConfig.Init memory init) {
         init = trader();
-        init.assets = new uint8[](4);
+        init.assets = new uint16[](4);
         (init.assets[0], init.assets[1], init.assets[2], init.assets[3]) = (STOCK0, STOCK1, STOCK2, VAULT_SHARES);
         init.tradable = 0xB;
         init.venues = new uint8[](2);

@@ -11,14 +11,28 @@ import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { base } from "viem/chains"
 import type { Deployment, Stock } from "../Deployment.ts"
 import {
+  agentConfigs,
+  bpsFee,
   catalogs,
   kyberVenue,
+  pricing,
   recoveryDelayPolicy,
   slipstreamVenue,
   standardRules,
   tradeGuard,
   zeroExVenue
 } from "../policies/Deployed.ts"
+
+/**
+ * Where bluechip's fees and plan payments go: its treasury Safe, the same address on Base and Base Sepolia (the
+ * catalog can never change it, so the Safe's signers rotate instead).
+ */
+export const TREASURY_SAFE = "0xA9C870F7De3a9d9a4f9fC8a5C287a283c33348B3"
+
+const BASE_FEE_RECIPIENT = TREASURY_SAFE
+
+/** Where the local chain's fees go: an address of the devnet's own, which tests read. */
+const LOCAL_FEE_RECIPIENT = "0x000000000000000000000000000000000000FEE1"
 
 /**
  * Every Coinbase tokenized stock on Base with a Chainlink NAV feed: Coinbase's NAV feed list
@@ -227,10 +241,12 @@ export const baseDeployment: Deployment = {
   },
   stocks,
   contracts: {
-    current: "v1",
+    current: "v0",
     versions: {
-      v1: {
+      v0: {
         catalogs,
+        agentConfigs,
+        pricing,
         tradeGuard,
         standardRules,
         sessionHook: SessionHook.addressV1,
@@ -241,15 +257,21 @@ export const baseDeployment: Deployment = {
       }
     }
   },
+  fee: { schedule: bpsFee, recipient: BASE_FEE_RECIPIENT, maxBps: 50 },
   explorerUrl: "https://basescan.org",
   paper: null
 }
 
 /**
- * The local chain: Base's deployment on the devnet (or an Anvil fork of Base), with Base's chain id.
+ * The local chain: Base's deployment on the devnet (or an Anvil fork of Base), with Base's chain id and fees paid to an
+ * address of its own.
  *
  * @stability unstable
  * @category deployments
  * @since 0.0.0
  */
-export const localDeployment: Deployment = { ...baseDeployment, network: "local" }
+export const localDeployment: Deployment = {
+  ...baseDeployment,
+  network: "local",
+  fee: { ...baseDeployment.fee, recipient: LOCAL_FEE_RECIPIENT }
+}

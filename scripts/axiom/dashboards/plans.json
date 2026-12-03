@@ -136,6 +136,22 @@
       "query": {
         "mpl": "`${METRICS_DATASET}`:`bluechip.exports.created`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `outcome` using sum"
       }
+    },
+    {
+      "id": "users-by-plan",
+      "type": "TimeSeries",
+      "name": "Users by plan",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.plans.active`\n| where `deployment.environment` == $env\n| align to $__interval using last\n| group by `plan` using sum"
+      }
+    },
+    {
+      "id": "payments",
+      "type": "TimeSeries",
+      "name": "Plan payments by plan and outcome",
+      "query": {
+        "mpl": "`${METRICS_DATASET}`:`bluechip.billing.payments`\n| where `deployment.environment` == $env\n| align to $__interval using sum\n| group by `plan`, `outcome` using sum"
+      }
     }
   ],
   "layout": [
@@ -227,6 +243,20 @@
       "i": "export-outcomes",
       "x": 6,
       "y": 15,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "users-by-plan",
+      "x": 0,
+      "y": 19,
+      "w": 6,
+      "h": 4
+    },
+    {
+      "i": "payments",
+      "x": 6,
+      "y": 19,
       "w": 6,
       "h": 4
     }

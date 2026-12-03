@@ -1,7 +1,7 @@
 /**
  * An agent: a session key on the user's account carrying onchain policies (its spec), locked with Face ID as a Namera
- * session. A change of policies is signed again and kept as a new session in its history, renewing it locks a new key
- * with the same policies, and removing it revokes the session.
+ * session. A change of policies is signed again and kept as a new session in its history, renewing it keeps its key and
+ * policies for 90 more days, and removing it revokes the session.
  *
  * @since 0.0.0
  */
@@ -261,6 +261,19 @@ export class AgentRequest extends Schema.Class<AgentRequest>("@bluechip/domain/a
 }) {}
 
 /**
+ * A session on the account that bluechip didn't make (none of its agents', the recovery key's or the guard's), found
+ * by the daily check of the sessions Smart Sessions holds for it: its permission id and when it was found.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class ForeignSession extends Schema.Class<ForeignSession>("@bluechip/domain/agents/Agent/ForeignSession")({
+  permissionId: Schema.String,
+  foundAt: Schema.DateTimeUtc
+}) {}
+
+/**
  * Removing every agent at once, prepared for the user's passkey: one owner operation that revokes every agent's
  * session onchain, and the agents it removes.
  *
@@ -269,6 +282,34 @@ export class AgentRequest extends Schema.Class<AgentRequest>("@bluechip/domain/a
  * @since 0.0.0
  */
 export class AgentsRemoval extends Schema.Class<AgentsRemoval>("@bluechip/domain/agents/Agent/AgentsRemoval")({
+  id: SigningRequestId,
+  options: CeremonyOptions,
+  agents: Schema.Array(Agent),
+  /** Sessions on the account bluechip didn't make, removed with the agents. */
+  foreign: Schema.Array(ForeignSession),
+  expiresAt: Schema.DateTimeUtc
+}) {}
+
+/**
+ * The most agents one update moves: each enables the new guard in both of its session's slots, so more would make
+ * the owner operation too large. An account with more updates the rest with the next signature.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const MAX_AGENTS_UPGRADED = 8
+
+/**
+ * Moving agents to the latest contracts at once, prepared for the user's passkey: one owner operation that swaps the
+ * guard of each agent's session for the current one, with the same rules and what each spent today carried over,
+ * and the agents it moves (up to `MAX_AGENTS_UPGRADED`).
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class AgentsUpgrade extends Schema.Class<AgentsUpgrade>("@bluechip/domain/agents/Agent/AgentsUpgrade")({
   id: SigningRequestId,
   options: CeremonyOptions,
   agents: Schema.Array(Agent),
