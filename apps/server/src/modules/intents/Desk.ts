@@ -398,9 +398,12 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
       // Refused at the door (nothing was spent): said as the policy that refused it when one did.
       const refusal = refusalFrom(deployment, contractsOf(context.session), sent.failure.cause)
       yield* gas.release(gasKeyOf(first))
+      // The bundler's own reason is the failure's cause (Namera's `Rejected`: its EntryPoint code, revert and
+      // message); the failure itself carries none, so it's what gets logged.
+      const cause = sent.failure.cause
       yield* Effect.logWarning(
         `Intents ${rows.map((row) => row.id)}: the bundler refused the agent's operation`,
-        sent.failure
+        cause instanceof Error ? { ...cause, name: cause.name, message: cause.message } : { cause: String(cause) }
       )
       yield* reservations.release(first.id as IntentId)
       const failed = yield* db.transaction((tx) =>
