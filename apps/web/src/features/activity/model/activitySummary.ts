@@ -2,6 +2,7 @@
 // finished counts (a filled trade, a transfer that landed); a trade on its way or one that didn't go through moved
 // nothing yet.
 import type { ActivityItem, ActivityKind } from "@bluechip/domain/activity/Activity"
+import { tradeCash } from "@bluechip/domain/trading/Trade"
 import { formatMoney } from "@bluechip/ui/lib/format"
 import { usdcDollars } from "../../../lib/amounts.ts"
 
@@ -33,8 +34,8 @@ export const activityTotals = (items: ReadonlyArray<ActivityItem>): ActivityTota
       []
   )
 
-  const buys = filled.filter((trade) => trade.side === "buy").map((trade) => trade.usdc)
-  const sells = filled.filter((trade) => trade.side === "sell").map((trade) => trade.usdc)
+  const buys = filled.filter((trade) => trade.side === "buy").map(tradeCash)
+  const sells = filled.filter((trade) => trade.side === "sell").map(tradeCash)
   const deposits = landed.filter((transfer) => transfer.kind === "deposit").map((transfer) => transfer.amount)
   const withdrawals = landed.filter((transfer) => transfer.kind === "withdrawal").map((transfer) => transfer.amount)
 

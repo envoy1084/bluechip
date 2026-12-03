@@ -1,4 +1,4 @@
-import type { Trade } from "@bluechip/domain/trading/Trade"
+import { type Trade, tradeCash } from "@bluechip/domain/trading/Trade"
 import { OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { Outcome, OutcomeLink } from "@bluechip/ui/bluechip/outcome"
 import { Button } from "@bluechip/ui/components/button"
@@ -38,7 +38,7 @@ export function TradeProgress(
             </OrderPreviewRow>
             <OrderPreviewRow label="Price">{formatMoney(priceDollars(trade.price))} a share</OrderPreviewRow>
             <OrderPreviewRow label={buying ? "You paid" : "You got"}>
-              {formatMoney(usdcDollars(trade.usdc))}
+              {formatMoney(usdcDollars(tradeCash(trade)))}
             </OrderPreviewRow>
           </OrderPreview>
         ) :

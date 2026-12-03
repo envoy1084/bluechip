@@ -116,6 +116,7 @@ export const getActivity = (mint: Mint, count: number): Beat =>
           side: index % 3 === 2 ? "sell" : "buy",
           status: "filled",
           usdc: usdc(50),
+          bluechipFee: usdc(0.15),
           shares: sharesFor(usdc(50), priceOf(symbol)),
           price: priceOf(symbol),
           reference: priceOf(symbol),

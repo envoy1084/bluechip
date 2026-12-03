@@ -1,6 +1,7 @@
 // How a trade reads from the moment it's sent to its end, yours or an agent's: one line while Base takes it, then
 // what it did or that nothing moved.
 import type { Leg } from "@bluechip/domain/intents/Intent"
+import { type Trade, tradeCash } from "@bluechip/domain/trading/Trade"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { shareCount, usdcDollars } from "./amounts.ts"
 
@@ -40,11 +41,11 @@ export const nothingMoved = (side: TradeSide): string => NOTHING_MOVED[side]
 
 /** A sent trade in words: "Buy $50.00 of Apple" for a buy, by its shares for a sell ("Sell 0.25 shares of Nvidia"). */
 export const describeTrade = (
-  trade: { readonly side: "buy" | "sell"; readonly usdc: bigint; readonly shares: bigint },
+  trade: Pick<Trade, "side" | "usdc" | "bluechipFee" | "shares">,
   name: string
 ): string =>
   trade.side === "buy"
-    ? `Buy ${formatMoney(usdcDollars(trade.usdc))} of ${name}`
+    ? `Buy ${formatMoney(usdcDollars(tradeCash(trade)))} of ${name}`
     : `Sell ${formatShareCount(shareCount(trade.shares))} of ${name}`
 
 const VERBS = {

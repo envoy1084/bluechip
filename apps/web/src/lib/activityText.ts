@@ -2,6 +2,7 @@
 // by where it is ("Buying", "Bought", or the buy that didn't go through), a transfer by which way the money went.
 import type { ActivityItem } from "@bluechip/domain/activity/Activity"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
+import { tradeCash } from "@bluechip/domain/trading/Trade"
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import type * as DateTime from "effect/DateTime"
@@ -37,8 +38,8 @@ export const activityTitle = (item: ActivityItem, names: ReadonlyMap<StockSymbol
     return status === "failed" ? `Withdrawal of ${amount}` : `Withdrew ${amount}`
   }
 
-  const { side, status, symbol, usdc } = item.trade
-  const what = `${formatMoney(usdcDollars(usdc))} of ${names.get(symbol) ?? symbol}`
+  const { side, status, symbol } = item.trade
+  const what = `${formatMoney(usdcDollars(tradeCash(item.trade)))} of ${names.get(symbol) ?? symbol}`
   const buying = side === "buy"
   if (status === "filled") return `${buying ? "Bought" : "Sold"} ${what}`
   if (status === "failed") return `${buying ? "Buy" : "Sell"} ${what}`

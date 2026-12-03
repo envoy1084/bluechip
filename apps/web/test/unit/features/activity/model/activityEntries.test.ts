@@ -20,6 +20,7 @@ const traded = (id: string, at: string) =>
       side: "buy",
       status: "filled",
       usdc: Usdc.make(50_000_000n),
+      bluechipFee: Usdc.make(0n),
       shares: Shares.make(32_000_000n),
       price: Price.make(15_000_000_000n),
       reference: Price.make(15_000_000_000n),

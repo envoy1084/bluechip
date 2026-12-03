@@ -4,6 +4,7 @@ import type { ActivityItem } from "@bluechip/domain/activity/Activity"
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
+import { tradeCash } from "@bluechip/domain/trading/Trade"
 import { formatMoney } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
 import { activityAt } from "../../../lib/activityText.ts"
@@ -58,7 +59,8 @@ export const dailyBrief = (
   const actors = new Map<AgentId | null, BriefActor>()
   for (const item of today) {
     if (item._tag !== "Trade") continue
-    const { agentId, side, status, usdc } = item.trade
+    const { agentId, side, status } = item.trade
+    const usdc = tradeCash(item.trade)
     const actor = actors.get(agentId) ?? { agentId, bought: 0, sold: 0, spent: ZERO, got: ZERO, failed: 0 }
     actors.set(
       agentId,

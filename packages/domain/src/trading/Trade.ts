@@ -131,8 +131,10 @@ export class Trade extends Schema.Class<Trade>("@bluechip/domain/trading/Trade/T
   symbol: StockSymbol,
   side: Schema.Literals(["buy", "sell"]),
   status: TradeStatus,
-  /** USDC spent (buy) or received (sell): quoted until filled, then exact. */
+  /** USDC into the trade's route (buy) or out of it (sell): quoted until filled, then exact; bluechip's fee aside. */
   usdc: Usdc,
+  /** bluechip's fee on this trade: paid beside a buy's route, taken from a sale's proceeds. */
+  bluechipFee: Usdc,
   /** Shares received (buy) or sold (sell): quoted until filled, then exact. */
   shares: Shares,
   price: Price,
@@ -144,3 +146,23 @@ export class Trade extends Schema.Class<Trade>("@bluechip/domain/trading/Trade/T
   createdAt: Schema.DateTimeUtc,
   settledAt: Schema.NullOr(Schema.DateTimeUtc)
 }) {}
+
+/**
+ * What a trade cost or brought you: a buy's spend with bluechip's fee ("$50 of Nvidia" spends $50), a sale's proceeds
+ * less it.
+ *
+ * **Example** (A $50 buy and a $100 sale on Free's 0.30%)
+ *
+ * ```ts import.meta.vitest
+ * import { tradeCash } from "@bluechip/domain/trading/Trade"
+ *
+ * tradeCash({ side: "buy", usdc: 49_850_000n, bluechipFee: 150_000n } as never) // => 50_000_000n
+ * tradeCash({ side: "sell", usdc: 100_000_000n, bluechipFee: 300_000n } as never) // => 99_700_000n
+ * ```
+ *
+ * @stability unstable
+ * @category getters
+ * @since 0.0.0
+ */
+export const tradeCash = (trade: Pick<Trade, "side" | "usdc" | "bluechipFee">): Usdc =>
+  Usdc.make(trade.side === "buy" ? trade.usdc + trade.bluechipFee : trade.usdc - trade.bluechipFee)

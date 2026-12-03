@@ -56,6 +56,7 @@ export const pricedTrade = (input: {
     side: input.side,
     status: input.status,
     usdc: Usdc.make(usdc),
+    bluechipFee: Usdc.make((usdc * BigInt(30)) / BigInt(10_000)),
     shares: Shares.make(shares),
     price: priceOf(usdc, shares),
     reference,

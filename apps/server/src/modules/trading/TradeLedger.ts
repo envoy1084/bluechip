@@ -53,6 +53,7 @@ export const toTrade = (row: TradeRow) =>
     side: row.side,
     status: row.status,
     usdc: Usdc.make(row.usdc),
+    bluechipFee: Usdc.make(row.bluechipFee),
     shares: Shares.make(row.shares),
     price: Price.make(row.price),
     reference: Price.make(row.reference),

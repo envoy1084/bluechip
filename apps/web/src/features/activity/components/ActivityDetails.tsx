@@ -1,6 +1,6 @@
 import type { ActivityItem } from "@bluechip/domain/activity/Activity"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import type { Trade } from "@bluechip/domain/trading/Trade"
+import { type Trade, tradeCash } from "@bluechip/domain/trading/Trade"
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
@@ -158,7 +158,7 @@ function TradeRows(
         {names.get(trade.symbol) ?? trade.symbol}
       </OrderPreviewRow>
       <OrderPreviewRow label={buying ? "You paid" : "You got"}>
-        {formatMoney(usdcDollars(trade.usdc))}
+        {formatMoney(usdcDollars(tradeCash(trade)))}
         {trade.status === "filled" ? "" : " (quoted)"}
       </OrderPreviewRow>
       <OrderPreviewRow label="Shares">{formatShares(shareCount(trade.shares))}</OrderPreviewRow>

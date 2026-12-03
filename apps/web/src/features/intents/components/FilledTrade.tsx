@@ -1,4 +1,5 @@
 import type { TradeId } from "@bluechip/domain/Ids"
+import { tradeCash } from "@bluechip/domain/trading/Trade"
 import { TradeFill, TradeFillSkeleton } from "@bluechip/ui/bluechip/trade-receipt"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -22,12 +23,12 @@ export function FilledTrade(
     return <TradeFillSkeleton withTx={withTx} {...(className === undefined ? {} : { className })} />
   }
   if (!AsyncResult.isSuccess(trade) || trade.value.status !== "filled") return null
-  const { price, shares, side, txHash, usdc } = trade.value
+  const { price, shares, side, txHash } = trade.value
 
   return (
     <TradeFill
       side={side}
-      total={usdcDollars(usdc)}
+      total={usdcDollars(tradeCash(trade.value))}
       shares={shareCount(shares)}
       price={priceDollars(price)}
       {...(withTx && txHash !== null ? { txUrl: explorerTxUrl(txHash) } : {})}

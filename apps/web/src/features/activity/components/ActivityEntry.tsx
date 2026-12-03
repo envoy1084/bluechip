@@ -1,7 +1,7 @@
 import type { ActivityItem } from "@bluechip/domain/activity/Activity"
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
-import type { Trade } from "@bluechip/domain/trading/Trade"
+import { type Trade, tradeCash } from "@bluechip/domain/trading/Trade"
 import { IllustrationTile } from "@bluechip/ui/bluechip/illustration-tile"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -33,7 +33,7 @@ function Lead({ item }: Readonly<{ item: ActivityItem }>) {
 /** What a filled trade moved, from its receipt, and how its price compared with Chainlink's, in its details' words. */
 function Facts({ trade }: Readonly<{ trade: Trade }>) {
   const facts = [
-    { label: trade.side === "buy" ? "You paid" : "You got", value: formatMoney(usdcDollars(trade.usdc)) },
+    { label: trade.side === "buy" ? "You paid" : "You got", value: formatMoney(usdcDollars(tradeCash(trade))) },
     {
       label: trade.side === "buy" ? "Shares bought" : "Shares sold",
       value: formatShareCount(shareCount(trade.shares))

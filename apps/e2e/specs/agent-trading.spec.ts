@@ -49,7 +49,7 @@ test.describe("asking an agent for a trade", () => {
     await page.getByRole("link", { name: "History" }).click()
     const today = page.getByRole("region", { name: "History" }).getByRole("region", { name: "Today" })
     const lines = today.getByRole("listitem")
-    await expect(lines.first()).toContainText("Bought $49.85 of NVIDIA")
+    await expect(lines.first()).toContainText("Bought $50.00 of NVIDIA")
     await expect(lines.first().getByText("Filled", { exact: true })).toBeVisible()
     await expect(lines.last()).toContainText("Rules locked with Face ID")
 
@@ -64,7 +64,7 @@ test.describe("asking an agent for a trade", () => {
     await expect(tradeCard(page).getByRole("heading", { name: "Bought $50.00 of NVIDIA" })).toBeVisible()
 
     await page.getByRole("link", { name: "History" }).click()
-    const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Bought $49.85 of NVIDIA" })
+    const row = agentActivity(page).getByRole("listitem").filter({ hasText: "Bought $50.00 of NVIDIA" })
     await expect(row.getByText("Filled", { exact: true })).toBeVisible()
     await page.getByRole("link", { name: "Usage" }).click()
     await expect(
@@ -78,7 +78,7 @@ test.describe("asking an agent for a trade", () => {
     await expect(trade.getByText(/^0\.\d+ shares, worth \$\d+\.\d{2}$/)).toBeVisible()
 
     await page.goto("/activity")
-    await expect(page.getByText("Bought $49.85 of NVIDIA")).toBeVisible()
+    await expect(page.getByText("Bought $50.00 of NVIDIA")).toBeVisible()
   })
 
   test("a buy that would put over 30% in one stock is blocked, with the rule in words", async ({ page, funded: _funded }) => {

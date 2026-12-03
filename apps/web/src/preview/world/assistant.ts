@@ -139,6 +139,7 @@ export const chatTrade = (slice: AssistantSlice, id: TradeId): Trade | undefined
           side: intent.leg.side === "switch" ? "sell" : intent.leg.side,
           status: "filled",
           usdc: Usdc.make(usdc),
+          bluechipFee: Usdc.make((usdc * BigInt(30)) / BigInt(10_000)),
           shares: "shares" in intent.leg.amount ? intent.leg.amount.shares : sharesFor(usdc, price),
           price,
           reference: price,
