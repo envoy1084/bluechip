@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { SidebarAgents, SidebarPauseAll } from "../features/agents/components/SidebarAgents.tsx"
+import { FeedbackDialog } from "../features/feedback/components/FeedbackDialog.tsx"
 import { CashDialogs } from "../features/funding/components/CashDialogs.tsx"
 import { useApprovalCount } from "../features/intents/hooks/useApprovalCount.ts"
 import { NotificationBell } from "../features/notifications/components/NotificationBell.tsx"
@@ -25,7 +26,12 @@ function AppRoute() {
       approvals={approvals}
       agents={<SidebarAgents />}
       pauseAll={<SidebarPauseAll />}
-      dialogs={<CashDialogs />}
+      dialogs={
+        <>
+          <CashDialogs />
+          <FeedbackDialog />
+        </>
+      }
       topBar={<NotificationBell />}
     />
   )

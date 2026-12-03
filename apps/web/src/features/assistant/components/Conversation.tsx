@@ -130,7 +130,16 @@ export function Conversation(
             <LoadProblem what="this conversation" onRetry={reload} size="sm" /> :
             state.entries.length === 0 ?
             <ChatStartHeading agentId={state.agentId} /> :
-            <Thread entries={state.entries} onCard={updateCard} onRetry={retry} Trade={Trade} nameOf={nameOf} />}
+            (
+              <Thread
+                conversationId={state.conversationId}
+                entries={state.entries}
+                onCard={updateCard}
+                onRetry={retry}
+                Trade={Trade}
+                nameOf={nameOf}
+              />
+            )}
         </ChatConversationContent>
         <ChatScrollButton />
       </ChatConversation>

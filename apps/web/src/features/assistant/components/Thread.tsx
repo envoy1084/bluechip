@@ -11,6 +11,7 @@ import { type BluechipTurn, type Entry, shownCards } from "../model/thread.ts"
 import { toolLabel } from "../model/toolLabel.ts"
 import { CardView } from "./cards/CardView.tsx"
 import type { CardViews } from "./cards/CardViews.ts"
+import { RateAnswer } from "./RateAnswer.tsx"
 import { ResultCardView } from "./results/ResultCardView.tsx"
 
 // A turn's result cards decode its tools' results; turns are replaced, never changed, so each is decoded once (while a
@@ -51,8 +52,10 @@ const routerLink: ChatInternalLink = (link) => <RouterLink {...link} />
  * conversation renders only the messages near the screen; the log still follows a streaming answer to the bottom.
  */
 export function Thread(
-  { entries, onCard, onRetry, Trade, nameOf }: Readonly<
+  { conversationId, entries, onCard, onRetry, Trade, nameOf }: Readonly<
     {
+      /** The conversation, for what a rating of one of its answers is about. */
+      conversationId: string | null
       entries: ReadonlyArray<Entry>
       onCard: (card: Card) => void
       /** Offered on the last turn when it ended in an error. */
@@ -103,6 +106,7 @@ export function Thread(
               <ChatMessage from="you" text={entry.text} /> :
               (
                 <BluechipEntry
+                  conversationId={conversationId}
                   turn={entry}
                   last={entry === last}
                   onCard={onCard}
@@ -121,8 +125,14 @@ export function Thread(
 
 /** One of bluechip's turns: its tool rows, result cards and cards, then its answer. */
 function BluechipEntry(
-  { turn, last, onCard, onRetry, Trade, nameOf }: Readonly<
-    { turn: BluechipTurn; last: boolean; onCard: (card: Card) => void; onRetry: () => void } & CardViews
+  { conversationId, turn, last, onCard, onRetry, Trade, nameOf }: Readonly<
+    {
+      conversationId: string | null
+      turn: BluechipTurn
+      last: boolean
+      onCard: (card: Card) => void
+      onRetry: () => void
+    } & CardViews
   >
 ) {
   const results = resultsOf(turn)
@@ -136,6 +146,9 @@ function BluechipEntry(
       internalLink={routerLink}
       {...(turn.error === null ? {} : { error: turn.error })}
       {...(last && turn.status === "error" ? { onRetry } : {})}
+      footer={turn.status === "done" && turn.text !== "" ?
+        <RateAnswer conversationId={conversationId} turnId={turn.id} /> :
+        undefined}
       toolCalls={turn.tools.length === 0 ? undefined : (
         <div className="flex flex-wrap gap-1.5">
           {turn.tools.map((row) => (

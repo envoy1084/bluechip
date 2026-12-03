@@ -1,4 +1,5 @@
 // The conversation's own pieces: a message with its tool rows, a turn that stopped early, and the composer.
+import { AnswerRating, type AnswerRatingValue } from "@bluechip/ui/bluechip/answer-rating"
 import { ChatComposer } from "@bluechip/ui/bluechip/chat-composer"
 import { ChatMessage } from "@bluechip/ui/bluechip/chat-message"
 import { ChatNotice } from "@bluechip/ui/bluechip/chat-notice"
@@ -64,6 +65,12 @@ function Streaming() {
   )
 }
 
+/** An answer's thumbs, as they answer a click: up stays chosen; down would open the feedback dialog in the app. */
+function Rating({ sending = false }: { readonly sending?: boolean }) {
+  const [value, setValue] = useState<AnswerRatingValue>(null)
+  return <AnswerRating value={value} onRate={setValue} sending={sending} className="-ml-1.5" />
+}
+
 /** The composer over the turns it sends: type, send, and Stop while the answer comes in. */
 function LiveComposer() {
   const turns = useTurns()
@@ -97,7 +104,7 @@ export function MessageSections() {
                 render: () => (
                   <div className="grid gap-5">
                     <ChatMessage from="you" text={QUESTION} />
-                    <ChatMessage from="bluechip" text={ANSWER} toolCalls={<ToolRows />} />
+                    <ChatMessage from="bluechip" text={ANSWER} toolCalls={<ToolRows />} footer={<Rating />} />
                   </div>
                 )
               },
@@ -140,9 +147,35 @@ export function MessageSections() {
             ["text", "Markdown for bluechip, with [[NVDA]] for a ticker chip."],
             ["toolCalls", "ToolCallRows: running, done with a result, or failed."],
             ["attachments", "Result cards and chat cards, above the text."],
-            ["status", "streaming, done or error (with onRetry)."]
+            ["status", "streaming, done or error (with onRetry)."],
+            ["footer", "Under a finished answer: its rating."]
           ]}
           copy={["Say what it can't know: I can't tell you what the results will be."]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Answer rating"
+        purpose="A thumb up or down on one of bluechip's answers."
+        source="@bluechip/ui/bluechip/answer-rating"
+        usedIn={["assistant"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              { label: "Not rated", render: () => <Rating /> },
+              { label: "Rated up", render: () => <AnswerRating value="up" onRate={() => undefined} /> },
+              { label: "Sending", render: () => <Rating sending /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="Under each finished answer of bluechip's"
+          props={[
+            ["value", "up, down or null: the thumb that stays chosen."],
+            ["onRate", "Up is sent at once; down asks what went wrong in the feedback dialog."],
+            ["sending", "Both thumbs wait while a rating is sent."]
+          ]}
         />
       </KitSection>
 

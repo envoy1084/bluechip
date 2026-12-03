@@ -42,6 +42,7 @@ const LABELS: Readonly<Record<string, readonly [running: string, done: string]>>
   getStockPerformance: ["Reading the stock's results", "Read the stock's results"],
   getAgentPerformance: ["Reading the agent's results", "Read the agent's results"],
   getAutomationPerformance: ["Reading the automation's results", "Read the automation's results"],
+  reportProblem: ["Telling bluechip's team", "Told bluechip's team"],
   [RESEARCH_TOOL]: ["Searching the web", "Searched the web"],
   [TOOL_SEARCH]: ["Finding the right tool", "Found the right tool"]
 }
