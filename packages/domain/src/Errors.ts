@@ -99,6 +99,7 @@ export class Conflict extends Schema.TaggedError<Conflict>("@bluechip/domain/Err
       "recoveryNotDue",
       "recoveryExpired",
       "samePlan",
+      "paymentPending",
       "tooMuchFeedback"
     ])
   },

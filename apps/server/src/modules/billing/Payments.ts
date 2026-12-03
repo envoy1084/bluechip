@@ -2,13 +2,7 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { fromRaw, toRaw } from "@bluechip/chain/Units"
 import { Billing, Checkout, type PaidPlan, Payment, termOf } from "@bluechip/domain/billing/Billing"
-import {
-  type Conflict,
-  InsufficientCash,
-  type NotFound,
-  type SignatureRejected,
-  Unavailable
-} from "@bluechip/domain/Errors"
+import { Conflict, InsufficientCash, type NotFound, type SignatureRejected, Unavailable } from "@bluechip/domain/Errors"
 import type { PaymentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
 import type { PlanName } from "@bluechip/domain/plans/Plan"
@@ -262,6 +256,13 @@ export class Payments extends Context.Service<Payments, {
           (payload) => payload["plan"] === input.plan && payload["period"] === input.period
         )
         if (Option.isSome(existing)) return yield* toCheckout(existing.value)
+
+        // A payment still on its way decides what this one follows or credits: wait for its receipt.
+        const [pending] = yield* db.select({ id: billingPayments.id }).from(billingPayments).where(and(
+          eq(billingPayments.userId, owner.id as `user_${string}`),
+          eq(billingPayments.status, "pending")
+        )).limit(1).pipe(Effect.orDie)
+        if (pending !== undefined) return yield* new Conflict({ reason: "paymentPending" })
 
         const now = yield* DateTime.now
         const term = termOf({ ...input, now, paid: yield* paidInForce(owner.id, now) })

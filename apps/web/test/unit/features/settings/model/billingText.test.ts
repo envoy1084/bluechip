@@ -164,8 +164,13 @@ describe("checkoutProblem", () => {
       ],
       [
         "a payment on its way",
-        new Conflict({ reason: "requestIdReused" }),
+        new Conflict({ reason: "paymentPending" }),
         { text: "A payment for your plan is already on its way. Try again once it lands.", addCash: false }
+      ],
+      [
+        "a checkout already used",
+        new Conflict({ reason: "requestIdReused" }),
+        { text: "That checkout was already used. Choose the plan again to start a new one.", addCash: false }
       ],
       [
         "Base not answering",

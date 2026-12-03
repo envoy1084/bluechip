@@ -116,7 +116,10 @@ export const paymentLines = (payments: ReadonlyArray<Payment>, timeZone: string)
     statusText: STATUS[payment.status]
   }))
 
-/** Why a purchase couldn't be prepared: too little cash (with how much there is), a change on its way, Base. */
+/**
+ * Why a purchase couldn't be prepared: too little cash (with how much there is), a payment on its way, a checkout
+ * already used, Base.
+ */
 export const checkoutProblem = (error: unknown): { readonly text: string; readonly addCash: boolean } => {
   if (error instanceof InsufficientCash) {
     return {
@@ -125,7 +128,12 @@ export const checkoutProblem = (error: unknown): { readonly text: string; readon
     }
   }
   if (error instanceof Conflict) {
-    return { text: "A payment for your plan is already on its way. Try again once it lands.", addCash: false }
+    return {
+      text: error.reason === "paymentPending" ?
+        "A payment for your plan is already on its way. Try again once it lands." :
+        "That checkout was already used. Choose the plan again to start a new one.",
+      addCash: false
+    }
   }
   if (error instanceof Unavailable) return { text: unavailableProblem(error), addCash: false }
   return { text: "We couldn't prepare the payment. Check your connection and try again.", addCash: false }

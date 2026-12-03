@@ -3,7 +3,7 @@
 // paid, its amount leaves your cash and the plan follows, told by a live `plan` change.
 import { BluechipApi } from "@bluechip/domain/Api"
 import { Checkout, Payment, termOf } from "@bluechip/domain/billing/Billing"
-import { InsufficientCash, NotFound } from "@bluechip/domain/Errors"
+import { Conflict, InsufficientCash, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { EventId, PaymentId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
@@ -46,6 +46,9 @@ export const BillingHandlers = HttpApiBuilder.group(
           const { billing } = preview.world.plan
           const asked = billing.checkouts.find((each) => each.requestId === payload.requestId)
           if (asked !== undefined) return asked.checkout
+          if (billing.payments.some((payment) => payment.status === "pending")) {
+            return yield* new Conflict({ reason: "paymentPending" })
+          }
 
           const now = DateTime.nowUnsafe()
           const term = termOf({ ...payload, now, paid: paidTermOf(billing, DateTime.toEpochMillis(now)) })

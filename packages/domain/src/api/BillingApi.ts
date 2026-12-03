@@ -26,6 +26,10 @@ export class BillingApi extends HttpApiGroup.make("billing").add(
   HttpApiEndpoint.post("checkout", "/billing/checkout", {
     payload: Schema.Struct({ requestId: RequestId, plan: PaidPlan, period: BillingPeriod }),
     success: Checkout,
+    /**
+     * `Conflict`: `paymentPending` (a payment for a plan is still on its way) or `requestIdReused` (the request id
+     * was used for another plan, period, or a payment already sent).
+     */
     error: [Conflict, InsufficientCash, Unavailable]
   }),
   HttpApiEndpoint.post("confirm", "/billing/checkout/:id/confirm", {
