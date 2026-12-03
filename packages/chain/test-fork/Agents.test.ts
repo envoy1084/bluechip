@@ -413,5 +413,36 @@ layer(DevnetTest.layerFork, { timeout: "180 seconds" })("agents on Base", (it) =
           stock: "NVDA"
         })
       }))
+
+    it.effect("a buy losing more than its weekly loss limit: StandardRules refuses it in execution", () =>
+      Effect.gen(function*() {
+        const chain = yield* ChainClient
+        // At the suite's block NVDA's pool is above Chainlink's price, so a buy pays more than its reference: a loss to
+        // prices, judged as a sale's would be. (A sale there gains on Chainlink, so it can't show the limit.)
+        const agent = yield* (yield* TestAgents).make({
+          spec: agentSpec({ stocks: ["NVDA"], venues: ["pools"], slippageBudget: 10_000n }),
+          funds: { USDC: 1_000_000_000n }
+        })
+        const quoted = yield* quotePath(chain, ["USDC", "NVDA"], 100_000_000n)
+
+        const refusal = yield* agent.send(
+          singleCalls(baseDeployment, {
+            tokenIn: "USDC",
+            tokenOut: "NVDA",
+            amountIn: 100_000_000n,
+            minOut: (quoted * 99n) / 100n,
+            recipient: agent.account,
+            deadline: DEADLINE
+          }),
+          AMPLE
+        ).pipe(Effect.catchTag("DevnetError", Effect.die), Effect.flip)
+
+        assert.deepStrictEqual(Struct.pick(refusal, ["_tag", "policy", "error", "stock"]), {
+          _tag: "AgentRefused",
+          policy: "slippageBudget",
+          error: "OverSlippageBudget",
+          stock: null
+        })
+      }))
   })
 })
