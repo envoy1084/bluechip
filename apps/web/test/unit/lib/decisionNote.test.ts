@@ -40,7 +40,8 @@ describe("decisionNote", () => {
         _tag: "Limited",
         title: "No more agent trades today",
         text: "Your plan's limit of 100 agent trades a day is reached.",
-        resetsAt: "00:00 your time"
+        resetsAt: "00:00 your time",
+        lift: "Plus allows 200 agent trades a day."
       }
     },
     {
@@ -49,7 +50,8 @@ describe("decisionNote", () => {
       expected: {
         _tag: "Limited",
         title: "No more agents on your plan",
-        text: "Your plan's limit of 3 agents is reached."
+        text: "Your plan's limit of 3 agents is reached.",
+        lift: "Plus allows 5 agents."
       }
     },
     {

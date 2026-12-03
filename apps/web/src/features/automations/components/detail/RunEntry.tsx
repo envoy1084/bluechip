@@ -133,6 +133,7 @@ export function RunEntry(
             <LimitNotice
               title={skipNote.title}
               {...(skipNote.resetsAt === undefined ? {} : { resetsAt: skipNote.resetsAt })}
+              {...(skipNote.lift === undefined ? {} : { lift: skipNote.lift })}
               action={
                 <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/plan" />}>
                   See your plan

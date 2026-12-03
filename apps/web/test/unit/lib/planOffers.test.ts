@@ -56,7 +56,7 @@ describe("monthlyPriceOf", () => {
       ["pro", "year", 24_166_666n]
     ] as const
   )("%s by the %s", (plan, period, expected) => {
-    assert.strictEqual(monthlyPriceOf(plan, period), expected)
+    assert.strictEqual<bigint>(monthlyPriceOf(plan, period), expected)
   })
 })
 
@@ -110,7 +110,7 @@ describe("planHighlights", () => {
 
 describe("monthCosts", () => {
   it("$10,000 a month, paid by the month", () => {
-    assert.deepStrictEqual(monthCosts(dollars(10_000), "month"), [
+    assert.deepStrictEqual<ReadonlyArray<object>>(monthCosts(dollars(10_000), "month"), [
       { plan: "free", fees: 30_000_000n, price: 0n, total: 30_000_000n },
       { plan: "plus", fees: 15_000_000n, price: 9_000_000n, total: 24_000_000n },
       { plan: "pro", fees: 5_000_000n, price: 29_000_000n, total: 34_000_000n }
@@ -152,7 +152,7 @@ describe("breakEvenOf", () => {
       ["plus", "pro", "month", null]
     ] as ReadonlyArray<readonly ["plus" | "pro", PlanName, BillingPeriod, bigint | null]>
   )("%s over %s by the %s", (plan, than, period, expected) => {
-    assert.strictEqual(breakEvenOf(plan, than, period), expected)
+    assert.strictEqual<bigint | null>(breakEvenOf(plan, than, period), expected)
   })
 })
 

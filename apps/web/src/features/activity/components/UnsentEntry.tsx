@@ -4,7 +4,9 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
+import { ButtonLink } from "@bluechip/ui/components/button"
 import { formatTime } from "@bluechip/ui/lib/format"
+import { Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import type { ReactNode } from "react"
 import { TradeRow } from "../../../components/TradeRow.tsx"
@@ -58,7 +60,16 @@ export function UnsentEntry(
         ) :
         note?._tag === "Limited" ?
         (
-          <LimitNotice title={note.title} {...(note.resetsAt === undefined ? {} : { resetsAt: note.resetsAt })}>
+          <LimitNotice
+            title={note.title}
+            {...(note.resetsAt === undefined ? {} : { resetsAt: note.resetsAt })}
+            {...(note.lift === undefined ? {} : { lift: note.lift })}
+            action={
+              <ButtonLink variant="secondary" size="sm" render={<Link to="/settings/plan" />}>
+                See your plan
+              </ButtonLink>
+            }
+          >
             {note.text}
           </LimitNotice>
         ) :

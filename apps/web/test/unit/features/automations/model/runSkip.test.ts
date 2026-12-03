@@ -17,7 +17,8 @@ describe("runSkipNote", () => {
       _tag: "Limited",
       title: "No more automation runs today",
       text: "You've used your 50 automation runs today.",
-      resetsAt: "00:00 your time"
+      resetsAt: "00:00 your time",
+      lift: "Plus allows 200 automation runs a day."
     })
   })
 
@@ -27,7 +28,8 @@ describe("runSkipNote", () => {
     assert.deepStrictEqual(runSkipNote({ skip }, "UTC"), {
       _tag: "Limited",
       title: "No more automation runs today",
-      text: "You've used your 50 automation runs today."
+      text: "You've used your 50 automation runs today.",
+      lift: "Plus allows 200 automation runs a day."
     })
   })
 
