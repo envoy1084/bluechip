@@ -10,7 +10,8 @@ the last 30 days for the chart.
 
 ## How profit is counted
 
-Every fill is counted at what it really cost: the pool's fee, slippage against Chainlink's price and gas. Each stock's
+Every fill is counted at what it really cost: the pool's fee, bluechip's fee, slippage against Chainlink's price and
+gas. Each stock's
 cost is counted first in, first out, and profit is split into realised, from what you sold, and unrealised, on what you
 still hold; an agent's Results tab shows both. bluechip checks your balances on Base a minute after it sees money move
 in your account, and every account once a day. Cash that arrives from outside bluechip is a deposit; anything no trade,
