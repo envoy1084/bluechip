@@ -1,5 +1,5 @@
 {
-  "description": "KyberSwap's route for $100 of USDC for NVDA, built by its API (/route/build, 0.5% slippage, a week's deadline) at the fork suite's block for the account of the passkey keccak256(\"bluechip fork suite: kyber owner\"); venues: aerodrome-cl",
+  "description": "KyberSwap's route for $100 of USDC for AMZN, built by its API (/route/build, 0.5% slippage, a week's deadline) at the fork suite's block for the account of the passkey keccak256(\"bluechip fork suite: kyber owner\"); venues: aerodrome-cl",
   "block": 65667020,
   "router": "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5",
   "recipient": "0xF5aCa4Af204D75FCc805B736d4d324B297346387",

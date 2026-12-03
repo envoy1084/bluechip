@@ -70,7 +70,7 @@ export const stateKey = "@bluechip/devnet/Devnet/state" as const
 /**
  * The Base block the fork suite forks at (`pnpm test:fork`): Thursday 3 December 2026, 18:49 UTC, while US markets
  * traded, so Chainlink's stock prices are live at its time. The suite's KyberSwap route was built at it
- * (`packages/chain/test-fork/fixtures/`): moving the block means recording that route again.
+ * (`packages/chain/test-fork/fixtures/kyber-buy-amzn.json`): moving the block means recording that route again.
  *
  * @stability unstable
  * @category constants

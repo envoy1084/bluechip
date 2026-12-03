@@ -47,10 +47,14 @@ export interface TestAccount {
   readonly owner: WebAuthnAccount
   /** The account as its owner signs for it. */
   readonly smartAccount: KernelAccount.KernelAccount
-  /** Sends `calls` as one operation signed by the owner's passkey and waits for it to land; a revert fails. */
+  /**
+   * Sends `calls` as one operation signed by the owner's passkey and waits for it to land; a revert fails. A swap's
+   * estimate comes in short (Aerodrome's swap hook checks the gas left), so a trade gives its `callGasLimit` as the
+   * server does (`SHAPE_GAS`).
+   */
   readonly send: (
     calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>,
-    options?: { readonly gas?: GasPayment | undefined }
+    options?: { readonly gas?: GasPayment | undefined; readonly callGasLimit?: bigint | undefined }
   ) => Effect.Effect<UserOperationReceipt, DevnetError>
 }
 
@@ -114,7 +118,10 @@ export class TestAccounts extends Context.Service<TestAccounts, {
           }
           const receipt = yield* Effect.tryPromise({
             try: async () => {
-              const hash = await bundler.sendUserOperation({ calls: calls.map(({ data, to }) => ({ to, data })) })
+              const hash = await bundler.sendUserOperation({
+                calls: calls.map(({ data, to }) => ({ to, data })),
+                ...(options.callGasLimit === undefined ? {} : { callGasLimit: options.callGasLimit })
+              })
               return await bundler.waitForUserOperationReceipt({ hash, timeout: 30_000 })
             },
             catch: (cause) => new DevnetError({ operation: "sending as the owner", cause })
