@@ -80,4 +80,4 @@ remappings_regenerate = false
 [dependencies]
 forge-std = "1.17.0"
 solady = "0.1.26"
-namera = { version = "2.0.0-rc.1", git = "https://github.com/thenamespace/namera-core.git", rev = "cc4fd9e1c0300a96e3e6db18f68574c8f1ff43ed" }
+namera = { version = "2.0.0-rc.2", git = "https://github.com/thenamespace/namera-core.git", rev = "8c15abbaaae977c123b698b62398634364f80a0c" }
