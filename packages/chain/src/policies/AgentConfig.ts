@@ -2,7 +2,7 @@
  * An agent's `TradeGuard` configuration from its spec, the one the guard reads in both of its session's slots: what the
  * owner signs (`abi.encode(AgentConfig.Init)`) and the compact bytes the guard stores it as, which fix the data
  * contract it lives in. The agent picks its stocks and venues from the network's catalog by index; its rules are one
- * `StandardRules` set. Byte for byte the same as `contracts/src/lib/AgentConfig.sol`, which
+ * `StandardRules` set. Byte for byte the same as `contracts/src/core/libraries/AgentConfig.sol`, which
  * `contracts/test/encodings.json` checks.
  *
  * @since 0.0.0

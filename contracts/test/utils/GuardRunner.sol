@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
-import {TradeGuard} from "../../src/TradeGuard.sol";
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
 import {TradeCalls} from "./TradeCalls.sol";
 
 /// @notice Plays the account and `SessionHook` at once, so one call runs an operation's sequence (the guard's

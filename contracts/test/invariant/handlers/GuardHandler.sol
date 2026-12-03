@@ -8,7 +8,7 @@ import {ERC4337} from "solady/accounts/ERC4337.sol";
 import {VALIDATION_SUCCESS} from "namera/policies/lib/PolicyBase.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
-import {TradeGuard} from "../../../src/TradeGuard.sol";
+import {TradeGuard} from "../../../src/core/TradeGuard.sol";
 import {TestPermitRouter} from "../../utils/LegStandIns.sol";
 import {SetupCalls} from "../../utils/SetupCalls.sol";
 import {TestOutcomeRecorder, TestRouter, TestToken} from "../../utils/StandIns.sol";

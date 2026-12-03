@@ -9,15 +9,15 @@ import {
     NEEDS_PORTFOLIO,
     NEEDS_TRADABLE_PRICED
 } from "../interfaces/IRuleSet.sol";
-import {Outcome} from "../lib/Outcome.sol";
-import {CashReserve} from "./CashReserve.sol";
-import {FairPrice} from "./FairPrice.sol";
-import {Rebalance} from "./Rebalance.sol";
-import {SlippageBudget} from "./SlippageBudget.sol";
-import {StockCap} from "./StockCap.sol";
-import {StopLossFloor} from "./StopLossFloor.sol";
-import {TradeSize} from "./TradeSize.sol";
-import {UnitLimits} from "./UnitLimits.sol";
+import {Outcome} from "../interfaces/types/Outcome.sol";
+import {CashReserve} from "./standard/CashReserve.sol";
+import {FairPrice} from "./standard/FairPrice.sol";
+import {Rebalance} from "./standard/Rebalance.sol";
+import {SlippageBudget} from "./standard/SlippageBudget.sol";
+import {StockCap} from "./standard/StockCap.sol";
+import {StopLossFloor} from "./standard/StopLossFloor.sol";
+import {TradeSize} from "./standard/TradeSize.sol";
+import {UnitLimits} from "./standard/UnitLimits.sol";
 
 /// @title StandardRules
 /// @notice bluechip's rules, in one set run by one call: trade size, fair price, stock cap, cash reserve, stop-loss

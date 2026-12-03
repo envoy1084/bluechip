@@ -9,10 +9,10 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 import {PermissionId} from "namera/smart-sessions/DataTypes.sol";
 import {ISmartSession} from "namera/smart-sessions/ISmartSession.sol";
 
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {BpsFee} from "../../src/fees/BpsFee.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
-import {FairPrice} from "../../src/rules/FairPrice.sol";
+import {FairPrice} from "../../src/rules/standard/FairPrice.sol";
 import {AccountTest} from "../utils/AccountTest.sol";
 import {Agents} from "../utils/Agents.sol";
 import {Base} from "../utils/Base.sol";

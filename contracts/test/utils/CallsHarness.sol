@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {Swap} from "../../src/lib/calls/CallArgs.sol";
-import {KyberCalls} from "../../src/lib/calls/KyberCalls.sol";
-import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
-import {ZeroExCalls} from "../../src/lib/calls/ZeroExCalls.sol";
+import {Swap} from "../../src/venues/calls/CallArgs.sol";
+import {KyberCalls} from "../../src/venues/calls/KyberCalls.sol";
+import {SlipstreamCalls} from "../../src/venues/calls/SlipstreamCalls.sol";
+import {ZeroExCalls} from "../../src/venues/calls/ZeroExCalls.sol";
 
 /// @notice The call decoders as external functions, with a list of pools, so their tests feed them calldata directly,
 /// including calldata no encoder would produce.

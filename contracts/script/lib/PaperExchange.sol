@@ -3,13 +3,13 @@ pragma solidity 0.8.38;
 
 import {LibString} from "solady/utils/LibString.sol";
 
-import {Catalog} from "../../src/lib/Catalog.sol";
-import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
 import {PaperFactory} from "../../src/paper/PaperFactory.sol";
 import {PaperFeed} from "../../src/paper/PaperFeed.sol";
 import {PaperFeedWriter} from "../../src/paper/PaperFeedWriter.sol";
 import {PaperPool} from "../../src/paper/PaperPool.sol";
+import {SlipstreamCalls} from "../../src/venues/calls/SlipstreamCalls.sol";
 import {ContractSpec, Contracts, Network} from "../config/Contracts.sol";
 import {ListedStock, PaperListing} from "../config/PaperListing.sol";
 

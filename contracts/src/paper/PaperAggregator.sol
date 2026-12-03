@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {SafeTransferLib} from "solady/utils/SafeTransferLib.sol";
 
-import {KyberCalls} from "../lib/calls/KyberCalls.sol";
+import {KyberCalls} from "../venues/calls/KyberCalls.sol";
 import {PaperFactory} from "./PaperFactory.sol";
 import {PaperPaths} from "./PaperPaths.sol";
 

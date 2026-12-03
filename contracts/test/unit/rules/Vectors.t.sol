@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 
-import {Judge} from "../../../src/lib/Judge.sol";
+import {Judge} from "../../../src/core/libraries/Judge.sol";
 import {GuardPipeline} from "../../utils/GuardPipeline.sol";
 
 /// @notice bluechip's agent-rule vectors (`test/vectors.json`, frozen): each operation passes `Judge` and the rules, or

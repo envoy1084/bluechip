@@ -4,16 +4,16 @@ pragma solidity 0.8.38;
 import {Test} from "forge-std/Test.sol";
 
 import {IVenue} from "../../../src/interfaces/IVenue.sol";
-import {SlipstreamCalls} from "../../../src/lib/calls/SlipstreamCalls.sol";
 import {KyberVenue} from "../../../src/venues/KyberVenue.sol";
 import {SlipstreamVenue} from "../../../src/venues/SlipstreamVenue.sol";
 import {ZeroExVenue} from "../../../src/venues/ZeroExVenue.sol";
+import {SlipstreamCalls} from "../../../src/venues/calls/SlipstreamCalls.sol";
 import {Agents} from "../../utils/Agents.sol";
 import {Base} from "../../utils/Base.sol";
 import {TradeCalls} from "../../utils/TradeCalls.sol";
 
 /// @notice The venue adapters as `TradeGuard` calls them: what settings each accepts, whether it's opaque, and the
-/// leg it reads from a setup and a call (the call libraries' own cases are in `test/unit/calls/`). Each takes one exact
+/// leg it reads from a setup and a call (the call libraries' own cases are in `test/unit/venues/calls/`). Each takes one exact
 /// approval of the input to the call's target, and lists no other allowance.
 contract VenuesTest is Test {
     SlipstreamVenue internal slipstream = new SlipstreamVenue();

@@ -3,7 +3,7 @@ pragma solidity 0.8.38;
 
 import {PolicyStorage} from "namera/policies/lib/PolicyStorage.sol";
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {LegTest} from "../utils/LegTest.sol";
 import {Rules} from "../utils/Rules.sol";
 import {SetupCalls} from "../utils/SetupCalls.sol";

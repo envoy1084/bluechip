@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {ApproveCalls} from "../../src/core/libraries/ApproveCalls.sol";
 import {IVenue} from "../../src/interfaces/IVenue.sol";
-import {ApproveCalls} from "../../src/lib/calls/ApproveCalls.sol";
 import {TestToken} from "./StandIns.sol";
 
 /// @notice Permit2's allowance transfer, as much as a venue that pulls through it uses: an owner allows a spender an

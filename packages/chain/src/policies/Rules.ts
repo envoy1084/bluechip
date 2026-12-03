@@ -2,7 +2,7 @@
  * The catalog's rules as `StandardRules` runs them: each rule's kind, the body the owner signs for it (each field
  * big-endian at its own width, values in USD × 1e18, one entry per agent asset in the agent's order for the rules about
  * each stock, amounts in each token's decimals on the chain), and a sentence for each error it reverts with. The rules an agent keeps are packed one after another
- * (`[kind][length][body]`) into its configuration's rule set. A new rule is a library in `contracts/src/rules/`, a case
+ * (`[kind][length][body]`) into its configuration's rule set. A new rule is a library in `contracts/src/rules/standard/`, a case
  * in `StandardRules`, a domain policy and one entry here.
  *
  * @since 0.0.0

@@ -7,9 +7,9 @@ import {ERC4337} from "solady/accounts/ERC4337.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 import {PermissionId} from "namera/smart-sessions/DataTypes.sol";
 
-import {Catalogs} from "../../src/Catalogs.sol";
-import {TradeGuard} from "../../src/TradeGuard.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {Catalogs} from "../../src/core/Catalogs.sol";
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {StandardRules} from "../../src/rules/StandardRules.sol";
 import {KyberVenue} from "../../src/venues/KyberVenue.sol";
 import {SlipstreamVenue} from "../../src/venues/SlipstreamVenue.sol";

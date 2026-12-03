@@ -7,11 +7,11 @@ import {LibString} from "solady/utils/LibString.sol";
 import {Contracts} from "../../script/config/Contracts.sol";
 import {PaperListing} from "../../script/config/PaperListing.sol";
 import {PaperAddresses, PaperExchange, PaperStock, SeedPrices} from "../../script/lib/PaperExchange.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
-import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
 import {PaperFactory} from "../../src/paper/PaperFactory.sol";
 import {PaperPaths} from "../../src/paper/PaperPaths.sol";
+import {SlipstreamCalls} from "../../src/venues/calls/SlipstreamCalls.sol";
 
 /// @notice Paper's exchange as `PaperDeploy.s.sol` deploys it, with the test as its operator and round prices: every
 /// stock $100 but AAPL ($200) and MSTR ($300), ETH $3,000, cbBTC $90,000; default depth (2 bps per $10,000). A

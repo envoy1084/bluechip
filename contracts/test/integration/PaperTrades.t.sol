@@ -7,9 +7,9 @@ import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
 import {PaperListing} from "../../script/config/PaperListing.sol";
 import {PaperExchange} from "../../script/lib/PaperExchange.sol";
-import {Catalogs} from "../../src/Catalogs.sol";
-import {TradeGuard} from "../../src/TradeGuard.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
+import {Catalogs} from "../../src/core/Catalogs.sol";
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {MintableToken} from "../../src/paper/MintableToken.sol";
 import {PaperPaths} from "../../src/paper/PaperPaths.sol";
 import {StandardRules} from "../../src/rules/StandardRules.sol";

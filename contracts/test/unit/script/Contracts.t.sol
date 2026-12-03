@@ -6,8 +6,8 @@ import {VmSafe} from "forge-std/Vm.sol";
 
 import {Status} from "../../../script/Status.s.sol";
 import {ContractSpec, Contracts} from "../../../script/config/Contracts.sol";
-import {RecoveryDelayPolicy} from "../../../src/RecoveryDelayPolicy.sol";
-import {TradeGuard} from "../../../src/TradeGuard.sol";
+import {TradeGuard} from "../../../src/core/TradeGuard.sol";
+import {RecoveryDelayPolicy} from "../../../src/recovery/RecoveryDelayPolicy.sol";
 
 /// @notice bluechip's contracts go where their label and artifact say, once, the same on every network.
 contract ContractsTest is Test {

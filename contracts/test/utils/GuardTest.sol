@@ -6,16 +6,16 @@ import {ERC4337} from "solady/accounts/ERC4337.sol";
 
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
-import {Catalogs} from "../../src/Catalogs.sol";
-import {TradeGuard} from "../../src/TradeGuard.sol";
+import {Catalogs} from "../../src/core/Catalogs.sol";
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {BpsFee} from "../../src/fees/BpsFee.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
-import {SlipstreamCalls} from "../../src/lib/calls/SlipstreamCalls.sol";
 import {StandardRules} from "../../src/rules/StandardRules.sol";
 import {KyberVenue} from "../../src/venues/KyberVenue.sol";
 import {SlipstreamVenue} from "../../src/venues/SlipstreamVenue.sol";
 import {ZeroExVenue} from "../../src/venues/ZeroExVenue.sol";
+import {SlipstreamCalls} from "../../src/venues/calls/SlipstreamCalls.sol";
 import {Rules} from "./Rules.sol";
 import {TestFeed, TestPriceSource, TestRouter, TestToken} from "./StandIns.sol";
 import {TradeCalls} from "./TradeCalls.sol";

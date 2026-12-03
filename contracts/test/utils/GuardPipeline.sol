@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Judge} from "../../src/lib/Judge.sol";
-import {Outcome} from "../../src/lib/Outcome.sol";
-import {Prices} from "../../src/lib/Prices.sol";
-import {CashReserve} from "../../src/rules/CashReserve.sol";
-import {FairPrice} from "../../src/rules/FairPrice.sol";
-import {Rebalance} from "../../src/rules/Rebalance.sol";
-import {SlippageBudget} from "../../src/rules/SlippageBudget.sol";
-import {StockCap} from "../../src/rules/StockCap.sol";
-import {TradeSize} from "../../src/rules/TradeSize.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Judge} from "../../src/core/libraries/Judge.sol";
+import {Prices} from "../../src/core/libraries/Prices.sol";
+import {Outcome} from "../../src/interfaces/types/Outcome.sol";
+import {CashReserve} from "../../src/rules/standard/CashReserve.sol";
+import {FairPrice} from "../../src/rules/standard/FairPrice.sol";
+import {Rebalance} from "../../src/rules/standard/Rebalance.sol";
+import {SlippageBudget} from "../../src/rules/standard/SlippageBudget.sol";
+import {StockCap} from "../../src/rules/standard/StockCap.sol";
+import {TradeSize} from "../../src/rules/standard/TradeSize.sol";
 
 /// @notice One operation as the shared vectors (`test/vectors.json`) describe it: every setting of every rule, the
 /// account's cash and stocks before and after, and its slippage ledger. Frozen in the units it was written in: dollars

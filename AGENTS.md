@@ -88,10 +88,12 @@ more detail:
   them; the PNGs are committed).
 - **`apps/e2e`**: the web app in Chromium against the real server and its own devnet, with a virtual passkey
   authenticator (`pnpm test:e2e`, see its README and [below](#chain-and-browser-suites)).
-- **`contracts/`**: `TradeGuard` (an agent's session's policy in both slots, Smart Sessions' validation and
-  `SessionHook`'s execution: [the contracts](#the-contracts)), `Catalogs` (where each chain's catalog is published),
-  the venue adapters (`src/venues/`), the fee schedule (`src/fees/BpsFee`), `StandardRules` (the rules, `src/rules/`), `RecoveryDelayPolicy` (a recovery
-  key's owner changes wait 48 hours) and Namera v2 policies, all deployed by CREATE2 at the same address everywhere
+- **`contracts/`**: the audited core in `src/core/` (`TradeGuard`, an agent's session's policy in both slots, Smart
+  Sessions' validation and `SessionHook`'s execution: [the contracts](#the-contracts); `Catalogs`, where each chain's
+  catalog is published; their libraries in `src/core/libraries/`), the seams in `src/interfaces/`, and the plug-ins:
+  venue adapters (`src/venues/`), the fee schedule (`src/fees/BpsFee`), `StandardRules` (`src/rules/`, its rules in
+  `src/rules/standard/`); `RecoveryDelayPolicy` (`src/recovery/`, a recovery key's owner changes wait 48 hours) and
+  Namera v2 policies. The core never imports a plug-in. All are deployed by CREATE2 at the same address everywhere
   (`script/config/Contracts.sol`), labels `v0` until the external audit, then `v1`. Paper money's exchange, feeds and tokens are in
   `src/paper/`. `contracts build` writes their addresses and ABIs to `packages/chain/src/policies/Deployed.ts`.
   `test/vectors.json` is a frozen fixture of the rules' behaviour and `test/encodings.json` the catalogs' and agents'
@@ -617,7 +619,7 @@ starts over with the owner's signature. A later guard can read its predecessor's
 
 To add a policy:
 
-1. **Contract.** A rule is a library in `contracts/src/rules/` with its settings, a `check` over the operation's
+1. **Contract.** A rule is a library in `contracts/src/rules/standard/` with its settings, a `check` over the operation's
    `Outcome` (USD × 1e18) and its own errors; `StandardRules` gives it a kind in its encoding, a case in `validate`
    (its settings' range, what it needs and whether it bounds loss) and one in `check`, with Foundry tests and a gas
    check. A different family of rules can be a rule set of its own (`IRuleSet`), named in an agent's configuration
@@ -645,7 +647,7 @@ the bundler drops it at no cost) and `SessionHook` runs `preCheck` and `postChec
 and no admin key. Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
 account's owner signs:
 
-- **A catalog** (`lib/Catalog.sol`, published once through `Catalogs.publish`, content-addressed): one chain's cash
+- **A catalog** (`core/libraries/Catalog.sol`, published once through `Catalogs.publish`, content-addressed): one chain's cash
   token (optionally priced), its sequencer feed and grace, up to 255 assets (token, decimals, price kind `UNPRICED`,
   `CHAINLINK` or `SOURCE`, market hours `ALWAYS` or `US_EQUITY`), its venues (adapter, target, settings) and its fee
   schedule (or none). Listing a stock or a venue, or another chain, or changing the fee's recipient or maximum, is a
@@ -666,7 +668,7 @@ account's owner signs:
   switch sells), 50 on paper, local and Base (`Deployment.fee`; Base's recipient is a placeholder until mainnet's
   Safe). The plan's rate is the server's, up to it.
 
-An **agent's configuration** (`lib/AgentConfig.sol`, signed at its lock and at each change, content-addressed) names its
+An **agent's configuration** (`core/libraries/AgentConfig.sol`, signed at its lock and at each change, content-addressed) names its
 catalog and the assets (up to 32, some tradable) and venues (up to 16) it uses from it, its direction (buy, sell or
 both), its scope (what it trades, or the whole portfolio), how old a price may be, the most legs per operation, the most
 cash per operation and per UTC day, its rule sets and its lane. Values are USD × 1e18; amounts are raw in each token's
@@ -689,9 +691,9 @@ sender, to it): a venue whose calls do needs an explicit action in the session.
 
 To add:
 
-1. **A venue.** An adapter in `contracts/src/venues/` (its call library in `src/lib/calls/`, reading calldata as the
+1. **A venue.** An adapter in `contracts/src/venues/` (its call library in `src/venues/calls/`, reading calldata as the
    venue's ABI decoder would, failing rather than reverting) with its tests in `test/unit/venues/` and
-   `test/unit/calls/`, a fork test of a real route (`test/fork/`), then a catalog listing it. `TradeGuard` doesn't
+   `test/unit/venues/calls/`, a fork test of a real route (`test/fork/`), then a catalog listing it. `TradeGuard` doesn't
    change.
 2. **A price source.** An `IPriceSource` (USD × 1e18 per whole token, when it was updated, whether its market is open),
    given as the stock's `price: { source }` in the deployment, which the catalog lists as `SOURCE`; reference prices

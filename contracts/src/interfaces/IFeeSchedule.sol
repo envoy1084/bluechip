@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {Outcome} from "../lib/Outcome.sol";
+import {Outcome} from "./types/Outcome.sol";
 
 /// @notice bluechip's fee on an agent's trades: who is paid and the most one operation may pay. A catalog lists at
 /// most one schedule with its settings; an agent's operation may then end with one call paying the fee in the

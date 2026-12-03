@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {Outcome} from "../lib/Outcome.sol";
+import {Outcome} from "./types/Outcome.sol";
 
 /// @dev The rules judge the whole portfolio: the agent must be in the portfolio scope.
 uint256 constant NEEDS_PORTFOLIO = 1;

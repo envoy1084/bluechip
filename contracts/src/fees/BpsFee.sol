@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {Fees} from "../core/libraries/Fees.sol";
+import {TradeMath} from "../core/libraries/TradeMath.sol";
 import {IFeeSchedule} from "../interfaces/IFeeSchedule.sol";
-import {Fees} from "../lib/Fees.sol";
-import {Outcome} from "../lib/Outcome.sol";
-import {TradeMath} from "../lib/TradeMath.sol";
+import {Outcome} from "../interfaces/types/Outcome.sol";
 
 /// @title BpsFee
 /// @notice A fee of at most a fixed share of each operation: `maxBps` basis points of what it traded (the cash a buy

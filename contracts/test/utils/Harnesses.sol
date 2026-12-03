@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
-import {Judge} from "../../src/lib/Judge.sol";
-import {Outcome} from "../../src/lib/Outcome.sol";
-import {Prices} from "../../src/lib/Prices.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
+import {Judge} from "../../src/core/libraries/Judge.sol";
+import {Prices} from "../../src/core/libraries/Prices.sol";
+import {Outcome} from "../../src/interfaces/types/Outcome.sol";
 
 /// @notice `Catalog`'s readers as external functions, over a published catalog.
 contract CatalogHarness {

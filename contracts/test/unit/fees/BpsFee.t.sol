@@ -4,7 +4,7 @@ pragma solidity 0.8.38;
 import {Test} from "forge-std/Test.sol";
 
 import {BpsFee} from "../../../src/fees/BpsFee.sol";
-import {Holding, Outcome} from "../../../src/lib/Outcome.sol";
+import {Holding, Outcome} from "../../../src/interfaces/types/Outcome.sol";
 
 /// @notice `BpsFee`: its recipient, and the most an operation may pay, a share of what it traded in the cash token's
 /// units (cash is USDC at $1 unless an example says otherwise).

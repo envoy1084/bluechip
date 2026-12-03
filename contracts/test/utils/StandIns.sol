@@ -7,7 +7,7 @@ import {IFeeSchedule} from "../../src/interfaces/IFeeSchedule.sol";
 import {IPriceSource} from "../../src/interfaces/IPriceSource.sol";
 import {IRuleSet} from "../../src/interfaces/IRuleSet.sol";
 import {IVenue} from "../../src/interfaces/IVenue.sol";
-import {Outcome} from "../../src/lib/Outcome.sol";
+import {Outcome} from "../../src/interfaces/types/Outcome.sol";
 
 /// @notice Stand-ins at the edge for offline tests of `TradeGuard`: Base's B20 stocks are precompiles and its Chainlink
 /// feeds need their state, so neither can be etched. The fork tests run the real ones.

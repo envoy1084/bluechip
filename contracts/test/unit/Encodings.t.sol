@@ -5,9 +5,9 @@ import {Test} from "forge-std/Test.sol";
 import {SSTORE2} from "solady/utils/SSTORE2.sol";
 
 import {ContractSpec, Contracts} from "../../script/config/Contracts.sol";
-import {Catalogs} from "../../src/Catalogs.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
+import {Catalogs} from "../../src/core/Catalogs.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {Agents} from "../utils/Agents.sol";
 import {Base} from "../utils/Base.sol";
 import {AgentConfigHarness} from "../utils/Harnesses.sol";

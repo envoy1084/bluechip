@@ -2,7 +2,7 @@
  * A network's catalog, built from its deployment: USDC as cash, every stock on its Chainlink feed or price source with
  * US equity hours, in the deployment's order, each token with its decimals on the chain, the venues it has (Aerodrome's router over every pool it lists, KyberSwap, 0x), and its fee schedule. What
  * `Catalogs.publish` takes (`abi.encode(Catalog.Init)`), the bytes it stores (`Catalog.pack`), and so the catalog's
- * address, which follows from them. Byte for byte the same as `contracts/src/lib/Catalog.sol`, which
+ * address, which follows from them. Byte for byte the same as `contracts/src/core/libraries/Catalog.sol`, which
  * `contracts/test/encodings.json` checks.
  *
  * @since 0.0.0

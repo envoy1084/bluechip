@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {ApproveCalls} from "../core/libraries/ApproveCalls.sol";
 import {IVenue} from "../interfaces/IVenue.sol";
-import {ApproveCalls} from "../lib/calls/ApproveCalls.sol";
-import {CallArgs, Swap} from "../lib/calls/CallArgs.sol";
-import {SlipstreamCalls} from "../lib/calls/SlipstreamCalls.sol";
+import {CallArgs, Swap} from "./calls/CallArgs.sol";
+import {SlipstreamCalls} from "./calls/SlipstreamCalls.sol";
 
 /// @title SlipstreamVenue
 /// @notice An Aerodrome Slipstream router (and any router with its `exactInputSingle` and `exactInput`): a swap in one

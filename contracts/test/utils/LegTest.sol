@@ -3,8 +3,8 @@ pragma solidity 0.8.38;
 
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
 
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Catalog} from "../../src/lib/Catalog.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Catalog} from "../../src/core/libraries/Catalog.sol";
 import {GuardTest} from "./GuardTest.sol";
 import {TestPermit2, TestPermitRouter, TestPermitVenue, TestVault, TestVaultVenue} from "./LegStandIns.sol";
 import {Rules} from "./Rules.sol";

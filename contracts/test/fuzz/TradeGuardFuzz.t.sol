@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
-import {TradeGuard} from "../../src/TradeGuard.sol";
-import {AgentConfig} from "../../src/lib/AgentConfig.sol";
-import {Judge} from "../../src/lib/Judge.sol";
-import {Outcome} from "../../src/lib/Outcome.sol";
-import {TradeMath} from "../../src/lib/TradeMath.sol";
-import {FairPrice} from "../../src/rules/FairPrice.sol";
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
+import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
+import {Judge} from "../../src/core/libraries/Judge.sol";
+import {TradeMath} from "../../src/core/libraries/TradeMath.sol";
+import {Outcome} from "../../src/interfaces/types/Outcome.sol";
+import {FairPrice} from "../../src/rules/standard/FairPrice.sol";
 import {GuardTest} from "../utils/GuardTest.sol";
 import {JudgeHarness} from "../utils/Harnesses.sol";
 import {TestToken} from "../utils/StandIns.sol";

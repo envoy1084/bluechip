@@ -11,16 +11,16 @@ import {
     NEEDS_PORTFOLIO,
     NEEDS_TRADABLE_PRICED
 } from "../../../src/interfaces/IRuleSet.sol";
-import {Holding, Outcome} from "../../../src/lib/Outcome.sol";
-import {CashReserve} from "../../../src/rules/CashReserve.sol";
-import {FairPrice} from "../../../src/rules/FairPrice.sol";
-import {Rebalance} from "../../../src/rules/Rebalance.sol";
-import {SlippageBudget} from "../../../src/rules/SlippageBudget.sol";
+import {Holding, Outcome} from "../../../src/interfaces/types/Outcome.sol";
 import {StandardRules} from "../../../src/rules/StandardRules.sol";
-import {StockCap} from "../../../src/rules/StockCap.sol";
-import {StopLossFloor} from "../../../src/rules/StopLossFloor.sol";
-import {TradeSize} from "../../../src/rules/TradeSize.sol";
-import {UnitLimits} from "../../../src/rules/UnitLimits.sol";
+import {CashReserve} from "../../../src/rules/standard/CashReserve.sol";
+import {FairPrice} from "../../../src/rules/standard/FairPrice.sol";
+import {Rebalance} from "../../../src/rules/standard/Rebalance.sol";
+import {SlippageBudget} from "../../../src/rules/standard/SlippageBudget.sol";
+import {StockCap} from "../../../src/rules/standard/StockCap.sol";
+import {StopLossFloor} from "../../../src/rules/standard/StopLossFloor.sol";
+import {TradeSize} from "../../../src/rules/standard/TradeSize.sol";
+import {UnitLimits} from "../../../src/rules/standard/UnitLimits.sol";
 import {Rules} from "../../utils/Rules.sol";
 
 /// @notice bluechip's standard rule set: what `validate` says each rule needs and bounds and what it refuses, and each

@@ -2,10 +2,10 @@
 pragma solidity 0.8.38;
 
 import {PaperListing} from "../../../script/config/PaperListing.sol";
-import {Swap} from "../../../src/lib/calls/CallArgs.sol";
 import {MintableToken} from "../../../src/paper/MintableToken.sol";
 import {PaperAggregator} from "../../../src/paper/PaperAggregator.sol";
 import {PaperPaths} from "../../../src/paper/PaperPaths.sol";
+import {Swap} from "../../../src/venues/calls/CallArgs.sol";
 import {CallsHarness} from "../../utils/CallsHarness.sol";
 import {PaperTest} from "../../utils/PaperTest.sol";
 import {TradeCalls} from "../../utils/TradeCalls.sol";
