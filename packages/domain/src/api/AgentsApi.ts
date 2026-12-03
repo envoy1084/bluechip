@@ -4,7 +4,15 @@
 import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as Schema from "effect/Schema"
-import { Agent, AgentName, AgentRequest, AgentSession, AgentsRemoval, AgentUsage } from "../agents/Agent.ts"
+import {
+  Agent,
+  AgentName,
+  AgentRequest,
+  AgentSession,
+  AgentsRemoval,
+  AgentsUpgrade,
+  AgentUsage
+} from "../agents/Agent.ts"
 import { Authentication } from "../Auth.ts"
 import { Conflict, InvalidSpec, LimitReached, NotFound, Paused, SignatureRejected, Unavailable } from "../Errors.ts"
 import { AgentId, RequestId, SigningRequestId } from "../Ids.ts"
@@ -16,6 +24,7 @@ import { AuthenticationCredential } from "../WebAuthn.ts"
 /**
  * Agents: creating one prepares its lock; changing its policies, renewing its session (a new key, the same policies)
  * or removing it prepares the owner operation that does it, and each is sent once the passkey signs it (`confirm`). Pausing is bluechip's alone and needs no signature.
+ * Moving every agent behind the latest contracts (`upgradeAll`) is one operation for one signature.
  * Progress arrives as `AgentChanged` events.
  *
  * @stability unstable
@@ -115,6 +124,17 @@ export class AgentsApi extends HttpApiGroup.make("agents").add(
     error: [NotFound, Conflict, Unavailable]
   }),
   HttpApiEndpoint.post("confirmRemoveAll", "/agents/remove-all/:id/confirm", {
+    params: { id: SigningRequestId },
+    payload: Schema.Struct({ credential: AuthenticationCredential }),
+    success: Schema.Array(Agent),
+    error: [NotFound, Conflict, SignatureRejected, Unavailable]
+  }),
+  HttpApiEndpoint.post("upgradeAll", "/agents/upgrade", {
+    payload: Schema.Struct({ requestId: RequestId }),
+    success: AgentsUpgrade,
+    error: [NotFound, Conflict, Unavailable]
+  }),
+  HttpApiEndpoint.post("confirmUpgradeAll", "/agents/upgrade/:id/confirm", {
     params: { id: SigningRequestId },
     payload: Schema.Struct({ credential: AuthenticationCredential }),
     success: Schema.Array(Agent),

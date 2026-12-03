@@ -5,6 +5,7 @@ import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { AgentJournal } from "../journal/AgentJournal.ts"
 import { AgentRequests } from "./AgentRequests.ts"
 import { Agents } from "./Agents.ts"
+import { AgentUpgrades } from "./AgentUpgrades.ts"
 
 export const AgentsHandlers = HttpApiBuilder.group(
   BluechipApi,
@@ -12,6 +13,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
   Effect.fn(function*(handlers) {
     const agents = yield* Agents
     const requests = yield* AgentRequests
+    const upgrades = yield* AgentUpgrades
     const journal = yield* AgentJournal
 
     return handlers.handleAll({
@@ -33,7 +35,10 @@ export const AgentsHandlers = HttpApiBuilder.group(
         CurrentUser.use((user) => requests.confirm(user, params.id, payload.credential)),
       removeAll: ({ payload }) => CurrentUser.use((user) => requests.removeAll(user, payload.requestId)),
       confirmRemoveAll: ({ params, payload }) =>
-        CurrentUser.use((user) => requests.confirmRemoveAll(user, params.id, payload.credential))
+        CurrentUser.use((user) => requests.confirmRemoveAll(user, params.id, payload.credential)),
+      upgradeAll: ({ payload }) => CurrentUser.use((user) => upgrades.prepare(user, payload.requestId)),
+      confirmUpgradeAll: ({ params, payload }) =>
+        CurrentUser.use((user) => upgrades.confirm(user, params.id, payload.credential))
     })
   })
 )

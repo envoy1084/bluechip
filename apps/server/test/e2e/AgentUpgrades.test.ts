@@ -1,7 +1,6 @@
 import { agentKey } from "@bluechip/chain/policies/Session"
 import { readSpent } from "@bluechip/chain/policies/Usage"
 import { Devnet } from "@bluechip/devnet/Devnet"
-import { Conflict } from "@bluechip/domain/Errors"
 import type { IntentId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
@@ -75,7 +74,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServerReleasing("cluster_e2e_a
         )
       }))
 
-    it.effect("POST /api/agents/:id/sessions: 409 while it has spent today, nothing prepared", () =>
+    it.effect("POST /api/agents/:id/sessions: a change after it spent today moves it to v1, carrying the day", () =>
       Effect.gen(function*() {
         const devnet = yield* Devnet
         const contracts = yield* TestContracts
@@ -95,12 +94,13 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServerReleasing("cluster_e2e_a
           params: { id: lock.id },
           payload: { credential: user.passkey.assert(lock.options["challenge"] as string) }
         })
-        yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
+        const settled = user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
           Effect.repeat({
-            until: (agent) => agent.status !== "locking" && agent.status !== "draft",
+            until: (agent) => agent.status === "active" && agent.pendingSpec === null,
             schedule: Schedule.spaced("250 millis")
           })
         )
+        yield* settled
         const created = yield* user.client.intents.create({
           payload: {
             requestId: crypto.randomUUID() as never,
@@ -116,17 +116,23 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServerReleasing("cluster_e2e_a
         )
         yield* contracts.release("v1")
 
-        const refused = yield* user.client.agents.change({
+        const change = yield* user.client.agents.change({
           params: { id: lock.agent.id },
           payload: { requestId: crypto.randomUUID() as never, spec: smaller }
-        }).pipe(Effect.flip)
-        const agent = yield* user.client.agents.agent({ params: { id: lock.agent.id } })
+        })
+        yield* user.client.agents.confirm({
+          params: { id: change.id },
+          payload: { credential: user.passkey.assert(change.options["challenge"] as string) }
+        })
+        const moved = yield* settled
+        const spent = yield* readSpent({
+          agent: agentKey(lock.agent.id),
+          account: user.account,
+          contracts: contracts.sessions.v1,
+          now: Math.floor(Date.now() / 1000)
+        })
 
-        assert.deepStrictEqual(refused, new Conflict({ reason: "upgradeWaitsForTomorrow" }))
-        assert.deepStrictEqual([agent.status, agent.pendingSpec, agent.upgrade], ["active", null, {
-          from: "v0",
-          to: "v1"
-        }])
+        assert.deepStrictEqual([moved.upgrade, spent], [null, 20_000_000n])
       }))
 
     it.effect("POST /api/agents/:id/sessions: a change before it trades moves it to v1, where its next buy is counted", () =>

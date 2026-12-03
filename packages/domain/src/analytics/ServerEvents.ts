@@ -123,6 +123,12 @@ export const SERVER_EVENTS = [
   agentLifecycle("agent_changed"),
   agentLifecycle("agent_removed"),
   agentLifecycle("agent_expired"),
+  // A session landed on newer contracts than the one it replaced.
+  Schema.TaggedStruct("agent_moved", {
+    template: Schema.String,
+    from_version: Schema.String,
+    to_version: Schema.String
+  }),
 
   // Intents and approvals
   Schema.TaggedStruct("intent_created", {

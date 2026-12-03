@@ -50,6 +50,14 @@ export const agentSessions = pgTable("agent_sessions", {
   tradeGuard: text("trade_guard").notNull(),
   standardRules: text("standard_rules").notNull(),
   sessionHook: text("session_hook").notNull(),
+  /**
+   * The release the agent moved from (`SessionContracts.movedFrom`), whose ledgers its configuration carries; set by the
+   * session that moved it and kept by every later one on the same release, null if it never moved.
+   */
+  movedFromVersion: text("moved_from_version"),
+  movedFromGuard: text("moved_from_guard"),
+  movedFromRules: text("moved_from_rules"),
+  movedFromHook: text("moved_from_hook"),
   sessionKey: text("session_key").notNull(),
   permissionId: text("permission_id"),
   grant: text("grant"),

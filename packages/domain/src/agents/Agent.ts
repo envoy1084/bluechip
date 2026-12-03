@@ -276,6 +276,32 @@ export class AgentsRemoval extends Schema.Class<AgentsRemoval>("@bluechip/domain
 }) {}
 
 /**
+ * The most agents one update moves: each enables the new guard in both of its session's slots, so more would make
+ * the owner operation too large. An account with more updates the rest with the next signature.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const MAX_AGENTS_UPGRADED = 8
+
+/**
+ * Moving agents to the latest contracts at once, prepared for the user's passkey: one owner operation that swaps the
+ * guard of each agent's session for the current one, with the same rules and what each spent today carried over,
+ * and the agents it moves (up to `MAX_AGENTS_UPGRADED`).
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class AgentsUpgrade extends Schema.Class<AgentsUpgrade>("@bluechip/domain/agents/Agent/AgentsUpgrade")({
+  id: SigningRequestId,
+  options: CeremonyOptions,
+  agents: Schema.Array(Agent),
+  expiresAt: Schema.DateTimeUtc
+}) {}
+
+/**
  * What one policy has counted onchain: dollars put into buys today, dollars lost to prices this week, trades today, or
  * gas today, against its limit when the limit is in the same unit.
  *

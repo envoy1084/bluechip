@@ -43,8 +43,28 @@ export const contractsOf = (row: SessionRow): SessionContracts => ({
   version: row.contractsVersion,
   tradeGuard: row.tradeGuard as Address,
   standardRules: row.standardRules as Address,
-  sessionHook: row.sessionHook as Address
+  sessionHook: row.sessionHook as Address,
+  ...(row.movedFromVersion === null ? {} : {
+    movedFrom: {
+      version: row.movedFromVersion,
+      tradeGuard: row.movedFromGuard as Address,
+      standardRules: row.movedFromRules as Address,
+      sessionHook: row.movedFromHook as Address
+    }
+  })
 })
+
+/**
+ * What the next session of an agent whose session in force is `current` runs on `deployment`'s current contracts: a
+ * session on an earlier release moves the agent, carrying that release's ledgers; one on the current release keeps
+ * the release its agent moved from, if any, so its policies compile as they were installed.
+ */
+export const nextContracts = (deployment: Deployment, current: SessionRow): SessionContracts => {
+  const { movedFrom, ...from } = contractsOf(current)
+  const next = sessionContracts(deployment)
+  if (from.version !== next.version) return { ...next, movedFrom: from }
+  return movedFrom === undefined ? next : { ...next, movedFrom }
+}
 
 /**
  * The Namera session a session row locks: its spec's policies on its own contracts, signed by its key, until its end,
@@ -77,6 +97,8 @@ export class AgentSessions extends Context.Service<AgentSessions, {
     readonly validUntil: DateTime.Utc
     readonly createdBy: SessionAuthor
     readonly now: DateTime.Utc
+    /** The contracts it runs: the deployment's current ones unless it moves its agent (`nextContracts`). */
+    readonly contracts?: SessionContracts | undefined
   }) => Effect.Effect<SessionRow, unknown>
   /** A new key for the agent; returns its address. */
   readonly newKey: (tx: Transaction, agentId: `agent_${string}`, now: DateTime.Utc) => Effect.Effect<Address, unknown>
@@ -105,9 +127,10 @@ export class AgentSessions extends Context.Service<AgentSessions, {
         readonly validUntil: DateTime.Utc
         readonly createdBy: SessionAuthor
         readonly now: DateTime.Utc
+        readonly contracts?: SessionContracts | undefined
       }) {
         const id = typeid("agentsession").toString() as `agentsession_${string}`
-        const contracts = sessionContracts(deployment)
+        const contracts = session.contracts ?? sessionContracts(deployment)
         const [row] = yield* tx.insert(agentSessions).values({
           id,
           agentId: session.agentId,
@@ -121,6 +144,10 @@ export class AgentSessions extends Context.Service<AgentSessions, {
           tradeGuard: contracts.tradeGuard,
           standardRules: contracts.standardRules,
           sessionHook: contracts.sessionHook,
+          movedFromVersion: contracts.movedFrom?.version ?? null,
+          movedFromGuard: contracts.movedFrom?.tradeGuard ?? null,
+          movedFromRules: contracts.movedFrom?.standardRules ?? null,
+          movedFromHook: contracts.movedFrom?.sessionHook ?? null,
           sessionKey: session.sessionKey,
           permissionId: session.permissionId,
           validUntil: session.validUntil,

@@ -84,7 +84,7 @@ export class Conflict extends Schema.TaggedError<Conflict>("@bluechip/domain/Err
       "requestIdReused",
       "staleUpdate",
       "agentBusy",
-      "upgradeWaitsForTomorrow",
+      "agentsUpToDate",
       "intentClosed",
       "intentChanged",
       "cardClosed",

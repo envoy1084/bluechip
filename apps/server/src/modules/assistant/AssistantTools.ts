@@ -96,8 +96,6 @@ const problemOf = (failure: Failure): ToolProblem => {
       return new ToolProblem({
         problem: failure.reason === "agentBusy" ?
           "The agent can't do that now: it isn't active, is paused, or has a change on its way." :
-          failure.reason === "upgradeWaitsForTomorrow" ?
-          "The agent has traded today, so moving it to the latest rules engine waits until midnight UTC." :
           `That can't be done now (${failure.reason}).`
       })
     case "InvalidSpec":
