@@ -26,8 +26,7 @@ const GAS_PAYERS: Readonly<Record<string, string>> = { sponsored: "Sponsored gas
 // that's off, the request rate people never feel).
 const MODELS: Readonly<Record<string, string>> = {
   small: "The assistant's quick model",
-  standard: "The assistant's standard model",
-  best: "The assistant's best model"
+  standard: "The assistant's standard model"
 }
 
 const INCLUDES: { readonly [K in Counted]: (value: EntitlementValue) => string | null } = {

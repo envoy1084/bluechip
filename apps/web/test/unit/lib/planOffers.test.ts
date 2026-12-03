@@ -73,7 +73,7 @@ describe("offerValueText", () => {
       ["history.chatRetentionDays", 365, "A year"],
       ["history.chatRetentionDays", 36_500, "As long as your account"],
       ["gas.modes", ["sponsored", "usdc"], "Sponsored or your cash"],
-      ["assistant.model", "best", "Best"],
+      ["assistant.model", "standard", "Standard"],
       ["channels.telegram", true, "Included"],
       ["channels.telegram", false, "Not included"]
     ] as ReadonlyArray<readonly [EntitlementKey, EntitlementValue, string]>

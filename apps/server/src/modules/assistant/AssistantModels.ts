@@ -26,17 +26,17 @@ const retryable = (error: unknown): boolean => {
 const retries = Schedule.exponential("500 millis").pipe(Schedule.jittered, Schedule.upTo({ times: 2 }))
 
 /**
- * Which conversation model a user's plan gives the assistant (`assistant.model`): the small one, the standard one, or
- * the best one.
+ * Which conversation model a user's plan gives the assistant (`assistant.model`): the small one (Free) or the standard
+ * one (Plus and Pro).
  */
-export type AssistantTier = "small" | "standard" | "best"
+export type AssistantTier = "small" | "standard"
 
 type Model = { readonly id: string; readonly layer: Layer.Layer<LanguageModel.LanguageModel> }
 
 /**
- * The models the assistant runs on: the conversation model for the conversation and its memory notes, on the tier the
- * user's plan gives (the standard one unless it says otherwise), retried when it fails for a reason worth retrying
- * (never once it has streamed), and the small model for conversation titles. A port: production runs Anthropic's
+ * The models the assistant runs on: the conversation model for the conversation, on the tier the user's plan gives
+ * (the standard one unless it says otherwise), retried when it fails for a reason worth retrying (never once it has
+ * streamed), and the small model for every side task: titles, memory notes, summaries and judgments. A port: production runs Anthropic's
  * models, tests recorded ones.
  */
 export class AssistantModels extends Context.Service<AssistantModels, {
@@ -50,11 +50,7 @@ export class AssistantModels extends Context.Service<AssistantModels, {
     stream: Stream.Stream<A, E, R>,
     tier?: AssistantTier
   ) => Stream.Stream<A, E | AiError.AiError, Exclude<R, LanguageModel.LanguageModel>>
-  /** Runs a side task on the conversation model (memory notes). */
-  readonly onConversation: <A, E, R>(
-    effect: Effect.Effect<A, E, R>
-  ) => Effect.Effect<A, E | AiError.AiError, Exclude<R, LanguageModel.LanguageModel>>
-  /** Runs a side task on the small model (titles). */
+  /** Runs a side task on the small model: titles, memory notes, summaries and judgments. */
   readonly small: <A, E, R>(
     effect: Effect.Effect<A, E, R>
   ) => Effect.Effect<A, E | AiError.AiError, Exclude<R, LanguageModel.LanguageModel>>
@@ -63,11 +59,12 @@ export class AssistantModels extends Context.Service<AssistantModels, {
   static readonly make = (models: {
     readonly conversation: Model
     readonly small: Model
-    /** Conversation models of the other tiers; a tier without one runs on `conversation`. */
-    readonly tiers?: { readonly small?: Model | undefined; readonly best?: Model | undefined } | undefined
+    /** The small tier's conversation model; without one it runs on `conversation`. */
+    readonly tiers?: { readonly small?: Model | undefined } | undefined
   }) => {
+    // Any tier but small (an admin's override naming one that no longer exists too) runs on `conversation`.
     const tierOf = (tier: AssistantTier = "standard") =>
-      (tier === "standard" ? undefined : models.tiers?.[tier]) ?? models.conversation
+      (tier === "small" ? models.tiers?.small : undefined) ?? models.conversation
     return AssistantModels.of({
       conversationModel: models.conversation.id,
       modelOf: (tier) => tierOf(tier).id,
@@ -82,18 +79,18 @@ export class AssistantModels extends Context.Service<AssistantModels, {
             Stream.provide(tierOf(tier).layer)
           )
         }) as never,
-      onConversation: (effect) =>
+      small: (effect) =>
         effect.pipe(
           Effect.retry(retries.pipe(Schedule.while(({ input }) => retryable(input)))),
-          Effect.provide(models.conversation.layer)
-        ) as never,
-      small: (effect) => Effect.provide(effect, models.small.layer) as never
+          Effect.provide(models.small.layer)
+        ) as never
     })
   }
 
   /**
-   * Anthropic with `ANTHROPIC_API_KEY`: `ASSISTANT_MODEL` (default `claude-sonnet-5-5`) for conversations and memory
-   * notes, `ASSISTANT_SMALL_MODEL` (default `claude-haiku-5-5`) for titles. Requests cache everything up to the newest
+   * Anthropic with `ANTHROPIC_API_KEY`: `ASSISTANT_MODEL` (default `claude-sonnet-5-5`) for Plus's and Pro's
+   * conversations, `ASSISTANT_SMALL_MODEL` (default `claude-haiku-5-5`) for Free's and for every side task (titles,
+   * memory notes, summaries, judgments). Requests cache everything up to the newest
    * message (tools, system prompt and history) for an hour, so each round of a turn, and the user's next message
    * after a pause, reads the rest from the cache. Reaches
    * Anthropic with the `HttpClient` it is given (tests answer in process).
@@ -101,7 +98,6 @@ export class AssistantModels extends Context.Service<AssistantModels, {
   static readonly layerNoDeps = Layer.unwrap(Effect.gen(function*() {
     const conversation = yield* Config.String("ASSISTANT_MODEL").pipe(Config.withDefault("claude-sonnet-5-5"))
     const small = yield* Config.String("ASSISTANT_SMALL_MODEL").pipe(Config.withDefault("claude-haiku-5-5"))
-    const best = yield* Config.String("ASSISTANT_BEST_MODEL").pipe(Config.withDefault("claude-opus-5-5"))
     const httpClient = yield* HttpClient.HttpClient
     const client = AnthropicClient.layerConfig({ apiKey: Config.Redacted("ANTHROPIC_API_KEY") }).pipe(
       Layer.provide(Layer.succeed(HttpClient.HttpClient, httpClient))
@@ -135,14 +131,6 @@ export class AssistantModels extends Context.Service<AssistantModels, {
           small: {
             id: small,
             layer: model(small, {
-              max_tokens: 8000,
-              cache_control: { type: "ephemeral", ttl: "1h" },
-              output_config: { effort: "medium" }
-            })
-          },
-          best: {
-            id: best,
-            layer: model(best, {
               max_tokens: 8000,
               cache_control: { type: "ephemeral", ttl: "1h" },
               output_config: { effort: "medium" }

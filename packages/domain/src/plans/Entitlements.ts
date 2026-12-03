@@ -193,7 +193,7 @@ export const ENTITLEMENTS = {
     noun: "assistant model",
     free: "small",
     plus: "standard",
-    pro: "best"
+    pro: "standard"
   },
   "memory.maxItems": {
     kind: "count",

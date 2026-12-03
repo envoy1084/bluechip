@@ -9,22 +9,23 @@ describe("AssistantModels.modelOf", () => {
   const models = AssistantModels.make({
     conversation: model("claude-sonnet-5-5"),
     small: model("claude-haiku-5-5"),
-    tiers: { small: model("claude-haiku-5-5"), best: model("claude-opus-5-5") }
+    tiers: { small: model("claude-haiku-5-5") }
   })
 
   it.each(
     [
       { tier: "small", expected: "claude-haiku-5-5" },
       { tier: "standard", expected: "claude-sonnet-5-5" },
-      { tier: "best", expected: "claude-opus-5-5" }
+      // An admin's override naming a tier that no longer exists: the standard model.
+      { tier: "best", expected: "claude-sonnet-5-5" }
     ] as const
   )("$tier: $expected", ({ expected, tier }) => {
-    assert.strictEqual(models.modelOf(tier), expected)
+    assert.strictEqual(models.modelOf(tier as never), expected)
   })
 
-  it("a tier with no model of its own: the conversation model", () => {
+  it("the small tier with no model of its own: the conversation model", () => {
     const one = AssistantModels.make({ conversation: model("claude-sonnet-5-5"), small: model("claude-haiku-5-5") })
 
-    assert.strictEqual(one.modelOf("best"), "claude-sonnet-5-5")
+    assert.strictEqual(one.modelOf("small"), "claude-sonnet-5-5")
   })
 })

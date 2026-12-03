@@ -54,7 +54,7 @@ export const priceText = (plan: PlanName, period: BillingPeriod): string => {
 }
 
 // Each figure of the comparison as people read it, where the catalog's own words aren't enough.
-const MODELS: Readonly<Record<string, string>> = { small: "Quick", standard: "Standard", best: "Best" }
+const MODELS: Readonly<Record<string, string>> = { small: "Quick", standard: "Standard" }
 const GAS: Readonly<Record<string, string>> = { sponsored: "sponsored", usdc: "your cash" }
 
 /** One entitlement's value on a plan, as the comparison says it: "0.30%", "Every 5 minutes", "As long as your account". */

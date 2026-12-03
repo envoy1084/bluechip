@@ -840,7 +840,8 @@ decides: exactly its amount reached the treasury, so it is paid (`billing_paymen
 (`user_plans`, source `billing`, from its start to its end, an assignment that hasn't started waiting), with `PlanPaid`
 and an audit entry; otherwise it failed and nothing changed. `Reminders` tell the last paid plan's end a week and a day
 before, and once it has ended (`planEnding`, `planEnded`, `plan_lapsed`); a lapsed plan is free, deleting and pausing
-nothing. Admins give a plan until a date with a reason. The assistant runs on the plan's model (`assistant.model`).
+nothing. Admins give a plan until a date with a reason. The assistant runs on the plan's model (`assistant.model`: Haiku on Free, Sonnet on Plus and Pro); its side tasks
+(titles, memory notes, summaries, judgments) always run on the small one.
 
 **Exports** (`modules/exports/`): `Exports.create` is idempotent by request id, counts `exports.perMonth`, builds trades,
 transfers, realised profit for a tax year or the audit log as CSV or JSON, writes it to object storage and links it

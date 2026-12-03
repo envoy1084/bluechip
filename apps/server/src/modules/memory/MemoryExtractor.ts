@@ -47,7 +47,7 @@ export const notesPrompt = (
 }
 
 /**
- * Learns from each turn on the conversation model (its cost counted in the user's budget): proposes memories from
+ * Learns from each turn on the small model (its cost counted in the user's budget): proposes memories from
  * what the user said (never from tool results or web text), written through `Memories.learn`'s rules.
  */
 export class MemoryExtractor extends Context.Service<MemoryExtractor, {
@@ -70,12 +70,12 @@ export class MemoryExtractor extends Context.Service<MemoryExtractor, {
         // Up to this many memories, the notes see them all; past it, the ones recalled for the message.
         const known = yield* memories.list(owner)
         const existing = known.length <= NOTES_CONTEXT ? known : yield* memories.list(owner, { text: turn.userText })
-        const [elapsed, response] = yield* Effect.timed(models.onConversation(LanguageModel.generateObject({
+        const [elapsed, response] = yield* Effect.timed(models.small(LanguageModel.generateObject({
           objectName: "memory_notes",
           schema: Notes,
           prompt: notesPrompt(existing, turn.userText)
         })))
-        yield* budgets.record(owner, models.conversationModel, tokenUsage(response.usage), "memory", {
+        yield* budgets.record(owner, models.smallModel, tokenUsage(response.usage), "memory", {
           latencyMs: Duration.toMillis(elapsed),
           $ai_stop_reason: response.finishReason
         })

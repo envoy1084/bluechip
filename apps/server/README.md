@@ -59,8 +59,8 @@ The web app's dev server proxies `/api` and `/auth` to this server (`SERVER_ORIG
 
 - `POST /api/assistant/run` is an AG-UI run: the history is read from the database, never from the client, and each
   model round is stored as typed parts when it ends. A turn runs at most 8 rounds on the plan's model
-  (`assistant.model`: `ASSISTANT_SMALL_MODEL` on Free, `ASSISTANT_MODEL` on Plus, `ASSISTANT_BEST_MODEL` on Pro);
-  `ASSISTANT_SMALL_MODEL` names conversations. Each user's spend a day is the plan's `assistant.usdPerDay`.
+  (`assistant.model`: `ASSISTANT_SMALL_MODEL` on Free, `ASSISTANT_MODEL` on Plus and Pro);
+  `ASSISTANT_SMALL_MODEL` runs every side task: titles, memory notes, summaries and automations' judgments. Each user's spend a day is the plan's `assistant.usdPerDay`.
 - Tools (`packages/domain/src/tools/`) carry a risk level: `read` runs at once, `propose` creates intents, `configure`
   stores a card applied by `POST /api/assistant/cards/:id/confirm`, and `sign` prepares a request only a passkey
   completes.
