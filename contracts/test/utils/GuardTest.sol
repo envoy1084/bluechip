@@ -111,13 +111,13 @@ abstract contract GuardTest is Test {
         init.assets = new Catalog.Asset[](5);
         for (uint256 i; i < 3; ++i) {
             init.assets[i] = Catalog.Asset(
-                address(stocks[i]), Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, address(feeds[i]))
+                address(stocks[i]), Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, address(feeds[i])), 0
             );
         }
         init.assets[SOURCED] =
-            Catalog.Asset(address(sourced), Catalog.Price(Catalog.SOURCE, Catalog.ALWAYS, address(source)));
+            Catalog.Asset(address(sourced), Catalog.Price(Catalog.SOURCE, Catalog.ALWAYS, address(source)), 0);
         init.assets[UNPRICED] =
-            Catalog.Asset(address(unpriced), Catalog.Price(Catalog.UNPRICED, Catalog.ALWAYS, address(0)));
+            Catalog.Asset(address(unpriced), Catalog.Price(Catalog.UNPRICED, Catalog.ALWAYS, address(0)), 0);
         init.venues = new Catalog.Venue[](3);
         init.venues[SLIPSTREAM] = Catalog.Venue(address(slipstream), address(router), pools());
         init.venues[KYBER] = Catalog.Venue(address(kyber), kyberRouter, "");

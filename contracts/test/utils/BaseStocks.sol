@@ -62,7 +62,7 @@ library BaseStocks {
         init.assets = new Catalog.Asset[](COUNT);
         for (uint256 i; i < COUNT; ++i) {
             init.assets[i] =
-                Catalog.Asset(listed[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listedFeeds[i]));
+                Catalog.Asset(listed[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listedFeeds[i]), 0);
         }
         init.venues[Agents.ZEROX].settings = abi.encodePacked(settler);
     }

@@ -50,7 +50,7 @@ library Agents {
         address[4] memory stocks = [Base.NVDA, Base.MSTR, Base.AAPL, Base.TSLA];
         init.assets = new Catalog.Asset[](4);
         for (uint256 i; i < 4; ++i) {
-            init.assets[i] = Catalog.Asset(stocks[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, feeds[i]));
+            init.assets[i] = Catalog.Asset(stocks[i], Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, feeds[i]), 0);
         }
         init.venues = new Catalog.Venue[](3);
         init.venues[METADEX] =

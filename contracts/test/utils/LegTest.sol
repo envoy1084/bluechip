@@ -38,7 +38,7 @@ abstract contract LegTest is GuardTest {
             assets[i] = init.assets[i];
         }
         assets[VAULT_SHARES] =
-            Catalog.Asset(address(vault), Catalog.Price(Catalog.UNPRICED, Catalog.ALWAYS, address(0)));
+            Catalog.Asset(address(vault), Catalog.Price(Catalog.UNPRICED, Catalog.ALWAYS, address(0)), 0);
         Catalog.Venue[] memory venues = new Catalog.Venue[](6);
         for (uint256 i; i < 3; ++i) {
             venues[i] = init.venues[i];

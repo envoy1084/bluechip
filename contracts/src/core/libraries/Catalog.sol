@@ -1,27 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {IERC165} from "../../interfaces/IERC165.sol";
 import {IFeeSchedule} from "../../interfaces/IFeeSchedule.sol";
+import {IPriceSource} from "../../interfaces/IPriceSource.sol";
 import {IVenue} from "../../interfaces/IVenue.sol";
 
-/// @notice A catalog: what one chain offers agents, published once and never changed. Its cash token, the sequencer
+/// @notice A catalog: what one chain offers agents, published once and never changed. Its chain, its cash token, the sequencer
 /// feed its prices depend on, its fee schedule (or none), its assets (each token with its decimals, its price and its
 /// market hours) and its venues (each an adapter, the contract it calls and that adapter's settings). Agents'
 /// configurations point at one and pick assets and venues from it by index; listing something new is a new catalog.
 /// @dev Stored as the code of a data contract (`ConfigStore`) and read by slices, so a trade copies only the entries
 /// it uses, whatever the catalog's size. Layout, in bytes:
-/// - 0: `VERSION`; 1: asset count; 2: venue count; 3–22: cash token; 23: cash decimals; 24–46: cash's price, as an
-///   asset's (kind, hours, address, feed decimals; unpriced cash is worth $1); 47–66: sequencer uptime feed (0: none);
-///   67–70: sequencer grace; 71–90: fee schedule (0: none); 91–110: its recipient (`IFeeSchedule.recipient`, read at
-///   publish; 0 without a schedule); 111–114: where its settings start; 115–116: their length;
+/// - 0: `VERSION`; 1–8: the chain id it was published on; 9–10: asset count; 11: venue count; 12–31: cash token; 32:
+///   cash decimals; 33–55: cash's price, as an asset's (kind, hours, address, feed decimals; unpriced cash is worth
+///   $1); 56–75: sequencer uptime feed (0: none); 76–79: sequencer grace; 80–99: fee schedule (0: none); 100–119: its
+///   recipient (`IFeeSchedule.recipient`, read at publish; 0 without a schedule); 120–123: where its settings start;
+///   124–125: their length;
 /// - `ASSET` bytes per asset: token (20), decimals (1), price kind (1), market hours (1), price address (20), feed
-///   decimals (1);
+///   decimals (1), flags (1: bit 0 `CASH_LIKE`, the rest reserved and zero);
 /// - `VENUE` bytes per venue: adapter (20), target (20), whether it's opaque (1, `IVenue.opaque`, read at publish),
 ///   where its settings start (4) and their length (2);
 /// - the venues' settings, one after another, then the fee schedule's.
 library Catalog {
     /// @notice The first byte of every catalog: also tells a catalog from an agent's configuration.
-    uint8 internal constant VERSION = 0xC2;
+    uint8 internal constant VERSION = 0xC3;
 
     /// @notice No price: an asset agents may trade only against cash, judged by limits that need none.
     uint8 internal constant UNPRICED = 0;
@@ -35,10 +38,17 @@ library Catalog {
     /// @notice US equities: closed Saturday 00:00 to Monday 00:00 UTC, the weekend in both EST and EDT.
     uint8 internal constant US_EQUITY = 1;
 
-    uint256 internal constant MAX_ASSETS = 255;
+    /// @notice An asset that stands for cash (a vault's share of it, an order's escrow): rule sets may count it as
+    /// cash. The guard itself reads no flag.
+    uint8 internal constant CASH_LIKE = 1;
+    /// @dev The flags with a meaning; any other bit set is refused, so a later meaning can't be read into an old
+    /// catalog.
+    uint8 internal constant FLAGS = CASH_LIKE;
+
+    uint256 internal constant MAX_ASSETS = 65_535;
     uint256 internal constant MAX_VENUES = 64;
-    uint256 internal constant HEADER = 117;
-    uint256 internal constant ASSET = 44;
+    uint256 internal constant HEADER = 126;
+    uint256 internal constant ASSET = 45;
     uint256 internal constant VENUE = 47;
 
     /// @notice How an asset (or cash) is priced: its kind, its market hours (Chainlink only) and the feed or source.
@@ -51,6 +61,7 @@ library Catalog {
     struct Asset {
         address token;
         Price price;
+        uint8 flags;
     }
 
     struct Venue {
@@ -66,7 +77,7 @@ library Catalog {
         bytes settings;
     }
 
-    /// @notice What a publisher hands `TradeGuard.publish`, `abi.encode(Init)`.
+    /// @notice What a publisher hands `Catalogs.publish`, `abi.encode(Init)`; the chain is the one it is published on.
     struct Init {
         uint8 version;
         address cash;
@@ -86,10 +97,12 @@ library Catalog {
         uint8 marketHours;
         address source;
         uint8 feedDecimals;
+        uint8 flags;
     }
 
     /// @notice A catalog's header as read back.
     struct Header {
+        uint256 chainId;
         uint256 assets;
         uint256 venues;
         Entry cash;
@@ -105,6 +118,10 @@ library Catalog {
     error TooManyEntries();
     /// @notice An asset's token is zero, the cash token, or listed twice.
     error InvalidAsset(address token);
+    /// @notice An asset sets a flag with no meaning.
+    error InvalidFlags(address token);
+    /// @notice A venue adapter, price source or fee schedule doesn't say it is one (ERC-165).
+    error InvalidPlugin(address plugin);
     /// @notice A price's kind or hours are unknown, its source is missing (or given for an unpriced asset), or a feed's
     /// decimals are over 18.
     error InvalidPrice(address token);
@@ -130,8 +147,10 @@ library Catalog {
         bytes memory entries;
         for (uint256 i; i < init.assets.length; ++i) {
             Asset memory listed = init.assets[i];
-            entries =
-                abi.encodePacked(entries, listed.token, _decimals(listed.token), _price(listed.price, listed.token));
+            if (listed.flags & ~FLAGS != 0) revert InvalidFlags(listed.token);
+            entries = abi.encodePacked(
+                entries, listed.token, _decimals(listed.token), _price(listed.price, listed.token), listed.flags
+            );
         }
 
         uint256 settingsAt = HEADER + init.assets.length * ASSET + init.venues.length * VENUE;
@@ -139,6 +158,7 @@ library Catalog {
         for (uint256 i; i < init.venues.length; ++i) {
             Venue memory listed = init.venues[i];
             _checkVenue(init.venues, i);
+            _requireInterface(listed.adapter, type(IVenue).interfaceId);
             IVenue(listed.adapter).validateSettings(listed.target, listed.settings);
             if (listed.settings.length > type(uint16).max) revert InvalidVenue(listed.target);
             entries = abi.encodePacked(
@@ -155,7 +175,8 @@ library Catalog {
         packed = abi.encodePacked(
             abi.encodePacked(
                 VERSION,
-                uint8(init.assets.length),
+                uint64(block.chainid),
+                uint16(init.assets.length),
                 uint8(init.venues.length),
                 init.cash,
                 _decimals(init.cash),
@@ -178,22 +199,24 @@ library Catalog {
 
     function header(address catalog) internal view returns (Header memory h) {
         bytes memory data = read(catalog, 0, HEADER);
-        h.assets = _u8(data, 1);
-        h.venues = _u8(data, 2);
+        h.chainId = _u64(data, 1);
+        h.assets = _u16(data, 9);
+        h.venues = _u8(data, 11);
         h.cash = Entry({
-            token: _address(data, 3),
-            decimals: _u8(data, 23),
-            kind: _u8(data, 24),
-            marketHours: _u8(data, 25),
-            source: _address(data, 26),
-            feedDecimals: _u8(data, 46)
+            token: _address(data, 12),
+            decimals: _u8(data, 32),
+            kind: _u8(data, 33),
+            marketHours: _u8(data, 34),
+            source: _address(data, 35),
+            feedDecimals: _u8(data, 55),
+            flags: 0
         });
-        h.sequencerFeed = _address(data, 47);
-        h.sequencerGrace = _u32(data, 67);
-        h.feeSchedule = _address(data, 71);
-        h.feeRecipient = _address(data, 91);
-        h.feeSettingsAt = _u32(data, 111);
-        h.feeSettingsLength = _u16(data, 115);
+        h.sequencerFeed = _address(data, 56);
+        h.sequencerGrace = _u32(data, 76);
+        h.feeSchedule = _address(data, 80);
+        h.feeRecipient = _address(data, 100);
+        h.feeSettingsAt = _u32(data, 120);
+        h.feeSettingsLength = _u16(data, 124);
     }
 
     /// @notice The `index`th asset.
@@ -222,6 +245,11 @@ library Catalog {
         return _u8(data, offset + 21);
     }
 
+    /// @notice The flags of the asset entry at `offset` of `data`.
+    function flagsAt(bytes memory data, uint256 offset) internal pure returns (uint8) {
+        return _u8(data, offset + 44);
+    }
+
     /// @notice The price source (or feed) of the asset entry at `offset` of `data`.
     function sourceAt(bytes memory data, uint256 offset) internal pure returns (address) {
         return _address(data, offset + 23);
@@ -235,7 +263,8 @@ library Catalog {
             kind: _u8(data, offset + 21),
             marketHours: _u8(data, offset + 22),
             source: _address(data, offset + 23),
-            feedDecimals: _u8(data, offset + 43)
+            feedDecimals: _u8(data, offset + 43),
+            flags: _u8(data, offset + 44)
         });
     }
 
@@ -317,6 +346,7 @@ library Catalog {
             return address(0);
         }
         if (fee.settings.length > type(uint16).max) revert InvalidFee(fee.schedule);
+        _requireInterface(fee.schedule, type(IFeeSchedule).interfaceId);
         to = IFeeSchedule(fee.schedule).recipient(fee.settings);
         if (to == address(0)) revert InvalidFee(fee.schedule);
     }
@@ -326,11 +356,19 @@ library Catalog {
         if (price.kind > SOURCE || price.marketHours > US_EQUITY) revert InvalidPrice(token);
         if ((price.kind == UNPRICED) != (price.source == address(0))) revert InvalidPrice(token);
         uint8 feedDecimals = 0;
+        if (price.kind == SOURCE) _requireInterface(price.source, type(IPriceSource).interfaceId);
         if (price.kind == CHAINLINK) {
             feedDecimals = _decimals(price.source);
             if (feedDecimals > 18) revert InvalidPrice(token);
         }
         return abi.encodePacked(price.kind, price.marketHours, price.source, feedDecimals);
+    }
+
+    /// @dev `plugin` answers ERC-165 for `interfaceId`, read as a bare `staticcall` so a contract without the function
+    /// (or no contract) is refused rather than reverting without a reason.
+    function _requireInterface(address plugin, bytes4 interfaceId) private view {
+        (bool ok, bytes memory result) = plugin.staticcall(abi.encodeCall(IERC165.supportsInterface, (interfaceId)));
+        if (!ok || result.length < 32 || abi.decode(result, (uint256)) != 1) revert InvalidPlugin(plugin);
     }
 
     function _decimals(address token) private view returns (uint8 value) {
@@ -361,6 +399,10 @@ library Catalog {
 
     function _u32(bytes memory data, uint256 offset) private pure returns (uint32) {
         return uint32(_word(data, offset) >> 224);
+    }
+
+    function _u64(bytes memory data, uint256 offset) private pure returns (uint64) {
+        return uint64(_word(data, offset) >> 192);
     }
 
     function _address(bytes memory data, uint256 offset) private pure returns (address) {

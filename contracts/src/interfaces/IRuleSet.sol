@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {IERC165} from "./IERC165.sol";
 import {Outcome} from "./types/Outcome.sol";
 
 /// @dev The rules judge the whole portfolio: the agent must be in the portfolio scope.
@@ -19,7 +20,7 @@ uint256 constant BOUNDS_UNITS = 2;
 /// @notice A set of rules an agent's operations must keep: `TradeGuard` hands it each operation's outcome after the
 /// calls ran. Immutable and without an owner; an agent's configuration names the set and its rules' settings, signed
 /// by the account's owner.
-interface IRuleSet {
+interface IRuleSet is IERC165 {
     /// @notice What an agent's assets look like to `validate`: for each, whether it's priced and tradable.
     struct AssetInfo {
         bool priced;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.38;
 
+import {IERC165} from "../interfaces/IERC165.sol";
 import {
     BOUNDS_LOSS,
     BOUNDS_UNITS,
@@ -36,6 +37,11 @@ import {UnitLimits} from "./standard/UnitLimits.sol";
 /// Ledgers are keyed by the calling guard, the agent under its session's multiplexer (`key`) and the account: a
 /// caller can only write its own.
 contract StandardRules is IRuleSet {
+    /// @inheritdoc IERC165
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IRuleSet).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     uint8 public constant TRADE_SIZE = 1;
     uint8 public constant FAIR_PRICE = 2;
     uint8 public constant STOCK_CAP = 3;

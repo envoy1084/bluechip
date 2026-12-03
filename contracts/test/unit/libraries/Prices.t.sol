@@ -90,7 +90,7 @@ contract PricesTest is Test {
     }
 
     function test_unpricedCashIsOneDollarNow() public view {
-        Catalog.Entry memory cash = Catalog.Entry(TOKEN, 6, Catalog.UNPRICED, Catalog.ALWAYS, address(0), 0);
+        Catalog.Entry memory cash = Catalog.Entry(TOKEN, 6, Catalog.UNPRICED, Catalog.ALWAYS, address(0), 0, 0);
         (uint256 usd, uint256 updatedAt, bool open) = prices.read(cash, MONDAY);
         assertEq(abi.encode(usd, updatedAt, open), abi.encode(uint256(1e18), MONDAY, true));
     }
@@ -129,10 +129,10 @@ contract PricesTest is Test {
     }
 
     function chainlink(uint8 feedDecimals, uint8 marketHours) internal view returns (Catalog.Entry memory) {
-        return Catalog.Entry(TOKEN, 8, Catalog.CHAINLINK, marketHours, address(feed), feedDecimals);
+        return Catalog.Entry(TOKEN, 8, Catalog.CHAINLINK, marketHours, address(feed), feedDecimals, 0);
     }
 
     function sourced() internal view returns (Catalog.Entry memory) {
-        return Catalog.Entry(TOKEN, 18, Catalog.SOURCE, Catalog.ALWAYS, address(source), 0);
+        return Catalog.Entry(TOKEN, 18, Catalog.SOURCE, Catalog.ALWAYS, address(source), 0, 0);
     }
 }

@@ -190,13 +190,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
         bytes memory config = ConfigStore.load(address(bytes20(context[:20])));
         address catalog = AgentConfig.catalog(config);
         Catalog.Header memory header = Catalog.header(catalog);
-        AgentAssets.Assets memory assets = AgentAssets.load(config, catalog);
-        uint256 allowancesAt = 52 + 32 * (assets.count + 1);
-
-        Allowances.requireUsedUp(context[allowancesAt:]);
-
         uint256 fee = uint256(bytes32(context[20:52]));
-        Moves.Input memory input = Moves.measure(config, header, assets, context[52:allowancesAt], account);
+        Moves.Input memory input = _measure(config, catalog, header, account, context);
         uint256 cashAfter = input.cashAfter;
         // The rules judge the trade, never the fee: cash as it would be without it. The fee call is exactly a cash
         // transfer that reverts the operation if it fails (`Calls.takeFee`), so it moved exactly this much.
@@ -223,6 +218,21 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy {
     // ---------------------------------------------------------------------------------------------
     // Internal
     // ---------------------------------------------------------------------------------------------
+
+    /// @dev The operation's moves, from the balances `preCheck` kept against those now, once every allowance it gave
+    /// is used up.
+    function _measure(
+        bytes memory config,
+        address catalog,
+        Catalog.Header memory header,
+        address account,
+        bytes calldata context
+    ) private view returns (Moves.Input memory) {
+        AgentAssets.Assets memory assets = AgentAssets.load(config, catalog);
+        uint256 allowancesAt = 52 + 32 * (assets.count + 1);
+        Allowances.requireUsedUp(context[allowancesAt:]);
+        return Moves.measure(config, header, assets, context[52:allowancesAt], account);
+    }
 
     function _pointer(bytes32 id, address multiplexer, address account) private view returns (address pointer) {
         pointer = $configs[PolicyStorage.configKey(id, multiplexer)][account];

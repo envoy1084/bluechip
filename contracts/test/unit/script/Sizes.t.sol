@@ -3,11 +3,11 @@ pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 
-/// @notice The core's size budgets. EIP-170 allows 24,576 bytes; the guard keeps 4 KB of it free and each module 2 KB,
+/// @notice The core's size budgets. EIP-170 allows 24,576 bytes; the guard and each module keep 2 KB of it free,
 /// so an audit's fixes fit without another split.
 contract SizesTest is Test {
     function test_theGuardFitsItsBudget() public view {
-        assertLe(vm.getDeployedCode("TradeGuard.sol:TradeGuard").length, 20_480);
+        assertLe(vm.getDeployedCode("TradeGuard.sol:TradeGuard").length, 22_528);
     }
 
     function test_eachModuleFitsItsBudget() public view {

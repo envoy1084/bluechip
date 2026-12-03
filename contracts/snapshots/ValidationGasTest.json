@@ -1,9 +1,9 @@
 {
-  "kyberBuy": "48802",
-  "pathBuy": "48474",
-  "singlePoolBuy": "44050",
-  "singlePoolBuyWithFee": "45306",
-  "splitBuy": "67480",
-  "switchThreeHops": "45868",
-  "zeroExSell": "42337"
+  "kyberBuy": "48921",
+  "pathBuy": "48586",
+  "singlePoolBuy": "44162",
+  "singlePoolBuyWithFee": "45418",
+  "splitBuy": "67633",
+  "switchThreeHops": "45980",
+  "zeroExSell": "42457"
 }

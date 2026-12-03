@@ -82,30 +82,32 @@ library Moves {
         input.time = block.timestamp;
 
         uint256 measured = AgentAssets.measured(config);
-        uint256 tradable = AgentConfig.tradable(config);
         input.assets = _room(assets.count);
         uint256 count = 0;
         for (uint256 i; i < assets.count; ++i) {
             if ((measured >> i) & 1 == 0) continue;
-            uint256 entryAt = AgentAssets.entryOf(assets, i);
-            address token = Catalog.tokenAt(assets.table, entryAt);
-            input.assets[count++] = Asset({
-                index: i,
-                token: token,
-                decimals: Catalog.decimalsAt(assets.table, entryAt),
-                priced: Catalog.kindAt(assets.table, entryAt) != Catalog.UNPRICED,
-                tradable: (tradable >> i) & 1 == 1,
-                before: _word(balancesBefore, i + 1),
-                afterward: TokenReads.balanceOf(token, account),
-                price: 0,
-                updatedAt: 0,
-                open: false
-            });
+            input.assets[count++] = _asset(assets, i, balancesBefore, account);
         }
         Asset[] memory measuredAssets = input.assets;
         assembly ("memory-safe") {
             mstore(measuredAssets, count)
         }
+    }
+
+    /// @dev The agent's `i`th asset as measured: its entry, the balance `preCheck` kept and the balance now.
+    function _asset(AgentAssets.Assets memory assets, uint256 i, bytes calldata balancesBefore, address account)
+        private
+        view
+        returns (Asset memory asset)
+    {
+        uint256 entryAt = AgentAssets.entryOf(assets, i);
+        asset.index = i;
+        asset.token = Catalog.tokenAt(assets.table, entryAt);
+        asset.decimals = Catalog.decimalsAt(assets.table, entryAt);
+        asset.priced = Catalog.kindAt(assets.table, entryAt) != Catalog.UNPRICED;
+        asset.tradable = (AgentConfig.tradable(assets.config) >> i) & 1 == 1;
+        asset.before = _word(balancesBefore, i + 1);
+        asset.afterward = TokenReads.balanceOf(asset.token, account);
     }
 
     /// @notice Checks the moves; returns how many assets moved and whether the operation is priced (it moved no

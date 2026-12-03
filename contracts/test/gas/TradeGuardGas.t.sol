@@ -67,8 +67,9 @@ contract TradeGuardGasTest is Test {
             stocks.push(new TestToken(string.concat("STOCK", vm.toString(i)), 8));
             TestFeed feed = new TestFeed();
             feed.set(100e8, NOW - 60, NOW - 60);
-            init.assets[i] =
-                Catalog.Asset(address(stocks[i]), Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, address(feed)));
+            init.assets[i] = Catalog.Asset(
+                address(stocks[i]), Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, address(feed)), 0
+            );
             pools = abi.encodePacked(pools, SlipstreamCalls.poolKey(address(usdc), address(stocks[i]), 10));
         }
         init.venues = new Catalog.Venue[](2);

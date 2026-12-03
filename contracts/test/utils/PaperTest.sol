@@ -90,7 +90,7 @@ abstract contract PaperTest is Test {
         for (uint256 i; i < paper.stocks.length; ++i) {
             PaperStock memory listed = paper.stocks[i];
             init.assets[i] =
-                Catalog.Asset(listed.token, Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listed.feed));
+                Catalog.Asset(listed.token, Catalog.Price(Catalog.CHAINLINK, Catalog.US_EQUITY, listed.feed), 0);
             pools = abi.encodePacked(
                 pools, SlipstreamCalls.poolKey(paper.usdc, listed.token, PaperListing.STOCK_USDC_SPACING)
             );

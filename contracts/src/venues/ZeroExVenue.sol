@@ -2,6 +2,7 @@
 pragma solidity 0.8.38;
 
 import {ApproveCalls} from "../core/libraries/ApproveCalls.sol";
+import {IERC165} from "../interfaces/IERC165.sol";
 import {IVenue} from "../interfaces/IVenue.sol";
 import {CallArgs, Swap} from "./calls/CallArgs.sol";
 import {ZeroExCalls} from "./calls/ZeroExCalls.sol";
@@ -12,6 +13,11 @@ import {ZeroExCalls} from "./calls/ZeroExCalls.sol";
 /// trades.
 /// @dev Settings: the Settler's address (20 bytes); the target is the `AllowanceHolder`, which the setup approves for exactly the input.
 contract ZeroExVenue is IVenue {
+    /// @inheritdoc IERC165
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IVenue).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     /// @inheritdoc IVenue
     function opaque() external pure returns (bool) {
         return true;

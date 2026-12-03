@@ -3,6 +3,7 @@ pragma solidity 0.8.38;
 
 import {Fees} from "../core/libraries/Fees.sol";
 import {TradeMath} from "../core/libraries/TradeMath.sol";
+import {IERC165} from "../interfaces/IERC165.sol";
 import {IFeeSchedule} from "../interfaces/IFeeSchedule.sol";
 import {Outcome} from "../interfaces/types/Outcome.sol";
 
@@ -11,6 +12,11 @@ import {Outcome} from "../interfaces/types/Outcome.sol";
 /// spends or a sale brings, the value a switch sells), paid to one recipient. Settings: `abi.encode(address recipient,
 /// uint16 maxBps)`, with a recipient and at most `Fees.MAX_BPS`. Keeps no state and has no owner.
 contract BpsFee is IFeeSchedule {
+    /// @inheritdoc IERC165
+    function supportsInterface(bytes4 interfaceId) external pure returns (bool) {
+        return interfaceId == type(IFeeSchedule).interfaceId || interfaceId == type(IERC165).interfaceId;
+    }
+
     /// @notice Settings this schedule doesn't read: not two words, no recipient, or a maximum over `Fees.MAX_BPS`.
     error InvalidSettings();
 
