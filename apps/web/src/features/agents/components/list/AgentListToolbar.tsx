@@ -34,7 +34,7 @@ export function AgentListToolbar(
             type="search"
             value={query}
             onChange={(event) => onQuery(event.currentTarget.value)}
-            placeholder="Search by name or stock"
+            placeholder="Name or stock"
             aria-label="Search agents"
             autoComplete="off"
           />

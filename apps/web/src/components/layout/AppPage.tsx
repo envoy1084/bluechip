@@ -30,7 +30,9 @@ export function AppPage(
           {icon}
           <div className="grid min-w-0">
             <h1 className="truncate text-[17px] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
-            {sub === undefined ? null : <span className="truncate text-label-sm text-g-500">{sub}</span>}
+            {sub === undefined
+              ? null
+              : <span className="line-clamp-2 text-label-sm text-g-500 md:line-clamp-1">{sub}</span>}
           </div>
         </div>
         {actions === undefined && frameActions === null ?
