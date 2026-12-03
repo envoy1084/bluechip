@@ -317,24 +317,26 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
     listAgents: Effect.fn("AssistantTools.listAgents")(function*() {
       return yield* agents.list(yield* Caller)
     }),
-    getAgent: Effect.fn("AssistantTools.getAgent")(function*({ agentId }) {
-      const agent = yield* agents.find(yield* Caller, agentId)
-      return { agent, description: describeSpec(agent.spec, nameOf) }
-    }, asProblem),
-    getAgentUsage: Effect.fn("AssistantTools.getAgentUsage")(function*({ agentId }) {
-      return yield* agents.usage(yield* Caller, agentId)
-    }, asProblem),
-    getAgentHistory: Effect.fn("AssistantTools.getAgentHistory")(function*({ agentId }) {
+    getAgent: Effect.fn("AssistantTools.getAgent")(function*({ agentId, show }) {
       const caller = yield* Caller
-      const sessions = yield* agents.sessions(caller, agentId)
-      const page = yield* intents.list(caller, { agentId, pageSize: 10 })
-      return { sessions, intents: page.items }
-    }, asProblem),
-    getAgentJournal: Effect.fn("AssistantTools.getAgentJournal")(function*({ agentId, limit }) {
-      const caller = yield* Caller
-      const entries = yield* journal.read(caller, agentId, { limit: limit ?? undefined })
-      if (entries.length > 0) yield* caller.readUntrusted("journal")
-      return entries
+      switch (show) {
+        case "rules": {
+          const agent = yield* agents.find(caller, agentId)
+          return { _tag: "rules", agent, description: describeSpec(agent.spec, nameOf) } as const
+        }
+        case "usage":
+          return { _tag: "usage", usage: yield* agents.usage(caller, agentId) } as const
+        case "history": {
+          const sessions = yield* agents.sessions(caller, agentId)
+          const page = yield* intents.list(caller, { agentId, pageSize: 10 })
+          return { _tag: "history", sessions, intents: page.items } as const
+        }
+        case "journal": {
+          const entries = yield* journal.read(caller, agentId, { limit: 10 })
+          if (entries.length > 0) yield* caller.readUntrusted("journal")
+          return { _tag: "journal", entries } as const
+        }
+      }
     }, asProblem),
     explainDecision: Effect.fn("AssistantTools.explainDecision")(function*({ intentId }) {
       const intent = yield* intents.find(yield* Caller, intentId)

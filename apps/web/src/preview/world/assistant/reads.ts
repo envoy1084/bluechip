@@ -18,14 +18,7 @@ import { proposedBudget, weeklyVolume } from "@bluechip/domain/policies/Slippage
 import { templateInfos } from "@bluechip/domain/policies/Templates"
 import { trade } from "@bluechip/domain/policies/Trade"
 import { tradesPerDay } from "@bluechip/domain/policies/TradesPerDay"
-import {
-  ExplainDecision,
-  GetAgent,
-  GetAgentHistory,
-  GetAgentJournal,
-  GetAgentUsage,
-  ListAgents
-} from "@bluechip/domain/tools/AgentTools"
+import { ExplainDecision, GetAgent, ListAgents } from "@bluechip/domain/tools/AgentTools"
 import { ListAutomations } from "@bluechip/domain/tools/AutomationTools"
 import { SearchHelp } from "@bluechip/domain/tools/KnowledgeTools"
 import { GetQuote } from "@bluechip/domain/tools/MarketTools"
@@ -88,48 +81,60 @@ export const getAgentUsage = (mint: Mint, agent: CastAgent, none = false): Beat 
   const count = configOf(spec.policies, tradesPerDay)?.count ?? null
   return read(
     mint,
-    "getAgentUsage",
-    { agentId: agent.id },
-    GetAgentUsage.successSchema,
-    new AgentUsage({
-      gasThisMonth: new AgentGas({ sponsoredUsd: none ? 0 : 0.04, usdcUsd: 0 }),
-      policies: none ? [] : [
-        ...(budget === BigInt(0) ?
-          [] :
-          [new PolicyUsage({ policy: "trade", unit: "usd", used: budget * BigInt(72) / BigInt(100), limit: budget })]),
-        new PolicyUsage({
-          policy: "tradesPerDay",
-          unit: "count",
-          used: BigInt(4),
-          limit: count === null ? null : BigInt(count)
-        }),
-        new PolicyUsage({ policy: "slippageBudget", unit: "usd", used: BigInt(1_380_000), limit: BigInt(20_000_000) })
-      ]
-    })
+    "getAgent",
+    { agentId: agent.id, show: "usage" },
+    GetAgent.successSchema,
+    {
+      _tag: "usage",
+      usage: new AgentUsage({
+        gasThisMonth: new AgentGas({ sponsoredUsd: none ? 0 : 0.04, usdcUsd: 0 }),
+        policies: none ? [] : [
+          ...(budget === BigInt(0) ?
+            [] :
+            [
+              new PolicyUsage({ policy: "trade", unit: "usd", used: budget * BigInt(72) / BigInt(100), limit: budget })
+            ]),
+          new PolicyUsage({
+            policy: "tradesPerDay",
+            unit: "count",
+            used: BigInt(4),
+            limit: count === null ? null : BigInt(count)
+          }),
+          new PolicyUsage({ policy: "slippageBudget", unit: "usd", used: BigInt(1_380_000), limit: BigInt(20_000_000) })
+        ]
+      })
+    }
   )
 }
 
 /** An agent's trades (none: "No trades yet"). */
 export const getAgentHistory = (mint: Mint, agent: CastAgent, intents: ReadonlyArray<Intent>): Beat =>
-  read(mint, "getAgentHistory", { agentId: agent.id }, GetAgentHistory.successSchema, { sessions: [], intents })
+  read(mint, "getAgent", { agentId: agent.id, show: "history" }, GetAgent.successSchema, {
+    _tag: "history",
+    sessions: [],
+    intents
+  })
 
 /** An agent's journal, newest first, an hour apart (none: "Nothing yet"). */
 export const getAgentJournal = (mint: Mint, agent: CastAgent, entries: ReadonlyArray<string> = []): Beat =>
   read(
     mint,
-    "getAgentJournal",
-    { agentId: agent.id, limit: null },
-    GetAgentJournal.successSchema,
-    entries.map((entry, index) =>
-      new JournalEntry({
-        id: mint.id("journal") as JournalEntryId,
-        agentId: agent.id,
-        at: mint.at(1 + index),
-        kind: "intent",
-        entry,
-        refs: {}
-      })
-    )
+    "getAgent",
+    { agentId: agent.id, show: "journal" },
+    GetAgent.successSchema,
+    {
+      _tag: "journal",
+      entries: entries.map((entry, index) =>
+        new JournalEntry({
+          id: mint.id("journal") as JournalEntryId,
+          agentId: agent.id,
+          at: mint.at(1 + index),
+          kind: "intent",
+          entry,
+          refs: {}
+        })
+      )
+    }
   )
 
 /** Why a trade was decided as it was (its row says only that it looked). */
@@ -145,7 +150,8 @@ export const listAutomations = (mint: Mint, automations: ReadonlyArray<Automatio
 
 export const getAgent = (mint: Mint, agent: CastAgent): Beat => {
   const shown = agentOf(mint, agent)
-  return read(mint, "getAgent", { agentId: agent.id }, GetAgent.successSchema, {
+  return read(mint, "getAgent", { agentId: agent.id, show: "rules" }, GetAgent.successSchema, {
+    _tag: "rules",
     agent: shown,
     description: describe(shown.spec)
   })

@@ -24,7 +24,7 @@ export const AgentIdParam = AgentId.annotate({
  */
 export const IntentIdParam = IntentId.annotate({
   identifier: undefined,
-  description: "A trade's intent id (intent_…), from a tool result or getAgentHistory."
+  description: "A trade's intent id (intent_…), from a tool result or an agent's history (getAgent)."
 })
 
 /**

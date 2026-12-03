@@ -181,4 +181,47 @@ layer(
         )
       }))
   })
+
+  describe("POST /api/assistant/run: getPerformance and getAgent", () => {
+    it.effect.each(
+      [
+        {
+          name: "getPerformance for the whole account of a new user: nothing traded",
+          to: "How am I doing overall?",
+          call: "getPerformance",
+          params: { symbol: null, agentId: null, automationId: null },
+          read: (result: Record<string, unknown>) => [result["trades"], result["stocks"]],
+          expected: [0, []]
+        },
+        {
+          name: "getPerformance for a stock and an agent at once: refused",
+          to: "How are Nvidia and my agent doing?",
+          call: "getPerformance",
+          params: { symbol: "NVDA", agentId: "agent_01jd8v4t5m6n7a8q9r0s1t2v3w", automationId: null },
+          read: (result: Record<string, unknown>) => result["problem"],
+          expected: "Give at most one of symbol, agentId and automationId."
+        },
+        {
+          name: "getAgent's journal of an agent the user doesn't have: refused",
+          to: "What did my agent do today?",
+          call: "getAgent",
+          params: { agentId: "agent_01jd8v4t5m6n7a8q9r0s1t2v3w", show: "journal" },
+          read: (result: Record<string, unknown>) => result["problem"],
+          expected: "There is no agent agent_01jd8v4t5m6n7a8q9r0s1t2v3w for this user."
+        }
+      ] as const
+    )("$name", ({ call, expected, params, read, to }) =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* (yield* RecordedModel).record({ to, rounds: [[{ call, params }], [{ text: "Here it is." }]] })
+        const conversation = yield* (yield* TestAssistant).start(user)
+
+        const run = yield* (yield* TestAssistant).ask(user, conversation.id, to)
+        const result = run.events.flatMap((event) =>
+          event.type === "TOOL_CALL_RESULT" && typeof event.content === "string" ? [event.content] : []
+        )
+
+        assert.deepStrictEqual(result.map((content) => read(JSON.parse(content))), [expected])
+      }))
+  })
 })

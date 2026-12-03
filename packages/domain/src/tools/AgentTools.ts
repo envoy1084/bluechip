@@ -53,93 +53,96 @@ export const ListAgents = Tool.make("listAgents", {
 }).annotate(Risk, "read")
 
 /**
+ * An agent's rules in words: what it can do on its own and what it never does.
+ *
+ * @stability unstable
+ * @category tools
+ * @since 0.0.0
+ */
+export const AgentRules = Schema.TaggedStruct("rules", { agent: Agent, description: SpecDescription })
+
+/**
+ * What an agent has used of its limits, read onchain.
+ *
+ * @stability unstable
+ * @category tools
+ * @since 0.0.0
+ */
+export const AgentUsed = Schema.TaggedStruct("usage", { usage: AgentUsage })
+
+/**
+ * An agent's sessions and latest trades.
+ *
+ * @stability unstable
+ * @category tools
+ * @since 0.0.0
+ */
+export const AgentHistory = Schema.TaggedStruct("history", {
+  sessions: Schema.Array(AgentSession),
+  intents: Schema.Array(Intent)
+})
+
+/**
+ * An agent's journal, newest first.
+ *
+ * @stability unstable
+ * @category tools
+ * @since 0.0.0
+ */
+export const AgentJournalRead = Schema.TaggedStruct("journal", { entries: Schema.Array(JournalEntry) })
+
+/**
+ * One agent, as `show` asks: its rules, what it has used, its history or its journal.
+ *
  * @stability unstable
  * @category tools
  * @since 0.0.0
  */
 export const GetAgent = Tool.make("getAgent", {
-  description: "One agent and its policies in words: what it can do on its own and what it never does.",
-  parameters: AgentParameters,
-  success: Schema.Struct({ agent: Agent, description: SpecDescription }),
-  failure: ToolProblem,
-  failureMode: "return",
-  dependencies: [Caller],
-  toModelOutput: ({ agent, description }) =>
-    say([
-      `${agent.id} "${agent.name}": ${agent.status}${agent.paused ? ", paused" : ""}.`,
-      "It can:",
-      ...description.can.map((line) => `- ${line}`),
-      "It never:",
-      ...description.never.map((line) => `- ${line}`)
-    ])
-}).annotate(Risk, "read")
-
-/**
- * @stability unstable
- * @category tools
- * @since 0.0.0
- */
-export const GetAgentUsage = Tool.make("getAgentUsage", {
-  description: "What an agent has used of its limits, read from its policies onchain: today's budget, trades today, " +
-    "this week's slippage and gas.",
-  parameters: AgentParameters,
-  success: AgentUsage,
-  failure: ToolProblem,
-  failureMode: "return",
-  dependencies: [Caller],
-  toModelOutput: (usage) =>
-    say(usage.policies.map((policy) => {
-      const amount = (value: bigint) =>
-        policy.unit === "usd" ? usd(value) : policy.unit === "wei" ? formatEther(value) : String(value)
-      return `${policy.policy}: ${amount(policy.used)} used` +
-        (policy.limit === null ? "" : ` of ${amount(policy.limit)} (${policy.unit})`)
-    }))
-}).annotate(Risk, "read")
-
-/**
- * @stability unstable
- * @category tools
- * @since 0.0.0
- */
-export const GetAgentHistory = Tool.make("getAgentHistory", {
-  description: "An agent's sessions (each lock, change and renewal of its policies) and its latest 10 trades.",
-  parameters: AgentParameters,
-  success: Schema.Struct({ sessions: Schema.Array(AgentSession), intents: Schema.Array(Intent) }),
-  failure: ToolProblem,
-  failureMode: "return",
-  dependencies: [Caller],
-  toModelOutput: ({ intents, sessions }) =>
-    say([
-      ...sessions.map((session) => `Session ${session.id}: ${session.status}, by ${session.createdBy}`),
-      ...intents.map((intent) => `Trade ${intent.id}: ${intent.leg.side} ${intent.leg.symbol}, ${intent.status}`)
-    ])
-}).annotate(Risk, "read")
-
-/**
- * @stability unstable
- * @category tools
- * @since 0.0.0
- */
-export const GetAgentJournal = Tool.make("getAgentJournal", {
-  description: "An agent's journal, newest first: what it did and why, written by bluechip as it happened (its " +
-    "trades and their decisions, fills and refusals, the user's approvals, its automations' runs and judgments). " +
-    "Use it to answer what an agent did, when and why.",
+  description: "One agent. show: \"rules\", what it can do on its own and never does; \"usage\", what it has used " +
+    "of its limits onchain (today's budget, trades today, this week's slippage and gas); \"history\", each lock, " +
+    "change and renewal of its rules and its latest 10 trades; \"journal\", its latest 10 journal entries, what it " +
+    "did and why, to answer what an agent did, when and why.",
   parameters: Schema.Struct({
     agentId: AgentIdParam,
-    limit: Schema.NullOr(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))).annotate({
-      description: "How many entries, 1 to 50; null for 20."
-    })
+    show: Schema.Literals(["rules", "usage", "history", "journal"])
   }),
-  success: Schema.Array(JournalEntry),
+  success: Schema.Union([AgentRules, AgentUsed, AgentHistory, AgentJournalRead]),
   failure: ToolProblem,
   failureMode: "return",
   dependencies: [Caller],
-  toModelOutput: (entries) =>
-    say(
-      entries.length === 0 ?
-        "Nothing in its journal yet." :
-        entries.map((entry) => `${DateTime.formatIso(entry.at)}: ${entry.entry}`)
-    )
+  toModelOutput: (read) => {
+    switch (read._tag) {
+      case "rules":
+        return say([
+          `${read.agent.id} "${read.agent.name}": ${read.agent.status}${read.agent.paused ? ", paused" : ""}.`,
+          "It can:",
+          ...read.description.can.map((line) => `- ${line}`),
+          "It never:",
+          ...read.description.never.map((line) => `- ${line}`)
+        ])
+      case "usage":
+        return say(read.usage.policies.map((policy) => {
+          const amount = (value: bigint) =>
+            policy.unit === "usd" ? usd(value) : policy.unit === "wei" ? formatEther(value) : String(value)
+          return `${policy.policy}: ${amount(policy.used)} used` +
+            (policy.limit === null ? "" : ` of ${amount(policy.limit)} (${policy.unit})`)
+        }))
+      case "history":
+        return say([
+          ...read.sessions.map((session) => `Session ${session.id}: ${session.status}, by ${session.createdBy}`),
+          ...read.intents.map((intent) =>
+            `Trade ${intent.id}: ${intent.leg.side} ${intent.leg.symbol}, ${intent.status}`
+          )
+        ])
+      case "journal":
+        return say(
+          read.entries.length === 0 ?
+            "Nothing in its journal yet." :
+            read.entries.map((entry) => `${DateTime.formatIso(entry.at)}: ${entry.entry}`)
+        )
+    }
+  }
 }).annotate(Risk, "read")
 
 /**
