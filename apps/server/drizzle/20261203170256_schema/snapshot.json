@@ -2,9 +2,9 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "1c987ab4-3735-4684-b645-f1027c24885b",
+  "id": "7f8606db-6dce-4811-9e27-41158be6fcc2",
   "prevIds": [
-    "18bd37a4-f942-4a34-b658-c11dfc2f52ab"
+    "05528688-0c7f-4c67-84b1-6063ddfeca15"
   ],
   "footprints": [
     {
@@ -14765,6 +14765,22 @@
         "schema": "public",
         "table": "users",
         "name": "time_zone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "users",
+        "name": "assistant_model",
         "type": "text",
         "typeSchema": null,
         "notNull": false,

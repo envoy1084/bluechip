@@ -804,6 +804,7 @@ CREATE TABLE "users" (
 	"display_name" text,
 	"eligibility" text DEFAULT 'unknown' NOT NULL,
 	"time_zone" text,
+	"assistant_model" text,
 	"created_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
