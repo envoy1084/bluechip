@@ -799,21 +799,21 @@ only look.
 Where each limit is checked (`ENTITLEMENTS` in `packages/domain/src/plans/Entitlements.ts` lists them all, with the free
 plan's values):
 
-| Limit                       | Checked in                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `agents.max`                | `AgentStore.create`, in its transaction                                                                  |
-| `automations.maxActive`     | `Automations.create` and `resume`                                                                        |
-| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)                    |
-| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip                 |
-| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                                    |
-| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals or updates |
-| `exports.perMonth`          | `Exports.create`                                                                                         |
-| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                                        |
-| `assistant.usdPerDay`       | `Budgets`                                                                                                |
-| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)                       |
-| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                           |
-| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                                      |
-| `history.chatRetentionDays` | `History`: older chats are deleted                                                                       |
+| Limit                       | Checked in                                                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agents.max`                | `AgentStore.create`, in its transaction                                                                                                    |
+| `automations.maxActive`     | `Automations.create` and `resume`                                                                                                          |
+| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)                                                      |
+| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip; never an action that only sells (`isProtective`) |
+| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                                                                      |
+| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals or updates                                   |
+| `exports.perMonth`          | `Exports.create`                                                                                                                           |
+| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                                                                          |
+| `assistant.usdPerDay`       | `Budgets`                                                                                                                                  |
+| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)                                                         |
+| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                                                             |
+| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                                                                        |
+| `history.chatRetentionDays` | `History`: older chats are deleted                                                                                                         |
 
 Your own trades are never metered. A refusal reaches the person as one notice wherever it was refused
 (`LimitNotice`, worded in `apps/web/src/lib/limitWords.ts`), and a trade it stops is a `Limited` decision, never a
