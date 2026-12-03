@@ -26,6 +26,9 @@ import { DevnetError } from "./DevnetError.ts"
 import { BASE_FEES } from "./Fees.ts"
 import { softwarePasskey } from "./Passkeys.ts"
 
+// On a fork, a first read goes on to Base through the RPC: a slow answer, not a failed one.
+const TIMEOUT = 60_000
+
 /**
  * How an operation pays for gas: the account's ETH, or USDC through Circle's paymaster.
  *
@@ -56,6 +59,10 @@ export interface TestAccount {
     calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>,
     options?: { readonly gas?: GasPayment | undefined; readonly callGasLimit?: bigint | undefined }
   ) => Effect.Effect<UserOperationReceipt, DevnetError>
+  /** The bundler's estimate of `calls`' call gas, as the owner's operation (before the server adds its floor). */
+  readonly estimateCallGas: (
+    calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>
+  ) => Effect.Effect<bigint, DevnetError>
 }
 
 /**
@@ -79,6 +86,14 @@ export class TestAccounts extends Context.Service<TestAccounts, {
    * counterfactual account by default).
    */
   readonly of: (owner: WebAuthnAccount, address?: Address | undefined) => Effect.Effect<TestAccount, DevnetError>
+  /**
+   * Sends `calls` as one operation of `account` (an account under a session's grant: a recovery passkey's, the
+   * guard's), paying gas from the account's ETH, and waits for it to land; a revert fails.
+   */
+  readonly sendAs: (
+    account: SmartAccount,
+    calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>
+  ) => Effect.Effect<UserOperationReceipt, DevnetError>
 }>()("@bluechip/devnet/TestAccounts") {
   /**
    * @since 0.0.0
@@ -88,16 +103,35 @@ export class TestAccounts extends Context.Service<TestAccounts, {
     Effect.gen(function*() {
       const devnet = yield* Devnet
       const deployment = yield* ChainDeployment
-      const client = createPublicClient({ chain: base, transport: http(devnet.rpcUrl) })
+      const client = createPublicClient({ chain: base, transport: http(devnet.rpcUrl, { timeout: TIMEOUT }) })
       const bundlerFor = (account: SmartAccount, paymaster?: Paymaster.Paymaster) =>
         createBundlerClient({
           account,
           client,
-          transport: http(devnet.bundlerUrl),
+          transport: http(devnet.bundlerUrl, { timeout: TIMEOUT }),
           pollingInterval: 100,
           userOperation: { estimateFeesPerGas: async () => BASE_FEES },
           ...(paymaster === undefined ? {} : { paymaster })
         })
+
+      const sendWith = Effect.fnUntraced(function*(
+        bundler: ReturnType<typeof bundlerFor>,
+        calls: ReadonlyArray<{ readonly to: Address; readonly data: Hex }>,
+        callGasLimit?: bigint | undefined
+      ) {
+        const receipt = yield* Effect.tryPromise({
+          try: async () => {
+            const hash = await bundler.sendUserOperation({
+              calls: calls.map(({ data, to }) => ({ to, data })),
+              ...(callGasLimit === undefined ? {} : { callGasLimit })
+            })
+            return await bundler.waitForUserOperationReceipt({ hash, timeout: 30_000 })
+          },
+          catch: (cause) => new DevnetError({ operation: "sending", cause })
+        })
+        if (receipt.success) return receipt
+        return yield* new DevnetError({ operation: "sending", cause: receipt.reason ?? "reverted" })
+      })
 
       const of = Effect.fnUntraced(function*(owner: WebAuthnAccount, address?: Address | undefined) {
         const smartAccount = yield* Effect.tryPromise({
@@ -116,21 +150,16 @@ export class TestAccounts extends Context.Service<TestAccounts, {
           if (bundler === undefined) {
             return yield* new DevnetError({ operation: "sending", cause: `no paymaster on ${deployment.network}` })
           }
-          const receipt = yield* Effect.tryPromise({
-            try: async () => {
-              const hash = await bundler.sendUserOperation({
-                calls: calls.map(({ data, to }) => ({ to, data })),
-                ...(options.callGasLimit === undefined ? {} : { callGasLimit: options.callGasLimit })
-              })
-              return await bundler.waitForUserOperationReceipt({ hash, timeout: 30_000 })
-            },
-            catch: (cause) => new DevnetError({ operation: "sending as the owner", cause })
-          })
-          if (receipt.success) return receipt
-          return yield* new DevnetError({ operation: "sending as the owner", cause: receipt.reason ?? "reverted" })
+          return yield* sendWith(bundler, calls, options.callGasLimit)
         })
 
-        return { account: smartAccount.address, owner, smartAccount, send }
+        const estimateCallGas: TestAccount["estimateCallGas"] = (calls) =>
+          Effect.tryPromise({
+            try: () => bundlers.eth.estimateUserOperationGas({ calls: calls.map(({ data, to }) => ({ to, data })) }),
+            catch: (cause) => new DevnetError({ operation: "estimating as the owner", cause })
+          }).pipe(Effect.map((estimate) => estimate.callGasLimit))
+
+        return { account: smartAccount.address, owner, smartAccount, send, estimateCallGas }
       })
 
       const make = Effect.fnUntraced(function*(options: {
@@ -147,7 +176,7 @@ export class TestAccounts extends Context.Service<TestAccounts, {
         return account
       })
 
-      return TestAccounts.of({ make, of })
+      return TestAccounts.of({ make, of, sendAs: (account, calls) => sendWith(bundlerFor(account), calls) })
     })
   )
 }

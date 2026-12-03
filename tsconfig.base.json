@@ -47,7 +47,14 @@
       // A stable public API must not expose unstable ones; internals, barrels and tests may.
       "overrides": [
         {
-          "exclude": ["**/internal/**/*", "**/index.ts", "**/index.tsx", "**/test/**/*", "**/scripts/**/*"],
+          "exclude": [
+            "**/internal/**/*",
+            "**/index.ts",
+            "**/index.tsx",
+            "**/test/**/*",
+            "**/test-fork/**/*",
+            "**/scripts/**/*"
+          ],
           "options": {
             "diagnosticSeverity": {
               "apiStabilityLeak": "error"

@@ -12,6 +12,7 @@
     "./packages/*/test/**/*.ts",
     "./packages/*/test/**/*.tsx",
     "./packages/*/test-fork/**/*.ts",
+    "./packages/*/test-fork/**/*.json",
     "./packages/*/typetest/**/*.ts",
     "./contracts/test/**/*.json"
   ],

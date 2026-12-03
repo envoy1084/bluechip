@@ -119,7 +119,7 @@ more detail:
 | `pnpm test`            | Run every Vitest project once (`test:watch` for watch mode)            |
 | `pnpm test:fast`       | The tests with no devnet or browser; with lint and typecheck, pre-push |
 | `pnpm test:e2e`        | The browser end-to-end suite on its own stack (slow, not in `check`)   |
-| `pnpm test:fork`       | Deploy the policies to a running fork, then check real-Base facts      |
+| `pnpm test:fork`       | Every chain flow on forks of Base, then Foundry's fork tests           |
 | `pnpm test:load`       | The server's queries at scale (hundreds of thousands of automations)   |
 | `pnpm contracts:test`  | Format check, lints and Foundry tests of `contracts/`                  |
 | `pnpm contracts:build` | Build `contracts/` and regenerate `Deployed.ts`                        |
@@ -1010,8 +1010,8 @@ Every package's `test/` folder is split by tier; each tier mirrors `src/`:
 | `test/utils/`       | Test layers, harness (`TestServer`, `TestUsers`) | –                                   |
 | `test/setup/`       | Vitest `globalSetup` files                       | –                                   |
 
-Two folders sit beside the tiers where a project needs them: `test-fork/` (`packages/chain`: real-Base facts, only
-with `pnpm test:fork`) and `test-load/` (`apps/server`: queries at scale, only with `pnpm test:load`). `apps/uikit` has
+Two folders sit beside the tiers where a project needs them: `test-fork/` (`packages/chain`: Base's facts and
+bluechip's chain flows on forks of Base, only with `pnpm test:fork`) and `test-load/` (`apps/server`: queries at scale, only with `pnpm test:load`). `apps/uikit` has
 no tests of its own: a component's behaviour is tested in `packages/ui`.
 
 The e2e tier's test server is `TestServer` (`test/utils/`): the whole API on `NodeHttpServer.layerTest`, over the
@@ -1071,9 +1071,17 @@ Every test guards one intended behaviour: it fails on a regression of that behav
 
 Chain tests run on the devnet (`packages/devnet`): a local Base with every contract bluechip uses at its real address,
 one Anvil and Alto per Vitest worker, started from a captured state file, so they need no fork, no RPC and no Docker.
-Only `pnpm test:fork` (not part of `pnpm check`) reads the real chain, to check the facts the devnet copies: every pool,
-feed and venue the deployment lists (`packages/chain/test-fork/`, on a fork at localhost:8545), then Foundry's fork
-tests (`contracts test --fork`).
+Only `pnpm test:fork` (not part of `pnpm check`, several minutes) reads the real chain. `devnet fork` forks Base at
+`FORK_BLOCK` (`packages/devnet/src/Devnet.ts`, a weekday while markets traded) through `.env.local`'s
+`BASE_FORK_RPC_URL`, deploys bluechip's contracts with mainnet's `Deploy.s.sol` and Base's catalog with
+`PublishCatalog.s.sol`, writes that state (`.data/fork/state.json`) and runs Vitest's `fork` project: each file of
+`packages/chain/test-fork/` on a fork of its own (`DevnetTest.layerFork`: Base's deployment, fees to the treasury, the
+clocks kept at the block's time so Chainlink's prices are live; `DevnetClock` moves it on), one file at a time. They
+check the facts the devnet copies (every pool, feed and venue) and run every flow on Base's own contracts: accounts and
+owners, your trades, agents (pools, paths, KyberSwap's route recorded at the block in `test-fork/fixtures/`, lanes,
+switches, waves, refusals), changes, renewals and removals, recovery, gas paid in ETH and through Circle's paymaster,
+withdrawals and plan payments. Stand-ins, settable feeds and stock minting are the devnet's alone: a fork test buys its
+stocks. Moving `FORK_BLOCK` means recording the Kyber route again. Then Foundry's fork tests (`contracts test --fork`).
 
 The browser suite (`apps/e2e`, `pnpm test:e2e`, Playwright, not part of `pnpm check`: it takes several minutes) drives
 the web app in Chromium against the real server on fixed market data and the assistant's recorded model, on its own

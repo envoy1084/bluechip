@@ -27,11 +27,15 @@ export const anvil = (state: string): Instance.Instance =>
 
 /**
  * Alto on EntryPoint v0.7 against the Anvil at `rpcUrl`, tracing every operation's validation against ERC-7562 as
- * the shared mempool does (safe mode), and bundling as soon as an operation arrives.
+ * the shared mempool does (safe mode), and bundling as soon as an operation arrives. On a fork, `maxBlockRange` keeps
+ * its receipts' log reads to the fork's own blocks, off the remote node.
  *
  * @internal
  */
-export const alto = (rpcUrl: string): Instance.Instance =>
+export const alto = (
+  rpcUrl: string,
+  options: { readonly maxBlockRange?: number | undefined } = {}
+): Instance.Instance =>
   Instance.alto({
     entrypoints: ["0x0000000071727De22E5E9d8BAf0edAc6f37da032"],
     rpcUrl,
@@ -40,7 +44,8 @@ export const alto = (rpcUrl: string): Instance.Instance =>
     safeMode: true,
     bundleMode: "auto",
     maxBundleWait: 50,
-    pollingInterval: 50
+    pollingInterval: 50,
+    ...(options.maxBlockRange === undefined ? {} : { maxBlockRange: options.maxBlockRange })
   })
 
 /**

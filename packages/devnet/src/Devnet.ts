@@ -271,7 +271,7 @@ export class Devnet extends Context.Service<Devnet, {
       Effect.gen(function*() {
         const anvil = yield* Instances.start("Anvil", Instances.forkAnvil({ ...options, loadState: options.state }))
         const behind = (yield* Anvil.make(anvil.url).latestTime) - Math.floor(Date.now() / 1000)
-        const alto = yield* Instances.start("Alto", Instances.alto(anvil.url), behind)
+        const alto = yield* Instances.start("Alto", Instances.alto(anvil.url, { maxBlockRange: 200 }), behind)
         const { clock, devnet } = yield* make(anvil.url, alto.url, { secondsAhead: behind })
 
         const moveAhead = Effect.fnUntraced(function*(seconds: number) {

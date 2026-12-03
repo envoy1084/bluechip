@@ -20,8 +20,9 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
-import { type Address, createPublicClient, type Hex, http } from "viem"
+import { type Address, type Chain, createPublicClient, type Hex, http, type Transport } from "viem"
 import {
+  type BundlerClient,
   createBundlerClient,
   type SmartAccount,
   type UserOperationReceipt,
@@ -33,6 +34,9 @@ import { Devnet } from "./Devnet.ts"
 import { DevnetError } from "./DevnetError.ts"
 import { BASE_FEES } from "./Fees.ts"
 import { type GasPayment, type TestAccount, TestAccounts } from "./TestAccounts.ts"
+
+// On a fork, a first read goes on to Base through the RPC: a slow answer, not a failed one.
+const TIMEOUT = 60_000
 
 /**
  * A policy refused the agent's operation: in validation (the bundler dropped it) or in execution (it reverted).
@@ -72,6 +76,8 @@ export interface TestAgent {
   readonly grant: Grant.Grant
   /** The agent's account under its grant, signing with its session key on its lane (or `sendsOn`'s). */
   readonly signer: SmartAccount
+  /** The bundler's client for the agent's account, paying gas from the account's ETH (for `simulateAsAgent`). */
+  readonly bundler: BundlerClient<Transport, Chain | undefined, SmartAccount>
   /** Sends `calls` as one operation of the agent and waits for it to land. */
   readonly send: (
     calls: ReadonlyArray<Call>,
@@ -90,9 +96,9 @@ const refused = (refusal: Refusal) => new AgentRefused(refusal)
  */
 export class TestAgents extends Context.Service<TestAgents, {
   /**
-   * An account owned by a new passkey, holding `funds` (by token, its own units) and 1 ETH, whose owner locked a
-   * session for the agent `agentId` with `spec` on `lane` (0 by default), its key sending on that lane (or on
-   * `sendsOn`, to see the guard refuse another lane). With `on`, another agent of that agent's account instead: its
+   * An account owned by `owner` (a new passkey by default), holding `funds` (by token, its own units) and 1 ETH,
+   * whose owner locked a session for the agent `agentId` with `spec` on `lane` (0 by default), its key sending on that
+   * lane (or on `sendsOn`, to see the guard refuse another lane). With `on`, another agent of that agent's account instead: its
    * owner locks a second session, and nothing is funded again.
    */
   readonly make: (options: {
@@ -102,6 +108,7 @@ export class TestAgents extends Context.Service<TestAgents, {
     readonly sendsOn?: number | undefined
     readonly funds?: Partial<Record<RouteToken, bigint>> | undefined
     readonly on?: TestAgent | undefined
+    readonly owner?: WebAuthnAccount | undefined
   }) => Effect.Effect<TestAgent, DevnetError>
 }>()("@bluechip/devnet/TestAgents") {
   /**
@@ -114,14 +121,14 @@ export class TestAgents extends Context.Service<TestAgents, {
       const deployment = yield* ChainDeployment
       const chain = yield* ChainClient
       const accounts = yield* TestAccounts
-      const client = createPublicClient({ chain: base, transport: http(devnet.rpcUrl) })
+      const client = createPublicClient({ chain: base, transport: http(devnet.rpcUrl, { timeout: TIMEOUT }) })
       const use = <A>(operation: string, f: () => Promise<A>) =>
         Effect.tryPromise({ try: f, catch: (cause) => new DevnetError({ operation, cause }) })
       const bundlerFor = (account: SmartAccount, paymaster?: Paymaster.Paymaster) =>
         createBundlerClient({
           account,
           client,
-          transport: http(devnet.bundlerUrl),
+          transport: http(devnet.bundlerUrl, { timeout: TIMEOUT }),
           pollingInterval: 100,
           userOperation: { estimateFeesPerGas: async () => BASE_FEES },
           ...(paymaster === undefined ? {} : { paymaster })
@@ -134,9 +141,10 @@ export class TestAgents extends Context.Service<TestAgents, {
         readonly sendsOn?: number | undefined
         readonly funds?: Partial<Record<RouteToken, bigint>> | undefined
         readonly on?: TestAgent | undefined
+        readonly owner?: WebAuthnAccount | undefined
       }) {
         const owners = options.on === undefined
-          ? yield* accounts.make({ funds: options.funds })
+          ? yield* accounts.make({ owner: options.owner, funds: options.funds })
           : options.on.owners
 
         // The owner's first operation deploys the account and locks the session, writing both configurations.
@@ -194,7 +202,18 @@ export class TestAgents extends Context.Service<TestAgents, {
             : refused(refusal)
         })
 
-        return { account: owners.account, owner: owners.owner, owners, key, agent, lane, grant, signer, send }
+        return {
+          account: owners.account,
+          owner: owners.owner,
+          owners,
+          key,
+          agent,
+          lane,
+          grant,
+          signer,
+          bundler: bundlers.eth,
+          send
+        }
       })
 
       return TestAgents.of({ make })
