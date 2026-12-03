@@ -177,12 +177,13 @@ export const ENTITLEMENTS = {
     plus: 1,
     pro: 2
   },
+  // Free has no month: its day is its budget (`false`, no limit), so a burst can't spend weeks at once.
   "assistant.usdPerMonth": {
     kind: "meter",
     unit: "usd",
     period: "month",
     noun: "assistant spending",
-    free: 1.5,
+    free: false,
     plus: 10,
     pro: 20
   },

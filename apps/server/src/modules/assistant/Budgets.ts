@@ -78,7 +78,9 @@ export class Budgets extends Context.Service<Budgets, {
         Effect.all({
           day: entitlements.limitOf(owner.id, "assistant.usdPerDay"),
           month: entitlements.limitOf(owner.id, "assistant.usdPerMonth")
-        }).pipe(Effect.map(({ day, month }) => ({ day: micros(day), month: micros(month) })))
+        }).pipe(
+          Effect.map(({ day, month }) => ({ day: micros(day), month: Number.isFinite(month) ? micros(month) : null }))
+        )
 
       // The month's spend: its days' rows, today's included (days are `YYYY-MM-DD`, so the month's first day orders).
       const monthCostOf = (owner: Owner, day: string) =>
@@ -90,7 +92,7 @@ export class Budgets extends Context.Service<Budgets, {
       const budgetOf = (
         day: string,
         row: typeof usageBudgets.$inferSelect | undefined,
-        limits: { readonly day: number; readonly month: number },
+        limits: { readonly day: number; readonly month: number | null },
         monthCostMicros: number
       ) =>
         new Budget({
@@ -153,7 +155,7 @@ export class Budgets extends Context.Service<Budgets, {
         // The call that spent the day's or the month's budget, once each.
         const monthCostMicros = yield* monthCostOf(owner, day)
         const crossed = (spent: number, limit: number) => spent >= limit && spent - cost < limit
-        if (crossed(row!.costMicros, limits.day) || crossed(monthCostMicros, limits.month)) {
+        if (crossed(row!.costMicros, limits.day) || (limits.month !== null && crossed(monthCostMicros, limits.month))) {
           yield* count(LlmBudgetExhausted, {})
         }
 

@@ -108,4 +108,28 @@ describe("usageItems", () => {
 
     assert.deepStrictEqual(items.map((item) => item.id), ["exports"])
   })
+
+  it("a meter the plan sets no limit for (Free's month of assistant): left out", () => {
+    const meters = [
+      new MeterUsage({
+        meter: "assistant.usdMonth",
+        used: 0.4,
+        limit: null,
+        resetsAt: DateTime.makeUnsafe("2027-01-01T00:00:00Z")
+      }),
+      new MeterUsage({
+        meter: "gas.usdcUsd",
+        used: 1.25,
+        limit: null,
+        resetsAt: DateTime.makeUnsafe("2027-01-01T00:00:00Z")
+      })
+    ]
+
+    const items = usageItems(
+      new PlanUsage({ plan: "free", version: 1, entitlements: FREE_PLAN.entitlements, overrides: [], meters }),
+      "UTC"
+    )
+
+    assert.deepStrictEqual(items.map((item) => item.id), ["gas.usdcUsd"])
+  })
 })

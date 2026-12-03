@@ -75,7 +75,8 @@ describe("offerValueText", () => {
       ["gas.modes", ["sponsored", "usdc"], "Sponsored or your cash"],
       ["assistant.model", "standard", "Standard"],
       ["channels.telegram", true, "Included"],
-      ["channels.telegram", false, "Not included"]
+      ["channels.telegram", false, "Not included"],
+      ["assistant.usdPerMonth", false, "By the day"]
     ] as ReadonlyArray<readonly [EntitlementKey, EntitlementValue, string]>
   )("%s at %j", (key, value, expected) => {
     assert.strictEqual(offerValueText(key, value), expected)

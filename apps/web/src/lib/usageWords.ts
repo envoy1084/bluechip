@@ -25,8 +25,9 @@ const METER_LABELS: Readonly<Record<MeterUsage["meter"], string>> = {
 
 /**
  * Every meter as the usage list shows it. A daily meter resets at a time ("05:30 your time"), a monthly one on a day
- * ("Tue 1 Dec, 05:30 your time"); a meter with no limit counts by the month. Your own page leaves out the meters of
- * guards (`guards: false`), which no plan offers; the admin console shows them.
+ * ("Tue 1 Dec, 05:30 your time"); a meter with no limit counts by the month. A meter the plan sets no limit for
+ * (Free's month of assistant) is left out. Your own page leaves out the meters of guards (`guards: false`), which no
+ * plan offers; the admin console shows them.
  */
 export const usageItems = (
   usage: PlanUsage,
@@ -35,6 +36,7 @@ export const usageItems = (
 ): ReadonlyArray<UsageItem> =>
   usage.meters.filter((meter) => {
     const { limit } = METERS[meter.meter]
+    if (limit !== null && meter.limit === null) return false
     return guards || limit === null || !GUARDS.has(limit)
   }).map((meter) => {
     const { limit, unit } = METERS[meter.meter]

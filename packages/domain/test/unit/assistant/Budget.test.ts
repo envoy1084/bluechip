@@ -1,4 +1,4 @@
-import { costMicros, estimatedUsage } from "@bluechip/domain/assistant/Budget"
+import { costMicros, estimatedUsage, spentFor } from "@bluechip/domain/assistant/Budget"
 import { assert, describe, it } from "@effect/vitest"
 
 describe("estimatedUsage", () => {
@@ -60,5 +60,28 @@ describe("costMicros", () => {
     const usage = { inputTokens: 1, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }
 
     assert.strictEqual(costMicros("claude-haiku-5-5", usage), 1)
+  })
+})
+
+describe("spentFor", () => {
+  it.each(
+    [
+      { name: "neither spent", day: 400_000, month: 4_000_000, monthLimit: 10_000_000, expected: null },
+      { name: "the day spent", day: 1_000_000, month: 4_000_000, monthLimit: 10_000_000, expected: "day" },
+      {
+        name: "the month spent, the day too",
+        day: 1_000_000,
+        month: 10_000_000,
+        monthLimit: 10_000_000,
+        expected: "month"
+      },
+      { name: "no month (Free): only the day", day: 1_000_000, month: 99_000_000, monthLimit: null, expected: "day" },
+      { name: "no month, the day not spent", day: 400_000, month: 99_000_000, monthLimit: null, expected: null }
+    ] as const
+  )("$name", ({ day, expected, month, monthLimit }) => {
+    assert.strictEqual(
+      spentFor({ costMicros: day, limitMicros: 1_000_000, monthCostMicros: month, monthLimitMicros: monthLimit }),
+      expected
+    )
   })
 })

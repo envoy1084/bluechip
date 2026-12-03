@@ -59,6 +59,8 @@ const GAS: Readonly<Record<string, string>> = { sponsored: "sponsored", usdc: "y
 
 /** One entitlement's value on a plan, as the comparison says it: "0.30%", "Every 5 minutes", "As long as your account". */
 export const offerValueText = (key: EntitlementKey, value: EntitlementValue): string => {
+  // A meter a plan doesn't limit: Free's assistant has a day's budget and no month's.
+  if (value === false && ENTITLEMENTS[key].kind === "meter") return "By the day"
   if (typeof value === "boolean") return value ? "Included" : "Not included"
   if (typeof value === "string") return MODELS[value] ?? planTitle(value as PlanName)
   if (typeof value !== "number") {

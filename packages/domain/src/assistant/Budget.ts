@@ -117,7 +117,8 @@ export class Budget extends Schema.Class<Budget>("@bluechip/domain/assistant/Bud
   limitMicros: Schema.Int,
   /** The month's spend so far, today's included. */
   monthCostMicros: Schema.Int,
-  monthLimitMicros: Schema.Int
+  /** `null`: no month's budget (Free's day is its budget). */
+  monthLimitMicros: Schema.NullOr(Schema.Int)
 }) {}
 
 /**
@@ -139,7 +140,11 @@ export class Budget extends Schema.Class<Budget>("@bluechip/domain/assistant/Bud
 export const spentFor = (
   budget: Pick<Budget, "costMicros" | "limitMicros" | "monthCostMicros" | "monthLimitMicros">
 ): "day" | "month" | null =>
-  budget.monthCostMicros >= budget.monthLimitMicros ? "month" : budget.costMicros >= budget.limitMicros ? "day" : null
+  budget.monthLimitMicros !== null && budget.monthCostMicros >= budget.monthLimitMicros ?
+    "month" :
+    budget.costMicros >= budget.limitMicros ?
+    "day" :
+    null
 
 /**
  * Whether the day's or the month's spend has reached its limit: the model is not called again until it resets.
