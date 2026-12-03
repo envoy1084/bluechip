@@ -234,8 +234,12 @@ contract ValidationGasTest is Test {
         Catalog.Init memory init = Agents.catalog(adapters, address(0), feeds);
         init.fee = Catalog.Fee(address(new BpsFee()), abi.encode(TREASURY, uint16(50)));
         address catalog = catalogs.publish(abi.encode(init));
-        bytes memory momentum = abi.encode(Agents.momentum(catalog, address(new StandardRules()), makeAddr("hook")));
+        address hook = makeAddr("hook");
+        bytes memory momentum = abi.encode(Agents.momentum(catalog, address(new StandardRules()), hook));
         vm.prank(SMART_SESSIONS);
+        guard.initializeWithMultiplexer(account, SESSION, momentum);
+        // The execution slot arms the agent, as enabling the session does.
+        vm.prank(hook);
         guard.initializeWithMultiplexer(account, SESSION, momentum);
     }
 

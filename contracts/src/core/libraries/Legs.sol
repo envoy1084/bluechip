@@ -54,14 +54,20 @@ library Legs {
             if (++legs > maxLegs) return (false, 0);
 
             (bool found, uint256 venue,, IVenue.Leg memory leg) = read(venues, first, catalog, calls, start, i, account);
-            if (!found || !setupStaysOnInput(calls, start, i, leg.tokenIn, header.cash.token, assets)) {
+            if (!found || !setupStaysOnInput(calls, start, i, leg.tokenIn, config, header, assets)) {
                 return (false, 0);
             }
             (,, bool opaque,,) = Catalog.venueAt(venues.table, venueAt(venues, venue));
             (bool ok, uint256 legCash) = checkKind(config, header.cash.token, assets, leg, opaque);
             if (!ok) return (false, 0);
             start = i + 1;
-            cashIn += legCash;
+            // An adapter's amounts are only as honest as the adapter: a sum that would overflow fails, as validation
+            // must, rather than reverting.
+            unchecked {
+                uint256 sum = cashIn + legCash;
+                if (sum < cashIn) return (false, 0);
+                cashIn = sum;
+            }
         }
         // Setup calls with no venue call after them.
         return (start == calls.length, cashIn);
@@ -135,26 +141,53 @@ library Legs {
         }
     }
 
-    /// @notice Whether a leg's setup leaves the agent's tokens alone, whatever its adapter accepts: an ERC-20 approval
-    /// is of the leg's input, and no other setup call is to cash or to one of the agent's assets. Any approval the
-    /// venue doesn't use up fails after the calls, so a setup can't hand the input to anyone else.
+    /// @notice Whether a leg's setup leaves the agent alone, whatever its adapter accepts: an ERC-20 approval is of
+    /// the leg's input, and no other setup call is to cash, to one of the agent's assets, or to one of its plug-ins
+    /// (its rule sets, its catalog's fee schedule, the price sources of its prices: those are updated only by the
+    /// operation's leading calls). Any approval the venue doesn't use up fails after the calls, so a setup can't hand
+    /// the input to anyone else.
     function setupStaysOnInput(
         UserOpCalls.Call[] memory calls,
         uint256 start,
         uint256 end,
         address tokenIn,
-        address cash,
+        bytes memory config,
+        Catalog.Header memory header,
         AgentAssets.Assets memory assets
     ) internal pure returns (bool) {
         for (uint256 i = start; i < end; ++i) {
             address target = calls[i].target;
             if (ApproveCalls.isApprove(calls[i].data)) {
                 if (target != tokenIn) return false;
-            } else if (target == cash || AgentAssets.includes(assets, target)) {
+            } else if (target == header.cash.token || _isAgents(target, config, header, assets)) {
                 return false;
             }
         }
         return true;
+    }
+
+    /// @dev Whether `target` is one of the agent's assets or plug-ins.
+    function _isAgents(
+        address target,
+        bytes memory config,
+        Catalog.Header memory header,
+        AgentAssets.Assets memory assets
+    ) private pure returns (bool) {
+        if (target == header.feeSchedule) return true;
+        if (header.cash.kind == Catalog.SOURCE && target == header.cash.source) return true;
+        for (uint256 i; i < assets.count; ++i) {
+            uint256 entryAt = AgentAssets.entryOf(assets, i);
+            if (Catalog.tokenAt(assets.table, entryAt) == target) return true;
+            bool sourced = Catalog.kindAt(assets.table, entryAt) == Catalog.SOURCE;
+            if (sourced && Catalog.sourceAt(assets.table, entryAt) == target) return true;
+        }
+        uint256 offset = AgentConfig.firstRuleSet(config);
+        for (uint256 i; i < AgentConfig.ruleSetCount(config); ++i) {
+            (address ruleSet,,, uint256 next) = AgentConfig.ruleSetAt(config, offset);
+            if (ruleSet == target) return true;
+            offset = next;
+        }
+        return false;
     }
 
     /// @notice A buy (cash to an asset), a sell (an asset to cash) or a switch (an asset to another, both priced), of

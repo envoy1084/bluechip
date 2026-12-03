@@ -44,12 +44,4 @@ library AgentAssets {
         }
         return (false, false);
     }
-
-    /// @notice Whether `token` is one of the agent's assets, tradable or not.
-    function includes(Assets memory assets, address token) internal pure returns (bool) {
-        for (uint256 i; i < assets.count; ++i) {
-            if (Catalog.tokenAt(assets.table, entryOf(assets, i)) == token) return true;
-        }
-        return false;
-    }
 }

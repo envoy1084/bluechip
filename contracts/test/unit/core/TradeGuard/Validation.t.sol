@@ -3,6 +3,7 @@ pragma solidity 0.8.38;
 
 import {VALIDATION_FAILED, VALIDATION_SUCCESS} from "namera/policies/lib/PolicyBase.sol";
 import {UserOpCalls} from "namera/policies/lib/UserOpCalls.sol";
+import {LibERC7579} from "solady/accounts/LibERC7579.sol";
 
 import {AgentConfig} from "../../../../src/core/libraries/AgentConfig.sol";
 import {Catalog} from "../../../../src/core/libraries/Catalog.sol";
@@ -224,6 +225,51 @@ contract ValidationTest is GuardTest {
         assertEq(validate(pairs(buy(address(stocks[0]), 100e6, 1e8), buy(address(stocks[1]), 100e6, 0.5e8))), 1);
     }
 
+    // What only the guard keeps, whatever an adapter reads.
+
+    function test_anAgentWhoseExecutionSlotWasNeverSetFails() public {
+        AgentConfig.Init memory init = trader();
+        init.agent = keccak256("never armed");
+        vm.prank(SMART_SESSIONS);
+        guard.initializeWithMultiplexer(account, SESSION, abi.encode(init));
+
+        assertEq(validate(buy(address(stocks[0]), 100e6, 1e8)), VALIDATION_FAILED);
+    }
+
+    /// @dev ERC-7579's `try` exec type carries on past a failing call: the guard would judge calls that didn't happen.
+    function test_aBatchThatSkipsFailingCallsFails() public {
+        bytes32 mode = LibERC7579.encodeMode(LibERC7579.CALLTYPE_BATCH, LibERC7579.EXECTYPE_TRY, bytes4(0), bytes22(0));
+        UserOpCalls.Call[] memory calls = buy(address(stocks[0]), 100e6, 1e8);
+        bytes memory callData =
+            abi.encodePacked(abi.encodeWithSelector(TradeCalls.EXECUTE, mode, abi.encode(calls)), block.timestamp);
+
+        assertEq(validate(callData), VALIDATION_FAILED);
+    }
+
+    function test_buysWhoseAmountsOverflowFailRatherThanRevert() public {
+        UserOpCalls.Call[] memory calls =
+            pairs(buy(address(stocks[0]), type(uint256).max, 1), buy(address(stocks[1]), 1, 1));
+
+        assertEq(validate(calls), VALIDATION_FAILED);
+    }
+
+    function test_aSetupCallToTheAgentsRuleSetFails() public {
+        assertEq(validate(withSetup(buy(address(stocks[0]), 100e6, 1e8), address(rules))), VALIDATION_FAILED);
+    }
+
+    function test_aSetupCallToTheFeeScheduleFails() public {
+        assertEq(validate(withSetup(buy(address(stocks[0]), 100e6, 1e8), address(fees))), VALIDATION_FAILED);
+    }
+
+    function test_aPriceUpdateAmongALegsSetupFails() public {
+        configure(withSourced(trader()));
+        UserOpCalls.Call[] memory trade = buy(address(sourced), 100e6, 4e18);
+        UserOpCalls.Call[] memory calls = new UserOpCalls.Call[](3);
+        (calls[0], calls[1], calls[2]) = (trade[0], update(address(source)), trade[1]);
+
+        assertEq(validate(calls), VALIDATION_FAILED);
+    }
+
     function test_aPriceUpdateSendingValueFails() public {
         configure(withSourced(trader()));
         UserOpCalls.Call memory call = update(address(source));
@@ -314,6 +360,17 @@ contract ValidationTest is GuardTest {
     function withMaxLegs(AgentConfig.Init memory init, uint8 maxLegs) internal pure returns (AgentConfig.Init memory) {
         init.maxLegs = maxLegs;
         return init;
+    }
+
+    /// @dev `leg` (an approval and a venue call) with a call to `target` between them.
+    function withSetup(UserOpCalls.Call[] memory leg, address target)
+        internal
+        pure
+        returns (UserOpCalls.Call[] memory calls)
+    {
+        calls = new UserOpCalls.Call[](3);
+        (calls[0], calls[1], calls[2]) =
+        (leg[0], UserOpCalls.Call(target, 0, abi.encodeWithSelector(0x12345678)), leg[1]);
     }
 
     function update(address target) internal view returns (UserOpCalls.Call memory) {

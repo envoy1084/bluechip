@@ -44,4 +44,32 @@ contract CashLedgerTest is Test {
         assertEq(used, 10e6);
         assertEq(word, TODAY << 128 | 10e6);
     }
+
+    function test_anArmedWordSaysWhatWasSpentToday() public pure {
+        assertEq(CashLedger.spentOn(CashLedger.ARMED | TODAY << 128 | 40e6, NOW), 40e6);
+    }
+
+    function test_chargingKeepsTheWordArmed() public pure {
+        (uint256 word,) = CashLedger.charge(CashLedger.arm(0), NOW, 10e6);
+
+        assertEq(word, CashLedger.ARMED | TODAY << 128 | 10e6);
+    }
+
+    function test_aNewWordIsntArmed() public pure {
+        assertFalse(CashLedger.armed(0));
+    }
+
+    function test_carryingMoreThanTodaysSpendRaisesIt() public pure {
+        assertEq(
+            CashLedger.carry(CashLedger.ARMED | TODAY << 128 | 10e6, NOW, 40e6), CashLedger.ARMED | TODAY << 128 | 40e6
+        );
+    }
+
+    function test_carryingLessThanTodaysSpendChangesNothing() public pure {
+        assertEq(CashLedger.carry(TODAY << 128 | 40e6, NOW, 10e6), TODAY << 128 | 40e6);
+    }
+
+    function test_carryingOverYesterdaysWordStartsToday() public pure {
+        assertEq(CashLedger.carry((TODAY - 1) << 128 | 90e6, NOW, 10e6), TODAY << 128 | 10e6);
+    }
 }
