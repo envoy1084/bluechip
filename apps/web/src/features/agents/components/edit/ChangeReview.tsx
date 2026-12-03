@@ -69,7 +69,7 @@ export function ChangeReview(
         {agent.upgrade !== null && (
           <p className="flex items-start gap-1.5 border-t border-g-100 px-[18px] py-3.5 text-label text-g-600">
             <Icon name="info" size={14} className="mt-0.5 shrink-0" />
-            Moves it to the latest rules engine.
+            Moves it to the latest rules engine, keeping what it spent today.
           </p>
         )}
       </div>

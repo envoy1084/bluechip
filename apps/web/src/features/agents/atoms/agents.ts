@@ -1,4 +1,4 @@
-import type { AgentId, SigningRequestId } from "@bluechip/domain/Ids"
+import type { AgentId, RequestId, SigningRequestId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
 import * as Atom from "effect/reactivity/Atom"
 import { agentUsageAtom } from "../../../atoms/agents.ts"
@@ -84,6 +84,19 @@ export const confirmAgentAtom = BluechipApiClient.runtime.fn(
       payload: { credential }
     })
   })
+)
+
+/** Moves every agent behind the latest rules engine with one Face ID: prepared, signed, then sent. */
+export const upgradeAllAgentsAtom = BluechipApiClient.runtime.fn(
+  Effect.fnUntraced(function*(requestId: RequestId) {
+    const client = yield* BluechipApiClient
+    const upgrade = yield* client.agents.upgradeAll({ payload: { requestId } })
+    return yield* client.agents.confirmUpgradeAll({
+      params: { id: upgrade.id },
+      payload: { credential: yield* signWithPasskey(upgrade.options) }
+    })
+  }),
+  { reactivityKeys: [agentsReactivityKey] }
 )
 
 /** An agent's last filled trade (a page of one), refetched as its trades change. */

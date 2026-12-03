@@ -15,6 +15,7 @@ import { useStockLookup } from "../../../hooks/useStockLookup.ts"
 import { agentMomentAtom } from "../atoms/moment.ts"
 import { AgentListCard } from "../components/list/AgentListCard.tsx"
 import { AgentListToolbar } from "../components/list/AgentListToolbar.tsx"
+import { UpgradeAgents } from "../components/list/UpgradeAgents.tsx"
 import { useListedAgents } from "../hooks/useListedAgents.ts"
 import {
   AGENT_FILTERS,
@@ -85,7 +86,12 @@ function AgentCards() {
       </IllustratedEmpty>
     )
   }
-  return <AgentList agents={agents.value} />
+  return (
+    <>
+      <UpgradeAgents agents={agents.value} />
+      <AgentList agents={agents.value} />
+    </>
+  )
 }
 
 /** Your agents, filtered, searched and sorted; the toolbar shows once there are two to choose between. */

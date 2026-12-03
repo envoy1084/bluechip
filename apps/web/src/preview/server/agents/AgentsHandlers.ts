@@ -399,7 +399,10 @@ export const AgentsHandlers = HttpApiBuilder.group(
           })
           yield* Effect.forEach(records, (record) => landLater(record.id), { discard: true })
           return agents
-        })
+        }),
+      // The made-up world's agents all run on the latest rules engine: there is nothing to update.
+      upgradeAll: () => Effect.fail(new Conflict({ reason: "agentsUpToDate" })),
+      confirmUpgradeAll: ({ params }) => Effect.fail(new NotFound({ resource: "signingRequest", id: params.id }))
     })
   })
 )
