@@ -28,7 +28,7 @@
     "devnet:deploy": "node scripts/bin.ts devnet deploy",
     "test:e2e": "pnpm --filter @bluechip/e2e test",
     "test:load": "BLUECHIP_LOAD_TESTS=1 vitest run --project load",
-    "test:fork": "node scripts/bin.ts contracts deploy && BLUECHIP_FORK_TESTS=1 vitest run --project fork && node scripts/bin.ts contracts test --fork",
+    "test:fork": "node --env-file=.env.local scripts/bin.ts devnet fork && node scripts/bin.ts contracts test --fork",
     "contracts:test": "node scripts/bin.ts contracts test",
     "contracts:build": "node scripts/bin.ts contracts build"
   },

@@ -1,7 +1,12 @@
-import { localDeployment } from "@bluechip/chain/deployments/Base"
+import { currentContracts } from "@bluechip/chain/Deployment"
+import { baseDeployment, localDeployment } from "@bluechip/chain/deployments/Base"
+import { catalogInit, catalogOf, encodeCatalogInit } from "@bluechip/chain/policies/CatalogConfig"
+import { catalogsAbi } from "@bluechip/chain/policies/Deployed"
+import { ADMIN } from "@bluechip/devnet/Accounts"
 import { Anvil } from "@bluechip/devnet/Anvil"
 import { capture } from "@bluechip/devnet/capture/Capture"
 import { publishCatalog } from "@bluechip/devnet/Catalogs"
+import { FORK_BLOCK } from "@bluechip/devnet/Devnet"
 import { Config, Console, Effect, FileSystem, Path, Redacted, Schema } from "effect"
 import { Command } from "effect/cli"
 import { gunzipSync } from "node:zlib"
@@ -9,7 +14,7 @@ import { Instance } from "prool"
 import type { Hex } from "viem"
 
 import { CREATE2_DEPLOYER } from "../contracts/artifacts.ts"
-import { deployContracts } from "../contracts/deploy.ts"
+import { contractStatus, deployContracts } from "../contracts/deploy.ts"
 import { CheckFailed, ToolFailed } from "../errors.ts"
 import { Tools } from "../services/Tools.ts"
 import { builtContracts } from "./contracts.ts"
@@ -132,7 +137,104 @@ const deploy = Command.make("deploy").pipe(
   )
 )
 
+/** Where `devnet fork` writes the fork's deployed state, which each of the suite's forks loads. */
+export const FORK_STATE = ".data/fork/state.json"
+
+// The fork's Anvil while the contracts are deployed: a port of its own, off `pnpm dev`'s and the browser suite's.
+const FORK_PORT = 18_650
+
+const fork = Command.make("fork").pipe(
+  Command.withDescription(
+    "The fork suite: deploy bluechip's contracts with Deploy.s.sol and Base's catalog onto an Anvil fork of Base at " +
+      "the suite's block, then run Vitest's fork project on forks of that state (reads BASE_FORK_RPC_URL)"
+  ),
+  Command.withHandler(() =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const tools = yield* Tools
+      const root = process.cwd()
+      const contracts = path.join(root, "contracts")
+      const forkUrl = yield* Config.Redacted("BASE_FORK_RPC_URL").pipe(
+        Effect.mapError(() =>
+          CheckFailed.make({
+            check: "devnet fork",
+            problems: ["Set BASE_FORK_RPC_URL (pnpm test:fork reads it from .env.local)."]
+          })
+        )
+      )
+
+      const file = path.join(root, FORK_STATE)
+      yield* Effect.scoped(Effect.gen(function*() {
+        yield* tools.run("forge", ["build", "--quiet"], { cwd: contracts })
+        const built = yield* builtContracts(root)
+        const anvil = Instance.anvil({
+          forkUrl: Redacted.value(forkUrl),
+          forkBlockNumber: FORK_BLOCK,
+          hardfork: "base:Denim" as never,
+          chainId: 8453,
+          port: FORK_PORT
+        })
+        yield* Effect.acquireRelease(
+          Effect.tryPromise({
+            try: () => anvil.start(),
+            // prool's error quotes Anvil's command line, which carries the RPC's key.
+            catch: () => ToolFailed.make({ tool: "devnet fork", output: "the fork's Anvil didn't start" })
+          }),
+          () => Effect.promise(() => anvil.stop())
+        )
+        const rpcUrl = `http://127.0.0.1:${FORK_PORT}`
+        const node = Anvil.make(rpcUrl)
+
+        // Mainnet's deploy, run as it will be against Base: its preflight, then each contract by CREATE2, then Base's
+        // catalog (fees to the treasury). Anvil signs as its first account, so no key is on a command line.
+        const sender = ["--rpc-url", rpcUrl, "--unlocked", "--sender", ADMIN, "--broadcast"]
+        yield* tools.run("forge", ["script", "script/Deploy.s.sol", ...sender], {
+          cwd: contracts,
+          env: { OPERATOR_PRIVATE_KEY: "0" }
+        })
+        yield* tools.run("forge", [
+          "script",
+          "script/PublishCatalog.s.sol",
+          "--sig",
+          "run(bytes)",
+          encodeCatalogInit(catalogInit(baseDeployment)),
+          ...sender
+        ], { cwd: contracts, env: { OPERATOR_PRIVATE_KEY: "0" } })
+
+        const deployed = yield* Effect.all({
+          contracts: contractStatus(node, built),
+          catalog: node.use("Catalogs.isCatalog", (client) =>
+            client.readContract({
+              address: currentContracts(baseDeployment).catalogs,
+              abi: catalogsAbi,
+              functionName: "isCatalog",
+              args: [catalogOf(baseDeployment)]
+            }))
+        }).pipe(Effect.mapError((error) => ToolFailed.make({ tool: "devnet fork", output: error.message })))
+        const missing = [
+          ...deployed.contracts.filter((contract) => contract.status === "missing").map((contract) => contract.name),
+          ...(deployed.catalog ? [] : [`Base's catalog at ${catalogOf(baseDeployment)}`])
+        ]
+        if (missing.length > 0) return yield* CheckFailed.make({ check: "devnet fork", problems: missing })
+
+        const state = yield* node.dumpState.pipe(
+          Effect.mapError((error) => ToolFailed.make({ tool: "devnet fork", output: error.message }))
+        )
+        yield* fs.makeDirectory(path.dirname(file), { recursive: true })
+        yield* fs.writeFile(file, gunzipSync(state))
+        yield* Console.log(`devnet: deployed ${built.length} contracts and Base's catalog on a fork at ${FORK_BLOCK}`)
+      }))
+
+      yield* tools.run("pnpm", ["exec", "vitest", "run", "--project", "fork"], {
+        inherit: true,
+        env: { BLUECHIP_FORK_TESTS: "1", BLUECHIP_FORK_STATE: file }
+      })
+    })
+  )
+)
+
 export const devnet = Command.make("devnet").pipe(
   Command.withDescription("The local Base the tests run on"),
-  Command.withSubcommands([capture_, deploy])
+  Command.withSubcommands([capture_, deploy, fork])
 )

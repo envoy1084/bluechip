@@ -1,14 +1,14 @@
-// The facts the devnet copies from Base, checked against a fork of Base (`pnpm dev --fork` runs one at
-// localhost:8545). Run with `pnpm test:fork`; not part of `pnpm check`.
+// The facts the devnet copies from Base, checked on a fork of Base. Run with `pnpm test:fork`; not part of
+// `pnpm check`.
 import { aggregatorAbi } from "@bluechip/chain/Abis"
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { baseDeployment } from "@bluechip/chain/deployments/Base"
 import { poolBetween, tokenOf } from "@bluechip/chain/market/Calls"
 import { gasPriceOracleAbi } from "@bluechip/chain/market/L1Fee"
+import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import type { RouteToken } from "@bluechip/domain/trading/Route"
 import { assert, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import * as Layer from "effect/Layer"
 import { erc20Abi, isAddressEqual, parseAbi } from "viem"
 
 const poolAbi = parseAbi([
@@ -33,7 +33,7 @@ const pairs: ReadonlyArray<readonly [RouteToken, RouteToken]> = [
   )
 ]
 
-layer(Layer.succeed(ChainClient, ChainClient.make("local", "http://localhost:8545")), { timeout: "120 seconds" })(
+layer(DevnetTest.layerFork, { timeout: "120 seconds" })(
   "Base",
   (it) => {
     it.effect.each(pairs)(

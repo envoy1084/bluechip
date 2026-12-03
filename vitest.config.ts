@@ -76,12 +76,23 @@ export default defineConfig({
           }
         })()]
         : []),
-      // Real-chain facts on a fork of Base: only with `pnpm test:fork`.
+      // Base's facts and bluechip's flows on forks of Base (each file its own): only with `pnpm test:fork`, which
+      // deploys the contracts onto the fork first. One file at a time, so the RPC is read once into Anvil's cache.
       ...(process.env["BLUECHIP_FORK_TESTS"] === "1"
-        ? [{
-          ...project("fork", "packages/chain"),
-          test: { ...project("fork", "packages/chain").test, include: ["test-fork/**/*.test.ts"] }
-        }]
+        ? [(() => {
+          const fork = project("fork", "packages/chain")
+          return {
+            ...fork,
+            test: {
+              ...fork.test,
+              include: ["test-fork/**/*.test.ts"],
+              maxWorkers: 1,
+              // A flow is several operations on a fork reading Base through the RPC on a cold cache.
+              // oxlint-disable-next-line landmines-testing/no-flake-masking
+              testTimeout: 120_000
+            }
+          }
+        })()]
         : []),
       // Components run in real Chromium: real focus, keyboard and layout, no DOM fakes.
       project("ui", "packages/ui", {
