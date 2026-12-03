@@ -172,7 +172,7 @@ export const stockPickerRules = async (page: Page) => {
   await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
 }
 
-/** The rules step of a Rebalancer of Apple and NVIDIA: 30% each, 40% cash. */
+/** The rules step of a Rebalancer of Apple and NVIDIA: 50% each, no cash. */
 export const rebalancerRules = async (page: Page) => {
   await startAgent(page, "Rebalancer")
   await page.getByRole("button", { name: "NVDA NVIDIA" }).click()
