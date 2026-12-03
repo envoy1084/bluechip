@@ -54,7 +54,7 @@ import { Memories } from "../memory/Memories.ts"
 import { MemoryExtractor } from "../memory/MemoryExtractor.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
-import { AssistantModels } from "./AssistantModels.ts"
+import { AssistantModels, type AssistantTier } from "./AssistantModels.ts"
 import { AssistantToolkit } from "./AssistantTools.ts"
 import { Budgets } from "./Budgets.ts"
 import { type CardInput, Cards } from "./Cards.ts"
@@ -283,13 +283,15 @@ export class Assistant extends Context.Service<Assistant, {
               return stop("budget", BUDGET_SPENT)
             }
             const startedAt = yield* Clock.currentTimeMillis
+            // The plan's model: the small one on free, the standard on Plus, the best on Pro.
+            const tier = (yield* entitlements.resolve(owner.id)).entitlements["assistant.model"] as AssistantTier
 
             const parts: Array<Response.AnyPart> = []
             const shown = new Map<string, ReadonlyArray<Card>>()
             let failure: unknown = undefined
             madeByTools.clear()
 
-            const events = models.converse(LanguageModel.streamText({ prompt, toolkit })).pipe(
+            const events = models.converse(LanguageModel.streamText({ prompt, toolkit }), tier).pipe(
               Stream.provideService(Caller, caller),
               Stream.tap((part) =>
                 Effect.andThen(
@@ -335,7 +337,7 @@ export class Assistant extends Context.Service<Assistant, {
               const metadata = parts.find((part) => part.type === "response-metadata")
               const model = metadata?.type === "response-metadata" && metadata.modelId !== undefined ?
                 metadata.modelId :
-                models.conversationModel
+                models.modelOf(tier)
               const usage = usageOf(parts, prompt)
               const latencyMs = (yield* Clock.currentTimeMillis) - startedAt
               const spanId = `${traceId}:round-${step}`

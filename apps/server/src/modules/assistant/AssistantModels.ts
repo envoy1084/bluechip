@@ -26,17 +26,29 @@ const retryable = (error: unknown): boolean => {
 const retries = Schedule.exponential("500 millis").pipe(Schedule.jittered, Schedule.upTo({ times: 2 }))
 
 /**
- * The models the assistant runs on: the conversation model for the conversation and its memory notes, retried when it
- * fails for a reason worth retrying (never once it has streamed), and the small model for conversation titles. A
- * port: production runs Anthropic's models, tests recorded ones.
+ * Which conversation model a user's plan gives the assistant (`assistant.model`): the small one, the standard one, or
+ * the best one.
+ */
+export type AssistantTier = "small" | "standard" | "best"
+
+type Model = { readonly id: string; readonly layer: Layer.Layer<LanguageModel.LanguageModel> }
+
+/**
+ * The models the assistant runs on: the conversation model for the conversation and its memory notes, on the tier the
+ * user's plan gives (the standard one unless it says otherwise), retried when it fails for a reason worth retrying
+ * (never once it has streamed), and the small model for conversation titles. A port: production runs Anthropic's
+ * models, tests recorded ones.
  */
 export class AssistantModels extends Context.Service<AssistantModels, {
   /** The conversation model's id, as budgets price it. */
   readonly conversationModel: string
+  /** The conversation model's id on `tier`. */
+  readonly modelOf: (tier: AssistantTier) => string
   readonly smallModel: string
-  /** Streams on the conversation model. */
+  /** Streams on the conversation model of `tier` (the standard one by default). */
   readonly converse: <A, E, R>(
-    stream: Stream.Stream<A, E, R>
+    stream: Stream.Stream<A, E, R>,
+    tier?: AssistantTier
   ) => Stream.Stream<A, E | AiError.AiError, Exclude<R, LanguageModel.LanguageModel>>
   /** Runs a side task on the conversation model (memory notes). */
   readonly onConversation: <A, E, R>(
@@ -49,20 +61,25 @@ export class AssistantModels extends Context.Service<AssistantModels, {
 }>()("@bluechip/server/AssistantModels") {
   /** The assistant on two language models. */
   static readonly make = (models: {
-    readonly conversation: { readonly id: string; readonly layer: Layer.Layer<LanguageModel.LanguageModel> }
-    readonly small: { readonly id: string; readonly layer: Layer.Layer<LanguageModel.LanguageModel> }
-  }) =>
-    AssistantModels.of({
+    readonly conversation: Model
+    readonly small: Model
+    /** Conversation models of the other tiers; a tier without one runs on `conversation`. */
+    readonly tiers?: { readonly small?: Model | undefined; readonly best?: Model | undefined } | undefined
+  }) => {
+    const tierOf = (tier: AssistantTier = "standard") =>
+      (tier === "standard" ? undefined : models.tiers?.[tier]) ?? models.conversation
+    return AssistantModels.of({
       conversationModel: models.conversation.id,
+      modelOf: (tier) => tierOf(tier).id,
       smallModel: models.small.id,
-      converse: (stream) =>
+      converse: (stream, tier) =>
         Stream.suspend(() => {
           // Once a part has reached the client, a retry would repeat it: only a stream that sent nothing is retried.
           let streamed = false
           return stream.pipe(
             Stream.tap(() => Effect.sync(() => (streamed = true))),
             Stream.retry(retries.pipe(Schedule.while(({ input }) => !streamed && retryable(input)))),
-            Stream.provide(models.conversation.layer)
+            Stream.provide(tierOf(tier).layer)
           )
         }) as never,
       onConversation: (effect) =>
@@ -72,6 +89,7 @@ export class AssistantModels extends Context.Service<AssistantModels, {
         ) as never,
       small: (effect) => Effect.provide(effect, models.small.layer) as never
     })
+  }
 
   /**
    * Anthropic with `ANTHROPIC_API_KEY`: `ASSISTANT_MODEL` (default `claude-sonnet-5-5`) for conversations and memory
@@ -82,6 +100,7 @@ export class AssistantModels extends Context.Service<AssistantModels, {
   static readonly layerNoDeps = Layer.unwrap(Effect.gen(function*() {
     const conversation = yield* Config.String("ASSISTANT_MODEL").pipe(Config.withDefault("claude-sonnet-5-5"))
     const small = yield* Config.String("ASSISTANT_SMALL_MODEL").pipe(Config.withDefault("claude-haiku-5-5"))
+    const best = yield* Config.String("ASSISTANT_BEST_MODEL").pipe(Config.withDefault("claude-opus-5-5"))
     const httpClient = yield* HttpClient.HttpClient
     const client = AnthropicClient.layerConfig({ apiKey: Config.Redacted("ANTHROPIC_API_KEY") }).pipe(
       Layer.provide(Layer.succeed(HttpClient.HttpClient, httpClient))
@@ -110,6 +129,24 @@ export class AssistantModels extends Context.Service<AssistantModels, {
         small: {
           id: small,
           layer: model(small, { max_tokens: 2000, cache_control: { type: "ephemeral" } })
+        },
+        tiers: {
+          small: {
+            id: small,
+            layer: model(small, {
+              max_tokens: 8000,
+              cache_control: { type: "ephemeral" },
+              output_config: { effort: "medium" }
+            })
+          },
+          best: {
+            id: best,
+            layer: model(best, {
+              max_tokens: 8000,
+              cache_control: { type: "ephemeral" },
+              output_config: { effort: "medium" }
+            })
+          }
         }
       })
     )

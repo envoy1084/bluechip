@@ -45,6 +45,7 @@ export interface ModelPrice {
  * @since 0.0.0
  */
 export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
+  "claude-opus-5-5": { input: 4_000_000, output: 20_000_000, cacheRead: 200_000, cacheWrite: 5_000_000 },
   "claude-sonnet-5-5": { input: 2_000_000, output: 10_000_000, cacheRead: 100_000, cacheWrite: 2_500_000 },
   "claude-haiku-5-5": { input: 100_000, output: 500_000, cacheRead: 10_000, cacheWrite: 125_000 }
 }
