@@ -20,6 +20,7 @@ import {
 } from "../Errors.ts"
 import { AgentId, IntentId, RequestId, SigningRequestId } from "../Ids.ts"
 import { Decision, Intent, IntentRequest, IntentSource, IntentStatus, Leg } from "../intents/Intent.ts"
+import { Usdc } from "../market/Units.ts"
 import { Page, PageQuery } from "../Page.ts"
 import { SentRoute } from "../trading/Route.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
@@ -87,6 +88,15 @@ export class IntentsApi extends HttpApiGroup.make("intents").add(
   }),
   HttpApiEndpoint.get("approvals", "/approvals", {
     success: Schema.Array(Intent)
+  }),
+  HttpApiEndpoint.get("approvalFee", "/intents/:id/fee", {
+    params: { id: IntentId },
+    /**
+     * bluechip's fee on approving it now, with the other trades of its plan approving sends: the amount its request
+     * would carry once prepared (`null` at no rate). Nothing is prepared or held.
+     */
+    success: Schema.NullOr(Schema.Struct({ bps: Schema.Int, usdc: Usdc })),
+    error: [NotFound, NotTradable, QuoteUnavailable, Paused, Unavailable]
   }),
   HttpApiEndpoint.post("approve", "/intents/:id/approve", {
     params: { id: IntentId },

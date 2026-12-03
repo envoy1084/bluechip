@@ -72,6 +72,32 @@ export const prepareTrade = (
     })
   })
 
+// An intent with the other trades of its plan still waiting for you, one per stock: what approving it sends together.
+const waitingWith = (market: MarketSlice, root: Intent): Array<Intent> => {
+  const rows: Array<Intent> = [root]
+  for (const { intent } of market.intents) {
+    const waiting = intent.status === "needsApproval" || intent.status === "awaitingSignature"
+    const mate = root.batch !== null && intent.batch?.id === root.batch.id && intent.agentId === root.agentId
+    if (waiting && mate && !rows.some((taken) => taken.leg.symbol === intent.leg.symbol)) rows.push(intent)
+  }
+  return rows
+}
+
+/** bluechip's fee on approving intent `id` now, with the other trades approving it sends, as the server prices it. */
+export const approvalFeeOf = (
+  world: MarketWorld,
+  id: IntentId,
+  feeBps: number,
+  now: number
+): Result.Result<{ readonly bps: number; readonly usdc: Usdc } | null, NotFound | QuoteUnavailable> =>
+  Result.gen(function*() {
+    const root = world.market.intents.find((record) => record.intent.id === id)?.intent
+    if (root === undefined) return yield* Result.fail(new NotFound({ resource: "intent", id }))
+    const quotes: Array<Quote> = []
+    for (const row of waitingWith(world.market, root)) quotes.push(yield* quoteOf(world.market, now, row.leg))
+    return feeOfQuotes(quotes, feeBps)
+  })
+
 /**
  * Prepares intent `id` for your passkey with the other legs of its plan still waiting for you (one per stock): they
  * move to `awaitingSignature`, signed by you.
@@ -94,12 +120,7 @@ export const prepareIntents = (
       : world.cast.agents.find((candidate) => candidate.id === root.agentId)
     if (agent !== undefined && !canTrade(agent)) return yield* Result.fail(new Conflict({ reason: "agentBusy" }))
 
-    const rows: Array<Intent> = [root]
-    for (const { intent } of market.intents) {
-      const waiting = intent.status === "needsApproval" || intent.status === "awaitingSignature"
-      const mate = root.batch !== null && intent.batch?.id === root.batch.id && intent.agentId === root.agentId
-      if (waiting && mate && !rows.some((taken) => taken.leg.symbol === intent.leg.symbol)) rows.push(intent)
-    }
+    const rows = waitingWith(market, root)
 
     const quotes: Array<Quote> = []
     for (const row of rows) quotes.push(yield* quoteOf(market, now, row.leg))

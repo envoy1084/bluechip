@@ -10,7 +10,7 @@ import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import { chatTrade } from "../../world/assistant.ts"
 import { routePlanOf, withFee } from "../../world/market/routes.ts"
-import { confirmPlan, prepareIntents, prepareTrade } from "../../world/market/signing.ts"
+import { approvalFeeOf, confirmPlan, prepareIntents, prepareTrade } from "../../world/market/signing.ts"
 import { addIntent, advanceIntent, agentOf, canTrade, checkFunds, decide } from "../../world/market/trading.ts"
 import { feeBpsOf, pausedBy, settleGas } from "../../world/usage.ts"
 import type { World } from "../../world/World.ts"
@@ -168,6 +168,13 @@ const IntentsHandlers = HttpApiBuilder.group(
             (intent.agentId !== null || intent.source === "automation") && WAITING_FOR_YOU.includes(intent.status)
           ).sort(newestFirst)
         ),
+      // A read: the world doesn't change.
+      approvalFee: ({ params }) =>
+        Effect.suspend(() => {
+          const now = Date.now()
+          const fee = approvalFeeOf(preview.world, params.id, feeBpsOf(preview.world, now), now)
+          return Result.isFailure(fee) ? Effect.fail(fee.failure) : Effect.succeed(fee.success)
+        }),
       approve: ({ params }) =>
         inWorld(preview, (world, now) =>
           Result.gen(function*() {

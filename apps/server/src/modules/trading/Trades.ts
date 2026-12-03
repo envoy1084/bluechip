@@ -112,6 +112,17 @@ export class Trades extends Context.Service<Trades, {
     id: SigningRequestId,
     credential: typeof AuthenticationCredential.Type
   ) => Effect.Effect<Trade, NotFound | Conflict | SignatureRejected | Unavailable>
+  /**
+   * bluechip's fee on `legs` sent together now, as `prepare` would charge it (one fee, on the plan's larger side):
+   * nothing is prepared, held or sent; `null` at no rate.
+   */
+  readonly feeOf: (
+    owner: Owner,
+    legs: ReadonlyArray<Leg>
+  ) => Effect.Effect<
+    { readonly bps: number; readonly usdc: Usdc } | null,
+    NotTradable | QuoteUnavailable | Paused | Unavailable
+  >
   /** The route a trade of yours would go with now, across every venue, and why: nothing is prepared or sent. */
   readonly route: (
     owner: Owner,
@@ -229,6 +240,53 @@ export class Trades extends Context.Service<Trades, {
         yield* track(operation.map((row) => row.trades), owner, yield* owners.ownerPasskey(owner.id), undefined)
       }
 
+      // Each leg's route across every venue at its quote, and bluechip's fee on each (one fee, on the plan's larger
+      // side): a paying buy routes its amount less the fee, a sale pays on its route's minimum out.
+      const routeWithFees = Effect.fnUntraced(function*(
+        owner: Owner,
+        legs: ReadonlyArray<Leg>,
+        quotes: ReadonlyArray<Quote>
+      ) {
+        const feeBps = yield* entitlements.feeBps(owner.id)
+        const feeLegs = legs.map((leg, index) => ({ side: leg.side, value: quotes[index]!.usdc }))
+        const routed = routedAmounts(feeLegs, feeBps)
+        const routes = yield* Effect.forEach(legs, (leg, index) =>
+          planner.plan({
+            tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
+            tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
+            amountIn: routed[index] ?? ("usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares),
+            account: owner.account as Hex,
+            venues: ACCOUNT_VENUES,
+            collarBps: ACCOUNT_COLLAR_BPS
+          }).pipe(
+            Effect.catchTags({
+              NoRoute: () => Effect.fail(new QuoteUnavailable({ symbol: leg.symbol, reason: "poolError" })),
+              ChainError: () => Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: 5 }))
+            })
+          ))
+        const fees = legFees(
+          feeLegs.map((leg, index) => ({ ...leg, minOut: Usdc.make(routes[index]!.plan.route.minOut) })),
+          feeBps
+        )
+        return { feeBps, fees, routes }
+      })
+
+      const feeOf = Effect.fn("Trades.feeOf")(function*(owner: Owner, legs: ReadonlyArray<Leg>) {
+        yield* switches.require(
+          "trading",
+          legs.flatMap((leg) => leg.side === "switch" ? [leg.symbol, leg.to] : [leg.symbol])
+        )
+        const quotes = yield* Effect.forEach(legs, (leg) =>
+          quoter.quote(
+            "usdc" in leg.amount
+              ? { symbol: leg.symbol, side: "buy", usdc: leg.amount.usdc }
+              : { symbol: leg.symbol, side: "sell", shares: leg.amount.shares }
+          ))
+        const { feeBps, fees } = yield* routeWithFees(owner, legs, quotes)
+        if (feeBps === 0) return null
+        return { bps: feeBps, usdc: Usdc.make(fees.reduce((total, each) => total + each, BigInt(0))) }
+      })
+
       const prepare = Effect.fn("Trades.prepare")(
         function*(owner: Owner, requestId: string, legs: ReadonlyArray<OwnerLeg>) {
           yield* switches.require(
@@ -334,27 +392,7 @@ export class Trades extends Context.Service<Trades, {
           }
 
           // Each leg's route across every venue, recorded with its intent; a paying buy routes its amount less the fee.
-          const feeBps = yield* entitlements.feeBps(owner.id)
-          const feeLegs = ordered.map(({ leg }, index) => ({ side: leg.side, value: quotes[index]!.usdc }))
-          const routed = routedAmounts(feeLegs, feeBps)
-          const routes = yield* Effect.forEach(ordered, ({ leg }, index) =>
-            planner.plan({
-              tokenIn: leg.side === "buy" ? "USDC" : leg.symbol,
-              tokenOut: leg.side === "buy" ? leg.symbol : leg.side === "switch" ? leg.to : "USDC",
-              amountIn: routed[index] ?? ("usdc" in leg.amount ? leg.amount.usdc : leg.amount.shares),
-              account: owner.account as Hex,
-              venues: ACCOUNT_VENUES,
-              collarBps: ACCOUNT_COLLAR_BPS
-            }).pipe(
-              Effect.catchTags({
-                NoRoute: () => Effect.fail(new QuoteUnavailable({ symbol: leg.symbol, reason: "poolError" })),
-                ChainError: unavailable
-              })
-            ))
-          const fees = legFees(
-            feeLegs.map((leg, index) => ({ ...leg, minOut: Usdc.make(routes[index]!.plan.route.minOut) })),
-            feeBps
-          )
+          const { feeBps, fees, routes } = yield* routeWithFees(owner, ordered.map(({ leg }) => leg), quotes)
           const fee = fees.reduce((total, each) => total + each, BigInt(0))
           // A switch pays its fee from cash: it has to be there, beside the buys.
           const switchFees = fees.reduce(
@@ -588,7 +626,7 @@ export class Trades extends Context.Service<Trades, {
         return new RoutePlan({ ...planned.plan, fee: { bps: feeBps, usdc: fee! } })
       })
 
-      return Trades.of({ prepare, confirm, route })
+      return Trades.of({ prepare, confirm, feeOf, route })
     })
   )
 }
