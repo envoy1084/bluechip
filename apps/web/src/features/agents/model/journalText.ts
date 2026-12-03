@@ -91,7 +91,7 @@ export const rulesDetail = (moment: Pick<RulesMoment, "change" | "moved" | "unti
     case "changed":
       return `${moment.moved.join(", ")}${until}.`
     case "renewed":
-      return `The same rules with a new key${until}.`
+      return `The same rules${until}.`
     case "ranOut":
       return "It can't trade until you renew them."
   }

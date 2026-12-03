@@ -4,7 +4,7 @@ import { useAtomSet } from "@effect/atom-react/Hooks"
 import { renewAgentAtom } from "../atoms/agents.ts"
 import { useAgentSigning } from "./useAgentSigning.ts"
 
-/** Renewing an agent's session with Face ID: a new key with the same rules, for another 90 days. */
+/** Renewing an agent's session with Face ID: the same rules, for another 90 days. */
 export function useRenewAgent(agent: Agent) {
   const renew = useAtomSet(renewAgentAtom, { mode: "promise" })
   const { signing, run } = useAgentSigning()

@@ -595,7 +595,7 @@ a trade"), never policy. Its definition is an `AgentSpec`
 by simulating it as the agent (`simulateAsAgent` in `packages/chain/src/policies/`) and reading the chain's answer;
 never write a TypeScript copy of a contract's rule.
 
-Every session of one agent (its lock, each change, each renewal with a new key) carries the same `agentKey(agentId)`
+Every session of one agent (its lock, each change, each renewal) carries the same `agentKey(agentId)`
 (`packages/chain/src/policies/Session.ts`): `TradeGuard` keys the day's cash by it, `StandardRules` its rules'
 state, and Namera its trade count and gas budget (`usageKey`), so a renewal keeps what the agent spent and traded
 today. Removing
@@ -611,9 +611,9 @@ deployment lists its contract versions by label (`Deployment.contracts`: `curren
 
 **Moving agents to new contracts.** The guard and its plug-ins are immutable, so a new version is new addresses (a
 `versions` entry, then `current`), and an agent moves only when its owner signs a new session: its next change or
-renewal compiles against `current`, swapping the guard in both slots (a change removes the old guard's policies and adds
-the new ones on the same permission; a renewal locks the new session and revokes the old one, in one operation, so the
-agent never has two guards to spend on). Until then the agent reports `upgrade: { from, to }`, the agents page offers
+renewal compiles against `current`, swapping the guard in both slots: a change or renewal is one update of the session in force (`changeCalls`, Namera's
+`Grant.updateCalls`), the same key and permission, removing the old guard's policies and adding the new ones, and a
+renewal moves its window 90 days (an expired one too), so the agent never has two guards to spend on. Until then the agent reports `upgrade: { from, to }`, the agents page offers
 "A newer rules engine is available" (`POST /api/agents/upgrade`, `AgentUpgrades`: every active agent behind, up to
 `MAX_AGENTS_UPGRADED`, its rules, key and end unchanged, in one owner operation for one Face ID, never counted against
 `sessions.installsPerMonth`), and the change review says "Moves it to the latest rules engine". The contracts carry an

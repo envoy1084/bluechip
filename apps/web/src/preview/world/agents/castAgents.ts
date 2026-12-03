@@ -80,7 +80,7 @@ const journalOf = (record: AgentRecord, intents: ReadonlyArray<IntentRecord>): A
     ]
   })
 
-// Locks `spec` again with a new key at `at`: the session before it replaced, or expired if it had run out.
+// Locks `spec` again for 90 more days at `at`: the session before it replaced, or expired if it had run out.
 const renew = (ids: IdCounter, record: AgentRecord, at: DateTime.Utc) => {
   const current = sessionOf(record, record.currentSessionId)!
   const ranOut = DateTime.isLessThan(current.validUntil!, at)

@@ -62,7 +62,7 @@ export const lockAgentAtom = BluechipApiClient.mutation("agents", "lock")
 /** Prepares a change of a locked agent's policies (a new session) for the passkey. */
 export const changeAgentAtom = BluechipApiClient.mutation("agents", "change")
 
-/** Prepares a new session with the same policies (a new key, 90 more days) for the passkey. */
+/** Prepares a renewal (the same policies and key, 90 more days) for the passkey. */
 export const renewAgentAtom = BluechipApiClient.mutation("agents", "renew")
 
 /** Removes a draft at once, or prepares the revocation of a locked agent's session for the passkey. */
