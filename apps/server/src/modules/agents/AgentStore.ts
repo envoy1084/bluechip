@@ -177,6 +177,7 @@ export class AgentStore extends Context.Service<AgentStore, {
             })
             const session = yield* sessions.insert(tx, {
               agentId: id,
+              lane,
               spec: input.spec,
               sessionKey: yield* sessions.newKey(tx, id, now),
               permissionId: null,

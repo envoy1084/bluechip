@@ -48,14 +48,14 @@ export const contractsOf = (row: SessionRow): SessionContracts => ({
 
 /**
  * The Namera session a session row locks: its spec's policies on its own contracts, signed by its key, until its end,
- * for its agent (every session of one agent shares the day's budget onchain). The salt comes from the row, so building
- * it again (to read its grant once locked) gives the same permission id.
+ * for its agent on the agent's `lane` (every session of one agent shares the day's budget onchain). The salt comes
+ * from the row, so building it again (to read its grant once locked) gives the same permission id.
  */
-export const nameraSession = (deployment: Deployment, row: SessionRow): Session.Session =>
+export const nameraSession = (deployment: Deployment, row: SessionRow, lane: number): Session.Session =>
   agentSession({
     deployment,
     spec: row.spec,
-    agent: agentKey(row.agentId),
+    agent: { key: agentKey(row.agentId), lane },
     signer: row.sessionKey as Address,
     validUntil: Math.floor(DateTime.toEpochMillis(row.validUntil!) / 1000),
     salt: keccak256(stringToHex(row.id)),
@@ -67,9 +67,10 @@ export const nameraSession = (deployment: Deployment, row: SessionRow): Session.
  * `AGENT_KEY_ENCRYPTION_KEY`.
  */
 export class AgentSessions extends Context.Service<AgentSessions, {
-  /** A new draft session of `spec` for an agent, on the deployment's current contracts. */
+  /** A new draft session of `spec` for an agent on its lane, on the deployment's current contracts. */
   readonly insert: (tx: Transaction, session: {
     readonly agentId: `agent_${string}`
+    readonly lane: number
     readonly spec: AgentSpec
     readonly sessionKey: string
     readonly permissionId: string | null
@@ -97,6 +98,7 @@ export class AgentSessions extends Context.Service<AgentSessions, {
 
       const insert = Effect.fn("AgentSessions.insert")(function*(tx: Transaction, session: {
         readonly agentId: `agent_${string}`
+        readonly lane: number
         readonly spec: AgentSpec
         readonly sessionKey: string
         readonly permissionId: string | null
@@ -113,7 +115,7 @@ export class AgentSessions extends Context.Service<AgentSessions, {
           catalog: catalogOf(deployment),
           configPointer: agentConfigPointer(
             contracts,
-            agentInit(deployment, session.spec, agentKey(session.agentId), contracts)
+            agentInit(deployment, session.spec, { key: agentKey(session.agentId), lane: session.lane }, contracts)
           ),
           contractsVersion: contracts.version,
           tradeGuard: contracts.tradeGuard,

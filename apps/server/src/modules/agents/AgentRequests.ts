@@ -208,7 +208,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
       const prepareLock = Effect.fnUntraced(function*(owner: Owner, row: AgentRow, requestId: string) {
         const draft = yield* sessions.get(row.pendingSessionId)
         const validUntil = DateTime.add(yield* DateTime.now, { days: SESSION_DAYS })
-        const session = nameraSession(deployment, { ...draft, validUntil })
+        const session = nameraSession(deployment, { ...draft, validUntil }, row.lane)
         yield* sessions.save(draft.id, { validUntil, permissionId: Session.getPermissionId(session) })
         return yield* prepare(owner, row, { requestId, action: "lock", sessionId: draft.id, calls: lockCalls(session) })
       })
@@ -265,12 +265,12 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           changedGrant(
             Grant.parse(current.grant!),
             changeCalls(deployment, Grant.parse(current.grant!), {
-              agent: agentKey(row.id),
+              agent: { key: agentKey(row.id), lane: row.lane },
               before: { spec: current.spec, contracts: contractsOf(current) },
               after: { spec: sending.spec, contracts: contractsOf(sending) }
             }).session
           ) :
-          yield* lockedGrant(yield* operations.account(passkey), nameraSession(deployment, sending)).pipe(
+          yield* lockedGrant(yield* operations.account(passkey), nameraSession(deployment, sending, row.lane)).pipe(
             Effect.provideService(ChainClient, chain)
           )
         yield* sessions.save(sending.id, {
@@ -343,6 +343,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const session = yield* db.transaction((tx) =>
           sessions.insert(tx, {
             agentId: row.id,
+            lane: row.lane,
             spec,
             sessionKey: current.sessionKey,
             permissionId: current.permissionId,
@@ -352,7 +353,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           })
         ).pipe(Effect.orDie)
         const { calls } = changeCalls(deployment, Grant.parse(current.grant!), {
-          agent: agentKey(row.id),
+          agent: { key: agentKey(row.id), lane: row.lane },
           before: { spec: current.spec, contracts: contractsOf(current) },
           after: { spec, contracts: contractsOf(session) }
         })
@@ -377,6 +378,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           Effect.gen(function*() {
             return yield* sessions.insert(tx, {
               agentId: row.id,
+              lane: row.lane,
               // Its policies, with bluechip's hidden ones as they are today (a raised gas budget, say).
               spec: complete(current.spec),
               sessionKey: yield* sessions.newKey(tx, row.id, now),
@@ -387,7 +389,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
             })
           })
         ).pipe(Effect.orDie)
-        const locked = nameraSession(deployment, session)
+        const locked = nameraSession(deployment, session, row.lane)
         yield* sessions.save(session.id, { permissionId: Session.getPermissionId(locked) })
         return yield* prepare(owner, row, {
           requestId,
