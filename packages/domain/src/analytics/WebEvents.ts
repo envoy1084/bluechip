@@ -24,8 +24,8 @@ export const WEB_EVENTS = [
   /** A logo file saved from the brand page, by its file (`bluechip-mark.svg`). */
   Schema.TaggedStruct("brand_file_downloaded", { file: Schema.String }),
   Schema.TaggedStruct("signup_started", {}),
-  // Plans: a page of them looked at (the public pricing page or your plan page), a purchase begun before Face ID.
-  Schema.TaggedStruct("plan_viewed", { page: Schema.Literals(["pricing", "plan"]), plan: Schema.String }),
+  // Plans: the public pricing page looked at (the plan page is `plan_viewed`), a purchase begun before Face ID.
+  Schema.TaggedStruct("pricing_viewed", { from: Schema.String }),
   Schema.TaggedStruct("checkout_started", {
     plan: Schema.Literals(["plus", "pro"]),
     period: Schema.Literals(["month", "year"])
