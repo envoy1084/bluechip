@@ -5,10 +5,13 @@
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
+import { PaidPlan } from "../billing/Billing.ts"
 import { Payer } from "../gas/Gas.ts"
-import { AdminId } from "../Ids.ts"
+import { AdminId, PaymentId } from "../Ids.ts"
+import { Usdc } from "../market/Units.ts"
 import { EntitlementKey, EntitlementValue } from "../plans/Entitlements.ts"
 import { PlanName } from "../plans/Plan.ts"
+import { BillingPeriod } from "../plans/Prices.ts"
 import { SwitchName } from "../plans/Switches.ts"
 
 /**
@@ -18,6 +21,14 @@ import { SwitchName } from "../plans/Switches.ts"
  */
 export const PlanEvents = {
   PlanAssigned: { plan: PlanName, version: Schema.Int, by: Schema.NullOr(AdminId), reason: Schema.String },
+  PlanPaid: {
+    paymentId: PaymentId,
+    plan: PaidPlan,
+    period: BillingPeriod,
+    amount: Usdc,
+    from: Schema.DateTimeUtc,
+    until: Schema.DateTimeUtc
+  },
   OverrideSet: {
     key: EntitlementKey,
     value: EntitlementValue,

@@ -192,6 +192,25 @@ export const TransferId = typeId("transfer").pipe(
 export type TransferId = typeof TransferId.Type
 
 /**
+ * A payment for a plan.
+ *
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export const PaymentId = typeId("payment").pipe(
+  Schema.brand("PaymentId"),
+  Schema.annotate({ identifier: "@bluechip/domain/Ids/PaymentId" })
+)
+
+/**
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export type PaymentId = typeof PaymentId.Type
+
+/**
  * A prepared owner operation waiting for the user's passkey.
  *
  * @stability unstable

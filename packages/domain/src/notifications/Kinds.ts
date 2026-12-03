@@ -187,6 +187,22 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     defaults: ["inApp"]
   }),
   kind({
+    kind: "planEnding",
+    group: "money",
+    label: "Your plan is ending",
+    description: "A week and a day before your paid plan runs out.",
+    severity: "important",
+    defaults: ["inApp", "push"]
+  }),
+  kind({
+    kind: "planEnded",
+    group: "money",
+    label: "Your plan ended",
+    description: "Back on Free, with nothing deleted or paused.",
+    severity: "important",
+    defaults: ["inApp", "push"]
+  }),
+  kind({
     kind: "sponsorshipLow",
     group: "money",
     label: "Sponsored gas running low",

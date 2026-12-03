@@ -65,6 +65,7 @@ const AREAS: Readonly<Record<EventType, ReadonlyArray<Area>>> = {
   AutomationRan: ["automations"],
   AutomationSkipped: ["automations"],
   PlanAssigned: ["plan"],
+  PlanPaid: ["plan"],
   OverrideSet: ["plan"],
   OverrideRemoved: ["plan"],
   LimitReached: ["plan"],

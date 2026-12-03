@@ -14,6 +14,7 @@ import { AssistantApi } from "./api/AssistantApi.ts"
 import { AuditApi } from "./api/AuditApi.ts"
 import { AuthApi } from "./api/AuthApi.ts"
 import { AutomationsApi } from "./api/AutomationsApi.ts"
+import { BillingApi } from "./api/BillingApi.ts"
 import { ChannelsApi } from "./api/ChannelsApi.ts"
 import { DevApi } from "./api/DevApi.ts"
 import { EventsApi } from "./api/EventsApi.ts"
@@ -63,6 +64,7 @@ export class BluechipApi extends HttpApi.make("bluechip")
   .add(ActivityApi)
   .add(AuditApi)
   .add(PlansApi)
+  .add(BillingApi)
   .add(GasApi)
   .add(ExportsApi)
   .add(AssistantApi)
