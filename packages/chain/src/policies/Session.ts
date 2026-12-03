@@ -229,6 +229,20 @@ export const changeCalls = (
 }
 
 /**
+ * The owner's calls that remove sessions bluechip has no grant for, by permission id: Smart Sessions'
+ * `removeSession`, as revoking a grant does.
+ *
+ * @stability experimental
+ * @category encoding
+ * @since 0.0.0
+ */
+export const removeSessionCalls = (permissionIds: ReadonlyArray<Hex>) =>
+  permissionIds.map((permissionId) => ({
+    to: SmartSession.addressV1,
+    data: encodeFunctionData({ abi: SmartSession.abiV1, functionName: "removeSession", args: [permissionId] })
+  }))
+
+/**
  * The owner's calls that revoke a grant.
  *
  * @stability experimental

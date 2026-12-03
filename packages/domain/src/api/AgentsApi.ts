@@ -11,7 +11,8 @@ import {
   AgentSession,
   AgentsRemoval,
   AgentsUpgrade,
-  AgentUsage
+  AgentUsage,
+  ForeignSession
 } from "../agents/Agent.ts"
 import { Authentication } from "../Auth.ts"
 import { Conflict, InvalidSpec, LimitReached, NotFound, Paused, SignatureRejected, Unavailable } from "../Errors.ts"
@@ -117,6 +118,10 @@ export class AgentsApi extends HttpApiGroup.make("agents").add(
   }),
   HttpApiEndpoint.post("resumeAll", "/agents/resume-all", {
     success: Schema.Array(Agent)
+  }),
+  HttpApiEndpoint.get("foreignSessions", "/agents/foreign-sessions", {
+    /** Sessions on the account bluechip didn't make, still there when last checked. */
+    success: Schema.Array(ForeignSession)
   }),
   HttpApiEndpoint.post("removeAll", "/agents/remove-all", {
     payload: Schema.Struct({ requestId: RequestId }),

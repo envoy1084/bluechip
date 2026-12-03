@@ -6,6 +6,7 @@ import {
   changedGrant,
   lockCalls,
   lockedGrant,
+  removeSessionCalls,
   revokeCalls
 } from "@bluechip/chain/policies/Session"
 import {
@@ -13,6 +14,7 @@ import {
   type AgentAction,
   AgentRequest,
   AgentsRemoval,
+  type ForeignSession,
   SESSION_DAYS,
   transition
 } from "@bluechip/domain/agents/Agent"
@@ -46,6 +48,7 @@ import { OwnerOperations, type OwnerPasskey } from "../signing/OwnerOperations.t
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { AgentSessions, contractsOf, nameraSession, nextContracts } from "./AgentSessions.ts"
 import { type AgentRow, AgentStore } from "./AgentStore.ts"
+import { ForeignSessions } from "./ForeignSessions.ts"
 
 type AgentInput = {
   readonly requestId: string
@@ -120,6 +123,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
       const templates = yield* SavedTemplates
       const intents = yield* IntentStore
       const operations = yield* OwnerOperations
+      const foreignSessions = yield* ForeignSessions
       const signing = yield* SigningRequests
       const scope = yield* Effect.scope
 
@@ -435,6 +439,9 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         return agent
       })
 
+      // A comma-separated list from a request's payload; empty for none.
+      const idsOf = (list: string | undefined) => list === undefined || list === "" ? [] : list.split(",")
+
       // Every agent with a session in force (active or past its end), in the order they were made.
       const removable = Effect.fnUntraced(function*(owner: Owner) {
         const all = yield* store.list(owner)
@@ -442,23 +449,35 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         return yield* Effect.forEach(ids, (id) => store.owned(owner, id))
       })
 
-      const toRemoval = Effect.fnUntraced(function*(request: SigningRequestRow, rows: ReadonlyArray<AgentRow>) {
+      const toRemoval = Effect.fnUntraced(function*(
+        request: SigningRequestRow,
+        rows: ReadonlyArray<AgentRow>,
+        foreign: ReadonlyArray<ForeignSession>
+      ) {
         return new AgentsRemoval({
           id: request.id as SigningRequestId,
           options: yield* signing.webAuthnOptions(request),
           agents: yield* Effect.forEach(rows, store.toAgent),
+          foreign,
           expiresAt: request.expiresAt
         })
       })
 
+      // Sessions bluechip didn't make go with the agents: removed by permission id, since there's no grant for them.
       const removeAll = Effect.fn("AgentRequests.removeAll")(function*(owner: Owner, requestId: string) {
+        const foreign = yield* foreignSessions.list(owner.id)
         const existing = yield* signing.findPrepared(owner, requestId, (payload) => payload["action"] === "removeAll")
         if (Option.isSome(existing)) {
-          const ids = existing.value.payload["agentIds"]!.split(",")
-          return yield* toRemoval(existing.value, yield* Effect.forEach(ids, (id) => store.owned(owner, id as AgentId)))
+          const ids = idsOf(existing.value.payload["agentIds"])
+          const removed = idsOf(existing.value.payload["foreign"])
+          return yield* toRemoval(
+            existing.value,
+            yield* Effect.forEach(ids, (id) => store.owned(owner, id as AgentId)),
+            foreign.filter((session) => removed.includes(session.permissionId))
+          )
         }
         const rows = yield* removable(owner)
-        if (rows.length === 0) return yield* new Conflict({ reason: "agentBusy" })
+        if (rows.length === 0 && foreign.length === 0) return yield* new Conflict({ reason: "agentBusy" })
 
         const calls = yield* Effect.forEach(
           rows,
@@ -467,10 +486,14 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         const request = yield* signing.create(owner, {
           requestId,
           kind: "agents",
-          payload: { action: "removeAll", agentIds: rows.map((row) => row.id).join(",") },
-          calls: calls.flat()
+          payload: {
+            action: "removeAll",
+            agentIds: rows.map((row) => row.id).join(","),
+            foreign: foreign.map((session) => session.permissionId).join(",")
+          },
+          calls: [...calls.flat(), ...removeSessionCalls(foreign.map((session) => session.permissionId as Hex))]
         })
-        return yield* toRemoval(request, rows)
+        return yield* toRemoval(request, rows, foreign)
       })
 
       const confirmRemoveAll = Effect.fn("AgentRequests.confirmRemoveAll")(function*(
@@ -480,7 +503,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
       ) {
         const { passkey, request } = yield* signing.claim(owner, id, "agents", credential)
         const rows = yield* Effect.forEach(
-          request.payload["agentIds"]!.split(","),
+          idsOf(request.payload["agentIds"]),
           (agentId) => store.owned(owner, agentId as AgentId)
         )
         // Every one must still be where it was when the operation was prepared, or the operation revokes the wrong
@@ -499,6 +522,14 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           yield* sessions.save(row.currentSessionId!, { userOpHash })
           agents.push(yield* store.save(row, { status: Result.getOrThrow(next[index]!) }))
           yield* track(row.id, passkey)
+        }
+        // The sessions bluechip didn't make are read again once the removal lands, so they stop being listed.
+        if (idsOf(request.payload["foreign"]).length > 0) {
+          yield* operations.wait(passkey, userOpHash).pipe(
+            Effect.andThen(foreignSessions.check({ userId: owner.id })),
+            Effect.catch((error) => Effect.logWarning("Foreign sessions weren't read again after a removal", error)),
+            Effect.forkIn(scope)
+          )
         }
         return agents
       })

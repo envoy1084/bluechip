@@ -20,6 +20,7 @@ import type { NotificationDraft } from "@bluechip/domain/notifications/Notificat
 import { notificationOfLimit, notificationOfSponsorship } from "@bluechip/domain/notifications/PlanDrafts"
 import {
   notificationOfDevice,
+  notificationOfForeignSession,
   notificationOfOutsideRecovery,
   notificationOfPasskey,
   notificationOfRecovery,
@@ -55,6 +56,7 @@ const TYPES: ReadonlyArray<EventType> = [
   "AgentPaused",
   "AgentRenewed",
   "SignedIn",
+  "ForeignSessionFound",
   "OwnerAdded",
   "OwnerRemoved",
   "RecoveryKeyAdded",
@@ -151,6 +153,8 @@ const draftOf = Effect.fnUntraced(function*(
       const device = yield* (yield* Sessions).deviceOf(event.sessionId)
       return device === undefined ? undefined : notificationOfDevice({ id: event.sessionId, device })
     }
+    case "ForeignSessionFound":
+      return notificationOfForeignSession({ permissionId: event.permissionId })
     case "OwnerAdded":
     case "OwnerRemoved": {
       const passkey = yield* (yield* Accounts).passkey(userId, event.passkeyId)

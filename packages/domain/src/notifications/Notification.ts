@@ -64,6 +64,7 @@ export const NotificationKind = Schema.Literals([
   "passkeyAdded",
   "passkeyRemoved",
   "newDevice",
+  "foreignSession",
   "recoveryKeyChanged",
   "recoveryRequested",
   "recoveryCancelled",

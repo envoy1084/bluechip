@@ -16,6 +16,7 @@ import { Agents } from "../modules/agents/Agents.ts"
 import { AgentSessions } from "../modules/agents/AgentSessions.ts"
 import { AgentStore } from "../modules/agents/AgentStore.ts"
 import { AgentUpgrades } from "../modules/agents/AgentUpgrades.ts"
+import { ForeignSessions } from "../modules/agents/ForeignSessions.ts"
 import { Assistant } from "../modules/assistant/Assistant.ts"
 import { AssistantToolsLive } from "../modules/assistant/AssistantTools.ts"
 import { Budgets } from "../modules/assistant/Budgets.ts"
@@ -155,6 +156,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Callers.layer.pipe(Layer.provide(LiveSessionsLive))
     )
   ),
+  Layer.provideMerge(ForeignSessions.layer),
   Layer.provideMerge(Layer.mergeAll(
     SigningRequests.layer,
     AgentStore.layer,

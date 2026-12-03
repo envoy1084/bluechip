@@ -37,6 +37,7 @@ const AREAS: Readonly<Record<EventType, ReadonlyArray<Area>>> = {
   AgentCreated: ["agents"],
   AgentLocked: ["agents"],
   AgentChanged: ["agents"],
+  ForeignSessionFound: ["agents"],
   AgentRenewed: ["agents"],
   AgentPaused: ["agents"],
   AgentResumed: ["agents"],

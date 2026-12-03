@@ -1,0 +1,228 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8e4b68a2-ecd8-4ed0-960b-164c0c2512da",
+  "prevIds": [
+    "6ee3c712-6196-4f1d-9f1d-835d0f17f3b0"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "foreign_sessions"
+      ],
+      "writes": [
+        "s|tbl|public.foreign_sessions",
+        "n|tbl|public.foreign_sessions",
+        "e|tbl|public.foreign_sessions",
+        "n|rel|public.foreign_sessions",
+        "n|type|public.foreign_sessions",
+        "n|rel|public.foreign_sessions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "foreign_sessions",
+        "foreign_sessions_user_permission_idx"
+      ],
+      "writes": [
+        "s|idx|public.foreign_sessions_user_permission_idx",
+        "n|idx|public.foreign_sessions_user_permission_idx",
+        "e|idx|public.foreign_sessions_user_permission_idx",
+        "n|rel|public.foreign_sessions_user_permission_idx"
+      ],
+      "reads": [
+        "n|tbl|public.foreign_sessions",
+        "n|sch|public",
+        "n|col|public.foreign_sessions.user_id",
+        "n|col|public.foreign_sessions.permission_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "foreign_sessions"
+      ],
+      "writes": [
+        "s|fk|public.foreign_sessions.foreign_sessions_user_id_users_id_fkey",
+        "n|fk|public.foreign_sessions.foreign_sessions_user_id_users_id_fkey",
+        "e|fk|public.foreign_sessions.foreign_sessions_user_id_users_id_fkey",
+        "n|con|public.foreign_sessions.foreign_sessions_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.foreign_sessions",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.foreign_sessions.user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "foreign_sessions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "foreign_sessions",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "foreign_sessions",
+        "name": "user_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "foreign_sessions",
+        "name": "permission_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "foreign_sessions",
+        "name": "found_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "foreign_sessions",
+        "name": "gone_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "foreign_sessions",
+        "name": "foreign_sessions_user_permission_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "user_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "permission_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "foreign_sessions",
+        "name": "foreign_sessions_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "user_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "foreign_sessions",
+        "name": "foreign_sessions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

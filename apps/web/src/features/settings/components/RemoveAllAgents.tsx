@@ -11,40 +11,59 @@ import { agentsAtom } from "../../../atoms/agents.ts"
 import { type Landing, SignedChangeDialog } from "../../../components/SignedChangeDialog.tsx"
 import { passkeyProblem } from "../../../lib/passkeyProblem.ts"
 import { unavailableProblem } from "../../../lib/unavailableProblem.ts"
-import { removeAllAgentsAtom } from "../atoms/settings.ts"
+import { foreignSessionsAtom, removeAllAgentsAtom } from "../atoms/settings.ts"
+import { removalAsk, removalRowText } from "../model/removalText.ts"
 
 /** Agents with a session in force, which a removal revokes. */
 const removable = (agent: Agent) => agent.status === "active" || agent.status === "expired"
 
-// The removal is through once none of its agents is listed (removed agents aren't); one back in force means Base
-// refused it.
-const landingOf = (sent: ReadonlyArray<AgentId> | undefined, agents: ReadonlyArray<Agent>): Landing | undefined => {
-  if (sent === undefined) return undefined
-  const left = agents.filter((agent) => sent.includes(agent.id))
-  if (left.length === 0) return "landed"
-  return left.some(removable) ? "failed" : "pending"
+interface Sent {
+  readonly agents: ReadonlyArray<AgentId>
+  readonly foreign: ReadonlyArray<string>
 }
 
-/** The kill switch's second half: every agent removed with one Face ID, their sessions revoked onchain at once. */
+// The removal is through once none of its agents is listed (removed agents aren't) and none of the other sessions is
+// still held; an agent back in force means Base refused it.
+const landingOf = (
+  sent: Sent | undefined,
+  agents: ReadonlyArray<Agent>,
+  foreign: ReadonlyArray<string>
+): Landing | undefined => {
+  if (sent === undefined) return undefined
+  const left = agents.filter((agent) => sent.agents.includes(agent.id))
+  if (left.some(removable)) return "failed"
+  return left.length === 0 && !foreign.some((id) => sent.foreign.includes(id)) ? "landed" : "pending"
+}
+
+/**
+ * The kill switch's second half: every agent removed with one Face ID, their sessions revoked onchain at once, with
+ * any session on the account bluechip didn't make.
+ */
 export function RemoveAllAgents(
   { onOpenChange }: Readonly<{ onOpenChange?: (open: boolean) => void }> = {}
 ) {
   const agents = useAtomValue(agentsAtom)
+  const others = useAtomValue(foreignSessionsAtom)
   const removeAll = useAtomSet(removeAllAgentsAtom, { mode: "promise" })
   const [open, setOpen] = useState(false)
-  const [sent, setSent] = useState<ReadonlyArray<AgentId> | undefined>(undefined)
-  // How many it asked about: the list counts none once they're on their way out.
-  const [asked, setAsked] = useState(0)
+  const [sent, setSent] = useState<Sent | undefined>(undefined)
+  // How many it asked about: the lists count none once they're on their way out.
+  const [asked, setAsked] = useState({ agents: 0, foreign: 0 })
 
   const list = AsyncResult.isSuccess(agents) ? agents.value : []
+  const foreign = AsyncResult.isSuccess(others) ? others.value.map((session) => session.permissionId) : []
   const count = list.filter(removable).length
   // The agents read as removing before the removal's answer comes back: the open dialog stays through it.
-  if (count === 0 && sent === undefined && !open) return null
+  if (count === 0 && foreign.length === 0 && sent === undefined && !open) return null
+  const ask = removalAsk(asked.agents, asked.foreign)
 
   const send = async () => {
     try {
       const removed = await removeAll(RequestId.make(crypto.randomUUID()))
-      setSent(removed.map((agent) => agent.id))
+      setSent({
+        agents: removed.agents.map((agent) => agent.id),
+        foreign: removed.foreign.map((session) => session.permissionId)
+      })
     } catch (error) {
       throw new Error(
         error instanceof Unavailable ?
@@ -60,14 +79,14 @@ export function RemoveAllAgents(
   return (
     <SettingsRow
       title="Remove all agents"
-      description="They can never trade again. Your stocks and cash stay in your account."
+      description={removalRowText(foreign.length)}
     >
       <Button
         variant="danger"
         size="sm"
         onClick={() => {
           setSent(undefined)
-          setAsked(count)
+          setAsked({ agents: count, foreign: foreign.length })
           setOpen(true)
           onOpenChange?.(true)
         }}
@@ -81,18 +100,17 @@ export function RemoveAllAgents(
           onOpenChange?.(false)
         }}
         send={send}
-        landing={landingOf(sent, list)}
+        landing={landingOf(sent, list, foreign)}
         words={{
           danger: true,
-          keep: asked === 1 ? "Keep it" : "Keep them",
-          title: asked === 1 ? "Remove your agent?" : `Remove all ${asked} agents?`,
-          description: "One Face ID takes back every agent's key, so none of them can ever trade again, and deletes " +
-            "their automations. Your stocks and cash stay where they are.",
+          keep: asked.agents + asked.foreign === 1 ? "Keep it" : "Keep them",
+          title: ask.title,
+          description: ask.description,
           action: "Remove with Face ID",
-          pending: "Removing your agents",
-          done: "Every agent is removed",
-          doneDescription: "None of them can trade again. Make a new one any time.",
-          failed: "Your agents weren't removed"
+          pending: ask.pending,
+          done: ask.done,
+          doneDescription: ask.doneDescription,
+          failed: ask.failed
         }}
       />
     </SettingsRow>

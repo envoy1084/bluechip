@@ -149,6 +149,8 @@ export const AgentsHandlers = HttpApiBuilder.group(
         id: request.id,
         options: ceremonyOptions(request.id),
         agents: request.agentIds.map((id) => toAgent(findAgent(preview.world.agents, id)!)),
+        // The preview's accounts hold only sessions bluechip made.
+        foreign: [],
         expiresAt: request.expiresAt
       })
 
@@ -370,6 +372,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
       resume: setPaused(false),
       pauseAll: setAllPaused(true),
       resumeAll: setAllPaused(false),
+      foreignSessions: () => Effect.succeed([]),
       removeAll: ({ payload }) =>
         Effect.gen(function*() {
           const existing = preview.world.agents.requests.find((request) =>

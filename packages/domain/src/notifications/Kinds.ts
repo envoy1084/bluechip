@@ -235,6 +235,14 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     defaults: EVERYWHERE
   }),
   kind({
+    kind: "foreignSession",
+    group: "security",
+    label: "A session bluechip didn't make",
+    description: "Always on, on every channel.",
+    severity: "security",
+    defaults: EVERYWHERE
+  }),
+  kind({
     kind: "recoveryKeyChanged",
     group: "security",
     label: "Your recovery key changed",

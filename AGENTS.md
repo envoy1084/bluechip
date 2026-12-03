@@ -612,6 +612,14 @@ today. Removing
 an agent deletes its automations and its expiry pauses them, in the transaction of the agent's change
 (`AgentStore.save`).
 
+**Sessions bluechip didn't make.** Smart Sessions holds an account's sessions by permission id, and an app or a key
+other than bluechip's can enable one. `ForeignSessions` (`apps/server/src/modules/agents/`) reads every account's
+(`Grant.list`) once a day (`ForeignSessionsCron`, 05:00 UTC) and compares them with the ones bluechip made: its agents'
+(`agent_sessions.permission_id`), the recovery key's and the guard's (rebuilt with `RecoveryOperations.sessions`).
+One it didn't make is told once (`ForeignSessionFound`, the `foreignSession` security notification) and listed
+(`foreign_sessions`, `GET /api/agents/foreign-sessions`) until the account no longer holds it; Remove all agents removes
+them too, by permission id (`removeSessionCalls`), never the recovery or guard sessions.
+
 Every session records the contracts it was locked with (`agent_sessions`: `contracts_version`, `trade_guard`,
 `standard_rules`, `session_hook`; `SessionContracts`, read with `contractsOf`), and everything read about it goes there,
 never to the deployment's current ones: its usage (`readUsage`, `readSpent`), simulation as the agent

@@ -261,6 +261,19 @@ export class AgentRequest extends Schema.Class<AgentRequest>("@bluechip/domain/a
 }) {}
 
 /**
+ * A session on the account that bluechip didn't make (none of its agents', the recovery key's or the guard's), found
+ * by the daily check of the sessions Smart Sessions holds for it: its permission id and when it was found.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class ForeignSession extends Schema.Class<ForeignSession>("@bluechip/domain/agents/Agent/ForeignSession")({
+  permissionId: Schema.String,
+  foundAt: Schema.DateTimeUtc
+}) {}
+
+/**
  * Removing every agent at once, prepared for the user's passkey: one owner operation that revokes every agent's
  * session onchain, and the agents it removes.
  *
@@ -272,6 +285,8 @@ export class AgentsRemoval extends Schema.Class<AgentsRemoval>("@bluechip/domain
   id: SigningRequestId,
   options: CeremonyOptions,
   agents: Schema.Array(Agent),
+  /** Sessions on the account bluechip didn't make, removed with the agents. */
+  foreign: Schema.Array(ForeignSession),
   expiresAt: Schema.DateTimeUtc
 }) {}
 

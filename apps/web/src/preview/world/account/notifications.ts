@@ -37,6 +37,7 @@ import {
 import { notificationOfLimit, notificationOfSponsorship } from "@bluechip/domain/notifications/PlanDrafts"
 import {
   notificationOfDevice,
+  notificationOfForeignSession,
   notificationOfPasskey,
   notificationOfRecovery,
   notificationOfRecoveryKey
@@ -254,6 +255,8 @@ export const sampleDraft = (kind: NotificationKind, cast: Cast, when: Date, n: n
       return notificationOfPasskey({ id: previewId("passkey", 90_000 + n), label: "YubiKey 5C" }, false)
     case "newDevice":
       return notificationOfDevice({ id: previewId("session", 90_000 + n), device: "Firefox on Windows" })
+    case "foreignSession":
+      return notificationOfForeignSession({ permissionId: `0x${(91_000 + n).toString(16).padStart(64, "0")}` })
     case "recoveryKeyChanged":
       return notificationOfRecoveryKey(
         { id: previewId("recoverykey", 90_000 + n), label: "YubiKey 5 NFC" },

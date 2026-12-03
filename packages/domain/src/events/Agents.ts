@@ -20,5 +20,7 @@ export const AgentEvents = {
   AgentPaused: { agentId: AgentId, by: Schema.Literals(["owner", "system"]) },
   AgentResumed: { agentId: AgentId },
   AgentRevoked: { agentId: AgentId, userOpHash: Schema.String },
-  AgentExpired: { agentId: AgentId }
+  AgentExpired: { agentId: AgentId },
+  /** A session on the account that bluechip didn't make (none of its agents', recovery's or the guard's). */
+  ForeignSessionFound: { permissionId: Schema.String }
 }

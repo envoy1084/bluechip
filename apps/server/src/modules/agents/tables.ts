@@ -80,3 +80,15 @@ export const sessionKeys = pgTable("session_keys", {
   ciphertext: text("ciphertext").notNull(),
   createdAt: dateTimeUtc("created_at").notNull()
 })
+
+/**
+ * Sessions on an account that bluechip didn't make, as the daily check found them: one row per account and permission
+ * id, told once (`ForeignSessionFound`), `gone_at` once the account no longer holds it.
+ */
+export const foreignSessions = pgTable("foreign_sessions", {
+  id: typeId("foreignsession")("id").primaryKey(),
+  userId: typeId("user")("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  permissionId: text("permission_id").notNull(),
+  foundAt: dateTimeUtc("found_at").notNull(),
+  goneAt: dateTimeUtc("gone_at")
+}, (table) => [uniqueIndex("foreign_sessions_user_permission_idx").on(table.userId, table.permissionId)])

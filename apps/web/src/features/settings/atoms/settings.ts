@@ -7,18 +7,27 @@ export const signOutAtom = BluechipApiClient.mutation("auth", "logout")
 
 export const setDisplayNameAtom = BluechipApiClient.mutation("account", "setDisplayName")
 
-/** Removes every agent with one Face ID: one owner operation revokes all their sessions onchain. */
+/**
+ * Removes every agent with one Face ID, and every session on the account bluechip didn't make: one owner operation
+ * revokes them all onchain. Answers the agents and the sessions it sent away.
+ */
 export const removeAllAgentsAtom = BluechipApiClient.runtime.fn(
   Effect.fnUntraced(function*(requestId: RequestId) {
     const client = yield* BluechipApiClient
     const removal = yield* client.agents.removeAll({ payload: { requestId } })
-    return yield* client.agents.confirmRemoveAll({
+    const agents = yield* client.agents.confirmRemoveAll({
       params: { id: removal.id },
       payload: { credential: yield* signWithPasskey(removal.options) }
     })
+    return { agents, foreign: removal.foreign }
   }),
   { reactivityKeys: [agentsReactivityKey] }
 )
+
+/** Sessions on your account that bluechip didn't make, as the daily check last found them. */
+export const foreignSessionsAtom = BluechipApiClient.query("agents", "foreignSessions", {
+  reactivityKeys: [agentsReactivityKey, liveReactivityKey]
+})
 
 /** Your exports refetch when this key is invalidated (one asked for, or one being built looked at again). */
 export const exportsReactivityKey = "exports"
