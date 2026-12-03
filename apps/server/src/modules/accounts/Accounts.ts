@@ -1,5 +1,6 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { Account, type Eligibility, Me, Passkey, User } from "@bluechip/domain/Account"
+import type { AssistantModel } from "@bluechip/domain/assistant/Models"
 import { zoneOf } from "@bluechip/domain/automations/Time"
 import { InvalidRequest } from "@bluechip/domain/Errors"
 import type { Address, PasskeyId, UserId } from "@bluechip/domain/Ids"
@@ -47,6 +48,7 @@ const toUser = (row: typeof users.$inferSelect) =>
     displayName: row.displayName,
     eligibility: row.eligibility,
     timeZone: row.timeZone,
+    assistantModel: row.assistantModel,
     createdAt: row.createdAt
   })
 
@@ -68,6 +70,7 @@ export class Accounts extends Context.Service<Accounts, {
   readonly me: (userId: UserId) => Effect.Effect<Me>
   readonly setEligibility: (userId: UserId, eligibility: Eligibility) => Effect.Effect<User>
   readonly setDisplayName: (userId: UserId, displayName: string | null) => Effect.Effect<User>
+  readonly setAssistantModel: (userId: UserId, model: AssistantModel | null) => Effect.Effect<User>
   /** Sets the user's time zone; `InvalidRequest` for a name that is no IANA zone. */
   readonly setTimeZone: (userId: UserId, timeZone: string) => Effect.Effect<User, InvalidRequest>
   /**
@@ -235,6 +238,16 @@ export class Accounts extends Context.Service<Accounts, {
         }
       )
 
+      const setAssistantModel = Effect.fn("Accounts.setAssistantModel")(
+        function*(userId: UserId, model: AssistantModel | null) {
+          const [row] = yield* db.update(users).set({ assistantModel: model })
+            .where(eq(users.id, userId as `user_${string}`))
+            .returning()
+            .pipe(Effect.orDie)
+          return toUser(row!)
+        }
+      )
+
       const setTimeZone = Effect.fn("Accounts.setTimeZone")(function*(userId: UserId, timeZone: string) {
         if (Option.isNone(zoneOf(timeZone))) return yield* new InvalidRequest({ field: "timeZone", problem: "invalid" })
         const [row] = yield* db.update(users).set({ timeZone }).where(eq(users.id, userId as `user_${string}`))
@@ -338,6 +351,7 @@ export class Accounts extends Context.Service<Accounts, {
         me,
         setEligibility,
         setDisplayName,
+        setAssistantModel,
         setTimeZone,
         passkeys: listPasskeys,
         findPasskey,

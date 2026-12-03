@@ -1,3 +1,4 @@
+import { AssistantModel } from "@bluechip/domain/assistant/Models"
 import { boolean, index, integer, pgTable, text } from "drizzle-orm/pg-core"
 import { dateTimeUtc, typeId } from "../../platform/db/columns.ts"
 
@@ -7,6 +8,8 @@ export const users = pgTable("users", {
   eligibility: text("eligibility", { enum: ["unknown", "outsideUs", "us"] }).notNull().default("unknown"),
   /** An IANA zone, set by the app on the first visit and in settings; `null` before (UTC until then). */
   timeZone: text("time_zone"),
+  /** The assistant's model chosen as the default (`small` or `standard`); `null` for the plan's. */
+  assistantModel: text("assistant_model", { enum: AssistantModel.literals }),
   createdAt: dateTimeUtc("created_at").notNull()
 })
 

@@ -1,4 +1,5 @@
 import type { Card } from "@bluechip/domain/assistant/Card"
+import type { AssistantModel } from "@bluechip/domain/assistant/Models"
 import { LimitReached, Paused } from "@bluechip/domain/Errors"
 import type { AgentId, ConversationId, RunId } from "@bluechip/domain/Ids"
 import { useAtomSet } from "@effect/atom-react/Hooks"
@@ -69,7 +70,7 @@ export function useAssistant(
   const cancelRun = useAtomSet(cancelRunAtom, { mode: "promise" })
   const [state, setState] = useState(() => fresh(conversationId, agentId))
   const [followed, setFollowed] = useState(`${conversationId} ${agentId}`)
-  const lastText = useRef<string | null>(null)
+  const lastText = useRef<{ text: string; model: AssistantModel } | null>(null)
 
   // Another conversation was picked (or a new one): start over, unless it's the one this hook just started.
   if (followed !== `${conversationId} ${agentId}`) {
@@ -136,9 +137,9 @@ export function useAssistant(
     }
   }, [state.dropped, state.conversationId, loadThread])
 
-  const send = async (text: string) => {
+  const send = async (text: string, model: AssistantModel) => {
     if (state.runId !== null) return
-    lastText.current = text
+    lastText.current = { text, model }
     const runId = crypto.randomUUID()
     const turnId = `turn-${runId}`
     setState((now) => ({
@@ -173,7 +174,8 @@ export function useAssistant(
       runId,
       messages: [{ id: `you-${runId}`, role: "user", content: text }],
       tools: [],
-      context: []
+      context: [],
+      forwardedProps: { model }
     }
     try {
       await run({
@@ -210,7 +212,7 @@ export function useAssistant(
   }
 
   const retry = () => {
-    if (lastText.current !== null) void send(lastText.current)
+    if (lastText.current !== null) void send(lastText.current.text, lastText.current.model)
   }
 
   const updateCard = (card: Card) => setState((now) => ({ ...now, entries: replaceCard(now.entries, card) }))

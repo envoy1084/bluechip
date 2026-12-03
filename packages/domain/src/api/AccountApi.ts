@@ -6,6 +6,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema"
 import * as Schema from "effect/Schema"
 import { Device, Me, Passkey, PasskeyChange, User } from "../Account.ts"
+import { AssistantModel } from "../assistant/Models.ts"
 import { Authentication } from "../Auth.ts"
 import { TimeZoneName } from "../automations/Time.ts"
 import { Conflict, InvalidRequest, NotFound, SignatureRejected, Unavailable } from "../Errors.ts"
@@ -31,6 +32,11 @@ export class AccountApi extends HttpApiGroup.make("account").add(
     payload: Schema.Struct({ timeZone: TimeZoneName }),
     success: User,
     error: InvalidRequest
+  }),
+  HttpApiEndpoint.post("setAssistantModel", "/account/assistant-model", {
+    /** The assistant's model to use by default; `null` for the plan's. A plan without the standard one uses the small. */
+    payload: Schema.Struct({ model: Schema.NullOr(AssistantModel) }),
+    success: User
   }),
   HttpApiEndpoint.post("setEligibility", "/account/eligibility", {
     payload: Schema.Struct({ answer: Schema.Literals(["outsideUs", "us"]) }),

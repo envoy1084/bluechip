@@ -1,3 +1,4 @@
+import { addAdmin } from "../fixtures/admins.ts"
 import { expect, test } from "../fixtures/test.ts"
 import { createAgent } from "../utils/agents.ts"
 
@@ -52,6 +53,31 @@ test.describe("settings", () => {
     await page.goto("/settings/notifications")
     await page.getByRole("switch", { name: "Quiet hours" }).click()
     await expect(page.getByText(/^In Tokyo time\./)).toBeVisible()
+  })
+
+  test("a plan with the standard model: Quick picked in settings, and the composer starts on it", async ({ page, request, user }) => {
+    const admin = await addAdmin(request, "admin")
+    await admin.setOverride(user.id, "assistant.model", "standard")
+    await page.goto("/settings")
+    const model = page.getByRole("combobox", { name: /^Assistant model/ })
+    await expect(model).toHaveText("Standard")
+
+    const saved = page.waitForResponse((response) => response.url().endsWith("/api/account/assistant-model"))
+    await model.click()
+    await page.getByRole("option", { name: "Quick" }).click()
+
+    expect((await saved).status(), "the model saved").toBe(200)
+    await page.reload()
+    await expect(page.getByRole("combobox", { name: /^Assistant model/ })).toHaveText("Quick")
+    await page.goto("/chat")
+    await expect(page.getByRole("combobox", { name: "Assistant model: Quick" })).toBeVisible()
+  })
+
+  test("the free plan offers no model to pick", async ({ page, user: _user }) => {
+    await page.goto("/settings")
+    await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible()
+
+    await expect(page.getByRole("combobox", { name: /^Assistant model/ })).toHaveCount(0)
   })
 
   test("the account shows its address", async ({ page, user }) => {

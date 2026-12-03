@@ -11,7 +11,7 @@ export interface Admin {
   /** The one-time enrollment code its invite link carries (`/admin/enroll?code=…`). */
   readonly code: string
   /** Sets an entitlement of `userId`'s plan (`agents.max`, `automations.runsPerDay`…) with a reason. */
-  readonly setOverride: (userId: string, key: string, value: number | boolean) => Promise<void>
+  readonly setOverride: (userId: string, key: string, value: number | boolean | string) => Promise<void>
   /** Turns a part of bluechip on or off for everyone (`trading` for `stocks` only, when given). */
   readonly setSwitch: (
     name: string,

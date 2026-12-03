@@ -1,6 +1,7 @@
 // Conversations with the assistant as the web app has them: runs over the typed client, read to their last event.
 import type { Card } from "@bluechip/domain/assistant/Card"
 import type { Conversation } from "@bluechip/domain/assistant/Conversation"
+import type { AssistantModel } from "@bluechip/domain/assistant/Models"
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { type AgentId, type ConversationId, RunId } from "@bluechip/domain/Ids"
 import type * as AgUiSchema from "effect/ai/AgUiSchema"
@@ -22,8 +23,13 @@ export interface RunEvents {
 export class TestAssistant extends Context.Service<TestAssistant, {
   /** `POST /api/assistant/conversations`. */
   readonly start: (user: TestUser, agentId?: AgentId) => Effect.Effect<Conversation>
-  /** `POST /api/assistant/run` with `text` as the new message, read to the end. */
-  readonly ask: (user: TestUser, conversationId: ConversationId, text: string) => Effect.Effect<RunEvents>
+  /** `POST /api/assistant/run` with `text` as the new message (and the model picked for it), read to the end. */
+  readonly ask: (
+    user: TestUser,
+    conversationId: ConversationId,
+    text: string,
+    options?: { readonly model?: AssistantModel }
+  ) => Effect.Effect<RunEvents>
   /**
    * `POST /api/assistant/run`, stopped with `POST /api/assistant/runs/:id/cancel` at the first event `stopAt` matches,
    * then read to the end.
@@ -47,7 +53,8 @@ export class TestAssistant extends Context.Service<TestAssistant, {
       user: TestUser,
       conversationId: ConversationId,
       text: string,
-      stopAt: ((event: AgUiSchema.Event) => boolean) | undefined
+      stopAt: ((event: AgUiSchema.Event) => boolean) | undefined,
+      model?: AssistantModel
     ) {
       const runId = RunId.make(randomUUID())
       const response = yield* user.client.assistant.run({
@@ -56,7 +63,8 @@ export class TestAssistant extends Context.Service<TestAssistant, {
           runId,
           messages: [{ id: randomUUID(), role: "user", content: text }],
           tools: [],
-          context: []
+          context: [],
+          ...(model === undefined ? {} : { forwardedProps: { model } })
         }
       })
       let stopped = false
@@ -76,7 +84,7 @@ export class TestAssistant extends Context.Service<TestAssistant, {
     return {
       start: (user, agentId) =>
         Effect.orDie(user.client.assistant.startConversation({ payload: { agentId: agentId ?? null } })),
-      ask: (user, conversationId, text) => read(user, conversationId, text, undefined),
+      ask: (user, conversationId, text, options) => read(user, conversationId, text, undefined, options?.model),
       stop: (user, conversationId, text, stopAt) => read(user, conversationId, text, stopAt)
     }
   })

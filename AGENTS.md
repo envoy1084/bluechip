@@ -816,12 +816,11 @@ plan's values):
 | `automations.maxActive`     | `Automations.create` and `resume`                                                                                                          |
 | `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)                                                      |
 | `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip; never an action that only sells (`isProtective`) |
-| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                                                                      |
+| `intents.agentPerDay`       | `Intents.create`, for agents' intents; a guard of 500 on every plan (`GUARDS`), never an automation's protective sale                      |
 | `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals or updates                                   |
 | `exports.perMonth`          | `Exports.create`                                                                                                                           |
 | `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                                                                          |
 | `assistant.usdPerDay`       | `Budgets`                                                                                                                                  |
-| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)                                                         |
 | `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                                                             |
 | `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                                                                        |
 | `history.chatRetentionDays` | `History`: older chats are deleted                                                                                                         |
@@ -840,8 +839,12 @@ decides: exactly its amount reached the treasury, so it is paid (`billing_paymen
 (`user_plans`, source `billing`, from its start to its end, an assignment that hasn't started waiting), with `PlanPaid`
 and an audit entry; otherwise it failed and nothing changed. `Reminders` tell the last paid plan's end a week and a day
 before, and once it has ended (`planEnding`, `planEnded`, `plan_lapsed`); a lapsed plan is free, deleting and pausing
-nothing. Admins give a plan until a date with a reason. The assistant runs on the plan's model (`assistant.model`: Haiku on Free, Sonnet on Plus and Pro); its side tasks
-(titles, memory notes, summaries, judgments) always run on the small one.
+nothing. Admins give a plan until a date with a reason. The assistant runs on the plan's model (`assistant.model`: Haiku on Free, Sonnet on Plus and Pro); on Plus and Pro a person
+may pick the small one (Quick) for a message, in the composer (the run's `forwardedProps.model`), or as their default
+(`users.assistant_model`, `POST /api/account/assistant-model`), and `turnModel` never gives Free more than its plan's.
+Its side tasks (titles, memory notes, summaries, judgments) always run on the small one. Guards (`GUARDS`) are limits
+the same on every plan, against abuse rather than offered: enforced like any other, shown to admins, left out of the
+plan page, the pricing page and its comparison.
 
 **Exports** (`modules/exports/`): `Exports.create` is idempotent by request id, counts `exports.perMonth`, builds trades,
 transfers, realised profit for a tax year or the audit log as CSV or JSON, writes it to object storage and links it

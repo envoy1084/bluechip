@@ -1,3 +1,4 @@
+import type { AssistantModel } from "@bluechip/domain/assistant/Models"
 import * as AnthropicClient from "@effect/ai-anthropic/AnthropicClient"
 import * as AnthropicLanguageModel from "@effect/ai-anthropic/AnthropicLanguageModel"
 import type * as AiError from "effect/ai/AiError"
@@ -25,12 +26,6 @@ const retryable = (error: unknown): boolean => {
 // Three tries in all, about half a second then a second apart, spread so retries from many runs don't line up.
 const retries = Schedule.exponential("500 millis").pipe(Schedule.jittered, Schedule.upTo({ times: 2 }))
 
-/**
- * Which conversation model a user's plan gives the assistant (`assistant.model`): the small one (Free) or the standard
- * one (Plus and Pro).
- */
-export type AssistantTier = "small" | "standard"
-
 type Model = { readonly id: string; readonly layer: Layer.Layer<LanguageModel.LanguageModel> }
 
 /**
@@ -43,12 +38,12 @@ export class AssistantModels extends Context.Service<AssistantModels, {
   /** The conversation model's id, as budgets price it. */
   readonly conversationModel: string
   /** The conversation model's id on `tier`. */
-  readonly modelOf: (tier: AssistantTier) => string
+  readonly modelOf: (tier: AssistantModel) => string
   readonly smallModel: string
   /** Streams on the conversation model of `tier` (the standard one by default). */
   readonly converse: <A, E, R>(
     stream: Stream.Stream<A, E, R>,
-    tier?: AssistantTier
+    tier?: AssistantModel
   ) => Stream.Stream<A, E | AiError.AiError, Exclude<R, LanguageModel.LanguageModel>>
   /** Runs a side task on the small model: titles, memory notes, summaries and judgments. */
   readonly small: <A, E, R>(
@@ -63,7 +58,7 @@ export class AssistantModels extends Context.Service<AssistantModels, {
     readonly tiers?: { readonly small?: Model | undefined } | undefined
   }) => {
     // Any tier but small (an admin's override naming one that no longer exists too) runs on `conversation`.
-    const tierOf = (tier: AssistantTier = "standard") =>
+    const tierOf = (tier: AssistantModel = "standard") =>
       (tier === "small" ? models.tiers?.small : undefined) ?? models.conversation
     return AssistantModels.of({
       conversationModel: models.conversation.id,

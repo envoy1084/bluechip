@@ -7,6 +7,7 @@ import {
   type MessagePart,
   type Surface
 } from "@bluechip/domain/assistant/Conversation"
+import { AssistantModel, turnModel } from "@bluechip/domain/assistant/Models"
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
 import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
@@ -49,6 +50,7 @@ import {
   modelErrorKind,
   record as recordMetric
 } from "../../platform/telemetry/Metrics.ts"
+import { Accounts } from "../accounts/Accounts.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { FeedbackInbox } from "../feedback/FeedbackInbox.ts"
@@ -57,7 +59,7 @@ import { Memories } from "../memory/Memories.ts"
 import { MemoryExtractor } from "../memory/MemoryExtractor.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
-import { AssistantModels, type AssistantTier } from "./AssistantModels.ts"
+import { AssistantModels } from "./AssistantModels.ts"
 import { AssistantToolkit } from "./AssistantTools.ts"
 import { Budgets } from "./Budgets.ts"
 import { type CardInput, Cards } from "./Cards.ts"
@@ -108,8 +110,7 @@ export class Assistant extends Context.Service<Assistant, {
   /**
    * Starts a turn: checks the thread is the user's and not busy, applies `resume` answers to cards, stores the user's
    * message and returns the run's events. `BadRequest` before anything is stored when the input can't run; a message
-   * while bluechip has switched the assistant off is `Paused`, and one past the plan's turns for today `LimitReached`
-   * (each message counts once, whatever run id the client sends), neither stored. A run still storing a turn that was
+   * while bluechip has switched the assistant off is `Paused`, not stored. A run still storing a turn that was
    * stopped (cancelled, or its client gone) is waited for, not refused.
    */
   readonly run: (
@@ -142,6 +143,7 @@ export class Assistant extends Context.Service<Assistant, {
       const toolkit = yield* AssistantToolkit
       const analytics = yield* Analytics
       const stops = yield* RunStops
+      const accounts = yield* Accounts
       const inbox = yield* FeedbackInbox
       const money = (yield* ChainDeployment).network === "base" ? "real" as const : "paper" as const
       const runs = new Map<string, Run>()
@@ -162,6 +164,8 @@ export class Assistant extends Context.Service<Assistant, {
         readonly userText: string
         readonly wantsTitle: boolean
         readonly surface: Surface
+        /** The model chosen for this message, else the person's default; `null` for the plan's. */
+        readonly model: AssistantModel | null
         readonly stopped: Deferred.Deferred<Stopped>
       }): Stream.Stream<AgUiSchema.Event> => {
         const { conversationId, input } = context
@@ -287,8 +291,9 @@ export class Assistant extends Context.Service<Assistant, {
               return stop("budget", BUDGET_SPENT)
             }
             const startedAt = yield* Clock.currentTimeMillis
-            // The plan's model: the small one on free, the standard on Plus, the best on Pro.
-            const tier = (yield* entitlements.resolve(owner.id)).entitlements["assistant.model"] as AssistantTier
+            // The model chosen, within the plan's: Free's is the small one whatever was chosen.
+            const plan = (yield* entitlements.resolve(owner.id)).entitlements["assistant.model"] as AssistantModel
+            const tier = turnModel(plan, context.model)
 
             const parts: Array<Response.AnyPart> = []
             const shown = new Map<string, ReadonlyArray<Card>>()
@@ -656,12 +661,12 @@ export class Assistant extends Context.Service<Assistant, {
             Effect.forkIn(scope)
           )
         if (!(yield* Deferred.await(holding))) return yield* new HttpApiError.BadRequest({})
-        // A turn counts once, by the message it stores (its id made here, never the client's run id, which a client
-        // could send again), before that message is stored: past the plan's turns, nothing is.
+        // The model asked for with the message (the web's picker), else the person's default.
+        const asked = Schema.decodeUnknownOption(Schema.Struct({ model: AssistantModel }))(input.forwardedProps)
+        const model = Option.isSome(asked) ? asked.value.model : (yield* accounts.me(owner.id)).user.assistantModel
+
+        // The message's id is made here, never the client's run id, which a client could send again.
         const messageId = MessageId.make(typeid("message").toString())
-        yield* entitlements.consume(owner.id, "assistant.turns", 1, { fact: `message:${messageId}` }).pipe(
-          Effect.onError(() => Deferred.succeed(done, undefined))
-        )
 
         const userMessage = yield* conversations.append(conversation.id, {
           id: messageId,
@@ -688,6 +693,7 @@ export class Assistant extends Context.Service<Assistant, {
           userText,
           wantsTitle: conversation.title === null,
           surface: conversation.surface,
+          model,
           stopped
         }).pipe(
           Stream.runIntoQueue(events),

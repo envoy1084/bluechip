@@ -83,7 +83,7 @@ export const WEB_EVENTS = [
   /** The plan page, by the page before it (its route, `direct` when none). */
   Schema.TaggedStruct("plan_viewed", { from: Schema.String }),
   Schema.TaggedStruct("settings_changed", {
-    setting: Schema.Literals(["time_zone", "quiet_hours", "notification_rule"])
+    setting: Schema.Literals(["time_zone", "quiet_hours", "notification_rule", "assistant_model"])
   }),
   Schema.TaggedStruct("api_error", { endpoint_group: Schema.String, error: Schema.String }),
   Schema.TaggedStruct("help_article_viewed", { slug: Schema.String })

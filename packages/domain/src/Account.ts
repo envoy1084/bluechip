@@ -4,6 +4,7 @@
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
+import { AssistantModel } from "./assistant/Models.ts"
 import { TimeZoneName } from "./automations/Time.ts"
 import { Address, PasskeyId, SessionId, SigningRequestId, UserId } from "./Ids.ts"
 import { CeremonyOptions } from "./WebAuthn.ts"
@@ -36,6 +37,8 @@ export class User extends Schema.Class<User>("@bluechip/domain/Account/User")({
   eligibility: Eligibility,
   /** Your IANA time zone, for quiet hours and the digest's morning; `null` until the app first sets it. */
   timeZone: Schema.NullOr(TimeZoneName),
+  /** The assistant's model you chose as your default; `null` for your plan's. */
+  assistantModel: Schema.NullOr(AssistantModel),
   createdAt: Schema.DateTimeUtc
 }) {}
 

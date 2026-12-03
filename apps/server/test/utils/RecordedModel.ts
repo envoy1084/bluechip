@@ -288,7 +288,9 @@ export class RecordedModel extends Context.Service<RecordedModel, {
         AssistantModels,
         AssistantModels.make({
           conversation: { id: CONVERSATION_MODEL, layer: conversation },
-          small: { id: SMALL_MODEL, layer: small }
+          small: { id: SMALL_MODEL, layer: small },
+          // Free's conversations run on the small model, as in production.
+          tiers: { small: { id: SMALL_MODEL, layer: small } }
         })
       ) :
       AssistantModels.layer

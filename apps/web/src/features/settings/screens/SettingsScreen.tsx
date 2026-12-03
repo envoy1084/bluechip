@@ -17,6 +17,7 @@ import { usePauseAll } from "../../../hooks/usePauseAll.ts"
 import { resetAnalytics, track } from "../../../lib/analytics.ts"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { setDisplayNameAtom, signOutAtom } from "../atoms/settings.ts"
+import { AssistantModelRow } from "../components/AssistantModelRow.tsx"
 import { RemoveAllAgents } from "../components/RemoveAllAgents.tsx"
 import { TestMoneyRow } from "../components/TestMoneyRow.tsx"
 import { TimeZoneRow } from "../components/TimeZoneRow.tsx"
@@ -34,6 +35,7 @@ export function SettingsScreen() {
       <Section title="Account" description="Your name, time zone and address on Base." illustration="wallet">
         <NameRow saved={me.value.user.displayName} />
         <TimeZoneRow saved={me.value.user.timeZone} />
+        <AssistantModelRow />
         <Row title="Address" description="Send USDC on Base here to add cash.">
           <div className="flex items-center gap-2">
             <AddressChip address={account.address} />

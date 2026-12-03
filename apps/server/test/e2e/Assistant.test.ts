@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
 import { nvdaAgent } from "../fixtures/Specs.ts"
-import { RecordedModel } from "../utils/RecordedModel.ts"
+import { CONVERSATION_MODEL, RecordedModel, SMALL_MODEL } from "../utils/RecordedModel.ts"
 import { TestAssistant } from "../utils/TestAssistant.ts"
 import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
@@ -222,6 +222,80 @@ layer(
         )
 
         assert.deepStrictEqual(result.map((content) => read(JSON.parse(content))), [expected])
+      }))
+  })
+
+  describe("POST /api/assistant/run: the model that answers", () => {
+    it.effect.each(
+      [
+        {
+          name: "Free, asking for the standard model: the small one",
+          plus: false,
+          asked: "standard",
+          expected: SMALL_MODEL
+        },
+        {
+          name: "Plus, asking for nothing: the standard one",
+          plus: true,
+          asked: undefined,
+          expected: CONVERSATION_MODEL
+        },
+        { name: "Plus, picking the small one for a message", plus: true, asked: "small", expected: SMALL_MODEL }
+      ] as const
+    )("$name", ({ asked, expected, plus }) =>
+      Effect.gen(function*() {
+        const users = yield* TestUsers
+        const user = yield* users.make
+        if (plus) {
+          yield* (yield* users.admin("admin")).client.admin.setOverride({
+            params: { id: user.id },
+            payload: {
+              requestId: crypto.randomUUID() as never,
+              key: "assistant.model",
+              value: "standard",
+              until: null,
+              reason: "Plus's model"
+            }
+          })
+        }
+        const to = `Which model are you? ${crypto.randomUUID()}`
+        yield* (yield* RecordedModel).record({ to, rounds: [[{ text: "One of them." }]] })
+        const conversation = yield* (yield* TestAssistant).start(user)
+
+        yield* (yield* TestAssistant).ask(user, conversation.id, to, asked === undefined ? {} : { model: asked })
+        const thread = yield* user.client.assistant.conversation({ params: { id: conversation.id } })
+
+        assert.deepStrictEqual(thread.messages.filter((message) => message.role === "assistant").map((m) => m.model), [
+          expected
+        ])
+      }))
+
+    it.effect("Plus with the small model as their default: the small one", () =>
+      Effect.gen(function*() {
+        const users = yield* TestUsers
+        const user = yield* users.make
+        yield* (yield* users.admin("admin")).client.admin.setOverride({
+          params: { id: user.id },
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            key: "assistant.model",
+            value: "standard",
+            until: null,
+            reason: "Plus's model"
+          }
+        })
+        const to = `Quick one ${crypto.randomUUID()}`
+        yield* (yield* RecordedModel).record({ to, rounds: [[{ text: "Sure." }]] })
+        const conversation = yield* (yield* TestAssistant).start(user)
+
+        const saved = yield* user.client.account.setAssistantModel({ payload: { model: "small" } })
+        yield* (yield* TestAssistant).ask(user, conversation.id, to)
+        const thread = yield* user.client.assistant.conversation({ params: { id: conversation.id } })
+
+        assert.deepStrictEqual(
+          [saved.assistantModel, thread.messages.filter((message) => message.role === "assistant").map((m) => m.model)],
+          ["small", [SMALL_MODEL]]
+        )
       }))
   })
 })

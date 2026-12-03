@@ -151,6 +151,7 @@ export const makeSecurity = (cast: Cast, now: Date): Security => {
       displayName: cast.displayName,
       eligibility: "outsideUs",
       timeZone: size === "heavy" ? "America/New_York" : size === "typical" ? "Europe/London" : null,
+      assistantModel: null,
       createdAt: minutesAgo(now, Math.max(age * DAY, 12))
     }),
     passkeys: ownerPasskeys(cast, now, size === "heavy" ? 4 : size === "typical" ? 2 : 1),

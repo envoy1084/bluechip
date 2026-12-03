@@ -1,4 +1,5 @@
 import { isSpent } from "@bluechip/domain/assistant/Budget"
+import type { AssistantModel } from "@bluechip/domain/assistant/Models"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { ChatComposer } from "@bluechip/ui/bluechip/chat-composer"
 import { ChatConversation, ChatConversationContent, ChatScrollButton } from "@bluechip/ui/bluechip/chat-conversation"
@@ -9,9 +10,11 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useCallback } from "react"
+import { useCallback, useState } from "react"
 import { AgentPicker } from "../../../components/AgentPicker.tsx"
 import { LimitSlot } from "../../../components/LimitSlot.tsx"
+import { ModelPicker } from "../../../components/ModelPicker.tsx"
+import { useAssistantModel } from "../../../hooks/useAssistantModel.ts"
 import { useNow } from "../../../hooks/useNow.ts"
 import { useStockLookup } from "../../../hooks/useStockLookup.ts"
 import { nextDailyReset, yourTime } from "../../../lib/localTime.ts"
@@ -43,6 +46,9 @@ export function Conversation(
   const spent = AsyncResult.isSuccess(budget) && isSpent(budget.value)
   const fresh = state.entries.length === 0 && state.load === "ready"
   const ideas = useStartIdeas(state.agentId)
+  const { choosable, preferred } = useAssistantModel()
+  const [picked, setPicked] = useState<AssistantModel | null>(null)
+  const model = choosable ? picked ?? preferred : "small"
 
   // Opening a conversation puts you in its box (keyed below, so it mounts again), as does the start screen turning
   // into the thread. Only where there is a mouse or trackpad: on touch screens it would pop the keyboard up.
@@ -55,16 +61,19 @@ export function Conversation(
     <div key={`${state.conversationId} ${initialMessage}`} ref={focusOnOpen}>
       <ChatComposer
         defaultMessage={initialMessage}
-        onSend={(text) => void send(text)}
+        onSend={(text) => void send(text, model)}
         sending={running}
         onStop={cancel}
         size="lg"
         leading={
-          <AgentPicker
-            agentId={state.agentId}
-            onChange={(agentId: AgentId | null) => chooseAgent(agentId)}
-            locked={state.conversationId !== null}
-          />
+          <div className="flex min-w-0 items-center gap-1.5">
+            <AgentPicker
+              agentId={state.agentId}
+              onChange={(agentId: AgentId | null) => chooseAgent(agentId)}
+              locked={state.conversationId !== null}
+            />
+            {choosable && <ModelPicker model={model} onChange={setPicked} />}
+          </div>
         }
       />
     </div>
@@ -76,7 +85,7 @@ export function Conversation(
         You've used today's assistant budget. Everything else in bluechip still works.
       </LimitNotice>
     ) :
-    <LimitSlot limits={["assistant.usdPerDay", "assistant.turnsPerDay"]} />
+    <LimitSlot limits={["assistant.usdPerDay"]} />
 
   // Before the first message the page is a start screen: the prompt in the middle, ideas under it. The first message
   // turns it into the thread, with the box at the bottom.
@@ -96,7 +105,7 @@ export function Conversation(
                 <button
                   type="button"
                   disabled={running}
-                  onClick={() => void send(idea.ask)}
+                  onClick={() => void send(idea.ask, model)}
                   className="group/idea flex h-full w-full cursor-pointer items-start gap-3 rounded-[14px] bg-white p-3.5 text-left shadow-e1 transition-[box-shadow,transform] duration-fast ease-brand hover:-translate-y-px hover:shadow-e2 disabled:pointer-events-none disabled:opacity-50"
                 >
                   <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-blue-50 text-blue">
