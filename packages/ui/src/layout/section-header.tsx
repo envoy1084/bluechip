@@ -24,7 +24,9 @@ export function SectionHeader(
         <Heading id={id} className="text-[16px] font-semibold tracking-[-0.015em] text-ink">{title}</Heading>
         {description === undefined ? null : <p className="text-label-sm text-g-500">{description}</p>}
       </div>
-      {actions === undefined ? null : <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>}
+      {actions === undefined
+        ? null
+        : <div className="flex max-w-full min-w-0 shrink-0 flex-wrap items-center gap-1.5">{actions}</div>}
     </div>
   )
 }

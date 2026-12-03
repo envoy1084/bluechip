@@ -14,7 +14,7 @@ interface FilterOption<A extends string> {
 
 /**
  * The one filter bar: segmented tabs, each with its count (hidden at zero), scrolling sideways on a phone with its
- * edge faded so you can tell there's more.
+ * edges faded so you can tell there's more.
  */
 export function FilterTabs<A extends string>(
   { label, value, options, onChange, className }: Readonly<{
@@ -35,8 +35,7 @@ export function FilterTabs<A extends string>(
       <TabsList
         aria-label={label}
         className={cn(
-          "max-w-full [&_[role=tab]]:h-[30px] [&_[role=tab]]:gap-1.5 [&_[role=tab]]:px-3 [&_[role=tab]]:text-label-sm",
-          "max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)] max-sm:pr-6"
+          "max-w-full [&_[role=tab]]:h-[30px] [&_[role=tab]]:gap-1.5 [&_[role=tab]]:px-3 [&_[role=tab]]:text-label-sm"
         )}
       >
         {options.map((option) => (

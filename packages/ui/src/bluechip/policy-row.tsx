@@ -69,7 +69,8 @@ export function PolicyRow(
             </span>
             <span
               id={`${id}-summary`}
-              className={cn("truncate text-label text-g-500", forced && "font-medium text-loss")}
+              // A phone has room for only a few words on the line, so the summary wraps there rather than cut off.
+              className={cn("text-label text-pretty text-g-500 sm:truncate", forced && "font-medium text-loss")}
             >
               {forced ? problem : summary}
             </span>
