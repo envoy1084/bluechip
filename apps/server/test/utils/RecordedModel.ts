@@ -35,9 +35,9 @@ export interface Reply {
   readonly to: string
   /** The steps of each model round, in order: a round after tool calls reads their results. */
   readonly rounds: ReadonlyArray<ReadonlyArray<Step>>
-  /** The conversation model can't answer: it fails with an error not worth retrying. */
+  /** The model answering the turn can't answer: it fails with an error not worth retrying. */
   readonly conversationFails?: boolean
-  /** The conversation model is rate limited this many times before it answers. */
+  /** The model answering the turn is rate limited this many times before it answers. */
   readonly rateLimited?: number
   /** The provider's answer can't be decoded this many times before it answers, the way Anthropic's sometimes misses `stop_details.fallback_credit_token`. */
   readonly undecodable?: number
@@ -247,18 +247,20 @@ export class RecordedModel extends Context.Service<RecordedModel, {
             const { round, user } = locate(options.prompt)
             const reply = replies.get(user)
             if (reply === undefined) return Stream.fail(failure(`No recording answers "${user}"`))
-            if (modelId === CONVERSATION_MODEL && reply.conversationFails === true) {
+            // A turn is streamed, by whichever model the plan gives it: the conversation model on Plus and Pro, the
+            // small one on Free; side tasks ask for objects instead.
+            if (reply.conversationFails === true) {
               return Stream.fail(failure("The recorded conversation model is down"))
             }
             const limited = limits.get(user) ?? 0
-            if (modelId === CONVERSATION_MODEL && limited < (reply.rateLimited ?? 0)) {
+            if (limited < (reply.rateLimited ?? 0)) {
               limits.set(user, limited + 1)
               return Stream.fail(
                 AiError.make({ module: "RecordedModel", method: "streamText", reason: new AiError.RateLimitError({}) })
               )
             }
             const failedDecodes = undecoded.get(user) ?? 0
-            if (modelId === CONVERSATION_MODEL && failedDecodes < (reply.undecodable ?? 0)) {
+            if (failedDecodes < (reply.undecodable ?? 0)) {
               undecoded.set(user, failedDecodes + 1)
               return Stream.fail(AiError.make({
                 module: "AnthropicClient",
