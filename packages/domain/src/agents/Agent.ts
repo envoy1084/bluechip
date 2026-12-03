@@ -234,6 +234,11 @@ export class Agent extends Schema.Class<Agent>("@bluechip/domain/agents/Agent/Ag
   pendingSpec: Schema.NullOr(AgentSpec),
   /** When its session ends: 90 days after it was locked or renewed. */
   lockedUntil: Schema.NullOr(Schema.DateTimeUtc),
+  /**
+   * Its session runs on an earlier version of bluechip's contracts (`from`) than the current one (`to`): its next
+   * change or renewal moves it, which waits for the next UTC day once it has spent today. `null` when it is current.
+   */
+  upgrade: Schema.NullOr(Schema.Struct({ from: Schema.String, to: Schema.String })),
   createdAt: Schema.DateTimeUtc
 }) {}
 

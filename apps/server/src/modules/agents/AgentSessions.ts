@@ -1,5 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import type { Deployment } from "@bluechip/chain/Deployment"
+import { type Deployment, type SessionContracts, sessionContracts } from "@bluechip/chain/Deployment"
 import { agentConfigPointer, agentInit } from "@bluechip/chain/policies/AgentConfig"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
 import { agentKey, agentSession } from "@bluechip/chain/policies/Session"
@@ -38,10 +38,18 @@ export const toSession = (row: SessionRow): AgentSession =>
     endedAt: row.endedAt
   })
 
+/** The contracts a session row was locked with: every read about the session goes to these. */
+export const contractsOf = (row: SessionRow): SessionContracts => ({
+  version: row.contractsVersion,
+  tradeGuard: row.tradeGuard as Address,
+  standardRules: row.standardRules as Address,
+  sessionHook: row.sessionHook as Address
+})
+
 /**
- * The Namera session a session row locks: its spec's policies, signed by its key, until its end, for its agent (every
- * session of one agent shares the day's budget onchain). The salt comes from the row, so building it again (to read its
- * grant once locked) gives the same permission id.
+ * The Namera session a session row locks: its spec's policies on its own contracts, signed by its key, until its end,
+ * for its agent (every session of one agent shares the day's budget onchain). The salt comes from the row, so building
+ * it again (to read its grant once locked) gives the same permission id.
  */
 export const nameraSession = (deployment: Deployment, row: SessionRow): Session.Session =>
   agentSession({
@@ -50,7 +58,8 @@ export const nameraSession = (deployment: Deployment, row: SessionRow): Session.
     agent: agentKey(row.agentId),
     signer: row.sessionKey as Address,
     validUntil: Math.floor(DateTime.toEpochMillis(row.validUntil!) / 1000),
-    salt: keccak256(stringToHex(row.id))
+    salt: keccak256(stringToHex(row.id)),
+    contracts: contractsOf(row)
   })
 
 /**
@@ -58,7 +67,7 @@ export const nameraSession = (deployment: Deployment, row: SessionRow): Session.
  * `AGENT_KEY_ENCRYPTION_KEY`.
  */
 export class AgentSessions extends Context.Service<AgentSessions, {
-  /** A new draft session of `spec` for an agent, with a row per policy saying where it is enforced. */
+  /** A new draft session of `spec` for an agent, on the deployment's current contracts. */
   readonly insert: (tx: Transaction, session: {
     readonly agentId: `agent_${string}`
     readonly spec: AgentSpec
@@ -96,12 +105,20 @@ export class AgentSessions extends Context.Service<AgentSessions, {
         readonly now: DateTime.Utc
       }) {
         const id = typeid("agentsession").toString() as `agentsession_${string}`
+        const contracts = sessionContracts(deployment)
         const [row] = yield* tx.insert(agentSessions).values({
           id,
           agentId: session.agentId,
           spec: session.spec,
           catalog: catalogOf(deployment),
-          configPointer: agentConfigPointer(deployment, agentInit(deployment, session.spec, agentKey(session.agentId))),
+          configPointer: agentConfigPointer(
+            contracts,
+            agentInit(deployment, session.spec, agentKey(session.agentId), contracts)
+          ),
+          contractsVersion: contracts.version,
+          tradeGuard: contracts.tradeGuard,
+          standardRules: contracts.standardRules,
+          sessionHook: contracts.sessionHook,
           sessionKey: session.sessionKey,
           permissionId: session.permissionId,
           validUntil: session.validUntil,

@@ -29,7 +29,7 @@ import { getUserOperationHash } from "viem/account-abstraction"
 import { Database } from "../../platform/db/Database.ts"
 import { Namera } from "../../platform/namera/Namera.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
-import { AgentSessions, type SessionRow } from "../agents/AgentSessions.ts"
+import { AgentSessions, contractsOf, type SessionRow } from "../agents/AgentSessions.ts"
 import { agents } from "../agents/tables.ts"
 import { Quoter } from "../market/Quoter.ts"
 import { type PlannedRoute, RoutePlanner } from "../routing/RoutePlanner.ts"
@@ -254,6 +254,7 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         const client = yield* agentClient(options.agentId, options.session)
         const simulated = yield* simulateAsAgent(
           deployment,
+          contractsOf(options.session),
           client as never,
           calls,
           { shapes, scope: scopeOf(spec.policies) },

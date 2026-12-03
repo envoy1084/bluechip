@@ -41,6 +41,15 @@ export const agentSessions = pgTable("agent_sessions", {
   catalog: text("catalog").notNull(),
   /** Where `TradeGuard` stores the configuration its owner signed, to check against what the chain has. */
   configPointer: text("config_pointer").notNull(),
+  /**
+   * The contracts it was locked with (`SessionContracts`): their version's label, the guard in both slots, the rule set
+   * and the hook. Reads about the session follow these, not the deployment's current ones; a change or renewal moves
+   * the agent to the current ones.
+   */
+  contractsVersion: text("contracts_version").notNull(),
+  tradeGuard: text("trade_guard").notNull(),
+  standardRules: text("standard_rules").notNull(),
+  sessionHook: text("session_hook").notNull(),
   sessionKey: text("session_key").notNull(),
   permissionId: text("permission_id"),
   grant: text("grant"),
