@@ -1,5 +1,6 @@
 import { customType } from "drizzle-orm/pg-core"
 import * as DateTime from "effect/DateTime"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { fromString, fromUUID, toUUID } from "typeid-js"
 
@@ -37,7 +38,13 @@ export const jsonbSchema = <S extends Schema.Codec<any, any, never, never>>(sche
   return customType<{ data: S["Type"]; driverData: unknown }>({
     dataType: () => "jsonb",
     toDriver: (value) => JSON.stringify(Schema.encodeSync(json)(value)),
-    fromDriver: (value) => Schema.decodeUnknownSync(json)(typeof value === "string" ? JSON.parse(value) : value)
+    // The driver parses jsonb, so a value that is itself a JSON string arrives as plain text: read it as it came, and
+    // parse text only when it doesn't decode as it is.
+    fromDriver: (value) => {
+      const read = Schema.decodeUnknownOption(json)(value)
+      if (Option.isSome(read)) return read.value
+      return Schema.decodeUnknownSync(json)(typeof value === "string" ? JSON.parse(value) : value)
+    }
   })
 }
 
