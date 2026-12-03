@@ -163,10 +163,14 @@ export class Memories extends Context.Service<Memories, {
       }) {
         const [known, hits] = yield* Effect.all([
           all(owner),
+          // Agents' journals aren't recalled into a turn: they can quote news, and a turn that carries text from
+          // outside bluechip holds every agent trade it proposes. The assistant reads them when asked (`getAgent`,
+          // `searchMemory`), and that turn is held.
           recall.search(owner, {
             text: turn.text,
             agentId: turn.agentId,
             excludeConversation: turn.conversationId,
+
             limit: 20
           })
         ], { concurrency: 2 })

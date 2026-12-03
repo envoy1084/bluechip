@@ -1,8 +1,12 @@
-import type { Address } from "@bluechip/domain/Ids"
+import type { Address, ConversationId, MessageId } from "@bluechip/domain/Ids"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Schedule from "effect/Schedule"
+import { AgentJournal } from "../../src/modules/journal/AgentJournal.ts"
 import { Memories } from "../../src/modules/memory/Memories.ts"
+import { Recall } from "../../src/modules/memory/Recall.ts"
+import { nvdaAgent } from "../fixtures/Specs.ts"
 import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
 
@@ -35,6 +39,43 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_memory")))
         const kept = yield* user.client.assistant.memories({ query: {} })
 
         assert.deepStrictEqual(kept.map((memory) => memory.text), ["Never sells at a loss", "Holds for years"])
+      }))
+  })
+
+  describe("Memories.forPrompt", () => {
+    it.effect("an agent's journal entry matching the message: found by a search, never recalled into a turn", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        const owner = { id: user.id, account: user.account as Address }
+        const draft = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Picker" as never, template: null, spec: nvdaAgent }
+        })
+        yield* (yield* AgentJournal).write({
+          userId: user.id,
+          agentId: draft.agent.id,
+          kind: "intent",
+          entry: "Bought $50 of Apple within its rules.",
+          refs: {}
+        })
+        const searched = yield* (yield* Recall).search(owner, { text: "buy Apple", limit: 10 }).pipe(
+          Effect.repeat({
+            until: (hits) => hits.some((hit) => hit.kind === "journal"),
+            schedule: Schedule.spaced("100 millis"),
+            times: 50
+          })
+        )
+
+        const turn = yield* (yield* Memories).forPrompt(owner, {
+          text: "buy Apple",
+          agentId: draft.agent.id,
+          conversationId: "conversation_01jd8v4t5m6n7a8q9r0s1t2v3w" as ConversationId,
+          messageId: "message_01jd8v4t5m6n7a8q9r0s1t2v3w" as MessageId
+        })
+
+        assert.deepStrictEqual(
+          [searched.some((hit) => hit.kind === "journal"), turn.recalled.some((hit) => hit.kind === "journal")],
+          [true, false]
+        )
       }))
   })
 })

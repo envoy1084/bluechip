@@ -558,12 +558,12 @@ export class Assistant extends Context.Service<Assistant, {
             -1 :
             thread.messages.findIndex((message) => message.id === summary.throughMessageId)
           const sent = thread.messages.slice(after + 1)
-          // What the prompt carries from outside bluechip: pages an earlier web search read, or agents' journals.
+          // What the prompt carries from outside bluechip: pages an earlier web search read (agents' journals aren't
+          // recalled into it, `Memories.forPrompt`).
           const searched = sent.some((message) =>
             message.parts.some((part) => part.type === "toolResult" && part.name === RESEARCH_TOOL)
           )
-          const journaled = remembered.recalled.some((hit) => hit.kind === "journal")
-          if (searched || journaled) yield* Ref.set(untrusted, searched ? "webSearch" : "journal")
+          if (searched) yield* Ref.set(untrusted, "webSearch")
           const system = systemPrompt({
             surface: context.surface,
             money,
