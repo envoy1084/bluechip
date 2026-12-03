@@ -20,6 +20,7 @@ import {
   ResumeAgent
 } from "./AgentTools.ts"
 import { CreateAutomation, ListAutomations, PauseAutomation } from "./AutomationTools.ts"
+import { FeedbackToolkit } from "./FeedbackTools.ts"
 import { GetStockFacts, SearchHelp } from "./KnowledgeTools.ts"
 import { GetActivity, GetPortfolio, GetPrices, GetQuote, GetStock } from "./MarketTools.ts"
 import { Forget, ListMemories, Remember, SearchMemory } from "./MemoryTools.ts"
@@ -28,7 +29,7 @@ import { CheckAgentSpec, ListPolicies, ListTemplates, SaveTemplate } from "./Pol
 import { ProposeRebalance, ProposeTrades } from "./TradeTools.ts"
 
 /**
- * Every tool but the performance tools ({@link PerformanceToolkit}), which the server implements on their own.
+ * Every tool but the performance, account and feedback tools, which the server implements on their own.
  *
  * @stability unstable
  * @category toolkits
@@ -72,7 +73,7 @@ export const CoreToolkit = Toolkit.make(
  * @category toolkits
  * @since 0.0.0
  */
-export const BluechipToolkit = Toolkit.merge(CoreToolkit, PerformanceToolkit, AccountToolkit)
+export const BluechipToolkit = Toolkit.merge(CoreToolkit, PerformanceToolkit, AccountToolkit, FeedbackToolkit)
 
 /**
  * The name the server gives Anthropic's web search tool in the toolkit it runs (`AnthropicTool.WebSearch_20250305`):

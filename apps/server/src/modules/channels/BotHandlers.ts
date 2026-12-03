@@ -2,8 +2,15 @@ import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { CARD_LIFETIME_DAYS } from "@bluechip/domain/assistant/Card"
 import type { Platform } from "@bluechip/domain/channels/Channel"
 import { chatCard, escapeMarkdown } from "@bluechip/domain/channels/ChatCards"
-import { HELP, NOT_LINKED, UNLINKED } from "@bluechip/domain/channels/ChatReplies"
-import type { AgentId } from "@bluechip/domain/Ids"
+import {
+  FEEDBACK_HOW,
+  FEEDBACK_THANKS,
+  FEEDBACK_TOO_MUCH,
+  HELP,
+  NOT_LINKED,
+  UNLINKED
+} from "@bluechip/domain/channels/ChatReplies"
+import type { AgentId, RequestId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { limitSentence } from "@bluechip/domain/plans/Limits"
 import * as Chat from "effect/chat/Chat"
@@ -15,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Activity from "effect/workflow/Activity"
 import * as Workflow from "effect/workflow/Workflow"
+import { randomUUID } from "node:crypto"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { measuredWorkflow } from "../../platform/engine/Measured.ts"
 import { inGroup } from "../../platform/engine/ShardGroups.ts"
@@ -22,6 +30,7 @@ import { count, TelegramMessages } from "../../platform/telemetry/Metrics.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { Cards } from "../assistant/Cards.ts"
+import { FeedbackInbox } from "../feedback/FeedbackInbox.ts"
 import { Recoveries } from "../recovery/Recoveries.ts"
 import { ChannelLinks } from "./ChannelLinks.ts"
 import { ChatBot, ChatMessageIn, type ChatOwner } from "./ChatBot.ts"
@@ -74,6 +83,7 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
   const cards = yield* Cards
   const agents = yield* Agents
   const links = yield* ChannelLinks
+  const inbox = yield* FeedbackInbox
   const { stocks } = yield* ChainDeployment
   const stockName = (symbol: StockSymbol) => stocks.find((stock) => stock.symbol === symbol)?.name ?? symbol
   const recoveries = yield* Recoveries
@@ -251,6 +261,25 @@ export const BotInteractionsLive = BotInteractions.toLayer(Effect.gen(function*(
         event,
         () => Effect.as(links.unlinkChat(event.thread.platform as Platform, event.thread.id), respond(UNLINKED))
       ),
+    feedback: (event) =>
+      linked("feedback", event, (who) => {
+        const text = event.text.trim().slice(0, 2000)
+        if (text.length === 0) return Effect.succeed(respond(FEEDBACK_HOW))
+        return inbox.give(who.owner.id, {
+          requestId: randomUUID() as RequestId,
+          kind: "other",
+          rating: null,
+          text,
+          about: {},
+          path: null
+        }, { surface: "telegram", replaySession: null, repeatOf: `telegram:${event.id}` }).pipe(
+          Effect.as(respond(FEEDBACK_THANKS)),
+          Effect.catchTags({
+            Conflict: () => Effect.succeed(respond(FEEDBACK_TOO_MUCH)),
+            InvalidRequest: () => Effect.succeed(respond(FEEDBACK_HOW))
+          })
+        )
+      }),
     help: (event) =>
       Effect.map(bot.ownerOf(event.thread, event.userId), (who) => respond(who === undefined ? NOT_LINKED : HELP))
   })

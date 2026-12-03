@@ -14,7 +14,8 @@ import * as Schema from "effect/Schema"
  * - `propose`: creates an intent; the pipeline decides it (an agent within its policies sends it, anything else waits
  *   for your approval or is blocked).
  * - `configure`: returns a card, applied when you confirm it. Memory tools are the exception: what you tell the
- *   assistant to remember or forget is your own instruction, applied at once and undoable from the memory page.
+ *   assistant to remember or forget is your own instruction, applied at once and undoable from the memory page. So is
+ *   `reportProblem`, a note to bluechip's team that changes nothing of yours.
  * - `sign`: prepares a signing request; only your Face ID in the app completes it.
  *
  * The tools that move money or agents and take simple parameters are strict (`Tool.Strict`): Anthropic's constrained

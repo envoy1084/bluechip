@@ -21,6 +21,7 @@ import { ACCOUNT_ADDRESS } from "../../world/cast.ts"
 import { previewId } from "../../world/ids.ts"
 import { Preview } from "../Preview.ts"
 import { authenticationOptions, changeNow, expiresSoon, landLater } from "./ceremonies.ts"
+import { FeedbackHandlers } from "./feedback.ts"
 import { pageOf } from "./pages.ts"
 
 type Filter = Schema.Struct.Type<typeof AuditFilter>
@@ -127,4 +128,4 @@ const TransfersHandlers = HttpApiBuilder.group(
   })
 )
 
-export const HistoryGroupsLive = Layer.mergeAll(AuditHandlers, TransfersHandlers)
+export const HistoryGroupsLive = Layer.mergeAll(AuditHandlers, TransfersHandlers, FeedbackHandlers)

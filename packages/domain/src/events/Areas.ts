@@ -54,6 +54,8 @@ const AREAS: Readonly<Record<EventType, ReadonlyArray<Area>>> = {
   RecoveryCompleted: ["account"],
   ChannelLinked: ["account"],
   ChannelUnlinked: ["account"],
+  // Nothing on a user's screens shows it.
+  FeedbackGiven: [],
   DepositReceived: ["portfolio"],
   WithdrawalSent: ["portfolio"],
   WithdrawalConfirmed: ["portfolio"],

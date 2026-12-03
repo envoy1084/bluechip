@@ -56,6 +56,7 @@ import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { valueHoldings } from "../portfolio/Valuation.ts"
 import { AccountToolsLive } from "./AccountTools.ts"
 import { Cards } from "./Cards.ts"
+import { FeedbackToolsLive } from "./FeedbackTools.ts"
 import { PerformanceToolsLive } from "./PerformanceTools.ts"
 
 // The tools few turns use whose schemas are most of the catalog (an automation's every trigger, condition and action,
@@ -598,4 +599,9 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
 }))
 
 /** Every handler of bluechip's toolkit. */
-export const AssistantToolsLive = Layer.mergeAll(CoreToolsLive, PerformanceToolsLive, AccountToolsLive)
+export const AssistantToolsLive = Layer.mergeAll(
+  CoreToolsLive,
+  PerformanceToolsLive,
+  AccountToolsLive,
+  FeedbackToolsLive
+)

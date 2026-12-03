@@ -47,6 +47,7 @@ import { ChatNotifier } from "../modules/channels/ChatNotifier.ts"
 import { TelegramConfig } from "../modules/channels/telegram/TelegramConfig.ts"
 import { Exports } from "../modules/exports/Exports.ts"
 import { Faucet } from "../modules/faucet/Faucet.ts"
+import { FeedbackInbox } from "../modules/feedback/FeedbackInbox.ts"
 import { Transfers } from "../modules/funding/Transfers.ts"
 import { Withdrawals } from "../modules/funding/Withdrawals.ts"
 import { GasBilling } from "../modules/gas/GasBilling.ts"
@@ -211,6 +212,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       AdminActions.layer,
       AdminUsers.layer,
       Exports.layer,
+      FeedbackInbox.layer,
       History.layer,
       SupportAccess.layer
     )

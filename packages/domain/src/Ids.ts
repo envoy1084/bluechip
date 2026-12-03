@@ -630,6 +630,25 @@ export const EventId = Schema.String.check(Schema.isUUID()).pipe(
 export type EventId = typeof EventId.Type
 
 /**
+ * Feedback: what a user, the assistant or bluechip itself reported as wrong, confusing, missing or good.
+ *
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export const FeedbackId = typeId("feedback").pipe(
+  Schema.brand("FeedbackId"),
+  Schema.annotate({ identifier: "@bluechip/domain/Ids/FeedbackId" })
+)
+
+/**
+ * @stability unstable
+ * @category ids
+ * @since 0.0.0
+ */
+export type FeedbackId = typeof FeedbackId.Type
+
+/**
  * An export of your history (trades, transfers, realised profit by tax year).
  *
  * @stability unstable

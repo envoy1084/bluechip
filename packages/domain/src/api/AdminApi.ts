@@ -11,7 +11,8 @@ import * as Schema from "effect/Schema"
 import { AuditEntry } from "../audit/Audit.ts"
 import { AdminAuthentication } from "../Auth.ts"
 import { Conflict, Forbidden, NotFound } from "../Errors.ts"
-import { Address, OverrideId, RequestId, UserId } from "../Ids.ts"
+import { Feedback, FeedbackSource, FeedbackStatus } from "../feedback/Feedback.ts"
+import { Address, FeedbackId, OverrideId, RequestId, UserId } from "../Ids.ts"
 import { StockSymbol } from "../market/Market.ts"
 import { Page, PageQuery } from "../Page.ts"
 import { EntitlementKey, EntitlementValue } from "../plans/Entitlements.ts"
@@ -125,5 +126,20 @@ export class AdminApi extends HttpApiGroup.make("admin").add(
     query: { ...PageQuery, reason: AdminReason },
     success: Page(AuditEntry),
     error: NotFound
+  }),
+  HttpApiEndpoint.get("feedback", "/admin/feedback", {
+    /** Newest first; `status` and `source` narrow it. */
+    query: {
+      ...PageQuery,
+      status: Schema.optionalKey(FeedbackStatus),
+      source: Schema.optionalKey(FeedbackSource)
+    },
+    success: Page(Feedback)
+  }),
+  HttpApiEndpoint.post("setFeedbackStatus", "/admin/feedback/:id/status", {
+    params: { id: FeedbackId },
+    payload: Schema.Struct({ status: FeedbackStatus }),
+    success: Feedback,
+    error: [NotFound, Forbidden]
   })
 ).middleware(AdminAuthentication) {}

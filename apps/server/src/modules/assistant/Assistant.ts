@@ -10,6 +10,7 @@ import {
 import { CARD_EVENT, CardEvent } from "@bluechip/domain/assistant/RunEvents"
 import { systemPrompt } from "@bluechip/domain/assistant/SystemPrompt"
 import { type LimitReached, NotFound, type Paused } from "@bluechip/domain/Errors"
+import type { FeedbackAbout } from "@bluechip/domain/feedback/Feedback"
 import { type AgentId, type ConversationId, MessageId } from "@bluechip/domain/Ids"
 import { Caller, type UntrustedSource } from "@bluechip/domain/tools/Caller"
 import { riskOf } from "@bluechip/domain/tools/Risk"
@@ -31,6 +32,7 @@ import * as Effect from "effect/Effect"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
@@ -49,6 +51,7 @@ import {
 } from "../../platform/telemetry/Metrics.ts"
 import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
+import { FeedbackInbox } from "../feedback/FeedbackInbox.ts"
 import { ConversationMemory } from "../memory/ConversationMemory.ts"
 import { Memories } from "../memory/Memories.ts"
 import { MemoryExtractor } from "../memory/MemoryExtractor.ts"
@@ -139,6 +142,7 @@ export class Assistant extends Context.Service<Assistant, {
       const toolkit = yield* AssistantToolkit
       const analytics = yield* Analytics
       const stops = yield* RunStops
+      const inbox = yield* FeedbackInbox
       const money = (yield* ChainDeployment).network === "base" ? "real" as const : "paper" as const
       const runs = new Map<string, Run>()
       const deleting = new Set<ConversationId>()
@@ -370,13 +374,41 @@ export class Assistant extends Context.Service<Assistant, {
                 ...llm,
                 outcome: failure === undefined ? "ok" : "error"
               })
+              // bluechip's own reports: a turn the model couldn't finish, and a tool call that failed with anything
+              // but a problem its tool words for the model (parameters that didn't decode, a defect), once an hour each.
+              const hour = DateTime.formatIso(yield* DateTime.now).slice(0, 13)
+              const reportFailure = (key: string, text: string, about: FeedbackAbout, error: string) =>
+                inbox.report(owner.id, {
+                  source: "automatic",
+                  kind: "broken",
+                  text,
+                  expected: null,
+                  about: { conversationId, ...about },
+                  surface: context.surface,
+                  context: { model, error: error.slice(0, 500) },
+                  dedupeKey: `automatic:${owner.id}:${key}:${hour}`
+                }).pipe(Effect.catchCause((cause) => Effect.logWarning("Feedback: a failure wasn't reported", cause)))
               if (errorKind !== undefined) {
                 traced.error = errorKind
                 yield* count(LlmErrors, { ...llm, kind: errorKind })
                 yield* analytics.capture(owner.id, { _tag: "assistant_error", kind: "model_error" }, { id: spanId })
+                yield* reportFailure(
+                  `turn:${errorKind}`,
+                  `A turn ended with a model error (${errorKind}).`,
+                  {},
+                  errorKind
+                )
               }
               for (const part of parts) {
                 if (part.type !== "tool-result" || part.providerExecuted === true) continue
+                if (part.isFailure && !Predicate.isTagged(part.result, "ToolProblem")) {
+                  yield* reportFailure(
+                    `tool:${part.name}`,
+                    `${part.name} failed unexpectedly.`,
+                    { tool: part.name, toolCallId: part.id },
+                    JSON.stringify(part.result) ?? "no result"
+                  )
+                }
                 const tool = (AssistantToolkit.tools as Record<string, Tool.Any | undefined>)[part.name]
                 const risk = tool === undefined ? "none" : riskOf(tool) ?? "none"
                 const outcome = part.isFailure ? "error" : "ok"

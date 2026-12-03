@@ -7,6 +7,7 @@
  */
 import * as Schema from "effect/Schema"
 import { ExportFormat, ExportKind } from "../exports/Export.ts"
+import { FeedbackKind, FeedbackSource } from "../feedback/Feedback.ts"
 import { GasMode } from "../gas/Gas.ts"
 import { RefusalKind } from "../intents/RefusalKind.ts"
 import { Direction } from "../policies/Trade.ts"
@@ -204,6 +205,11 @@ export const SERVER_EVENTS = [
     kind: ExportKind,
     format: ExportFormat,
     outcome: Schema.Literals(["ready", "failed"])
+  }),
+  Schema.TaggedStruct("feedback_given", {
+    source: FeedbackSource,
+    kind: FeedbackKind,
+    rating: Schema.Literals(["up", "down", "none"])
   }),
 
   // Assistant

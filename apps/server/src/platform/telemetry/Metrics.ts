@@ -244,6 +244,10 @@ export const ExportsCreated = counter("bluechip.exports.created", "{export}", "E
   "format",
   "outcome"
 ])
+export const FeedbackGiven = counter("bluechip.feedback", "{report}", "Feedback received, by who told it", [
+  "source",
+  "kind"
+])
 export const Deposits = counter("bluechip.deposits", "{deposit}", "USDC deposits seen", ["network"])
 export const DepositsValue = counter("bluechip.deposits.value", "USD", "Dollars deposited", ["network"])
 export const Withdrawals = counter("bluechip.withdrawals", "{withdrawal}", "Withdrawals", ["outcome"])

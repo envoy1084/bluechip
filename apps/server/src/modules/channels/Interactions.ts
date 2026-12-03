@@ -41,6 +41,7 @@ export const Commands = [
   ChatInteraction.command("pause_all", { description: "Pause every agent at once" }),
   ChatInteraction.command("cancel_recovery", { description: "Cancel a recovery of your account you didn't ask for" }),
   ChatInteraction.command("unlink", { description: "Unlink this chat from your account" }),
+  ChatInteraction.command("feedback", { description: "Tell bluechip's team what went wrong, or an idea" }),
   ChatInteraction.command("help", { description: "What this bot can do" })
 ] as const
 
