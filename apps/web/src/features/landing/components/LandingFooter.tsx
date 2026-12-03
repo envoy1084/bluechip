@@ -1,13 +1,24 @@
 import { Logo } from "@bluechip/ui/bluechip/logo"
+import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { Link } from "@tanstack/react-router"
-import { AppLink } from "../../../components/AppLink.tsx"
 import { track } from "../../../lib/analytics.ts"
-import { LANDING_SECTIONS } from "./LandingNav.tsx"
+import { landingOnly } from "../../../lib/appUrl.ts"
+import { network } from "../../../lib/network.ts"
 import { SystemPulse } from "./SystemPulse.tsx"
+
+// The app's bot: paper money's wherever the app is paper's, which the landing is until mainnet.
+const TELEGRAM_BOT = network === "base" && !landingOnly ? "bluechip_market_bot" : "bluechip_paper_bot"
+
+const SOCIALS: ReadonlyArray<
+  { readonly site: "github" | "telegram"; readonly label: string; readonly href: string; readonly icon: IconName }
+> = [
+  { site: "github", label: "bluechip on GitHub", href: "https://github.com/envoy1084/bluechip", icon: "github" },
+  { site: "telegram", label: "bluechip on Telegram", href: `https://t.me/${TELEGRAM_BOT}`, icon: "telegram" }
+]
 
 const link = "rounded-sm text-body-sm text-g-600 transition-colors duration-base hover:text-ink"
 
-/** The sections again with pricing, the way into an account, the help center and the legal pages. */
+/** Where else bluechip is, the sections again with pricing, the help center and the legal pages. */
 export function LandingFooter() {
   return (
     <footer className="border-t border-g-100 bg-g-50 px-4 pt-14 pb-10 sm:px-6">
@@ -18,25 +29,30 @@ export function LandingFooter() {
             <p className="max-w-[30ch] text-body-sm text-g-600">
               Agents that trade tokenized US stocks within your limits.
             </p>
+            <ul aria-label="bluechip elsewhere" className="flex gap-1">
+              {SOCIALS.map((social) => (
+                <li key={social.label}>
+                  <a
+                    href={social.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={social.label}
+                    onClick={() => track({ _tag: "social_link_clicked", site: social.site, section: "footer" })}
+                    className="grid size-9 place-items-center rounded-full text-g-500 transition-colors duration-base hover:bg-g-100 hover:text-ink"
+                  >
+                    <Icon name={social.icon} size={18} />
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
           <div className="flex flex-wrap gap-x-16 gap-y-8">
             <nav aria-label="Product" className="grid content-start gap-2.5">
               <b className="text-label-sm font-semibold text-g-500">Product</b>
-              {LANDING_SECTIONS.map((section) => (
-                <a key={section.id} href={`/#${section.id}`} className={link}>{section.label}</a>
-              ))}
+              <a href="/#how" className={link}>How it works</a>
+              <a href="/#agents" className={link}>Agents</a>
+              <a href="/#automations" className={link}>Automations</a>
               <Link to="/pricing" className={link}>Pricing</Link>
-            </nav>
-            <nav aria-label="Account" className="grid content-start gap-2.5">
-              <b className="text-label-sm font-semibold text-g-500">Account</b>
-              <AppLink
-                to="/welcome"
-                className={link}
-                onClick={() => track({ _tag: "landing_cta_clicked", cta: "get_started", section: "footer" })}
-              >
-                Get started or sign in
-              </AppLink>
-              <AppLink to="/recover" className={link}>Recover your account</AppLink>
             </nav>
             <nav aria-label="Help" className="grid content-start gap-2.5">
               <b className="text-label-sm font-semibold text-g-500">Help</b>

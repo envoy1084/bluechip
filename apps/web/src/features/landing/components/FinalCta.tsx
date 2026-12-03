@@ -1,21 +1,26 @@
 import { buttonVariants } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
-import { Halftone, type Palette } from "@bluechip/ui/motion/halftone"
+import { Halftone, type HalftoneSceneName, type Palette } from "@bluechip/ui/motion/halftone"
 import { Scramble } from "@bluechip/ui/motion/scramble"
 import { AppLink } from "../../../components/AppLink.tsx"
 import { track } from "../../../lib/analytics.ts"
 import { useInView } from "../hooks/useInView.ts"
 
-const TITLE = "Your agents are waiting."
-
 // The halftone's inks turned inside out for the blue panel: the darker a cell, the closer to white.
 const ON_BLUE: Palette = ["#4c76ff", "#7f9dff", "#c6d3ff", "#ffffff"]
 
 /**
- * The last word, on a panel of brand blue: the line resolves out of glyphs as it arrives, and the butterflies, one per
- * agent, fly in white halftone beside the way in.
+ * The last word, on a panel of brand blue: the line resolves out of glyphs as it arrives, and a white halftone scene
+ * (the butterflies, one per agent, on the home page) moves beside the way in.
  */
-export function FinalCta() {
+export function FinalCta(
+  {
+    title = "Your agents are waiting.",
+    text = "Make your account with Face ID in seconds. Add cash when you're ready.",
+    scene = "butterflies",
+    section = "final"
+  }: Readonly<{ title?: string; text?: string; scene?: HalftoneSceneName; section?: string }>
+) {
   const { ref: root, isIntersecting: seen } = useInView()
 
   return (
@@ -29,16 +34,16 @@ export function FinalCta() {
             id="landing-final"
             className="max-w-[12ch] text-[clamp(38px,5.6vw,68px)] leading-[1] font-semibold tracking-[-0.05em]"
           >
-            {seen ? <Scramble text={TITLE} duration={900} /> : TITLE}
+            {seen ? <Scramble text={title} duration={900} /> : title}
           </h2>
           <p className="max-w-[34ch] text-body-lg text-blue-100">
-            Make your account with Face ID in seconds. Add cash when you're ready.
+            {text}
           </p>
           <div className="flex w-full flex-col gap-2.5 min-[440px]:w-auto min-[440px]:flex-row">
             <AppLink
               to="/welcome"
               className={buttonVariants({ size: "lg", variant: "secondary", className: "group" })}
-              onClick={() => track({ _tag: "landing_cta_clicked", cta: "get_started", section: "final" })}
+              onClick={() => track({ _tag: "landing_cta_clicked", cta: "get_started", section })}
             >
               Get started
               <Icon
@@ -50,7 +55,7 @@ export function FinalCta() {
           </div>
         </div>
         <div aria-hidden className="relative h-[260px] sm:h-[320px] lg:h-full lg:min-h-[440px]">
-          <Halftone scene="butterflies" palette={ON_BLUE} cell={9} className="absolute inset-0 size-full" />
+          <Halftone scene={scene} palette={ON_BLUE} cell={9} className="absolute inset-0 size-full" />
         </div>
       </div>
     </section>

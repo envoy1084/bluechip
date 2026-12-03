@@ -70,7 +70,6 @@ export function Routes() {
             gas="$0.01"
             gasPaidBy="sponsored"
           />
-          <p className="text-center text-caption text-g-500">An example trade.</p>
         </Reveal>
       </div>
     </section>

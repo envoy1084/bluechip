@@ -124,5 +124,6 @@ export const ICONS: Readonly<Record<IconName, IconGroup>> = {
   desktop: "Things",
   gift: "Things",
   "x-logo": "Things",
-  github: "Things"
+  github: "Things",
+  telegram: "Things"
 }

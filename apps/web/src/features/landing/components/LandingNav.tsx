@@ -12,14 +12,12 @@ import { PaperBadge } from "../../../components/layout/PaperBadge.tsx"
 import { track } from "../../../lib/analytics.ts"
 import { landingOnly } from "../../../lib/appUrl.ts"
 
-/** The page's sections, in order, for the nav and the footer. */
-export const LANDING_SECTIONS = [
+/** The page's sections the nav leads to, in order. */
+const LANDING_SECTIONS = [
   { id: "how", label: "How it works" },
   { id: "limits", label: "Limits" },
   { id: "agents", label: "Agents" },
   { id: "automations", label: "Automations" },
-  { id: "routes", label: "Routes" },
-  { id: "safety", label: "Safety" },
   { id: "faq", label: "FAQ" }
 ] as const
 

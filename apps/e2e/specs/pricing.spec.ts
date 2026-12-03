@@ -6,7 +6,7 @@ test.describe("the pricing page", () => {
     await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Pricing" }).click()
 
     await expect(page).toHaveURL(/\/pricing$/)
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("The more you trade, the less each trade costs")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lower fees as you trade more")
     await expect(page.getByRole("article", { name: "Free" })).toContainText("0.30% per trade")
     await expect(page.getByRole("article", { name: "Plus" })).toContainText("0.15% per trade")
     await expect(page.getByRole("article", { name: "Pro" })).toContainText("0.05% per trade")

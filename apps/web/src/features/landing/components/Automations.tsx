@@ -176,7 +176,7 @@ export function Automations() {
                             <TickerChip
                               symbol={phrase.symbol}
                               size="lg"
-                              className="relative -top-[.08em] mr-2 ml-0.5 align-middle"
+                              className="relative -top-[.25em] mr-2 ml-0.5 align-middle"
                             />
                           )}
                         {phrase.text}
