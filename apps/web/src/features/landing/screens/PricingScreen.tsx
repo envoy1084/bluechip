@@ -15,7 +15,7 @@ import { SectionIntro } from "../components/SectionIntro.tsx"
 import { PRICING_QUESTIONS } from "../model/pricing.ts"
 
 const SECTION = "px-4 py-16 sm:px-6 sm:py-24"
-const WIDTH = "mx-auto grid max-w-[1200px] gap-10"
+const WIDTH = "mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-10"
 
 /**
  * The public page at `/pricing`: the three plans side by side (by the month or the year), what a month's trading would
