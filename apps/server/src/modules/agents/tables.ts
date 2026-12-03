@@ -39,7 +39,7 @@ export const agentSessions = pgTable("agent_sessions", {
   spec: jsonbSchema(AgentSpec)("spec").notNull(),
   /** The catalog it was locked with: a renewal keeps it, a change can move it to a newer one. */
   catalog: text("catalog").notNull(),
-  /** Where `TradeGuard` stores the configuration its owner signed, to check against what the chain has. */
+  /** Where `AgentConfigs` stores the configuration its owner signed, to check against what the chain has. */
   configPointer: text("config_pointer").notNull(),
   /**
    * The contracts it was locked with (`SessionContracts`): their version's label, the guard in both slots, the rule set

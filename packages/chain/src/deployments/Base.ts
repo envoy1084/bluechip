@@ -11,9 +11,11 @@ import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { base } from "viem/chains"
 import type { Deployment, Stock } from "../Deployment.ts"
 import {
+  agentConfigs,
   bpsFee,
   catalogs,
   kyberVenue,
+  pricing,
   recoveryDelayPolicy,
   slipstreamVenue,
   standardRules,
@@ -241,6 +243,8 @@ export const baseDeployment: Deployment = {
     versions: {
       v0: {
         catalogs,
+        agentConfigs,
+        pricing,
         tradeGuard,
         standardRules,
         sessionHook: SessionHook.addressV1,

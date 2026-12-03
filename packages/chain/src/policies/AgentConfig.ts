@@ -1,6 +1,6 @@
 /**
  * An agent's `TradeGuard` configuration from its spec, the one the guard reads in both of its session's slots: what the
- * owner signs (`abi.encode(AgentConfig.Init)`) and the compact bytes the guard stores it as, which fix the data
+ * owner signs (`abi.encode(AgentConfig.Init)`) and the compact bytes `AgentConfigs` stores it as, which fix the data
  * contract it lives in. The agent picks its stocks and venues from the network's catalog by index; its rules are one
  * `StandardRules` set. Byte for byte the same as `contracts/src/core/libraries/AgentConfig.sol`, which
  * `contracts/test/encodings.json` checks.
@@ -16,7 +16,7 @@ import { type Direction, trade } from "@bluechip/domain/policies/Trade"
 import { tradeSize } from "@bluechip/domain/policies/TradeSize"
 import { venues as venuesPolicy } from "@bluechip/domain/policies/Venues"
 import { type Address, concat, encodeAbiParameters, encodePacked, type Hex, size } from "viem"
-import { type Deployment, type SessionContracts, sessionContracts } from "../Deployment.ts"
+import { type Contracts, type Deployment, type SessionContracts, sessionContracts } from "../Deployment.ts"
 import { toRaw } from "../Units.ts"
 import { assetIndex, catalogInit, catalogOf, venueIndex } from "./CatalogConfig.ts"
 import { configPointer } from "./ConfigStore.ts"
@@ -212,7 +212,7 @@ export const encodeAgentInit = (init: AgentInit): Hex =>
   }])
 
 /**
- * The bytes the guard stores `init` as: a 126-byte header (version, mode, scope, flags, the two price ages, the most
+ * The bytes `AgentConfigs` stores `init` as: a 126-byte header (version, mode, scope, flags, the two price ages, the most
  * legs, the three counts, the catalog, the hook, the agent, the tradable mask, the cash limits, the lane), a byte per
  * asset and per venue index, then each rule set's address, its rules' length and its rules.
  *
@@ -249,11 +249,11 @@ export const packAgentConfig = (init: AgentInit): Hex =>
   ])
 
 /**
- * Where the guard of `contracts` stores `init`.
+ * Where the `AgentConfigs` of `contracts` stores `init`, which the guard of the same version points its slots at.
  *
  * @stability unstable
  * @category encoding
  * @since 0.0.0
  */
-export const agentConfigPointer = (contracts: SessionContracts, init: AgentInit): Address =>
-  configPointer(contracts.tradeGuard, packAgentConfig(init))
+export const agentConfigPointer = (contracts: Contracts, init: AgentInit): Address =>
+  configPointer(contracts.agentConfigs, packAgentConfig(init))

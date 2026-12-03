@@ -641,10 +641,16 @@ To add a policy:
 
 ### The contracts
 
-An agent's onchain limits are one contract, `TradeGuard` (`contracts/src/`), installed in both of its session's slots
-with one configuration: Smart Sessions runs `checkUserOpPolicy` before the operation (a refusal fails validation, so
-the bundler drops it at no cost) and `SessionHook` runs `preCheck` and `postCheck` around its calls. It has no owner
-and no admin key. Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
+An agent's onchain limits are one contract, `TradeGuard` (`contracts/src/core/`), installed in both of its session's
+slots with one configuration: Smart Sessions runs `checkUserOpPolicy` before the operation (a refusal fails
+validation, so the bundler drops it at no cost) and `SessionHook` runs `preCheck` and `postCheck` around its calls. It
+has no owner and no admin key. The guard is orchestration over its libraries (`core/libraries/`: `Calls` for the price
+updates and fee around the legs, `Legs`, `Allowances`, `Moves`, `Value`, `CashLedger`), and two modules fixed in its
+constructor, audited with it and never replaceable on their own (a new module is a new guard): `AgentConfigs`
+(configure time only: checks a configuration against its catalog and rule sets and stores it, content-addressed; the
+guard keeps only the pointers it returns) and `Pricing` (after the calls, by `STATICCALL`: the sequencer, cash's price
+and the quotes the outcome needs). Each is under its size budget (`test/unit/script/Sizes.t.sol`: the guard 20,480
+bytes, a module 22,528). Everything that varies is a plug-in it reads, each immutable, pinned by address in what the
 account's owner signs:
 
 - **A catalog** (`core/libraries/Catalog.sol`, published once through `Catalogs.publish`, content-addressed): one chain's cash

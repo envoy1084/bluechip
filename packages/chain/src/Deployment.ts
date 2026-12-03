@@ -119,8 +119,9 @@ export interface Fee {
 
 /**
  * One version of bluechip's contracts, as `contracts build` (Base) or paper's deploy placed them: where catalogs are
- * published, the guard an agent's session runs in both slots, the standard rules, Namera's session hook the guard runs
- * through, the venue adapters, and the recovery delay.
+ * published, the guard an agent's session runs in both slots and its modules (`agentConfigs`, which stores agents'
+ * configurations, and `pricing`), the standard rules, Namera's session hook the guard runs through, the venue
+ * adapters, and the recovery delay.
  *
  * @stability unstable
  * @category models
@@ -128,6 +129,8 @@ export interface Fee {
  */
 export interface Contracts {
   readonly catalogs: Address
+  readonly agentConfigs: Address
+  readonly pricing: Address
   readonly tradeGuard: Address
   readonly standardRules: Address
   readonly sessionHook: Address

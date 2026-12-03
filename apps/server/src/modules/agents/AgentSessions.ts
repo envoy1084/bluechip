@@ -1,5 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { type Deployment, type SessionContracts, sessionContracts } from "@bluechip/chain/Deployment"
+import { currentContracts, type Deployment, type SessionContracts, sessionContracts } from "@bluechip/chain/Deployment"
 import { agentConfigPointer, agentInit } from "@bluechip/chain/policies/AgentConfig"
 import { catalogOf } from "@bluechip/chain/policies/CatalogConfig"
 import { agentKey, agentSession } from "@bluechip/chain/policies/Session"
@@ -114,7 +114,7 @@ export class AgentSessions extends Context.Service<AgentSessions, {
           spec: session.spec,
           catalog: catalogOf(deployment),
           configPointer: agentConfigPointer(
-            contracts,
+            currentContracts(deployment),
             agentInit(deployment, session.spec, { key: agentKey(session.agentId), lane: session.lane }, contracts)
           ),
           contractsVersion: contracts.version,

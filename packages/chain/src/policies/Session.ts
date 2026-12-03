@@ -187,7 +187,7 @@ export const agentSession = (options: {
 
 /**
  * The owner's call that locks a session: Smart Sessions' `enableSessions`, sent from the account. It must be the
- * owner's operation, not the agent's first one, since `TradeGuard` deploys its configuration as it is set.
+ * owner's operation, not the agent's first one, since `TradeGuard` publishes its configuration (through `AgentConfigs`) as it is set.
  *
  * @stability experimental
  * @category encoding

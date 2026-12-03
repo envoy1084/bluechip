@@ -8,7 +8,7 @@
 import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { baseSepolia } from "viem/chains"
 import type { Deployment, Pool } from "../Deployment.ts"
-import { bpsFee } from "../policies/Deployed.ts"
+import { agentConfigs, bpsFee, pricing } from "../policies/Deployed.ts"
 import { baseDeployment } from "./Base.ts"
 import { sepoliaAddresses } from "./Sepolia.ts"
 
@@ -78,7 +78,9 @@ export const sepoliaDeployment: Deployment = {
   }),
   contracts: {
     current: "v0",
-    versions: { v0: { ...sepoliaAddresses.contracts, sessionHook: SessionHook.addressV1 } }
+    // The guard's modules are at their CREATE2 addresses on every network, as `BpsFee` is: paper's land with its next
+    // deploy.
+    versions: { v0: { ...sepoliaAddresses.contracts, agentConfigs, pricing, sessionHook: SessionHook.addressV1 } }
   },
   // `BpsFee` is at its CREATE2 address on every network (paper's lands with its next deploy); paper's fees go to the
   // operator.

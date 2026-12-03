@@ -65,7 +65,7 @@ describe("configPointer", () => {
     assert.strictEqual(configPointer(encodings.catalogsAddress as Address, packed), pointer)
   })
 
-  it.each(agents)("$name: where the guard stores the configuration", ({ packed, pointer }) => {
-    assert.strictEqual(configPointer(encodings.guard as Address, packed), pointer)
+  it.each(agents)("$name: where AgentConfigs stores the configuration", ({ packed, pointer }) => {
+    assert.strictEqual(configPointer(encodings.agentConfigs as Address, packed), pointer)
   })
 })
