@@ -69,9 +69,8 @@ export interface IncludedOperation {
   readonly key: string
   readonly account: Address
   readonly included: Extract<DomainEvent, { readonly _tag: "UserOperationIncluded" }>
-  readonly bundle: { readonly gasUsed: bigint; readonly operationsGasUsed: bigint }
-  /** The operation's own logs, where Circle's paymaster's transfer is. */
-  readonly logs: ReadonlyArray<Log>
+  /** Its bundle's gas and logs: Circle's paymaster takes its charge in the bundle's validation (`circleUsdcOf`). */
+  readonly bundle: { readonly gasUsed: bigint; readonly operationsGasUsed: bigint; readonly logs: ReadonlyArray<Log> }
   /** ETH's price (8 decimals) when it was read, `null` when it couldn't be. */
   readonly ethUsd: bigint | null
 }
@@ -308,7 +307,7 @@ export class GasPolicy extends Context.Service<GasPolicy, {
         const decided = row?.payer ?? "sponsored"
         const circle = deployment.gas.circlePaymaster
         const taken = decided === "usdc" && circle !== null ?
-          circleUsdcOf(operation.logs, {
+          circleUsdcOf(operation.bundle.logs, userOpHash as `0x${string}`, {
             usdc: deployment.usdc,
             paymaster: circle,
             account: operation.account as `0x${string}`

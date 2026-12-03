@@ -195,7 +195,6 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
             account: account as Address,
             included: followed.included,
             bundle: followed.bundle,
-            logs: followed.receipt.logs,
             ethUsd
           }) :
           undefined

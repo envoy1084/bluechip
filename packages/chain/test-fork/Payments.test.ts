@@ -1,7 +1,7 @@
 // Money out on a fork of Base, and what its gas cost: a withdrawal of USDC to an address with gas from the account's
 // ETH, and a plan's payment to the treasury Safe with gas in USDC through Circle's paymaster, each cost read as the
-// server books it (`operationCost`, `circleUsdcOf`) and compared with what left the account. Circle's charge isn't in
-// the bundler's logs of the operation (pinned, with the right behaviour skipped as a bug).
+// server books it (`operationCost`, `circleUsdcOf` over the bundle transaction's logs, where Circle takes its charge in
+// validation) and compared with what left the account.
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { baseDeployment, TREASURY_SAFE } from "@bluechip/chain/deployments/Base"
 import { circleUsdcOf } from "@bluechip/chain/gas/Paymasters"
@@ -97,8 +97,8 @@ layer(DevnetTest.layerFork, { timeout: "180 seconds" })("money out on Base", (it
         paymaster: baseDeployment.gas.circlePaymaster!,
         account: account.account
       }
-      // The bundle holds this operation alone, so its transaction's logs are the operation's, validation's included.
-      const taken = circleUsdcOf(receipt.receipt.logs, parties)
+      // What GasPolicy books: Circle's charge in the bundle transaction's logs, less its change.
+      const taken = circleUsdcOf(receipt.receipt.logs, receipt.userOpHash, parties)
       assert.deepStrictEqual(
         {
           paymaster: getAddress(receipt.paymaster!),
@@ -106,62 +106,55 @@ layer(DevnetTest.layerFork, { timeout: "180 seconds" })("money out on Base", (it
           gas: 100_000_000n - PRICES.plus.month -
             (yield* balanceOf(devnet.anvil, baseDeployment, account.account, "USDC")),
           positive: (taken ?? 0n) > 0n,
-          eth: yield* chain.use("eth", (client) => client.getBalance({ address: account.account })),
-          // What GasPolicy reads today: the operation's own logs from the bundler, which hold only Circle's refund.
-          booked: circleUsdcOf(receipt.logs, parties)
+          eth: yield* chain.use("eth", (client) => client.getBalance({ address: account.account }))
         },
         {
           paymaster: baseDeployment.gas.circlePaymaster!,
           paid: 9_000_000n,
           gas: taken,
           positive: true,
-          eth,
-          booked: null
+          eth
         }
       )
     }))
 
-  it.effect.skip(
-    "Circle's charge read from the operation's own logs (bug: Circle's paymaster takes its USDC in validation, " +
-      "before BeforeExecution, so the bundler's receipt logs hold only its refund and GasPolicy books usdc: null)",
-    () =>
-      Effect.gen(function*() {
-        const devnet = yield* Devnet
-        const account = yield* (yield* TestAccounts).make({ funds: { USDC: 100_000_000n } })
-        yield* account.send([{
-          to: baseDeployment.usdc,
-          data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [PAYEE, 0n] })
-        }])
+  it.effect("a USDC transfer with gas through Circle's paymaster: the cost booked is the USDC that left", () =>
+    Effect.gen(function*() {
+      const devnet = yield* Devnet
+      const account = yield* (yield* TestAccounts).make({ funds: { USDC: 100_000_000n } })
+      yield* account.send([{
+        to: baseDeployment.usdc,
+        data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [PAYEE, 0n] })
+      }])
 
-        const receipt = yield* account.send([{
-          to: baseDeployment.usdc,
-          data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [PAYEE, 1_000_000n] })
-        }], { gas: "circle" })
+      const receipt = yield* account.send([{
+        to: baseDeployment.usdc,
+        data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [PAYEE, 1_000_000n] })
+      }], { gas: "circle" })
 
-        const cost = operationCost({
-          decided: "usdc",
-          sponsorship: "none",
-          circleUsdc: circleUsdcOf(receipt.logs, {
-            usdc: baseDeployment.usdc,
-            paymaster: baseDeployment.gas.circlePaymaster!,
-            account: account.account
-          }),
-          included: {
-            actualGasUsed: receipt.actualGasUsed,
-            actualGasCost: receipt.actualGasCost,
-            effectiveGasPrice: receipt.receipt.effectiveGasPrice,
-            l1Fee: 0n,
-            operationBytes: 0,
-            bundleBytes: 0,
-            bundleGasUsed: receipt.receipt.gasUsed,
-            bundleOperationsGasUsed: receipt.actualGasUsed
-          }
-        })
-
-        assert.strictEqual(
-          cost.usdc,
-          99_000_000n - (yield* balanceOf(devnet.anvil, baseDeployment, account.account, "USDC"))
-        )
+      const cost = operationCost({
+        decided: "usdc",
+        sponsorship: "none",
+        circleUsdc: circleUsdcOf(receipt.receipt.logs, receipt.userOpHash, {
+          usdc: baseDeployment.usdc,
+          paymaster: baseDeployment.gas.circlePaymaster!,
+          account: account.account
+        }),
+        included: {
+          actualGasUsed: receipt.actualGasUsed,
+          actualGasCost: receipt.actualGasCost,
+          effectiveGasPrice: receipt.receipt.effectiveGasPrice,
+          l1Fee: 0n,
+          operationBytes: 0,
+          bundleBytes: 0,
+          bundleGasUsed: receipt.receipt.gasUsed,
+          bundleOperationsGasUsed: receipt.actualGasUsed
+        }
       })
-  )
+
+      assert.strictEqual(
+        cost.usdc,
+        99_000_000n - (yield* balanceOf(devnet.anvil, baseDeployment, account.account, "USDC"))
+      )
+    }))
 })

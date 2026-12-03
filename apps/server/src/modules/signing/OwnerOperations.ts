@@ -361,7 +361,6 @@ export class OwnerOperations extends Context.Service<OwnerOperations, {
           account: owner.account as Address,
           included: followed.included,
           bundle: followed.bundle,
-          logs: followed.receipt.logs,
           ethUsd: yield* ethPriceOrNull(chain)
         })
         yield* events.wake

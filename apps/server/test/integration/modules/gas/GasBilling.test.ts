@@ -67,8 +67,7 @@ layer(
           key: hash,
           account: address as Address,
           included: { ...INCLUDED, userOpHash: hash },
-          bundle: { gasUsed: 500_000n, operationsGasUsed: 600_000n },
-          logs: [],
+          bundle: { gasUsed: 500_000n, operationsGasUsed: 600_000n, logs: [] },
           ethUsd: 300_000_000_000n
         })
         const http = yield* TestHttp
@@ -109,8 +108,7 @@ layer(
           key: hash,
           account: address as Address,
           included: { ...INCLUDED, userOpHash: hash },
-          bundle: { gasUsed: 500_000n, operationsGasUsed: 600_000n },
-          logs: [],
+          bundle: { gasUsed: 500_000n, operationsGasUsed: 600_000n, logs: [] },
           ethUsd: 300_000_000_000n
         })
         yield* (yield* TestHttp).answer(SPONSORSHIPS, 200, {

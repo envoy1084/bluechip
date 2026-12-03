@@ -7,6 +7,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { encodeAbiParameters, encodeEventTopics, erc20Abi, type Log } from "viem"
+import { entryPoint07Abi } from "viem/account-abstraction"
 import { Analytics } from "../../../../src/modules/analytics/Analytics.ts"
 import { GasPolicy, sponsorshipConfig } from "../../../../src/modules/gas/GasPolicy.ts"
 import { Entitlements } from "../../../../src/modules/plans/Entitlements.ts"
@@ -33,8 +34,9 @@ const INCLUDED = {
   txHash: `0x${"cd".repeat(32)}`,
   blockNumber: 1n
 } as const
-const BUNDLE = { gasUsed: 500_000n, operationsGasUsed: 600_000n }
+const BUNDLE = { gasUsed: 500_000n, operationsGasUsed: 600_000n, logs: [] }
 const ETH_USD = 300_000_000_000n
+const ENTRY_POINT = "0x0000000071727De22E5E9d8BAf0edAc6f37da032"
 
 // `free`'s $2 month, a $500 day; Base's deployment, where Circle's paymaster takes USDC, and Alchemy sponsoring.
 layer(
@@ -160,7 +162,6 @@ layer(
           account: address as Address,
           included: { ...INCLUDED, userOpHash: hash },
           bundle: BUNDLE,
-          logs: [],
           ethUsd: ETH_USD
         })
         const setting = yield* gas.setting(userId)
@@ -189,7 +190,6 @@ layer(
           account: address as Address,
           included: { ...INCLUDED, userOpHash: hash },
           bundle: BUNDLE,
-          logs: [],
           ethUsd: ETH_USD
         }
 
@@ -216,22 +216,47 @@ layer(
           key: hash,
           account: address as Address,
           included: { ...INCLUDED, userOpHash: hash },
-          bundle: BUNDLE,
-          logs: [{
-            address: deploymentOf("local").usdc,
-            topics: encodeEventTopics({
-              abi: erc20Abi,
-              eventName: "Transfer",
-              args: { from: address, to: circle }
-            }) as Log["topics"],
-            data: encodeAbiParameters([{ type: "uint256" }], [61_200n]),
-            blockHash: null,
-            blockNumber: null,
-            logIndex: null,
-            transactionHash: null,
-            transactionIndex: null,
-            removed: false
-          }],
+          // Circle's charge in the bundle's validation, then the operation's run.
+          bundle: {
+            ...BUNDLE,
+            logs: [
+              {
+                address: deploymentOf("local").usdc,
+                topics: encodeEventTopics({
+                  abi: erc20Abi,
+                  eventName: "Transfer",
+                  args: { from: address, to: circle }
+                }) as Log["topics"],
+                data: encodeAbiParameters([{ type: "uint256" }], [61_200n])
+              },
+              {
+                address: ENTRY_POINT,
+                topics: encodeEventTopics({ abi: entryPoint07Abi, eventName: "BeforeExecution" }) as Log["topics"],
+                data: "0x" as const
+              },
+              {
+                address: ENTRY_POINT,
+                topics: encodeEventTopics({
+                  abi: entryPoint07Abi,
+                  eventName: "UserOperationEvent",
+                  args: { userOpHash: hash, sender: address, paymaster: circle }
+                }) as Log["topics"],
+                data: encodeAbiParameters([{ type: "uint256" }, { type: "bool" }, { type: "uint256" }, {
+                  type: "uint256"
+                }], [0n, true, 0n, 0n])
+              }
+            ].map((log, logIndex) =>
+              ({
+                ...log,
+                blockHash: null,
+                blockNumber: null,
+                logIndex,
+                transactionHash: null,
+                transactionIndex: null,
+                removed: false
+              }) as Log
+            )
+          },
           ethUsd: ETH_USD
         })
         const used = yield* (yield* Entitlements).used(userId, "gas.usdcUsd")
@@ -253,7 +278,6 @@ layer(
           account: address as Address,
           included: { ...INCLUDED, userOpHash: hash },
           bundle: BUNDLE,
-          logs: [],
           ethUsd: null
         })
         const setting = yield* gas.setting(userId)
@@ -276,7 +300,6 @@ layer(
           account: address as Address,
           included: { ...INCLUDED, userOpHash: hash },
           bundle: BUNDLE,
-          logs: [],
           ethUsd: ETH_USD
         })
 
@@ -298,7 +321,6 @@ layer(
           account: address as Address,
           included: { ...INCLUDED, userOpHash: hash },
           bundle: BUNDLE,
-          logs: [],
           ethUsd: null
         })
 
@@ -385,7 +407,6 @@ layer(
         account: address as Address,
         included: { ...INCLUDED, userOpHash: hash },
         bundle: BUNDLE,
-        logs: [],
         ethUsd: ETH_USD
       })
       const setting = yield* gas.setting(userId)
@@ -420,7 +441,6 @@ layer(
         account: address as Address,
         included: { ...INCLUDED, userOpHash: hash },
         bundle: BUNDLE,
-        logs: [],
         ethUsd: ETH_USD
       })
       const entitlements = yield* Entitlements

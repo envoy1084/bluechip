@@ -18,6 +18,7 @@ import {
   encodeAbiParameters,
   getAddress,
   type Hex,
+  type Log,
   parseAbi,
   parseAbiParameters,
   parseEventLogs,
@@ -30,10 +31,14 @@ import { ChainFacts } from "./ChainFacts.ts"
 
 type UserOperationIncluded = Extract<DomainEvent, { readonly _tag: "UserOperationIncluded" }>
 
-/** What a bundle's transaction used: its gas, and the sum of its operations' `actualGasUsed`. */
+/**
+ * What a bundle's transaction used: its gas, the sum of its operations' `actualGasUsed`, and its logs (every
+ * operation's, validation's too, where Circle's paymaster takes its charge).
+ */
 export interface BundleGas {
   readonly gasUsed: bigint
   readonly operationsGasUsed: bigint
+  readonly logs: ReadonlyArray<Log>
 }
 
 const packedOperation = parseAbiParameters(
@@ -131,7 +136,8 @@ export class Receipts extends Context.Service<Receipts, {
           receipt: toReceipt(operation),
           bundle: {
             gasUsed: receipt.gasUsed,
-            operationsGasUsed: bundled.reduce((total, log) => total + log.args.actualGasUsed, BigInt(0))
+            operationsGasUsed: bundled.reduce((total, log) => total + log.args.actualGasUsed, BigInt(0)),
+            logs: receipt.logs
           }
         }
       })
