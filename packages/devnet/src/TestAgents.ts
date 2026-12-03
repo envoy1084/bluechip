@@ -14,7 +14,6 @@ import { type Refusal, refusalFrom } from "@bluechip/chain/policies/Refusals"
 import { agentKey, agentSession, lockCalls, lockedGrant } from "@bluechip/chain/policies/Session"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import type { RouteToken } from "@bluechip/domain/trading/Route"
-import * as KernelAccount from "@namera-ai/sdk/accounts/KernelAccount"
 import * as Grant from "@namera-ai/sdk/Grant"
 import type * as Paymaster from "@namera-ai/sdk/infra/Paymaster"
 import * as Context from "effect/Context"
@@ -28,12 +27,12 @@ import {
   type UserOperationReceipt,
   type WebAuthnAccount
 } from "viem/account-abstraction"
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts"
+import { generatePrivateKey, type PrivateKeyAccount, privateKeyToAccount } from "viem/accounts"
 import { base } from "viem/chains"
 import { Devnet } from "./Devnet.ts"
 import { DevnetError } from "./DevnetError.ts"
 import { BASE_FEES } from "./Fees.ts"
-import { softwarePasskey } from "./Passkeys.ts"
+import { type GasPayment, type TestAccount, TestAccounts } from "./TestAccounts.ts"
 
 /**
  * A policy refused the agent's operation: in validation (the bundler dropped it) or in execution (it reverted).
@@ -53,16 +52,6 @@ export class AgentRefused extends Schema.TaggedError<AgentRefused>("@bluechip/de
 ) {}
 
 /**
- * How the agent's operation pays for gas: the account's ETH, or USDC through Circle's paymaster with the permit its
- * session allows.
- *
- * @stability unstable
- * @category models
- * @since 0.0.0
- */
-export type GasPayment = "eth" | "circle"
-
-/**
  * An agent with a locked session on a funded account. Experimental, as Namera's grants are.
  *
  * @stability experimental
@@ -72,6 +61,10 @@ export type GasPayment = "eth" | "circle"
 export interface TestAgent {
   readonly account: Address
   readonly owner: WebAuthnAccount
+  /** The account as its owner uses it, for the owner's operations (changing or removing the agent). */
+  readonly owners: TestAccount
+  /** The agent's session key. */
+  readonly key: PrivateKeyAccount
   /** The agent's key in its policies (`agentKey`). */
   readonly agent: Hex
   /** The lane its session is bound to. */
@@ -120,6 +113,7 @@ export class TestAgents extends Context.Service<TestAgents, {
       const devnet = yield* Devnet
       const deployment = yield* ChainDeployment
       const chain = yield* ChainClient
+      const accounts = yield* TestAccounts
       const client = createPublicClient({ chain: base, transport: http(devnet.rpcUrl) })
       const use = <A>(operation: string, f: () => Promise<A>) =>
         Effect.tryPromise({ try: f, catch: (cause) => new DevnetError({ operation, cause }) })
@@ -141,12 +135,9 @@ export class TestAgents extends Context.Service<TestAgents, {
         readonly funds?: Partial<Record<RouteToken, bigint>> | undefined
         readonly on?: TestAgent | undefined
       }) {
-        const owner = options.on?.owner ?? softwarePasskey()
-        const ownerAccount = yield* use("building the account", () => KernelAccount.from({ client, owner }))
-        if (options.on === undefined) yield* devnet.anvil.setBalance(ownerAccount.address, BigInt(10) ** BigInt(18))
-        for (const [token, amount] of Object.entries(options.funds ?? {})) {
-          yield* devnet.fund(ownerAccount.address, token as RouteToken, amount!)
-        }
+        const owners = options.on === undefined
+          ? yield* accounts.make({ funds: options.funds })
+          : options.on.owners
 
         // The owner's first operation deploys the account and locks the session, writing both configurations.
         const agent = agentKey(options.agentId ?? `agent_${crypto.randomUUID()}`)
@@ -159,16 +150,11 @@ export class TestAgents extends Context.Service<TestAgents, {
           signer: key.address,
           validUntil: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60
         })
-        const owners = bundlerFor(ownerAccount)
-        const locked = yield* use("locking the session", async () => {
-          const hash = await owners.sendUserOperation({ calls: [...lockCalls(session)] })
-          return await owners.waitForUserOperationReceipt({ hash, timeout: 30_000 })
-        })
-        if (!locked.success) {
-          return yield* new DevnetError({ operation: "locking the session", cause: locked.reason ?? "reverted" })
-        }
+        yield* owners.send(lockCalls(session)).pipe(
+          Effect.mapError((error) => new DevnetError({ operation: "locking the session", cause: error.cause }))
+        )
 
-        const grant = yield* lockedGrant(ownerAccount, session).pipe(
+        const grant = yield* lockedGrant(owners.smartAccount, session).pipe(
           Effect.provideService(ChainClient, chain),
           Effect.mapError((cause) => new DevnetError({ operation: "reading the grant", cause }))
         )
@@ -208,7 +194,7 @@ export class TestAgents extends Context.Service<TestAgents, {
             : refused(refusal)
         })
 
-        return { account: ownerAccount.address, owner, agent, lane, grant, signer, send }
+        return { account: owners.account, owner: owners.owner, owners, key, agent, lane, grant, signer, send }
       })
 
       return TestAgents.of({ make })

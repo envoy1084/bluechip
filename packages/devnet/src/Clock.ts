@@ -61,19 +61,20 @@ export interface ClockKeeper {
 }
 
 /**
- * Aligns `anvil`'s clock every `CLOCK_INTERVAL` for the scope. A check that fails (the node starting, restarting or
+ * Aligns `anvil`'s clock every `CLOCK_INTERVAL` for the scope, `secondsAhead` of the real one (behind it when
+ * negative: a fork kept at its block's time). A check that fails (the node starting, restarting or
  * stopping) is made again on the next one.
  *
  * @stability unstable
  * @category constructors
  * @since 0.0.0
  */
-export const keep = (anvil: Anvil["Service"]): Effect.Effect<ClockKeeper, never, Scope.Scope> =>
+export const keep = (anvil: Anvil["Service"], secondsAhead = 0): Effect.Effect<ClockKeeper, never, Scope.Scope> =>
   Effect.gen(function*() {
-    const secondsAhead = yield* Ref.make(0)
+    const ahead = yield* Ref.make(secondsAhead)
     // Every change to the clock, in order: a check reads the pending block, then sets the time, with nothing between.
     const changes = yield* Semaphore.make(1)
-    const align = Effect.flatMap(Ref.get(secondsAhead), (seconds) => alignClock(anvil, seconds))
+    const align = Effect.flatMap(Ref.get(ahead), (seconds) => alignClock(anvil, seconds))
 
     yield* Semaphore.withPermit(changes, Effect.ignore(align)).pipe(
       Effect.repeat(Schedule.spaced(CLOCK_INTERVAL)),
@@ -82,6 +83,6 @@ export const keep = (anvil: Anvil["Service"]): Effect.Effect<ClockKeeper, never,
     )
 
     return {
-      moveAhead: (seconds) => Semaphore.withPermit(changes, Effect.andThen(Ref.set(secondsAhead, seconds), align))
+      moveAhead: (seconds) => Semaphore.withPermit(changes, Effect.andThen(Ref.set(ahead, seconds), align))
     }
   })

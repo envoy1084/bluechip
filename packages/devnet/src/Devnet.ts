@@ -68,6 +68,17 @@ export const contextKey = "@bluechip/devnet/Devnet" as const
 export const stateKey = "@bluechip/devnet/Devnet/state" as const
 
 /**
+ * The Base block the fork suite forks at (`pnpm test:fork`): Thursday 3 December 2026, 18:49 UTC, while US markets
+ * traded, so Chainlink's stock prices are live at its time. The suite's KyberSwap route was built at it
+ * (`packages/chain/test-fork/fixtures/`): moving the block means recording that route again.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const FORK_BLOCK = BigInt(65_667_020)
+
+/**
  * The EntryPoint's `handleOps` of signed user operations, with the admin as beneficiary: a bundler's transaction.
  *
  * @stability unstable
@@ -92,38 +103,31 @@ const feedFor = (token: Exclude<RouteToken, "USDC">): Address => {
   return feed
 }
 
-// Restarts Alto with its clock `seconds` ahead of the real one: it checks an operation's validAfter against its own
-// `Date.now`, which a preload shifts. Node reads NODE_OPTIONS when Alto's process starts, so it is set only meanwhile.
+// Restarts Alto with its clock `seconds` off the real one.
 const restartAhead = (alto: Pick<Instance.Instance, "restart">, seconds: number) =>
   Effect.tryPromise({
-    try: async () => {
-      const shift = encodeURIComponent(`const now = Date.now; Date.now = () => now() + ${seconds * 1000};`)
-      const previous = process.env["NODE_OPTIONS"]
-      process.env["NODE_OPTIONS"] = [previous, `--import=data:text/javascript,${shift}`].filter(Boolean).join(" ")
-      try {
-        await alto.restart()
-      } finally {
-        if (previous === undefined) delete process.env["NODE_OPTIONS"]
-        else process.env["NODE_OPTIONS"] = previous
-      }
-    },
+    try: () => Instances.withAltoClock(seconds, () => alto.restart()),
     catch: (cause) => new DevnetError({ operation: "restarting Alto ahead", cause })
   })
 
-const make = Effect.fnUntraced(function*(rpcUrl: string, bundlerUrl: string) {
+// `secondsAhead` is where the chain's clock is kept from the real one: 0 for the devnet, behind it for a fork, whose
+// clock stays at its block's time (Base's own prices, as fresh as they were then).
+const make = Effect.fnUntraced(function*(rpcUrl: string, bundlerUrl: string, fork?: { readonly secondsAhead: number }) {
   const anvil = Anvil.make(rpcUrl)
   const now = () => Math.floor(Date.now() / 1000)
 
   // The captured state brings back the capture's clock and base fee: agents state the latest block's time and Namera
   // bounds their operations to its UTC day, which the bundler checks against the real clock. Its prices are as old
-  // as the capture, so every feed is marked as just updated.
-  if ((yield* anvil.latestTime) < now()) yield* anvil.setTime(now())
+  // as the capture, so every feed is marked as just updated. A fork's feeds are Chainlink's own: never touched.
+  if (fork === undefined && (yield* anvil.latestTime) < now()) yield* anvil.setTime(now())
   yield* anvil.request("anvil_setNextBlockBaseFeePerGas", [toHex(BASE_FEE_WEI)])
   yield* anvil.mine()
-  for (const feed of feedsOf(deployment)) yield* touchFeed(anvil, feed, now())
+  if (fork === undefined) {
+    for (const feed of feedsOf(deployment)) yield* touchFeed(anvil, feed, now())
+  }
   // Alto starts on its first request; let it start now, against the ready chain.
   yield* Anvil.make(bundlerUrl).request("eth_supportedEntryPoints")
-  const clock = yield* Clock.keep(anvil)
+  const clock = yield* Clock.keep(anvil, fork?.secondsAhead ?? 0)
 
   const devnet = Devnet.of({
     rpcUrl,
@@ -252,6 +256,35 @@ export class Devnet extends Context.Service<Devnet, {
     )
 
   /**
+   * A fork of Base of its own, for the scope: an Anvil forking Base through `forkUrl` at `forkBlock` from `state` (that
+   * fork with bluechip's contracts deployed, as `node scripts/bin.ts devnet fork` writes it), and an Alto on it, both
+   * with their clocks kept at the fork block's time, so Chainlink's prices stay as fresh as they were then. Everything
+   * on it is Base's: never set its feeds or move its pools (`setPrice`, `movePool`, `alignPools`, `setPoolDepth`), and
+   * fund only USDC, WETH and cbBTC (stocks are bought). `DevnetClock` moves it ahead of that time.
+   *
+   * @since 0.0.0
+   */
+  static readonly layerFork = (
+    options: { readonly forkUrl: string; readonly forkBlock: bigint; readonly state: string }
+  ) =>
+    Layer.effectContext(
+      Effect.gen(function*() {
+        const anvil = yield* Instances.start("Anvil", Instances.forkAnvil({ ...options, loadState: options.state }))
+        const behind = (yield* Anvil.make(anvil.url).latestTime) - Math.floor(Date.now() / 1000)
+        const alto = yield* Instances.start("Alto", Instances.alto(anvil.url), behind)
+        const { clock, devnet } = yield* make(anvil.url, alto.url, { secondsAhead: behind })
+
+        const moveAhead = Effect.fnUntraced(function*(seconds: number) {
+          yield* clock.moveAhead(behind + seconds)
+          yield* devnet.anvil.mine()
+          yield* restartAhead(alto, behind + seconds)
+        })
+
+        return Context.make(Devnet, devnet).pipe(Context.add(DevnetClock, DevnetClock.of({ moveAhead })))
+      }).pipe(Effect.orDie)
+    )
+
+  /**
    * The chain client (network `local`), its deployment (`ChainDeployment`, Base's) and `DevChain`'s controls, on the
    * devnet.
    *
@@ -263,6 +296,22 @@ export class Devnet extends Context.Service<Devnet, {
       return Layer.mergeAll(
         Layer.provideMerge(DevChain.layer, Layer.succeed(ChainClient, ChainClient.make("local", devnet.rpcUrl))),
         ChainDeployment.layerFor("local")
+      )
+    })
+  )
+
+  /**
+   * The chain client on a fork (network `base`: Base's catalog, fees to the treasury) and its deployment
+   * (`ChainDeployment`). `DevChain` is the devnet's alone.
+   *
+   * @since 0.0.0
+   */
+  static readonly layerChainBase = Layer.unwrap(
+    Effect.gen(function*() {
+      const devnet = yield* Devnet
+      return Layer.mergeAll(
+        Layer.succeed(ChainClient, ChainClient.make("base", devnet.rpcUrl)),
+        ChainDeployment.layerFor("base")
       )
     })
   )

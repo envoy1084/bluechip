@@ -44,16 +44,17 @@ export const alto = (rpcUrl: string): Instance.Instance =>
   })
 
 /**
- * Starts `instance` for the scope on a free port (prool's pool picks it), and stops it when the scope closes.
+ * Starts `instance` for the scope on a free port (prool's pool picks it), and stops it when the scope closes; Alto
+ * with its clock `altoClockSeconds` off the real one (`withAltoClock`).
  *
  * @internal
  */
-export const start = (name: string, instance: Instance.Instance) =>
+export const start = (name: string, instance: Instance.Instance, altoClockSeconds = 0) =>
   Effect.acquireRelease(
     Effect.tryPromise({
       try: async () => {
         const pool = Pool.define({ instance, limit: 1 })
-        return { pool, started: await pool.start(1) }
+        return { pool, started: await withAltoClock(altoClockSeconds, () => pool.start(1)) }
       },
       catch: (cause) => new DevnetError({ operation: `starting ${name}`, cause })
     }),
@@ -75,20 +76,44 @@ export const startOnPort = (name: string, instance: Instance.Instance) =>
   ).pipe(Effect.as(instance))
 
 /**
- * An Anvil fork of Base at `forkBlock`, on Base's hardfork, for the capture to read from.
+ * An Anvil fork of Base at `forkBlock`, on Base's hardfork: for the capture to read from (on `port`), or, from a state
+ * deployed on such a fork (`loadState`) and at Base's fees, for the fork suite.
  *
  * @internal
  */
 export const forkAnvil = (
-  options: { readonly forkUrl: string; readonly forkBlock: bigint; readonly port: number }
+  options: {
+    readonly forkUrl: string
+    readonly forkBlock: bigint
+    readonly port?: number | undefined
+    readonly loadState?: string | undefined
+  }
 ): Instance.Instance =>
   Instance.anvil({
     forkUrl: options.forkUrl,
     forkBlockNumber: options.forkBlock,
     hardfork: HARDFORK as never,
     chainId: 8453,
-    port: options.port
+    ...(options.port === undefined ? {} : { port: options.port }),
+    ...(options.loadState === undefined ? {} : { loadState: options.loadState, blockBaseFeePerGas: BASE_FEE_WEI })
   })
+
+/**
+ * Runs `start` (which starts Alto's process) with Alto's clock `seconds` off the real one: it checks an operation's
+ * validAfter and validUntil against its own `Date.now`, which a preload shifts. Node reads NODE_OPTIONS when Alto's
+ * process starts, so it is set only meanwhile.
+ *
+ * @internal
+ */
+export const withAltoClock = <A>(seconds: number, start: () => Promise<A>): Promise<A> => {
+  const shift = encodeURIComponent(`const now = Date.now; Date.now = () => now() + ${seconds * 1000};`)
+  const previous = process.env["NODE_OPTIONS"]
+  process.env["NODE_OPTIONS"] = [previous, `--import=data:text/javascript,${shift}`].filter(Boolean).join(" ")
+  return start().finally(() => {
+    if (previous === undefined) delete process.env["NODE_OPTIONS"]
+    else process.env["NODE_OPTIONS"] = previous
+  })
+}
 
 /**
  * A bare Anvil on Base's hardfork, whose B20 activations `admin` may make, for the capture to build on.
