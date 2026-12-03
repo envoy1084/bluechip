@@ -611,15 +611,21 @@ deployment lists its contract versions by label (`Deployment.contracts`: `curren
 
 **Moving agents to new contracts.** The guard and its plug-ins are immutable, so a new version is new addresses (a
 `versions` entry, then `current`), and an agent moves only when its owner signs a new session: its next change or
-renewal compiles against `current`, swapping the guard in both slots. Until then the agent reports
-`upgrade: { from, to }` and the change review says "Moves it to the latest rules engine". From `v0` on, the contracts
-carry an agent's ledgers to the release it moves to: the configuration's `carry` (never packed) names the release it
-leaves (its guard, hook and which of its rule sets fills which), and when the execution slot is configured the new
-guard takes today's cash from the old one (`IGuardLedger.spent`) and each rule set its ledgers (`IRuleSet.carry`: the
-slippage budget decayed to now, each token's units today), keeping the larger (an answer past a ledger's 128 bits counts
-as the most it holds), so a hostile or wrong source only makes the agent stricter. The server doesn't send a carry yet: until it does, a move waits for the next UTC day once the
-agent has spent today (`Conflict` `upgradeWaitsForTomorrow`, checked when the change or renewal is prepared and again
-when it is sent). Sessions on contracts before `v0` are never moved.
+renewal compiles against `current`, swapping the guard in both slots (a change removes the old guard's policies and adds
+the new ones on the same permission; a renewal locks the new session and revokes the old one, in one operation, so the
+agent never has two guards to spend on). Until then the agent reports `upgrade: { from, to }`, the agents page offers
+"A newer rules engine is available" (`POST /api/agents/upgrade`, `AgentUpgrades`: every active agent behind, up to
+`MAX_AGENTS_UPGRADED`, its rules, key and end unchanged, in one owner operation for one Face ID, never counted against
+`sessions.installsPerMonth`), and the change review says "Moves it to the latest rules engine". The contracts carry an
+agent's ledgers to the release it moves to: the configuration's `carry` (never packed) names the release it leaves
+(its guard, hook and which of its rule sets fills which), and when the execution slot is configured the new guard takes
+today's cash from the old one (`IGuardLedger.spent`) and each rule set its ledgers (`IRuleSet.carry`: the slippage
+budget decayed to now, each token's units today), keeping the larger (an answer past a ledger's 128 bits counts as the
+most it holds), so a hostile or wrong source only makes the agent stricter. The server records the release a session
+moved its agent from (`agent_sessions.moved_from_*`, `SessionContracts.movedFrom`, set by `nextContracts`), and every
+later session on the same release keeps it, so its policies compile exactly as installed (Namera removes a policy only
+by an exact match) and carrying again only keeps the larger. A move lands as the agent's change (`AgentChanged`), and
+counts `bluechip.agents.moved` and `agent_moved`. Sessions on contracts before `v0` are never moved.
 
 To add a policy:
 
@@ -785,21 +791,21 @@ only look.
 Where each limit is checked (`ENTITLEMENTS` in `packages/domain/src/plans/Entitlements.ts` lists them all, with the free
 plan's values):
 
-| Limit                       | Checked in                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `agents.max`                | `AgentStore.create`, in its transaction                                                       |
-| `automations.maxActive`     | `Automations.create` and `resume`                                                             |
-| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)         |
-| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip      |
-| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                         |
-| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals |
-| `exports.perMonth`          | `Exports.create`                                                                              |
-| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                             |
-| `assistant.usdPerDay`       | `Budgets`                                                                                     |
-| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)            |
-| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                |
-| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                           |
-| `history.chatRetentionDays` | `History`: older chats are deleted                                                            |
+| Limit                       | Checked in                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `agents.max`                | `AgentStore.create`, in its transaction                                                                  |
+| `automations.maxActive`     | `Automations.create` and `resume`                                                                        |
+| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)                    |
+| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip                 |
+| `intents.agentPerDay`       | `Intents.create`, for agents' intents                                                                    |
+| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals or updates |
+| `exports.perMonth`          | `Exports.create`                                                                                         |
+| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                                        |
+| `assistant.usdPerDay`       | `Budgets`                                                                                                |
+| `assistant.turnsPerDay`     | `Assistant.run`, before the message is stored (`assistant.turns`, one per message)                       |
+| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                           |
+| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                                      |
+| `history.chatRetentionDays` | `History`: older chats are deleted                                                                       |
 
 Your own trades are never metered. A refusal reaches the person as one notice wherever it was refused
 (`LimitNotice`, worded in `apps/web/src/lib/limitWords.ts`), and a trade it stops is a `Limited` decision, never a

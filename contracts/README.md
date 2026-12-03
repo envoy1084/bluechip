@@ -6,6 +6,8 @@ at the same address on every chain (`script/config/Contracts.sol`), labelled `v0
 | Contract              | What it does                                                                                                                      |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `TradeGuard`          | An agent's limits, in both of its session's slots: reads each leg, measures what moved, runs its rules                            |
+| `AgentConfigs`        | The guard's module at configure time: checks an agent's configuration against its catalog and stores it, content-addressed        |
+| `Pricing`             | The guard's module after the calls: the sequencer, cash's price and the quotes an operation's outcome needs                       |
 | `Catalogs`            | Publishes a chain's catalog (cash, stocks with their feeds, venues), content-addressed                                            |
 | `venues/`             | Adapters reading a leg: `SlipstreamVenue` (Aerodrome pools and paths), `KyberVenue`, `ZeroExVenue`                                |
 | `rules/StandardRules` | The rules: most at once, fair price, max in one stock, cash reserve, stop-loss floor, target mix, weekly loss limit, share limits |
@@ -14,7 +16,8 @@ at the same address on every chain (`script/config/Contracts.sol`), labelled `v0
 | `paper/`              | Paper money's exchange, feeds and tokens on Base Sepolia                                                                          |
 
 `TradeGuard` has no owner and no admin key; everything that varies is a plug-in it reads, pinned by address in what the
-account's owner signs. How it works and how to add a venue, a price source, a stock or a rule:
+account's owner signs. A new release is new addresses: an agent moves to it when its owner signs a change, carrying
+the old guard's day and its rules' ledgers over (the larger of each). How it works and how to add a venue, a price source, a stock or a rule:
 [AGENTS.md](../AGENTS.md#the-contracts).
 
 ```sh
