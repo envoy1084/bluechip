@@ -79,7 +79,7 @@ export function NotificationBell() {
           (
             <span
               data-testid="notification-badge"
-              className="absolute -top-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-blue px-[5px] text-caption-sm font-semibold text-white tabular-nums ring-2 ring-canvas"
+              className="absolute -top-1 left-[calc(50%+2px)] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-blue px-[5px] text-caption-sm font-semibold text-white tabular-nums ring-2 ring-canvas"
             >
               {count > 99 ? "99+" : count}
             </span>
