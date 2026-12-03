@@ -40,6 +40,9 @@ library Contracts {
     /// @notice Namera's Smart Sessions, at the same address on every network: the only caller `RecoveryDelayPolicy`
     /// lets consume a recovery request.
     address internal constant SMART_SESSION = 0x32651a86C9da0C494f6DE9F0A681c5f083f999f4;
+    /// @notice Namera's `SessionHook`, at the same address on every network: the only hook an agent's configuration may
+    /// name.
+    address internal constant SESSION_HOOK = 0xC4a0D4dB5F4f51E19F4D164389Dbdd35c9743519;
 
     Vm private constant VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
@@ -57,7 +60,9 @@ library Contracts {
             ContractSpec("bluechip.agent-configs.v0", "AgentConfigs.sol:AgentConfigs", abi.encode(addressOf(specs[0])));
         specs[2] = ContractSpec("bluechip.pricing.v0", "Pricing.sol:Pricing", "");
         specs[3] = ContractSpec(
-            "bluechip.trade-guard.v0", "TradeGuard.sol:TradeGuard", abi.encode(addressOf(specs[1]), addressOf(specs[2]))
+            "bluechip.trade-guard.v0",
+            "TradeGuard.sol:TradeGuard",
+            abi.encode(addressOf(specs[1]), addressOf(specs[2]), SESSION_HOOK)
         );
         specs[4] = ContractSpec("bluechip.standard-rules.v0", "StandardRules.sol:StandardRules", "");
         specs[5] = ContractSpec("bluechip.slipstream-venue.v0", "SlipstreamVenue.sol:SlipstreamVenue", "");

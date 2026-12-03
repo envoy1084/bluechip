@@ -71,6 +71,9 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
     IAgentConfigs public immutable CONFIGS;
     /// @notice What reads the prices an operation's moves are valued at.
     IPricing public immutable PRICING;
+    /// @notice Namera's `SessionHook`, the only hook a configuration may name: the execution slot a session's
+    /// validation looks for is the one it configured, so another address can't configure it and lend the checks.
+    address public immutable SESSION_HOOK;
 
     /// @notice Cash left the account and no asset moved: a route paid someone else.
     error CashWithoutAsset();
@@ -83,12 +86,15 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
     error OverFee();
     /// @notice A move names a rule set to fill that the agent's configuration doesn't list.
     error NotTheAgentsRuleSet(address ruleSet);
+    /// @notice A configuration names a hook other than `SESSION_HOOK`.
+    error UnknownHook(address hook);
 
     // Deployed only by `contracts deploy`, with its modules' addresses, the same on every network.
     // forge-lint: disable-next-line(missing-zero-check)
-    constructor(IAgentConfigs configs, IPricing pricing) {
+    constructor(IAgentConfigs configs, IPricing pricing, address sessionHook) {
         CONFIGS = configs;
         PRICING = pricing;
+        SESSION_HOOK = sessionHook;
     }
 
     /// @inheritdoc IPolicy
@@ -112,7 +118,8 @@ contract TradeGuard is IUserOpPolicy, IExecutionPolicy, IGuardLedger {
 
         // The execution slot carries an agent moving from an earlier release.
         bytes memory config = ConfigStore.load(pointer);
-        if (msg.sender == AgentConfig.hook(config)) {
+        if (AgentConfig.hook(config) != SESSION_HOOK) revert UnknownHook(AgentConfig.hook(config));
+        if (msg.sender == SESSION_HOOK) {
             AgentConfig.Carry memory carry = CONFIGS.carryOf(initData);
             bytes32 key = PolicyStorage.configKey(AgentConfig.agent(config), msg.sender);
             if (carry.fromGuard != address(0)) _carry(config, key, account, carry);

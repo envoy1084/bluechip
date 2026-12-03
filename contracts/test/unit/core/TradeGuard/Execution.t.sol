@@ -76,6 +76,22 @@ contract ExecutionTest is GuardTest {
         post(context);
     }
 
+    /// @dev Bytes after the approval's two words, which the token's decoder ignores, still make it an approval.
+    function test_anAllowanceLeftByAPaddedApprovalIsRefused() public {
+        UserOpCalls.Call[] memory calls = buy(address(stocks[0]), 100e6, 1e8);
+        calls[0].data = abi.encodePacked(abi.encodeCall(usdc.approve, (address(router), 150e6)), uint256(0));
+
+        bytes memory context = pre(calls);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                Allowances.AllowanceLeft.selector,
+                address(usdc),
+                abi.encodeWithSelector(usdc.allowance.selector, account, address(router))
+            )
+        );
+        post(context);
+    }
+
     function test_cashLeavingWithNothingBackIsRefused() public {
         UserOpCalls.Call[] memory calls = new UserOpCalls.Call[](1);
         calls[0] = UserOpCalls.Call(address(usdc), 0, abi.encodeCall(usdc.transfer, (makeAddr("someone"), 1e6)));

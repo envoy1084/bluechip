@@ -38,7 +38,7 @@ library Value {
 
         // Cash is judged as an asset is: a move of it on a price past the paused age is refused, one past the live age
         // (or in a closed market) is paused. Unpriced cash is a dollar now, never either.
-        if (input.cashAfter != input.cashBefore) {
+        if (input.cashMoved) {
             _judgeAge(input, input.cashToken, input.cashUpdatedAt, input.cashOpen, outcome);
         }
 
@@ -77,13 +77,15 @@ library Value {
         outcome.traded = valueIn > valueOut ? valueIn : valueOut;
     }
 
-    /// @dev A moved price's age: past the paused age nothing trades on it; past the live age, or with its market closed,
+    /// @dev A moved price's age: dated after now, or past the paused age, nothing trades on it; past the live age, or with its market closed,
     /// it is paused, which the agent may trade on only when it says so.
     function _judgeAge(Moves.Input memory input, address token, uint256 updatedAt, bool open, Outcome memory outcome)
         private
         pure
     {
-        uint256 age = input.time > updatedAt ? input.time - updatedAt : 0;
+        // A price dated after now is no price: a source can't make itself fresh by reporting the future.
+        if (updatedAt > input.time) revert PricesStale(token);
+        uint256 age = input.time - updatedAt;
         if (age > input.prices.pausedAge) revert PricesStale(token);
         if (!open || age > input.prices.liveAge) {
             if (!input.prices.tradeWhilePaused) revert PausedTradingOff(token);

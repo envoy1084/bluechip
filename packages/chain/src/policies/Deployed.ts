@@ -977,7 +977,7 @@ export const standardRulesAbi = [
  * @category contracts
  * @since 0.0.0
  */
-export const tradeGuard: Address = "0xA23A416F5d7FB6af3b67B517f683f0A1b8c86143"
+export const tradeGuard: Address = "0x51438Fac3DE15641F92178464bb18FDC08854B42"
 
 /**
  * `TradeGuard`'s ABI.
@@ -993,7 +993,7 @@ export const tradeGuardAbi = [
       "name": "pricing",
       "type": "address",
       "internalType": "contract IPricing"
-    }],
+    }, { "name": "sessionHook", "type": "address", "internalType": "address" }],
     "stateMutability": "nonpayable"
   },
   {
@@ -1036,6 +1036,13 @@ export const tradeGuardAbi = [
     "name": "PRICING",
     "inputs": [],
     "outputs": [{ "name": "", "type": "address", "internalType": "contract IPricing" }],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "SESSION_HOOK",
+    "inputs": [],
+    "outputs": [{ "name": "", "type": "address", "internalType": "address" }],
     "stateMutability": "view"
   },
   {
@@ -1181,6 +1188,11 @@ export const tradeGuardAbi = [
     "type": "error",
     "name": "ReadFailed",
     "inputs": [{ "name": "target", "type": "address", "internalType": "address" }]
+  },
+  {
+    "type": "error",
+    "name": "UnknownHook",
+    "inputs": [{ "name": "hook", "type": "address", "internalType": "address" }]
   },
   {
     "type": "error",

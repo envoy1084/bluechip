@@ -40,6 +40,7 @@ library Moves {
         address cashToken;
         uint256 cashUpdatedAt;
         bool cashOpen;
+        bool cashMoved;
     }
 
     /// @notice An asset moved that the agent may not trade.
@@ -82,6 +83,8 @@ library Moves {
         input.portfolio = AgentConfig.scope(config) == AgentConfig.PORTFOLIO;
         input.cashBefore = _word(balancesBefore, 0);
         input.cashAfter = TokenReads.balanceOf(header.cash.token, account);
+        // Measured before the guard adds a fee back: a switch that pays one moves cash too.
+        input.cashMoved = input.cashAfter != input.cashBefore;
         input.cashDecimals = header.cash.decimals;
         input.cashToken = header.cash.token;
         input.time = block.timestamp;

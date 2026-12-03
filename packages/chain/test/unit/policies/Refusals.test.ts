@@ -36,6 +36,7 @@ describe("refusalOf", () => {
       "NotTheAgentsRuleSet",
       "SalesUnbounded",
       "TooManyEntries",
+      "UnknownHook",
       "UnsupportedCallType",
       "UnsupportedVersion"
     ]

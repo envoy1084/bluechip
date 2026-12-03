@@ -87,7 +87,7 @@ abstract contract AccountTest is Test {
 
     function deployContracts() internal {
         catalogs = new Catalogs();
-        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing(), Base.SESSION_HOOK);
         rules = new StandardRules();
         slipstream = new SlipstreamVenue();
         kyber = new KyberVenue();

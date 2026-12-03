@@ -692,7 +692,8 @@ are raw in each token's decimals.
 What the guard keeps whatever an adapter or rule set says: each session runs it after its calls too (validation finds
 this session's own execution slot, `SessionHook`'s `keccak256(abi.encode(id, index))`, holding the same configuration,
 so no session runs the guard's validation without its checks after the calls, and another session of the agent can't
-lend them); every operation
+lend them; the hook is `SessionHook`'s address, fixed in the guard's constructor, and a configuration naming another
+is refused); every operation
 is a batch that reverts as a whole when a call fails; legs' amounts that would overflow fail validation rather than
 revert it; a setup touches the agent's tokens only to approve the leg's input, never calls the agent's rule sets, its
 catalog's fee schedule or its price sources (those are updated only by the operation's leading calls), and every

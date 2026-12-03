@@ -171,6 +171,23 @@ contract JudgeTest is Test {
         judge.value(i, true);
     }
 
+    /// @dev A switch paying a fee: cash moved by the fee alone, which `measure` adds back, so its price still counts.
+    function test_cashOnlyAFeeMovedIsStillJudged() public {
+        Moves.Input memory i = input(1000e6, 1000e6, 1e8, 1e8);
+        (i.cashToken, i.cashMoved, i.cashUpdatedAt) = (CASH, true, NOW - 80 hours - 1);
+
+        vm.expectRevert(abi.encodeWithSelector(Value.PricesStale.selector, CASH));
+        judge.value(i, true);
+    }
+
+    function test_aPriceDatedInTheFutureIsStale() public {
+        Moves.Input memory i = input(1000e6, 900e6, 0, 1e8);
+        (i.cashToken, i.cashUpdatedAt) = (CASH, NOW + 1);
+
+        vm.expectRevert(abi.encodeWithSelector(Value.PricesStale.selector, CASH));
+        judge.value(i, true);
+    }
+
     /// @dev A switch moves no cash: its price adds nothing to what was lost or traded, however old.
     function test_unmovedCashIsValuedAtItsLastPriceHoweverOld() public view {
         Moves.Input memory i = input(1000e6, 1000e6, 1e8, 1e8);
@@ -295,6 +312,7 @@ contract JudgeTest is Test {
         i.prices = AgentConfig.Prices(true, 26 hours, 80 hours);
         i.cashBefore = cashBefore;
         i.cashAfter = cashAfter;
+        i.cashMoved = cashAfter != cashBefore;
         i.cashDecimals = 6;
         i.cashPrice = 1e18;
         (i.cashUpdatedAt, i.cashOpen) = (NOW, true);

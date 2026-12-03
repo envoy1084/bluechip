@@ -32,9 +32,10 @@ library ApproveCalls {
             && uint256(bytes32(data[4:36])) == uint256(uint160(spender)) && uint256(bytes32(data[36:68])) == amount;
     }
 
-    /// @notice Whether `data` is an `approve` call: what the guard checks wherever it appears.
+    /// @notice Whether `data` is an `approve` call: what the guard checks wherever it appears. Read by its selector, so
+    /// bytes after the two words (which a token's decoder ignores) don't make it something else.
     function isApprove(bytes memory data) internal pure returns (bool) {
-        if (data.length != LENGTH) return false;
+        if (data.length < LENGTH) return false;
         bytes4 selector;
         assembly ("memory-safe") {
             selector := mload(add(data, 0x20))

@@ -79,7 +79,7 @@ abstract contract GuardTest is Test {
         catalogs = new Catalogs();
         configs = new AgentConfigs(catalogs);
         pricing = new Pricing();
-        guard = new TradeGuard(configs, pricing);
+        guard = new TradeGuard(configs, pricing, hook);
         rules = new StandardRules();
         slipstream = new SlipstreamVenue();
         kyber = new KyberVenue();

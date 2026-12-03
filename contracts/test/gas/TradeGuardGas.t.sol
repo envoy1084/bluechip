@@ -36,7 +36,7 @@ contract TradeGuardGasTest is Test {
     bytes32 internal constant SESSION = keccak256("session");
 
     Catalogs internal catalogs = new Catalogs();
-    TradeGuard internal guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
+    TradeGuard internal guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing(), makeAddr("account"));
     StandardRules internal rules = new StandardRules();
     TestRouter internal swapRouter = new TestRouter();
     TestToken internal usdc = new TestToken("USDC", 6);
@@ -217,7 +217,7 @@ contract ValidationGasTest is Test {
     address internal constant SMART_SESSIONS = 0x32651a86C9da0C494f6DE9F0A681c5f083f999f4;
 
     Catalogs internal catalogs = new Catalogs();
-    TradeGuard internal guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
+    TradeGuard internal guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing(), makeAddr("hook"));
     address internal account = makeAddr("account");
     address internal constant TREASURY = address(0x7ea5);
 

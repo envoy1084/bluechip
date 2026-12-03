@@ -3,6 +3,7 @@ pragma solidity 0.8.38;
 
 import {PolicyStorage} from "namera/policies/lib/PolicyStorage.sol";
 
+import {TradeGuard} from "../../src/core/TradeGuard.sol";
 import {AgentConfig} from "../../src/core/libraries/AgentConfig.sol";
 import {LegTest} from "../utils/LegTest.sol";
 import {Rules} from "../utils/Rules.sol";
@@ -36,6 +37,8 @@ contract TradeGuardInvariantTest is LegTest {
             expiry: EXPIRY
         });
         recorder = new TestOutcomeRecorder();
+        // The handler runs the checks after the calls, so the guard is built again with it as the hook.
+        guard = new TradeGuard(configs, pricing, vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1));
         handler = new GuardHandler(guard, router, usdc, [stocks[0], stocks[1]], SESSION, parts, treasury, recorder);
         AgentConfig.Init memory init = agent(LAX);
         init.hook = address(handler);

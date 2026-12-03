@@ -36,7 +36,7 @@ contract CarryTest is GuardTest {
 
     function setUp() public override {
         super.setUp();
-        next = new TradeGuard(configs, pricing);
+        next = new TradeGuard(configs, pricing, hook);
         nextRules = new StandardRules();
         key = PolicyStorage.configKey(AGENT, hook);
         configure(withUnits(trader()));

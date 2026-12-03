@@ -41,9 +41,10 @@ abstract contract BaseForkTest is Test {
     StandardRules internal rules;
     address internal catalog;
 
-    function setUpGuard() internal {
+    /// @dev `hook` is the runner, which runs the guard's checks after the calls itself.
+    function setUpGuard(address hook) internal {
         Catalogs catalogs = new Catalogs();
-        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing(), hook);
         rules = new StandardRules();
         Agents.Adapters memory adapters =
             Agents.Adapters(address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue()));
@@ -83,7 +84,7 @@ contract TradeGuardForkTest is BaseForkTest {
         runner.run(TradeGuard(address(0)), 0, buyCalls(address(runner), Base.NVDA, 2000e6));
         runner.run(TradeGuard(address(0)), 0, buyCalls(address(runner), Base.AAPL, 2000e6));
 
-        setUpGuard();
+        setUpGuard(address(runner));
         runner.configure(guard, STOCK_PICKER, abi.encode(stockPicker()));
         runner.configure(guard, TRADER, abi.encode(trader()));
         runner.run(guard, STOCK_PICKER, buyCalls(address(runner), Base.NVDA, 100e6));
@@ -165,7 +166,7 @@ abstract contract AggregatorForkTest is BaseForkTest {
         deployCodeTo("GuardRunner.sol:GuardRunner", address(runner));
         fund(address(runner), 510e6);
 
-        setUpGuard();
+        setUpGuard(address(runner));
         runner.configure(guard, TRADER, abi.encode(BaseStocks.trader(catalog, address(rules), address(runner))));
         // Steady state, as the other measurements: the ledgers written once, by a small MetaDEX buy at a small loss.
         runner.run(guard, TRADER, buyCalls(address(runner), Base.NVDA, 10e6));

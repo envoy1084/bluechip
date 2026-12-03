@@ -47,7 +47,8 @@ contract ContractsTest is Test {
     function test_noContractTakesANetworksAddress() public view {
         ContractSpec[] memory specs = Contracts.all();
         bytes32 catalogs = keccak256(abi.encode(Contracts.addressOf(specs[0])));
-        bytes32 modules = keccak256(abi.encode(Contracts.addressOf(specs[1]), Contracts.addressOf(specs[2])));
+        bytes32 modules =
+            keccak256(abi.encode(Contracts.addressOf(specs[1]), Contracts.addressOf(specs[2]), Contracts.SESSION_HOOK));
         bytes32 smartSessions = keccak256(abi.encode(Contracts.SMART_SESSION));
         for (uint256 i = 0; i < specs.length; ++i) {
             bytes32 args = keccak256(specs[i].args);

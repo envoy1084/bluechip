@@ -24,6 +24,16 @@ contract ConfigureTest is GuardTest {
         assertEq(guard.configOf(EXECUTION, hook, account), validation, "the same data contract for both");
     }
 
+    /// @dev Only `SessionHook` runs the checks after the calls, so a configuration naming another hook is refused.
+    function test_aConfigurationNamingAnotherHookIsRefused() public {
+        AgentConfig.Init memory init = trader();
+        init.hook = makeAddr("another hook");
+
+        vm.expectRevert(abi.encodeWithSelector(TradeGuard.UnknownHook.selector, init.hook));
+        vm.prank(SMART_SESSIONS);
+        guard.initializeWithMultiplexer(account, SESSION, abi.encode(init));
+    }
+
     function test_theGuardIsBothKindsOfPolicy() public view {
         assertTrue(guard.supportsInterface(type(IUserOpPolicy).interfaceId), "user operation policy");
         assertTrue(guard.supportsInterface(type(IExecutionPolicy).interfaceId), "execution policy");

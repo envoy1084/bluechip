@@ -45,7 +45,7 @@ contract PaperTradesTest is PaperTest {
         MintableToken(stock(AAPL)).mint(address(account), 2e8);
 
         Catalogs catalogs = new Catalogs();
-        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing());
+        guard = new TradeGuard(new AgentConfigs(catalogs), new Pricing(), address(account));
         rules = new StandardRules();
         address[3] memory adapters =
             [address(new SlipstreamVenue()), address(new KyberVenue()), address(new ZeroExVenue())];
