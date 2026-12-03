@@ -94,7 +94,8 @@ export class AssistantModels extends Context.Service<AssistantModels, {
   /**
    * Anthropic with `ANTHROPIC_API_KEY`: `ASSISTANT_MODEL` (default `claude-sonnet-5-5`) for conversations and memory
    * notes, `ASSISTANT_SMALL_MODEL` (default `claude-haiku-5-5`) for titles. Requests cache everything up to the newest
-   * message (tools, system prompt and history), so each round of a turn reads the rest from the cache. Reaches
+   * message (tools, system prompt and history) for an hour, so each round of a turn, and the user's next message
+   * after a pause, reads the rest from the cache. Reaches
    * Anthropic with the `HttpClient` it is given (tests answer in process).
    */
   static readonly layerNoDeps = Layer.unwrap(Effect.gen(function*() {
@@ -122,7 +123,7 @@ export class AssistantModels extends Context.Service<AssistantModels, {
           id: conversation,
           layer: model(conversation, {
             max_tokens: 8000,
-            cache_control: { type: "ephemeral" },
+            cache_control: { type: "ephemeral", ttl: "1h" },
             output_config: { effort: "medium" }
           })
         },
@@ -135,7 +136,7 @@ export class AssistantModels extends Context.Service<AssistantModels, {
             id: small,
             layer: model(small, {
               max_tokens: 8000,
-              cache_control: { type: "ephemeral" },
+              cache_control: { type: "ephemeral", ttl: "1h" },
               output_config: { effort: "medium" }
             })
           },
@@ -143,7 +144,7 @@ export class AssistantModels extends Context.Service<AssistantModels, {
             id: best,
             layer: model(best, {
               max_tokens: 8000,
-              cache_control: { type: "ephemeral" },
+              cache_control: { type: "ephemeral", ttl: "1h" },
               output_config: { effort: "medium" }
             })
           }

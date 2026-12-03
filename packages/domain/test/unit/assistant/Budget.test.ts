@@ -26,19 +26,24 @@ describe("estimatedUsage", () => {
 describe("costMicros", () => {
   it.each([
     {
+      name: "Opus 5.5, a million of each kind",
+      model: "claude-opus-5-5",
+      expected: 4_000_000 + 20_000_000 + 200_000 + 8_000_000
+    },
+    {
       name: "Sonnet 5.5, a million of each kind",
       model: "claude-sonnet-5-5",
-      expected: 2_000_000 + 10_000_000 + 100_000 + 2_500_000
+      expected: 2_000_000 + 10_000_000 + 100_000 + 4_000_000
     },
     {
       name: "Haiku 5.5, a million of each kind",
       model: "claude-haiku-5-5",
-      expected: 100_000 + 500_000 + 10_000 + 125_000
+      expected: 100_000 + 500_000 + 10_000 + 200_000
     },
     {
-      name: "a model it doesn't know, charged as Sonnet 5.5",
+      name: "a model it doesn't know, charged as Opus 5.5",
       model: "claude-unknown",
-      expected: 2_000_000 + 10_000_000 + 100_000 + 2_500_000
+      expected: 4_000_000 + 20_000_000 + 200_000 + 8_000_000
     }
   ])("$name", ({ expected, model }) => {
     const usage = {
