@@ -1,5 +1,6 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { readPrices } from "@bluechip/chain/market/Prices"
+import { APP_DECIMALS, scale } from "@bluechip/chain/Units"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Price } from "@bluechip/domain/market/Units"
 import { type FeedAnswer, feedUpdates } from "@bluechip/domain/paper/FeedUpdates"
@@ -59,11 +60,15 @@ export const PaperFeeds = Singleton.make(
       }
       if (updates.length === 0) return yield* count(PaperFeedPushes, { outcome: "skipped", feeds: "0" })
 
-      const stocks = new Map(chain.deployment.stocks.map((stock) => [stock.symbol, stock.feed]))
+      // Paper's feeds are Chainlink-shaped, each answer at its feed's decimals.
+      const stocks = new Map(chain.deployment.stocks.map((stock) => [stock.symbol, stock.price]))
       const hash = yield* operator.pushFeeds(
         updates.flatMap((update) => {
-          const feed = stocks.get(update.symbol)
-          return feed === undefined ? [] : [{ feed, answer: update.answer }]
+          const price = stocks.get(update.symbol)
+          return price === undefined || !("chainlink" in price) ? [] : [{
+            feed: price.chainlink,
+            answer: scale(update.answer, APP_DECIMALS.price, price.decimals, "down")
+          }]
         })
       )
       yield* Effect.logDebug("Paper feeds written", { symbols: updates.map((update) => update.symbol), hash })

@@ -5,7 +5,8 @@ import { callBundler } from "@bluechip/chain/ChainTelemetry"
 import { baseFees } from "@bluechip/chain/gas/Fees"
 import { routeCalls } from "@bluechip/chain/market/Calls"
 import { shapeOf } from "@bluechip/chain/market/Candidates"
-import { MAX_LEGS } from "@bluechip/chain/policies/AgentConfig"
+import { priceUpdateCalls, sourcedStocks } from "@bluechip/chain/market/Prices"
+import { agentAssets, MAX_LEGS } from "@bluechip/chain/policies/AgentConfig"
 import { simulateAsAgent } from "@bluechip/chain/policies/Simulate"
 import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { Decision, Leg } from "@bluechip/domain/intents/Intent"
@@ -24,6 +25,8 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import type { Address, Hex } from "viem"
 import { getUserOperationHash } from "viem/account-abstraction"
 import { Database } from "../../platform/db/Database.ts"
@@ -31,6 +34,7 @@ import { Namera } from "../../platform/namera/Namera.ts"
 import { Switches } from "../../platform/switches/Switches.ts"
 import { AgentSessions, type SessionRow } from "../agents/AgentSessions.ts"
 import { agents } from "../agents/tables.ts"
+import { PriceReports } from "../market/PriceReports.ts"
 import { Quoter } from "../market/Quoter.ts"
 import { type PlannedRoute, RoutePlanner } from "../routing/RoutePlanner.ts"
 import { type Receipt, toReceipt } from "../signing/OwnerOperations.ts"
@@ -122,6 +126,8 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
       const sessions = yield* AgentSessions
       const db = yield* Database
       const switches = yield* Switches
+      // Only where a price source takes reports (none yet: `PriceReports`).
+      const reports = yield* Effect.serviceOption(PriceReports)
 
       // The agent's account, signing with its session key: a bundler client for its user operations.
       // Twice the latest base fee plus a small tip, as Base prices blocks. Namera's gas policy charges an operation's
@@ -246,9 +252,23 @@ export class AgentExecutor extends Context.Service<AgentExecutor, {
         if (planned._tag === "Failure") return waitFor("unavailable", DateTime.addDuration(now, RETRY.unavailable))
         const routes = planned.success
 
-        const calls = routes.flatMap((route) =>
-          routeCalls(deployment, route.plan.route, { recipient: options.account, built: route.built })
-        )
+        // A stock whose price source takes reports has the newest posted first, for every price the guard reads for
+        // the agent, so it judges the trade at a fresh price.
+        const sourced = sourcedStocks(deployment, agentAssets(deployment, spec))
+        const reported = sourced.length === 0 || Option.isNone(reports)
+          ? Result.succeed(new Map<string, Hex>())
+          : yield* reports.value.reportsFor(sourced).pipe(Effect.result)
+        if (Result.isFailure(reported)) {
+          yield* Effect.logWarning(`Agent ${options.agentId}: no price report`, reported.failure)
+          return waitFor("unavailable", DateTime.addDuration(now, RETRY.unavailable))
+        }
+
+        const calls = [
+          ...priceUpdateCalls(deployment, reported.success),
+          ...routes.flatMap((route) =>
+            routeCalls(deployment, route.plan.route, { recipient: options.account, built: route.built })
+          )
+        ]
         const shapes = routes.flatMap((route) => route.plan.route.legs.map(shapeOf))
 
         const client = yield* agentClient(options.agentId, options.session)

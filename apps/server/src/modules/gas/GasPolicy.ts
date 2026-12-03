@@ -17,6 +17,7 @@ import { baseFees } from "@bluechip/chain/gas/Fees"
 import { circleUsdcOf } from "@bluechip/chain/gas/Paymasters"
 import { l1Fee } from "@bluechip/chain/market/L1Fee"
 import { ethPriceOrNull } from "@bluechip/chain/market/Prices"
+import { fromRaw } from "@bluechip/chain/Units"
 import { AgentGas } from "@bluechip/domain/agents/Agent"
 import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import {
@@ -306,16 +307,18 @@ export class GasPolicy extends Context.Service<GasPolicy, {
           .where(eq(userOperations.hash, userOpHash)).for("update").pipe(Effect.orDie)
         const decided = row?.payer ?? "sponsored"
         const circle = deployment.gas.circlePaymaster
+        const taken = decided === "usdc" && circle !== null ?
+          circleUsdcOf(operation.logs, {
+            usdc: deployment.usdc,
+            paymaster: circle,
+            account: operation.account as `0x${string}`
+          }) :
+          null
         const cost = operationCost({
           decided,
           sponsorship,
-          circleUsdc: decided === "usdc" && circle !== null ?
-            circleUsdcOf(operation.logs, {
-              usdc: deployment.usdc,
-              paymaster: circle,
-              account: operation.account as `0x${string}`
-            }) :
-            null,
+          // What the account paid, in the app's units: rounded up, as a charge.
+          circleUsdc: taken === null ? null : fromRaw(deployment, "USDC", taken, "up"),
           included: {
             ...included,
             bundleGasUsed: operation.bundle.gasUsed,

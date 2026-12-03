@@ -1,5 +1,6 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { fillLogsOf, fillOf } from "@bluechip/chain/market/Fills"
+import { fromRaw } from "@bluechip/chain/Units"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import type { TradeSource } from "@bluechip/domain/analytics/Properties"
 import { NotFound } from "@bluechip/domain/Errors"
@@ -243,11 +244,14 @@ export class TradeLedger extends Context.Service<TradeLedger, {
             return undefined
           }
 
-          // What a fill moved: exact USDC and shares, the price they make and its gap to Chainlink.
-          const usdc = fill === undefined ? undefined : (row.side === "buy" ? fill.amountIn : fill.amountOut) as Usdc
-          const shares = fill === undefined
-            ? undefined
-            : (row.side === "buy" ? fill.amountOut : fill.amountIn) as Shares
+          // What a fill moved, in the app's units (rounded down, as balances are read): USDC and shares, the price they
+          // make and its gap to Chainlink.
+          const usdc = fill === undefined ? undefined : Usdc.make(
+            fromRaw(deployment, "USDC", row.side === "buy" ? fill.amountIn : fill.amountOut, "down")
+          )
+          const shares = fill === undefined ? undefined : Shares.make(
+            fromRaw(deployment, row.symbol as StockSymbol, row.side === "buy" ? fill.amountOut : fill.amountIn, "down")
+          )
           const filled = usdc === undefined || shares === undefined ? {} : {
             usdc,
             shares,

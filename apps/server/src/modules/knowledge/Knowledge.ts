@@ -41,16 +41,18 @@ interface Source {
 // How many each search (words, meaning) brings before they are fused.
 const CANDIDATES = 16
 
-const factsOf = (deployment: Deployment, stock: Stock) =>
-  new StockFacts({
+const factsOf = (deployment: Deployment, stock: Stock) => {
+  const feed = "chainlink" in stock.price ? stock.price.chainlink : stock.price.source
+  return new StockFacts({
     symbol: stock.symbol as StockSymbol,
     name: stock.name,
     token: stock.token as Address,
-    feed: stock.feed as Address,
+    feed: feed as Address,
     pool: stock.pool === null ? null : { address: stock.pool.address as Address, tickSpacing: stock.pool.tickSpacing },
-    facts: describeStockFacts(stock, { paper: deployment.paper !== null }),
+    facts: describeStockFacts({ ...stock, feed }, { paper: deployment.paper !== null }),
     url: `${deployment.explorerUrl}/token/${stock.token}`
   })
+}
 
 /**
  * bluechip's knowledge: the help articles and every stock's facts, as documents chunked by section and embedded.

@@ -1,6 +1,7 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainError } from "@bluechip/chain/ChainError"
 import { paperFeedWriterAbi, paperTokenAbi } from "@bluechip/chain/deployments/PaperAbis"
+import { toRaw } from "@bluechip/chain/Units"
 import type { TxHash } from "@bluechip/domain/Ids"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
@@ -35,11 +36,11 @@ const OPERATOR: SlotKind = { name: "paper.operator", max: 1, lasts: "5 minutes" 
 export class Operator extends Context.Service<Operator, {
   readonly address: Address
   /**
-   * Mints `amount` of test USDC (6 decimals) to `to`. Fails `ChainError` when nothing was sent (or it reverted), and
-   * `OperatorUnconfirmed` when it was sent but its receipt couldn't be read.
+   * Mints `amount` of test USDC (the app's 6 decimals, scaled to the token's) to `to`. Fails `ChainError` when nothing
+   * was sent (or it reverted), and `OperatorUnconfirmed` when it was sent but its receipt couldn't be read.
    */
   readonly mintUsdc: (to: Address, amount: bigint) => Effect.Effect<TxHash, ChainError | OperatorUnconfirmed>
-  /** Writes each feed's new answer (8 decimals) in one `PaperFeedWriter.push`. */
+  /** Writes each feed's new answer (at the feed's decimals) in one `PaperFeedWriter.push`. */
   readonly pushFeeds: (
     updates: ReadonlyArray<{ readonly feed: Address; readonly answer: bigint }>
   ) => Effect.Effect<TxHash, ChainError | OperatorUnconfirmed>
@@ -99,7 +100,11 @@ export class Operator extends Context.Service<Operator, {
           send(
             "operator mint test USDC",
             chain.deployment.usdc,
-            encodeFunctionData({ abi: paperTokenAbi, functionName: "mint", args: [to, amount] })
+            encodeFunctionData({
+              abi: paperTokenAbi,
+              functionName: "mint",
+              args: [to, toRaw(chain.deployment, "USDC", amount, "down")]
+            })
           ).pipe(Effect.withSpan("Operator.mintUsdc")),
         pushFeeds: (updates) =>
           send(

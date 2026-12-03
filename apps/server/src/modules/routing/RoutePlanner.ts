@@ -3,7 +3,6 @@
 // USDC, WETH and cbBTC (one `multicall` a hop), splits in tenths of the two best of those, and the aggregators
 // (800 ms each, behind a circuit breaker, so a slow or failing API drops out instead of slowing the trade). Gas is
 // each shape's measured execution gas at the block's price plus the L1 fee of its calldata, in the output token.
-import { aggregatorAbi } from "@bluechip/chain/Abis"
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import type { ChainError } from "@bluechip/chain/ChainError"
 import { checkKyberRoute, checkZeroExQuote } from "@bluechip/chain/market/Aggregators"
@@ -11,6 +10,8 @@ import { routeCalls, tokenOf } from "@bluechip/chain/market/Calls"
 import { poolRoutes, shapeOf } from "@bluechip/chain/market/Candidates"
 import { SHAPE_GAS } from "@bluechip/chain/market/Gas"
 import { gasPriceOracleAbi } from "@bluechip/chain/market/L1Fee"
+import { readEthPrice } from "@bluechip/chain/market/Prices"
+import { toRaw } from "@bluechip/chain/Units"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { sharesFor, Usdc } from "@bluechip/domain/market/Units"
 import type { Asset } from "@bluechip/domain/policies/Rebalance"
@@ -184,7 +185,7 @@ export class RoutePlanner extends Context.Service<RoutePlanner, {
         const expected = {
           tokenIn: tokenOf(deployment, request.tokenIn),
           tokenOut: tokenOf(deployment, request.tokenOut),
-          amountIn: request.amountIn,
+          amountIn: toRaw(deployment, request.tokenIn, request.amountIn, "down"),
           account: request.account
         }
         const checked = aggregator === "kyber"
@@ -201,16 +202,11 @@ export class RoutePlanner extends Context.Service<RoutePlanner, {
       const plan = Effect.fn("RoutePlanner.plan")(function*(request: PlanRequest) {
         yield* Effect.annotateCurrentSpan({ "trade.side": request.tokenIn === "USDC" ? "buy" : "sell" })
         const asked = aggregators.available.filter((aggregator) => request.venues.includes(aggregator))
-        const [fromPools, fromAggregators, block, ethFeed] = yield* Effect.all([
+        const [fromPools, fromAggregators, block, ethUsd] = yield* Effect.all([
           poolCandidates(request),
           Effect.forEach(asked, (aggregator) => aggregatorCandidate(aggregator, request), { concurrency: "unbounded" }),
           chain.use("read the latest block", (client) => client.getBlock()),
-          chain.use("read ETH's price", (client) =>
-            client.readContract({
-              address: deployment.hopTokens.weth.feed,
-              abi: aggregatorAbi,
-              functionName: "latestRoundData"
-            }))
+          readEthPrice(chain)
         ], { concurrency: "unbounded" })
         const quoted = [...fromPools, ...fromAggregators]
         const deadline = DateTime.makeUnsafe((Number(block.timestamp) + DEADLINE_SECONDS) * 1000)
@@ -244,7 +240,6 @@ export class RoutePlanner extends Context.Service<RoutePlanner, {
           }))
 
         const gasPrice = (block.baseFeePerGas ?? BigInt(0)) + TIP
-        const ethUsd = ethFeed[1] > BigInt(0) ? ethFeed[1] : BigInt(0)
         const stockPrice = request.tokenOut === "USDC"
           ? undefined
           : (yield* references.all.pipe(Effect.orElseSucceed(() => new Map()))).get(request.tokenOut as StockSymbol)

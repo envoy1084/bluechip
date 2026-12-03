@@ -6,6 +6,7 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import type { ChainError } from "@bluechip/chain/ChainError"
 import { poolBetween, tokenOf } from "@bluechip/chain/market/Calls"
 import { quoteMany } from "@bluechip/chain/market/Quotes"
+import { fromRaw, toRaw } from "@bluechip/chain/Units"
 import type { RouteToken } from "@bluechip/domain/trading/Route"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -54,7 +55,10 @@ export class PoolQuotes extends Context.Service<PoolQuotes, {
       const quote = Effect.fn("PoolQuotes.quote")(function*(paths: ReadonlyArray<PathQuote>) {
         const blockNumber = yield* chain.use("read the head", (client) => client.getBlockNumber({ cacheTime: 1_000 }))
         const key = `${VALKEY_PREFIX}quotes:${blockNumber}`
-        const amounts: Array<bigint | null> = paths.map((path) => path.amountIn)
+        // The pools quote the chain's units: each path's input scaled down to them, its output back to the app's below.
+        const amounts: Array<bigint | null> = paths.map((path) =>
+          toRaw(deployment, path.path[0]!, path.amountIn, "down")
+        )
 
         // Hop by hop: every path's next pool at once, each fed what the last one returned.
         const longest = Math.max(0, ...paths.map((path) => path.path.length - 1))
@@ -95,7 +99,12 @@ export class PoolQuotes extends Context.Service<PoolQuotes, {
             amounts[ask.index] = out === null || out === BigInt(0) ? null : out
           }
         }
-        return { blockNumber, amountsOut: amounts }
+        return {
+          blockNumber,
+          amountsOut: amounts.map((amount, index) =>
+            amount === null ? null : fromRaw(deployment, paths[index]!.path.at(-1)!, amount, "down")
+          )
+        }
       })
 
       return PoolQuotes.of({ quote })

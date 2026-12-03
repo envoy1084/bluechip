@@ -1,6 +1,6 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { quoteExactIn } from "@bluechip/chain/market/Quotes"
+import { quotePath } from "@bluechip/chain/market/Quotes"
 import { NotTradable, QuoteUnavailable } from "@bluechip/domain/Errors"
 import type { Address } from "@bluechip/domain/Ids"
 import { Quote, type StockSymbol } from "@bluechip/domain/market/Market"
@@ -30,7 +30,7 @@ export class Quoter extends Context.Service<Quoter, {
     Quoter,
     Effect.gen(function*() {
       const chain = yield* ChainClient
-      const { stocks, usdc } = yield* ChainDeployment
+      const { stocks } = yield* ChainDeployment
       const references = yield* ReferencePrices
 
       const quote = Effect.fn("Quoter.quote")(function*(request: QuoteRequest) {
@@ -47,11 +47,10 @@ export class Quoter extends Context.Service<Quoter, {
         const amountIn = request.side === "buy" ? request.usdc : request.shares
         if (amountIn <= BigInt(0)) return yield* new QuoteUnavailable({ symbol: request.symbol, reason: "tooSmall" })
 
-        const amountOut = yield* quoteExactIn(chain, {
-          pool: pool.address,
-          tokenIn: request.side === "buy" ? usdc : stock.token,
-          amountIn
-        }).pipe(Effect.mapError(() => new QuoteUnavailable({ symbol: request.symbol, reason: "poolError" })))
+        const path = request.side === "buy" ? ["USDC" as const, request.symbol] : [request.symbol, "USDC" as const]
+        const amountOut = yield* quotePath(chain, path, amountIn).pipe(
+          Effect.mapError(() => new QuoteUnavailable({ symbol: request.symbol, reason: "poolError" }))
+        )
         if (amountOut === BigInt(0)) return yield* new QuoteUnavailable({ symbol: request.symbol, reason: "tooSmall" })
 
         const usdcAmount = Usdc.make(request.side === "buy" ? amountIn : amountOut)

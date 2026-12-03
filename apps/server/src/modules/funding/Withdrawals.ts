@@ -1,6 +1,7 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { assetsOf } from "@bluechip/chain/funding/Balances"
+import { fromRaw, toRaw } from "@bluechip/chain/Units"
 import { usdBucket } from "@bluechip/domain/analytics/Buckets"
 import {
   type Conflict,
@@ -205,7 +206,7 @@ export class Withdrawals extends Context.Service<Withdrawals, {
               abi: erc20Abi,
               functionName: "balanceOf",
               args: [owner.account as Hex]
-            })
+            }).then((raw) => fromRaw(deployment, "USDC", raw, "down"))
         ).pipe(Effect.catch(() => Effect.fail(new Unavailable({ dependency: "chain", retryAfterSeconds: 5 }))))
         if (input.amount > cash) return yield* new InsufficientCash({ available: cash })
 
@@ -215,7 +216,11 @@ export class Withdrawals extends Context.Service<Withdrawals, {
           payload: { amount: input.amount.toString(), to },
           calls: [{
             to: usdc,
-            data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, input.amount] })
+            data: encodeFunctionData({
+              abi: erc20Abi,
+              functionName: "transfer",
+              args: [to, toRaw(deployment, "USDC", input.amount, "down")]
+            })
           }]
         })
         return yield* toSigningRequest(row)
