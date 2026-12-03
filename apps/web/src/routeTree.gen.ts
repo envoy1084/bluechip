@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as BrandRouteImport } from './routes/brand'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as SigninRouteImport } from './routes/signin'
 import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
@@ -72,6 +73,11 @@ const AppRoute = AppRouteImport.update({
 const BrandRoute = BrandRouteImport.update({
   id: '/brand',
   path: '/brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecoverRoute = RecoverRouteImport.update({
@@ -317,6 +323,7 @@ const AdminConsoleUsersUserIdRoute = AdminConsoleUsersUserIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/brand': typeof BrandRoute
+  '/pricing': typeof PricingRoute
   '/recover': typeof RecoverRoute
   '/signin': typeof SigninRoute
   '/approvals': typeof AppApprovalsRoute
@@ -368,6 +375,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/brand': typeof BrandRoute
+  '/pricing': typeof PricingRoute
   '/recover': typeof RecoverRoute
   '/signin': typeof SigninRoute
   '/approvals': typeof AppApprovalsRoute
@@ -419,6 +427,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
   '/brand': typeof BrandRoute
+  '/pricing': typeof PricingRoute
   '/recover': typeof RecoverRoute
   '/signin': typeof SigninRoute
   '/_app/approvals': typeof AppApprovalsRoute
@@ -472,6 +481,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/brand'
+    | '/pricing'
     | '/recover'
     | '/signin'
     | '/approvals'
@@ -523,6 +533,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/brand'
+    | '/pricing'
     | '/recover'
     | '/signin'
     | '/approvals'
@@ -573,6 +584,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/brand'
+    | '/pricing'
     | '/recover'
     | '/signin'
     | '/_app/approvals'
@@ -626,6 +638,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
   BrandRoute: typeof BrandRoute
+  PricingRoute: typeof PricingRoute
   RecoverRoute: typeof RecoverRoute
   SigninRoute: typeof SigninRoute
   AdminConsoleRoute: typeof AdminConsoleRouteWithChildren
@@ -665,6 +678,13 @@ declare module '@tanstack/react-router' {
       path: '/brand'
       fullPath: '/brand'
       preLoaderRoute: typeof BrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/recover': {
@@ -1093,6 +1113,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
   BrandRoute: BrandRoute,
+  PricingRoute: PricingRoute,
   RecoverRoute: RecoverRoute,
   SigninRoute: SigninRoute,
   AdminConsoleRoute: AdminConsoleRouteWithChildren,

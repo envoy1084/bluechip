@@ -9,9 +9,12 @@ interface MarkdownPage {
   readonly markdown: string
 }
 
-/** The public pages the AI files list: the landing, the help center's index and articles, and the legal pages. */
+/**
+ * The public pages the AI files list: the landing, pricing, the help center's index and articles, and the legal pages.
+ */
 interface PublicPages {
   readonly landing: MarkdownPage
+  readonly pricing: MarkdownPage
   readonly help: MarkdownPage
   readonly articles: ReadonlyArray<MarkdownPage>
   readonly legal: ReadonlyArray<MarkdownPage>
@@ -60,6 +63,7 @@ const llmsTxt = (site: Site, pages: PublicPages): string =>
     "## Product",
     "",
     entry(site, pages.landing),
+    entry(site, pages.pricing),
     entry(site, pages.help),
     "",
     "## Help",
@@ -75,7 +79,7 @@ const llmsTxt = (site: Site, pages: PublicPages): string =>
     `- [Get started](${appPageUrl("/welcome", site)}): create an account with a passkey, in a browser`,
     `- [Everything in one file](${
       canonicalUrl("/llms-full.txt", site)
-    }): the overview, every help article and the legal pages`,
+    }): the overview, pricing, every help article and the legal pages`,
     ""
   ].join("\n")
 
@@ -85,10 +89,11 @@ const section = (site: Site, page: MarkdownPage) => {
   return [title, "", `Source: ${canonicalUrl(page.path, site)}`, ...rest, ""].join("\n")
 }
 
-/** `/llms-full.txt`: the product overview, every help article and the legal pages, whole, in one Markdown file. */
+/** `/llms-full.txt`: the product overview, pricing, every help article and the legal pages, whole, in one file. */
 const llmsFullTxt = (site: Site, pages: PublicPages): string =>
   [
     section(site, pages.landing),
+    section(site, pages.pricing),
     ...pages.articles.map((page) => section(site, page)),
     ...pages.legal.map((page) => section(site, page))
   ].join("\n")
@@ -98,7 +103,7 @@ export const aiFiles = (site: Site, pages: PublicPages): Readonly<Record<string,
   Object.fromEntries([
     ["llms.txt", llmsTxt(site, pages)],
     ["llms-full.txt", llmsFullTxt(site, pages)],
-    ...[pages.landing, pages.help, ...pages.articles, ...pages.legal].map((page) => [
+    ...[pages.landing, pages.pricing, pages.help, ...pages.articles, ...pages.legal].map((page) => [
       markdownPath(page.path).slice(1),
       page.markdown.trim() + "\n"
     ])

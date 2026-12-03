@@ -32,6 +32,7 @@ export function HelpFrame({ children }: Readonly<{ children: ReactNode }>) {
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-start justify-between gap-6">
           <nav aria-label="bluechip" className="flex flex-wrap gap-x-6 gap-y-2">
             <Link to="/" className={footerLink}>bluechip</Link>
+            <Link to="/pricing" className={footerLink}>Pricing</Link>
             <Link to="/help" className={footerLink}>Help</Link>
             <Link to="/legal/terms" className={footerLink}>Terms</Link>
             <Link to="/legal/risk" className={footerLink}>Risk disclosure</Link>

@@ -7,7 +7,8 @@ const appHrefOf = (app: string | null, path: string): string => app === null ? p
 
 /** The landing's own pages, the ones it prerenders: everything else is the app. */
 const isLandingPath = (pathname: string): boolean =>
-  pathname === "/" || pathname === "/brand" || pathname === "/help" || pathname.startsWith("/help/") ||
+  pathname === "/" || pathname === "/brand" || pathname === "/pricing" || pathname === "/help" ||
+  pathname.startsWith("/help/") ||
   pathname.startsWith("/legal/")
 
 /**

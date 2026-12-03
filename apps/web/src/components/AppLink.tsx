@@ -2,8 +2,8 @@ import { Link } from "@tanstack/react-router"
 import type { MouseEventHandler, ReactNode } from "react"
 import { appHref, landingOnly } from "../lib/appUrl.ts"
 
-/** The app's pages that the landing, the help center and the legal pages link to. */
-type AppPath = "/welcome" | "/recover" | "/home"
+/** The app's pages that the landing, pricing, the help center and the legal pages link to. */
+type AppPath = "/welcome" | "/recover" | "/home" | "/settings/plan"
 
 /**
  * A link into the app: the router's link when the app is on this site, a plain link to the app's site when this build
