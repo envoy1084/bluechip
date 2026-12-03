@@ -53,7 +53,8 @@ export class AdminActions extends Context.Service<AdminActions, {
     admin: Admin,
     userId: UserId,
     plan: PlanName,
-    reason: string
+    reason: string,
+    until: DateTime.Utc | null
   ) => Effect.Effect<Assignment, NotFound | Forbidden | Conflict>
   readonly setSwitch: (admin: Admin, name: SwitchName, change: {
     readonly on: boolean
@@ -155,7 +156,8 @@ export class AdminActions extends Context.Service<AdminActions, {
         admin: Admin,
         userId: UserId,
         plan: PlanName,
-        reason: string
+        reason: string,
+        until: DateTime.Utc | null
       ) {
         yield* mayChange(admin)
         yield* userExists(userId)
@@ -175,7 +177,8 @@ export class AdminActions extends Context.Service<AdminActions, {
               version,
               source: "admin",
               reason,
-              from: now
+              from: now,
+              until
             })
             yield* audit.record(tx, {
               userId,
@@ -186,12 +189,12 @@ export class AdminActions extends Context.Service<AdminActions, {
               target: { type: "plan", id: `${plan}@${version}` },
               outcome: "allowed",
               reason,
-              summary: `Moved to ${plan}`
+              summary: until === null ? `Moved to ${plan}` : `Moved to ${plan} until ${DateTime.formatIso(until)}`
             })
           })
         ).pipe(Effect.orDie)
         yield* entitlements.invalidate(userId)
-        return new Assignment({ userId, plan, version, source: "admin", from: now, until: null })
+        return new Assignment({ userId, plan, version, source: "admin", from: now, until })
       })
 
       const setSwitch = Effect.fn("AdminActions.setSwitch")(function*(admin: Admin, name: SwitchName, change: {

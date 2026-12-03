@@ -1,4 +1,5 @@
 import { assert, describe, layer } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
@@ -46,6 +47,27 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_plans"))),
         assert.deepStrictEqual([plan.entitlements["agents.max"], plan.overrides.map((override) => override.reason)], [
           10,
           [reason]
+        ])
+      }))
+
+    it.effect("an admin gives a user Pro for a week: Pro at once, until then", () =>
+      Effect.gen(function*() {
+        const users = yield* TestUsers
+        const user = yield* users.make
+        const admin = yield* users.admin("admin")
+        const until = DateTime.add(DateTime.startOf(yield* DateTime.now, "day"), { days: 7 })
+
+        const assigned = yield* admin.client.admin.assignPlan({
+          params: { id: user.id },
+          payload: { requestId: crypto.randomUUID() as never, plan: "pro", reason, until }
+        })
+        const plan = yield* user.client.plans.mine()
+
+        assert.deepStrictEqual([assigned.plan, assigned.until, plan.plan, plan.entitlements["trading.feeBps"]], [
+          "pro",
+          until,
+          "pro",
+          5
         ])
       }))
 

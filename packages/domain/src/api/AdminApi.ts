@@ -94,7 +94,13 @@ export class AdminApi extends HttpApiGroup.make("admin").add(
   }),
   HttpApiEndpoint.post("assignPlan", "/admin/users/:id/plan", {
     params: { id: UserId },
-    payload: Schema.Struct({ requestId: RequestId, plan: PlanName, reason: AdminReason }),
+    /** `until`: when it ends, back on free (`null`: until changed again). */
+    payload: Schema.Struct({
+      requestId: RequestId,
+      plan: PlanName,
+      reason: AdminReason,
+      until: Schema.NullOr(Schema.DateTimeUtc)
+    }),
     success: Assignment,
     error: [NotFound, Forbidden, Conflict]
   }),

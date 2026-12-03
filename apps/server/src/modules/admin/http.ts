@@ -27,7 +27,7 @@ export const AdminHandlers = HttpApiBuilder.group(
       removeOverride: ({ params, payload }) =>
         CurrentAdmin.use((admin) => actions.removeOverride(admin, params.id, payload.reason)),
       assignPlan: ({ params, payload }) =>
-        CurrentAdmin.use((admin) => actions.assignPlan(admin, params.id, payload.plan, payload.reason)),
+        CurrentAdmin.use((admin) => actions.assignPlan(admin, params.id, payload.plan, payload.reason, payload.until)),
       switches: () => switches.all,
       setSwitch: ({ params, payload }) => CurrentAdmin.use((admin) => actions.setSwitch(admin, params.name, payload)),
       audit: ({ params, query }) =>
