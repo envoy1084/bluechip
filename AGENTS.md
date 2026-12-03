@@ -585,6 +585,21 @@ today. Removing
 an agent deletes its automations and its expiry pauses them, in the transaction of the agent's change
 (`AgentStore.save`).
 
+Every session records the contracts it was locked with (`agent_sessions`: `contracts_version`, `trade_guard`,
+`standard_rules`, `session_hook`; `SessionContracts`, read with `contractsOf`), and everything read about it goes there,
+never to the deployment's current ones: its usage (`readUsage`, `readSpent`), simulation as the agent
+(`simulateAsAgent`), refusals (`refusalOf`, `refusalFrom`) and rebuilding its Namera session (`nameraSession`). A
+deployment lists its contract versions by label (`Deployment.contracts`: `current`, `versions`; `currentContracts`,
+`sessionContracts`), and only `current` compiles new locks, changes and renewals.
+
+**Moving agents to new contracts.** The guard and its plug-ins are immutable, so a new version is new addresses (a
+`versions` entry, then `current`), and an agent moves only when its owner signs a new session: its next change or
+renewal compiles against `current`, swapping the guard in both slots. Until then the agent reports
+`upgrade: { from, to }` and the change review says "Moves it to the latest rules engine". A new guard starts with empty
+ledgers, so a move waits for the next UTC day once the agent has spent today (`Conflict` `upgradeWaitsForTomorrow`,
+checked when the change or renewal is prepared and again when it is sent), and the weekly loss ledger (`slippageBudget`)
+starts over with the owner's signature. A later guard can read its predecessor's ledgers if that's ever wanted.
+
 To add a policy:
 
 1. **Contract.** A rule is a library in `contracts/src/rules/` with its settings, a `check` over the operation's
