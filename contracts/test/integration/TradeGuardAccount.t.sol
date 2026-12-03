@@ -109,6 +109,20 @@ contract TradeGuardAccountTest is AccountTest {
         handle(op);
     }
 
+    /// @dev Without `SessionHook` the guard's checks after the calls never run: the agent is never armed.
+    function test_aSessionListingTheGuardWithoutItsHookFailsValidation() public {
+        AgentConfig.Init memory init = Agents.momentum(catalog, address(rules), Base.SESSION_HOOK);
+        init.agent = keccak256("no hook");
+        PermissionId unhooked = enable(agentSession(init, keccak256("no hook"), false));
+        router.setRate(Base.USDC, Base.NVDA, 1e8, 100e6);
+        ERC4337.PackedUserOperation memory op = agentOp(unhooked, buyNvda(100e6), NOW);
+
+        bytes memory violation =
+            abi.encodeWithSelector(ISmartSession.PolicyViolation.selector, unhooked, address(guard));
+        vm.expectRevert(abi.encodeWithSelector(IEntryPoint.FailedOpWithRevert.selector, 0, "AA23 reverted", violation));
+        handle(op);
+    }
+
     function test_theDayChargedInExecutionIsReadByValidation() public {
         router.setRate(Base.USDC, Base.NVDA, 1e8, 100e6);
         for (uint256 i; i < 4; ++i) {

@@ -232,8 +232,8 @@ contract TradeGuardAccountForkTest is AccountTest {
     }
 
     function testFork_aSinglePoolBuyFills() public {
-        PermissionId permissionId = start(false);
-        handle(agentOp(permissionId, buyCalls(account, Base.NVDA, 400e6), block.timestamp));
+        PermissionId permissionId = start(true);
+        handle(guardedOp(permissionId, buyCalls(account, Base.NVDA, 400e6), block.timestamp));
 
         assertEq(IERC20(Base.USDC).balanceOf(account), 1600e6, "paid $400");
         assertGt(IERC20(Base.NVDA).balanceOf(account), 0, "received NVDAc");
@@ -241,7 +241,7 @@ contract TradeGuardAccountForkTest is AccountTest {
     }
 
     function testFork_aBuyThroughCbBtcFills() public {
-        PermissionId permissionId = start(false);
+        PermissionId permissionId = start(true);
         bytes memory route =
             TradeCalls.path(Base.USDC, Base.USDC_CBBTC_SPACING, Base.CBBTC, Base.CBBTC_MSTR_SPACING, Base.MSTR);
         UserOpCalls.Call[] memory calls = TradeCalls.pair(
@@ -249,7 +249,7 @@ contract TradeGuardAccountForkTest is AccountTest {
             TradeCalls.exactInput(Base.METADEX_ROUTER, route, account, 450e6, 1)
         );
 
-        handle(agentOp(permissionId, calls, block.timestamp));
+        handle(guardedOp(permissionId, calls, block.timestamp));
 
         assertEq(IERC20(Base.USDC).balanceOf(account), 1550e6);
         assertGt(IERC20(Base.MSTR).balanceOf(account), 0);
@@ -257,8 +257,8 @@ contract TradeGuardAccountForkTest is AccountTest {
     }
 
     function testFork_aSwitchThroughUsdcFills() public {
-        PermissionId permissionId = start(false);
-        handle(agentOp(permissionId, buyCalls(account, Base.AAPL, 500e6), block.timestamp));
+        PermissionId permissionId = start(true);
+        handle(guardedOp(permissionId, buyCalls(account, Base.AAPL, 500e6), block.timestamp));
         uint256 aapl = IERC20(Base.AAPL).balanceOf(account);
         bytes memory route =
             TradeCalls.path(Base.AAPL, Base.STOCK_USDC_SPACING, Base.USDC, Base.STOCK_USDC_SPACING, Base.NVDA);
@@ -267,7 +267,7 @@ contract TradeGuardAccountForkTest is AccountTest {
             TradeCalls.exactInput(Base.METADEX_ROUTER, route, account, aapl, 1)
         );
 
-        handle(agentOp(permissionId, calls, block.timestamp));
+        handle(guardedOp(permissionId, calls, block.timestamp));
 
         assertEq(IERC20(Base.AAPL).balanceOf(account), 0, "all of the AAPLc switched");
         assertGt(IERC20(Base.NVDA).balanceOf(account), 0);
