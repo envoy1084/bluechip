@@ -57,3 +57,13 @@ export function useTradeFee(trade: RouteInput | null, version = ""): FeeLine | n
   const bps = AsyncResult.isSuccess(plan) ? plan.value.entitlements["trading.feeBps"] : undefined
   return feeLineOf(routed?.key === key ? routed.fee : "loading", typeof bps === "number" ? bps : null)
 }
+
+/**
+ * bluechip's fee before a plan of several trades is prepared: the plan's rate alone, since what it takes is known once
+ * the operation is built (one fee, on its larger side). `null` until the plan is read.
+ */
+export function usePlanFeeRate(): FeeLine | null {
+  const plan = useAtomValue(planAtom)
+  const bps = AsyncResult.isSuccess(plan) ? plan.value.entitlements["trading.feeBps"] : undefined
+  return feeLineOf("failed", typeof bps === "number" ? bps : null)
+}

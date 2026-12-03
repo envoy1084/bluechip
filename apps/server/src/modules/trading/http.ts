@@ -30,6 +30,7 @@ export const TradesHandlers = HttpApiBuilder.group(
           options: request.options,
           quote: request.quote,
           warnings: request.warnings,
+          fee: request.fee,
           deploysAccount: request.deploysAccount,
           expiresAt: request.expiresAt
         })

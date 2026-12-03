@@ -16,6 +16,7 @@ import { automationOfAgent } from "./history.ts"
 import type { MarketSlice, MarketWorld, SigningPlan, TradeRecord } from "./model.ts"
 import { nameOf } from "./prices.ts"
 import { nextNumber, signingIdOf, utc } from "./records.ts"
+import { feeOfQuotes } from "./routes.ts"
 import {
   addIntent,
   advanceIntent,
@@ -49,10 +50,11 @@ const newPlan = (market: MarketSlice, plan: Omit<SigningPlan, "id" | "expiresAt"
   return signing
 }
 
-/** Your own trade, quoted and checked, for your passkey. */
+/** Your own trade, quoted and checked, for your passkey, with bluechip's fee at `feeBps`. */
 export const prepareTrade = (
   market: MarketSlice,
   leg: Leg,
+  feeBps: number,
   now: number
 ): Result.Result<TradeRequest, QuoteUnavailable | PriceCheckFailed> =>
   Result.gen(function*() {
@@ -64,6 +66,7 @@ export const prepareTrade = (
       options: ceremonyOptions(plan),
       quote,
       warnings,
+      fee: feeOfQuotes([quote], feeBps),
       deploysAccount: deploysAccount(market),
       expiresAt: utc(plan.expiresAt)
     })
@@ -76,6 +79,7 @@ export const prepareTrade = (
 export const prepareIntents = (
   world: MarketWorld,
   id: IntentId,
+  feeBps: number,
   now: number
 ): Result.Result<
   { readonly request: IntentRequest; readonly events: ReadonlyArray<LiveEvent> },
@@ -128,6 +132,7 @@ export const prepareIntents = (
         quote: quotes[0]!,
         warnings,
         together: prepared.slice(1).map((intent, index) => ({ intent, quote: quotes[index + 1]! })),
+        fee: feeOfQuotes(quotes, feeBps),
         deploysAccount: deploysAccount(market),
         expiresAt: utc(plan.expiresAt)
       })

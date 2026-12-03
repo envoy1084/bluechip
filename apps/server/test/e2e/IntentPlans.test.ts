@@ -58,6 +58,28 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_intent_pla
         assert.deepStrictEqual(ended, [["AAPL", "filled"], ["MSFT", "filled"], ["NVDA", "filled"]])
       }))
 
+    it.effect("two buys prepared on Free: the request says the plan's one fee before Face ID", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        yield* devnet.fund(user.account, "USDC", 100_000_000n)
+
+        const request = yield* (yield* Intents).createPlan({ id: user.id, account: user.account as Address }, {
+          requestId: crypto.randomUUID(),
+          agentId: null,
+          legs: [
+            { symbol: "AAPL", side: "buy", amount: { usdc: Usdc.make(20_000_000n) } },
+            { symbol: "MSFT", side: "buy", amount: { usdc: Usdc.make(30_000_000n) } }
+          ],
+          reason: "Two buys",
+          source: "assistant"
+        })
+
+        // 0.30% of what each buy swaps, from its amount: $0.05982 of the $20, $0.08973 of the $30.
+        assert.deepStrictEqual((request as IntentRequest).fee, { bps: 30, usdc: Usdc.make(149_550n) })
+      }))
+
     it.effect("two buys filled: each trade spent its own USDC, not the plan's", () =>
       Effect.gen(function*() {
         const devnet = yield* Devnet

@@ -14,6 +14,7 @@ import type {
 import { type Decision, Intent, IntentRequest, type IntentStatus, type Leg } from "@bluechip/domain/intents/Intent"
 import { Quote, ReferencePrice, type StockSymbol } from "@bluechip/domain/market/Market"
 import { Price, Shares, sharesFor, Usdc } from "@bluechip/domain/market/Units"
+import { ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { describeSpec, type SpecDescription } from "@bluechip/domain/policies/Catalog"
 import { scopeOf } from "@bluechip/domain/policies/Scope"
@@ -21,6 +22,7 @@ import { draftSpec } from "@bluechip/domain/policies/Templates"
 import { TICKERS } from "@bluechip/ui/lib/tickers"
 import * as DateTime from "effect/DateTime"
 import type { CastAgent, CastAgentState } from "../cast.ts"
+import { feeOfQuotes } from "../market/routes.ts"
 import type { Mint } from "./mint.ts"
 
 /** A stock's name, as the app shows it. */
@@ -193,13 +195,16 @@ export const intentRequestOf = (
   } = {}
 ): IntentRequest => {
   const quote = quoteOf(mint, intent.leg)
+  const together = (options.together ?? []).map((leg) => ({ intent: leg, quote: quoteOf(mint, leg.leg) }))
   return new IntentRequest({
     id: mint.id("signing") as SigningRequestId,
     options: CEREMONY,
     intent,
     quote,
     warnings: options.warnings ?? [],
-    together: (options.together ?? []).map((leg) => ({ intent: leg, quote: quoteOf(mint, leg.leg) })),
+    together,
+    // The chat's cards are written before any plan is paid for: Free's rate.
+    fee: feeOfQuotes([quote, ...together.map((leg) => leg.quote)], ENTITLEMENTS["trading.feeBps"].free),
     deploysAccount: options.deploysAccount ?? mint.cast.holdings.length === 0,
     // Real requests last two minutes; a fresh one stays fresh a while here, so its Face ID state can be looked at.
     expiresAt: expired ? mint.at(0.5) : DateTime.add(mint.at(0), { hours: 6 })

@@ -154,13 +154,16 @@ export class Trades extends Context.Service<Trades, {
       const legsOf = (row: SigningRequestRow) => Schema.decodeSync(PreparedLegs)(row.payload["legs"]!)
 
       const toTradeRequest = Effect.fnUntraced(function*(row: SigningRequestRow) {
-        const quotes = legsOf(row).map((prepared) => prepared.quote)
+        const legs = legsOf(row)
+        const quotes = legs.map((prepared) => prepared.quote)
+        const fee = legs.reduce((total, prepared) => total + prepared.fee, BigInt(0))
         return {
           request: new TradeRequest({
             id: row.id as SigningRequestId,
             options: yield* signing.webAuthnOptions(row),
             quote: quotes[0]!,
             warnings: row.payload["warnings"] === "" ? [] : row.payload["warnings"]!.split(",") as Array<TradeWarning>,
+            fee: legs[0]!.feeBps === 0 ? null : { bps: legs[0]!.feeBps, usdc: Usdc.make(fee) },
             deploysAccount: row.deploysAccount,
             expiresAt: row.expiresAt
           }),

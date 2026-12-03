@@ -109,6 +109,8 @@ export class TradeRequest extends Schema.Class<TradeRequest>("@bluechip/domain/t
   options: CeremonyOptions,
   quote: Quote,
   warnings: Schema.Array(TradeWarning),
+  /** bluechip's fee on the operation at its rate: a plan's one fee, on its larger side (`null` with none). */
+  fee: Schema.NullOr(Schema.Struct({ bps: Schema.Int, usdc: Usdc })),
   /** Whether this also deploys the account (its first transaction). */
   deploysAccount: Schema.Boolean,
   expiresAt: Schema.DateTimeUtc

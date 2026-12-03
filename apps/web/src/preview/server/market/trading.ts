@@ -48,7 +48,7 @@ const TradesHandlers = HttpApiBuilder.group(
             const paused = pausedBy(preview.world, "trading", [leg.symbol])
             if (paused !== null) return yield* Result.fail(paused)
             yield* checkFunds(world.market, leg)
-            return [yield* prepareTrade(world.market, leg, now), []] as const
+            return [yield* prepareTrade(world.market, leg, feeBpsOf(world, now), now), []] as const
           })),
       confirm: ({ params }) =>
         Effect.gen(function*() {
@@ -119,7 +119,7 @@ const IntentsHandlers = HttpApiBuilder.group(
                   decision: null,
                   at: now
                 })
-                const prepared = prepareIntents(world, intent.id, now)
+                const prepared = prepareIntents(world, intent.id, feeBpsOf(world, now), now)
                 // A trade that can't be prepared leaves no intent behind.
                 if (Result.isFailure(prepared)) world.market.intents.pop()
                 const { events, request } = yield* prepared
@@ -176,7 +176,7 @@ const IntentsHandlers = HttpApiBuilder.group(
             if (!WAITING_FOR_YOU.includes(record.intent.status)) {
               return yield* Result.fail(new Conflict({ reason: "intentClosed" }))
             }
-            const { events, request } = yield* prepareIntents(world, params.id, now)
+            const { events, request } = yield* prepareIntents(world, params.id, feeBpsOf(world, now), now)
             return [request, events] as const
           })),
       confirm: ({ params }) =>

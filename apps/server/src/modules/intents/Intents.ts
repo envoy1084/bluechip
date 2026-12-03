@@ -164,6 +164,7 @@ export class Intents extends Context.Service<Intents, {
           quote: quoteOf(prepared[0]!),
           warnings: request.warnings,
           together: prepared.slice(1).map((leg) => ({ intent: toIntent(leg), quote: quoteOf(leg) })),
+          fee: request.fee,
           deploysAccount: request.deploysAccount,
           expiresAt: request.expiresAt
         })

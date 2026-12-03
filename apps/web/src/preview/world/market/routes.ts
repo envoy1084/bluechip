@@ -3,10 +3,10 @@
 // aggregator, then a split for the largest), with the candidates it compared and why the winner won.
 import { NotTradable, QuoteUnavailable } from "@bluechip/domain/Errors"
 import type { Leg } from "@bluechip/domain/intents/Intent"
-import type { StockSymbol } from "@bluechip/domain/market/Market"
+import type { Quote, StockSymbol } from "@bluechip/domain/market/Market"
 import { type Price, Shares, sharesFor, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import type { Asset } from "@bluechip/domain/policies/Rebalance"
-import { buyOf, feeOn } from "@bluechip/domain/trading/Fees"
+import { buyOf, feeOn, legFees } from "@bluechip/domain/trading/Fees"
 import {
   Candidate,
   type Choice,
@@ -176,4 +176,17 @@ export const withFee = (market: MarketSlice, plan: RoutePlan, bps: number, now: 
     feeOn(Usdc.make(minOut), bps) :
     feeOn(sold === null ? Usdc.make(BigInt(0)) : valueOf(Shares.make(amountIn), sold), bps)
   return new RoutePlan({ ...plan, fee: { bps, usdc } })
+}
+
+/**
+ * bluechip's fee on an operation of `quotes` at `bps`, as a prepared request says it: one fee, on the plan's larger
+ * side, a sale's on its quote (`null` at no rate).
+ */
+export const feeOfQuotes = (
+  quotes: ReadonlyArray<Quote>,
+  bps: number
+): { readonly bps: number; readonly usdc: Usdc } | null => {
+  if (bps === 0) return null
+  const fees = legFees(quotes.map((quote) => ({ side: quote.side, value: quote.usdc, minOut: quote.usdc })), bps)
+  return { bps, usdc: Usdc.make(fees.reduce((total, fee) => total + fee, BigInt(0))) }
 }
