@@ -525,7 +525,9 @@ is written once each through `ChainFacts`, as a `chain_events` row (partitioned 
 - **`Receipts.await(userOpHash)`**: our own operations, by hash: the bundler's receipt, then the bundle's for its price,
   L1 fee and calldata (`UserOperationIncluded`).
 - **`ChainWatch`**: a `control` singleton holding one WebSocket (`BASE_WS_URL`): USDC `Transfer` logs to the accounts'
-  addresses (`CHUNK_SIZE` a subscription) and `RecoveryDelayPolicy`'s events. USDC from outside bluechip
+  addresses, every listed stock's transfers into and out of them (`ChainFacts.stockTransfer`, `TransferSeen` in
+  shares, so reconciliation finds a stock moved outside bluechip within a minute), `CHUNK_SIZE` accounts a subscription,
+  and `RecoveryDelayPolicy`'s events. USDC from outside bluechip
   (`isOwnCounterparty`, and not the account's own operation) is also `DepositReceived`. A session subscribes, then
   backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; every 30 s it sweeps the blocks since its
   cursors the same way and moves them only over what a sweep read; new accounts join within seconds; a removed

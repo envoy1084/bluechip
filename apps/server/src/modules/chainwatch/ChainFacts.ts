@@ -7,6 +7,7 @@ import type { ChainError } from "@bluechip/chain/ChainError"
 import { isOwnCounterparty } from "@bluechip/chain/funding/Counterparties"
 import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { Address, EventId, UserId } from "@bluechip/domain/Ids"
+import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { and, eq } from "drizzle-orm"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
@@ -40,6 +41,16 @@ export interface TransferIn extends Landing {
   readonly amount: bigint
 }
 
+/** A listed stock's transfer into or out of an account. */
+export interface StockTransfer extends Landing {
+  readonly symbol: StockSymbol
+  readonly direction: "in" | "out"
+  readonly account: Address
+  readonly counterparty: Address
+  /** In shares, the app's units. */
+  readonly amount: bigint
+}
+
 /** One of `RecoveryDelayPolicy`'s events. */
 export interface RecoveryLog extends Landing {
   readonly kind: "requested" | "cancelled" | "used"
@@ -70,6 +81,11 @@ export class ChainFacts extends Context.Service<ChainFacts, {
   ) => Effect.Effect<Option.Option<DateTime.Utc>, ChainError>
   /** Records USDC into an account: `TransferSeen`, and `DepositReceived` when it came from outside bluechip. */
   readonly transferIn: (transfer: TransferIn) => Effect.Effect<boolean, ChainError>
+  /**
+   * Records a stock moving into or out of an account (`TransferSeen`): its own trades' fills as much as a stock sent
+   * from or to outside bluechip, which reconciliation finds unexplained within a minute.
+   */
+  readonly stockTransfer: (transfer: StockTransfer) => Effect.Effect<boolean, ChainError>
   /** Records a step of an account's recovery. */
   readonly recovery: (log: RecoveryLog) => Effect.Effect<boolean, ChainError>
   /** Records one of the accounts' operations. */
@@ -197,6 +213,29 @@ export class ChainFacts extends Context.Service<ChainFacts, {
         })
       })
 
+      const stockTransfer = Effect.fn("ChainFacts.stockTransfer")(function*(transfer: StockTransfer) {
+        const userId = yield* ownerOf(transfer.account)
+        if (Option.isNone(userId)) return false
+        const at = yield* settle(transfer)
+        if (Option.isNone(at)) return false
+        return yield* write({
+          userId: userId.value,
+          account: transfer.account,
+          landing: transfer,
+          at: at.value,
+          events: [{
+            _tag: "TransferSeen",
+            asset: transfer.symbol,
+            direction: transfer.direction,
+            counterparty: getAddress(transfer.counterparty) as Address,
+            amount: transfer.amount,
+            txHash: transfer.txHash.toLowerCase(),
+            blockNumber: transfer.blockNumber,
+            logIndex: transfer.logIndex
+          }]
+        })
+      })
+
       const recovery = Effect.fn("ChainFacts.recovery")(function*(log: RecoveryLog) {
         const userId = yield* ownerOf(log.account)
         if (Option.isNone(userId)) return false
@@ -257,7 +296,7 @@ export class ChainFacts extends Context.Service<ChainFacts, {
         return true
       })
 
-      return ChainFacts.of({ settle, transferIn, recovery, operation, revert })
+      return ChainFacts.of({ settle, transferIn, stockTransfer, recovery, operation, revert })
     })
   )
 }

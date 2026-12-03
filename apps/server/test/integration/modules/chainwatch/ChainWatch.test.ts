@@ -224,6 +224,48 @@ layer(
       }).pipe(Effect.scoped))
   })
 
+  describe("a stock into or out of an account", () => {
+    it.effect("0.5 NVDA from an outsider, then 0.2 back out: both seen, in shares", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
+        const accounts = yield* TestAccounts
+        const { address, userId } = yield* accounts.make()
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "NVDA", 50_000_000n)
+        const started = yield* DateTime.now
+        yield* Effect.forkScoped(watch)
+        yield* accounts.awaitWatch(started)
+
+        const received = yield* transfer(devnet.anvil, deployment, {
+          token: "NVDA",
+          from: outsider,
+          to: address,
+          amount: 50_000_000n
+        })
+        const sent = yield* transfer(devnet.anvil, deployment, {
+          token: "NVDA",
+          from: address,
+          to: outsider,
+          amount: 20_000_000n
+        })
+        yield* accounts.factsOf(userId).pipe(
+          Effect.repeat({ until: (rows) => rows.length === 2, schedule: Schedule.spaced("100 millis") })
+        )
+        const events = yield* (yield* EventLog).read({ userId, limit: 10 })
+
+        assert.deepStrictEqual(
+          events.map(({ event }) =>
+            event._tag === "TransferSeen" && [event.asset, event.direction, event.amount, event.txHash]
+          ),
+          [
+            ["NVDA", "in", 50_000_000n, received.transactionHash],
+            ["NVDA", "out", 20_000_000n, sent.transactionHash]
+          ]
+        )
+      }).pipe(Effect.scoped))
+  })
+
   describe("the recovery policy", () => {
     it.effect("a recovery requested, then cancelled: both, in order", () =>
       Effect.gen(function*() {
