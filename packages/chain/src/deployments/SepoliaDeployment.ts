@@ -9,7 +9,7 @@ import * as SessionHook from "@namera-ai/contracts/SessionHook"
 import { baseSepolia } from "viem/chains"
 import type { Deployment, Pool } from "../Deployment.ts"
 import { agentConfigs, bpsFee, pricing } from "../policies/Deployed.ts"
-import { baseDeployment } from "./Base.ts"
+import { baseDeployment, TREASURY_SAFE } from "./Base.ts"
 import { sepoliaAddresses } from "./Sepolia.ts"
 
 /** Paper's tick spacings, as `PaperListing` creates its pools. */
@@ -82,9 +82,9 @@ export const sepoliaDeployment: Deployment = {
     // deploy.
     versions: { v0: { ...sepoliaAddresses.contracts, agentConfigs, pricing, sessionHook: SessionHook.addressV1 } }
   },
-  // `BpsFee` is at its CREATE2 address on every network (paper's lands with its next deploy); paper's fees go to the
-  // operator.
-  fee: { schedule: bpsFee, recipient: sepoliaAddresses.operator, maxBps: 50 },
+  // `BpsFee` is at its CREATE2 address on every network (paper's lands with its next deploy); paper's fees and plan
+  // payments go to the treasury Safe, as Base's do.
+  fee: { schedule: bpsFee, recipient: TREASURY_SAFE, maxBps: 50 },
   explorerUrl: "https://sepolia.basescan.org",
   paper: {
     operator: sepoliaAddresses.operator,

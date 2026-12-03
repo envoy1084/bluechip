@@ -24,10 +24,12 @@ import {
 } from "../policies/Deployed.ts"
 
 /**
- * Where Base's fees go: a placeholder until mainnet, when it becomes bluechip's treasury Safe (the catalog can never
- * change it, so the Safe's signers rotate instead).
+ * Where bluechip's fees and plan payments go: its treasury Safe, the same address on Base and Base Sepolia (the
+ * catalog can never change it, so the Safe's signers rotate instead).
  */
-const BASE_FEE_RECIPIENT = "0x000000000000000000000000000000000000FEE0"
+export const TREASURY_SAFE = "0xA9C870F7De3a9d9a4f9fC8a5C287a283c33348B3"
+
+const BASE_FEE_RECIPIENT = TREASURY_SAFE
 
 /** Where the local chain's fees go: an address of the devnet's own, which tests read. */
 const LOCAL_FEE_RECIPIENT = "0x000000000000000000000000000000000000FEE1"

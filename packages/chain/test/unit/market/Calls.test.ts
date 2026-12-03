@@ -20,7 +20,7 @@ describe("feeCall", () => {
 
     assert.deepStrictEqual(
       { to: call.to, ...decodeFunctionData({ abi: erc20Abi, data: call.data }) },
-      { to: USDC, functionName: "transfer", args: ["0x000000000000000000000000000000000000FEE0", 1_500_000n] }
+      { to: USDC, functionName: "transfer", args: ["0xA9C870F7De3a9d9a4f9fC8a5C287a283c33348B3", 1_500_000n] }
     )
   })
 

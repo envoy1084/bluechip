@@ -1,5 +1,4 @@
 import { deploymentOf } from "@bluechip/chain/ChainDeployment"
-import { sepoliaAddresses } from "@bluechip/chain/deployments/Sepolia"
 import { catalogInit, packCatalog } from "@bluechip/chain/policies/CatalogConfig"
 import { bpsFee } from "@bluechip/chain/policies/Deployed"
 import { assert, describe, it } from "@effect/vitest"
@@ -27,9 +26,9 @@ describe("catalogInit", () => {
 
   it.each(
     [
-      { network: "base", recipient: "0x000000000000000000000000000000000000FEE0" },
+      { network: "base", recipient: "0xA9C870F7De3a9d9a4f9fC8a5C287a283c33348B3" },
       { network: "local", recipient: "0x000000000000000000000000000000000000FEE1" },
-      { network: "sepolia", recipient: sepoliaAddresses.operator }
+      { network: "sepolia", recipient: "0xA9C870F7De3a9d9a4f9fC8a5C287a283c33348B3" }
     ] as const
   )("$network: BpsFee, paying its recipient at most 50 bps", ({ network, recipient }) => {
     const { fee } = catalogInit(deploymentOf(network))
