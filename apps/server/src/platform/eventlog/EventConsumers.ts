@@ -22,8 +22,8 @@ import { eventCursors, events } from "./tables.ts"
 /** How many events one transaction handles at most. */
 export const BATCH = 100
 
-/** How often a consumer looks for events when nothing has woken it. */
-export const POLL_INTERVAL = "2 seconds"
+/** How often a consumer looks for events when nothing has woken it: a backstop, since writers wake it through Valkey. */
+export const POLL_INTERVAL = "10 seconds"
 
 const START = { lastTx: BigInt(0), lastId: "00000000-0000-0000-0000-000000000000" }
 
@@ -110,11 +110,34 @@ export class EventConsumers extends Context.Service<EventConsumers, {
           Effect.withSpan("EventConsumers.step", { attributes: { "consumer.group": consumer.group } })
         )
 
+      // The buckets with events `consumer` hasn't handled, in one statement, so an idle poll opens no transaction per
+      // bucket. A bucket with no cursor yet counts from the start.
+      const pending = <R>(consumer: Consumer<R>) =>
+        db.execute<{ bucket: number }>(sql`
+          SELECT b.bucket FROM generate_series(0, ${BUCKETS - 1}) AS b(bucket)
+          LEFT JOIN ${eventCursors} c ON c."group" = ${consumer.group} AND c.bucket = b.bucket
+          WHERE EXISTS (
+            SELECT 1 FROM ${events} e
+            WHERE e.bucket = b.bucket
+              AND (e.tx, e.id) > (COALESCE(c.last_tx, ${START.lastTx}::bigint), COALESCE(c.last_id, ${START.lastId}::uuid))
+              AND e.tx < pg_snapshot_xmin(pg_current_snapshot())::text::bigint
+          )
+        `).pipe(
+          Effect.map((result) => result.rows.map((row) => Number(row.bucket))),
+          Effect.catchCause((cause) =>
+            Effect.as(
+              Effect.logWarning("An event consumer couldn't look for events; it looks again at its next poll", cause)
+                .pipe(Effect.annotateLogs({ group: consumer.group })),
+              []
+            )
+          )
+        )
+
       const drain = Effect.fnUntraced(function*<R>(consumer: Consumer<R>) {
         let total = 0
         for (;;) {
           let handled = 0
-          for (let bucket = 0; bucket < BUCKETS; bucket++) handled += yield* step(consumer, bucket)
+          for (const bucket of yield* pending(consumer)) handled += yield* step(consumer, bucket)
           total += handled
           if (handled === 0) return total
         }
