@@ -139,7 +139,7 @@ export function NamesSection() {
               />
             </Row>
             <div className="flex flex-wrap gap-x-3 gap-y-1">
-              <PageLink href={`/agents/${agent.id}`}>Its page</PageLink>
+              <PageLink href={`/agents/${agent.id}/identity`}>Its identity tab</PageLink>
               {label === undefined ? null : <PageLink href={`/agent/${label}`}>Its public profile</PageLink>}
             </div>
           </>
@@ -160,7 +160,7 @@ export function NamesSection() {
         <div className="grid gap-1">
           <PageLink href="/welcome/name">Sign-up: choose a name</PageLink>
           <PageLink href="/home">Home: claim your name card (with no name)</PageLink>
-          <PageLink href="/settings">Settings: your name, showing it on Base, and your public profile</PageLink>
+          <PageLink href="/settings">Settings: Your name (the person icon beside the QR code)</PageLink>
           {names.mine === null ?
             null :
             <PageLink href={`/u/${names.mine.handle}`}>Your public profile (turn it on above)</PageLink>}

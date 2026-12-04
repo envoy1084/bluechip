@@ -141,6 +141,26 @@ export const NamesHandlers = HttpApiBuilder.group(
         return new AgentNameInfo({ agentId: agent.id, name: label === undefined ? null : agentNameOf(label) })
       }),
 
+      renameAgent: Effect.fn(function*({ params, payload }) {
+        const names = preview.world.names
+        const current = names.agentLabels.get(params.id)
+        if (current === undefined || names.mine === null) {
+          return yield* new NotFound({ resource: "agentName", id: params.id })
+        }
+        const { handle: label, problem } = checkHandle(payload.label)
+        if (problem !== null) return yield* new NameRefused({ reason: problem, nextChangeAt: null })
+        const next = `${label}.${names.mine.handle}`
+        if (next !== current && [...names.agentLabels.values()].includes(next)) {
+          return yield* new NameRefused({ reason: "taken", nextChangeAt: null })
+        }
+        preview.update((world) => {
+          world.names.agentLabels.set(params.id, next)
+          if (world.names.mismatched.delete(current)) world.names.mismatched.add(next)
+        })
+        preview.emit(accountChanged())
+        return new AgentNameInfo({ agentId: params.id, name: agentNameOf(next) })
+      }),
+
       setAgentPublic: Effect.fn(function*({ params, payload }) {
         const { names } = preview.world
         if (!names.agentLabels.has(params.id)) return yield* new NotFound({ resource: "agentName", id: params.id })

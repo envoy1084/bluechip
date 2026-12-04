@@ -1,6 +1,7 @@
 // The mock's `agents` group, answered from the preview's agents as the server's `Agents` and `AgentRequests` answer:
 // reads, pausing, and locks, changes, renewals, removals and updates to the latest rules engine prepared for Face ID, sent once confirmed, and landing a
 // moment later with `AgentChanged` events.
+import { checkHandle } from "@bluechip/chain/ens/Handle"
 import {
   type Agent,
   type AgentAction,
@@ -17,6 +18,8 @@ import { Conflict, InvalidSpec, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { AgentId, SigningRequestId } from "@bluechip/domain/Ids"
+import { agentLabel } from "@bluechip/domain/names/AgentName"
+import { NameRefused } from "@bluechip/domain/names/Name"
 import { checkSpec, complete } from "@bluechip/domain/policies/Catalog"
 import { TemplateId } from "@bluechip/domain/policies/Templates"
 import * as DateTime from "effect/DateTime"
@@ -250,9 +253,27 @@ export const AgentsHandlers = HttpApiBuilder.group(
             return yield* new NotFound({ resource: "template", id: payload.template })
           }
 
+          // A chosen label for its name, checked as the server would: a rule it breaks, or another agent's.
+          const names = preview.world.names
+          const chosen = payload.nameLabel === undefined || names.mine === null ? null : checkHandle(payload.nameLabel)
+          if (chosen !== null && chosen.problem !== null) {
+            return yield* new NameRefused({ reason: chosen.problem, nextChangeAt: null })
+          }
+          const chosenLabel = chosen === null || names.mine === null ? null : `${chosen.handle}.${names.mine.handle}`
+          if (chosenLabel !== null && [...names.agentLabels.values()].includes(chosenLabel)) {
+            return yield* new NameRefused({ reason: "taken", nextChangeAt: null })
+          }
+
           const now = yield* DateTime.now
           return change((slice) => {
             const id = nextId(slice.ids, "agent") as AgentId
+            // Named as its lock would name it: the chosen label, or one made from its name.
+            if (names.mine !== null) {
+              names.agentLabels.set(
+                id,
+                chosenLabel ?? agentLabel(payload.name, names.mine.handle, new Set(names.agentLabels.values()))
+              )
+            }
             // A new agent gets the account's next lane.
             const lanes = preview.world.market.lanes
             lanes.set(id, Math.max(0, ...lanes.values()) + 1)

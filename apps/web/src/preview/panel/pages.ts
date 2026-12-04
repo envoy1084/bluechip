@@ -38,6 +38,12 @@ export const pageGroups = (world: World): ReadonlyArray<PageGroup> => {
       { label: "Its journal", path: `/agents/${agent.id}/journal`, session: "user" },
       { label: "Its results", path: `/agents/${agent.id}/results`, session: "user" },
       {
+        label: "Its identity (name, profile, directory)",
+        path: `/agents/${agent.id}/identity`,
+        session: "user",
+        hint: "Names tab."
+      },
+      {
         label: "Its usage",
         path: `/agents/${agent.id}/usage`,
         session: "user",
@@ -111,6 +117,12 @@ export const pageGroups = (world: World): ReadonlyArray<PageGroup> => {
       title: "Settings",
       pages: [
         { label: "Settings", path: "/settings", session: "user", hint: "Agents tab: sessions bluechip didn't make." },
+        {
+          label: "Your name (Settings)",
+          path: "/settings",
+          session: "user",
+          hint: "The person button beside your address."
+        },
         { label: "Plan and billing", path: "/settings/plan", session: "user", hint: "Plan tab." },
         { label: "Security", path: "/settings/security", session: "user", hint: "Security tab." },
         { label: "Notifications", path: "/settings/notifications", session: "user" },
