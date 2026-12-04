@@ -151,6 +151,27 @@ export const MAX_RECORD_LENGTH = 2000
 const GENERIC_DESCRIPTION = "An agent on bluechip, trading within rules Base enforces."
 
 /**
+ * An agent's rules as one paragraph: each of `describeSpec`'s sentences ("Buy and sell NVIDIA") ended with a full stop
+ * where it has none, for the places that show them as text rather than a list (its name's records, its ERC-8004
+ * registration file, a link preview).
+ *
+ * **Example** (Two rules)
+ *
+ * ```ts import.meta.vitest
+ * import { rulesProse } from "@bluechip/domain/names/AgentName"
+ *
+ * rulesProse(["Buy and sell NVIDIA", "Spend up to $500 a day"]) // => "Buy and sell NVIDIA. Spend up to $500 a day."
+ * ```
+ *
+ * @stability unstable
+ * @category records
+ * @since 0.0.0
+ */
+export const rulesProse = (sentences: ReadonlyArray<string>): string =>
+  sentences.map((sentence) => sentence.trim()).filter((sentence) => sentence !== "")
+    .map((sentence) => /[.!?]$/.test(sentence) ? sentence : `${sentence}.`).join(" ")
+
+/**
  * The text records an agent's name carries, from its facts.
  *
  * @stability unstable
@@ -176,10 +197,13 @@ export const agentRecords = (facts: AgentNameFacts): Record<string, string> => {
     [AgentRecords.header]: `${facts.artUrl}/art/header/${facts.artSeed}.png`,
     [AgentRecords.description]: facts.published === null ?
       GENERIC_DESCRIPTION :
-      (facts.published.sentences[0] ?? GENERIC_DESCRIPTION).slice(0, MAX_RECORD_LENGTH),
+      (facts.published.sentences[0] === undefined
+        ? GENERIC_DESCRIPTION
+        : rulesProse(facts.published.sentences.slice(0, 1)))
+        .slice(0, MAX_RECORD_LENGTH),
     ...(facts.published === null ? {} : {
       [AgentRecords.public]: "1",
-      [AgentRecords.summary]: facts.published.sentences.join(" ").slice(0, MAX_RECORD_LENGTH),
+      [AgentRecords.summary]: rulesProse(facts.published.sentences).slice(0, MAX_RECORD_LENGTH),
       [AgentRecords.spec]: `${facts.artUrl}/api/public/agents/${facts.label}/spec`,
       [AgentRecords.template]: facts.published.template
     })

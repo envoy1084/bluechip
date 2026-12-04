@@ -1,5 +1,23 @@
-import { agentLabel, agentRecords, checkAgent } from "@bluechip/domain/names/AgentName"
+import { agentLabel, agentRecords, checkAgent, rulesProse } from "@bluechip/domain/names/AgentName"
 import { assert, describe, it } from "@effect/vitest"
+
+describe("rulesProse", () => {
+  it.each(
+    [
+      { name: "none: empty", sentences: [], expected: "" },
+      { name: "one without a stop: ended", sentences: ["Buy and sell NVIDIA"], expected: "Buy and sell NVIDIA." },
+      {
+        name: "several: sentences, each ended",
+        sentences: ["Buy and sell NVIDIA", "Spend up to $500 a day"],
+        expected: "Buy and sell NVIDIA. Spend up to $500 a day."
+      },
+      { name: "one already ended: kept", sentences: ["Buys Apple."], expected: "Buys Apple." },
+      { name: "blank ones: left out", sentences: [" Buy Apple ", "  "], expected: "Buy Apple." }
+    ] as const
+  )("$name", ({ expected, sentences }) => {
+    assert.strictEqual(rulesProse(sentences), expected)
+  })
+})
 
 describe("agentLabel", () => {
   it.each(

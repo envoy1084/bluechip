@@ -4,6 +4,7 @@
 // shows, which sends a person who lands on it to the app. Its image (`/og/u/<handle>.png`, `/og/agent/<label>.png`)
 // is a card of the profile's header and butterfly with its name, a line and bluechip's lockup, drawn in Inter.
 import { isArtSeed, shareCardSvg, type ShareCardText } from "@bluechip/domain/art/Art"
+import { rulesProse } from "@bluechip/domain/names/AgentName"
 import { NAME_PARENT } from "@bluechip/domain/names/Name"
 import type { AccountProfile } from "@bluechip/domain/names/Profile"
 import { Resvg } from "@resvg/resvg-js"
@@ -116,7 +117,7 @@ export const ShareRoutes = Layer.effectDiscard(Effect.gen(function*() {
         Effect.map((agent): Preview => ({
           title: `${agent.name} on bluechip`,
           description: agent.public && agent.can.length > 0 ?
-            agent.can.join(" ") :
+            rulesProse(agent.can) :
             `An agent of ${agent.accountName}, trading within rules Base enforces.`,
           url,
           image: `${config.apiOrigin}/og/agent/${encodeURIComponent(agent.label)}.png`
