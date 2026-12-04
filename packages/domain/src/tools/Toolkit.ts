@@ -9,6 +9,7 @@ import * as Toolkit from "effect/ai/Toolkit"
 import { AccountToolkit } from "./AccountTools.ts"
 import {
   ChangeAgentPolicies,
+  CopyAgent,
   DraftAgent,
   ExplainDecision,
   GetAgent,
@@ -57,6 +58,7 @@ export const CoreToolkit = Toolkit.make(
   SaveTemplate,
   DraftAgent,
   ChangeAgentPolicies,
+  CopyAgent,
   RenewAgent,
   RemoveAgent,
   Remember,

@@ -65,7 +65,9 @@ export class AgentsApi extends HttpApiGroup.make("agents").add(
       name: AgentName,
       /** The template it starts from: a built-in's id or a saved template's, `null` when built from scratch. */
       template: Schema.NullOr(Schema.String),
-      spec: AgentSpec
+      spec: AgentSpec,
+      /** The public agent it copies, by name, when it's a copy. */
+      copiedFrom: Schema.optionalKey(Schema.String)
     }),
     success: AgentRequest,
     /** `LimitReached`: the plan's agents (`agents.max`). */

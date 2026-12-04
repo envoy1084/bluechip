@@ -28,6 +28,9 @@ export const NamesHandlers = HttpApiBuilder.group(
       agentNames: () => CurrentUser.use((user) => agentNames.namesOf(user.id).pipe(Effect.map((names) => ({ names })))),
       setAgentName: ({ params, payload }) =>
         CurrentUser.use((user) => agentNames.setOn(user.id, params.id, payload.on)),
+      setAgentPublic: ({ params, payload }) =>
+        CurrentUser.use((user) => agentNames.setPublic(user.id, params.id, payload.on)),
+      copyPreview: ({ payload }) => agentNames.copyPreview(payload.name),
       primary: () => CurrentUser.use((user) => primaryNames.status(user).pipe(Effect.map((status) => ({ status })))),
       preparePrimary: ({ payload }) => CurrentUser.use((user) => primaryNames.prepare(user, payload.requestId)),
       confirmPrimary: ({ params, payload }) =>
@@ -44,7 +47,8 @@ export const PublicHandlers = HttpApiBuilder.group(
     const agentNames = yield* AgentNames
 
     return handlers.handleAll({
-      agentProfile: ({ params }) => agentNames.profile(params.label)
+      agentProfile: ({ params }) => agentNames.profile(params.label),
+      agentSpec: ({ params }) => agentNames.spec(params.label)
     })
   })
 )

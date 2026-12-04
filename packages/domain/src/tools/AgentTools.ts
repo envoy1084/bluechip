@@ -228,6 +228,26 @@ export const DraftAgent = Tool.make("draftAgent", {
  * @category tools
  * @since 0.0.0
  */
+export const CopyAgent = Tool.make("copyAgent", {
+  description: "Drafts a copy of a public bluechip agent, by its name (momentum.alice.bchip.eth or momentum.alice): " +
+    "its rules are read from its name and checked against Base, then fitted to the user's account (a venue the " +
+    "user's network doesn't offer is left out). It is locked onchain only when the user approves it with Face ID. " +
+    "Tell the user whose agent it copies, its key limits in words, and anything copying changed.",
+  parameters: Schema.Struct({
+    name: Schema.String.annotate({ description: "The public agent's name." })
+  }),
+  success: Card,
+  failure: ToolProblem,
+  failureMode: "return",
+  dependencies: [Caller],
+  toModelOutput: cardOutput
+}).annotate(Risk, "sign").annotate(Tool.Strict, true)
+
+/**
+ * @stability unstable
+ * @category tools
+ * @since 0.0.0
+ */
 export const ChangeAgentPolicies = Tool.make("changeAgentPolicies", {
   description: "Prepares a change to an active agent's policies for the user's Face ID. Returns what changes, " +
     "policy by policy, and whether it loosens or tightens the agent: tell the user that in words.",

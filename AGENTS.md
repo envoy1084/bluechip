@@ -895,7 +895,13 @@ under Smart Sessions' config id, then `AgentConfigs.termsOf`), as its public pro
 /api/public/agents/:label`, the web's `/agent/:label`). Art is drawn from a seed, an account's address or with an
 agent's lane (`accountArtSeed`, `agentArtSeed` in `packages/domain/src/art/`): the app's butterflies, and the PNG and
 SVG the server serves at `/art/butterfly/<seed>` and `/art/header/<seed>` (`ArtRoutes`, rendered with resvg) for the
-names' `avatar` and `header` records.
+names' `avatar` and `header` records. A named agent is public by default (`bluechip.public` on its name; `POST
+/api/names/agents/:id/public` turns it off): its name carries its rules in words and a link to its spec (`GET
+/api/public/agents/:label/spec`), served only when the spec hashes to the terms its name holds (`specTerms` in
+`packages/chain/src/policies/Terms.ts`, the same hash as `AgentConfigs.termsOf`). Anyone may copy a public bluechip
+agent by name (`POST /api/names/agents/copy`, the assistant's `copyAgent`): its spec checked against Base and fitted
+to the copier's venues (`copyFit`), then locked as the copier's own agent (`agents.create` with `copiedFrom`,
+`AgentCopied`).
 
 ### Notifications
 

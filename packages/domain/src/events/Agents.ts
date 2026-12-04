@@ -21,6 +21,11 @@ export const AgentEvents = {
   AgentResumed: { agentId: AgentId },
   AgentRevoked: { agentId: AgentId, userOpHash: Schema.String },
   AgentExpired: { agentId: AgentId },
+  /** Made public, or not: its rules shown on its name and profile, and copyable. */
+  AgentPublished: { agentId: AgentId },
+  AgentUnpublished: { agentId: AgentId },
+  /** Made as a copy of a public agent, by its name. */
+  AgentCopied: { agentId: AgentId, from: Schema.String },
   /** A session on the account that bluechip didn't make (none of its agents', recovery's or the guard's). */
   ForeignSessionFound: { permissionId: Schema.String }
 }

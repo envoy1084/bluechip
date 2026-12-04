@@ -7,8 +7,9 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { agentTermsReads } from "@bluechip/chain/ens/AgentTerms"
+import { specTerms } from "@bluechip/chain/policies/Terms"
 import { agentArtSeed } from "@bluechip/domain/art/Art"
-import { NotFound, type Unavailable } from "@bluechip/domain/Errors"
+import { NotFound, Unavailable } from "@bluechip/domain/Errors"
 import type { Address, AgentId, UserId } from "@bluechip/domain/Ids"
 import {
   AGENT_ID_METADATA,
@@ -22,6 +23,10 @@ import {
   checkAgent
 } from "@bluechip/domain/names/AgentName"
 import { NAME_PARENT, NameRecords } from "@bluechip/domain/names/Name"
+import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
+import { describeSpec } from "@bluechip/domain/policies/Catalog"
+import { copyFit, CopyPreview } from "@bluechip/domain/policies/Copy"
+import { OFFERED_AGGREGATORS, type Venue } from "@bluechip/domain/policies/Venues"
 import { eq } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -31,8 +36,12 @@ import * as Option from "effect/Option"
 import type { Hex } from "viem"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
+import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { accounts } from "../accounts/tables.ts"
+import { contractsOf } from "../agents/AgentSessions.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
+import { Analytics } from "../analytics/Analytics.ts"
+import { AuditLog } from "../audit/AuditLog.ts"
 import { COINS, NameRecord, NameRegistry } from "./NameRegistry.ts"
 
 /** Agents' names under their account's. */
@@ -46,7 +55,26 @@ export class AgentNames extends Context.Service<AgentNames, {
     on: boolean
   ) => Effect.Effect<AgentNameInfo, NotFound | Unavailable>
   /** Writes the agent's records from the chain; creates its name only with `create`. */
-  readonly sync: (agentId: string, options: { readonly create: boolean }) => Effect.Effect<void, Unavailable>
+  /**
+   * Writes the agent's records from the chain; creates its name only with `create` (public by default), and sets
+   * whether it's public with `public` (else it stays as it was).
+   */
+  readonly sync: (
+    agentId: string,
+    options: { readonly create: boolean; readonly public?: boolean | undefined }
+  ) => Effect.Effect<void, Unavailable>
+  /** Makes the agent public or not; `NotFound` for an agent not the user's, or one without a name. */
+  readonly setPublic: (
+    userId: UserId,
+    agentId: AgentId,
+    on: boolean
+  ) => Effect.Effect<void, NotFound | Unavailable>
+  /** A public agent's spec, served only when it hashes to the terms its name holds; `NotFound` otherwise. */
+  readonly spec: (
+    label: string
+  ) => Effect.Effect<{ readonly spec: AgentSpec; readonly template: string | null }, NotFound | Unavailable>
+  /** A public bluechip agent, ready to copy into the user's account, checked against Base and fitted to it. */
+  readonly copyPreview: (name: string) => Effect.Effect<CopyPreview, NotFound | Unavailable>
   /** Deletes the agent's name. */
   readonly remove: (userId: UserId, agentId: string) => Effect.Effect<void, Unavailable>
   /** Moves the account's agents' names under `handle`, or deletes them with `null`. */
@@ -63,6 +91,9 @@ export class AgentNames extends Context.Service<AgentNames, {
       const deployment = yield* ChainDeployment
       const db = yield* Database
       const config = yield* AppConfig
+      const audit = yield* AuditLog
+      const events = yield* EventLog
+      const analytics = yield* Analytics
 
       const accountOf = (userId: string) =>
         db.select({ address: accounts.address }).from(accounts)
@@ -97,7 +128,19 @@ export class AgentNames extends Context.Service<AgentNames, {
         }).pipe(Effect.orElseSucceed(() => ({ config: null, terms: null })))
       }
 
-      const sync = Effect.fn("AgentNames.sync")(function*(agentId: string, options: { readonly create: boolean }) {
+      const stockName = (symbol: string) => deployment.stocks.find((stock) => stock.symbol === symbol)?.name ?? symbol
+
+      // An agent's spec and the terms it hashes to on the contracts its session runs.
+      const sessionSpec = Effect.fnUntraced(function*(agentId: string) {
+        const { agent, session } = yield* store.tradingState(agentId)
+        if (agent === undefined || session === undefined) return undefined
+        return { agent, session, terms: specTerms(deployment, session.spec, contractsOf(session)) }
+      })
+
+      const sync = Effect.fn("AgentNames.sync")(function*(
+        agentId: string,
+        options: { readonly create: boolean; readonly public?: boolean | undefined }
+      ) {
         const { agent, session } = yield* store.tradingState(agentId)
         if (agent === undefined) return
         const { account, handle, records } = yield* ownedOf(agent.userId)
@@ -119,15 +162,15 @@ export class AgentNames extends Context.Service<AgentNames, {
           guard: session.tradeGuard,
           rules: session.contractsVersion
         })
+        // Base not answering holds the name back to be tried again, never written without the chain's values.
         if (read.config === null || read.terms === null) {
-          return yield* Effect.logWarning("An agent's name waits: Base didn't answer its configuration").pipe(
-            Effect.annotateLogs({ "agent.id": agentId })
-          )
+          return yield* new Unavailable({ dependency: "chain", retryAfterSeconds: 5 })
         }
 
         const taken = new Set(records.map((record) => record.label))
         const label = existing?.label ?? agentLabel(agent.name, handle, taken)
         const status: AgentNameStatus = agent.status === "expired" ? "expired" : agent.paused ? "paused" : "active"
+        const isPublic = options.public ?? (existing === undefined || existing.texts[AgentRecords.public] === "1")
         yield* registry.put(
           new NameRecord({
             label,
@@ -147,7 +190,13 @@ export class AgentNames extends Context.Service<AgentNames, {
               lockedUntil: DateTime.formatIso(session.validUntil),
               siteUrl: config.publicOrigin,
               artUrl: config.apiOrigin,
-              artSeed: agentArtSeed(account, agent.lane)
+              artSeed: agentArtSeed(account, agent.lane),
+              published: isPublic ?
+                {
+                  sentences: describeSpec(session.spec, stockName).can,
+                  template: agent.templateId ?? "custom"
+                } :
+                null
             }),
             metadata: { [AGENT_ID_METADATA]: agentId },
             owner: account
@@ -242,11 +291,101 @@ export class AgentNames extends Context.Service<AgentNames, {
           permission: permission ?? "",
           avatar: text(AgentRecords.avatar) ?? "",
           header: text(AgentRecords.header) ?? "",
-          check: checkAgent(claimed, read)
+          check: checkAgent(claimed, read),
+          ...yield* publicPart(found.value)
         })
       })
 
-      return AgentNames.of({ namesOf, setOn, sync, remove, rehome, profile })
+      // What a public agent's profile adds: its rules in words, and whether its spec hashes to its terms record.
+      const publicPart = Effect.fnUntraced(function*(record: NameRecord) {
+        const none = { public: false, can: [], never: [], specVerified: false }
+        const agentId = record.metadata?.[AGENT_ID_METADATA]
+        if (record.texts[AgentRecords.public] !== "1" || agentId === undefined) return none
+        const found = yield* sessionSpec(agentId)
+        if (found === undefined) return { ...none, public: true }
+        const description = describeSpec(found.session.spec, stockName)
+        const claimed = record.texts[AgentRecords.terms] ?? ""
+        return {
+          public: true,
+          can: description.can,
+          never: description.never,
+          specVerified: found.terms.toLowerCase() === claimed.toLowerCase()
+        }
+      })
+
+      const setPublic = Effect.fn("AgentNames.setPublic")(function*(userId: UserId, agentId: AgentId, on: boolean) {
+        const { records } = yield* ownedOf(userId)
+        const existing = records.find((record) => isAgent(record) && record.metadata?.[AGENT_ID_METADATA] === agentId)
+        if (existing === undefined) return yield* new NotFound({ resource: "name", id: agentId })
+        if ((existing.texts[AgentRecords.public] === "1") === on) return
+        yield* sync(agentId, { create: false, public: on })
+
+        const name = agentNameOf(existing.label)
+        yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            yield* audit.record(tx, {
+              userId,
+              actor: "user",
+              via: "web",
+              action: on ? "agent.publish" : "agent.unpublish",
+              target: { type: "agent", id: agentId },
+              outcome: "allowed",
+              summary: on ? `Made ${name} public` : `Made ${name} private`
+            })
+            yield* events.append(tx, { _tag: on ? "AgentPublished" : "AgentUnpublished", agentId }, {
+              userId,
+              account: null
+            })
+          })
+        ).pipe(Effect.orDie)
+        yield* events.wake
+        yield* analytics.capture(userId, { _tag: "agent_made_public", public: on }, {
+          id: `${agentId}:${on ? "public" : "private"}:${DateTime.formatIso(yield* DateTime.now)}`,
+          at: yield* DateTime.now
+        })
+      })
+
+      const spec = Effect.fn("AgentNames.spec")(function*(label: string) {
+        const found = yield* registry.get(label)
+        if (Option.isNone(found) || !isAgent(found.value) || found.value.texts[AgentRecords.public] !== "1") {
+          return yield* new NotFound({ resource: "agent", id: label })
+        }
+        const agentId = found.value.metadata?.[AGENT_ID_METADATA]
+        const session = agentId === undefined ? undefined : yield* sessionSpec(agentId)
+        const claimed = found.value.texts[AgentRecords.terms] ?? ""
+        if (session === undefined || session.terms.toLowerCase() !== claimed.toLowerCase()) {
+          return yield* new NotFound({ resource: "agent", id: label })
+        }
+        return { spec: session.session.spec, template: session.agent.templateId }
+      })
+
+      const copyPreview = Effect.fn("AgentNames.copyPreview")(function*(name: string) {
+        const typed = name.trim().toLowerCase()
+        const label = typed.endsWith(`.${NAME_PARENT}`) ? typed.slice(0, -(NAME_PARENT.length + 1)) : typed
+        const profiled = yield* profile(label)
+        if (!profiled.public || !profiled.specVerified || profiled.check.status !== "verified") {
+          return yield* new NotFound({ resource: "agent", id: label })
+        }
+        const published = yield* spec(label)
+        const offered: ReadonlyArray<Venue> = deployment.network === "sepolia" ?
+          ["pools"] :
+          ["pools", ...OFFERED_AGGREGATORS]
+        const fitted = copyFit(published.spec, {
+          offered,
+          newerRules: profiled.rules !== deployment.contracts.current
+        })
+        return new CopyPreview({
+          from: profiled.name,
+          accountName: profiled.accountName,
+          agentName: label.slice(0, label.indexOf(".")),
+          template: published.template,
+          spec: fitted.spec,
+          verified: true,
+          changes: fitted.changes
+        })
+      })
+
+      return AgentNames.of({ namesOf, setOn, sync, remove, rehome, profile, setPublic, spec, copyPreview })
     })
   )
 }

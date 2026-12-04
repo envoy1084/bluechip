@@ -45,7 +45,8 @@ describe("agentRecords", () => {
       lockedUntil: "2027-03-04T00:00:00.000Z",
       siteUrl: "https://bluechip.markets",
       artUrl: "https://api.bluechip.markets",
-      artSeed: "0x00000000000000000000000000000000000000aa-2"
+      artSeed: "0x00000000000000000000000000000000000000aa-2",
+      published: null
     })
 
     assert.deepStrictEqual(records, {
@@ -66,6 +67,46 @@ describe("agentRecords", () => {
       header: "https://api.bluechip.markets/art/header/0x00000000000000000000000000000000000000aa-2.png",
       description: "An agent on bluechip, trading within rules Base enforces."
     })
+  })
+})
+
+describe("agentRecords, public", () => {
+  it("its rules in words, its spec's address and its template, the first sentence as its description", () => {
+    const records = agentRecords({
+      label: "momentum.alice",
+      accountName: "alice.bchip.eth",
+      accountAddress: "0x00000000000000000000000000000000000000aa",
+      sessionKey: "0x00000000000000000000000000000000000000bb",
+      chainId: 8453,
+      permissionId: "0x11",
+      config: "0x22",
+      terms: "0x33",
+      guard: "0x44",
+      rules: "v0",
+      status: "active",
+      lockedUntil: "2027-03-04T00:00:00.000Z",
+      siteUrl: "https://bluechip.markets",
+      artUrl: "https://api.bluechip.markets",
+      artSeed: "0x00000000000000000000000000000000000000aa-2",
+      published: { sentences: ["Buys and sells Nvidia.", "Spends at most $500 a day."], template: "stockPicker" }
+    })
+
+    assert.deepStrictEqual(
+      [
+        records["description"],
+        records["bluechip.public"],
+        records["bluechip.summary"],
+        records["bluechip.spec"],
+        records["bluechip.template"]
+      ],
+      [
+        "Buys and sells Nvidia.",
+        "1",
+        "Buys and sells Nvidia. Spends at most $500 a day.",
+        "https://api.bluechip.markets/api/public/agents/momentum.alice/spec",
+        "stockPicker"
+      ]
+    )
   })
 })
 

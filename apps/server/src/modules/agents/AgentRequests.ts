@@ -55,6 +55,8 @@ type AgentInput = {
   readonly name: string
   readonly template: string | null
   readonly spec: AgentSpec
+  /** The public agent it copies, by name. */
+  readonly copiedFrom?: string | undefined
 }
 
 /**
@@ -299,7 +301,12 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         // Refused before the agent is made, so a refusal leaves no draft behind.
         yield* installWithin(owner)
 
-        const row = yield* store.create(owner, { name: input.name, template: input.template, spec })
+        const row = yield* store.create(owner, {
+          name: input.name,
+          template: input.template,
+          spec,
+          copiedFrom: input.copiedFrom
+        })
         return yield* prepareLock(owner, row, input.requestId)
       })
 

@@ -12,6 +12,7 @@ import { Address, AgentId, RequestId, SigningRequestId } from "../Ids.ts"
 import { AgentNameInfo } from "../names/AgentName.ts"
 import { AccountName, HandleCheck, NameRefused, PrimaryNameRequest, PrimaryNameStatus } from "../names/Name.ts"
 import { Recipient } from "../names/Recipient.ts"
+import { CopyPreview } from "../policies/Copy.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
 
 /**
@@ -68,6 +69,20 @@ export class NamesApi extends HttpApiGroup.make("names").add(
     payload: Schema.Struct({ on: Schema.Boolean }),
     success: AgentNameInfo,
     /** `NotFound`: not your agent, or (turning it on) your account has no name. */
+    error: [NotFound, Unavailable]
+  }),
+  HttpApiEndpoint.post("setAgentPublic", "/names/agents/:id/public", {
+    params: { id: AgentId },
+    payload: Schema.Struct({ on: Schema.Boolean }),
+    success: Schema.Void,
+    /** `NotFound`: not your agent, or it has no name. */
+    error: [NotFound, Unavailable]
+  }),
+  HttpApiEndpoint.post("copyPreview", "/names/agents/copy", {
+    /** A public bluechip agent's name: `momentum.alice.bchip.eth` or `momentum.alice`. */
+    payload: Schema.Struct({ name: Schema.String }),
+    success: CopyPreview,
+    /** `NotFound`: no such agent, not public, or its rules don't check out against Base. */
     error: [NotFound, Unavailable]
   }),
   HttpApiEndpoint.get("primary", "/names/primary", {

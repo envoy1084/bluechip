@@ -4,11 +4,12 @@
 // staging's for Sepolia. Every name is created under `bchip.eth` itself: an agent's `momentum.alice` is a label with a
 // dot, since a key for `bchip.eth` may not write under `alice.bchip.eth`. Namespace takes Base's address as coin
 // `8453` (and answers ENSIP-11's coin type for it through its gateway), and doesn't take Base Sepolia's yet, so
-// Sepolia's names carry only Ethereum's. Without a key, development and tests keep names in memory.
+// Sepolia's names carry only Ethereum's. Without a key, development and tests keep names in Valkey.
 import { Unavailable } from "@bluechip/domain/Errors"
 import type { Address } from "@bluechip/domain/Ids"
 import { NAME_PARENT } from "@bluechip/domain/names/Name"
 import * as Config from "effect/Config"
+import type { ConfigError } from "effect/Config"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as HttpClient from "effect/http/HttpClient"
@@ -16,9 +17,10 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Redis from "effect/persistence/Redis"
 import * as Redacted from "effect/Redacted"
-import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
+import { VALKEY_PREFIX } from "../../platform/valkey/Valkey.ts"
 
 /** Which ENS the names are read on: production's on Ethereum, paper's on Sepolia. */
 export const EnsNetwork = Schema.Literals(["mainnet", "sepolia"])
@@ -126,49 +128,81 @@ export class NameRegistry extends Context.Service<NameRegistry, {
       })
     )
 
-  /** Names in memory, for development and tests. */
-  static readonly layerMemory = (network: EnsNetwork = "sepolia") =>
+  /**
+   * Names in Valkey, for development and tests: every process of a deployment (and every test server, which share
+   * their database and so their event consumers) sees the same names, as they would Namespace's.
+   */
+  static readonly layerLocal = (network: EnsNetwork = "sepolia") =>
     Layer.effect(
       NameRegistry,
       Effect.gen(function*() {
-        const names = yield* Ref.make(new Map<string, NameRecord>())
-        return NameRegistry.of({
-          network,
-          get: (label) => Ref.get(names).pipe(Effect.map((all) => Option.fromUndefinedOr(all.get(label)))),
-          put: (record) => Ref.update(names, (all) => new Map(all).set(record.label, record)),
-          remove: (label) =>
-            Ref.update(names, (all) => {
-              const left = new Map(all)
-              left.delete(label)
-              return left
-            }),
-          ownedBy: (owner) =>
-            Ref.get(names).pipe(
-              Effect.map((all) =>
-                [...all.values()].filter((record) => record.owner?.toLowerCase() === owner.toLowerCase())
-              )
-            )
-        })
+        const redis = yield* Redis.Redis
+        const codec = Schema.fromJsonString(NameRecord)
+        const recordKey = (label: string) => `${VALKEY_PREFIX}names:record:${label}`
+        const ownerKey = (owner: string) => `${VALKEY_PREFIX}names:owner:${owner.toLowerCase()}`
+
+        const get = (label: string) =>
+          redis.send<string | null>("GET", recordKey(label)).pipe(
+            Effect.flatMap((value) =>
+              value === null ?
+                Effect.succeedNone :
+                Schema.decodeUnknownEffect(codec)(value).pipe(Effect.map(Option.some))
+            ),
+            Effect.orDie
+          )
+
+        const remove = Effect.fnUntraced(function*(label: string) {
+          const found = yield* get(label)
+          if (Option.isNone(found)) return
+          yield* redis.send("DEL", recordKey(label))
+          if (found.value.owner) yield* redis.send("SREM", ownerKey(found.value.owner), label)
+        }, Effect.orDie)
+
+        const put = Effect.fnUntraced(function*(record: NameRecord) {
+          const before = yield* get(record.label)
+          if (Option.isSome(before) && before.value.owner) {
+            yield* redis.send("SREM", ownerKey(before.value.owner), record.label)
+          }
+          yield* redis.send("SET", recordKey(record.label), yield* Schema.encodeEffect(codec)(record))
+          if (record.owner) yield* redis.send("SADD", ownerKey(record.owner), record.label)
+        }, Effect.orDie)
+
+        const ownedBy = (owner: Address) =>
+          redis.send<ReadonlyArray<string>>("SMEMBERS", ownerKey(owner)).pipe(
+            Effect.orDie,
+            Effect.flatMap((labels) => Effect.forEach(labels, get)),
+            Effect.map((found) => found.flatMap((record) => Option.isSome(record) ? [record.value] : []))
+          )
+
+        return NameRegistry.of({ network, get, put, remove, ownedBy })
       })
     )
 
   /**
-   * Namespace's API with `NAMESPACE_API_KEY` on `ENS_NETWORK`; without a key, names in memory, except on paper and
+   * Namespace's API with `NAMESPACE_API_KEY` on `ENS_NETWORK`; without a key, names in Valkey, except on paper and
    * production, which refuse to start without one.
    */
-  static readonly layer = Layer.unwrap(Effect.gen(function*() {
-    const network = yield* Config.Literals(["mainnet", "sepolia"], "ENS_NETWORK").pipe(
-      Config.withDefault("sepolia" as const)
-    )
-    const apiKey = yield* Config.option(Config.Redacted("NAMESPACE_API_KEY"))
-    if (Option.isSome(apiKey)) return NameRegistry.layerHttp(network, apiKey.value)
+  static readonly layer: Layer.Layer<NameRegistry, ConfigError, HttpClient.HttpClient | Redis.Redis> = Layer.unwrap(
+    Effect.gen(function*() {
+      const network = yield* Config.Literals(["mainnet", "sepolia"], "ENS_NETWORK").pipe(
+        Config.withDefault("sepolia" as const)
+      )
+      const apiKey = yield* Config.option(Config.Redacted("NAMESPACE_API_KEY"))
+      if (Option.isSome(apiKey)) {
+        return NameRegistry.layerHttp(network, apiKey.value) as Layer.Layer<
+          NameRegistry,
+          never,
+          HttpClient.HttpClient | Redis.Redis
+        >
+      }
 
-    const environment = yield* Config.Literals(["development", "paper", "production"], "DEPLOYMENT_ENVIRONMENT").pipe(
-      Config.withDefault("development" as const)
-    )
-    if (environment !== "development") {
-      return yield* Effect.die(new Error("NAMESPACE_API_KEY is required on paper and production"))
-    }
-    return NameRegistry.layerMemory(network)
-  }))
+      const environment = yield* Config.Literals(["development", "paper", "production"], "DEPLOYMENT_ENVIRONMENT").pipe(
+        Config.withDefault("development" as const)
+      )
+      if (environment !== "development") {
+        return yield* Effect.die(new Error("NAMESPACE_API_KEY is required on paper and production"))
+      }
+      return NameRegistry.layerLocal(network) as Layer.Layer<NameRegistry, never, HttpClient.HttpClient | Redis.Redis>
+    })
+  )
 }

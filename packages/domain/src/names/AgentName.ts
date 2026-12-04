@@ -29,6 +29,10 @@ export const AgentRecords = {
   rules: "bluechip.rules",
   status: "bluechip.status",
   lockedUntil: "bluechip.lockedUntil",
+  public: "bluechip.public",
+  summary: "bluechip.summary",
+  spec: "bluechip.spec",
+  template: "bluechip.template",
   url: "url",
   avatar: "avatar",
   header: "header",
@@ -126,7 +130,23 @@ export interface AgentNameFacts {
   readonly artUrl: string
   /** The agent's art seed (`agentArtSeed`): its account's address and lane. */
   readonly artSeed: string
+  /**
+   * When the agent is public: its rules in words (`describeSpec`'s sentences) and the template it started from
+   * (`custom` without one); `null` while it isn't.
+   */
+  readonly published: { readonly sentences: ReadonlyArray<string>; readonly template: string } | null
 }
+
+/**
+ * The most characters an ENS text record holds (Namespace's limit).
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const MAX_RECORD_LENGTH = 2000
+
+const GENERIC_DESCRIPTION = "An agent on bluechip, trading within rules Base enforces."
 
 /**
  * The text records an agent's name carries, from its facts.
@@ -152,7 +172,15 @@ export const agentRecords = (facts: AgentNameFacts): Record<string, string> => {
     [AgentRecords.url]: `${facts.siteUrl}/agent/${facts.label}`,
     [AgentRecords.avatar]: `${facts.artUrl}/art/butterfly/${facts.artSeed}.png`,
     [AgentRecords.header]: `${facts.artUrl}/art/header/${facts.artSeed}.png`,
-    [AgentRecords.description]: "An agent on bluechip, trading within rules Base enforces."
+    [AgentRecords.description]: facts.published === null ?
+      GENERIC_DESCRIPTION :
+      (facts.published.sentences[0] ?? GENERIC_DESCRIPTION).slice(0, MAX_RECORD_LENGTH),
+    ...(facts.published === null ? {} : {
+      [AgentRecords.public]: "1",
+      [AgentRecords.summary]: facts.published.sentences.join(" ").slice(0, MAX_RECORD_LENGTH),
+      [AgentRecords.spec]: `${facts.artUrl}/api/public/agents/${facts.label}/spec`,
+      [AgentRecords.template]: facts.published.template
+    })
   }
 }
 
@@ -249,5 +277,12 @@ export class AgentProfile extends Schema.Class<AgentProfile>("@bluechip/domain/n
   permission: Schema.String,
   avatar: Schema.String,
   header: Schema.String,
-  check: Schema.Struct({ status: AgentCheckStatus, mismatch: Schema.NullOr(AgentCheckMismatch) })
+  check: Schema.Struct({ status: AgentCheckStatus, mismatch: Schema.NullOr(AgentCheckMismatch) }),
+  /** Whether its owner made it public: its rules are then shown and it can be copied. */
+  public: Schema.Boolean,
+  /** Its rules in words, while public: what it can do and what it never does. */
+  can: Schema.Array(Schema.String),
+  never: Schema.Array(Schema.String),
+  /** While public: whether its published rules hash to the terms Base holds, so copying gives the same limits. */
+  specVerified: Schema.Boolean
 }) {}

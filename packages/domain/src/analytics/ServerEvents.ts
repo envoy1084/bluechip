@@ -263,7 +263,9 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("name_claimed", {}),
   Schema.TaggedStruct("name_changed", {}),
   Schema.TaggedStruct("name_released", {}),
-  Schema.TaggedStruct("name_on_base", {})
+  Schema.TaggedStruct("name_on_base", {}),
+  Schema.TaggedStruct("agent_made_public", { public: Schema.Boolean }),
+  Schema.TaggedStruct("agent_copied", {})
 ] as const
 
 /**

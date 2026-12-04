@@ -41,6 +41,14 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_name
         )
         const consumers = yield* EventConsumers
         yield* consumers.drain(agentNamesConsumer)
+        // Every test server drains the same consumer group over one database: drain until this name is written.
+        yield* (yield* EventConsumers).drain(agentNamesConsumer).pipe(
+          Effect.andThen(user.client.names.agentNames()),
+          Effect.repeat({
+            until: (named) => named.names[lock.agent.id] !== undefined,
+            schedule: Schedule.spaced("250 millis")
+          })
+        )
 
         const named = yield* user.client.names.agentNames()
         const label = `momentum.${handle}`
@@ -76,6 +84,14 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_name
           Effect.repeat({ until: (agent) => agent.status === "active", schedule: Schedule.spaced("250 millis") })
         )
         yield* (yield* EventConsumers).drain(agentNamesConsumer)
+        // Every test server drains the same consumer group over one database: drain until this name is written.
+        yield* (yield* EventConsumers).drain(agentNamesConsumer).pipe(
+          Effect.andThen(user.client.names.agentNames()),
+          Effect.repeat({
+            until: (named) => named.names[lock.agent.id] !== undefined,
+            schedule: Schedule.spaced("250 millis")
+          })
+        )
         const registry = yield* NameRegistry
         const label = `steady.${handle}`
         const record = Option.getOrThrow(yield* registry.get(label))
@@ -110,10 +126,24 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_name
         )
         const consumers = yield* EventConsumers
         yield* consumers.drain(agentNamesConsumer)
+        // Every test server drains the same consumer group over one database: drain until this name is written.
+        yield* (yield* EventConsumers).drain(agentNamesConsumer).pipe(
+          Effect.andThen(user.client.names.agentNames()),
+          Effect.repeat({
+            until: (named) => named.names[lock.agent.id] !== undefined,
+            schedule: Schedule.spaced("250 millis")
+          })
+        )
 
         yield* user.client.names.release({ payload: { requestId: RequestId.make(crypto.randomUUID()) } })
         yield* consumers.drain(agentNamesConsumer)
-        const names = yield* user.client.names.agentNames()
+        const names = yield* consumers.drain(agentNamesConsumer).pipe(
+          Effect.andThen(user.client.names.agentNames()),
+          Effect.repeat({
+            until: (named) => Object.keys(named.names).length === 0,
+            schedule: Schedule.spaced("250 millis")
+          })
+        )
         const profile = yield* user.client.public.agentProfile({ params: { label: `watcher.${handle}` } }).pipe(
           Effect.flip
         )

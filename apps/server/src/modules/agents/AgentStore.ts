@@ -107,6 +107,8 @@ export class AgentStore extends Context.Service<AgentStore, {
     readonly name: string
     readonly template: string | null
     readonly spec: AgentSpec
+    /** The public agent it copies, by name: told as `AgentCopied`. */
+    readonly copiedFrom?: string | undefined
   }) => Effect.Effect<AgentRow, LimitReached>
   /** The owner's agent with this id. */
   readonly owned: (owner: Owner, id: AgentId) => Effect.Effect<AgentRow, NotFound>
@@ -149,6 +151,7 @@ export class AgentStore extends Context.Service<AgentStore, {
         readonly name: string
         readonly template: string | null
         readonly spec: AgentSpec
+        readonly copiedFrom?: string | undefined
       }) {
         const id = typeid("agent").toString() as `agent_${string}`
         const now = yield* DateTime.now
@@ -193,12 +196,23 @@ export class AgentStore extends Context.Service<AgentStore, {
               template: input.template,
               lane
             }, { userId: owner.id, account: null })
+            if (input.copiedFrom !== undefined) {
+              yield* events.append(tx, { _tag: "AgentCopied", agentId: id as AgentId, from: input.copiedFrom }, {
+                userId: owner.id,
+                account: null
+              })
+            }
             return inserted!
           })
         ).pipe(
           // Past the plan's agents: refused, nothing made; anything else from the database is a defect.
           Effect.catch((error) => error instanceof LimitReached ? Effect.fail(error) : Effect.die(error)),
           Effect.tap(count(AgentsCreated, { template: templateOf(input.template) })),
+          Effect.tap((row) =>
+            input.copiedFrom === undefined ?
+              Effect.void :
+              analytics.capture(owner.id, { _tag: "agent_copied" }, { id: row.id, at: now })
+          ),
           Effect.tap((row) =>
             analytics.capture(owner.id, {
               _tag: "agent_created",

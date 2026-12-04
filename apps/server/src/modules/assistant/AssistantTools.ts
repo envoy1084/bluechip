@@ -1,5 +1,5 @@
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
-import { AgentRequest } from "@bluechip/domain/agents/Agent"
+import { AgentRequest, MAX_NAME_LENGTH } from "@bluechip/domain/agents/Agent"
 import type { Card } from "@bluechip/domain/assistant/Card"
 import { AutomationDraft, describeAutomation } from "@bluechip/domain/automations/Automation"
 import { defaultAutomations } from "@bluechip/domain/automations/Templates"
@@ -24,6 +24,7 @@ import {
 import { formatDollars } from "@bluechip/domain/policies/Format"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { rebalance } from "@bluechip/domain/policies/Rebalance"
+import { TemplateId } from "@bluechip/domain/policies/Templates"
 import { Caller, ToolProblem } from "@bluechip/domain/tools/Caller"
 import { applyPatch, draftAgentSpec, type PatchedSpec, type SpecDraft } from "@bluechip/domain/tools/SpecPatch"
 import { BluechipToolkit, CoreToolkit } from "@bluechip/domain/tools/Toolkit"
@@ -53,6 +54,7 @@ import { Quoter } from "../market/Quoter.ts"
 import { Stocks } from "../market/Stocks.ts"
 import { Memories } from "../memory/Memories.ts"
 import { Recall } from "../memory/Recall.ts"
+import { AgentNames } from "../names/AgentNames.ts"
 import { EnsNames } from "../names/EnsNames.ts"
 import { SavedTemplates } from "../policies/SavedTemplates.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
@@ -192,6 +194,7 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
   const knowledge = yield* Knowledge
   const cards = yield* Cards
   const ens = yield* EnsNames
+  const agentNames = yield* AgentNames
   const live = yield* LiveEvents
   const automations = yield* Automations
   const analytics = yield* Analytics
@@ -493,6 +496,28 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
           kept: true,
           automationId: null
         }))
+      })
+    }, asProblem),
+    copyAgent: Effect.fn("AssistantTools.copyAgent")(function*({ name }) {
+      const preview = yield* agentNames.copyPreview(name).pipe(
+        Effect.catchTag(
+          "NotFound",
+          () => Effect.fail(problem(`${name} isn't a public bluechip agent whose rules check out on chain.`))
+        )
+      )
+      const title = preview.agentName.charAt(0).toUpperCase() + preview.agentName.slice(1)
+      const request = yield* requests.create(yield* Caller, {
+        requestId: randomUUID(),
+        name: `${title} (copy)`.slice(0, MAX_NAME_LENGTH),
+        template: Schema.is(TemplateId)(preview.template) ? preview.template : null,
+        spec: preview.spec,
+        copiedFrom: preview.from
+      })
+      return yield* card({
+        _tag: "DraftAgent",
+        agent: request.agent,
+        request,
+        description: describeSpec(preview.spec, nameOf)
       })
     }, asProblem),
     changeAgentPolicies: Effect.fn("AssistantTools.changeAgentPolicies")(function*({ agentId, changes }) {
