@@ -65,6 +65,6 @@ describe("allocationOf", () => {
     ] as const
   )("$name", ({ cash, expected, holdings, value }) => {
     const slices = allocationOf({ value, cash, holdings })
-    assert.deepStrictEqual(slices.map((slice) => [slice.kind, slice.symbol, slice.percent]), expected)
+    assert.deepStrictEqual<unknown>(slices.map((slice) => [slice.kind, slice.symbol, slice.percent]), expected)
   })
 })

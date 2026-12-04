@@ -31,6 +31,7 @@ import {
   Reputation
 } from "@bluechip/domain/names/Erc8004"
 import { NAME_PARENT, NameRecords } from "@bluechip/domain/names/Name"
+import { ProfileRecords } from "@bluechip/domain/names/Profile"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { describeSpec } from "@bluechip/domain/policies/Catalog"
 import { copyFit, CopyPreview } from "@bluechip/domain/policies/Copy"
@@ -321,10 +322,18 @@ export class AgentNames extends Context.Service<AgentNames, {
           avatar: text(AgentRecords.avatar) ?? "",
           header: text(AgentRecords.header) ?? "",
           check: checkAgent(claimed, read),
+          accountProfile: yield* accountIsPublic(label),
           ...yield* publicPart(found.value),
           ...yield* listingPart(found.value)
         })
       })
+
+      // Whether the account the agent's name is under has a public profile to link to.
+      const accountIsPublic = (label: string) =>
+        registry.get(label.slice(label.indexOf(".") + 1)).pipe(
+          Effect.map((account) => Option.isSome(account) && account.value.texts[ProfileRecords.profile] === "1"),
+          Effect.orElseSucceed(() => false)
+        )
 
       // Where a listed agent's registration file is served: by its art seed, its account's address and its lane.
       const registrationUri = Effect.fnUntraced(function*(record: NameRecord) {

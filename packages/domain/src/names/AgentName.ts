@@ -280,6 +280,8 @@ export class AgentProfile extends Schema.Class<AgentProfile>("@bluechip/domain/n
   avatar: Schema.String,
   header: Schema.String,
   check: Schema.Struct({ status: AgentCheckStatus, mismatch: Schema.NullOr(AgentCheckMismatch) }),
+  /** Whether its account has a public profile (`/u/<handle>`) to link to. */
+  accountProfile: Schema.Boolean,
   /** Whether its owner made it public: its rules are then shown and it can be copied. */
   public: Schema.Boolean,
   /** Its rules in words, while public: what it can do and what it never does. */
