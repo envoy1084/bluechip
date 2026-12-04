@@ -6,7 +6,7 @@
 // Namespace to take Base Sepolia.
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { primaryNameCall } from "@bluechip/chain/ens/PrimaryName"
-import { type Conflict, Forbidden, NotFound, type SignatureRejected, type Unavailable } from "@bluechip/domain/Errors"
+import { type Conflict, Forbidden, NotFound, type SignatureRejected, Unavailable } from "@bluechip/domain/Errors"
 import type { Address, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { PrimaryNameRequest, PrimaryNameStatus } from "@bluechip/domain/names/Name"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
@@ -40,7 +40,7 @@ export class PrimaryNames extends Context.Service<PrimaryNames, {
     owner: Owner,
     requestId: string
   ) => Effect.Effect<PrimaryNameRequest, NotFound | Forbidden | Conflict | Unavailable>
-  /** Checks the passkey's signature and sends it; the name shows once it lands. */
+  /** Checks the passkey's signature, sends it and answers once it has landed (`Unavailable` when it didn't). */
   readonly confirm: (
     owner: Owner,
     id: SigningRequestId,
@@ -60,7 +60,6 @@ export class PrimaryNames extends Context.Service<PrimaryNames, {
       const events = yield* EventLog
       const analytics = yield* Analytics
       const redis = yield* Redis.Redis
-      const scope = yield* Effect.scope
       const lookup = yield* EnsLookup
 
       const registrar = deployment.reverseRegistrar
@@ -124,9 +123,10 @@ export class PrimaryNames extends Context.Service<PrimaryNames, {
         const receipt = yield* operations.wait(passkey, userOpHash).pipe(Effect.option)
         yield* forget(owner.id)
         if (Option.isNone(receipt) || !receipt.value.success) {
-          return yield* Effect.logWarning("A primary name's operation didn't land").pipe(
+          yield* Effect.logWarning("A primary name's operation didn't land").pipe(
             Effect.annotateLogs({ "user_op.hash": userOpHash })
           )
+          return yield* new Unavailable({ dependency: "chain", retryAfterSeconds: null })
         }
 
         yield* db.transaction((tx) =>
@@ -161,7 +161,8 @@ export class PrimaryNames extends Context.Service<PrimaryNames, {
           kind: "owner",
           priority: "yours"
         })
-        yield* follow(owner, passkey, request.payload["name"]!, userOpHash).pipe(Effect.forkIn(scope))
+        // Answered once it has landed, so what follows (sign-up's next step, the dialog's done) knows the name is set.
+        yield* follow(owner, passkey, request.payload["name"]!, userOpHash)
       })
 
       return PrimaryNames.of({ status, prepare, confirm })
