@@ -63,6 +63,7 @@ export function PricingPlans({ period }: Readonly<{ period: BillingPeriod }>) {
             action={
               <Link
                 to={plan === "free" ? "/welcome" : "/settings/plan"}
+                {...(plan === "free" ? {} : { search: { choose: true } })}
                 className={buttonVariants({ variant: plan === "plus" ? "primary" : "secondary", className: "w-full" })}
               >
                 {plan === "free" ? "Get started" : `Choose ${planTitle(plan)}`}

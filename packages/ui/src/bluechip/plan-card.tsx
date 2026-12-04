@@ -79,7 +79,7 @@ export function PlanCard(
         (
           <>
             <header className="flex flex-wrap items-start justify-between gap-3">
-              <div className="grid gap-0.5">
+              <div className="grid min-w-0 flex-[1_1_260px] gap-0.5">
                 <span className="text-label-sm text-g-500">{whose}</span>
                 <h3 className="text-[22px] leading-tight font-semibold tracking-[-0.02em]">{name}</h3>
                 {summary === undefined ? null : <p className="text-label text-g-600">{summary}</p>}

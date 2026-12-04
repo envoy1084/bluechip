@@ -48,7 +48,10 @@ test.describe("the pricing page", () => {
   test("Choose Plus leads to your plan page, where it's bought", async ({ page }) => {
     await page.goto("/pricing")
 
-    await expect(page.getByRole("link", { name: "Choose Plus" })).toHaveAttribute("href", /\/settings\/plan$/)
+    await expect(page.getByRole("link", { name: "Choose Plus" })).toHaveAttribute(
+      "href",
+      /\/settings\/plan\?choose=true$/
+    )
     await expect(page.getByRole("link", { name: "Get started" }).first()).toHaveAttribute("href", /\/welcome$/)
   })
 
