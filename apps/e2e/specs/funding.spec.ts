@@ -10,6 +10,7 @@ test.describe("add cash", () => {
     await page.getByRole("button", { name: "Continue" }).click()
     await expect(page.getByRole("heading", { name: "Are you a US citizen or resident?" })).toBeVisible()
     await page.getByRole("button", { name: "Continue" }).click()
+    await page.getByRole("button", { name: "Skip for now" }).click()
 
     await expect(page).toHaveURL(/\/welcome\/deposit$/)
     await expect(page.getByRole("heading", { name: "Add cash", level: 1 })).toBeVisible()

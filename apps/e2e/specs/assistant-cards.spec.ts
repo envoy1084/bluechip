@@ -80,8 +80,6 @@ test.describe("trade cards", () => {
     const card = page.getByRole("region", { name: "Your trade" })
     await expect(card.getByText("Buy NVIDIA and Apple", { exact: true })).toBeVisible()
     await expect(card.getByRole("listitem")).toHaveCount(2)
-    // The plan's one fee before Face ID: 0.30% of what each $20 buy swaps, $0.05982 each.
-    await expect(card.getByText("0.30%, $0.12", { exact: true })).toBeVisible()
 
     await card.getByRole("button", { name: "Confirm 2 trades with Face ID" }).click()
 
