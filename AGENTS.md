@@ -12,7 +12,7 @@ file before changing anything, then load the [skills](#skills) that match the ta
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
 5. [Domain guides](#domain-guides): trades and intents, units, venues and routes, gas and sending, lanes, the chain
    watch, the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the
-   contracts, automations, plans, limits and switches, notifications, feedback, telemetry, product analytics
+   contracts, automations, plans, limits and switches, names, notifications, feedback, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -340,7 +340,7 @@ feature): a `Context.Service` is a port, a `Layer` its adapter.
 
 - `modules/<feature>/`: one folder per feature: `accounts`, `activity`, `admin`, `agents`, `analytics`, `assistant`,
   `audit`, `auth`, `automations`, `chainwatch`, `channels`, `dev`, `events`, `exports`, `faucet`, `feedback`, `funding`, `gas`,
-  `history`, `intents`, `journal`, `knowledge`, `ledger`, `market`, `memory`, `notifications`, `paper`, `performance`,
+  `history`, `intents`, `journal`, `knowledge`, `ledger`, `market`, `memory`, `names`, `notifications`, `paper`, `performance`,
   `plans`, `policies` (saved templates), `portfolio`, `push`, `recovery`, `routing`, `rpc`, `sending`, `signing`,
   `system`, `telemetry`, `trading`. Each holds its services (`Agents.ts`, `AgentSessions.ts`), its HTTP handlers
   (`http.ts`), its Drizzle tables (`tables.ts`) and its crons.
@@ -864,6 +864,21 @@ whether the bundler is healthy (`Bundlers.healthy`); the app frame shows them on
 
 To add a limit: its entitlement in `ENTITLEMENTS` (and a meter in `METERS` if it counts), then `check` or `consume` at
 the one place its thing begins, and its case in `test/e2e/` or the service's integration tests.
+
+### Names
+
+An account may claim a name under `bchip.eth` (`alice.bchip.eth`): an offchain ENS name in Namespace's registry
+(`apps/server/src/modules/names/`, `packages/domain/src/names/`), production's on Ethereum and paper's on Sepolia
+(`ENS_NETWORK`, `NAMESPACE_API_KEY`; without a key, names live in memory). Namespace is the only store: bluechip keeps
+nothing about names in Postgres, and finds a user's name by its `owner`, the account (`NameRegistry.ownedBy`). A name
+carries the account's address on Ethereum and Base (Namespace's coin `8453`; Base Sepolia isn't offered yet) and
+bluechip's records (`NameRecords`). A handle is normalised by ENSIP-15 (`checkHandle` in `packages/chain/src/ens/`, viem's
+`normalize`), then must keep `handleProblem`: 3 to 20 characters, one label, and not reserved (`isReserved` over
+`names/reserved/`: tickers, companies, crypto, public figures, bluechip's own words, a brand with an affix, a staff
+word anywhere). Namespace's create replaces a name that exists, so `Names.claim` holds an advisory lock on the handle
+while it checks and writes. A name changes at most once in 30 days, and one replaced or released is deleted from
+Namespace, records and all, so anyone may claim it again. An agent's name is a label with a dot under
+`bchip.eth` (`momentum.alice`), since a key for `bchip.eth` may not write under `alice.bchip.eth`.
 
 ### Notifications
 

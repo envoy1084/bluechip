@@ -32,6 +32,7 @@ import { TransfersHandlers } from "../modules/funding/http.ts"
 import { GasHandlers } from "../modules/gas/http.ts"
 import { IntentsHandlers } from "../modules/intents/http.ts"
 import { MarketHandlers } from "../modules/market/http.ts"
+import { NamesHandlers } from "../modules/names/http.ts"
 import { NotificationsHandlers } from "../modules/notifications/http.ts"
 import { PerformanceHandlers } from "../modules/performance/http.ts"
 import { PlansHandlers } from "../modules/plans/http.ts"
@@ -67,6 +68,7 @@ const ApiHandlers = Layer.mergeAll(
   BillingHandlers,
   TradesHandlers,
   GasHandlers,
+  NamesHandlers,
   PoliciesHandlers,
   AgentsHandlers,
   IntentsHandlers,

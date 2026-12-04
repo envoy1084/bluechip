@@ -72,6 +72,8 @@ import { Memories } from "../modules/memory/Memories.ts"
 import { MemoryExtractor } from "../modules/memory/MemoryExtractor.ts"
 import { Recall } from "../modules/memory/Recall.ts"
 import { RecallIndex } from "../modules/memory/RecallIndex.ts"
+import { NameRegistry } from "../modules/names/NameRegistry.ts"
+import { Names } from "../modules/names/Names.ts"
 import { Deliveries } from "../modules/notifications/Deliveries.ts"
 import { Notifications } from "../modules/notifications/Notifications.ts"
 import { Notifiers } from "../modules/notifications/Notifiers.ts"
@@ -149,6 +151,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Trades.layer,
       Withdrawals.layer,
       Payments.layer,
+      Names.layer,
       Agents.layer,
       AgentRequests.layer,
       Passkeys.layer,
@@ -232,6 +235,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       ChainFacts.layer,
       Entitlements.layer,
       AdminAuth.layer,
+      NameRegistry.layer,
       NetworkLive
     )
   )
