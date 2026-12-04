@@ -77,7 +77,7 @@ export function ActivityFeed() {
           <ActivityItem
             key={position}
             kind={happening?.kind ?? "trade"}
-            {...(happening?.agent === undefined ? {} : { agentId: happening.agent })}
+            {...(happening?.agent === undefined ? {} : { agentSeed: happening.agent })}
             title={happening?.title}
             time={time}
             className={index === 0 && !reduced ? "animate-slide-up" : undefined}

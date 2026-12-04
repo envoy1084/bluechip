@@ -107,7 +107,7 @@ const GROUPS: ReadonlyArray<{ readonly title: string; readonly image: SocialImag
   {
     title: "Your account",
     image: "safety",
-    slugs: ["portfolio", "fees-and-plans", "limits", "notifications", "switches", "recovery", "privacy"]
+    slugs: ["portfolio", "your-name", "fees-and-plans", "limits", "notifications", "switches", "recovery", "privacy"]
   }
 ]
 
