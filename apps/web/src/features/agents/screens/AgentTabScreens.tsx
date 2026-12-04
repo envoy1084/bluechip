@@ -11,8 +11,8 @@ import type { ComponentType, ReactNode } from "react"
 import { useAgentState } from "../../../hooks/useAgentState.ts"
 import { useNow } from "../../../hooks/useNow.ts"
 import { limitLine } from "../../../lib/agentState.ts"
-import { AgentNameSection } from "../components/detail/AgentNameSection.tsx"
 import { useAgentPage } from "../components/detail/AgentPageContext.ts"
+import { AgentIdentity } from "../components/detail/identity/AgentIdentity.tsx"
 import type { TradeById } from "../components/detail/journal/JournalLines.tsx"
 import { JournalSection } from "../components/detail/journal/JournalSection.tsx"
 import { PoliciesSection } from "../components/detail/PoliciesSection.tsx"
@@ -49,7 +49,6 @@ export function AgentOverviewScreen({ Trade }: Readonly<{ Trade: Section }>) {
         <PoliciesSection agent={agent} nameOf={nameOf} />
         {side}
       </div>
-      <AgentNameSection agent={agent} />
     </div>
   )
 }
@@ -121,6 +120,12 @@ export function AgentUsageScreen() {
         `Once its limits are locked on Base, what ${agent.name} spends and trades each day shows up here.`}
     </IllustratedEmpty>
   )
+}
+
+/** Who it is in public: its name, profile, directory listing and the keys anyone can check it by. */
+export function AgentIdentityScreen() {
+  const { agent } = useAgentPage()
+  return <AgentIdentity agent={agent} />
 }
 
 /** Everything it did and why, as one timeline; its trades drawn by the intents feature, which the route passes in. */

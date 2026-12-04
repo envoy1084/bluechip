@@ -2,8 +2,7 @@
 import type { BioProblem } from "@bluechip/domain/names/Profile"
 
 /** While it's off: what making it public shows. */
-export const PROFILE_OFF =
-  "A page at your name with your bio and public agents, to share. Never your money. Off until you turn it on."
+export const PROFILE_OFF = "A page at your name to share. Never your money."
 
 /** While it's on. */
 export const PROFILE_ON = "Anyone with the link can see it."

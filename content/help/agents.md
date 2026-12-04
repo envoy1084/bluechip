@@ -50,7 +50,7 @@ route it took, its automations' runs and each change to its rules.
 
 ## Making an agent public
 
-An agent with a name is public until you turn it off: under Name on its page, Public shows whether it is. Its
+An agent with a name is public until you turn it off: on its Identity tab, Public shows whether it is. Its
 public profile, at bluechip.markets/agent/momentum.alice, then shows its rules in words, including how much it may
 spend a day, and whether they're checked on chain: bluechip publishes its rules only when they hash to the terms Base
 holds for its session. The profile never shows your balance or the agent's trades. Turn Public off and its rules
@@ -67,15 +67,16 @@ older rules engine is copied onto the latest one with the same rules. The review
 change, and calls your copy "Momentum (copy)", which you can rename. Your copy is your own agent with your own lock
 and Face ID; nothing ties it to the original on chain, and later changes to the original don't reach it.
 
-## Listing an agent on ERC-8004
+## Listing an agent in the agent directory
 
-ERC-8004 is a shared directory of AI agents on chain, which other apps and agents read to find one. Listing your agent
-there is a choice, off until you pick it: under Name on a public agent's page, List on ERC-8004 takes one Face ID, or
-tick Also list it on ERC-8004 when you lock a new agent and it's listed in the same lock. Its listing points to a
+The agent directory is ERC-8004, an open directory of AI agents on chain, which other apps and agents read to find one
+and check it. Listing your agent there is a choice, off until you pick it: under Agent directory on a public agent's
+Identity tab, List it takes one Face ID, or tick List it in the agent directory when you lock a new agent and it's listed in
+the same lock. Its listing points to a
 registration file with its name, its butterfly and the same public facts as its profile: its account, its session
 key, its guard, its rules engine and its terms. Nothing about your money or its trades.
 
 Its name then carries ENSIP-25's record for the listing, so the name and the listing each point to the other and
-anyone can tell they belong together: its profile shows On ERC-8004 as agent #42, with Verified with ENSIP-25, links to
+anyone can tell they belong together: its profile shows Agent #42, with Vouched for by its name, links to
 its token on Basescan and its registration file, and the feedback others have left for it. A listing can't be removed
 from the directory. When the agent is made private, removed or runs out, its listing is marked inactive.

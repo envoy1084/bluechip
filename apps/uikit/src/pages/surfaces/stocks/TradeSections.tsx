@@ -147,50 +147,6 @@ export function TradeSections() {
       </KitSection>
 
       <KitSection
-        name="bluechip fee"
-        purpose="bluechip's fee on a trade, the last line of its review before Face ID."
-        source="@bluechip/ui/bluechip/fee-row"
-        usedIn={["stocks", "agents", "approvals", "assistant"]}
-      >
-        <StateSwitch
-          states={[
-            {
-              label: "Routed",
-              render: () => (
-                <InContext frame="sheet">
-                  <QuoteSummary stock={NVIDIA} />
-                </InContext>
-              )
-            },
-            {
-              label: "Routing",
-              render: () => (
-                <InContext frame="sheet">
-                  <QuoteSummary stock={NVIDIA} fee="loading" />
-                </InContext>
-              )
-            },
-            {
-              label: "Rate only",
-              render: () => (
-                <InContext frame="sheet">
-                  <QuoteSummary stock={NVIDIA} fee="rate" />
-                </InContext>
-              )
-            }
-          ]}
-        />
-        <UsageNote
-          when="Props"
-          props={[
-            ["rate", "The plan's rate: 0.30% on Free, 0.15% on Plus, 0.05% on Pro."],
-            ["amount", "What it takes from this trade, from the route's fee."],
-            ["state", "loading while the trade is routed; rate when the route couldn't be read."]
-          ]}
-        />
-      </KitSection>
-
-      <KitSection
         name="Trade progress"
         purpose="A sent trade, from the send to its end."
         source="@bluechip/ui/bluechip/outcome"

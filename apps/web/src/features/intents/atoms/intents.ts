@@ -9,14 +9,6 @@ const reactivityKeys = [intentsReactivityKey, liveReactivityKey]
 // A mutation atom runs one call at a time: a second call interrupts the first, whose caller is then answered with the
 // second's result. What cards and rows do side by side gets an atom per intent instead.
 
-/**
- * bluechip's fee on approving an intent now, with the other trades of its plan approving sends: before Face ID,
- * nothing prepared. Read again when intents change.
- */
-export const approvalFeeAtom = Atom.family((id: IntentId) =>
-  BluechipApiClient.query("intents", "approvalFee", { params: { id }, reactivityKeys })
-)
-
 /** The route an intent was sent with, every candidate compared, and the gas it paid. */
 export const intentRouteAtom = Atom.family((id: IntentId) =>
   BluechipApiClient.query("intents", "route", { params: { id }, reactivityKeys })

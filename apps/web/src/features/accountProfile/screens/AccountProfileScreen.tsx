@@ -1,24 +1,21 @@
 import { NotFound } from "@bluechip/domain/Errors"
 import type { AccountProfile } from "@bluechip/domain/names/Profile"
 import { ProfileAgents, ProfileHoldings } from "@bluechip/ui/bluechip/account-profile"
-import { AddressChip } from "@bluechip/ui/bluechip/address-chip"
-import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
+import { NameCopyMenu } from "@bluechip/ui/bluechip/name-badge"
 import { ProfileHeader } from "@bluechip/ui/bluechip/profile-header"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
 import * as Cause from "effect/Cause"
-import * as DateTime from "effect/DateTime"
 import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { accountProfileAtom } from "../../../atoms/names.ts"
 import { ProfileFrame } from "../../../components/layout/ProfileFrame.tsx"
-import { localTimeZone } from "../../../lib/localTime.ts"
-import { holdingParts, sinceText } from "../model/profile.ts"
+import { holdingParts } from "../model/profile.ts"
 
 // Where it stands, as each agent's pill says it.
 const AGENT_STATUS = {
@@ -70,16 +67,14 @@ function Profile({ profile }: Readonly<{ profile: AccountProfile }>) {
       <ProfileHeader
         header={profile.header}
         avatar={profile.avatar}
-        title={<EnsName name={profile.name} parentClassName="text-g-400" />}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <AddressChip address={profile.account} />
-            <span>{sinceText(DateTime.toDateUtc(profile.since), localTimeZone())}</span>
+        title={
+          <span className="flex max-w-full min-w-0 items-center gap-2">
+            <EnsName name={profile.name} parentClassName="text-g-400" />
+            <NameCopyMenu name={profile.name} address={profile.account} link={link} size="md" />
           </span>
         }
         aside={
           <span className="flex items-center gap-2">
-            <CopyButton text={link} what="the link to this profile" />
             {/* Signed out, the app's frame sends the visitor to sign in or up, then on to Withdraw. */}
             <ButtonLink size="sm" render={<Link to="/portfolio" search={{ withdrawTo: profile.name }} />}>
               <Icon name="send" size={14} />Send money
@@ -107,7 +102,6 @@ function Profile({ profile }: Readonly<{ profile: AccountProfile }>) {
             fullName: `${agent.label}.bchip.eth`,
             art: <img src={agent.avatar} alt="" className="size-full [image-rendering:pixelated]" />,
             status: AGENT_STATUS[agent.status],
-            verified: agent.verified,
             listed: agent.listed
           }))}
           renderLink={(agent, children) => (

@@ -1,19 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import type { NameFieldState } from "../../../src/lib/nameField.ts"
-import {
-  changeAgainText,
-  nameFieldText,
-  nameOnBaseText,
-  refusalText,
-  releaseTitle
-} from "../../../src/lib/nameWords.ts"
+import { changeAgainText, nameFieldText, refusalText, releaseTitle } from "../../../src/lib/nameWords.ts"
 
 describe("nameFieldText", () => {
   it.each<[string, NameFieldState, string | undefined]>([
     ["idle", { _tag: "idle" }, undefined],
-    ["checking", { _tag: "checking", handle: "alice" }, "Checking it's free…"],
-    ["available", { _tag: "available", handle: "alice" }, "It's free."],
+    ["checking", { _tag: "checking", handle: "alice" }, "Checking availability…"],
+    ["available", { _tag: "available", handle: "alice" }, "It's available."],
     ["taken", { _tag: "taken", handle: "alice" }, "Someone has this name. Try another."],
     ["yours", { _tag: "yours", handle: "alice" }, "This is your name now."],
     ["unavailable", { _tag: "unavailable", handle: "alice" }, "Names can't be claimed right now. Try again later."],
@@ -73,20 +67,6 @@ describe("changeAgainText", () => {
 
 describe("releaseTitle", () => {
   it("names the name", () => {
-    assert.strictEqual(releaseTitle("alice.bchip.eth"), "Release alice.bchip.eth?")
-  })
-})
-
-describe("nameOnBaseText", () => {
-  it.each(
-    [
-      ["shown", "Wallets and Basescan show your account by your name."],
-      ["notShown", "Wallets and Basescan can show your account by your name. It takes one Face ID."],
-      ["unknown", "Wallets and Basescan can show your account by your name. It takes one Face ID."],
-      ["showing", "It shows as soon as Base has it, in a few seconds."],
-      ["checking", undefined]
-    ] as const
-  )("%s", (status, expected) => {
-    assert.strictEqual(nameOnBaseText(status), expected)
+    assert.strictEqual(releaseTitle("alice.bchip.eth"), "Remove alice.bchip.eth?")
   })
 })

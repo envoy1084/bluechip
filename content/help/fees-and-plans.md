@@ -6,9 +6,8 @@ Every trade, yours or an agent's, pays bluechip a small fee: a share of the trad
 Free, 0.15% on Plus and 0.05% on Pro. The fee is one transfer to bluechip at the end of the trade, in the same
 transaction, so it is paid only when the trade goes through.
 
-Your trade's review shows the fee before you sign, as bluechip fee with its rate and amount, and so does an approval
-of a single trade, on the approvals page or in a chat. A filled trade's route shows what its fee took, and the portfolio, stock and
-agent pages count bluechip's fees beside the pools' fees and slippage.
+Your plan's rate is on the pricing page and in Settings, under your plan. A filled trade's route, in Activity, shows what
+its fee took, and the portfolio, stock and agent pages count bluechip's fees beside the pools' fees and slippage.
 
 Adding cash and withdrawing it carry no fee.
 

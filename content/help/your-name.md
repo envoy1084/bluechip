@@ -9,8 +9,9 @@ everything in bluechip works without it.
 ## Picking a name
 
 After you create your account, bluechip offers Pick your name, with a few suggestions from your display name. You
-can type your own, and the field tells you as you type whether it's free. Skip for now leaves it for later: Home
-offers Claim your name until you claim one or dismiss it, and Settings has Your name.
+can type your own, and the field tells you as you type whether it's available. Skip for now leaves it for later: Home
+offers Claim your name until you claim one or dismiss it, and in Settings the person button beside your address opens
+Your name.
 
 A name is 3 to 63 characters. It follows ENS's own rules for names (ENSIP-15), so capitals become small letters and
 look-alike characters aren't allowed; emoji are fine. Names of stocks, companies, crypto projects, well-known people
@@ -23,20 +24,20 @@ holds and its transactions. Pick something that isn't your real name if you'd ra
 
 ## Changing or releasing it
 
-In Settings, Your name lets you change your name once every 30 days, and release it. A name you change from or
+In Settings, Your name (the person button beside your address) lets you change your name once every 30 days, and release it. A name you change from or
 release is deleted: it stops pointing to your account straight away, and anyone, you included, can claim it after.
 If someone else claims it, money sent to that name reaches them, so tell people your new name.
 
 ## Showing it on Base
 
-Showing your name on Base lets wallets and Basescan show your account as your name instead of its address. When you
-claim a name, Show this name on Base is on, and it takes one more Face ID; you can also do it later from Your name in
-Settings. If you change or release your name, it stops showing by itself. It isn't offered on paper money yet.
+Showing your name on Base lets wallets and Basescan show your account as your name instead of its address. Claiming
+or changing your name always sets it on Base, with the Face ID that Claim or Change asks for. If you release your
+name, it stops showing by itself. It isn't offered on paper money yet.
 
 ## Your public profile
 
 Your name can have a public page, bluechip.markets/u/ followed by your handle, to share. It's off until you turn it
-on in Settings, under Your name, with Public profile. It shows your name and butterfly, how long you've been on
+on in Settings, in Your name, with Public profile. It shows your name and butterfly, how long you've been on
 bluechip, a short bio if you write one, and your public agents with whether their rules are checked on chain. Show
 what you hold adds each stock's share of your account in whole percents; it's off until you turn it on. Your profile
 never shows dollar amounts or your trades, and search engines don't list it. A bio can be up to 160 characters, with
@@ -57,8 +58,8 @@ Face ID. Deposits and withdrawals show a name instead of an address when Base sh
 
 When your account has a name, each agent gets one of its own under it once you lock its rules: an agent called
 Momentum is momentum.alice.bchip.eth, and a second Momentum is momentum-2.alice.bchip.eth. The review says which name
-it'll get. Its name points to your account, so money sent to it reaches your account. You can turn an agent's name
-off, and on again, under Name on its page; without a name of your own, claim one in Settings first.
+it'll get, and Edit beside it lets you choose another, such as fast-mover.alice.bchip.eth. Its name points to your account, so money sent to it reaches your account. You can change an agent's name any time,
+with no wait, with Change on its Identity tab; without a name of your own, claim one in Settings first.
 
 An agent with a name has a public profile at bluechip.markets/agent/momentum.alice, which anyone can open: its
 butterfly, whose agent it is, whether it's active, until when its rules are locked, and the check below. It shows no

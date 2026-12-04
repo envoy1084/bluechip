@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { profileSaveProblem } from "../../../../../src/features/settings/model/profileWords.ts"
+import { profileSaveProblem } from "../../../../../src/features/names/model/profileWords.ts"
 
 describe("profileSaveProblem", () => {
   it.each([

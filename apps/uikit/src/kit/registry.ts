@@ -193,7 +193,6 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Holding detail",
           "Trade box",
           "Order preview",
-          "bluechip fee",
           "Trade progress",
           "Trade receipt"
         ]
@@ -306,9 +305,10 @@ export const KIT: ReadonlyArray<KitGroup> = [
         components: [
           "Settings section",
           "Name field",
+          "Name preview",
+          "Name avatar",
           "ENS name",
           "Name badge",
-          "Name on Base",
           "Gas mode picker",
           "Plan options",
           "Plan and usage",

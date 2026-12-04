@@ -121,11 +121,14 @@ export function TemplateStep(
 
   return (
     <div className="grid gap-[18px]">
-      <div className="grid gap-1.5">
-        <h2 className="text-2xl font-semibold tracking-[-0.03em]">What should your agent do?</h2>
-        <p className="max-w-[60ch] text-[15px] text-g-600">
-          Pick a starting point. You set its rules next, and it does nothing until you lock them.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-1.5">
+          <h2 className="text-2xl font-semibold tracking-[-0.03em]">What should your agent do?</h2>
+          <p className="max-w-[60ch] text-[15px] text-g-600">
+            Pick a starting point. You set its rules next, and it does nothing until you lock them.
+          </p>
+        </div>
+        <CopyByName />
       </div>
 
       <RadioGroup
@@ -163,8 +166,6 @@ export function TemplateStep(
       {deleteFailed ?
         <p role="alert" className="text-label-sm text-loss">We couldn't delete that template. Try again.</p> :
         null}
-
-      <CopyByName />
 
       <StepFoot>
         <ButtonLink variant="ghost" render={<Link to="/agents" />}>Cancel</ButtonLink>

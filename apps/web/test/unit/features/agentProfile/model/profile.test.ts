@@ -3,7 +3,6 @@ import { assert, describe, it } from "@effect/vitest"
 import {
   checkSummary,
   explorerAddressUrl,
-  lockedText,
   profileRows
 } from "../../../../../src/features/agentProfile/model/profile.ts"
 
@@ -83,25 +82,5 @@ describe("checkSummary", () => {
     }
   ])("$name", ({ check, expected }) => {
     assert.strictEqual(checkSummary(check), expected)
-  })
-})
-
-describe("lockedText", () => {
-  it.each([
-    {
-      name: "locked",
-      status: "active" as const,
-      lockedUntil: PROFILE.lockedUntil,
-      expected: "Rules locked until Mon 22 Feb"
-    },
-    {
-      name: "ran out",
-      status: "expired" as const,
-      lockedUntil: PROFILE.lockedUntil,
-      expected: "Its rules ran out on Mon 22 Feb"
-    },
-    { name: "no lock", status: "active" as const, lockedUntil: null, expected: null }
-  ])("$name", ({ expected, lockedUntil, status }) => {
-    assert.strictEqual(lockedText({ status, lockedUntil }, "UTC"), expected)
   })
 })

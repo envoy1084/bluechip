@@ -1,5 +1,7 @@
 import type { SigningRequest, Transfer } from "@bluechip/domain/portfolio/Transfer"
+import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { EnsName } from "@bluechip/ui/bluechip/ens-name"
+import { NameAvatar } from "@bluechip/ui/bluechip/name-avatar"
 import { OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
@@ -10,6 +12,7 @@ import { useState } from "react"
 import { usdcDollars } from "../../../../lib/amounts.ts"
 import { track } from "../../../../lib/analytics.ts"
 import { type ConfirmProblem, confirmProblem } from "../../../../lib/confirmProblem.ts"
+import { nameAvatarUrl } from "../../../../lib/nameAvatar.ts"
 import { confirmWithdrawalAtom } from "../../atoms/funding.ts"
 
 /**
@@ -32,11 +35,13 @@ export function WithdrawReview(
     <div className="grid gap-4">
       <OrderPreview>
         <OrderPreviewRow label="You send">{formatMoney(usdcDollars(amount))}</OrderPreviewRow>
-        <OrderPreviewRow label="To" className="items-start [&>dd]:min-w-0">
-          {/* Every character of what's signed, before a send that can't be undone; the name it came from above it. */}
-          <span className="grid max-w-full min-w-0 justify-items-end gap-0.5 text-right">
-            {toName === null ? null : <EnsName name={toName} className="font-semibold" />}
-            <span className="font-mono text-label break-all">{to}</span>
+        <OrderPreviewRow label="To" className="items-center [&>dd]:min-w-0">
+          {/* The name with its face; the whole address it signs to is on hover, or shown shortened without a name. */}
+          <span className="flex max-w-full min-w-0 items-center justify-end gap-2">
+            <NameAvatar address={to} src={nameAvatarUrl(toName)} size="sm" />
+            {toName === null ?
+              <span title={to} className="font-mono text-label">{shortAddress(to)}</span> :
+              <EnsName name={toName} address={to} className="font-semibold" />}
           </span>
         </OrderPreviewRow>
         <OrderPreviewRow label="Network">Base, as USDC</OrderPreviewRow>

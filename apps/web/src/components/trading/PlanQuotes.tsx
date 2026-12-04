@@ -1,11 +1,8 @@
 import type { Leg } from "@bluechip/domain/intents/Intent"
 import type { Quote, StockSymbol } from "@bluechip/domain/market/Market"
-import { FeeRow } from "@bluechip/ui/bluechip/fee-row"
-import { OrderPreview } from "@bluechip/ui/bluechip/order-preview"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import { shareCount, usdcDollars } from "../../lib/amounts.ts"
-import type { FeeLine } from "../../lib/feeWords.ts"
 
 const usdc = (units: bigint) => formatMoney(usdcDollars(units))
 const shares = (units: bigint) => formatShareCount(shareCount(units))
@@ -17,13 +14,12 @@ const outcomeOf = (leg: Leg, quote: Quote): string =>
     `${shares(quote.shares)} for about ${usdc(quote.usdc)}`
 
 /**
- * The trades of a plan sent in one operation, each with what it does at its quote, sales first as they're sent, and
- * the one fee the operation pays: the list a plan's single Face ID approves.
+ * The trades of a plan sent in one operation, each with what it does at its quote, sales first as they're sent: the
+ * list a plan's single Face ID approves.
  */
 export function PlanQuotes(
-  { trades, fee, nameOf }: Readonly<{
+  { trades, nameOf }: Readonly<{
     trades: ReadonlyArray<{ readonly leg: Leg; readonly quote: Quote }>
-    fee: FeeLine | null
     nameOf: (symbol: StockSymbol) => string
   }>
 ) {
@@ -45,11 +41,6 @@ export function PlanQuotes(
           </li>
         ))}
       </ul>
-      {fee === null ? null : (
-        <OrderPreview>
-          <FeeRow state={fee.state} rate={fee.rate} {...(fee.amount === undefined ? {} : { amount: fee.amount })} />
-        </OrderPreview>
-      )}
     </div>
   )
 }

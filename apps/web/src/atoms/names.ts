@@ -114,3 +114,11 @@ export const accountProfileAtom = Atom.family((handle: string) =>
     reactivityKeys: keys
   })
 )
+
+/** Moves an agent's name to another label under yours, any time. */
+export const renameAgentAtom = BluechipApiClient.mutation("names", "renameAgent")
+
+/** A public agent's rules, served only while they hash to the terms its name holds; anyone may read them. */
+export const publicAgentSpecAtom = Atom.family((label: string) =>
+  BluechipApiClient.query("public", "agentSpec", { params: { label }, timeToLive: "1 minute", reactivityKeys: keys })
+)

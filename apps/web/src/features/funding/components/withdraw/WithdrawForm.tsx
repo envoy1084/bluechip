@@ -10,6 +10,7 @@ import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useForm, useStore } from "@tanstack/react-form"
 import { useState } from "react"
 import { parseUsdc, usdcDollars } from "../../../../lib/amounts.ts"
+import { nameAvatarUrl } from "../../../../lib/nameAvatar.ts"
 import { prepareWithdrawalAtom } from "../../atoms/funding.ts"
 import { useRecipient } from "../../hooks/useRecipient.ts"
 import { withdrawAmountSchema, withdrawRecipientSchema } from "../../model/withdrawForm.ts"
@@ -101,6 +102,7 @@ export function WithdrawForm(
             status={recipient.status}
             {...(recipient.name === undefined ? {} : { name: recipient.name })}
             {...(recipient.address === undefined ? {} : { address: recipient.address })}
+            avatar={nameAvatarUrl(recipient.name)}
             problem={messageOf(field.state.meta.errors)}
             acknowledged={acknowledged}
             onAcknowledgedChange={setAcknowledged}

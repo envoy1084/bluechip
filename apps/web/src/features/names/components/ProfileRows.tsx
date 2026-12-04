@@ -3,6 +3,7 @@ import { BIO_MAX, bioProblem, normalizeBio, ProfileRefused, type ProfileSettings
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button } from "@bluechip/ui/components/button"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Switch } from "@bluechip/ui/components/switch"
 import { Textarea } from "@bluechip/ui/components/textarea"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -26,7 +27,14 @@ export function ProfileRows({ handle }: Readonly<{ handle: string }>) {
   if (AsyncResult.isFailure(settings)) {
     return <LoadProblem what="your public profile" onRetry={refresh} size="sm" className="my-4" />
   }
-  if (!AsyncResult.isSuccess(settings)) return null
+  // While it's read, the row as it will stand, its switch in shimmer, so nothing moves when it arrives.
+  if (!AsyncResult.isSuccess(settings)) {
+    return (
+      <Row title="Public profile" description={PROFILE_OFF}>
+        <SkeletonBlock className="h-[22px] w-[38px] rounded-full" />
+      </Row>
+    )
+  }
   return <Rows handle={handle} settings={settings.value} />
 }
 
@@ -92,7 +100,7 @@ function Rows({ handle, settings }: Readonly<{ handle: string; settings: Profile
                 value={bio}
                 limit={BIO_MAX}
                 placeholder="A line about how you invest"
-                hint={typedProblem === null ? "Shown on your profile. No links." : bioProblemText(typedProblem)}
+                {...(typedProblem === null ? {} : { hint: bioProblemText(typedProblem) })}
                 aria-invalid={typedProblem !== null || undefined}
                 onChange={(event) => setBio(event.target.value)}
               />
@@ -112,7 +120,7 @@ function Rows({ handle, settings }: Readonly<{ handle: string; settings: Profile
             </div>
             <Row
               title={<label htmlFor={holdsId}>Show what you hold</label>}
-              description="Each stock's share of your account in whole percents. Never dollars."
+              description="In whole percents, never dollars."
             >
               <Switch
                 id={holdsId}

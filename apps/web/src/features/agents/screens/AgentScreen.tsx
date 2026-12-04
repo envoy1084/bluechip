@@ -29,6 +29,7 @@ import { AgentPageContext } from "../components/detail/AgentPageContext.ts"
 const TABS = [
   { to: "/agents/$agentId", label: "Overview", exact: true },
   { to: "/agents/$agentId/automations", label: "Automations", exact: false },
+  { to: "/agents/$agentId/identity", label: "Identity", exact: false },
   { to: "/agents/$agentId/results", label: "Results", exact: false },
   { to: "/agents/$agentId/usage", label: "Usage", exact: false },
   { to: "/agents/$agentId/history", label: "History", exact: false }
@@ -36,7 +37,7 @@ const TABS = [
 
 /**
  * An agent's page: its alerts and header, then tabs for its overview (rules and trading), automations, results,
- * usage and history. Each tab is a route of its own, drawn in `children`, reading the agent from
+ * identity, results, usage and history. Each tab is a route of its own, drawn in `children`, reading the agent from
  * {@link AgentPageContext}; the way to ask about it comes from the assistant feature, so the route passes it in.
  */
 export function AgentScreen(

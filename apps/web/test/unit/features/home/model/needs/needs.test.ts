@@ -173,7 +173,7 @@ describe("claimNameNeed", () => {
       key: "claimName",
       tone: "info",
       title: "Claim your name",
-      detail: "A name like alice.bchip.eth points to your account, so people can send to it instead of an address.",
+      detail: "People can send to your name instead of your address.",
       action: { _tag: "name" },
       actionLabel: "Pick a name"
     }])

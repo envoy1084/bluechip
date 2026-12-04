@@ -1,4 +1,6 @@
 import { GasModePicker } from "@bluechip/ui/bluechip/gas-mode-picker"
+import { NameAvatar } from "@bluechip/ui/bluechip/name-avatar"
+import { NamePreview } from "@bluechip/ui/bluechip/name-preview"
 import { SecurityLogRow } from "@bluechip/ui/bluechip/security-log-row"
 import { SwitchBanner, type SwitchedPart } from "@bluechip/ui/bluechip/switch-banner"
 import { Button } from "@bluechip/ui/components/button"
@@ -13,13 +15,15 @@ import {
   LONG_NAME,
   NameBadgeExample,
   NameFieldExample,
-  NameFieldLoading,
-  NameOnBaseExample
+  NameFieldLoading
 } from "./settings/NameCards.tsx"
 import { PlanOptions } from "./settings/PlanOptions.tsx"
 import { PlanAndUsage } from "./settings/PlanUsage.tsx"
 import { ProfileSections } from "./settings/ProfileSections.tsx"
 import { DevicesCard, PasskeysCard, RecoveryCard, SecurityCardWaiting } from "./settings/SecurityCards.tsx"
+
+// An example account's address, marked as one.
+const EXAMPLE_ADDRESS = "0x5e1f0000000000000000000000000000000b1c4f"
 
 const BANNERS: ReadonlyArray<readonly [label: string, part: SwitchedPart, reason?: string]> = [
   ["One stock", "stocks", "Nvidia's price feed is late."],
@@ -104,12 +108,12 @@ export function SettingsPage() {
           <StateSwitch
             states={[
               {
-                label: "Suggestions",
-                render: () => <NameFieldExample status="available" suggestions={["alice-c", "alice7"]} />
+                label: "Taken, with suggestions",
+                render: () => <NameFieldExample status="taken" suggestions={["alice-c", "alice7"]} />
               },
               { label: "Nothing typed", render: () => <NameFieldExample status="idle" initial="" /> },
               { label: "Checking", render: () => <NameFieldExample status="checking" /> },
-              { label: "Free", render: () => <NameFieldExample status="available" /> },
+              { label: "Available", render: () => <NameFieldExample status="available" /> },
               { label: "Taken", render: () => <NameFieldExample status="taken" /> },
               { label: "Refused", render: () => <NameFieldExample status="refused" initial="nvidia" /> },
               { label: "Loading", render: () => <NameFieldLoading /> }
@@ -120,9 +124,81 @@ export function SettingsPage() {
           when="Sign-up's Pick your name, and Your name in settings"
           props={[
             ["status", "Where the handle stands; the screen checks it and passes the words in message."],
-            ["suggestions", "Free handles from the display name, one tap each."]
+            [
+              "suggestions",
+              "Free handles from the display name, one tap each; only while nothing is typed or the name can't be had."
+            ]
           ]}
-          copy={["Say what it means: It's free. Someone has this name. Try another. The name itself is in the field."]}
+          copy={[
+            "Say what it means: It's available. Someone has this name. Try another. The name itself is in the field."
+          ]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Name preview"
+        purpose="What a name will look like before it's claimed: the account's header and butterfly, the name as typed, and the address it points to."
+        source="@bluechip/ui/bluechip/name-preview"
+        usedIn={["welcome"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              {
+                label: "Typed",
+                render: () => (
+                  <NamePreview seed={EXAMPLE_ADDRESS} handle="jordan" parent="bchip.eth" address={EXAMPLE_ADDRESS} />
+                )
+              },
+              {
+                label: "Nothing typed",
+                render: () => (
+                  <NamePreview seed={EXAMPLE_ADDRESS} handle="" parent="bchip.eth" address={EXAMPLE_ADDRESS} />
+                )
+              },
+              {
+                label: "63 characters",
+                render: () => (
+                  <NamePreview
+                    seed={EXAMPLE_ADDRESS}
+                    handle={"a".repeat(63)}
+                    parent="bchip.eth"
+                    address={EXAMPLE_ADDRESS}
+                  />
+                )
+              }
+            ]}
+          />
+        </InContext>
+        <UsageNote when="Sign-up's Pick your name, above the field and on the step that sets it on Base" />
+      </KitSection>
+
+      <KitSection
+        name="Name avatar"
+        purpose="Who money goes to, as a face: a name's own avatar, else the butterfly drawn from its address."
+        source="@bluechip/ui/bluechip/name-avatar"
+        usedIn={["funding", "assistant"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              {
+                label: "Butterfly (a bluechip name, or none)",
+                render: () => <NameAvatar address={EXAMPLE_ADDRESS} size="lg" />
+              },
+              {
+                label: "Its avatar didn't load",
+                render: () => <NameAvatar address={EXAMPLE_ADDRESS} src="/missing-example-avatar.png" size="lg" />
+              }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="The withdraw field's resolved name, the withdraw review and the assistant's withdrawal card"
+          props={[[
+            "src",
+            "An outside name's avatar through the server (/art/ens/<name>); a bluechip name passes none."
+          ]]}
         />
       </KitSection>
 
@@ -174,29 +250,6 @@ export function SettingsPage() {
         <UsageNote
           when="Wherever your name is shown"
           props={[["address", "Shown when the name is opened, never in the badge."]]}
-        />
-      </KitSection>
-
-      <KitSection
-        name="Name on Base"
-        purpose="Whether wallets and Basescan show your account as your name, and Show on Base while they don't."
-        source="@bluechip/ui/bluechip/name-on-base"
-        usedIn={["settings"]}
-      >
-        <InContext frame="card">
-          <StateSwitch
-            states={[
-              { label: "Shown", render: () => <NameOnBaseExample status="shown" /> },
-              { label: "Not shown", render: () => <NameOnBaseExample status="notShown" /> },
-              { label: "Showing", render: () => <NameOnBaseExample status="showing" /> },
-              { label: "Checking", render: () => <NameOnBaseExample status="checking" /> },
-              { label: "Couldn't check", render: () => <NameOnBaseExample status="unknown" /> }
-            ]}
-          />
-        </InContext>
-        <UsageNote
-          when="Under your name in settings, where the network shows names"
-          copy={["Couldn't check stays quiet and still offers Show on Base."]}
         />
       </KitSection>
 

@@ -1,20 +1,21 @@
-import type { AccountName } from "@bluechip/domain/names/Name"
-import { NameBadge } from "@bluechip/ui/bluechip/name-badge"
+import { accountArtSeed } from "@bluechip/domain/art/Art"
+import { type AccountName, NAME_PARENT } from "@bluechip/domain/names/Name"
 import { NameField } from "@bluechip/ui/bluechip/name-field"
+import { NamePreview } from "@bluechip/ui/bluechip/name-preview"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
-import { Switch } from "@bluechip/ui/components/switch"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomValue } from "@effect/atom-react/Hooks"
 import { useNavigate } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useId, useState } from "react"
+import { useState } from "react"
 import { myNameAtom, nameSuggestionsAtom, primaryNameAtom } from "../../../atoms/names.ts"
 import { OnboardingFrame, OnboardingTitle } from "../../../components/layout/OnboardingFrame.tsx"
 import { NameClaimForm } from "../../../components/NameClaimForm.tsx"
 import { SignedIn } from "../../../components/SignedIn.tsx"
 import { useShowNameOnBase } from "../../../hooks/useShowNameOnBase.ts"
-import { NAMES_UNAVAILABLE, SHOW_ON_BASE_ASK, SHOW_ON_BASE_LABEL } from "../../../lib/nameWords.ts"
+import { NAMES_UNAVAILABLE, SHOW_ON_BASE_ASK } from "../../../lib/nameWords.ts"
+import type { PasskeyProblem } from "../../../lib/passkeyProblem.ts"
 
 export function NameScreen() {
   return <SignedIn>{(me) => <PickName address={me.account.address} />}</SignedIn>
@@ -23,17 +24,23 @@ export function NameScreen() {
 /**
  * Sign-up's optional name: the field starts on the first free suggestion from your display name, the others as
  * chips. Claim or Skip for now both go on to Add cash; when names can't be reached it says so and lets you go on.
- * With Show this name on Base on (where the network offers it), a claim asks for one more Face ID first.
+ * Where the network offers it, Claim also sets the name on the account on Base, with the Face ID it starts.
  */
 function PickName({ address }: Readonly<{ address: string }>) {
   const navigate = useNavigate()
   const mine = useAtomValue(myNameAtom)
   const suggestions = useAtomValue(nameSuggestionsAtom)
   const primary = useAtomValue(primaryNameAtom)
-  const [showOnBase, setShowOnBase] = useState(true)
   const [claimed, setClaimed] = useState<AccountName | null>(null)
-  const switchId = useId()
+  const { show, problem } = useShowNameOnBase()
   const next = () => void navigate({ to: "/welcome/deposit" })
+
+  // Claim sets the name on Base too, with the Face ID the same tap starts; only a cancel or a failure stops here.
+  const claimedName = async (name: AccountName) => {
+    if (!offered) return next()
+    if (await show()) return next()
+    setClaimed(name)
+  }
 
   const loading = AsyncResult.isInitial(mine) || AsyncResult.isInitial(suggestions)
   const unavailable = AsyncResult.isFailure(mine)
@@ -43,7 +50,9 @@ function PickName({ address }: Readonly<{ address: string }>) {
     !(AsyncResult.isSuccess(primary) && primary.value.status === "notOffered")
 
   const body = () => {
-    if (claimed !== null) return <ShowOnBase name={claimed} address={address} onDone={next} />
+    if (claimed !== null) {
+      return <ShowOnBase name={claimed} address={address} problem={problem} onDone={next} />
+    }
     if (loading) return <NameField state="loading" value="" onValueChange={() => undefined} status="idle" />
     if (unavailable) {
       return (
@@ -60,7 +69,12 @@ function PickName({ address }: Readonly<{ address: string }>) {
     if (AsyncResult.isSuccess(mine) && mine.value !== null) {
       return (
         <>
-          <NameBadge name={mine.value.name} address={address} className="justify-self-start" />
+          <NamePreview
+            seed={accountArtSeed(address)}
+            handle={mine.value.handle}
+            parent={NAME_PARENT}
+            address={address}
+          />
           <Button size="lg" className="w-full" onClick={next}>
             Continue<Icon name="arrow-right" size={16} />
           </Button>
@@ -74,50 +88,49 @@ function PickName({ address }: Readonly<{ address: string }>) {
         suggestions={handles.slice(1)}
         submitLabel="Claim"
         secondary={<Button variant="ghost" onClick={next}>Skip for now</Button>}
-        onClaimed={(name) => offered && showOnBase ? setClaimed(name) : next()}
-      >
-        {offered ?
-          (
-            <label htmlFor={switchId} className="flex items-center justify-between gap-3 text-body-sm font-medium">
-              {SHOW_ON_BASE_LABEL}
-              <Switch id={switchId} checked={showOnBase} onCheckedChange={setShowOnBase} />
-            </label>
-          ) :
-          null}
-      </NameClaimForm>
+        onClaimed={claimedName}
+        preview={{ address }}
+      />
     )
   }
 
   return (
     <OnboardingFrame step="Name">
-      <div className="grid w-full gap-3.5 text-left">
-        <OnboardingTitle title="Pick your name">
-          A name like alice.bchip.eth points to your account, so people can send to it instead of a long address. It's
-          optional.
-        </OnboardingTitle>
+      <OnboardingTitle title="Pick your name">Optional. People can send to it instead of your address.</OnboardingTitle>
+      <section className="mt-2 grid w-full gap-4 rounded-[24px] bg-white/90 p-4 text-left shadow-e4 sm:p-5">
         {body()}
-      </div>
+      </section>
     </OnboardingFrame>
   )
 }
 
 /**
- * The name just claimed, and one more Face ID to show it on Base. Whether it goes, is cancelled or fails, sign-up goes
- * on: the name stays yours, and Settings offers to show it later.
+ * The name claimed, when the Face ID that sets it on Base was cancelled or failed: why, Try again, or Continue. Either
+ * way sign-up goes on: the name stays yours, and Settings offers to set it later.
  */
 function ShowOnBase(
-  { name, address, onDone }: Readonly<{ name: AccountName; address: string; onDone: () => void }>
+  { name, address, problem: first, onDone }: Readonly<{
+    name: AccountName
+    address: string
+    problem: PasskeyProblem | undefined
+    onDone: () => void
+  }>
 ) {
-  const { show, busy } = useShowNameOnBase()
+  const { show, busy, problem } = useShowNameOnBase()
+  const said = problem ?? first
 
   return (
     <>
-      <NameBadge name={name.name} address={address} className="justify-self-start" />
-      <p className="text-body-sm text-g-600">{SHOW_ON_BASE_ASK}</p>
+      <NamePreview seed={accountArtSeed(address)} handle={name.handle} parent={NAME_PARENT} address={address} />
+      <p role={said?.cancelled === false ? "alert" : undefined} className="text-body-sm text-g-600">
+        {said === undefined
+          ? SHOW_ON_BASE_ASK
+          : `${said.text} It's yours either way; Settings can set it on Base later.`}
+      </p>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onDone} disabled={busy}>Not now</Button>
-        <Button loading={busy} onClick={() => void show().then(onDone)}>
-          <Icon name="face-id" size={16} />Show with Face ID
+        <Button variant="ghost" onClick={onDone} disabled={busy}>Continue</Button>
+        <Button loading={busy} onClick={() => void show().then((sent) => sent && onDone())}>
+          <Icon name="face-id" size={16} />Try again
         </Button>
       </div>
     </>

@@ -2,7 +2,6 @@
 // means, and where the agent stands.
 import type { AgentProfile } from "@bluechip/domain/names/AgentName"
 import type { ChainCheckRow } from "@bluechip/ui/bluechip/chain-check"
-import { formatDate } from "@bluechip/ui/lib/format"
 
 /** An address's page on Basescan, for the chain the agent is on (Base Sepolia for paper money). */
 export const explorerAddressUrl = (chainId: number, address: string): string =>
@@ -17,35 +16,35 @@ export const profileRows = (profile: AgentProfile): ReadonlyArray<ChainCheckRow>
     {
       label: "Account address",
       value: profile.account,
-      hint: "Where its money is, and what its name points to.",
+      hint: "Holds its money",
       href: at(profile.account)
     },
     {
       label: "Session key",
       value: profile.sessionKey,
-      hint: "The agent's own key. It signs its trades and holds nothing.",
+      hint: "Signs its trades",
       href: at(profile.sessionKey)
     },
     {
       label: "Configuration",
       value: profile.config,
-      hint: "Its limits, as Base stores them for its session.",
+      hint: "Its limits on Base",
       href: at(profile.config),
       ...(mismatch === "config" ? { mismatch: true } : {})
     },
     {
       label: "Terms",
       value: profile.terms,
-      hint: "A fingerprint of those limits. The same terms limit agents the same way.",
+      hint: "Its limits' fingerprint",
       ...(mismatch === "terms" ? { mismatch: true } : {})
     },
     {
       label: "Guard",
       value: profile.guard,
-      hint: "The contract that checks every trade against the limits.",
+      hint: "Checks every trade",
       href: at(profile.guard)
     },
-    { label: "Rules engine", value: profile.rules, hint: "The release of bluechip's contracts it runs on." }
+    { label: "Rules engine", value: profile.rules, hint: "bluechip's contracts" }
   ]
 }
 
@@ -68,11 +67,4 @@ export const PROFILE_STATUS: Readonly<
   active: { label: "Active", tone: "positive" },
   paused: { label: "Paused", tone: "attention" },
   expired: { label: "Ran out", tone: "neutral" }
-}
-
-/** "Locked until Mon 22 Feb", or how its lock ended, in the viewer's zone; `null` without a lock. */
-export const lockedText = (profile: Pick<AgentProfile, "status" | "lockedUntil">, timeZone: string): string | null => {
-  if (profile.lockedUntil === null) return null
-  const day = formatDate(new Date(profile.lockedUntil), { timeZone, time: false })
-  return profile.status === "expired" ? `Its rules ran out on ${day}` : `Rules locked until ${day}`
 }

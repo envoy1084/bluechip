@@ -1,16 +1,18 @@
 import { usdcTransferRequest } from "@bluechip/chain/funding/PaymentRequest"
 import { DepositArrivedCard } from "@bluechip/ui/bluechip/deposit-arrived-card"
 import { DepositCard } from "@bluechip/ui/bluechip/deposit-card"
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
-import { Link } from "@tanstack/react-router"
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { useInterval } from "usehooks-ts"
+import { cashDialogAtom } from "../../../atoms/cashDialog.ts"
+import { nameDialogAtom } from "../../../atoms/nameDialog.ts"
 import { myNameAtom } from "../../../atoms/names.ts"
 import { fetchedPortfolioAtom } from "../../../atoms/portfolio.ts"
 import { TestMoney } from "../../../components/TestMoney.tsx"
 import { usdcDollars } from "../../../lib/amounts.ts"
 import { track } from "../../../lib/analytics.ts"
+import { nameAvatarUrl } from "../../../lib/nameAvatar.ts"
 import { network } from "../../../lib/network.ts"
 
 // While this dialog is open, balances are read this often: deposits aren't watched in the background, so the
@@ -33,6 +35,8 @@ export function AddCashPanel(
   const portfolio = useAtomValue(fetchedPortfolioAtom)
   const refresh = useAtomRefresh(fetchedPortfolioAtom)
   const mine = useAtomValue(myNameAtom)
+  const openCash = useAtomSet(cashDialogAtom)
+  const openName = useAtomSet(nameDialogAtom)
   // Unknown while it loads or if names can't be read: the address alone, with no offer to claim one.
   const name = AsyncResult.isSuccess(mine) ? mine.value?.name ?? null : undefined
 
@@ -54,16 +58,22 @@ export function AddCashPanel(
           <DepositCard
             address={address}
             {...(typeof name === "string" ? { name } : {})}
+            nameState={AsyncResult.isInitial(mine) ? "loading" : "ready"}
+            nameAvatar={nameAvatarUrl(typeof name === "string" ? name : null)}
             {...(name === null ?
               {
                 footer: (
-                  <Link
-                    to="/settings"
-                    hash="your-name"
-                    className="justify-self-start text-label font-medium text-blue hover:underline"
+                  // Your name opens in place of Add cash, never on top of it.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openCash(null)
+                      openName(true)
+                    }}
+                    className="cursor-pointer justify-self-start text-label font-medium text-blue hover:underline"
                   >
                     Claim a name to share instead
-                  </Link>
+                  </button>
                 )
               } :
               {})}

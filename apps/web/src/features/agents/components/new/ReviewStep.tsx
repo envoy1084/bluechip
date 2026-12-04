@@ -1,4 +1,4 @@
-import { type Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
+import type { Agent } from "@bluechip/domain/agents/Agent"
 import type { RequestId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { CopyPreview } from "@bluechip/domain/policies/Copy"
@@ -14,6 +14,7 @@ import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useStore } from "@tanstack/react-form"
 import { type ReactNode, useState } from "react"
 import { LimitSlot } from "../../../../components/LimitSlot.tsx"
+import { useAgentSeed } from "../../../../hooks/useAgentSeed.ts"
 import { LISTING_EXPLAINER } from "../../../../lib/erc8004.ts"
 import { network } from "../../../../lib/network.ts"
 import { createAgentAtom, lockAgentAtom } from "../../atoms/agents.ts"
@@ -25,6 +26,7 @@ import { type Origin, originLabel, originTemplate } from "../../model/origin.ts"
 import { SaveTemplate } from "../SaveTemplate.tsx"
 import { AgentAtAGlance } from "../spec/AgentAtAGlance.tsx"
 import { CheckAlerts } from "../spec/CheckAlerts.tsx"
+import { AgentNameDialog } from "./review/AgentNameDialog.tsx"
 import { Facts } from "./review/Facts.tsx"
 import { NameCard } from "./review/NameCard.tsx"
 import { WorstCase } from "./review/WorstCase.tsx"
@@ -79,7 +81,12 @@ export function ReviewStep(
   const { signing, sign } = useAgentSigning()
   const { name, spec } = useStore(form.store, (state) => state.values)
   const nameValid = useStore(form.store, (state) => state.fieldMeta.name?.errors.length === 0)
-  const futureName = useFutureAgentName(name.trim() || originLabel(origin))
+  // A label chosen for its name, else the one its name makes.
+  const [nameLabel, setNameLabel] = useState<string | null>(null)
+  const [choosingName, setChoosingName] = useState(false)
+  const { nextSeed } = useAgentSeed()
+  const future = useFutureAgentName(name.trim() || originLabel(origin), nameLabel)
+  const futureName = future?.name ?? null
   // Off until ticked; offered only with a name of your own, since a listing names the agent.
   const [listOnErc8004, setListOnErc8004] = useState(false)
 
@@ -96,7 +103,8 @@ export function ReviewStep(
         template: originTemplate(origin),
         spec,
         ...(copiedFrom === null ? {} : { copiedFrom: copiedFrom.from }),
-        ...(listOnErc8004 && futureName !== null ? { listOnErc8004: true } : {})
+        ...(listOnErc8004 && futureName !== null ? { listOnErc8004: true } : {}),
+        ...(nameLabel === null || future === null ? {} : { nameLabel })
       }
     })
     onDraft(request.agent)
@@ -122,9 +130,22 @@ export function ReviewStep(
           spec={spec}
           avatarId={draft?.id}
           saved={draft !== null}
-          note={`${originLabel(origin)}, runs for ${SESSION_DAYS} days once locked.`}
           futureName={futureName}
+          {...(draft === null && future !== null ? { onEditName: () => setChoosingName(true) } : {})}
         />
+        {future === null ?
+          null :
+          (
+            <AgentNameDialog
+              seed={nextSeed}
+              open={choosingName}
+              onOpenChange={setChoosingName}
+              handle={future.handle}
+              taken={future.taken}
+              initial={future.label}
+              onChoose={setNameLabel}
+            />
+          )}
 
         {futureName === null || draft !== null ?
           null :

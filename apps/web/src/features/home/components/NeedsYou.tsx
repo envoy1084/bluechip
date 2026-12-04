@@ -3,7 +3,9 @@ import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
+import { useAtomSet } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
+import { nameDialogAtom } from "../../../atoms/nameDialog.ts"
 import type { Need, Tone } from "../model/needs/need.ts"
 
 const ICONS: Readonly<Record<string, IconName>> = {
@@ -26,6 +28,7 @@ const TONES: Readonly<Record<Tone, string>> = {
 
 function NeedButton({ need, onReviewApprovals }: Readonly<{ need: Need; onReviewApprovals: () => void }>) {
   const label = need.actionLabel
+  const openName = useAtomSet(nameDialogAtom)
   const variant = need.tone === "info" ? "ghost" : "secondary"
   const { action } = need
 
@@ -62,7 +65,9 @@ function NeedButton({ need, onReviewApprovals }: Readonly<{ need: Need; onReview
       return <ButtonLink variant={variant} size="sm" render={<Link to="/automations" />}>{label}</ButtonLink>
     case "name":
       return (
-        <ButtonLink variant={variant} size="sm" render={<Link to="/settings" hash="your-name" />}>{label}</ButtonLink>
+        <Button variant={variant} size="sm" onClick={() => openName(true)}>
+          {label}
+        </Button>
       )
   }
 }

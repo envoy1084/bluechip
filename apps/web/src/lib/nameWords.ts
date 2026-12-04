@@ -2,7 +2,6 @@
 // lines around claiming, changing and releasing one, and showing it on Base.
 import { HANDLE_MAX, HANDLE_MIN } from "@bluechip/domain/names/Handle"
 import { NAME_PARENT, type NameRefused } from "@bluechip/domain/names/Name"
-import type { NameOnBaseStatus } from "@bluechip/ui/bluechip/name-on-base"
 import { formatDate } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
 import type { NameFieldState } from "./nameField.ts"
@@ -21,9 +20,6 @@ const REASONS: Readonly<Record<NameRefused["reason"], string>> = {
   reserved: "This one is kept for a stock, a company, a well-known person or bluechip, so no one can pass as them."
 }
 
-/** The one privacy line every place a name is picked shows. */
-export const NAME_PRIVACY = "Anyone can see what this name holds on Base. Pick something that isn't your real name."
-
 /** When names can't be reached (Namespace is down). */
 export const NAMES_UNAVAILABLE = "Names can't be claimed right now. Try again later."
 
@@ -38,9 +34,9 @@ export const nameFieldText = (state: NameFieldState): string | undefined => {
       return undefined
     // The name is in the field just above, however long: the line says only where it stands.
     case "checking":
-      return "Checking it's free…"
+      return "Checking availability…"
     case "available":
-      return "It's free."
+      return "It's available."
     case "taken":
       return REASONS.taken
     case "refused":
@@ -59,31 +55,11 @@ export const refusalText = (refusal: Pick<NameRefused, "reason" | "nextChangeAt"
     REASONS[refusal.reason]
 
 /** The question before releasing a name. */
-export const releaseTitle = (name: string): string => `Release ${name}?`
+export const releaseTitle = (name: string): string => `Remove ${name}?`
 
 /** What releasing a name means. */
 export const RELEASE_CONSEQUENCE = "It stops pointing to your account, and anyone can claim it after you."
 
-/** The sign-up switch that shows the name on Base once it's claimed. */
-export const SHOW_ON_BASE_LABEL = "Show this name on Base"
-
 /** Sign-up's line before the Face ID that shows the name on Base. */
-export const SHOW_ON_BASE_ASK = "One more Face ID to show your name on Base"
-
-/**
- * What "Shown on Base" means in each state, under its title in Settings; `undefined` while it's read. It says "your
- * name", not the name itself, which shows in full just above it.
- */
-export const nameOnBaseText = (status: NameOnBaseStatus): string | undefined => {
-  switch (status) {
-    case "shown":
-      return "Wallets and Basescan show your account by your name."
-    case "notShown":
-    case "unknown":
-      return "Wallets and Basescan can show your account by your name. It takes one Face ID."
-    case "showing":
-      return "It shows as soon as Base has it, in a few seconds."
-    case "checking":
-      return undefined
-  }
-}
+export const SHOW_ON_BASE_ASK =
+  "One more Face ID sets it on your account on Base, so wallets show your name instead of your address."

@@ -19,7 +19,6 @@ const AGENTS: ReadonlyArray<ProfileAgentView> = [
     fullName: "momentum.example.bchip.eth",
     art: <AgentAvatar seed="0x5e1f0000000000000000000000000000000b1c4f-1" size="lg" />,
     status: { label: "Active", tone: "positive" },
-    verified: true,
     listed: true
   },
   {
@@ -27,7 +26,6 @@ const AGENTS: ReadonlyArray<ProfileAgentView> = [
     fullName: "dividends.example.bchip.eth",
     art: <AgentAvatar seed="0x5e1f0000000000000000000000000000000b1c4f-2" size="lg" />,
     status: { label: "Paused", tone: "attention" },
-    verified: false,
     listed: false
   }
 ]

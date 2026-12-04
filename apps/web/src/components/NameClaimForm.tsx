@@ -1,7 +1,9 @@
+import { accountArtSeed } from "@bluechip/domain/art/Art"
 import { Unavailable } from "@bluechip/domain/Errors"
 import { RequestId } from "@bluechip/domain/Ids"
-import { type AccountName, NameRefused } from "@bluechip/domain/names/Name"
+import { type AccountName, NAME_PARENT, NameRefused } from "@bluechip/domain/names/Name"
 import { NameField, type NameFieldStatus } from "@bluechip/ui/bluechip/name-field"
+import { NamePreview } from "@bluechip/ui/bluechip/name-preview"
 import { Button } from "@bluechip/ui/components/button"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { type ReactNode, useState } from "react"
@@ -10,7 +12,7 @@ import { useNameCheck } from "../hooks/useNameCheck.ts"
 import { accountReactivityKey } from "../lib/api/client.ts"
 import { localTimeZone } from "../lib/localTime.ts"
 import type { NameFieldState } from "../lib/nameField.ts"
-import { NAME_PRIVACY, NAME_SUFFIX, nameFieldText, NAMES_UNAVAILABLE, refusalText } from "../lib/nameWords.ts"
+import { NAME_SUFFIX, nameFieldText, NAMES_UNAVAILABLE, refusalText } from "../lib/nameWords.ts"
 
 const NO_SUGGESTIONS: ReadonlyArray<string> = []
 
@@ -25,9 +27,10 @@ const STATUS: Readonly<Record<NameFieldState["_tag"], NameFieldStatus>> = {
 }
 
 /**
- * Picking a name under bchip.eth: the field checked as you type, its suggestions, the privacy line, and the claim
- * (`submitLabel`) beside `secondary` (Skip for now, Cancel), with any more choices (`children`) above them. A claim refused as taken marks the field taken in place;
- * when names can't be reached it says so, and `secondary` stays the way on.
+ * Picking a name under bchip.eth: an optional preview of it, the field checked as you type, suggestions while nothing
+ * is typed or the name typed can't be had, and the claim (`submitLabel`) beside `secondary` (Skip for now, Cancel),
+ * with any more choices (`children`) above them. A claim refused as taken marks the field taken in place; when names
+ * can't be reached it says so, and `secondary` stays the way on.
  */
 export function NameClaimForm(
   {
@@ -38,6 +41,7 @@ export function NameClaimForm(
     secondary,
     disabled = false,
     onClaimed,
+    preview,
     children
   }: Readonly<{
     /** Your handle, when you're changing it. */
@@ -47,8 +51,11 @@ export function NameClaimForm(
     submitLabel: string
     secondary?: ReactNode
     disabled?: boolean
-    onClaimed: (name: AccountName) => void
-    /** More choices above the buttons (sign-up's Show this name on Base). */
+    /** After the claim; the button keeps loading while what it starts (sign-up's Face ID) runs. */
+    onClaimed: (name: AccountName) => void | Promise<unknown>
+    /** Above the field, what the name will look like for this account (its address), as it's typed. */
+    preview?: { readonly address: string }
+    /** More choices above the buttons. */
     children?: ReactNode
   }>
 ) {
@@ -58,6 +65,8 @@ export function NameClaimForm(
   const [problem, setProblem] = useState<string | null>(null)
   const [claiming, setClaiming] = useState(false)
   const state = useNameCheck(typed, { current, taken })
+  // Suggestions help only when there's nothing typed yet, or the name typed can't be had.
+  const suggesting = state._tag === "idle" || state._tag === "taken" || state._tag === "refused"
 
   const submit = async () => {
     if (state._tag !== "available") return
@@ -84,6 +93,14 @@ export function NameClaimForm(
         void submit()
       }}
     >
+      {preview === undefined ? null : (
+        <NamePreview
+          seed={accountArtSeed(preview.address)}
+          handle={state._tag === "idle" ? "" : state.handle}
+          parent={NAME_PARENT}
+          address={preview.address}
+        />
+      )}
       <NameField
         value={typed}
         onValueChange={(value) => {
@@ -92,11 +109,10 @@ export function NameClaimForm(
         }}
         status={STATUS[state._tag]}
         message={nameFieldText(state)}
-        suggestions={suggestions}
+        suggestions={suggesting ? suggestions : NO_SUGGESTIONS}
         suffix={NAME_SUFFIX}
         disabled={disabled || claiming}
       />
-      <p className="text-label-sm text-pretty text-g-600">{NAME_PRIVACY}</p>
       {children}
       {problem === null ? null : <p role="alert" className="text-label-sm font-medium text-loss">{problem}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">

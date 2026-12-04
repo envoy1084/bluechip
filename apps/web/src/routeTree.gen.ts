@@ -58,6 +58,7 @@ import { Route as AdminConsoleSwitchesRouteImport } from './routes/admin/_consol
 import { Route as AppAgentsAgentIdIndexRouteImport } from './routes/_app/agents/$agentId.index'
 import { Route as AppAgentsAgentIdAutomationsRouteImport } from './routes/_app/agents/$agentId.automations'
 import { Route as AppAgentsAgentIdHistoryRouteImport } from './routes/_app/agents/$agentId.history'
+import { Route as AppAgentsAgentIdIdentityRouteImport } from './routes/_app/agents/$agentId.identity'
 import { Route as AppAgentsAgentIdJournalRouteImport } from './routes/_app/agents/$agentId.journal'
 import { Route as AppAgentsAgentIdResultsRouteImport } from './routes/_app/agents/$agentId.results'
 import { Route as AppAgentsAgentIdUsageRouteImport } from './routes/_app/agents/$agentId.usage'
@@ -313,6 +314,12 @@ const AppAgentsAgentIdHistoryRoute = AppAgentsAgentIdHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => AppAgentsAgentIdRoute,
 } as any)
+const AppAgentsAgentIdIdentityRoute =
+  AppAgentsAgentIdIdentityRouteImport.update({
+    id: '/identity',
+    path: '/identity',
+    getParentRoute: () => AppAgentsAgentIdRoute,
+  } as any)
 const AppAgentsAgentIdJournalRoute = AppAgentsAgentIdJournalRouteImport.update({
   id: '/journal',
   path: '/journal',
@@ -392,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/stocks/': typeof AppStocksIndexRoute
   '/agents/$agentId/automations': typeof AppAgentsAgentIdAutomationsRoute
   '/agents/$agentId/history': typeof AppAgentsAgentIdHistoryRoute
+  '/agents/$agentId/identity': typeof AppAgentsAgentIdIdentityRoute
   '/agents/$agentId/journal': typeof AppAgentsAgentIdJournalRoute
   '/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
@@ -446,6 +454,7 @@ export interface FileRoutesByTo {
   '/stocks': typeof AppStocksIndexRoute
   '/agents/$agentId/automations': typeof AppAgentsAgentIdAutomationsRoute
   '/agents/$agentId/history': typeof AppAgentsAgentIdHistoryRoute
+  '/agents/$agentId/identity': typeof AppAgentsAgentIdIdentityRoute
   '/agents/$agentId/journal': typeof AppAgentsAgentIdJournalRoute
   '/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
@@ -504,6 +513,7 @@ export interface FileRoutesById {
   '/_app/stocks/': typeof AppStocksIndexRoute
   '/_app/agents/$agentId/automations': typeof AppAgentsAgentIdAutomationsRoute
   '/_app/agents/$agentId/history': typeof AppAgentsAgentIdHistoryRoute
+  '/_app/agents/$agentId/identity': typeof AppAgentsAgentIdIdentityRoute
   '/_app/agents/$agentId/journal': typeof AppAgentsAgentIdJournalRoute
   '/_app/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/_app/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
@@ -562,6 +572,7 @@ export interface FileRouteTypes {
     | '/stocks/'
     | '/agents/$agentId/automations'
     | '/agents/$agentId/history'
+    | '/agents/$agentId/identity'
     | '/agents/$agentId/journal'
     | '/agents/$agentId/results'
     | '/agents/$agentId/usage'
@@ -616,6 +627,7 @@ export interface FileRouteTypes {
     | '/stocks'
     | '/agents/$agentId/automations'
     | '/agents/$agentId/history'
+    | '/agents/$agentId/identity'
     | '/agents/$agentId/journal'
     | '/agents/$agentId/results'
     | '/agents/$agentId/usage'
@@ -673,6 +685,7 @@ export interface FileRouteTypes {
     | '/_app/stocks/'
     | '/_app/agents/$agentId/automations'
     | '/_app/agents/$agentId/history'
+    | '/_app/agents/$agentId/identity'
     | '/_app/agents/$agentId/journal'
     | '/_app/agents/$agentId/results'
     | '/_app/agents/$agentId/usage'
@@ -1053,6 +1066,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAgentsAgentIdHistoryRouteImport
       parentRoute: typeof AppAgentsAgentIdRoute
     }
+    '/_app/agents/$agentId/identity': {
+      id: '/_app/agents/$agentId/identity'
+      path: '/identity'
+      fullPath: '/agents/$agentId/identity'
+      preLoaderRoute: typeof AppAgentsAgentIdIdentityRouteImport
+      parentRoute: typeof AppAgentsAgentIdRoute
+    }
     '/_app/agents/$agentId/journal': {
       id: '/_app/agents/$agentId/journal'
       path: '/journal'
@@ -1101,6 +1121,7 @@ declare module '@tanstack/react-router' {
 interface AppAgentsAgentIdRouteChildren {
   AppAgentsAgentIdAutomationsRoute: typeof AppAgentsAgentIdAutomationsRoute
   AppAgentsAgentIdHistoryRoute: typeof AppAgentsAgentIdHistoryRoute
+  AppAgentsAgentIdIdentityRoute: typeof AppAgentsAgentIdIdentityRoute
   AppAgentsAgentIdJournalRoute: typeof AppAgentsAgentIdJournalRoute
   AppAgentsAgentIdResultsRoute: typeof AppAgentsAgentIdResultsRoute
   AppAgentsAgentIdUsageRoute: typeof AppAgentsAgentIdUsageRoute
@@ -1110,6 +1131,7 @@ interface AppAgentsAgentIdRouteChildren {
 const AppAgentsAgentIdRouteChildren: AppAgentsAgentIdRouteChildren = {
   AppAgentsAgentIdAutomationsRoute: AppAgentsAgentIdAutomationsRoute,
   AppAgentsAgentIdHistoryRoute: AppAgentsAgentIdHistoryRoute,
+  AppAgentsAgentIdIdentityRoute: AppAgentsAgentIdIdentityRoute,
   AppAgentsAgentIdJournalRoute: AppAgentsAgentIdJournalRoute,
   AppAgentsAgentIdResultsRoute: AppAgentsAgentIdResultsRoute,
   AppAgentsAgentIdUsageRoute: AppAgentsAgentIdUsageRoute,

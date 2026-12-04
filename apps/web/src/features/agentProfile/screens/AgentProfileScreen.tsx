@@ -1,6 +1,7 @@
 import { NotFound } from "@bluechip/domain/Errors"
 import { anchorOf } from "@bluechip/domain/knowledge/Knowledge"
 import type { AgentProfile } from "@bluechip/domain/names/AgentName"
+import { AgentGlance } from "@bluechip/ui/bluechip/agent-glance"
 import { AgentRules } from "@bluechip/ui/bluechip/agent-rules"
 import { ChainCheck } from "@bluechip/ui/bluechip/chain-check"
 import { EnsName } from "@bluechip/ui/bluechip/ens-name"
@@ -10,17 +11,19 @@ import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { ProfileHeader } from "@bluechip/ui/bluechip/profile-header"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { ButtonLink } from "@bluechip/ui/components/button"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
 import * as Cause from "effect/Cause"
 import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { agentProfileAtom } from "../../../atoms/names.ts"
+import { agentProfileAtom, publicAgentSpecAtom } from "../../../atoms/names.ts"
 import { ProfileFrame } from "../../../components/layout/ProfileFrame.tsx"
+import { useStockLookup } from "../../../hooks/useStockLookup.ts"
 import { listingTokenUrl, reputationText } from "../../../lib/erc8004.ts"
-import { localTimeZone } from "../../../lib/localTime.ts"
-import { checkSummary, lockedText, PROFILE_STATUS, profileRows } from "../model/profile.ts"
+import { specGlance } from "../../../lib/specGlance.ts"
+import { checkSummary, PROFILE_STATUS, profileRows } from "../model/profile.ts"
 
 // The help article's section that walks through the check on Basescan.
 const HOW_TO_CHECK = anchorOf("Your agents' names")
@@ -63,7 +66,6 @@ export function AgentProfileScreen({ label }: Readonly<{ label: string }>) {
 
 function Profile({ profile }: Readonly<{ profile: AgentProfile }>) {
   const status = PROFILE_STATUS[profile.status]
-  const locked = lockedText(profile, localTimeZone())
 
   return (
     <ProfileFrame>
@@ -88,27 +90,15 @@ function Profile({ profile }: Readonly<{ profile: AgentProfile }>) {
           </span>
         }
         aside={<StatusPill tone={status.tone}>{status.label}</StatusPill>}
-      >
-        {locked === null ? null : <p className="text-label-sm text-g-500">{locked}</p>}
-      </ProfileHeader>
+      />
 
       {profile.public ?
         (
           <section aria-labelledby="rules" className="grid gap-3">
             <h2 id="rules" className="text-[19px] font-semibold tracking-[-0.025em]">Rules</h2>
-            <AgentRules
-              can={profile.can}
-              never={profile.never}
-              verified={profile.specVerified}
-              action={profile.specVerified ?
-                (
-                  // Signed out, the app's frame sends the visitor to sign in or up, then back here to copy.
-                  <ButtonLink render={<Link to="/agents/new" search={{ copy: profile.label }} />}>
-                    <Icon name="copy" size={16} />Copy this agent
-                  </ButtonLink>
-                ) :
-                undefined}
-            />
+            {profile.specVerified ?
+              <PublicRules label={profile.label} /> :
+              <AgentRules can={profile.can} never={profile.never} verified={false} />}
           </section>
         ) :
         null}
@@ -127,35 +117,46 @@ function Profile({ profile }: Readonly<{ profile: AgentProfile }>) {
       )}
 
       <section aria-labelledby="checked-on-chain" className="grid gap-3">
-        <h2 id="checked-on-chain" className="text-[19px] font-semibold tracking-[-0.025em]">Checked on chain</h2>
-        <ChainCheck verdict={profile.check.status} summary={checkSummary(profile.check)} rows={profileRows(profile)}>
-          <div className="grid gap-2 rounded-lg px-4 py-3.5 text-label text-g-700 surface-well">
-            <b className="font-semibold text-ink">How this is checked</b>
-            <ol className="grid list-decimal gap-1.5 pl-5 text-pretty">
-              <li>
-                Smart Sessions names the agent's session by its config id: keccak256 of the account address and the
-                session's permission id.
-              </li>
-              <li>
-                On Base, TradeGuard.configOf(id, SmartSessions, account) must answer the Configuration above.
-              </li>
-              <li>AgentConfigs.termsOf(Configuration) must answer the Terms above.</li>
-            </ol>
-            <p className="text-pretty">
-              Agents with the same terms are limited the same way. None of this asks you to trust bluechip: anyone can
-              read it on Basescan.
-            </p>
-            <ButtonLink
-              variant="ghost"
-              size="sm"
-              className="justify-self-start"
-              render={<Link to="/help/$slug" params={{ slug: "your-name" }} hash={HOW_TO_CHECK} />}
-            >
-              Check it yourself, step by step
-            </ButtonLink>
-          </div>
-        </ChainCheck>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 id="checked-on-chain" className="text-[19px] font-semibold tracking-[-0.025em]">Checked on chain</h2>
+          <Link
+            to="/help/$slug"
+            params={{ slug: "your-name" }}
+            hash={HOW_TO_CHECK}
+            className="text-label font-medium text-blue hover:underline"
+          >
+            Check it yourself
+          </Link>
+        </div>
+        <p className="-mt-1.5 text-label text-g-500">
+          Base enforces these limits. Anyone can read them on Basescan.
+        </p>
+        <ChainCheck verdict={profile.check.status} summary={checkSummary(profile.check)} rows={profileRows(profile)} />
       </section>
     </ProfileFrame>
+  )
+}
+
+/** Its rules as the new agent's review shows them, read from the spec its name links to, with Copy this agent. */
+function PublicRules({ label }: Readonly<{ label: string }>) {
+  const spec = useAtomValue(publicAgentSpecAtom(label))
+  const { nameOf } = useStockLookup()
+
+  if (!AsyncResult.isSuccess(spec)) return <SkeletonBlock aria-busy className="h-[320px] w-full rounded-lg" />
+  return (
+    <AgentGlance
+      {...specGlance(spec.value.spec, nameOf)}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-label-sm text-gain">
+            <Icon name="check-circle" size={13} />Checked on chain, so a copy gets the same limits
+          </span>
+          {/* Signed out, the app's frame sends the visitor to sign in or up, then back here to copy. */}
+          <ButtonLink size="sm" render={<Link to="/agents/new" search={{ copy: label }} />}>
+            <Icon name="copy" size={14} />Copy this agent
+          </ButtonLink>
+        </div>
+      }
+    />
   )
 }

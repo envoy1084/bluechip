@@ -1,30 +1,39 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
-import { NAME_PARENT } from "@bluechip/domain/names/Name"
+import { NAME_PARENT, NameRefused } from "@bluechip/domain/names/Name"
+import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { PublicAgentRow } from "@bluechip/ui/bluechip/public-agent-row"
-import { Switch } from "@bluechip/ui/components/switch"
+import { Button } from "@bluechip/ui/components/button"
+import { Icon } from "@bluechip/ui/icons/icon"
 import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
-import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
+import { nameDialogAtom } from "../../../../atoms/nameDialog.ts"
 import {
   agentNamesAtom,
   agentProfileAtom,
   myNameAtom,
+  renameAgentAtom,
   setAgentNameAtom,
   setAgentPublicAtom
 } from "../../../../atoms/names.ts"
+import { useAgentSeed } from "../../../../hooks/useAgentSeed.ts"
 import { accountReactivityKey } from "../../../../lib/api/client.ts"
+import { localTimeZone } from "../../../../lib/localTime.ts"
+import { refusalText } from "../../../../lib/nameWords.ts"
+import { AgentNameDialog, TAKEN } from "../new/review/AgentNameDialog.tsx"
 import { Erc8004Section } from "./Erc8004Section.tsx"
 
 /**
- * Whether the agent has a name under yours (`momentum.alice.bchip.eth`), with a switch to turn it off or on, and
- * whether its rules are public (on by default for a named agent). Without a name of your own, the way to claim one
- * first. Nothing for a draft or a removed agent, or while names can't be read.
+ * The agent's name under yours (`momentum.alice.bchip.eth`) with Change, which moves it to another label whenever you
+ * like; whether its rules are public (on by default); and the agent directory. Without a name of your own, the way to
+ * claim one first; without one of its own, Give it a name. Nothing for a draft or a removed agent, or while names
+ * can't be read.
  */
 export function AgentNameSection({ agent }: Readonly<{ agent: Agent }>) {
   const mine = useAtomValue(myNameAtom)
   const names = useAtomValue(agentNamesAtom)
+  const openName = useAtomSet(nameDialogAtom)
   const setName = useAtomSet(setAgentNameAtom, { mode: "promise" })
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -32,46 +41,101 @@ export function AgentNameSection({ agent }: Readonly<{ agent: Agent }>) {
   if (agent.status === "draft" || agent.status === "removed") return null
   if (!AsyncResult.isSuccess(mine) || !AsyncResult.isSuccess(names)) return null
 
-  const named = names.value.names[agent.id] !== undefined
-  const toggle = async (on: boolean) => {
+  const name = names.value.names[agent.id]
+  const giveName = async () => {
     setSaving(true)
     setFailed(false)
-    await setName({ params: { id: agent.id }, payload: { on }, reactivityKeys: [accountReactivityKey] })
+    await setName({ params: { id: agent.id }, payload: { on: true }, reactivityKeys: [accountReactivityKey] })
       .catch(() => setFailed(true))
       .finally(() => setSaving(false))
   }
 
   return (
-    <SettingsSection title="Name" description="Its own name under yours, with a public profile anyone can check.">
+    <SettingsSection title="Name and profile" description="Its own name under yours, with a profile anyone can check.">
       {mine.value === null ?
         (
           <SettingsRow title="No name yet" description="Its name goes under yours, so your account needs one first.">
-            <Link to="/settings" hash="your-name" className="text-label font-medium text-blue hover:underline">
-              Claim your name first
-            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => openName(true)}
+            >
+              Claim your name
+            </Button>
           </SettingsRow>
         ) :
+        name === undefined ?
         (
           <SettingsRow
-            title={<label htmlFor={`agent-name-${agent.id}`}>Give it a name</label>}
-            description={failed ?
-              "We couldn't change that just now. Try again." :
-              named ?
-              "Its name and profile are public. Turning it off takes them down, and makes it private." :
-              "It has no name. Turn it on to give it one under yours."}
+            title="No name yet"
+            description={failed ? "We couldn't give it one just now. Try again." : "Give it one under yours."}
           >
-            <Switch
-              id={`agent-name-${agent.id}`}
-              checked={named}
-              disabled={saving}
-              onCheckedChange={(on) => void toggle(on)}
-            />
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={saving}
+              onClick={() => void giveName()}
+            >
+              Give it a name
+            </Button>
           </SettingsRow>
-        )}
-      {named ?
-        <PublicRow name={names.value.names[agent.id]!} agent={agent} /> :
-        <PublicAgentRow checked={false} unavailable="Give it a name first" />}
+        ) :
+        <NameRow agent={agent} name={name} handle={mine.value.handle} names={names.value.names} />}
+      {name === undefined ?
+        <PublicAgentRow checked={false} unavailable="Give it a name first" /> :
+        <PublicRow name={name} agent={agent} />}
     </SettingsSection>
+  )
+}
+
+/** Its name, and Change: the same field as yours, checked against your other agents' names, with no waiting. */
+function NameRow(
+  { agent, name, handle, names }: Readonly<{
+    agent: Agent
+    name: string
+    handle: string
+    names: Readonly<Record<string, string>>
+  }>
+) {
+  const rename = useAtomSet(renameAgentAtom, { mode: "promise" })
+  const { seedOf } = useAgentSeed()
+  const [open, setOpen] = useState(false)
+  const label = name.slice(0, -(handle.length + NAME_PARENT.length + 2))
+  const taken = new Set(
+    Object.entries(names).filter(([id]) => id !== agent.id).map(([, other]) =>
+      other.slice(0, -(NAME_PARENT.length + 1))
+    )
+  )
+
+  const save = (next: string) =>
+    rename({ params: { id: agent.id }, payload: { label: next }, reactivityKeys: [accountReactivityKey] }).then(
+      () => undefined,
+      (error: unknown) => {
+        throw new Error(
+          error instanceof NameRefused ?
+            (error.reason === "taken" ? TAKEN : refusalText(error, localTimeZone())) :
+            "We couldn't change its name just now. Try again."
+        )
+      }
+    )
+
+  return (
+    <>
+      <SettingsRow title="Its name" description={<EnsName name={name} className="font-medium text-g-700" />}>
+        <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+          <Icon name="edit" size={14} />Change
+        </Button>
+      </SettingsRow>
+      <AgentNameDialog
+        open={open}
+        onOpenChange={setOpen}
+        seed={seedOf(agent.id)}
+        handle={handle}
+        taken={taken}
+        initial={label}
+        onChoose={save}
+      />
+    </>
   )
 }
 

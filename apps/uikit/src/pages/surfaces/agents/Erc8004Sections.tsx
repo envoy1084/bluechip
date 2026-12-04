@@ -7,7 +7,7 @@ import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 
 const EXPLAINER =
-  "Adds it to ERC-8004, the shared onchain directory of AI agents. It can't be removed later, only marked inactive."
+  "Lets other apps and AI agents find it and check its rules, in ERC-8004, the open directory of agents."
 
 const LISTING = { agentId: "42", active: true, ensip25: true, tokenHref: "#", fileHref: "#" }
 

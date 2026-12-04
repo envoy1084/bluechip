@@ -4,7 +4,7 @@ import type { Erc8004Listing, Reputation } from "@bluechip/domain/names/Erc8004"
 
 /** What listing an agent means, said wherever it's offered. */
 export const LISTING_EXPLAINER =
-  "Adds it to ERC-8004, the shared onchain directory of AI agents. It can't be removed later, only marked inactive."
+  "Lets other apps and AI agents find it and check its rules, in ERC-8004, the open directory of agents."
 
 /** The registry in a listing's CAIP-10 reference (`eip155:8453:0x8004…`): its chain and address, or `null`. */
 export const registryOf = (

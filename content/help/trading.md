@@ -54,8 +54,8 @@ to the tighter check, and agents that don't trade while markets are closed wait 
 ## What a trade costs
 
 You pay the exchange's fee, any slippage (the price moving against a larger order) and bluechip's fee, a share of the
-trade at your plan's rate: 0.30% on Free. The review before Face ID shows the fee, and Fees and plans explains how it is
-taken. Gas for the trades you sign is paid by bluechip. An agent's is paid by bluechip within your monthly budget and then
+trade at your plan's rate: 0.30% on Free. A filled trade's details in Activity show what the fee took, and Fees and plans
+explains how it is taken. Gas for the trades you sign is paid by bluechip. An agent's is paid by bluechip within your monthly budget and then
 as your gas setting says; Gas explains it. The costs
 are in your activity, under You paid and You got, with the fair price check it passed.
 

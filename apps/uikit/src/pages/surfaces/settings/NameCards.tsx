@@ -1,18 +1,15 @@
-// A name under bchip.eth: the field it's picked in, in each of its states, the badge it shows as, and whether Base
-// shows it.
+// A name under bchip.eth: the field it's picked in, in each of its states, and the badge it shows as.
 import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { NameBadge } from "@bluechip/ui/bluechip/name-badge"
 import { NameField, type NameFieldStatus } from "@bluechip/ui/bluechip/name-field"
-import { NameOnBase, type NameOnBaseStatus } from "@bluechip/ui/bluechip/name-on-base"
-import { SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useState } from "react"
 
 const ADDRESS = "0x7a3F9c2E41b8D06f5A1e9C3b27D84f0E6c5AB9d4"
 
 const MESSAGES: Readonly<Record<NameFieldStatus, string | undefined>> = {
   idle: undefined,
-  checking: "Checking it's free…",
-  available: "It's free.",
+  checking: "Checking availability…",
+  available: "It's available.",
   taken: "Someone has this name. Try another.",
   refused: "This one is kept for a stock, a company, a well-known person or bluechip, so no one can pass as them."
 }
@@ -71,30 +68,4 @@ export function EnsNameExample(
       <EnsName name={name} {...(address ? { address: ADDRESS } : {})} />
     </div>
   )
-}
-
-/** "Shown on Base" in one status, its Face ID pretended for a moment. */
-export function NameOnBaseExample({ status }: { readonly status: NameOnBaseStatus }) {
-  const [busy, setBusy] = useState(false)
-  return (
-    <SettingsSection>
-      <NameOnBase
-        status={status}
-        description={DESCRIPTIONS[status]}
-        busy={busy}
-        onShow={() => {
-          setBusy(true)
-          setTimeout(() => setBusy(false), 900)
-        }}
-      />
-    </SettingsSection>
-  )
-}
-
-const DESCRIPTIONS: Readonly<Record<NameOnBaseStatus, string | undefined>> = {
-  shown: "Wallets and Basescan show your account by your name.",
-  notShown: "Wallets and Basescan can show your account by your name. It takes one Face ID.",
-  unknown: "Wallets and Basescan can show your account by your name. It takes one Face ID.",
-  showing: "It shows as soon as Base has it, in a few seconds.",
-  checking: undefined
 }
