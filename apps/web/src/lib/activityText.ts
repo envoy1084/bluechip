@@ -6,6 +6,7 @@ import { tradeCash } from "@bluechip/domain/trading/Trade"
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
 import type * as DateTime from "effect/DateTime"
+import { counterpartyOf } from "./addressNames.ts"
 import { priceDollars, shareCount, usdcDollars } from "./amounts.ts"
 import { INTENT_STATUS, type StatusWords } from "./intentStatus.ts"
 import { nothingMoved } from "./tradeOutcome.ts"
@@ -46,15 +47,19 @@ export const activityTitle = (item: ActivityItem, names: ReadonlyMap<StockSymbol
   return `${buying ? "Buying" : "Selling"} ${what}`
 }
 
+const noName = (): null => null
+
 /**
  * The line under the title: a trade's shares and price (quoted until it fills) or that nothing moved, a transfer's
- * address on Base or that the cash stayed put.
+ * counterparty on Base (its name when `nameOf` knows one, else its address shortened) or that the cash stayed put.
  */
-export const activityDetail = (item: ActivityItem): string => {
+export const activityDetail = (item: ActivityItem, nameOf: (address: string) => string | null = noName): string => {
   if (item._tag === "Withdrawal") {
-    const { from, kind, status, to } = item.transfer
+    const { kind, status } = item.transfer
     if (status === "failed") return kind === "deposit" ? "Nothing arrived." : "Your cash is where it was."
-    return kind === "deposit" ? `From ${shortAddress(from)} on Base` : `To ${shortAddress(to)} on Base`
+    const address = counterpartyOf(item.transfer)
+    const who = nameOf(address) ?? shortAddress(address)
+    return kind === "deposit" ? `From ${who} on Base` : `To ${who} on Base`
   }
 
   const { price, shares, side, status } = item.trade

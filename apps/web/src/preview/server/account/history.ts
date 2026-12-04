@@ -5,20 +5,21 @@ import type { AuditFilter } from "@bluechip/domain/api/AuditApi"
 import { type AuditEntry, SECURITY_ACTIONS } from "@bluechip/domain/audit/Audit"
 import { InsufficientCash, InvalidRequest, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
-import type { SigningRequestId } from "@bluechip/domain/Ids"
+import { Address, type SigningRequestId } from "@bluechip/domain/Ids"
 import { formatDollars } from "@bluechip/domain/policies/Format"
 import { SigningRequest, Transfer } from "@bluechip/domain/portfolio/Transfer"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Layer from "effect/Layer"
-import type * as Schema from "effect/Schema"
+import * as Schema from "effect/Schema"
 import type { AccountSlice } from "../../world/account.ts"
 import { nextNumber, portfolioChanged, record, settleWithdrawal } from "../../world/account/changes.ts"
 import { transferOf } from "../../world/account/history.ts"
 import { auditLog } from "../../world/audit.ts"
 import { ACCOUNT_ADDRESS } from "../../world/cast.ts"
 import { previewId } from "../../world/ids.ts"
+import { recipientOf } from "../../world/names.ts"
 import { Preview } from "../Preview.ts"
 import { authenticationOptions, changeNow, expiresSoon, landLater } from "./ceremonies.ts"
 import { FeedbackHandlers } from "./feedback.ts"
@@ -84,18 +85,31 @@ const TransfersHandlers = HttpApiBuilder.group(
       prepareWithdrawal: Effect.fn(function*({ payload }) {
         const world = preview.world
         if (payload.amount === BigInt(0)) return yield* new InvalidRequest({ field: "amount", problem: "outOfRange" })
-        if (payload.to.toLowerCase() === ACCOUNT_ADDRESS) {
+
+        // An address as typed, or a name (a bare handle under bchip.eth) resolved as the server would.
+        const typed = payload.to.trim()
+        const isAddress = Schema.is(Address)(typed)
+        const recipient = isAddress ? null : recipientOf(world.names, typed)
+        if (!isAddress && recipient === null) {
+          return yield* new InvalidRequest({ field: "to", problem: "invalid" })
+        }
+        if (recipient?.source === "ethereumOnly" && payload.acknowledged !== true) {
+          return yield* new InvalidRequest({ field: "to", problem: "notAllowed" })
+        }
+        const to = recipient === null ? typed.toLowerCase() as Address : recipient.address
+        if (to.toLowerCase() === ACCOUNT_ADDRESS) {
           return yield* new InvalidRequest({ field: "to", problem: "notAllowed" })
         }
         const cash = available(world.account, world.cast.cash)
         if (payload.amount > cash) return yield* new InsufficientCash({ available: cash })
 
         const id = previewId("signing", nextNumber(world.account)) as SigningRequestId
-        world.account.signing.set(id, { _tag: "Withdraw", amount: payload.amount, to: payload.to })
+        const toName = recipient?.name ?? null
+        world.account.signing.set(id, { _tag: "Withdraw", amount: payload.amount, to, toName })
         return new SigningRequest({
           id,
           options: authenticationOptions(world),
-          withdrawal: { amount: payload.amount, to: payload.to },
+          withdrawal: { amount: payload.amount, to, toName },
           deploysAccount: !world.account.deployed,
           expiresAt: expiresSoon()
         })

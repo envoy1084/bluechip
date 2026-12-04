@@ -32,3 +32,12 @@ If someone else claims it, money sent to that name reaches them, so tell people 
 Showing your name on Base lets wallets and Basescan show your account as your name instead of its address. When you
 claim a name, Show this name on Base is on, and it takes one more Face ID; you can also do it later from Your name in
 Settings. If you change or release your name, it stops showing by itself. It isn't offered on paper money yet.
+
+## Paying by name
+
+When you withdraw, you can type a name instead of an address: a name under bchip.eth, such as bob.bchip.eth, or just
+bob, or any other ENS name, such as nick.eth. bluechip looks the name up as you type and shows the address it sends
+to, and says when it's a bluechip account. Some names list one address for every network: the field says so, and it
+receives on Base. A name that only lists an Ethereum address may not receive on Base, so you must tick that you know
+it does before you can send. The review shows the name and the whole address, and the address is what you sign with
+Face ID. Deposits and withdrawals show a name instead of an address when Base shows one for it.

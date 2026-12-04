@@ -10,6 +10,7 @@ import type { CardViews } from "./CardViews.ts"
 import { AgentControlCard, MemoryCard, SaveTemplateCard } from "./ConfirmCards.tsx"
 import { DraftAgentCard } from "./DraftAgentCard.tsx"
 import { PolicyChangeCard } from "./PolicyChangeCard.tsx"
+import { WithdrawalCard } from "./WithdrawalCard.tsx"
 
 // Stopping early because you did (cancelled, or the connection to you dropped) is quiet; the rest is a warning.
 const ERROR_LOOK: Readonly<
@@ -64,6 +65,8 @@ export function CardView(
       return <AutomationControlCard card={card} onCard={onCard} />
     case "Memory":
       return <MemoryCard card={card} onCard={onCard} />
+    case "Withdrawal":
+      return <WithdrawalCard card={card} />
     case "Research":
       return <ResearchCard query={card.query} citations={card.citations} />
     case "Error":

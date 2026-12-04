@@ -74,6 +74,14 @@ export function FundingSections() {
               )
             },
             {
+              label: "With a name",
+              render: () => (
+                <InContext>
+                  <DepositCard address={ACCOUNT_ADDRESS} name="alice.bchip.eth" paymentRequest={PAYMENT_REQUEST} />
+                </InContext>
+              )
+            },
+            {
               label: "Arrived",
               render: () => (
                 <InContext>
@@ -95,6 +103,7 @@ export function FundingSections() {
           when="Props"
           props={[
             ["paymentRequest", "The QR code: an EIP-681 USDC transfer on Base."],
+            ["name", "Your name under bchip.eth, to share instead; the QR code stays the address."],
             ["celebrate", "DepositArrivedCard: confetti, for the first deposit only."]
           ]}
         />

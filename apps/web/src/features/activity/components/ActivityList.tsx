@@ -5,7 +5,9 @@ import { cn } from "@bluechip/ui/lib/cn"
 import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import * as Array from "effect/Array"
 import type { ReactNode } from "react"
+import { useAddressNames } from "../../../hooks/useAddressNames.ts"
 import { usePageTop } from "../../../hooks/usePageTop.ts"
+import { counterpartyOf } from "../../../lib/addressNames.ts"
 import { dayHeading } from "../../../lib/localTime.ts"
 import { type ActivityEntry as Entry, entryAt, entryId } from "../model/activityEntries.ts"
 import { ActivityEntry } from "./ActivityEntry.tsx"
@@ -53,6 +55,12 @@ export function ActivityList(
   const before = (shown[0]?.start ?? listTop) - listTop
   const after = virtualizer.getTotalSize() - ((shown.at(-1)?.end ?? listTop) - listTop)
   const nameOf = (symbol: StockSymbol) => names.get(symbol) ?? symbol
+  // Every transfer's counterparty in the loaded pages, named in one lookup.
+  const addressName = useAddressNames(
+    entries.flatMap((entry) =>
+      entry._tag === "Item" && entry.item._tag === "Withdrawal" ? [counterpartyOf(entry.item.transfer)] : []
+    )
+  )
 
   return (
     <div ref={listRef} className="overflow-hidden rounded-lg bg-white shadow-e2">
@@ -81,6 +89,7 @@ export function ActivityList(
                       item={line.entry.item}
                       names={names}
                       agentName={agentName}
+                      addressName={addressName}
                       onOpen={(row) => onOpen((line.entry as Extract<Entry, { _tag: "Item" }>).item, row)}
                     />
                   </ul>

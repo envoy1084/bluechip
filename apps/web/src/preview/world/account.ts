@@ -24,7 +24,7 @@ export type Signing =
   | { readonly _tag: "RemoveKey" }
   | { readonly _tag: "AskRecovery"; readonly id: RecoveryRequestId; readonly newPasskey: string }
   | { readonly _tag: "MakeRecovery" }
-  | { readonly _tag: "Withdraw"; readonly amount: Usdc; readonly to: Address }
+  | { readonly _tag: "Withdraw"; readonly amount: Usdc; readonly to: Address; readonly toName: string | null }
   | { readonly _tag: "PrimaryName"; readonly name: string }
 
 export interface AccountSlice {

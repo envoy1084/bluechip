@@ -1,4 +1,4 @@
-import type { RequestId } from "@bluechip/domain/Ids"
+import type { Address, RequestId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -45,3 +45,19 @@ export const claimNameAtom = BluechipApiClient.mutation("names", "claim")
 
 /** Retires your name for good. */
 export const releaseNameAtom = BluechipApiClient.mutation("names", "release")
+
+const lookups = Atom.family((key: string) =>
+  BluechipApiClient.query("names", "lookup", {
+    payload: { addresses: key.split(",") as Array<Address> },
+    // Names rarely change: keep what was read while the tab moves between pages.
+    timeToLive: "10 minutes"
+  })
+)
+
+const nothingToLookUp = Atom.make(AsyncResult.initial())
+
+/**
+ * The names Base shows for some addresses (their primary names), by lowercased address; `key` is the addresses,
+ * lowercased, sorted and joined by commas (`addressesKey`), so one list asks once.
+ */
+export const addressNamesAtom = (key: string) => key === "" ? nothingToLookUp : lookups(key)

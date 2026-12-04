@@ -208,7 +208,14 @@ export const KIT: ReadonlyArray<KitGroup> = [
         to: "/surfaces/funding",
         label: "Funding",
         icon: "bank",
-        components: ["Deposit card", "Add cash dialog", "Withdraw flow", "Money input", "Address chip"]
+        components: [
+          "Deposit card",
+          "Add cash dialog",
+          "Withdraw flow",
+          "Money input",
+          "Address chip",
+          "Recipient field"
+        ]
       }
     ]
   },

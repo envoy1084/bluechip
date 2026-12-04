@@ -1,5 +1,7 @@
 import type { SigningRequestId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
 import { BluechipApiClient, liveReactivityKey, portfolioReactivityKey } from "../../../lib/api/client.ts"
 import { signWithPasskey } from "../../../lib/passkey.ts"
 
@@ -19,3 +21,12 @@ export const confirmWithdrawalAtom = BluechipApiClient.runtime.fn(
   }),
   { reactivityKeys: [portfolioReactivityKey, liveReactivityKey] }
 )
+
+const resolutions = Atom.family((name: string) =>
+  BluechipApiClient.query("names", "resolve", { query: { name }, timeToLive: "1 minute" })
+)
+
+const nothingToResolve = Atom.make(AsyncResult.initial())
+
+/** Where sending to a name goes on Base; nothing is asked for `""`. */
+export const resolveNameAtom = (name: string) => name === "" ? nothingToResolve : resolutions(name)

@@ -11,7 +11,10 @@ import { track } from "../../../../lib/analytics.ts"
 import { type ConfirmProblem, confirmProblem } from "../../../../lib/confirmProblem.ts"
 import { confirmWithdrawalAtom } from "../../atoms/funding.ts"
 
-/** Exactly what Face ID approves: the amount, every character of the address, and that a first send sets up the account. */
+/**
+ * Exactly what Face ID approves: the amount, the name it was sent to and every character of the address it resolved
+ * to, and that a first send sets up the account.
+ */
 export function WithdrawReview(
   { request, onBack, onSent }: Readonly<{
     request: SigningRequest
@@ -22,15 +25,18 @@ export function WithdrawReview(
   const confirm = useAtomSet(confirmWithdrawalAtom, { mode: "promise" })
   const [problem, setProblem] = useState<ConfirmProblem | null>(null)
   const [busy, setBusy] = useState(false)
-  const { amount, to } = request.withdrawal
+  const { amount, to, toName } = request.withdrawal
 
   return (
     <div className="grid gap-4">
       <OrderPreview>
         <OrderPreviewRow label="You send">{formatMoney(usdcDollars(amount))}</OrderPreviewRow>
         <OrderPreviewRow label="To" className="items-start">
-          {/* Every character, before a send that can't be undone. */}
-          <span className="min-w-0 font-mono text-label break-all">{to}</span>
+          {/* Every character of what's signed, before a send that can't be undone; the name it came from above it. */}
+          <span className="grid min-w-0 justify-items-end gap-0.5 text-right">
+            {toName === null ? null : <span className="font-semibold">{toName}</span>}
+            <span className="font-mono text-label break-all">{to}</span>
+          </span>
         </OrderPreviewRow>
         <OrderPreviewRow label="Network">Base, as USDC</OrderPreviewRow>
       </OrderPreview>

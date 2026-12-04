@@ -1,8 +1,11 @@
 // The preview world's names under bchip.eth: yours (typical and heavy have one, a new person and a starter don't) and
-// the handles taken now, by someone else or by you.
+// the handles taken now, by someone else or by you; and the names sending resolves, under bchip.eth and outside it.
+import type { Address } from "@bluechip/domain/Ids"
 import { AccountName, NAME_PARENT, nextChangeAt, type PrimaryNameStatus } from "@bluechip/domain/names/Name"
+import { chooseRecipient, fullNameOf, isBluechipName, type Recipient } from "@bluechip/domain/names/Recipient"
 import * as DateTime from "effect/DateTime"
-import type { Cast } from "./cast.ts"
+import { OWN_WALLET } from "./account/notifications.ts"
+import { ACCOUNT_ADDRESS, type Cast } from "./cast.ts"
 
 export interface NamesSlice {
   /** Yours, `null` without one. */
@@ -37,4 +40,42 @@ export const makeNames = (cast: Cast, now: Date): NamesSlice => {
   // Typical's shows on Base; heavy's was never set.
   const primary = cast.scenario === "typical" ? "shown" : "notShown"
   return { mine, taken: new Set([...OTHERS, ...(mine === null ? [] : [mine.handle])]), primary }
+}
+
+/** A made-up address for a handle, the same each time: what its name points to. */
+const addressOfHandle = (handle: string): Address => {
+  let hex = ""
+  for (let index = 0; hex.length < 40; index++) {
+    hex += ((handle.charCodeAt(index % handle.length) + 31) * 2_654_435_761 * (index + 3)).toString(16).slice(-4)
+  }
+  return `0x${hex.slice(0, 40)}` as Address
+}
+
+// Names outside bchip.eth: one listing an address for every network (your own wallet's, so your deposits show it),
+// and one listing only an Ethereum address.
+const OUTSIDE: Readonly<Record<string, { readonly anyChain: Address | null; readonly ethereum: Address | null }>> = {
+  "nick.eth": { anyChain: OWN_WALLET as Address, ethereum: OWN_WALLET as Address },
+  "oldwallet.eth": { anyChain: null, ethereum: "0x5aeda56215b167893e80b4fe645ba6d5bab767de" as Address }
+}
+
+/** Where sending to `typed` (a name, or a bare handle under bchip.eth) goes, or `null` when it lists no address. */
+export const recipientOf = (names: NamesSlice, typed: string): Recipient | null => {
+  const name = fullNameOf(typed.trim().toLowerCase())
+  if (isBluechipName(name)) {
+    const handle = name.slice(0, -(NAME_PARENT.length + 1))
+    if (!names.taken.has(handle)) return null
+    const address = handle === names.mine?.handle ? ACCOUNT_ADDRESS as Address : addressOfHandle(handle)
+    return chooseRecipient(name, { base: address, anyChain: null, ethereum: address })
+  }
+
+  const listed = OUTSIDE[name]
+  return listed === undefined ? null : chooseRecipient(name, { base: null, ...listed })
+}
+
+/** The name Base shows for `address`, or `null`: yours once it's shown, and the outside names' wallets. */
+export const primaryNameOf = (names: NamesSlice, address: string): string | null => {
+  const lower = address.toLowerCase()
+  if (lower === ACCOUNT_ADDRESS.toLowerCase()) return names.primary === "shown" ? names.mine?.name ?? null : null
+  const outside = Object.entries(OUTSIDE).find(([, listed]) => listed.anyChain?.toLowerCase() === lower)
+  return outside?.[0] ?? null
 }

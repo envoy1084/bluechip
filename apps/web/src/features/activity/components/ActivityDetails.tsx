@@ -19,7 +19,9 @@ import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ReactNode, type RefObject, useRef, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
+import { useAddressNames } from "../../../hooks/useAddressNames.ts"
 import { activityAt, activityStatus, activityTitle, fairPriceText } from "../../../lib/activityText.ts"
+import { counterpartyOf } from "../../../lib/addressNames.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../lib/amounts.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { explorerTxUrl } from "../../../lib/network.ts"
@@ -41,11 +43,14 @@ function Transaction({ txHash }: Readonly<{ txHash: string | null }>) {
   )
 }
 
-/** An address shortened to its ends, whole in its tooltip, with a copy button. */
+/** An address as its name when Base shows one, else shortened to its ends; whole in its tooltip, with a copy button. */
 function Address({ address }: Readonly<{ address: string }>) {
+  const name = useAddressNames([address])(address)
   return (
     <span className="inline-flex items-center gap-1">
-      <span title={address} className="font-mono">{shortAddress(address)}</span>
+      {name === null ?
+        <span title={address} className="font-mono">{shortAddress(address)}</span> :
+        <span title={address}>{name}</span>}
       <CopyButton text={address} what="the address" />
     </span>
   )
@@ -115,7 +120,7 @@ export function ActivityDetails(
                         `${formatShares(shareCount(item.transfer.amount))} ${item.transfer.asset}`}
                     </OrderPreviewRow>
                     <OrderPreviewRow label={item.transfer.kind === "deposit" ? "From" : "To"}>
-                      <Address address={item.transfer.kind === "deposit" ? item.transfer.from : item.transfer.to} />
+                      <Address address={counterpartyOf(item.transfer)} />
                     </OrderPreviewRow>
                     <OrderPreviewRow label="Status">{activityStatus(item).label}</OrderPreviewRow>
                     <OrderPreviewRow label="Transaction">

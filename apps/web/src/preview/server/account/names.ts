@@ -1,6 +1,7 @@
 // The mock API's names under bchip.eth, as the server answers without Namespace: a handle checked against the rules
 // and the world's taken handles, suggestions from your display name, and your name claimed, changed (once every 30
-// days) or released, the name you leave free for anyone to claim again.
+// days) or released, the name you leave free for anyone to claim again; names resolved for sending, and the names
+// Base shows for addresses.
 import { checkHandle } from "@bluechip/chain/ens/Handle"
 import { BluechipApi } from "@bluechip/domain/Api"
 import { NotFound } from "@bluechip/domain/Errors"
@@ -12,7 +13,7 @@ import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { accountChanged, nextNumber, record } from "../../world/account/changes.ts"
 import { previewId } from "../../world/ids.ts"
-import { accountNameOf } from "../../world/names.ts"
+import { accountNameOf, primaryNameOf, recipientOf } from "../../world/names.ts"
 import { Preview } from "../Preview.ts"
 import { authenticationOptions, expiresSoon } from "./ceremonies.ts"
 
@@ -31,6 +32,22 @@ export const NamesHandlers = HttpApiBuilder.group(
           const status = problem ?? (preview.world.names.taken.has(handle) ? "taken" : "available")
           return new HandleCheck({ handle, status })
         }),
+
+      resolve: Effect.fn(function*({ query }) {
+        const recipient = recipientOf(preview.world.names, query.name)
+        if (recipient === null) return yield* new NotFound({ resource: "name", id: query.name })
+        return recipient
+      }),
+
+      lookup: ({ payload }) =>
+        Effect.sync(() => ({
+          names: Object.fromEntries(
+            payload.addresses.slice(0, 50).map((address) => [
+              address.toLowerCase(),
+              primaryNameOf(preview.world.names, address)
+            ])
+          )
+        })),
 
       suggest: () =>
         Effect.sync(() => ({

@@ -213,6 +213,47 @@ layer(PreviewApi.layer("typical"))("the mock API's changes, typical", (it) => {
       )
     }))
 
+  it.effect("GET /names/resolve and POST /names/lookup: a bluechip account, outside names, and none", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const bob = yield* client.names.resolve({ query: { name: "bob" } })
+      const nick = yield* client.names.resolve({ query: { name: "nick.eth" } })
+      const old = yield* client.names.resolve({ query: { name: "oldwallet.eth" } })
+      const nobody = yield* Effect.flip(client.names.resolve({ query: { name: "nobody.eth" } }))
+      const looked = yield* client.names.lookup({ payload: { addresses: [nick.address] } })
+      assert.deepStrictEqual(
+        [
+          bob.name,
+          bob.bluechip,
+          bob.source,
+          nick.source,
+          old.source,
+          nobody._tag,
+          looked.names[nick.address.toLowerCase()]
+        ],
+        ["bob.bchip.eth", true, "base", "anyChain", "ethereumOnly", "NotFound", "nick.eth"]
+      )
+    }))
+
+  it.effect("POST /withdrawals: to a name, resolved; an Ethereum-only name refused until acknowledged", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const amount = Usdc.make(BigInt(1_000_000))
+      const toBob = yield* client.transfers.prepareWithdrawal({
+        payload: { requestId: requestId(), to: "bob", amount }
+      })
+      const refused = yield* Effect.flip(
+        client.transfers.prepareWithdrawal({ payload: { requestId: requestId(), to: "oldwallet.eth", amount } })
+      )
+      const acknowledged = yield* client.transfers.prepareWithdrawal({
+        payload: { requestId: requestId(), to: "oldwallet.eth", amount, acknowledged: true }
+      })
+      assert.deepStrictEqual(
+        [toBob.withdrawal.toName, refused._tag, acknowledged.withdrawal.toName],
+        ["bob.bchip.eth", "InvalidRequest", "oldwallet.eth"]
+      )
+    }))
+
   it.effect("POST /names/release: the name goes, and anyone can claim it again", () =>
     Effect.gen(function*() {
       const { client } = yield* PreviewApi

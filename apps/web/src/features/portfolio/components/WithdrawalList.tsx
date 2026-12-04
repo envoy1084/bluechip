@@ -12,6 +12,7 @@ import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { withdrawalsAtom } from "../../../atoms/portfolio.ts"
+import { useAddressNames } from "../../../hooks/useAddressNames.ts"
 import { transferStatus } from "../../../lib/activityText.ts"
 import { usdcDollars } from "../../../lib/amounts.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
@@ -27,6 +28,7 @@ export function WithdrawalList() {
 
   const items = AsyncResult.isSuccess(withdrawals) ? withdrawals.value.items : []
   const shown = expanded ? items : items.slice(0, SHOWN)
+  const addressName = useAddressNames(items.map((transfer) => transfer.to))
 
   return (
     <section aria-labelledby="withdrawals-title" className="grid border-t border-g-100 pb-2">
@@ -63,14 +65,16 @@ export function WithdrawalList() {
 
       {shown.length > 0 && (
         <ul className="grid">
-          {shown.map((transfer) => <WithdrawalRow key={transfer.id} transfer={transfer} />)}
+          {shown.map((transfer) => (
+            <WithdrawalRow key={transfer.id} transfer={transfer} name={addressName(transfer.to)} />
+          ))}
         </ul>
       )}
     </section>
   )
 }
 
-function WithdrawalRow({ transfer }: Readonly<{ transfer: Transfer }>) {
+function WithdrawalRow({ transfer, name }: Readonly<{ transfer: Transfer; name: string | null }>) {
   const status = transferStatus(transfer)
 
   return (
@@ -91,7 +95,9 @@ function WithdrawalRow({ transfer }: Readonly<{ transfer: Transfer }>) {
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 text-label-sm text-g-500">
           <span>{formatDate(DateTime.toDateUtc(transfer.createdAt), { time: false, timeZone: localTimeZone() })},</span>
           <span className="inline-flex items-center gap-1">
-            to <span title={transfer.to} className="font-mono tracking-[-0.01em]">{shortAddress(transfer.to)}</span>
+            to {name === null ?
+              <span title={transfer.to} className="font-mono tracking-[-0.01em]">{shortAddress(transfer.to)}</span> :
+              <span title={transfer.to}>{name}</span>}
             <CopyButton text={transfer.to} what="the address" className="size-5 text-g-400" />
           </span>
         </span>

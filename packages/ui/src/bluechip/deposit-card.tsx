@@ -4,6 +4,7 @@ import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 import { usdcLogoDataUri } from "../logos/usdc.tsx"
 import { AddressChip, shortAddress } from "./address-chip.tsx"
+import { NameBadge } from "./name-badge.tsx"
 
 // The package ships CommonJS whose export is the class, while its types describe an ES module's default export, which
 // TypeScript reads differently under NodeNext and Bundler resolution. Typed here as what it is at runtime.
@@ -52,6 +53,8 @@ function PaymentQrCode({ value, label }: Readonly<{ value: string; label: string
 export interface DepositCardProps {
   /** Your account's address on Base, shown to copy. */
   readonly address: string
+  /** Your name under bchip.eth (`alice.bchip.eth`), to share instead of the address; the QR code stays the address. */
+  readonly name?: string
   /**
    * What the QR code holds: an EIP-681 request for a USDC transfer to `address` on Base
    * (`ethereum:<USDC>@<chain id>/transfer?address=<address>`), so a wallet that scans it opens the transfer on the right
@@ -74,7 +77,7 @@ export interface DepositCardProps {
  * is loud because other coins or networks can be lost.
  */
 export function DepositCard(
-  { address, paymentRequest, title, description, footer, onAddressCopied, className }: DepositCardProps
+  { address, name, paymentRequest, title, description, footer, onAddressCopied, className }: DepositCardProps
 ) {
   const titleId = useId()
 
@@ -95,10 +98,20 @@ export function DepositCard(
           <PaymentQrCode value={paymentRequest} label={`QR code to send USDC on Base to ${shortAddress(address)}`} />
         </figure>
         <div className="grid w-full min-w-0 gap-3">
-          <div className="grid gap-0.5">
-            <span className="text-label font-[550] text-g-800">Your address</span>
-            <span className="text-label-sm text-g-500">Scan it with your wallet, or copy the address.</span>
-          </div>
+          {name === undefined ?
+            (
+              <div className="grid gap-0.5">
+                <span className="text-label font-[550] text-g-800">Your address</span>
+                <span className="text-label-sm text-g-500">Scan it with your wallet, or copy the address.</span>
+              </div>
+            ) :
+            (
+              <div className="grid gap-2">
+                <span className="text-label font-[550] text-g-800">Send USDC on Base to {name}</span>
+                <NameBadge name={name} address={address} className="justify-self-start" />
+                <span className="text-label-sm text-g-500">Or scan it with your wallet, or copy the address.</span>
+              </div>
+            )}
           <AddressChip
             address={address}
             className="justify-self-start"
