@@ -40,3 +40,14 @@ const ready = (atom: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>): Prom
 export const preload = (
   atoms: ReadonlyArray<Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>>
 ): Promise<void> => Promise.all(atoms.map(ready)).then(() => undefined)
+
+/**
+ * Once another account is signed in (signing in, or signing up, in a tab an earlier account used): every atom the page
+ * holds is read again, so nothing the earlier account read is shown. Its nodes are kept, so what's on screen keeps
+ * updating; a registry `reset` would cut mounted components off.
+ */
+export const readAllAgain = (): void => {
+  for (const atom of browserRegistry.getNodes().keys()) {
+    if (typeof atom !== "string") browserRegistry.refresh(atom)
+  }
+}

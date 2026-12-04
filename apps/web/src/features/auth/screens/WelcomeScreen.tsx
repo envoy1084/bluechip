@@ -12,6 +12,7 @@ import { OnboardingFrame, OnboardingTitle } from "../../../components/layout/Onb
 import { PasskeySignIn } from "../../../components/PasskeySignIn.tsx"
 import { SignedInRedirect } from "../../../components/SignedInRedirect.tsx"
 import { track } from "../../../lib/analytics.ts"
+import { readAllAgain } from "../../../lib/atomRegistry.ts"
 import { type PasskeyProblem, passkeyProblem } from "../../../lib/passkeyProblem.ts"
 import { signUpAtom } from "../atoms/auth.ts"
 
@@ -33,7 +34,10 @@ export function WelcomeScreen() {
     setPhase({ _tag: "Start", creating: true, failed: null })
     track({ _tag: "signup_started" })
     signUp(undefined).then(
-      (me) => setPhase({ _tag: "Created", me }),
+      (me) => {
+        readAllAgain()
+        setPhase({ _tag: "Created", me })
+      },
       (error: unknown) =>
         setPhase({ _tag: "Start", creating: false, failed: passkeyProblem(error, "Nothing was saved.") })
     )

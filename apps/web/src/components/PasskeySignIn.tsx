@@ -6,6 +6,7 @@ import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { signInAtom } from "../atoms/account.ts"
+import { readAllAgain } from "../lib/atomRegistry.ts"
 import { passkeyProblem } from "../lib/passkeyProblem.ts"
 import { takeReturnPath } from "../lib/returnPath.ts"
 
@@ -31,6 +32,7 @@ export function PasskeySignIn(
     setState("waiting")
     signIn().then(
       (me) => {
+        readAllAgain()
         if (onSignedIn !== undefined) return onSignedIn(me)
         if (me.user.eligibility !== "outsideUs") return void navigate({ to: "/welcome/eligibility" })
         const back = takeReturnPath()
