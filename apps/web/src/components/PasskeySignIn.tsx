@@ -24,6 +24,8 @@ export function PasskeySignIn(
   const signIn = useAtomSet(signInAtom, { mode: "promise" })
   const navigate = useNavigate()
   const [state, setState] = useState<"idle" | "waiting" | "failed" | "cancelled">("idle")
+  // What the browser said, when it named why (no passkeys in this browser, the wrong address, an unusable passkey).
+  const [reason, setReason] = useState<string | null>(null)
 
   const start = () => {
     setState("waiting")
@@ -34,7 +36,11 @@ export function PasskeySignIn(
         const back = takeReturnPath()
         void (back === null ? navigate({ to: "/home" }) : navigate({ href: back }))
       },
-      (error: unknown) => setState(passkeyProblem(error).cancelled ? "cancelled" : "failed")
+      (error: unknown) => {
+        const problem = passkeyProblem(error, "")
+        setReason(problem.known && !problem.cancelled ? problem.text.trim() : null)
+        setState(problem.cancelled ? "cancelled" : "failed")
+      }
     )
   }
 
@@ -48,7 +54,9 @@ export function PasskeySignIn(
         (
           <Alert variant="warning" className="w-full text-left">
             <AlertTitle>We couldn't sign you in</AlertTitle>
-            <AlertDescription>Try again, or create an account if this device has no bluechip passkey.</AlertDescription>
+            <AlertDescription>
+              {reason ?? "Try again, or create an account if this device has no bluechip passkey."}
+            </AlertDescription>
           </Alert>
         ) :
         state === "cancelled" ?

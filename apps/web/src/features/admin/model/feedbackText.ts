@@ -48,3 +48,31 @@ export const aboutLines = (feedback: Feedback): ReadonlyArray<readonly [label: s
   add("Release", context["release"])
   return lines
 }
+
+const STATUS_WORDS: Readonly<Record<FeedbackStatus, string>> = { new: "new", seen: "seen", resolved: "resolved" }
+
+const SOURCE_WORDS: Readonly<Record<FeedbackSource, string>> = {
+  user: "from users",
+  assistant: "from the assistant",
+  automatic: "from bluechip itself"
+}
+
+/**
+ * The list's empty state for its filters: "No feedback yet" with none, else what was asked for ("No new feedback from
+ * the assistant").
+ */
+export const emptyFeedbackText = (
+  status: FeedbackStatus | "all",
+  source: FeedbackSource | "all"
+): { readonly title: string; readonly description: string } => {
+  if (status === "all" && source === "all") {
+    return { title: "No feedback yet", description: "What users, the assistant and bluechip report lands here." }
+  }
+  const what = [
+    status === "all" ? null : STATUS_WORDS[status],
+    "feedback",
+    source === "all" ? null : SOURCE_WORDS[source]
+  ]
+    .filter((word) => word !== null).join(" ")
+  return { title: `No ${what}`, description: "Try another status or source." }
+}

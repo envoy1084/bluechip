@@ -54,3 +54,9 @@ export const removalAsk = (agents: number, foreign: number): RemovalWords => {
       ...after
     }
 }
+
+/** Why Remove all agents was refused: nothing left to remove, or an agent with another change on its way. */
+export const removalConflictText = (reason: string): string =>
+  reason === "nothingToRemove" ?
+    "There's nothing left to remove: your agents and other sessions are already gone." :
+    "An agent has another change on its way. Try again once it lands."

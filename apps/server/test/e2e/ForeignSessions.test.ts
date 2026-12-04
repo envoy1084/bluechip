@@ -2,6 +2,7 @@ import { guardSession } from "@bluechip/chain/account/Recovery"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { lockCalls } from "@bluechip/chain/policies/Session"
 import { Devnet } from "@bluechip/devnet/Devnet"
+import { Conflict } from "@bluechip/domain/Errors"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Session from "@namera-ai/sdk/Session"
 import * as Effect from "effect/Effect"
@@ -105,6 +106,16 @@ layer(
         const checked = yield* (yield* ForeignSessions).check({ userId: user.id })
 
         assert.deepStrictEqual([checked.found, yield* user.client.agents.foreignSessions()], [0, []])
+      }))
+
+    it.effect("409: nothing to remove, no agents and no sessions bluechip didn't make", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+
+        const refused = yield* user.client.agents.removeAll({ payload: { requestId: crypto.randomUUID() as never } })
+          .pipe(Effect.flip)
+
+        assert.deepStrictEqual(refused, new Conflict({ reason: "nothingToRemove" }))
       }))
   })
 })

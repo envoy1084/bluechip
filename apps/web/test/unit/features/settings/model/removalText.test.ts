@@ -1,5 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
-import { removalAsk, removalRowText } from "../../../../../src/features/settings/model/removalText.ts"
+import {
+  removalAsk,
+  removalConflictText,
+  removalRowText
+} from "../../../../../src/features/settings/model/removalText.ts"
 
 describe("removalAsk", () => {
   it.each(
@@ -37,5 +41,22 @@ describe("removalRowText", () => {
     ] as const
   )("$name", ({ expected, foreign }) => {
     assert.strictEqual(removalRowText(foreign), expected)
+  })
+})
+
+describe("removalConflictText", () => {
+  it.each([
+    {
+      name: "nothing left",
+      reason: "nothingToRemove",
+      expected: "There's nothing left to remove: your agents and other sessions are already gone."
+    },
+    {
+      name: "an agent busy",
+      reason: "agentBusy",
+      expected: "An agent has another change on its way. Try again once it lands."
+    }
+  ])("$name", ({ expected, reason }) => {
+    assert.strictEqual(removalConflictText(reason), expected)
   })
 })

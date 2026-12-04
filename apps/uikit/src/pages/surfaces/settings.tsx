@@ -450,7 +450,8 @@ export function SettingsPage() {
             states={[
               { label: "Building", render: () => <ExportExample initial="building" /> },
               { label: "Ready", render: () => <ExportExample initial="ready" /> },
-              { label: "Didn't build", render: () => <ExportExample initial="failed" /> }
+              { label: "Didn't build", render: () => <ExportExample initial="failed" /> },
+              { label: "Link ran out", render: () => <ExportExample initial="ranOut" /> }
             ]}
           />
         </InContext>

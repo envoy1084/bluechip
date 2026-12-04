@@ -46,9 +46,10 @@ export function DangerZone() {
 
 const CSV = "data:text/csv;charset=utf-8,date,stock,side,amount%0A2026-11-30,NVDA,buy,50.00%0A"
 
-/** An export on its way: building for a moment, then ready to download; a failed one tries again. */
-export function ExportExample({ initial }: { readonly initial: "building" | "ready" | "failed" }) {
-  const [status, setStatus] = useState(initial)
+/** An export on its way: building for a moment, then ready to download; a failed one or a run-out link asks again. */
+export function ExportExample({ initial }: { readonly initial: "building" | "ready" | "failed" | "ranOut" }) {
+  const [status, setStatus] = useState(initial === "ranOut" ? "ready" : initial)
+  const [ranOut, setRanOut] = useState(initial === "ranOut")
 
   useEffect(() => {
     if (status !== "building") return
@@ -62,9 +63,11 @@ export function ExportExample({ initial }: { readonly initial: "building" | "rea
       format="csv"
       status={status}
       requestedAt="today at 09:41"
-      href={CSV}
-      expiresOn="7 December"
-      onRetry={() => setStatus("building")}
+      {...(ranOut ? {} : { href: CSV, expiresOn: "7 December" })}
+      onRetry={() => {
+        setRanOut(false)
+        setStatus("building")
+      }}
     />
   )
 }

@@ -380,7 +380,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
           if (existing?.kind === "agents") return toRemoval(existing)
           const records = removable()
           const foreign = preview.world.agents.foreign
-          if (records.length === 0 && foreign.length === 0) return yield* agentBusy()
+          if (records.length === 0 && foreign.length === 0) return yield* new Conflict({ reason: "nothingToRemove" })
 
           const now = yield* DateTime.now
           return change((slice) => {

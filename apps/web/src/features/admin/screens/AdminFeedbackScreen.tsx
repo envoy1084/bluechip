@@ -18,7 +18,7 @@ import { AdminPageTitle } from "../components/AdminFrame.tsx"
 import { SupportNote } from "../components/SupportNote.tsx"
 import { useAdminRole } from "../hooks/useAdminRole.ts"
 import { changeBlocked } from "../model/adminAccess.ts"
-import { aboutLines, KIND_LABELS, SOURCE_LABELS, STATUS_LABELS } from "../model/feedbackText.ts"
+import { aboutLines, emptyFeedbackText, KIND_LABELS, SOURCE_LABELS, STATUS_LABELS } from "../model/feedbackText.ts"
 
 type StatusFilter = FeedbackStatus | "all"
 type SourceFilter = FeedbackSource | "all"
@@ -144,6 +144,7 @@ export function AdminFeedbackScreen() {
           <FeedbackPage
             key={keyOf(pageToken)}
             atomKey={keyOf(pageToken)}
+            empty={emptyFeedbackText(status, source)}
             first={index === 0}
             last={index === pageTokens.length - 1}
             canChange={blocked === null}
@@ -157,8 +158,9 @@ export function AdminFeedbackScreen() {
 
 /** One page of the list, with Show more after the last page loaded when there's another. */
 function FeedbackPage(
-  { atomKey, first, last, canChange, onMore }: Readonly<{
+  { atomKey, empty, first, last, canChange, onMore }: Readonly<{
     atomKey: string
+    empty: { readonly title: string; readonly description: string }
     first: boolean
     last: boolean
     canChange: boolean
@@ -180,8 +182,8 @@ function FeedbackPage(
   if (first && page.value.items.length === 0) {
     return (
       <li>
-        <IllustratedEmpty illustration="notebook" size={110} compact title="Nothing here">
-          No feedback matches these filters.
+        <IllustratedEmpty illustration="notebook" size={110} compact title={empty.title}>
+          {empty.description}
         </IllustratedEmpty>
       </li>
     )

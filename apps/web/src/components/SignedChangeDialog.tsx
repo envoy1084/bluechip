@@ -74,7 +74,7 @@ export function SignedChangeDialog(
             const failure = passkeyProblem(error, "Nothing changed.")
             const said = failure.cancelled || !(error instanceof Error)
               ? failure
-              : { cancelled: false, text: error.message }
+              : { cancelled: false, known: false, text: error.message }
             const note = leftBehindNote(error)
             setProblem(note === null ? said : { ...said, text: `${said.text} ${note}` })
             throw error

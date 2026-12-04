@@ -502,7 +502,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           )
         }
         const rows = yield* removable(owner)
-        if (rows.length === 0 && foreign.length === 0) return yield* new Conflict({ reason: "agentBusy" })
+        if (rows.length === 0 && foreign.length === 0) return yield* new Conflict({ reason: "nothingToRemove" })
 
         const calls = yield* Effect.forEach(
           rows,
