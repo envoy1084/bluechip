@@ -10,6 +10,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
 import { cashDialogAtom } from "../../../../atoms/cashDialog.ts"
 import { portfolioAtom } from "../../../../atoms/portfolio.ts"
+import { useAgentSeed } from "../../../../hooks/useAgentSeed.ts"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { dayLabel } from "../../model/fieldText.ts"
 
@@ -19,6 +20,7 @@ import { dayLabel } from "../../model/fieldText.ts"
  */
 export function DoneStep({ agent, automations }: Readonly<{ agent: Agent; automations: ReactNode }>) {
   const { nameOf } = useStockLookup()
+  const { seedOf } = useAgentSeed()
   const portfolio = useAtomValue(portfolioAtom)
   const openCash = useAtomSet(cashDialogAtom)
 
@@ -42,7 +44,11 @@ export function DoneStep({ agent, automations }: Readonly<{ agent: Agent; automa
         tone="success"
         size="page"
         media={
-          <ButterflyAssemble agentId={agent.id} label={`${agent.name}'s butterfly`} className="h-[132px] w-[180px]" />
+          <ButterflyAssemble
+            seed={seedOf(agent.id)}
+            label={`${agent.name}'s butterfly`}
+            className="h-[132px] w-[180px]"
+          />
         }
         title={`${agent.name} is live`}
         description={until === null ?

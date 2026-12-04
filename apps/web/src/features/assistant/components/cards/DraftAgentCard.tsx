@@ -11,6 +11,7 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
 import { useState } from "react"
+import { useAgentSeed } from "../../../../hooks/useAgentSeed.ts"
 import { useAgentState } from "../../../../hooks/useAgentState.ts"
 import { confirmAgentAtom, lockAgentAtom } from "../../atoms/assistant.ts"
 import { useLiveAgent } from "../../hooks/useLiveAgent.ts"
@@ -26,6 +27,7 @@ import { SpecGlance } from "./SpecGlance.tsx"
  * request runs out after two minutes and is prepared again when you approve.
  */
 export function DraftAgentCard({ card }: Readonly<{ card: Extract<Card, { _tag: "DraftAgent" }> }>) {
+  const { seedOf } = useAgentSeed()
   const agent = useLiveAgent(card.agent)
   const standing = useAgentState(agent)
   const lock = useAtomSet(lockAgentAtom(card.agent.id), { mode: "promise" })
@@ -53,7 +55,7 @@ export function DraftAgentCard({ card }: Readonly<{ card: Extract<Card, { _tag: 
   return (
     <AgentDraftCard
       tag={draft ? "Draft agent" : "New agent"}
-      agentId={agent.id}
+      seed={seedOf(agent.id)}
       name={agent.name}
       detail={`Runs for ${SESSION_DAYS} days once locked. Pause it any time.`}
       can={card.description.can}

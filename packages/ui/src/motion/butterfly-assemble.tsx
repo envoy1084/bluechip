@@ -9,19 +9,19 @@ export interface ButterflyAssembleHandle {
 
 export interface ButterflyAssembleProps extends Omit<ComponentProps<"canvas">, "children" | "ref" | "id"> {
   readonly ref?: Ref<ButterflyAssembleHandle>
-  /** The agent's id: the same id always assembles the same butterfly as its avatar. */
-  readonly agentId: string
+  /** The agent's butterfly seed (`agentArtSeed`): the same seed assembles the same butterfly as its avatar. */
+  readonly seed: string
   /** Called once the butterfly has landed and rested. */
   readonly onDone?: () => void
-  /** Accessible name. Defaults to "<agentId>'s butterfly". */
+  /** Accessible name. Defaults to "A butterfly". */
   readonly label?: string
 }
 
 /**
  * A new agent's pixel butterfly assembling, then two wing beats. Plays when it scrolls into view, again when
- * `agentId` changes, and on `ref.current.play()`. Under reduced motion it shows the finished butterfly.
+ * `seed` changes, and on `ref.current.play()`. Under reduced motion it shows the finished butterfly.
  */
-export function ButterflyAssemble({ ref, agentId, onDone, label, className, ...props }: ButterflyAssembleProps) {
+export function ButterflyAssemble({ ref, seed, onDone, label, className, ...props }: ButterflyAssembleProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const anim = useRef<OneShot | null>(null)
   const done = useEffectEvent(() => onDone?.())
@@ -33,14 +33,14 @@ export function ButterflyAssemble({ ref, agentId, onDone, label, className, ...p
     // The first butterfly waits to be seen; a new id afterwards plays straight away.
     const autoplay = first.current
     first.current = false
-    const handle = assemble(canvas, agentId, { autoplay, onDone: done })
+    const handle = assemble(canvas, seed, { autoplay, onDone: done })
     anim.current = handle
     if (!autoplay) handle.play()
     return () => {
       handle.stop()
       anim.current = null
     }
-  }, [agentId])
+  }, [seed])
 
   useImperativeHandle(ref, () => ({ play: () => anim.current?.play() }), [])
 
@@ -51,7 +51,7 @@ export function ButterflyAssemble({ ref, agentId, onDone, label, className, ...p
       // A canvas has no semantic element that can be drawn on, so it takes the img role.
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
       role="img"
-      aria-label={label ?? `${agentId}'s butterfly`}
+      aria-label={label ?? "A butterfly"}
       className={cn("block size-40", className)}
       {...props}
     />

@@ -2,7 +2,6 @@ import type { Agent } from "@bluechip/domain/agents/Agent"
 import { actionOf } from "@bluechip/domain/automations/Automation"
 import type { AutomationDetail } from "@bluechip/domain/automations/Run"
 import type { AutomationPerformance } from "@bluechip/domain/performance/Performance"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { StatGrid, StatTile } from "@bluechip/ui/bluechip/stat-tile"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
@@ -12,6 +11,7 @@ import { formatDate, formatRelative } from "@bluechip/ui/lib/format"
 import { Link, useNavigate } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import type { ComponentType } from "react"
+import { AgentButterfly } from "../../../../components/AgentButterfly.tsx"
 import { ConfirmDialog } from "../../../../components/ConfirmDialog.tsx"
 import { StandingPill } from "../../../../components/StandingPill.tsx"
 import { hasEnded, RUN_RESULT, standingOf } from "../../../../lib/automationWords.ts"
@@ -65,7 +65,7 @@ function Trader(
 
   return (
     <span className="flex flex-wrap items-center gap-2.5 text-label text-g-600">
-      <AgentAvatar agentId={agentId} size="md" removed={agent === null} />
+      <AgentButterfly agentId={agentId} size="md" removed={agent === null} />
       {agent === null || agent === undefined ?
         <span>{agent === null ? "Through an agent that's gone" : "Through its agent"}</span> :
         (

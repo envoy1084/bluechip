@@ -6,12 +6,14 @@ import { checkHandle } from "@bluechip/chain/ens/Handle"
 import { BluechipApi } from "@bluechip/domain/Api"
 import { NotFound } from "@bluechip/domain/Errors"
 import type { SigningRequestId } from "@bluechip/domain/Ids"
+import { agentLabel, AgentNameInfo, agentNameOf } from "@bluechip/domain/names/AgentName"
 import { suggestHandles } from "@bluechip/domain/names/Handle"
 import { HandleCheck, NameRefused, PrimaryNameRequest } from "@bluechip/domain/names/Name"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { accountChanged, nextNumber, record } from "../../world/account/changes.ts"
+import { findAgent } from "../../world/agents.ts"
 import { previewId } from "../../world/ids.ts"
 import { accountNameOf, primaryNameOf, recipientOf } from "../../world/names.ts"
 import { Preview } from "../Preview.ts"
@@ -76,6 +78,10 @@ export const NamesHandlers = HttpApiBuilder.group(
           if (current !== null) world.names.taken.delete(current.handle)
           world.names.taken.add(handle)
           world.names.mine = claimed
+          // The agents' names move under the new handle with it.
+          for (const [agentId, label] of world.names.agentLabels) {
+            world.names.agentLabels.set(agentId, `${label.slice(0, label.lastIndexOf("."))}.${handle}`)
+          }
           world.names.primary = "notShown"
           record(world.account, {
             action: current === null ? "name.claim" : "name.change",
@@ -94,6 +100,7 @@ export const NamesHandlers = HttpApiBuilder.group(
         preview.update((world) => {
           world.names.taken.delete(current.handle)
           world.names.mine = null
+          world.names.agentLabels.clear()
           world.names.primary = "notShown"
           record(world.account, {
             action: "name.release",
@@ -102,6 +109,31 @@ export const NamesHandlers = HttpApiBuilder.group(
           })
         })
         preview.emit(accountChanged())
+      }),
+
+      agentNames: () =>
+        Effect.sync(() => ({
+          names: Object.fromEntries(
+            [...preview.world.names.agentLabels].map(([agentId, label]) => [agentId, agentNameOf(label)])
+          )
+        })),
+
+      setAgentName: Effect.fn(function*({ params, payload }) {
+        const world = preview.world
+        const agent = findAgent(world.agents, params.id)
+        if (agent === undefined) return yield* new NotFound({ resource: "agent", id: params.id })
+        const mine = world.names.mine
+        if (payload.on && mine === null) return yield* new NotFound({ resource: "name", id: "mine" })
+
+        preview.update(({ names }) => {
+          if (!payload.on) names.agentLabels.delete(agent.id)
+          else if (mine !== null && !names.agentLabels.has(agent.id)) {
+            names.agentLabels.set(agent.id, agentLabel(agent.name, mine.handle, new Set(names.agentLabels.values())))
+          }
+        })
+        preview.emit(accountChanged())
+        const label = world.names.agentLabels.get(agent.id)
+        return new AgentNameInfo({ agentId: agent.id, name: label === undefined ? null : agentNameOf(label) })
       }),
 
       primary: () => Effect.sync(() => ({ status: preview.world.names.primary })),

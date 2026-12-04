@@ -29,7 +29,7 @@ export function WhoChip({ source, agent, children }: {
   if (agent !== undefined) {
     return (
       <span className={cn(CHIP, "pl-0.5")}>
-        <AgentAvatar agentId={agent.id} size="sm" className="size-[18px] rounded-full [&_canvas]:w-3" />
+        <AgentAvatar seed={agent.id} size="sm" className="size-[18px] rounded-full [&_canvas]:w-3" />
         {children ?? agent.name}
       </span>
     )

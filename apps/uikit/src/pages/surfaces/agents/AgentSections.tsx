@@ -172,7 +172,7 @@ export function AgentStatusSection() {
             <InContext>
               <div className="mx-auto flex w-full max-w-[440px] items-center gap-3.5 rounded-lg bg-white p-4 shadow-e2">
                 <AgentAvatar
-                  agentId="agt_nimbus"
+                  seed="agt_nimbus"
                   size="lg"
                   status={AGENT_STATES[state].dot}
                   removed={state === "removed"}

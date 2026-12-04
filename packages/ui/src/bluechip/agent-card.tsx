@@ -141,7 +141,7 @@ function AgentListCard(
       {...props}
     >
       <div className="flex items-center gap-3 px-[18px] py-4">
-        <AgentAvatar agentId={agent.id} size="lg" removed={agent.state === "removed"} />
+        <AgentAvatar seed={agent.id} size="lg" removed={agent.state === "removed"} />
         <div className="grid min-w-0 flex-1">
           <h3 className="truncate text-[17px] font-semibold tracking-[-0.015em]">{agent.name}</h3>
           <span className="truncate text-label text-g-500">{agent.description}</span>
@@ -272,7 +272,7 @@ export function AgentRow({ agent, selected, className, type = "button", ...props
       )}
       {...props}
     >
-      <AgentAvatar agentId={agent.id} status={info.dot} removed={agent.state === "removed"} />
+      <AgentAvatar seed={agent.id} status={info.dot} removed={agent.state === "removed"} />
       <span className="grid min-w-0 flex-1">
         <b className="truncate text-[13.5px] font-semibold">{agent.name}</b>
         <span className="truncate text-label-sm text-g-500">

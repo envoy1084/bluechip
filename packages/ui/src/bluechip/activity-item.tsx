@@ -42,8 +42,8 @@ const DEFAULT_ICON: Readonly<Record<ActivityKind, IconName>> = {
 
 export interface ActivityItemProps extends Omit<ComponentProps<"li">, "title"> {
   readonly kind: ActivityKind
-  /** The agent that did it: its butterfly leads the item. Without one, an icon does. */
-  readonly agentId?: string
+  /** The butterfly seed of the agent that did it (`agentArtSeed`): it leads the item. Without one, an icon does. */
+  readonly agentSeed?: string
   readonly icon?: IconName
   readonly title: ReactNode
   /** When, already formatted: "9:41", "2 min ago", "Yesterday". */
@@ -62,7 +62,7 @@ export interface ActivityItemProps extends Omit<ComponentProps<"li">, "title"> {
  * never missed; trades waiting for you get a blue one.
  */
 export function ActivityItem(
-  { kind, agentId, icon, title, time, actions, onOpen, className, children, ...props }: ActivityItemProps
+  { kind, agentSeed, icon, title, time, actions, onOpen, className, children, ...props }: ActivityItemProps
 ) {
   return (
     // The title is the keyboard's button; its click bubbles here, so a press anywhere on the row opens it once.
@@ -79,7 +79,7 @@ export function ActivityItem(
       onClick={onOpen}
       {...props}
     >
-      {agentId === undefined ?
+      {agentSeed === undefined ?
         (
           <span
             className={cn(
@@ -90,7 +90,7 @@ export function ActivityItem(
             <Icon name={icon ?? DEFAULT_ICON[kind]} size={16} />
           </span>
         ) :
-        <AgentAvatar agentId={agentId} />}
+        <AgentAvatar seed={agentSeed} />}
       <div className="grid min-w-0 gap-0.5">
         {onOpen === undefined ?
           <b data-slot="activity-title" className="text-body-sm font-semibold">{title}</b> :

@@ -12,6 +12,7 @@ import { LimitSlot } from "../../../../components/LimitSlot.tsx"
 import { createAgentAtom, lockAgentAtom } from "../../atoms/agents.ts"
 import type { AgentFormApi, SpecChecking } from "../../hooks/useAgentForm.ts"
 import { useAgentSigning } from "../../hooks/useAgentSigning.ts"
+import { useFutureAgentName } from "../../hooks/useFutureAgentName.ts"
 import { type Origin, originLabel, originTemplate } from "../../model/origin.ts"
 import { SaveTemplate } from "../SaveTemplate.tsx"
 import { AgentAtAGlance } from "../spec/AgentAtAGlance.tsx"
@@ -62,6 +63,7 @@ export function ReviewStep(
   const { signing, sign } = useAgentSigning()
   const { name, spec } = useStore(form.store, (state) => state.values)
   const nameValid = useStore(form.store, (state) => state.fieldMeta.name?.errors.length === 0)
+  const futureName = useFutureAgentName(name.trim() || originLabel(origin))
 
   const ready = checking.status === "checked" && checking.check.problems.length === 0 && nameValid
 
@@ -85,6 +87,7 @@ export function ReviewStep(
           avatarId={draft?.id}
           saved={draft !== null}
           note={`${originLabel(origin)}, runs for ${SESSION_DAYS} days once locked.`}
+          futureName={futureName}
         />
 
         <AgentAtAGlance spec={spec} nameOf={nameOf} />

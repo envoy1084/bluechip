@@ -1,8 +1,8 @@
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { UsageMeter } from "@bluechip/ui/bluechip/usage-meter"
 import { cn } from "@bluechip/ui/lib/cn"
 import { Link } from "@tanstack/react-router"
+import { AgentButterfly } from "../../../../components/AgentButterfly.tsx"
 import { AgentStatePill } from "../../../../components/AgentStatePill.tsx"
 import { useNow } from "../../../../hooks/useNow.ts"
 import { agentDot } from "../../../../lib/agentState.ts"
@@ -63,7 +63,7 @@ export function AgentListCard({ listed }: Readonly<{ listed: ListedAgent }>) {
         className="grid gap-3 rounded-lg p-4 focus-visible:shadow-[0_0_0_2px_var(--color-blue)] focus-visible:outline-none"
       >
         <span className="flex items-center gap-3">
-          <AgentAvatar agentId={agent.id} size="md" {...(settled ? { status: agentDot(state) } : {})} />
+          <AgentButterfly agentId={agent.id} size="md" {...(settled ? { status: agentDot(state) } : {})} />
           <span className="grid min-w-0 flex-1 gap-1">
             <span className="flex items-center justify-between gap-2">
               <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{agent.name}</b>

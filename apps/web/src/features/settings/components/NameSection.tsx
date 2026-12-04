@@ -1,6 +1,8 @@
+import { accountArtSeed } from "@bluechip/domain/art/Art"
 import { Unavailable } from "@bluechip/domain/Errors"
 import { RequestId } from "@bluechip/domain/Ids"
 import type { AccountName } from "@bluechip/domain/names/Name"
+import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { NameBadge } from "@bluechip/ui/bluechip/name-badge"
 import { Button } from "@bluechip/ui/components/button"
@@ -104,7 +106,13 @@ function NameRow({ name, address }: Readonly<{ name: AccountName; address: strin
 
   return (
     <Row
-      title={<NameBadge name={name.name} address={address} />}
+      title={
+        <span className="flex max-w-full min-w-0 items-center gap-2">
+          {/* The account's butterfly, the one its name's avatar is drawn from. */}
+          <AgentAvatar seed={accountArtSeed(address)} size="sm" />
+          <NameBadge name={name.name} address={address} />
+        </span>
+      }
       description={failed ?
         "We couldn't release your name. Try again." :
         name.nextChangeAt === null ?

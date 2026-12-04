@@ -106,7 +106,7 @@ const COLUMNS: ReadonlyArray<DataTableColumn<ExampleTrade>> = [
     header: "Agent",
     cell: (trade) => (
       <span className="flex items-center gap-2">
-        <AgentAvatar agentId={trade.agent.id} size="sm" />
+        <AgentAvatar seed={trade.agent.id} size="sm" />
         {trade.agent.name}
       </span>
     ),

@@ -1,7 +1,7 @@
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon } from "@bluechip/ui/icons/icon"
 import type { ReactNode } from "react"
+import { AgentButterfly } from "../../../../components/AgentButterfly.tsx"
 import type { ListedAutomation } from "../../hooks/useListedAutomations.ts"
 import type { TraderFilter } from "../../model/standing.ts"
 
@@ -47,7 +47,7 @@ export function TraderSelect(
       return {
         value: id,
         label: agent === null ? "A removed agent" : agent?.name ?? "Agent",
-        mark: <AgentAvatar agentId={id} size="sm" removed={agent === null} />,
+        mark: <AgentButterfly agentId={id} size="sm" removed={agent === null} />,
         count: rows.length
       }
     })

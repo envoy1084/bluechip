@@ -4,7 +4,7 @@ import { type AgentsSlice, makeAgents } from "./agents.ts"
 import { type AssistantSlice, makeAssistant } from "./assistant.ts"
 import type { Cast } from "./cast.ts"
 import { makeMarket, type MarketSlice } from "./market.ts"
-import { makeNames, type NamesSlice } from "./names.ts"
+import { makeNames, nameAgents, type NamesSlice } from "./names.ts"
 import { makePlan, type PlanSlice } from "./plan.ts"
 import { settleGas } from "./usage.ts"
 
@@ -35,6 +35,7 @@ export const makeWorld = (cast: Cast, now: Date): World => {
     plan,
     names: makeNames(cast, now)
   }
+  nameAgents(world.names, cast, world.agents.agents)
   // The trades made before the tab opened paid their gas in order, as the month's sponsored gas ran out.
   settleGas(world, now.getTime())
   return world

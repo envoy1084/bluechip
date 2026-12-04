@@ -52,7 +52,7 @@ export function ButterflySection() {
       <InContext frame="sheet" className="grid justify-items-center gap-3 text-center">
         <ButterflyAssemble
           ref={fly}
-          agentId={agent.id}
+          seed={agent.id}
           label={`${agent.name}'s butterfly`}
           className="h-[132px] w-[180px]"
         />

@@ -20,7 +20,7 @@ function WhoChip({ who }: { readonly who: Who }) {
   if (who._tag === "agent") {
     return (
       <span className={cn(CHIP, "pl-0.5")}>
-        <AgentAvatar agentId={who.id} size="sm" className="size-[18px] rounded-full [&_canvas]:w-3" />
+        <AgentAvatar seed={who.id} size="sm" className="size-[18px] rounded-full [&_canvas]:w-3" />
         {who.name}
       </span>
     )

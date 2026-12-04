@@ -1,5 +1,4 @@
 import type { AgentId, ConversationId } from "@bluechip/domain/Ids"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { LogoMark } from "@bluechip/ui/bluechip/logo"
 import { Button } from "@bluechip/ui/components/button"
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@bluechip/ui/components/sidebar"
@@ -9,6 +8,7 @@ import { useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type CSSProperties, type ReactNode, useEffect } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
+import { AgentButterfly } from "../../../components/AgentButterfly.tsx"
 import { ConnectionBanner } from "../../../components/layout/ConnectionBanner.tsx"
 import { previousPage, track } from "../../../lib/analytics.ts"
 import { conversationsAtom } from "../atoms/assistant.ts"
@@ -37,7 +37,7 @@ function ChatAgent({ agentId }: Readonly<{ agentId: AgentId | null }>) {
 
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-blue/10 py-0.5 pr-2.5 pl-0.5 text-label-sm font-medium text-blue">
-      <AgentAvatar agentId={agent.id} size="sm" className="size-5" />
+      <AgentButterfly agentId={agent.id} size="sm" className="size-5" />
       {agent.name}
     </span>
   )

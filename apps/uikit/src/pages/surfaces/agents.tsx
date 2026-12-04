@@ -1,5 +1,6 @@
 import { KitPage } from "../../kit/Page.tsx"
 import { AgentCardSection, AgentHeaderSection, AgentStatusSection } from "./agents/AgentSections.tsx"
+import { NameSections } from "./agents/NameSections.tsx"
 import {
   AgentTradesSection,
   JournalSection,
@@ -16,6 +17,7 @@ export function AgentsPage() {
       <AgentCardSection />
       <AgentStatusSection />
       <AgentHeaderSection />
+      <NameSections />
       <TradeWithAgentSection />
       <TradesInLineSection />
       <UsageSection />

@@ -143,7 +143,7 @@ function HoldingDetailReady(
                 key={agent.id}
                 className="inline-flex items-center gap-1.5 rounded-full bg-g-50 py-0.5 pr-2.5 pl-0.5 text-label-sm"
               >
-                <AgentAvatar agentId={agent.id} size="sm" />
+                <AgentAvatar seed={agent.id} size="sm" />
                 {agent.name}
               </li>
             ))}

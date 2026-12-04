@@ -11,6 +11,7 @@ import type { ComponentType, ReactNode } from "react"
 import { useAgentState } from "../../../hooks/useAgentState.ts"
 import { useNow } from "../../../hooks/useNow.ts"
 import { limitLine } from "../../../lib/agentState.ts"
+import { AgentNameSection } from "../components/detail/AgentNameSection.tsx"
 import { useAgentPage } from "../components/detail/AgentPageContext.ts"
 import type { TradeById } from "../components/detail/journal/JournalLines.tsx"
 import { JournalSection } from "../components/detail/journal/JournalSection.tsx"
@@ -48,6 +49,7 @@ export function AgentOverviewScreen({ Trade }: Readonly<{ Trade: Section }>) {
         <PoliciesSection agent={agent} nameOf={nameOf} />
         {side}
       </div>
+      <AgentNameSection agent={agent} />
     </div>
   )
 }

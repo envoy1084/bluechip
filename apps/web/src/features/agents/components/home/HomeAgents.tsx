@@ -1,5 +1,4 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
@@ -12,6 +11,7 @@ import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { agentsAtom } from "../../../../atoms/agents.ts"
+import { AgentButterfly } from "../../../../components/AgentButterfly.tsx"
 import { AgentStatePill } from "../../../../components/AgentStatePill.tsx"
 import { agentDot } from "../../../../lib/agentState.ts"
 import { usdcDollars } from "../../../../lib/amounts.ts"
@@ -60,7 +60,7 @@ function AgentTile({ listed, now }: Readonly<{ listed: ListedAgent; now: Date }>
         className="grid h-full gap-3 rounded-lg bg-white p-4 shadow-e2 transition-shadow duration-fast ease-brand hover:shadow-e3 focus-visible:shadow-[0_0_0_2px_var(--color-blue)] focus-visible:outline-none"
       >
         <span className="flex items-center gap-3">
-          <AgentAvatar agentId={agent.id} size="md" {...(settled ? { status: agentDot(state) } : {})} />
+          <AgentButterfly agentId={agent.id} size="md" {...(settled ? { status: agentDot(state) } : {})} />
           <span className="grid min-w-0 flex-1 gap-0.5">
             <span className="flex items-center justify-between gap-2">
               <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{agent.name}</b>

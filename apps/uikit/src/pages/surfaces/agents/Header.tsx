@@ -35,7 +35,7 @@ export function AgentHeader({ agent, state, onRemove }: {
   return (
     <section className="flex flex-wrap items-center gap-4 rounded-lg bg-white p-5 shadow-e2">
       <AgentAvatar
-        agentId={agent.id}
+        seed={agent.id}
         size="xl"
         status={AGENT_STATES[shown].dot}
         removed={removed}

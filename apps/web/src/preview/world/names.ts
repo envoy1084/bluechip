@@ -1,6 +1,7 @@
 // The preview world's names under bchip.eth: yours (typical and heavy have one, a new person and a starter don't) and
 // the handles taken now, by someone else or by you; and the names sending resolves, under bchip.eth and outside it.
 import type { Address } from "@bluechip/domain/Ids"
+import { agentLabel } from "@bluechip/domain/names/AgentName"
 import { AccountName, NAME_PARENT, nextChangeAt, type PrimaryNameStatus } from "@bluechip/domain/names/Name"
 import { chooseRecipient, fullNameOf, isBluechipName, type Recipient } from "@bluechip/domain/names/Recipient"
 import * as DateTime from "effect/DateTime"
@@ -14,6 +15,10 @@ export interface NamesSlice {
   taken: Set<string>
   /** Whether your account shows as your name on Base. */
   primary: PrimaryNameStatus
+  /** Your agents' labels under your handle (`momentum.alice`), by agent id: the ones named. */
+  agentLabels: Map<string, string>
+  /** The labels whose records no longer match the chain, as a tampered name's would. */
+  mismatched: Set<string>
 }
 
 /** Someone else's: free-looking handles the field finds taken. */
@@ -40,7 +45,13 @@ export const makeNames = (cast: Cast, now: Date): NamesSlice => {
 
   // Typical's shows on Base; heavy's was never set.
   const primary = cast.scenario === "typical" ? "shown" : "notShown"
-  return { mine, taken: new Set([...OTHERS, ...(mine === null ? [] : [mine.handle])]), primary }
+  return {
+    mine,
+    taken: new Set([...OTHERS, ...(mine === null ? [] : [mine.handle])]),
+    primary,
+    agentLabels: new Map(),
+    mismatched: new Set()
+  }
 }
 
 /** A made-up address for a handle, the same each time: what its name points to. */
@@ -80,4 +91,22 @@ export const primaryNameOf = (names: NamesSlice, address: string): string | null
   if (lower === ACCOUNT_ADDRESS.toLowerCase()) return names.primary === "shown" ? names.mine?.name ?? null : null
   const outside = Object.entries(OUTSIDE).find(([, listed]) => listed.anyChain?.toLowerCase() === lower)
   return outside?.[0] ?? null
+}
+
+/**
+ * Names the account's locked agents under its handle, as their locks would have (none without a name). In heavy, the
+ * second named agent's records disagree with the chain, so its profile shows a mismatch.
+ */
+export const nameAgents = (
+  names: NamesSlice,
+  cast: Cast,
+  agents: ReadonlyArray<{ readonly id: string; readonly name: string; readonly status: string }>
+) => {
+  if (names.mine === null) return
+  for (const agent of agents) {
+    if (agent.status === "draft" || agent.status === "removed") continue
+    names.agentLabels.set(agent.id, agentLabel(agent.name, names.mine.handle, new Set(names.agentLabels.values())))
+  }
+  const second = [...names.agentLabels.values()][1]
+  if (cast.scenario === "heavy" && second !== undefined) names.mismatched.add(second)
 }

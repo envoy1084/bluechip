@@ -2,7 +2,6 @@ import type { Agent } from "@bluechip/domain/agents/Agent"
 import { NotFound as NotFoundError } from "@bluechip/domain/Errors"
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { Stock, StockSymbol } from "@bluechip/domain/market/Market"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
@@ -11,6 +10,7 @@ import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type ReactNode, useState } from "react"
 import { stocksAtom } from "../../../atoms/market.ts"
+import { AgentButterfly } from "../../../components/AgentButterfly.tsx"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { agentAtom } from "../atoms/agents.ts"
 import { ChangeProgress } from "../components/edit/ChangeProgress.tsx"
@@ -74,7 +74,7 @@ function EditFlow({ agent, stocks }: Readonly<{ agent: Agent; stocks: ReadonlyAr
   const page = (children: ReactNode, wide = false) => (
     <AppPage
       title="Edit rules"
-      icon={<AgentAvatar agentId={agent.id} size="md" />}
+      icon={<AgentButterfly agentId={agent.id} size="md" />}
       sub={
         <>
           <Link to="/agents" className="hover:text-ink">Agents</Link> /{" "}

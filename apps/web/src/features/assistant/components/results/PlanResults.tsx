@@ -2,7 +2,6 @@ import { describeLeg } from "@bluechip/domain/intents/Describe"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import type { Portfolio } from "@bluechip/domain/portfolio/Portfolio"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { AllocationCompare } from "@bluechip/ui/bluechip/allocation-bar"
 import { ChatCardNote } from "@bluechip/ui/bluechip/chat-card"
 import { ChatResult, ChatResultHeadline, ChatResultRow, ChatResultRows } from "@bluechip/ui/bluechip/chat-result"
@@ -11,6 +10,7 @@ import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney } from "@bluechip/ui/lib/format"
+import { AgentButterfly } from "../../../../components/AgentButterfly.tsx"
 import { usdcDollars } from "../../../../lib/amounts.ts"
 import { INTENT_STATUS } from "../../../../lib/intentStatus.ts"
 import { useAgentName } from "../../hooks/useAgentName.ts"
@@ -59,7 +59,7 @@ export function BriefResult({ brief, nameOf }: Readonly<{ brief: DailyBrief; nam
                 key={actor.agentId ?? "you"}
                 media={actor.agentId === null ?
                   <Icon name="user" size={16} className="mx-[5px] text-g-500" /> :
-                  <AgentAvatar agentId={actor.agentId} size="sm" />}
+                  <AgentButterfly agentId={actor.agentId} size="sm" />}
                 title={agentName(actor.agentId)}
                 detail={actorLine(actor)}
               />

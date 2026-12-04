@@ -14,7 +14,7 @@ export function AgentPicker({ agentId, onChange, locked = false }: {
   const picked = AGENTS.find((agent) => agent.id === agentId)
   const name = (
     <span className="inline-flex min-w-0 items-center gap-1.5">
-      {picked === undefined ? <AccountAvatar size="sm" aria-hidden /> : <AgentAvatar agentId={picked.id} size="sm" />}
+      {picked === undefined ? <AccountAvatar size="sm" aria-hidden /> : <AgentAvatar seed={picked.id} size="sm" />}
       <span className="truncate">{picked?.name ?? "My account"}</span>
     </span>
   )
@@ -41,7 +41,7 @@ export function AgentPicker({ agentId, onChange, locked = false }: {
         </SelectItem>
         {AGENTS.map((agent) => (
           <SelectItem key={agent.id} value={agent.id}>
-            <AgentAvatar agentId={agent.id} size="sm" />
+            <AgentAvatar seed={agent.id} size="sm" />
             {agent.name}
           </SelectItem>
         ))}

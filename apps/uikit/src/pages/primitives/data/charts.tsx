@@ -130,7 +130,7 @@ export function CardSection() {
         <Card>
           <CardHeader>
             <div className="flex items-start gap-2.5">
-              <AgentAvatar agentId="tech-picker" />
+              <AgentAvatar seed="tech-picker" />
               <div>
                 <CardTitle>Tech picker</CardTitle>
                 <CardDescription>Buys from Nvidia, Apple and Microsoft.</CardDescription>

@@ -1,4 +1,4 @@
-import type { RequestId } from "@bluechip/domain/Ids"
+import type { AgentId, RequestId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
@@ -62,6 +62,33 @@ for (const scenario of SCENARIOS) {
           assert.deepStrictEqual(
             [mine === null, check.handle, check.status],
             [scenario === "newPerson" || scenario === "starter", "alice", "taken"]
+          )
+        }))
+    })
+
+    describe("agents' names and profiles", () => {
+      it.effect("GET /names/agents and each named agent's public profile", () =>
+        Effect.gen(function*() {
+          const { client } = yield* PreviewApi
+          const { names } = yield* client.names.agentNames()
+          const profiles = yield* Effect.forEach(
+            Object.values(names),
+            (name) => client.public.agentProfile({ params: { label: name.replace(/\.bchip\.eth$/, "") } })
+          )
+          const missing = yield* Effect.flip(client.public.agentProfile({ params: { label: "nobody.nobody" } }))
+          assert.deepStrictEqual(
+            [
+              Object.keys(names).length > 0,
+              profiles.map((profile) => profile.name),
+              profiles.filter((profile) => profile.check.status === "mismatch").length,
+              missing._tag
+            ],
+            [
+              scenario === "typical" || scenario === "heavy",
+              Object.values(names),
+              scenario === "heavy" ? 1 : 0,
+              "NotFound"
+            ]
           )
         }))
     })
@@ -252,6 +279,16 @@ layer(PreviewApi.layer("typical"))("the mock API's changes, typical", (it) => {
         [toBob.withdrawal.toName, refused._tag, acknowledged.withdrawal.toName],
         ["bob.bchip.eth", "InvalidRequest", "oldwallet.eth"]
       )
+    }))
+
+  it.effect("POST /names/agents/:id: an agent's name turned off, then on again under the same label", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const before = (yield* client.names.agentNames()).names
+      const [agentId, name] = Object.entries(before)[0]!
+      const off = yield* client.names.setAgentName({ params: { id: agentId as AgentId }, payload: { on: false } })
+      const on = yield* client.names.setAgentName({ params: { id: agentId as AgentId }, payload: { on: true } })
+      assert.deepStrictEqual([off.name, on.name], [null, name])
     }))
 
   it.effect("POST /names/release: the name goes, and anyone can claim it again", () =>

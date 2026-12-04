@@ -41,3 +41,26 @@ to, and says when it's a bluechip account. Some names list one address for every
 receives on Base. A name that only lists an Ethereum address may not receive on Base, so you must tick that you know
 it does before you can send. The review shows the name and the whole address, and the address is what you sign with
 Face ID. Deposits and withdrawals show a name instead of an address when Base shows one for it.
+
+## Your agents' names
+
+When your account has a name, each agent gets one of its own under it once you lock its rules: an agent called
+Momentum is momentum.alice.bchip.eth, and a second Momentum is momentum-2.alice.bchip.eth. The review says which name
+it'll get. Its name points to your account, so money sent to it reaches your account. You can turn an agent's name
+off, and on again, under Name on its page; without a name of your own, claim one in Settings first.
+
+An agent with a name has a public profile at bluechip.markets/agent/momentum.alice, which anyone can open: its
+butterfly, whose agent it is, whether it's active, until when its rules are locked, and the check below. It shows no
+money, no trades and no rules.
+
+Anyone can check that an agent's name tells the truth about its limits, on Basescan and without trusting bluechip. The
+name's records give its account address, its session's permission id, its configuration and its terms:
+
+1. Work out the session's config id: keccak256 of the account address followed by the permission id. This is how
+   Smart Sessions names the session on Base.
+2. On Basescan, read TradeGuard's configOf with that id, Smart Sessions' address and the account address. It must
+   answer the configuration the name gives.
+3. Read AgentConfigs' termsOf with that configuration. It must answer the terms the name gives.
+
+When all three match, the page says Checked on chain. When one doesn't, it says Doesn't match the chain, and you
+shouldn't rely on that name's records. Two agents with the same terms are limited the same way.

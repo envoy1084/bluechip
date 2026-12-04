@@ -61,3 +61,14 @@ const nothingToLookUp = Atom.make(AsyncResult.initial())
  * lowercased, sorted and joined by commas (`addressesKey`), so one list asks once.
  */
 export const addressNamesAtom = (key: string) => key === "" ? nothingToLookUp : lookups(key)
+
+/** Your agents' names (`momentum.alice.bchip.eth`), by agent id; an agent without one is left out. */
+export const agentNamesAtom = BluechipApiClient.query("names", "agentNames", { reactivityKeys: keys })
+
+/** Turns an agent's name on or off. */
+export const setAgentNameAtom = BluechipApiClient.mutation("names", "setAgentName")
+
+/** An agent's public profile by its label (`momentum.alice`), checked against Base; anyone may read it. */
+export const agentProfileAtom = Atom.family((label: string) =>
+  BluechipApiClient.query("public", "agentProfile", { params: { label }, timeToLive: "1 minute" })
+)

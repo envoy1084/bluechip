@@ -43,7 +43,7 @@ export function AgentsCard() {
       <div className="relative grid place-items-center overflow-hidden bg-[linear-gradient(160deg,var(--color-blue-hi),var(--color-blue)_45%,var(--color-blue-deep))]">
         <div className="absolute top-[60px] left-1/2 size-[420px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,.22)_0%,rgba(255,255,255,.08)_45%,transparent_70%)]" />
         <div className="relative grid justify-items-center gap-7 text-center text-white">
-          <AgentAvatar agentId="Index fund" size="xl" className="scale-[2.4] shadow-e4" />
+          <AgentAvatar seed="Index fund" size="xl" className="scale-[2.4] shadow-e4" />
           <div className="mt-14 grid gap-2">
             <span className="text-[58px] leading-none font-semibold tracking-[-0.05em]">Hire an agent.</span>
             <span className="text-[24px] text-white/80">It trades US stocks for you</span>
@@ -184,7 +184,7 @@ export function AssistantCard() {
             <b className="text-[22px] font-semibold">Here's a draft to review</b>
           </div>
           <div className="flex items-center gap-4 rounded-[18px] bg-g-50 p-4 shadow-[inset_0_0_0_1px_var(--color-g-100)]">
-            <AgentAvatar agentId="Tech picker" size="lg" />
+            <AgentAvatar seed="Tech picker" size="lg" />
             <div className="grid gap-1.5">
               <b className="text-[23px] font-semibold tracking-[-0.02em]">Tech picker</b>
               <span className="flex gap-1.5">

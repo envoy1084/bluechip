@@ -1,9 +1,9 @@
 import type { AgentId } from "@bluechip/domain/Ids"
 import type { Intent } from "@bluechip/domain/intents/Intent"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
+import { AgentButterfly } from "./AgentButterfly.tsx"
 
 /** Who asked for something: you, an agent, or where it came from (an automation, the assistant, Telegram, an app). */
 type Who =
@@ -31,7 +31,7 @@ export function WhoChip(
   if (who._tag === "agent") {
     return (
       <span className={cn(chip, "pl-0.5", className)}>
-        <AgentAvatar agentId={who.id} size="sm" className="size-[18px] rounded-full [&_canvas]:w-3" />
+        <AgentButterfly agentId={who.id} size="sm" className="size-[18px] rounded-full [&_canvas]:w-3" />
         {children ?? who.name ?? "An agent"}
       </span>
     )

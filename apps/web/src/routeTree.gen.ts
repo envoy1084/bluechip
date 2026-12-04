@@ -23,6 +23,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminConsoleRouteImport } from './routes/admin/_console'
 import { Route as AdminEnrollRouteImport } from './routes/admin/enroll'
 import { Route as AdminSigninRouteImport } from './routes/admin/signin'
+import { Route as AgentLabelRouteImport } from './routes/agent/$label'
 import { Route as DevChainRouteImport } from './routes/dev/chain'
 import { Route as DevConnectionRouteImport } from './routes/dev/connection'
 import { Route as HelpIndexRouteImport } from './routes/help/index'
@@ -130,6 +131,11 @@ const AdminEnrollRoute = AdminEnrollRouteImport.update({
 const AdminSigninRoute = AdminSigninRouteImport.update({
   id: '/admin/signin',
   path: '/admin/signin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentLabelRoute = AgentLabelRouteImport.update({
+  id: '/agent/$label',
+  path: '/agent/$label',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevChainRoute = DevChainRouteImport.update({
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminConsoleRouteWithChildren
   '/admin/enroll': typeof AdminEnrollRoute
   '/admin/signin': typeof AdminSigninRoute
+  '/agent/$label': typeof AgentLabelRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
@@ -399,6 +406,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/enroll': typeof AdminEnrollRoute
   '/admin/signin': typeof AdminSigninRoute
+  '/agent/$label': typeof AgentLabelRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
@@ -453,6 +461,7 @@ export interface FileRoutesById {
   '/admin/_console': typeof AdminConsoleRouteWithChildren
   '/admin/enroll': typeof AdminEnrollRoute
   '/admin/signin': typeof AdminSigninRoute
+  '/agent/$label': typeof AgentLabelRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
@@ -509,6 +518,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/enroll'
     | '/admin/signin'
+    | '/agent/$label'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
@@ -563,6 +573,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/enroll'
     | '/admin/signin'
+    | '/agent/$label'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
@@ -616,6 +627,7 @@ export interface FileRouteTypes {
     | '/admin/_console'
     | '/admin/enroll'
     | '/admin/signin'
+    | '/agent/$label'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
@@ -668,6 +680,7 @@ export interface RootRouteChildren {
   AdminConsoleRoute: typeof AdminConsoleRouteWithChildren
   AdminEnrollRoute: typeof AdminEnrollRoute
   AdminSigninRoute: typeof AdminSigninRoute
+  AgentLabelRoute: typeof AgentLabelRoute
   DevChainRoute: typeof DevChainRoute
   DevConnectionRoute: typeof DevConnectionRoute
   HelpSlugRoute: typeof HelpSlugRoute
@@ -780,6 +793,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/signin'
       fullPath: '/admin/signin'
       preLoaderRoute: typeof AdminSigninRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agent/$label': {
+      id: '/agent/$label'
+      path: '/agent/$label'
+      fullPath: '/agent/$label'
+      preLoaderRoute: typeof AgentLabelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/chain': {
@@ -1160,6 +1180,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminConsoleRoute: AdminConsoleRouteWithChildren,
   AdminEnrollRoute: AdminEnrollRoute,
   AdminSigninRoute: AdminSigninRoute,
+  AgentLabelRoute: AgentLabelRoute,
   DevChainRoute: DevChainRoute,
   DevConnectionRoute: DevConnectionRoute,
   HelpSlugRoute: HelpSlugRoute,

@@ -14,7 +14,11 @@ export const NETWORK_AREAS: ReadonlyArray<NetworkArea> = [
     label: "Portfolio and results",
     prefixes: ["/api/portfolio", "/api/performance", "/api/transfers"]
   },
-  { id: "agents", label: "Agents", prefixes: ["/api/agents", "/api/policies", "/api/templates", "/api/sessions"] },
+  {
+    id: "agents",
+    label: "Agents",
+    prefixes: ["/api/agents", "/api/policies", "/api/templates", "/api/sessions", "/api/public"]
+  },
   { id: "intents", label: "Trades and approvals", prefixes: ["/api/intents", "/api/approvals", "/api/trades"] },
   { id: "automations", label: "Automations", prefixes: ["/api/automations"] },
   { id: "activity", label: "Activity and audit", prefixes: ["/api/activity", "/api/audit"] },

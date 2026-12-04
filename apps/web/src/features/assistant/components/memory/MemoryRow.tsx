@@ -1,11 +1,11 @@
 import type { Memory } from "@bluechip/domain/assistant/Memory"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useState } from "react"
+import { AgentButterfly } from "../../../../components/AgentButterfly.tsx"
 import { ConfirmDialog } from "../../../../components/ConfirmDialog.tsx"
 import { localTimeZone } from "../../../../lib/localTime.ts"
 import { assistantReactivityKey, confirmMemoryAtom, deleteMemoryAtom } from "../../atoms/assistant.ts"
@@ -66,7 +66,7 @@ export function MemoryRow(
               null :
               (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 py-0.5 pr-2 pl-0.5 font-semibold text-blue">
-                  <AgentAvatar agentId={memory.agentId} size="sm" className="size-4 rounded-full [&_canvas]:w-3" />
+                  <AgentButterfly agentId={memory.agentId} size="sm" className="size-4 rounded-full [&_canvas]:w-3" />
                   {agentName}
                 </span>
               )}

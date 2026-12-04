@@ -18,7 +18,7 @@ function DoneStep({ noCash = false }: { readonly noCash?: boolean }) {
       <Outcome
         tone="success"
         size="page"
-        media={<ButterflyAssemble agentId="agt_nimbus" label="Nimbus's butterfly" className="h-[132px] w-[180px]" />}
+        media={<ButterflyAssemble seed="agt_nimbus" label="Nimbus's butterfly" className="h-[132px] w-[180px]" />}
         title="Nimbus is live"
         description="Locked with Face ID until 28 Feb. Pause it any time."
         actions={

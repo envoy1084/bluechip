@@ -136,7 +136,7 @@ export function XHeaderAgent() {
     <Header name="agent" className="bg-[radial-gradient(70%_130%_at_80%_50%,var(--color-blue-50)_0%,#fff_62%)]">
       <div className="absolute top-[56px] right-[100px] grid w-[540px] gap-6 rounded-[28px] bg-white p-8 shadow-e4">
         <div className="flex items-center gap-4">
-          <AgentAvatar agentId="Tech picker" size="xl" />
+          <AgentAvatar seed="Tech picker" size="xl" />
           <div className="grid gap-1">
             <b className="text-[30px] leading-none font-semibold tracking-[-0.03em]">Tech picker</b>
             <span className="text-[19px] text-g-500">Trades the stocks you pick</span>
