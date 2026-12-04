@@ -1,7 +1,8 @@
-// How a name under bchip.eth reads: each status a handle can have and each reason a claim is refused, in one map, and
-// the lines around claiming, changing and releasing one.
+// How a name under bchip.eth reads: each status a handle can have and each reason a claim is refused, in one map, the
+// lines around claiming, changing and releasing one, and showing it on Base.
 import { HANDLE_MAX, HANDLE_MIN } from "@bluechip/domain/names/Handle"
 import { NAME_PARENT, type NameRefused } from "@bluechip/domain/names/Name"
+import type { NameOnBaseStatus } from "@bluechip/ui/bluechip/name-on-base"
 import { formatDate } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
 import type { NameFieldState } from "./nameField.ts"
@@ -64,3 +65,24 @@ export const releaseTitle = (name: string): string => `Release ${name}?`
 
 /** What releasing a name means. */
 export const RELEASE_CONSEQUENCE = "It stops pointing to your account, and anyone can claim it after you."
+
+/** The sign-up switch that shows the name on Base once it's claimed. */
+export const SHOW_ON_BASE_LABEL = "Show this name on Base"
+
+/** Sign-up's line before the Face ID that shows the name on Base. */
+export const SHOW_ON_BASE_ASK = "One more Face ID to show your name on Base"
+
+/** What "Shown on Base" means in each state, under its title in Settings; `undefined` while it's read. */
+export const nameOnBaseText = (status: NameOnBaseStatus, name: string): string | undefined => {
+  switch (status) {
+    case "shown":
+      return `Wallets and Basescan show your account as ${name}.`
+    case "notShown":
+    case "unknown":
+      return `Wallets and Basescan can show your account as ${name}. It takes one Face ID.`
+    case "showing":
+      return "It shows as soon as Base has it, in a few seconds."
+    case "checking":
+      return undefined
+  }
+}

@@ -8,7 +8,7 @@ import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { DangerZone, ExportExample } from "./settings/AccountCards.tsx"
 import { AuditLog } from "./settings/AuditLog.tsx"
-import { NameBadgeExample, NameFieldExample, NameFieldLoading } from "./settings/NameCards.tsx"
+import { NameBadgeExample, NameFieldExample, NameFieldLoading, NameOnBaseExample } from "./settings/NameCards.tsx"
 import { PlanOptions } from "./settings/PlanOptions.tsx"
 import { PlanAndUsage } from "./settings/PlanUsage.tsx"
 import { DevicesCard, PasskeysCard, RecoveryCard, SecurityCardWaiting } from "./settings/SecurityCards.tsx"
@@ -135,6 +135,29 @@ export function SettingsPage() {
         <UsageNote
           when="Wherever your name is shown"
           props={[["address", "Shown in the tooltip, never in the badge."]]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Name on Base"
+        purpose="Whether wallets and Basescan show your account as your name, and Show on Base while they don't."
+        source="@bluechip/ui/bluechip/name-on-base"
+        usedIn={["settings"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              { label: "Shown", render: () => <NameOnBaseExample status="shown" /> },
+              { label: "Not shown", render: () => <NameOnBaseExample status="notShown" /> },
+              { label: "Showing", render: () => <NameOnBaseExample status="showing" /> },
+              { label: "Checking", render: () => <NameOnBaseExample status="checking" /> },
+              { label: "Couldn't check", render: () => <NameOnBaseExample status="unknown" /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="Under your name in settings, where the network shows names"
+          copy={["Couldn't check stays quiet and still offers Show on Base."]}
         />
       </KitSection>
 

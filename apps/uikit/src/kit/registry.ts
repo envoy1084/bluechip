@@ -291,6 +291,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Settings section",
           "Name field",
           "Name badge",
+          "Name on Base",
           "Gas mode picker",
           "Plan options",
           "Plan and usage",

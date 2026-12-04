@@ -26,3 +26,9 @@ holds and its transactions. Pick something that isn't your real name if you'd ra
 In Settings, Your name lets you change your name once every 30 days, and release it. A name you change from or
 release is deleted: it stops pointing to your account straight away, and anyone, you included, can claim it after.
 If someone else claims it, money sent to that name reaches them, so tell people your new name.
+
+## Showing it on Base
+
+Showing your name on Base lets wallets and Basescan show your account as your name instead of its address. When you
+claim a name, Show this name on Base is on, and it takes one more Face ID; you can also do it later from Your name in
+Settings. If you change or release your name, it stops showing by itself. It isn't offered on paper money yet.

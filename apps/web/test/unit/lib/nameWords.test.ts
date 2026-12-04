@@ -1,7 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 import type { NameFieldState } from "../../../src/lib/nameField.ts"
-import { changeAgainText, nameFieldText, refusalText, releaseTitle } from "../../../src/lib/nameWords.ts"
+import {
+  changeAgainText,
+  nameFieldText,
+  nameOnBaseText,
+  refusalText,
+  releaseTitle
+} from "../../../src/lib/nameWords.ts"
 
 describe("nameFieldText", () => {
   it.each<[string, NameFieldState, string | undefined]>([
@@ -68,5 +74,19 @@ describe("changeAgainText", () => {
 describe("releaseTitle", () => {
   it("names the name", () => {
     assert.strictEqual(releaseTitle("alice.bchip.eth"), "Release alice.bchip.eth?")
+  })
+})
+
+describe("nameOnBaseText", () => {
+  it.each(
+    [
+      ["shown", "Wallets and Basescan show your account as alice.bchip.eth."],
+      ["notShown", "Wallets and Basescan can show your account as alice.bchip.eth. It takes one Face ID."],
+      ["unknown", "Wallets and Basescan can show your account as alice.bchip.eth. It takes one Face ID."],
+      ["showing", "It shows as soon as Base has it, in a few seconds."],
+      ["checking", undefined]
+    ] as const
+  )("%s", (status, expected) => {
+    assert.strictEqual(nameOnBaseText(status, "alice.bchip.eth"), expected)
   })
 })

@@ -878,7 +878,10 @@ bluechip's records (`NameRecords`). A handle is normalised by ENSIP-15 (`checkHa
 word anywhere). Namespace's create replaces a name that exists, so `Names.claim` holds an advisory lock on the handle
 while it checks and writes. A name changes at most once in 30 days, and one replaced or released is deleted from
 Namespace, records and all, so anyone may claim it again. An agent's name is a label with a dot under
-`bchip.eth` (`momentum.alice`), since a key for `bchip.eth` may not write under `alice.bchip.eth`.
+`bchip.eth` (`momentum.alice`), since a key for `bchip.eth` may not write under `alice.bchip.eth`. An account shows as its name on Base
+(its ENSIP-19 primary name) through one sponsored owner operation calling `setName` on ENS's `L2ReverseRegistrar`
+(`PrimaryNames`, `Deployment.reverseRegistrar`); whether it shows is read from ENS, never stored, and it's offered only
+where names carry the account's Base address (production; paper waits for Namespace to take Base Sepolia).
 
 ### Notifications
 

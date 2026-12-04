@@ -17,6 +17,7 @@ import { NameClaimForm } from "../../../components/NameClaimForm.tsx"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { changeAgainText, NAMES_UNAVAILABLE, RELEASE_CONSEQUENCE, releaseTitle } from "../../../lib/nameWords.ts"
+import { ShownOnBaseRow } from "./ShownOnBaseRow.tsx"
 
 /** The anchor Home's "Claim your name" leads to. */
 export const NAME_SECTION_ID = "your-name"
@@ -25,7 +26,7 @@ const DESCRIPTION = "A name under bchip.eth that points to your account, so peop
 
 /**
  * Your name under bchip.eth: the name with Copy, Change (once every 30 days: until then it says when) and Release
- * behind a confirmation; without one, the field to claim it.
+ * behind a confirmation, then whether Base shows it; without one, the field to claim it.
  */
 export function NameSection({ address }: Readonly<{ address: string }>) {
   const mine = useAtomValue(myNameAtom)
@@ -35,7 +36,14 @@ export function NameSection({ address }: Readonly<{ address: string }>) {
     <div id={NAME_SECTION_ID} className="scroll-mt-20">
       <Section title="Your name" description={DESCRIPTION} illustration="certificate">
         {AsyncResult.isSuccess(mine) ?
-          mine.value === null ? <ClaimRow /> : <NameRow name={mine.value} address={address} /> :
+          mine.value === null ?
+            <ClaimRow /> :
+            (
+              <>
+                <NameRow name={mine.value} address={address} />
+                <ShownOnBaseRow key={mine.value.name} name={mine.value.name} />
+              </>
+            ) :
           AsyncResult.isFailure(mine) ?
           Option.getOrUndefined(Cause.findErrorOption(mine.cause)) instanceof Unavailable ?
             <Row title="Names can't be reached" description={NAMES_UNAVAILABLE} /> :

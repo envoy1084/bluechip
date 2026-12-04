@@ -1,11 +1,34 @@
+import type { RequestId } from "@bluechip/domain/Ids"
+import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
-import { accountReactivityKey, BluechipApiClient, liveReactivityKey } from "../lib/api/client.ts"
+import { accountReactivityKey, BluechipApiClient, liveReactivityKey, securityReactivityKey } from "../lib/api/client.ts"
+import { signWithPasskey } from "../lib/passkey.ts"
+
+// A claim, change or release is an account event, which the live stream tells as the security key.
+const keys = [accountReactivityKey, securityReactivityKey, liveReactivityKey]
 
 /** Your name under bchip.eth, `null` without one; refetched when the account changes (a claim, a change, a release). */
-export const myNameAtom = BluechipApiClient.query("names", "mine", {
-  reactivityKeys: [accountReactivityKey, liveReactivityKey]
-})
+export const myNameAtom = BluechipApiClient.query("names", "mine", { reactivityKeys: keys })
+
+/** Whether Base shows your account as your name: `notOffered` where this network can't. */
+export const primaryNameAtom = BluechipApiClient.query("names", "primary", { reactivityKeys: keys })
+
+/**
+ * Shows your name on Base: the owner operation that sets it as the account's primary name, signed with one of your
+ * passkeys (Face ID). It's sent once this answers, and shows once it lands, a few seconds later.
+ */
+export const showNameOnBaseAtom = BluechipApiClient.runtime.fn(
+  Effect.fnUntraced(function*(requestId: RequestId) {
+    const client = yield* BluechipApiClient
+    const request = yield* client.names.preparePrimary({ payload: { requestId } })
+    return yield* client.names.confirmPrimary({
+      params: { id: request.id },
+      payload: { credential: yield* signWithPasskey(request.options) }
+    })
+  }),
+  { reactivityKeys: keys }
+)
 
 /** Up to three free handles from your display name, best first. */
 export const nameSuggestionsAtom = BluechipApiClient.query("names", "suggest", {})

@@ -26,21 +26,31 @@ const STATUS: Readonly<Record<NameFieldState["_tag"], NameFieldStatus>> = {
 
 /**
  * Picking a name under bchip.eth: the field checked as you type, its suggestions, the privacy line, and the claim
- * (`submitLabel`) beside `secondary` (Skip for now, Cancel). A claim refused as taken marks the field taken in place;
+ * (`submitLabel`) beside `secondary` (Skip for now, Cancel), with any more choices (`children`) above them. A claim refused as taken marks the field taken in place;
  * when names can't be reached it says so, and `secondary` stays the way on.
  */
 export function NameClaimForm(
-  { current = null, initial = "", suggestions = NO_SUGGESTIONS, submitLabel, secondary, disabled = false, onClaimed }:
-    Readonly<{
-      /** Your handle, when you're changing it. */
-      current?: string | null
-      initial?: string
-      suggestions?: ReadonlyArray<string>
-      submitLabel: string
-      secondary?: ReactNode
-      disabled?: boolean
-      onClaimed: (name: AccountName) => void
-    }>
+  {
+    current = null,
+    initial = "",
+    suggestions = NO_SUGGESTIONS,
+    submitLabel,
+    secondary,
+    disabled = false,
+    onClaimed,
+    children
+  }: Readonly<{
+    /** Your handle, when you're changing it. */
+    current?: string | null
+    initial?: string
+    suggestions?: ReadonlyArray<string>
+    submitLabel: string
+    secondary?: ReactNode
+    disabled?: boolean
+    onClaimed: (name: AccountName) => void
+    /** More choices above the buttons (sign-up's Show this name on Base). */
+    children?: ReactNode
+  }>
 ) {
   const claim = useAtomSet(claimNameAtom, { mode: "promise" })
   const [typed, setTyped] = useState(initial)
@@ -87,6 +97,7 @@ export function NameClaimForm(
         disabled={disabled || claiming}
       />
       <p className="text-label-sm text-pretty text-g-600">{NAME_PRIVACY}</p>
+      {children}
       {problem === null ? null : <p role="alert" className="text-label-sm font-medium text-loss">{problem}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {secondary}

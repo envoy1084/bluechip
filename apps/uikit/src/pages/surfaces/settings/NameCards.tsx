@@ -1,6 +1,9 @@
-// A name under bchip.eth: the field it's picked in, in each of its states, and the badge it shows as.
+// A name under bchip.eth: the field it's picked in, in each of its states, the badge it shows as, and whether Base
+// shows it.
 import { NameBadge } from "@bluechip/ui/bluechip/name-badge"
 import { NameField, type NameFieldStatus } from "@bluechip/ui/bluechip/name-field"
+import { NameOnBase, type NameOnBaseStatus } from "@bluechip/ui/bluechip/name-on-base"
+import { SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useState } from "react"
 
 const ADDRESS = "0x7a3F9c2E41b8D06f5A1e9C3b27D84f0E6c5AB9d4"
@@ -47,4 +50,30 @@ export function NameFieldLoading() {
 /** The badge, with the example address in its tooltip. */
 export function NameBadgeExample({ state = "ready" }: { readonly state?: "ready" | "loading" }) {
   return <NameBadge name="alice.bchip.eth" address={ADDRESS} state={state} />
+}
+
+/** "Shown on Base" in one status, its Face ID pretended for a moment. */
+export function NameOnBaseExample({ status }: { readonly status: NameOnBaseStatus }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <SettingsSection>
+      <NameOnBase
+        status={status}
+        description={DESCRIPTIONS[status]}
+        busy={busy}
+        onShow={() => {
+          setBusy(true)
+          setTimeout(() => setBusy(false), 900)
+        }}
+      />
+    </SettingsSection>
+  )
+}
+
+const DESCRIPTIONS: Readonly<Record<NameOnBaseStatus, string | undefined>> = {
+  shown: "Wallets and Basescan show your account as alice.bchip.eth.",
+  notShown: "Wallets and Basescan can show your account as alice.bchip.eth. It takes one Face ID.",
+  unknown: "Wallets and Basescan can show your account as alice.bchip.eth. It takes one Face ID.",
+  showing: "It shows as soon as Base has it, in a few seconds.",
+  checking: undefined
 }
