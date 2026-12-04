@@ -1,4 +1,5 @@
-import type { RequestId } from "@bluechip/domain/Ids"
+import { agentArtSeed } from "@bluechip/domain/art/Art"
+import type { AgentId, RequestId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
@@ -49,6 +50,107 @@ for (const scenario of SCENARIOS) {
           yield* client.push.key()
           const devices = yield* client.push.devices()
           assert.isArray(devices)
+        }))
+    })
+
+    describe("names", () => {
+      it.effect("GET /names/me, its suggestions and a check", () =>
+        Effect.gen(function*() {
+          const { client } = yield* PreviewApi
+          const mine = yield* client.names.mine()
+          yield* client.names.suggest()
+          const check = yield* client.names.check({ query: { handle: "Alice" } })
+          assert.deepStrictEqual(
+            [mine === null, check.handle, check.status],
+            [scenario === "newPerson" || scenario === "starter", "alice", "taken"]
+          )
+        }))
+    })
+
+    describe("agents' names and profiles", () => {
+      it.effect("GET /names/agents and each named agent's public profile", () =>
+        Effect.gen(function*() {
+          const { client } = yield* PreviewApi
+          const { names } = yield* client.names.agentNames()
+          const profiles = yield* Effect.forEach(
+            Object.values(names),
+            (name) => client.public.agentProfile({ params: { label: name.replace(/\.bchip\.eth$/, "") } })
+          )
+          const missing = yield* Effect.flip(client.public.agentProfile({ params: { label: "nobody.nobody" } }))
+          assert.deepStrictEqual(
+            [
+              Object.keys(names).length > 0,
+              profiles.map((profile) => profile.name),
+              profiles.filter((profile) => profile.check.status === "mismatch").length,
+              missing._tag
+            ],
+            [
+              scenario === "typical" || scenario === "heavy",
+              Object.values(names),
+              scenario === "heavy" ? 1 : 0,
+              "NotFound"
+            ]
+          )
+        }))
+    })
+
+    describe("public agents and copies", () => {
+      it.effect("each named agent public with its rules, served while they check out; copies of the verified ones", () =>
+        Effect.gen(function*() {
+          const { client } = yield* PreviewApi
+          const labels = Object.values((yield* client.names.agentNames()).names).map((name) =>
+            name.replace(/\.bchip\.eth$/, "")
+          )
+          const profiles = yield* Effect.forEach(labels, (label) => client.public.agentProfile({ params: { label } }))
+          const specs = yield* Effect.forEach(
+            labels,
+            (label) => client.public.agentSpec({ params: { label } }).pipe(Effect.option)
+          )
+          const copies = yield* Effect.forEach(
+            labels,
+            (name) => client.names.copyPreview({ payload: { name } }).pipe(Effect.option)
+          )
+          const missing = yield* Effect.flip(client.names.copyPreview({ payload: { name: "nobody.nobody" } }))
+          assert.deepStrictEqual(
+            [
+              profiles.every((profile) => profile.public && profile.can.length > 0),
+              profiles.map((profile) => profile.specVerified),
+              specs.map((spec) => spec._tag === "Some"),
+              copies.map((copy) => copy._tag === "Some"),
+              missing._tag
+            ],
+            [
+              true,
+              profiles.map((profile) => profile.check.status === "verified"),
+              profiles.map((profile) => profile.check.status === "verified"),
+              profiles.map((profile) => profile.check.status === "verified"),
+              "NotFound"
+            ]
+          )
+        }))
+    })
+
+    describe("ERC-8004", () => {
+      it.effect("the first named agent is listed, with its registration file served by its seed", () =>
+        Effect.gen(function*() {
+          const { client } = yield* PreviewApi
+          const labels = Object.values((yield* client.names.agentNames()).names).map((name) =>
+            name.replace(/\.bchip\.eth$/, "")
+          )
+          const profiles = yield* Effect.forEach(labels, (label) => client.public.agentProfile({ params: { label } }))
+          const listed = profiles.filter((profile) => profile.erc8004 !== null)
+          const me = yield* client.account.me()
+          const agents = yield* client.agents.list()
+          const firstId = Object.keys((yield* client.names.agentNames()).names)[0]
+          const lane = agents.find((agent) => agent.id === firstId)?.lane
+          const files = lane === undefined ?
+            [] :
+            [yield* client.public.erc8004Registration({ params: { seed: agentArtSeed(me.account.address, lane) } })]
+          const missing = yield* Effect.flip(client.public.erc8004Registration({ params: { seed: "0x0-1" } }))
+          assert.deepStrictEqual(
+            [listed.length, files.map((file) => file.name), missing._tag],
+            [labels.length > 0 ? 1 : 0, profiles.slice(0, files.length).map((profile) => profile.name), "NotFound"]
+          )
         }))
     })
 
@@ -186,6 +288,123 @@ layer(PreviewApi.layer("typical"))("the mock API's changes, typical", (it) => {
       const changed = yield* client.gas.change({ payload: { requestId: requestId(), mode: "sponsoredOnly" } })
       const read = yield* client.gas.setting()
       assert.deepStrictEqual([changed.mode, read.mode], ["sponsoredOnly", "sponsoredOnly"])
+    }))
+
+  it.effect("POST /names/claim: within 30 days of the last change, refused with the day it can change", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const refused = yield* Effect.flip(client.names.claim({ payload: { requestId: requestId(), handle: "otter" } }))
+      const mine = yield* client.names.mine()
+      assert.deepStrictEqual(
+        [refused._tag, refused._tag === "NameRefused" && refused.reason, mine?.name],
+        ["NameRefused", "tooSoon", "bluefin.bchip.eth"]
+      )
+    }))
+
+  it.effect("GET /names/resolve and POST /names/lookup: a bluechip account, outside names, and none", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const bob = yield* client.names.resolve({ query: { name: "bob" } })
+      const nick = yield* client.names.resolve({ query: { name: "nick.eth" } })
+      const old = yield* client.names.resolve({ query: { name: "oldwallet.eth" } })
+      const nobody = yield* Effect.flip(client.names.resolve({ query: { name: "nobody.eth" } }))
+      const looked = yield* client.names.lookup({ payload: { addresses: [nick.address] } })
+      assert.deepStrictEqual(
+        [
+          bob.name,
+          bob.bluechip,
+          bob.source,
+          nick.source,
+          old.source,
+          nobody._tag,
+          looked.names[nick.address.toLowerCase()]
+        ],
+        ["bob.bchip.eth", true, "base", "anyChain", "ethereumOnly", "NotFound", "nick.eth"]
+      )
+    }))
+
+  it.effect("POST /withdrawals: to a name, resolved; an Ethereum-only name refused until acknowledged", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const amount = Usdc.make(BigInt(1_000_000))
+      const toBob = yield* client.transfers.prepareWithdrawal({
+        payload: { requestId: requestId(), to: "bob", amount }
+      })
+      const refused = yield* Effect.flip(
+        client.transfers.prepareWithdrawal({ payload: { requestId: requestId(), to: "oldwallet.eth", amount } })
+      )
+      const acknowledged = yield* client.transfers.prepareWithdrawal({
+        payload: { requestId: requestId(), to: "oldwallet.eth", amount, acknowledged: true }
+      })
+      assert.deepStrictEqual(
+        [toBob.withdrawal.toName, refused._tag, acknowledged.withdrawal.toName],
+        ["bob.bchip.eth", "InvalidRequest", "oldwallet.eth"]
+      )
+    }))
+
+  it.effect("POST /names/agents/:id: an agent's name turned off, then on again under the same label", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const before = (yield* client.names.agentNames()).names
+      const [agentId, name] = Object.entries(before)[0]!
+      const off = yield* client.names.setAgentName({ params: { id: agentId as AgentId }, payload: { on: false } })
+      const on = yield* client.names.setAgentName({ params: { id: agentId as AgentId }, payload: { on: true } })
+      assert.deepStrictEqual([off.name, on.name], [null, name])
+    }))
+
+  it.effect("POST /names/agents/copy: the first public agent as it is, the second fitted to the venues here", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const [first, second] = Object.values((yield* client.names.agentNames()).names)
+      const a = yield* client.names.copyPreview({ payload: { name: first! } })
+      const b = yield* client.names.copyPreview({ payload: { name: second! } })
+      assert.deepStrictEqual(
+        [a.from, a.verified, a.changes.map((change) => change.why), b.changes.map((change) => change.why)],
+        [first, true, [], ["venueNotOffered"]]
+      )
+    }))
+
+  it.effect("POST /names/agents/:id/erc8004 and its confirm: an unlisted public agent lands on ERC-8004", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const [, [agentId, name]] = Object.entries((yield* client.names.agentNames()).names)
+      const label = name!.replace(/\.bchip\.eth$/, "")
+      const before = yield* client.public.agentProfile({ params: { label } })
+      const request = yield* client.names.prepareListing({
+        params: { id: agentId as AgentId },
+        payload: { requestId: requestId() }
+      })
+      yield* client.names.confirmListing({ params: { id: request.id }, payload: { credential: SIGNED } })
+      const after = yield* client.public.agentProfile({ params: { label } })
+      const again = yield* Effect.flip(
+        client.names.prepareListing({ params: { id: agentId as AgentId }, payload: { requestId: requestId() } })
+      )
+      assert.deepStrictEqual(
+        [before.erc8004, after.erc8004?.ensip25, after.erc8004?.agentId, again._tag],
+        [null, true, "2001", "Forbidden"]
+      )
+    }))
+
+  it.effect("POST /names/agents/:id/public: made private, its rules leave its profile and it can't be copied", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const [agentId, name] = Object.entries((yield* client.names.agentNames()).names)[0]!
+      const label = name.replace(/\.bchip\.eth$/, "")
+      yield* client.names.setAgentPublic({ params: { id: agentId as AgentId }, payload: { on: false } })
+      const profile = yield* client.public.agentProfile({ params: { label } })
+      const copy = yield* Effect.flip(client.names.copyPreview({ payload: { name } }))
+      yield* client.names.setAgentPublic({ params: { id: agentId as AgentId }, payload: { on: true } })
+      assert.deepStrictEqual([profile.public, profile.can, copy._tag], [false, [], "NotFound"])
+    }))
+
+  it.effect("POST /names/release: the name goes, and anyone can claim it again", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      yield* client.names.release({ payload: { requestId: requestId() } })
+      const mine = yield* client.names.mine()
+      const check = yield* client.names.check({ query: { handle: "bluefin" } })
+      const claimed = yield* client.names.claim({ payload: { requestId: requestId(), handle: "bluefin" } })
+      assert.deepStrictEqual([mine, check.status, claimed.name], [null, "available", "bluefin.bchip.eth"])
     }))
 
   it.effect("POST /exports: one more counted against the month's", () =>

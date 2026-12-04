@@ -1,4 +1,5 @@
 import { AddressChip } from "@bluechip/ui/bluechip/address-chip"
+import { NameBadge } from "@bluechip/ui/bluechip/name-badge"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Input } from "@bluechip/ui/components/input"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -10,12 +11,14 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Schema from "effect/Schema"
 import { useState } from "react"
 import { meAtom } from "../../../atoms/account.ts"
-import { cashDialogAtom } from "../../../atoms/cashDialog.ts"
+import { nameDialogAtom } from "../../../atoms/nameDialog.ts"
+import { myNameAtom } from "../../../atoms/names.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { useFieldErrors } from "../../../hooks/useFieldErrors.ts"
 import { usePauseAll } from "../../../hooks/usePauseAll.ts"
-import { resetAnalytics, track } from "../../../lib/analytics.ts"
+import { resetAnalytics } from "../../../lib/analytics.ts"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
+import { nameAvatarUrl } from "../../../lib/nameAvatar.ts"
 import { setDisplayNameAtom, signOutAtom } from "../atoms/settings.ts"
 import { AssistantModelRow } from "../components/AssistantModelRow.tsx"
 import { RemoveAllAgents } from "../components/RemoveAllAgents.tsx"
@@ -23,33 +26,25 @@ import { TestMoneyRow } from "../components/TestMoneyRow.tsx"
 import { TimeZoneRow } from "../components/TimeZoneRow.tsx"
 
 export function SettingsScreen() {
+  const openName = useAtomSet(nameDialogAtom)
   const me = useAtomValue(meAtom)
   const signOut = useAtomSet(signOutAtom, { mode: "promise" })
-  const openCash = useAtomSet(cashDialogAtom)
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
   if (!AsyncResult.isSuccess(me)) return null
   const { account } = me.value
   return (
     <AppPage title="Settings">
-      <Section title="Account" description="Your name, time zone and address on Base." illustration="wallet">
+      <Section title="Account" description="Your display name, time zone and address on Base." illustration="wallet">
         <NameRow saved={me.value.user.displayName} />
         <TimeZoneRow saved={me.value.user.timeZone} />
         <AssistantModelRow />
-        <Row title="Address" description="Send USDC on Base here to add cash.">
-          <div className="flex items-center gap-2">
-            <AddressChip address={account.address} />
-            {/* The Add cash dialog: the address as a QR code a wallet opens as a USDC transfer on Base. */}
-            <Button
-              variant="secondary"
-              size="icon"
-              aria-label="Show QR code"
-              onClick={() => {
-                track({ _tag: "add_cash_opened", entry: "settings" })
-                openCash("add")
-              }}
-            >
-              <Icon name="qr" />
+        <Row title="Address" description="Your account on Base. People can send to your name or your address.">
+          <div className="flex max-w-full min-w-0 items-center gap-2">
+            <AccountIdentity address={account.address} />
+            {/* Your name under bchip.eth: claim it, or change, release and your public profile. */}
+            <Button variant="secondary" size="icon" aria-label="Your name" onClick={() => openName(true)}>
+              <Icon name="user" />
             </Button>
           </div>
         </Row>
@@ -170,7 +165,7 @@ const TypedName = Schema.Trim.check(Schema.isMaxLength(64, { message: "Keep it t
 
 const NameForm = Schema.toStandardSchemaV1(Schema.Struct({ name: TypedName }))
 
-/** The optional name bluechip greets you by; saved when it changes. */
+/** The optional display name bluechip greets you by; saved when it changes. */
 function NameRow({ saved }: Readonly<{ saved: string | null }>) {
   const setDisplayName = useAtomSet(setDisplayNameAtom, { mode: "promise" })
   const [failed, setFailed] = useState(false)
@@ -190,9 +185,9 @@ function NameRow({ saved }: Readonly<{ saved: string | null }>) {
 
   return (
     <Row
-      title="Your name"
+      title="Display name"
       description={errors["name"] ??
-        (failed ? "We couldn't save your name. Try again." : "Optional. bluechip greets you by it.")}
+        (failed ? "We couldn't save your display name. Try again." : "Optional. bluechip greets you by it.")}
     >
       <form
         className="flex items-center gap-2"
@@ -204,7 +199,7 @@ function NameRow({ saved }: Readonly<{ saved: string | null }>) {
         <form.Field name="name">
           {(field) => (
             <Input
-              aria-label="Your name"
+              aria-label="Display name"
               aria-invalid={errors["name"] === undefined ? undefined : true}
               value={field.state.value}
               maxLength={64}
@@ -229,4 +224,14 @@ function NameRow({ saved }: Readonly<{ saved: string | null }>) {
       </form>
     </Row>
   )
+}
+
+/** Your name with its copy menu (name or address) once read, the address while there's none; a shimmer until known. */
+function AccountIdentity({ address }: Readonly<{ address: string }>) {
+  const mine = useAtomValue(myNameAtom)
+  if (AsyncResult.isInitial(mine)) return <NameBadge state="loading" />
+  const name = AsyncResult.isSuccess(mine) ? mine.value?.name : undefined
+  return name === undefined ?
+    <AddressChip address={address} /> :
+    <NameBadge name={name} address={address} avatar={nameAvatarUrl(name)} copy="menu" className="min-w-0" />
 }

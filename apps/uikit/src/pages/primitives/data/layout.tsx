@@ -35,7 +35,7 @@ export function AvatarSection() {
           </Avatar>
         </span>
         <AvatarGroup>
-          {AGENTS.map((agent) => <AgentAvatar key={agent.id} agentId={agent.id} label={agent.name} />)}
+          {AGENTS.map((agent) => <AgentAvatar key={agent.id} seed={agent.id} label={agent.name} />)}
         </AvatarGroup>
         <AccountAvatar size="lg" label="Alex Rivera" />
       </InContext>
@@ -143,7 +143,7 @@ export function CarouselSection() {
             {AGENTS.map((agent, index) => (
               <CarouselItem key={agent.id} aria-label={`${index + 1} of ${AGENTS.length}`}>
                 <div className="flex h-full flex-col items-start gap-2.5 rounded-lg bg-white p-4 shadow-e1">
-                  <AgentAvatar agentId={agent.id} size="lg" />
+                  <AgentAvatar seed={agent.id} size="lg" />
                   <h3 className="text-body font-semibold">{agent.name}</h3>
                   <p className="text-label text-g-600">{agent.says}</p>
                   <Button variant="secondary" size="sm" className="mt-auto">Start from this</Button>

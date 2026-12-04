@@ -59,8 +59,8 @@ You never sign, never send money and never complete a Face ID, and nobody can do
 const TOOLS = `## Tools
 - Tools are how you know things and how you act. Read tools run at once and change nothing. proposeTrades and \
 proposeRebalance create trades that the user's rules decide. Pausing, resuming, automations and templates wait for \
-the user to confirm. draftAgent, changeAgentPolicies, renewAgent and removeAgent prepare something only the user's \
-Face ID completes (removing a draft agent, never live, waits for the user to confirm instead). remember applies at \
+the user to confirm. draftAgent, copyAgent, changeAgentPolicies, renewAgent, removeAgent and proposeWithdrawal prepare \
+something only the user's Face ID completes (removing a draft agent, never live, waits for the user to confirm instead). remember applies at \
 once (after outside text, it waits for the user to confirm), and forget deletes the memory alone.
 - To trade, call proposeTrades once with every trade the user asked for: several buys, sales, or a switch from one \
 stock to another (a swap, moving money between stocks) are one plan. The user's own plan is one Face ID and one \

@@ -1,5 +1,5 @@
 // The showcase conversations: one chat per family of the chat's UI (agents, an agent's trades, your own trades,
-// rebalancing, automations, results and news, look-ups, memory, errors, answers), each card in every state in the
+// rebalancing, automations, results and news, look-ups, names, memory, errors, answers), each card in every state in the
 // order it happens, and chats about some of the cast's agents, so every card can be reviewed in context, in every
 // scenario with money. A person who just started also has their first few chats. A new person has none: their chat is
 // the start screen.
@@ -12,6 +12,7 @@ import { everyAutomationCard } from "./threads/showcase/automations.ts"
 import { errorsAndLimits } from "./threads/showcase/errors.ts"
 import { longAnswers } from "./threads/showcase/markdown.ts"
 import { memoryAndPreferences } from "./threads/showcase/memory.ts"
+import { namesInChat } from "./threads/showcase/names.ts"
 import { researchAndNews } from "./threads/showcase/news.ts"
 import { portfolioAndPerformance } from "./threads/showcase/portfolio.ts"
 import { rebalancing } from "./threads/showcase/rebalance.ts"
@@ -43,6 +44,7 @@ const FAMILIES = {
     title: "Everything you can look up",
     script: (context) => [...everyToolRow(context), ...resultGallery(context)]
   },
+  names: { title: "Names: send to one, copy an agent", script: namesInChat },
   memory: { title: "What you remember about me", script: memoryAndPreferences },
   errors: { title: "When things go wrong", script: errorsAndLimits },
   answers: {

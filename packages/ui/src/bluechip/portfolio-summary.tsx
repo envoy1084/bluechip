@@ -251,7 +251,8 @@ function MoneyCardSkeleton({ className }: { readonly className?: string | undefi
     >
       <div className="grid gap-1">
         <SkeletonBlock className="h-[18px] w-20" />
-        <SkeletonBlock className="h-[34px] w-44" />
+        {/* The rolling number's line box is 50px tall around its 34px digits. */}
+        <SkeletonBlock className="my-2 h-[34px] w-44" />
         <SkeletonBlock className="h-[18px] w-36" />
       </div>
       <div className="grid gap-2">

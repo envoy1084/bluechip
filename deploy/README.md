@@ -108,6 +108,7 @@ and keys:
    `VITE_NETWORK=base`, `VITE_API_URL=https://api.bluechip.markets`, `PUBLIC_ORIGIN=https://bluechip.markets`,
    `RP_ID=bluechip.markets`, `DEPLOYMENT_ENVIRONMENT=production`), with the databases' URLs and `PGBOUNCER_DB_HOST` filled
    in. No `OPERATOR_PRIVATE_KEY`: production has no faucet or paper feeds. Leave `ZEROEX_API_KEY` empty (0x is off).
+   `ENS_NETWORK=mainnet` and `NAMESPACE_API_KEY` (bchip.eth's key on mainnet; paper's is `sepolia` and its key).
 3. Domains: service **web** on `bluechip.markets`, port 80; service **server** on `api.bluechip.markets`, port 8080.
    Remove the domain from any earlier landing-only service first.
 4. Deploy, then check `https://api.bluechip.markets/api/version` and the site. The server registers

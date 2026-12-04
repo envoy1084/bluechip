@@ -2,7 +2,7 @@ import type { AgentId, IntentId } from "@bluechip/domain/Ids"
 import type { Intent } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, Usdc } from "@bluechip/domain/market/Units"
-import { digestOf, notificationOfIntent } from "@bluechip/domain/notifications/Drafts"
+import { digestOf, notificationOfIntent, notificationOfTransfer } from "@bluechip/domain/notifications/Drafts"
 import { assert, describe, it } from "@effect/vitest"
 
 describe("notificationOfIntent", () => {
@@ -171,5 +171,30 @@ describe("digestOf", () => {
 
   it("keyed by its day", () => {
     assert.strictEqual(digestOf("2026-11-26", [{ title: "Update A" }])?.dedupeKey, "dailyDigest:2026-11-26")
+  })
+})
+
+describe("notificationOfTransfer", () => {
+  const deposit = {
+    id: "0xabc:0",
+    kind: "deposit",
+    status: "confirmed",
+    asset: "USDC",
+    amount: Usdc.make(20_000_000n)
+  } as const
+
+  it.each(
+    [
+      {
+        name: "a deposit from a sender with a name",
+        from: "bob.bchip.eth",
+        body: "From bob.bchip.eth. It's in your account, ready to trade."
+      },
+      { name: "a deposit from a sender without one", from: null, body: "It's in your account, ready to trade." }
+    ] as const
+  )("$name", ({ body, from }) => {
+    const draft = notificationOfTransfer(deposit, () => "", { from })
+
+    assert.deepStrictEqual([draft?.title, draft?.body], ["$20.00 of USDC arrived", body])
   })
 })

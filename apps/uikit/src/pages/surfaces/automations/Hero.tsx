@@ -47,7 +47,7 @@ function Trader({ automation }: { readonly automation: ExampleAutomation }) {
   }
   return (
     <span className="flex flex-wrap items-center gap-2.5 text-label text-g-600">
-      <AgentAvatar agentId={trader.agent.id} size="md" />
+      <AgentAvatar seed={trader.agent.id} size="md" />
       <span>
         Through <a href="#automation-hero" className="font-semibold text-blue">{trader.agent.name}</a>, inside its rules
       </span>

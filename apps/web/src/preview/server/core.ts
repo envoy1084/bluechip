@@ -1,5 +1,7 @@
 // The mock API's own parts: the contract and sign-in middleware (always signed in, unless the panel signs you out or
-// marks this build outdated), the live event stream, the server's version, and what the world has switched off.
+// marks this build outdated), the admin console's session as the panel sets it, the live event stream, the server's
+// version (on another network when the panel says so), and what the world has switched off.
+import { networks } from "@bluechip/chain/Network"
 import { BluechipApi } from "@bluechip/domain/Api"
 import { RpcBodyLimit } from "@bluechip/domain/api/RpcApi"
 import { ServerVersion, SwitchedOff, SystemStatus } from "@bluechip/domain/api/SystemApi"
@@ -60,12 +62,19 @@ export const MiddlewareLive = Layer.mergeAll(
       })
     })
   ),
-  // An admin who only looks, so the console previews read-only.
-  Layer.succeed(
+  Layer.effect(
     AdminAuthentication,
-    AdminAuthentication.of({
-      admin: (httpEffect) =>
-        Effect.provideService(httpEffect, CurrentAdmin, { id: previewId("admin", 1) as AdminId, role: "support" })
+    Effect.gen(function*() {
+      const preview = yield* Preview
+      return AdminAuthentication.of({
+        admin: (httpEffect) =>
+          preview.settings.admin === "signedOut" ?
+            Effect.fail(new Unauthenticated()) :
+            Effect.provideService(httpEffect, CurrentAdmin, {
+              id: previewId("admin", 1) as AdminId,
+              role: preview.settings.admin
+            })
+      })
     })
   ),
   Layer.succeed(
@@ -84,7 +93,15 @@ export const SystemHandlers = HttpApiBuilder.group(
       version: () =>
         Effect.map(
           DateTime.now,
-          (serverTime) => new ServerVersion({ version: "preview", contract: ContractVersion, network, serverTime })
+          (serverTime) =>
+            new ServerVersion({
+              version: "preview",
+              contract: ContractVersion,
+              network: preview.settings.serverNetwork === "same" ?
+                network :
+                networks.find((other) => other !== network)!,
+              serverTime
+            })
         ),
       status: () =>
         Effect.sync(() =>

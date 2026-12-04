@@ -24,6 +24,8 @@ import {
   setQuietHours,
   setRecovery,
   setTelegram,
+  setTestMoney,
+  testMoneyUsedUp,
   withdrawal
 } from "../actions/account.ts"
 import { Act, Group, Pick, Row, Segmented, usePreview } from "../controls.tsx"
@@ -170,6 +172,13 @@ export function AccountSection() {
             <Act onClick={() => store.act(deposit(500))}>$500 arrives</Act>
             <Act onClick={() => store.act(deposit(5_000))}>$5,000 arrives</Act>
           </div>
+        </Row>
+        <Row label="Today's test money (Settings, Add cash; not on Base)">
+          <Segmented<"left" | "usedUp">
+            value={testMoneyUsedUp(account) ? "usedUp" : "left"}
+            options={[{ value: "left", label: "Some left" }, { value: "usedUp", label: "Used up" }]}
+            onChange={(value) => store.act(setTestMoney(value === "usedUp"))}
+          />
         </Row>
       </Group>
     </>

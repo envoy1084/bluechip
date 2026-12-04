@@ -1,5 +1,6 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { registerCall } from "@bluechip/chain/ens/Erc8004"
 import {
   agentKey,
   changeCalls,
@@ -18,6 +19,7 @@ import {
   SESSION_DAYS,
   transition
 } from "@bluechip/domain/agents/Agent"
+import { agentArtSeed } from "@bluechip/domain/art/Art"
 import {
   Conflict,
   InvalidSpec,
@@ -27,6 +29,7 @@ import {
   type Unavailable
 } from "@bluechip/domain/Errors"
 import type { AgentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
+import { registrationUriOf } from "@bluechip/domain/names/Erc8004"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { checkSpec, complete } from "@bluechip/domain/policies/Catalog"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
@@ -39,6 +42,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type { Hex } from "viem"
+import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
 import { Accounts } from "../accounts/Accounts.ts"
 import { IntentStore } from "../intents/IntentStore.ts"
@@ -55,6 +59,10 @@ type AgentInput = {
   readonly name: string
   readonly template: string | null
   readonly spec: AgentSpec
+  /** The public agent it copies, by name. */
+  readonly copiedFrom?: string | undefined
+  /** Whether its lock also lists it on ERC-8004. */
+  readonly listOnErc8004?: boolean | undefined
 }
 
 /**
@@ -116,6 +124,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
       const db = yield* Database
       const chain = yield* ChainClient
       const deployment = yield* ChainDeployment
+      const config = yield* AppConfig
       const owners = yield* Accounts
       const store = yield* AgentStore
       const entitlements = yield* Entitlements
@@ -190,12 +199,23 @@ export class AgentRequests extends Context.Service<AgentRequests, {
       })
 
       // A draft's session, given a fresh 90 days, and the owner operation that locks it.
-      const prepareLock = Effect.fnUntraced(function*(owner: Owner, row: AgentRow, requestId: string) {
+      // With `list`, the lock also lists the agent on ERC-8004 from the account (where the deployment offers it), so
+      // listing at creation takes no second Face ID; the listing is recorded once the lock lands.
+      const prepareLock = Effect.fnUntraced(function*(owner: Owner, row: AgentRow, requestId: string, list = false) {
         const draft = yield* sessions.get(row.pendingSessionId)
         const validUntil = DateTime.add(yield* DateTime.now, { days: SESSION_DAYS })
         const session = nameraSession(deployment, { ...draft, validUntil }, row.lane)
         yield* sessions.save(draft.id, { validUntil, permissionId: Session.getPermissionId(session) })
-        return yield* prepare(owner, row, { requestId, action: "lock", sessionId: draft.id, calls: lockCalls(session) })
+        const registry = deployment.erc8004?.identityRegistry
+        const listing = list && registry !== undefined ?
+          [registerCall(registry, registrationUriOf(config.apiOrigin, agentArtSeed(owner.account, row.lane)))] :
+          []
+        return yield* prepare(owner, row, {
+          requestId,
+          action: "lock",
+          sessionId: draft.id,
+          calls: [...lockCalls(session), ...listing]
+        })
       })
 
       // What an operation that landed (or not) does to the agent and its sessions.
@@ -299,8 +319,13 @@ export class AgentRequests extends Context.Service<AgentRequests, {
         // Refused before the agent is made, so a refusal leaves no draft behind.
         yield* installWithin(owner)
 
-        const row = yield* store.create(owner, { name: input.name, template: input.template, spec })
-        return yield* prepareLock(owner, row, input.requestId)
+        const row = yield* store.create(owner, {
+          name: input.name,
+          template: input.template,
+          spec,
+          copiedFrom: input.copiedFrom
+        })
+        return yield* prepareLock(owner, row, input.requestId, input.listOnErc8004 === true)
       })
 
       const lock = Effect.fn("AgentRequests.lock")(function*(owner: Owner, id: AgentId, requestId: string) {
@@ -477,7 +502,7 @@ export class AgentRequests extends Context.Service<AgentRequests, {
           )
         }
         const rows = yield* removable(owner)
-        if (rows.length === 0 && foreign.length === 0) return yield* new Conflict({ reason: "agentBusy" })
+        if (rows.length === 0 && foreign.length === 0) return yield* new Conflict({ reason: "nothingToRemove" })
 
         const calls = yield* Effect.forEach(
           rows,

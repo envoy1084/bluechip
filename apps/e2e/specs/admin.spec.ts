@@ -11,7 +11,7 @@ test.describe("the admin console", () => {
     await expect(page.getByRole("heading", { name: "Set up your admin passkey", level: 1 })).toBeVisible()
     await page.getByRole("button", { name: "Create passkey" }).click()
     await expect(page.getByRole("heading", { name: "Users", level: 1 })).toBeVisible()
-    await expect(page.getByRole("banner")).toContainText("Ada admin")
+    await expect(page.getByRole("complementary", { name: "Admin console" })).toContainText("Ada admin")
 
     await page.getByRole("button", { name: "Sign out" }).click()
     await expect(page.getByRole("heading", { name: "Sign in to the admin console", level: 1 })).toBeVisible()
@@ -49,6 +49,7 @@ test.describe("the admin console", () => {
     await expect(consolePage.getByRole("region", { name: "Their plan" }).getByRole("heading", { name: "Free" }))
       .toBeVisible()
 
+    await consolePage.getByRole("tab", { name: "Overrides" }).click()
     const form = consolePage.getByRole("form", { name: "Set an override" })
     await expect(form.getByRole("combobox", { name: "Entitlement" })).toHaveText("Agents")
     await form.getByRole("textbox", { name: "Value, in agents" }).fill("5")
@@ -74,10 +75,13 @@ test.describe("the admin console", () => {
     await found.getByRole("link").click()
 
     await expect(consolePage.getByRole("region", { name: "Their usage" })).toBeVisible()
+    await consolePage.getByRole("tab", { name: "Overrides" }).click()
     const form = consolePage.getByRole("form", { name: "Set an override" })
     await expect(form.getByRole("button", { name: "Set override" })).toBeDisabled()
     await expect(form.getByText("Support can look, not change")).toBeVisible()
-    await expect(consolePage.getByRole("navigation", { name: "Admin console" }).getByRole("link", { name: "Switches" }))
+    await expect(
+      consolePage.getByRole("complementary", { name: "Admin console" }).getByRole("link", { name: "Switches" })
+    )
       .toBeVisible()
     await consolePage.context().close()
   })

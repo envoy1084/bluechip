@@ -29,6 +29,7 @@ import { AgentPageContext } from "../components/detail/AgentPageContext.ts"
 const TABS = [
   { to: "/agents/$agentId", label: "Overview", exact: true },
   { to: "/agents/$agentId/automations", label: "Automations", exact: false },
+  { to: "/agents/$agentId/identity", label: "Identity", exact: false },
   { to: "/agents/$agentId/results", label: "Results", exact: false },
   { to: "/agents/$agentId/usage", label: "Usage", exact: false },
   { to: "/agents/$agentId/history", label: "History", exact: false }
@@ -36,7 +37,7 @@ const TABS = [
 
 /**
  * An agent's page: its alerts and header, then tabs for its overview (rules and trading), automations, results,
- * usage and history. Each tab is a route of its own, drawn in `children`, reading the agent from
+ * identity, results, usage and history. Each tab is a route of its own, drawn in `children`, reading the agent from
  * {@link AgentPageContext}; the way to ask about it comes from the assistant feature, so the route passes it in.
  */
 export function AgentScreen(
@@ -52,8 +53,10 @@ export function AgentScreen(
     <AppPage title="Agent" width="wide">
       {AsyncResult.isInitial(agent) ?
         (
+          // The header and tabs at their size: on a phone the header's butterfly sits above its name.
           <div aria-busy className="grid gap-4">
-            <SkeletonBlock className="h-[112px] w-full rounded-lg" />
+            <SkeletonBlock className="h-[233px] w-full rounded-lg sm:h-[112px]" />
+            <SkeletonBlock className="h-9 w-full max-w-[520px] rounded-[10px]" />
             <SkeletonBlock className="h-64 w-full rounded-lg" />
           </div>
         ) :
@@ -127,7 +130,7 @@ function AgentContent(
             </TabsNav>
           )}
         {/* Named for view transitions: a new tab changes this alone (styles.css). */}
-        <div className="grid min-w-0 [view-transition-name:agent-tab]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] [view-transition-name:agent-tab]">
           <AgentPageContext value={{ agent, usage, nameOf }}>{children}</AgentPageContext>
         </div>
       </div>

@@ -1,5 +1,5 @@
 /* A new agent's butterfly assembling from pixels, then two wing beats. Ported from the kit (KIT.motion.assemble). */
-import { butterflyPixels, hash } from "../../lib/butterfly.ts"
+import { butterflyPixels, hash } from "@bluechip/domain/art/Butterfly"
 import { clamp, outBack, smooth, TAU } from "../easing.ts"
 import { seededRandom } from "../random.ts"
 import { type OneShot, oneShot, type OneShotOptions } from "./canvas.ts"

@@ -1,28 +1,14 @@
 import type { Agent } from "@bluechip/domain/agents/Agent"
 import { TEMPLATES } from "@bluechip/domain/policies/Templates"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import type { AgentState } from "@bluechip/ui/bluechip/agent-status"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { AgentButterfly } from "../../../../components/AgentButterfly.tsx"
 import { AgentStatePill } from "../../../../components/AgentStatePill.tsx"
 import { isPausable } from "../../../../hooks/usePauseAll.ts"
 import { agentDot } from "../../../../lib/agentState.ts"
 import { usePauseAgent } from "../../hooks/usePauseAgent.ts"
-import { useTemplateLabel } from "../../hooks/useTemplateLabel.ts"
-import { dayLabel } from "../../model/fieldText.ts"
 import { isTemplateId } from "../../model/templateLabel.ts"
-
-/** "Rebalancer template, created 24 Aug, locked until 22 Feb"; "Custom, created 24 Aug" for one built from scratch. */
-const summary = (agent: Agent, templateLabel: string): string =>
-  [
-    agent.template === null ? templateLabel : `${templateLabel} template`,
-    `created ${dayLabel(agent.createdAt)}`,
-    agent.lockedUntil === null || agent.status === "removed" ?
-      null :
-      agent.status === "expired" ?
-      `ran out on ${dayLabel(agent.lockedUntil)}` :
-      `locked until ${dayLabel(agent.lockedUntil)}`
-  ].filter((part) => part !== null).join(", ")
 
 /**
  * Who the agent is and what it's doing (when done for today, why and until when; when paused, that it won't trade),
@@ -39,7 +25,6 @@ export function AgentHeader(
   }>
 ) {
   const { busy, failed, pause, resume } = usePauseAgent(agent)
-  const templateLabel = useTemplateLabel(agent)
   const promise = agent.status !== "removed" && agent.template !== null && isTemplateId(agent.template) ?
     TEMPLATES[agent.template].summary :
     null
@@ -51,7 +36,7 @@ export function AgentHeader(
 
   return (
     <section className="flex flex-wrap items-center gap-4 rounded-lg bg-white p-5 shadow-e2">
-      <AgentAvatar
+      <AgentButterfly
         agentId={agent.id}
         size="xl"
         {...(state === undefined ? {} : { status: agentDot(state) })}
@@ -63,7 +48,6 @@ export function AgentHeader(
           <h2 className="truncate text-[22px] font-semibold tracking-[-0.025em]">{agent.name}</h2>
           <AgentStatePill state={state} />
         </div>
-        <span className="text-label-sm text-pretty text-g-500">{summary(agent, templateLabel)}</span>
         {promise === null ? null : <span className="text-[13.5px] text-g-700">{promise}</span>}
         {state === "stopped" && limit !== null ? <span className="text-label-sm text-g-600">{limit}</span> : null}
         {agent.paused && !removed ?

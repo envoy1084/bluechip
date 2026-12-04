@@ -132,7 +132,7 @@ export function OutcomeSection() {
                     size="page"
                     media={
                       <ButterflyAssemble
-                        agentId="tech-picker"
+                        seed="tech-picker"
                         label="Tech picker's butterfly"
                         className="h-[132px] w-[180px]"
                       />

@@ -1,5 +1,5 @@
 import type { AuditEntry } from "@bluechip/domain/audit/Audit"
-import { AccountAvatar, AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { AccountAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { LogoMark } from "@bluechip/ui/bluechip/logo"
 import { TableCell } from "@bluechip/ui/components/table"
@@ -9,6 +9,7 @@ import { cn } from "@bluechip/ui/lib/cn"
 import { Link } from "@tanstack/react-router"
 import * as DateTime from "effect/DateTime"
 import { useState } from "react"
+import { AgentButterfly } from "../../../components/AgentButterfly.tsx"
 import { actorLabel, type AgentNames, describeAudit } from "../../../lib/auditText.ts"
 import {
   auditChanges,
@@ -41,7 +42,7 @@ function Who({ entry, name }: Readonly<{ entry: AuditEntry; name: string }>) {
       case "agent":
         return entry.actorId === null ?
           null :
-          <AgentAvatar agentId={entry.actorId} size="sm" className={avatarClassName} />
+          <AgentButterfly agentId={entry.actorId} size="sm" className={avatarClassName} />
       case "system":
       case "admin":
       case "support":

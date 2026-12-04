@@ -87,7 +87,7 @@ export function ChatDemo() {
       {at >= CARD_AT && (
         <div className="animate-slide-up pl-[38px] motion-reduce:animate-none">
           <AgentDraftCard
-            agentId="Weekly buyer"
+            seed="Weekly buyer"
             name="Weekly buyer"
             detail="Buys Microsoft every Monday"
             can={["Buy Microsoft", "Spend up to $50 a day"]}

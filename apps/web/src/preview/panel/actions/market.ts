@@ -126,6 +126,11 @@ export const setTicking = defineAction("market.ticking", (world, ticking) => {
 
 export const tickNow = defineAction("market.tick", (world) => tickPrices(world.market, Date.now()))
 
+/** How the trades you sign end from now on: filled, failed on Base, or stuck sending. */
+export const setSignedTrades = defineAction("market.signedTrades", (world, outcome) => {
+  world.market.signedTrades = outcome === "failed" || outcome === "stuck" ? outcome : "filled"
+})
+
 export const setCash = defineAction("market.cash", (world, level) => {
   const target = BigInt(Math.round(CASH[level as keyof typeof CASH] * 1_000_000))
   return moveCash(world, Number(target - world.market.cash) / 1_000_000, Date.now())
@@ -286,6 +291,7 @@ export const MARKET_ACTIONS = [
   setMissingPrice,
   setTicking,
   tickNow,
+  setSignedTrades,
   setCash,
   deposit,
   setHoldings,

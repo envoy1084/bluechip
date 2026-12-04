@@ -78,7 +78,7 @@ function WithdrawForm({ step, amount, onReview }: {
         <span className={addressProblem ? "text-caption text-loss" : "text-caption text-g-500"}>
           {addressProblem ?
             "That isn't a Base address: 0x and 40 letters or digits." :
-            "Only send to an address that accepts USDC on Base. Sends can't be undone."}
+            "Only send to addresses that take USDC on Base."}
         </span>
       </label>
       {step === "prepareFailed" && (

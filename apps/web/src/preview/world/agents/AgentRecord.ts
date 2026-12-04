@@ -64,6 +64,8 @@ export type SigningRequest =
     readonly id: SigningRequestId
     readonly requestId: string
     readonly agentIds: ReadonlyArray<AgentId>
+    /** The permission ids of the sessions bluechip didn't make, removed with the agents. */
+    readonly foreignIds: ReadonlyArray<string>
     readonly expiresAt: DateTime.Utc
   }
   | {

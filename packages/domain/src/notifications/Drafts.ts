@@ -316,8 +316,8 @@ const amountOf = (transfer: TransferFacts, stock: (symbol: StockSymbol) => strin
     `${formatShareCount(Number(transfer.amount) / 1e8)} of ${stock(transfer.asset)}`
 
 /**
- * Money that arrived (test money on paper, `paper`), or a withdrawal that landed or failed; `undefined` while a
- * withdrawal is on its way.
+ * Money that arrived (test money on paper, `paper`; from a sender's name on Base, `from`, when it has one), or a
+ * withdrawal that landed or failed; `undefined` while a withdrawal is on its way.
  *
  * @stability unstable
  * @category drafts
@@ -326,7 +326,7 @@ const amountOf = (transfer: TransferFacts, stock: (symbol: StockSymbol) => strin
 export const notificationOfTransfer = (
   transfer: TransferFacts,
   stock: (symbol: StockSymbol) => string,
-  options: { readonly paper?: boolean } = {}
+  options: { readonly paper?: boolean; readonly from?: string | null } = {}
 ): NotificationDraft | undefined => {
   if (transfer.status === "pending") return undefined
   const amount = amountOf(transfer, stock)
@@ -337,9 +337,10 @@ export const notificationOfTransfer = (
     dedupeKey: `${transfer.kind}:${transfer.id}:${transfer.status}`
   }
   if (transfer.kind === "deposit") {
+    const sender = options.from === undefined || options.from === null ? "" : `From ${options.from}. `
     const body = options.paper === true ?
-      "It's test money on paper, in your account and ready to trade." :
-      "It's in your account, ready to trade."
+      `${sender}It's test money on paper, in your account and ready to trade.` :
+      `${sender}It's in your account, ready to trade.`
     return { ...base, kind: "deposit", title: `${amount} arrived`, body }
   }
   return transfer.status === "confirmed" ?

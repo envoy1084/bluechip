@@ -1,6 +1,7 @@
 // The mock's `agents` group, answered from the preview's agents as the server's `Agents` and `AgentRequests` answer:
 // reads, pausing, and locks, changes, renewals, removals and updates to the latest rules engine prepared for Face ID, sent once confirmed, and landing a
 // moment later with `AgentChanged` events.
+import { checkHandle } from "@bluechip/chain/ens/Handle"
 import {
   type Agent,
   type AgentAction,
@@ -17,6 +18,8 @@ import { Conflict, InvalidSpec, NotFound } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { Payer } from "@bluechip/domain/gas/Gas"
 import type { AgentId, SigningRequestId } from "@bluechip/domain/Ids"
+import { agentLabel } from "@bluechip/domain/names/AgentName"
+import { NameRefused } from "@bluechip/domain/names/Name"
 import { checkSpec, complete } from "@bluechip/domain/policies/Catalog"
 import { TemplateId } from "@bluechip/domain/policies/Templates"
 import * as DateTime from "effect/DateTime"
@@ -149,8 +152,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
         id: request.id,
         options: ceremonyOptions(request.id),
         agents: request.agentIds.map((id) => toAgent(findAgent(preview.world.agents, id)!)),
-        // The preview's accounts hold only sessions bluechip made.
-        foreign: [],
+        foreign: preview.world.agents.foreign.filter((session) => request.foreignIds.includes(session.permissionId)),
         expiresAt: request.expiresAt
       })
 
@@ -251,9 +253,27 @@ export const AgentsHandlers = HttpApiBuilder.group(
             return yield* new NotFound({ resource: "template", id: payload.template })
           }
 
+          // A chosen label for its name, checked as the server would: a rule it breaks, or another agent's.
+          const names = preview.world.names
+          const chosen = payload.nameLabel === undefined || names.mine === null ? null : checkHandle(payload.nameLabel)
+          if (chosen !== null && chosen.problem !== null) {
+            return yield* new NameRefused({ reason: chosen.problem, nextChangeAt: null })
+          }
+          const chosenLabel = chosen === null || names.mine === null ? null : `${chosen.handle}.${names.mine.handle}`
+          if (chosenLabel !== null && [...names.agentLabels.values()].includes(chosenLabel)) {
+            return yield* new NameRefused({ reason: "taken", nextChangeAt: null })
+          }
+
           const now = yield* DateTime.now
           return change((slice) => {
             const id = nextId(slice.ids, "agent") as AgentId
+            // Named as its lock would name it: the chosen label, or one made from its name.
+            if (names.mine !== null) {
+              names.agentLabels.set(
+                id,
+                chosenLabel ?? agentLabel(payload.name, names.mine.handle, new Set(names.agentLabels.values()))
+              )
+            }
             // A new agent gets the account's next lane.
             const lanes = preview.world.market.lanes
             lanes.set(id, Math.max(0, ...lanes.values()) + 1)
@@ -372,7 +392,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
       resume: setPaused(false),
       pauseAll: setAllPaused(true),
       resumeAll: setAllPaused(false),
-      foreignSessions: () => Effect.succeed([]),
+      foreignSessions: () => Effect.sync(() => preview.world.agents.foreign),
       removeAll: ({ payload }) =>
         Effect.gen(function*() {
           const existing = preview.world.agents.requests.find((request) =>
@@ -380,7 +400,8 @@ export const AgentsHandlers = HttpApiBuilder.group(
           )
           if (existing?.kind === "agents") return toRemoval(existing)
           const records = removable()
-          if (records.length === 0) return yield* agentBusy()
+          const foreign = preview.world.agents.foreign
+          if (records.length === 0 && foreign.length === 0) return yield* new Conflict({ reason: "nothingToRemove" })
 
           const now = yield* DateTime.now
           return change((slice) => {
@@ -389,6 +410,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
               id: nextId(slice.ids, "signing") as SigningRequestId,
               requestId: payload.requestId,
               agentIds: records.map((record) => record.id),
+              foreignIds: foreign.map((session) => session.permissionId),
               expiresAt: expiresAt(now)
             }
             slice.requests.push(request)
@@ -411,6 +433,13 @@ export const AgentsHandlers = HttpApiBuilder.group(
             })
           })
           yield* Effect.forEach(records, (record) => landLater(record.id), { discard: true })
+          // Nothing on the live stream tells a session bluechip didn't make is gone: the app reads it on reconnecting.
+          yield* afterLanding(() => {
+            change((slice) => {
+              slice.foreign = slice.foreign.filter((session) => !request.foreignIds.includes(session.permissionId))
+            })
+            preview.bounce()
+          })
           return agents
         }),
       // Every active agent on an earlier rules engine (god mode puts them there), up to the most one update moves.

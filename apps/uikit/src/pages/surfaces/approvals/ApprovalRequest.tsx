@@ -66,7 +66,7 @@ export function ApprovalRequest(
   return (
     <section aria-label={title} className="grid gap-3.5 rounded-lg bg-white px-[18px] py-4 shadow-e2">
       <div className="flex items-center gap-3">
-        <AgentAvatar agentId={approval.agentId} size="lg" status="waiting" />
+        <AgentAvatar seed={approval.agentId} size="lg" status="waiting" />
         <b className="min-w-0 flex-1 text-[15px] font-semibold tracking-[-0.01em]">
           {title}
         </b>

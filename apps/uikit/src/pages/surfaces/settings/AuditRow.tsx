@@ -96,7 +96,7 @@ function Who({ entry }: { readonly entry: AuditEntry }) {
       {entry.who === "you" ?
         <AccountAvatar size="sm" label="" aria-hidden className={avatarClassName} /> :
         entry.who === "agent" ?
-        <AgentAvatar agentId="agt_01JDX4N7NIMBUS" size="sm" className={avatarClassName} /> :
+        <AgentAvatar seed="agt_01JDX4N7NIMBUS" size="sm" className={avatarClassName} /> :
         (
           <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white shadow-e1">
             <LogoMark size={12} aria-hidden />

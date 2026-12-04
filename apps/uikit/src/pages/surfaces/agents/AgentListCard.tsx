@@ -22,7 +22,7 @@ export function AgentListCard({ agent }: { readonly agent: ExampleAgent }) {
         className="grid gap-3 rounded-lg p-4 focus-visible:shadow-[0_0_0_2px_var(--color-blue)] focus-visible:outline-none"
       >
         <span className="flex items-center gap-3">
-          <AgentAvatar agentId={agent.id} size="md" status={AGENT_STATES[agent.state].dot} />
+          <AgentAvatar seed={agent.id} size="md" status={AGENT_STATES[agent.state].dot} />
           <span className="grid min-w-0 flex-1 gap-1">
             <span className="flex items-center justify-between gap-2">
               <b className="truncate text-[15px] font-semibold tracking-[-0.01em]">{agent.name}</b>

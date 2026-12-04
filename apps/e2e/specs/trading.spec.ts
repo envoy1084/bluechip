@@ -20,19 +20,6 @@ test.describe("buying on a stock's page", () => {
     await expect(box.getByRole("button", { name: "Buy with Face ID" })).toBeEnabled()
   })
 
-  test("the review shows bluechip's fee before Face ID: Free's rate, and what it takes", async ({ page, funded: _ }) => {
-    await page.goto("/stocks/MSTR")
-    const box = page.getByRole("form", { name: "Trade Strategy" })
-    await expect(box.getByText("$1,000.00 cash available")).toBeVisible()
-
-    await box.getByRole("textbox", { name: "Buy Strategy" }).fill("50")
-
-    await expect(box.getByRole("term").nth(6)).toHaveText("bluechip fee")
-    // $50 on Free's 0.30%, taken from the $50: $0.15.
-    await expect(box.getByRole("definition").nth(6)).toHaveText("0.30%, $0.15")
-    await expect(box.getByRole("button", { name: "Buy with Face ID" })).toBeEnabled()
-  })
-
   test("before an amount, the box shows the cash to spend and no hint", async ({ page, funded: _funded }) => {
     await page.goto("/stocks/MSTR")
     const box = page.getByRole("form", { name: "Trade Strategy" })

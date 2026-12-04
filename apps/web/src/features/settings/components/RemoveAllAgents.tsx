@@ -12,7 +12,7 @@ import { type Landing, SignedChangeDialog } from "../../../components/SignedChan
 import { passkeyProblem } from "../../../lib/passkeyProblem.ts"
 import { unavailableProblem } from "../../../lib/unavailableProblem.ts"
 import { foreignSessionsAtom, removeAllAgentsAtom } from "../atoms/settings.ts"
-import { removalAsk, removalRowText } from "../model/removalText.ts"
+import { removalAsk, removalConflictText, removalRowText } from "../model/removalText.ts"
 
 /** Agents with a session in force, which a removal revokes. */
 const removable = (agent: Agent) => agent.status === "active" || agent.status === "expired"
@@ -69,7 +69,7 @@ export function RemoveAllAgents(
         error instanceof Unavailable ?
           unavailableProblem(error) :
           error instanceof Conflict ?
-          "An agent has another change on its way. Try again once it lands." :
+          removalConflictText(error.reason) :
           passkeyProblem(error, "Nothing changed.").text,
         { cause: error }
       )

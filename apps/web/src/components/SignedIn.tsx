@@ -7,9 +7,10 @@ import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import { Navigate } from "@tanstack/react-router"
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { meAtom } from "../atoms/account.ts"
 import { accountView } from "../lib/accountView.ts"
+import { rememberReturnPath } from "../lib/returnPath.ts"
 
 /** A page of its own for when the account itself can't be shown: the logo, then what happened. */
 function Standalone({ children }: Readonly<{ children: ReactNode }>) {
@@ -19,6 +20,14 @@ function Standalone({ children }: Readonly<{ children: ReactNode }>) {
       <div className="w-full max-w-md">{children}</div>
     </main>
   )
+}
+
+/** Sends a signed-out visitor to the welcome page, keeping where they were to come back to once signed in. */
+function SignInFirst() {
+  // Read as it renders: `Navigate` (a child, whose effect runs first) moves the location before this one's effect.
+  const [from] = useState(() => `${window.location.pathname}${window.location.search}`)
+  useEffect(() => rememberReturnPath(from), [from])
+  return <Navigate to="/welcome" />
 }
 
 /**
@@ -60,7 +69,7 @@ export function SignedIn({ children }: Readonly<{ children: (me: Me) => ReactNod
     )
   }
 
-  if (view._tag === "signIn") return <Navigate to="/welcome" />
+  if (view._tag === "signIn") return <SignInFirst />
   // The whole page goes, so nothing behind it reads as a connection problem; signing in loads the app afresh, with
   // nothing of this session's left in memory.
   if (view._tag === "signInAgain") {

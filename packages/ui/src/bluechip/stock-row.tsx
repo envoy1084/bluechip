@@ -17,6 +17,18 @@ export interface StockRowProps extends Omit<useRender.ComponentProps<"a">, "chil
   readonly size?: "sm" | "md"
 }
 
+// The chip's column is as wide as the widest ticker's (GOOGL), so names line up down a list.
+const COLUMNS = {
+  sm: {
+    base: "grid-cols-[minmax(48px,auto)_minmax(0,1fr)_auto]",
+    withAside: "sm:grid-cols-[minmax(48px,auto)_minmax(0,1fr)_auto_auto]"
+  },
+  md: {
+    base: "grid-cols-[minmax(60px,auto)_minmax(0,1fr)_auto]",
+    withAside: "sm:grid-cols-[minmax(60px,auto)_minmax(0,1fr)_auto_auto]"
+  }
+} as const
+
 /**
  * One stock in a list, the same wherever stocks are listed (today's movers, the stocks list, what each stock added to
  * your results): its chip, its name with a line under it, and what matters at its end. Pass the router's link as
@@ -33,9 +45,8 @@ export function StockRow(
       "data-slot": "stock-row",
       className: cn(
         "grid items-center gap-3 border-b border-g-100 bg-white px-4 py-3 text-left last:border-b-0",
-        aside === undefined ?
-          "grid-cols-[auto_minmax(0,1fr)_auto]" :
-          "grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]",
+        COLUMNS[size].base,
+        aside === undefined ? null : COLUMNS[size].withAside,
         "transition-colors duration-fast ease-brand hover:bg-g-50",
         "focus-visible:shadow-[inset_0_0_0_2px_var(--color-blue)] focus-visible:outline-none",
         className

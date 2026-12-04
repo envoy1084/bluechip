@@ -3,6 +3,7 @@ import { SidebarAgents, SidebarPauseAll } from "../features/agents/components/Si
 import { FeedbackDialog } from "../features/feedback/components/FeedbackDialog.tsx"
 import { CashDialogs } from "../features/funding/components/CashDialogs.tsx"
 import { useApprovalCount } from "../features/intents/hooks/useApprovalCount.ts"
+import { NameDialogs } from "../features/names/components/NameDialogs.tsx"
 import { NotificationBell } from "../features/notifications/components/NotificationBell.tsx"
 import { AppLayout } from "../features/shell/screens/AppLayout.tsx"
 import { useDetectTimeZone } from "../hooks/useDetectTimeZone.ts"
@@ -29,6 +30,7 @@ function AppRoute() {
       dialogs={
         <>
           <CashDialogs />
+          <NameDialogs />
           <FeedbackDialog />
         </>
       }

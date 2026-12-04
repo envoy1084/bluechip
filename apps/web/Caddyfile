@@ -1,5 +1,6 @@
 # The web app in production: the static build only (prerendered public pages, the SPA shell for every other path). The
-# browser calls the server on its own domain (API_ORIGIN), so nothing here proxies. Traefik (Dokploy) terminates TLS in
+# browser calls the server on its own domain (API_ORIGIN); the only thing proxied is a profile's link preview, for the
+# bots that unfurl links. Traefik (Dokploy) terminates TLS in
 # front, so this listens on plain HTTP. Settings from the image's build args: SITE_NETWORK (VITE_NETWORK: every network
 # but `base` is kept out of search engines), API_ORIGIN (VITE_API_URL's origin) and POSTHOG_HOST.
 {
@@ -28,6 +29,19 @@
 		respond "ok" 200
 	}
 
+	# A profile's link preview: the bots that unfurl links read only the SPA shell, so their requests for an account's
+	# or an agent's profile get the server's page of Open Graph tags instead (`/share/u/<handle>`, `/share/agent/<label>`).
+	@unfurl {
+		path /u/* /agent/*
+		header_regexp User-Agent (?i)(twitterbot|facebookexternalhit|facebot|slackbot|discordbot|telegrambot|linkedinbot|whatsapp|skypeuripreview|redditbot|embedly|iframely|mastodon|bluesky|cardyb|pinterest|vkshare)
+	}
+	handle @unfurl {
+		rewrite * /share{uri}
+		reverse_proxy {$API_ORIGIN} {
+			header_up Host {upstream_hostport}
+		}
+	}
+
 	# Hashed build output: a missing chunk is a 404, never the shell (an old tab after a release reloads instead).
 	handle /assets/* {
 		root * /srv
@@ -41,15 +55,15 @@
 		root * /srv
 		encode zstd gzip
 
-		# The app's own code only: TanStack's inline hydration scripts and inline styles (motion, Base UI), the
-		# server on its own domain (API_ORIGIN: the API, its live stream, the chain through /api/rpc and telemetry
-		# through /api/sync), and PostHog through its own reverse proxy (POSTHOG_HOST, from the VITE_POSTHOG_HOST
-		# build arg), which also serves its scripts. Base Account (Coinbase's wallet SDK) talks to Coinbase from the
-		# page and opens its keys in a popup. Images come from the app itself (its logos are inline SVG, a QR code a data
-		# URL), PostHog and Coinbase only: an image from anywhere else would be fetched with no click, so text the
-		# assistant was fed couldn't send what's on the page away in an image's address.
+		# The app's own code only: TanStack's inline hydration scripts and inline styles (motion, Base UI), the server on
+		# its own domain (API_ORIGIN: the API, its live stream, the chain through /api/rpc and telemetry through
+		# /api/sync), and PostHog through its own reverse proxy (POSTHOG_HOST, from the VITE_POSTHOG_HOST build arg), which
+		# also serves its scripts. Base Account (Coinbase's wallet SDK) talks to Coinbase from the page and opens its keys
+		# in a popup. Images come from the app itself (its logos are inline SVG, a QR code a data URL), the server's art
+		# (names' butterflies and headers), PostHog and Coinbase only: an image from anywhere else would be fetched with no
+		# click, so text the assistant was fed couldn't send what's on the page away in an image's address.
 		header {
-			Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' {$POSTHOG_HOST:}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$POSTHOG_HOST:} https://*.coinbase.com; font-src 'self' data:; connect-src 'self' {$API_ORIGIN:} {$POSTHOG_HOST:} https://*.coinbase.com wss://*.coinbase.com; frame-src https://*.coinbase.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' {$POSTHOG_HOST:}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$API_ORIGIN:} {$POSTHOG_HOST:} https://*.coinbase.com; font-src 'self' data:; connect-src 'self' {$API_ORIGIN:} {$POSTHOG_HOST:} https://*.coinbase.com wss://*.coinbase.com; frame-src https://*.coinbase.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 			Cross-Origin-Opener-Policy "same-origin-allow-popups"
 			X-Frame-Options "DENY"
 			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"

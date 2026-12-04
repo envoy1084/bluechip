@@ -95,7 +95,7 @@ export function ContributionsCard() {
               href="#by-stock-and-agent"
               className="flex items-center gap-3 px-4 py-3 transition-colors duration-fast ease-brand hover:bg-g-50 focus-visible:shadow-[inset_0_0_0_2px_var(--color-blue)] focus-visible:outline-none"
             >
-              <AgentAvatar agentId={line.id} size="sm" />
+              <AgentAvatar seed={line.id} size="sm" />
               <span className="grid min-w-0 flex-1 gap-px">
                 <b className="truncate text-body-sm font-[550]">{line.name}</b>
                 <span className="text-label-sm text-g-500 tabular-nums">{line.detail}</span>

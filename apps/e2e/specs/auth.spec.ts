@@ -48,9 +48,28 @@ test.describe("sign up", () => {
     await expect(page.getByRole("radio", { name: /Outside the United States/ })).toBeChecked()
     await expect(page.getByText("You can use bluechip.")).toBeVisible()
     await page.getByRole("button", { name: "Continue" }).click()
+    await expect(page.getByRole("heading", { name: "Pick your name", level: 1 })).toBeVisible()
+    await page.getByRole("button", { name: "Skip for now" }).click()
     await expect(page.getByRole("heading", { name: "Add cash", level: 1 })).toBeVisible()
     await page.getByRole("button", { name: "Go to home" }).click()
     await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible()
+  })
+
+  test("a name claimed at sign-up is the account's, shown in Settings", async ({ page }) => {
+    const handle = `signup${crypto.randomUUID().slice(0, 8)}`
+    await page.goto("/welcome")
+    await page.getByRole("button", { name: "Create account with Face ID" }).click()
+    await page.getByRole("button", { name: "Continue" }).click()
+    await expect(page.getByText("You can use bluechip.")).toBeVisible()
+    await page.getByRole("button", { name: "Continue" }).click()
+
+    await page.getByRole("textbox", { name: "Your name" }).fill(handle)
+    await expect(page.getByText("It's available")).toBeVisible()
+    await page.getByRole("button", { name: "Claim" }).click()
+    await expect(page.getByRole("heading", { name: "Add cash", level: 1 })).toBeVisible()
+    await page.goto("/settings")
+
+    await expect(page.getByText(`${handle}.bchip.eth`).first()).toBeVisible()
   })
 
   test("a person in the US can't continue", async ({ page }) => {
@@ -89,7 +108,7 @@ test.describe("sign up", () => {
 
     await page.getByRole("button", { name: "Create account with Face ID" }).click()
 
-    await expect(page.getByText("Your passkey wasn't created")).toBeVisible()
+    await expect(page.getByText(/^You cancelled Face ID\./)).toBeVisible()
     expect(await authenticator.credentials()).toHaveLength(0)
   })
 })

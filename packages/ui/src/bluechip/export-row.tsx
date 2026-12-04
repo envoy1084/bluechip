@@ -51,7 +51,7 @@ export interface ExportRowReadyProps extends Omit<ComponentProps<"div">, "childr
   readonly href?: string
   /** The day its link runs out, in the reader's time: "7 December". */
   readonly expiresOn?: string
-  /** The way to ask again, when it failed. */
+  /** The way to ask again, when it failed or its link ran out. */
   readonly onRetry?: () => void
 }
 
@@ -158,7 +158,12 @@ export function ExportRow(props: ExportRowProps) {
           </span>
         ) :
         href === undefined ?
-        <StatusPill tone="neutral">Link ran out</StatusPill> :
+        (
+          <span className="flex items-center gap-2">
+            <StatusPill tone="neutral">Link ran out</StatusPill>
+            {onRetry === undefined ? null : <Button variant="secondary" size="sm" onClick={onRetry}>Ask again</Button>}
+          </span>
+        ) :
         (
           <ButtonLink variant="secondary" size="sm" href={href} download aria-label={`Download ${title}, ${file}`}>
             <Icon name="download" size={14} />Download

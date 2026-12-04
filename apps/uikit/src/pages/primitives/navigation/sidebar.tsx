@@ -74,7 +74,7 @@ export function SidebarSection() {
                         tooltip={agent.name}
                         onClick={() => setCurrent(agent.name)}
                       >
-                        <AgentAvatar agentId={agent.id} size="sm" />
+                        <AgentAvatar seed={agent.id} size="sm" />
                         <span>{agent.name}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

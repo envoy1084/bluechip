@@ -193,7 +193,6 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Holding detail",
           "Trade box",
           "Order preview",
-          "bluechip fee",
           "Trade progress",
           "Trade receipt"
         ]
@@ -208,7 +207,14 @@ export const KIT: ReadonlyArray<KitGroup> = [
         to: "/surfaces/funding",
         label: "Funding",
         icon: "bank",
-        components: ["Deposit card", "Add cash dialog", "Withdraw flow", "Money input", "Address chip"]
+        components: [
+          "Deposit card",
+          "Add cash dialog",
+          "Withdraw flow",
+          "Money input",
+          "Address chip",
+          "Recipient field"
+        ]
       }
     ]
   },
@@ -223,6 +229,15 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Agent card",
           "Agent status",
           "Agent header",
+          "Agent name",
+          "Profile header",
+          "Chain check",
+          "Agent rules",
+          "Copy banner",
+          "Public switch",
+          "ERC-8004 row",
+          "ERC-8004 option",
+          "ERC-8004 listing",
           "Trade with this agent",
           "Trades in line",
           "Today's usage",
@@ -289,6 +304,11 @@ export const KIT: ReadonlyArray<KitGroup> = [
         icon: "settings",
         components: [
           "Settings section",
+          "Name field",
+          "Name preview",
+          "Name avatar",
+          "ENS name",
+          "Name badge",
           "Gas mode picker",
           "Plan options",
           "Plan and usage",
@@ -297,7 +317,9 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Audit log",
           "Danger zone",
           "Export row",
-          "Switch banner"
+          "Switch banner",
+          "Profile holdings",
+          "Profile agents"
         ]
       },
       {

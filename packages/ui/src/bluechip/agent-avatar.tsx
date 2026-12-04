@@ -43,8 +43,11 @@ const DOT_SIZE = {
 export interface AgentAvatarProps
   extends Omit<ComponentProps<"span">, "children">, VariantProps<typeof agentAvatarVariants>
 {
-  /** The agent's id or name: the same id always hatches the same butterfly. */
-  readonly agentId: string
+  /**
+   * The butterfly's seed: an agent's is `agentArtSeed(account, lane)` (`@bluechip/domain/art/Art`), the same one its
+   * name's avatar is drawn from, so the same seed always hatches the same butterfly.
+   */
+  readonly seed: string
   /** A status dot in the corner. Name the status in text nearby; the dot is decorative. */
   readonly status?: AgentStatus
   /** A removed agent: the butterfly is greyed out. */
@@ -54,11 +57,11 @@ export interface AgentAvatarProps
 }
 
 /** An agent's pixel butterfly on a raised tile, sized sm 26, md 34, lg 44, xl 72 px. */
-export function AgentAvatar({ agentId, size, status, removed = false, label, className, ...props }: AgentAvatarProps) {
+export function AgentAvatar({ seed, size, status, removed = false, label, className, ...props }: AgentAvatarProps) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    if (ref.current) paintButterfly(ref.current, agentId)
-  }, [agentId])
+    if (ref.current) paintButterfly(ref.current, seed)
+  }, [seed])
   return (
     <span
       data-slot="agent-avatar"

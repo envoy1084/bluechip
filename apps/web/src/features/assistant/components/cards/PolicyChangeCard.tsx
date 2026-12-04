@@ -11,6 +11,7 @@ import { useAtomSet } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
 import * as Result from "effect/Result"
 import { useState } from "react"
+import { useAgentSeed } from "../../../../hooks/useAgentSeed.ts"
 import { useAgentState } from "../../../../hooks/useAgentState.ts"
 import { useStockLookup } from "../../../../hooks/useStockLookup.ts"
 import { ruleChanges } from "../../../../lib/ruleChanges.ts"
@@ -44,6 +45,7 @@ const ACTION: Readonly<
  * prepared again when you approve. A draft's removal needs no Face ID, so the card only says it happened.
  */
 export function PolicyChangeCard({ card }: Readonly<{ card: PolicyChange }>) {
+  const { seedOf } = useAgentSeed()
   const agent = useLiveAgent(card.agent)
   const standing = useAgentState(agent)
   const change = useAtomSet(changeAgentAtom(card.agent.id), { mode: "promise" })
@@ -60,7 +62,7 @@ export function PolicyChangeCard({ card }: Readonly<{ card: PolicyChange }>) {
     return (
       <PolicyChangeView
         action="remove"
-        agentId={agent.id}
+        seed={seedOf(agent.id)}
         name={agent.name}
         note=""
         state="Done"
@@ -120,7 +122,7 @@ export function PolicyChangeCard({ card }: Readonly<{ card: PolicyChange }>) {
   return (
     <PolicyChangeView
       action={card.action}
-      agentId={agent.id}
+      seed={seedOf(agent.id)}
       name={agent.name}
       note={note}
       changes={card.changes === null ? [] : ruleChanges(card.agent.spec, locking, card.changes, nameOf)}

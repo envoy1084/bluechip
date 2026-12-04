@@ -3,7 +3,9 @@ import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
+import { useAtomSet } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
+import { nameDialogAtom } from "../../../atoms/nameDialog.ts"
 import type { Need, Tone } from "../model/needs/need.ts"
 
 const ICONS: Readonly<Record<string, IconName>> = {
@@ -14,7 +16,8 @@ const ICONS: Readonly<Record<string, IconName>> = {
   endingSoon: "timer",
   drafts: "unlock",
   idleCash: "cash",
-  recoveryKey: "key"
+  recoveryKey: "key",
+  claimName: "user"
 }
 
 const TONES: Readonly<Record<Tone, string>> = {
@@ -25,6 +28,7 @@ const TONES: Readonly<Record<Tone, string>> = {
 
 function NeedButton({ need, onReviewApprovals }: Readonly<{ need: Need; onReviewApprovals: () => void }>) {
   const label = need.actionLabel
+  const openName = useAtomSet(nameDialogAtom)
   const variant = need.tone === "info" ? "ghost" : "secondary"
   const { action } = need
 
@@ -59,6 +63,12 @@ function NeedButton({ need, onReviewApprovals }: Readonly<{ need: Need; onReview
       )
     case "automations":
       return <ButtonLink variant={variant} size="sm" render={<Link to="/automations" />}>{label}</ButtonLink>
+    case "name":
+      return (
+        <Button variant={variant} size="sm" onClick={() => openName(true)}>
+          {label}
+        </Button>
+      )
   }
 }
 
@@ -86,7 +96,7 @@ export function NeedsYou(
             key={need.key}
             className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-g-100 px-4 py-3.5 last:border-b-0 motion-safe:animate-fade-in"
           >
-            <span className="flex min-w-0 flex-[1_1_240px] items-start gap-3">
+            <span className="flex min-w-0 flex-[1_1_260px] items-start gap-3">
               <span
                 aria-hidden
                 className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-[10px]", TONES[need.tone])}

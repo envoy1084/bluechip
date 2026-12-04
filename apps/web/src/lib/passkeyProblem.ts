@@ -4,6 +4,8 @@
 /** Why Face ID didn't finish, in words; `cancelled` when you closed the prompt, which isn't a problem to show in red. */
 export interface PasskeyProblem {
   readonly cancelled: boolean
+  /** Whether the browser said why: cancelled, no passkeys here, the wrong address, or an unusable passkey. */
+  readonly known: boolean
   readonly text: string
 }
 
@@ -26,21 +28,30 @@ const namesOf = (error: unknown): Array<string> => {
 export const passkeyProblem = (error: unknown, nothing = "Nothing was sent."): PasskeyProblem => {
   const names = namesOf(error)
   if (names.includes("NotAllowedError") || names.includes("AbortError")) {
-    return { cancelled: true, text: `You cancelled Face ID. ${nothing}` }
+    return { cancelled: true, known: true, text: `You cancelled Face ID. ${nothing}` }
   }
   if (names.includes("NotSupportedError")) {
-    return { cancelled: false, text: `This browser can't use passkeys. Try Safari or Chrome on your phone. ${nothing}` }
+    return {
+      cancelled: false,
+      known: true,
+      text: `This browser can't use passkeys. Try Safari or Chrome on your phone. ${nothing}`
+    }
   }
   if (names.includes("SecurityError")) {
     return {
       cancelled: false,
+      known: true,
       text: `Passkeys don't work on this address. Open bluechip from its usual link. ${nothing}`
     }
   }
   if (names.includes("InvalidStateError")) {
-    return { cancelled: false, text: `This passkey can't be used here. Try one of your other devices. ${nothing}` }
+    return {
+      cancelled: false,
+      known: true,
+      text: `This passkey can't be used here. Try one of your other devices. ${nothing}`
+    }
   }
-  return { cancelled: false, text: `Face ID didn't finish, or the request couldn't be sent. ${nothing}` }
+  return { cancelled: false, known: false, text: `Face ID didn't finish, or the request couldn't be sent. ${nothing}` }
 }
 
 /** Why a passkey prompt failed, as analytics counts it (`passkey_prompt_failed`). */

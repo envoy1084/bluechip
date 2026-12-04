@@ -7,9 +7,11 @@ import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { signInAtom } from "../atoms/account.ts"
 import { passkeyProblem } from "../lib/passkeyProblem.ts"
+import { takeReturnPath } from "../lib/returnPath.ts"
 
 /**
- * The one way to sign in: "Sign in with passkey", then home (or eligibility, until it is answered), or `onSignedIn`
+ * The one way to sign in: "Sign in with passkey", then the page a signed-out visit was sent away from, else home (or
+ * eligibility, until it is answered), or `onSignedIn`
  * where the page carries on by itself. A cancelled Face ID is a quiet note, not an error.
  */
 export function PasskeySignIn(
@@ -22,15 +24,23 @@ export function PasskeySignIn(
   const signIn = useAtomSet(signInAtom, { mode: "promise" })
   const navigate = useNavigate()
   const [state, setState] = useState<"idle" | "waiting" | "failed" | "cancelled">("idle")
+  // What the browser said, when it named why (no passkeys in this browser, the wrong address, an unusable passkey).
+  const [reason, setReason] = useState<string | null>(null)
 
   const start = () => {
     setState("waiting")
     signIn().then(
       (me) => {
         if (onSignedIn !== undefined) return onSignedIn(me)
-        void navigate({ to: me.user.eligibility === "outsideUs" ? "/home" : "/welcome/eligibility" })
+        if (me.user.eligibility !== "outsideUs") return void navigate({ to: "/welcome/eligibility" })
+        const back = takeReturnPath()
+        void (back === null ? navigate({ to: "/home" }) : navigate({ href: back }))
       },
-      (error: unknown) => setState(passkeyProblem(error).cancelled ? "cancelled" : "failed")
+      (error: unknown) => {
+        const problem = passkeyProblem(error, "")
+        setReason(problem.known && !problem.cancelled ? problem.text.trim() : null)
+        setState(problem.cancelled ? "cancelled" : "failed")
+      }
     )
   }
 
@@ -44,7 +54,9 @@ export function PasskeySignIn(
         (
           <Alert variant="warning" className="w-full text-left">
             <AlertTitle>We couldn't sign you in</AlertTitle>
-            <AlertDescription>Try again, or create an account if this device has no bluechip passkey.</AlertDescription>
+            <AlertDescription>
+              {reason ?? "Try again, or create an account if this device has no bluechip passkey."}
+            </AlertDescription>
           </Alert>
         ) :
         state === "cancelled" ?

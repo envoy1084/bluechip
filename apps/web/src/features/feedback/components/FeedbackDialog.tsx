@@ -89,7 +89,7 @@ function FeedbackForm({ asked, onSent }: Readonly<{ asked: FeedbackAsked; onSent
       <DialogHeader>
         <DialogTitle>{asked.rating === "down" ? "What went wrong?" : "Send feedback"}</DialogTitle>
         <DialogDescription>
-          bluechip's team reads every message. It goes with the page you're on, so we can see what you saw.
+          bluechip's team reads every message.
         </DialogDescription>
       </DialogHeader>
       <DialogBody className="grid gap-4">

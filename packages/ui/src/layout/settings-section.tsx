@@ -59,7 +59,7 @@ export function SettingsRow(
               <Icon name={icon} size={18} />
             </span>
           )}
-        <div className="grid min-w-0 gap-0.5">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0.5">
           <b className="inline-flex items-center gap-2 text-sm font-semibold">{title}</b>
           {description === undefined ? null : <span className="text-[13px] text-g-500">{description}</span>}
         </div>

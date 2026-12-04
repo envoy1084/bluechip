@@ -72,6 +72,14 @@ import { Memories } from "../modules/memory/Memories.ts"
 import { MemoryExtractor } from "../modules/memory/MemoryExtractor.ts"
 import { Recall } from "../modules/memory/Recall.ts"
 import { RecallIndex } from "../modules/memory/RecallIndex.ts"
+import { AccountProfiles } from "../modules/names/AccountProfiles.ts"
+import { AgentNames } from "../modules/names/AgentNames.ts"
+import { EnsLookup } from "../modules/names/EnsLookup.ts"
+import { EnsNames } from "../modules/names/EnsNames.ts"
+import { Erc8004Listings } from "../modules/names/Erc8004Listings.ts"
+import { NameRegistry } from "../modules/names/NameRegistry.ts"
+import { Names } from "../modules/names/Names.ts"
+import { PrimaryNames } from "../modules/names/PrimaryNames.ts"
 import { Deliveries } from "../modules/notifications/Deliveries.ts"
 import { Notifications } from "../modules/notifications/Notifications.ts"
 import { Notifiers } from "../modules/notifications/Notifiers.ts"
@@ -143,12 +151,15 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
   Layer.provideMerge(Conversations.layer),
   Layer.provideMerge(Layer.mergeAll(Cards.layer, Budgets.layer)),
   Layer.provideMerge(Layer.mergeAll(Intents.layer, Memories.layer, Automations.layer, RecoveryKeys.layer, Drift.layer)),
-  Layer.provideMerge(Layer.mergeAll(Recoveries.layer, AgentUpgrades.layer)),
+  Layer.provideMerge(Layer.mergeAll(Recoveries.layer, AgentUpgrades.layer, PrimaryNames.layer, Erc8004Listings.layer)),
+  Layer.provideMerge(AccountProfiles.layer),
   Layer.provideMerge(
     Layer.mergeAll(
       Trades.layer,
       Withdrawals.layer,
       Payments.layer,
+      Names.layer,
+      AgentNames.layer,
       Agents.layer,
       AgentRequests.layer,
       Passkeys.layer,
@@ -182,7 +193,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Stocks.layer,
       PortfolioSnapshots.layer,
       ChannelLinks.layer,
-      Ledger.layer
+      Ledger.layer,
+      EnsNames.layer
     )
   ),
   Layer.provideMerge(
@@ -201,7 +213,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Recall.layer,
       Knowledge.layer,
       Faucet.layer,
-      GasBilling.layer
+      GasBilling.layer,
+      EnsLookup.layer
     )
   ),
   Layer.provideMerge(
@@ -232,6 +245,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       ChainFacts.layer,
       Entitlements.layer,
       AdminAuth.layer,
+      NameRegistry.layer,
       NetworkLive
     )
   )

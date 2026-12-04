@@ -5,8 +5,8 @@ import { ChatCard, ChatCardHeadline, ChatCardProblem, ChatCardRules, type ChatCa
 export interface AgentDraftCardProps {
   /** The card's tag: "Draft agent" until it's locked, then "New agent". */
   readonly tag?: string
-  /** The draft's id: its butterfly is the one it keeps. */
-  readonly agentId: string
+  /** The agent's butterfly seed (`agentArtSeed`): the butterfly it keeps. */
+  readonly seed: string
   readonly name: string
   /** One line under the name: "Runs for 90 days once locked. Pause it any time." */
   readonly detail: ReactNode
@@ -37,7 +37,7 @@ export interface AgentDraftCardProps {
 export function AgentDraftCard(
   {
     tag = "Draft agent",
-    agentId,
+    seed,
     name,
     detail,
     can,
@@ -57,7 +57,7 @@ export function AgentDraftCard(
     <ChatCard tag={tag} icon="agent" state={state} tone={tone} footer={footer} className={className}>
       {children ?? (
         <>
-          <ChatCardHeadline media={<AgentAvatar agentId={agentId} size="lg" />} title={name} detail={detail} />
+          <ChatCardHeadline media={<AgentAvatar seed={seed} size="lg" />} title={name} detail={detail} />
           {/* The glance lists every rule once, as the agent's page does; the sentences stand in only without one. */}
           {glance ?? <ChatCardRules can={can} never={never} />}
           {worstCase}

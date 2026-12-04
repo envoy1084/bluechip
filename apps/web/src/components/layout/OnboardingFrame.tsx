@@ -5,11 +5,12 @@ import { Link } from "@tanstack/react-router"
 import { type ReactNode, useEffect } from "react"
 import { track } from "../../lib/analytics.ts"
 
-const STEPS = ["Account", "Eligibility", "Add cash"] as const
+const STEPS = ["Account", "Eligibility", "Name", "Add cash"] as const
 
 const STEP_EVENTS: Readonly<Record<OnboardingStep, string>> = {
   Account: "account",
   Eligibility: "eligibility",
+  Name: "name",
   "Add cash": "add_cash"
 }
 

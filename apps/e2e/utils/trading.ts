@@ -61,7 +61,7 @@ export const withdraw = async (page: Page, dollars: number, to: string) => {
 
   const dialog = page.getByRole("dialog", { name: "Withdraw cash" })
   await dialog.getByRole("textbox", { name: "Amount" }).fill(String(dollars))
-  await dialog.getByRole("textbox", { name: /^To this address on Base/ }).fill(to)
+  await dialog.getByRole("textbox", { name: /^To an address or a name on Base/ }).fill(to)
   await dialog.getByRole("button", { name: "Review withdrawal" }).click()
   await dialog.getByRole("button", { name: "Withdraw with Face ID" }).click()
   // "Done" replaces "Close" once Base confirms it.

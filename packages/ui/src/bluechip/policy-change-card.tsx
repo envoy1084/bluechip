@@ -55,7 +55,8 @@ const fieldText = ({ after, before, label }: PolicyFieldChange): string =>
 
 export interface PolicyChangeCardProps {
   readonly action: PolicyChangeAction
-  readonly agentId: string
+  /** The agent's butterfly seed (`agentArtSeed`). */
+  readonly seed: string
   readonly name: string
   /** What signing does: "Locks the same rules with a new key for 90 more days." */
   readonly note: ReactNode
@@ -81,7 +82,7 @@ export interface PolicyChangeCardProps {
 export function PolicyChangeCard(
   {
     action,
-    agentId,
+    seed,
     name,
     note,
     changes = NO_CHANGES,
@@ -106,7 +107,7 @@ export function PolicyChangeCard(
     >
       {children ?? (
         <>
-          <ChatCardHeadline media={<AgentAvatar agentId={agentId} />} title={name} detail={note} />
+          <ChatCardHeadline media={<AgentAvatar seed={seed} />} title={name} detail={note} />
           {changes.length === 0 ? null : (
             <ul className="grid divide-y divide-g-100 rounded-[12px] px-3 surface-well">
               {changes.map(({ change, fields = [], title }) => (

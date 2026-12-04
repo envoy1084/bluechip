@@ -257,7 +257,17 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("recovery_started", { by: Schema.Literals(["device", "telegram", "guard"]) }),
   Schema.TaggedStruct("recovery_cancelled", { by: Schema.Literals(["device", "telegram", "guard"]) }),
   Schema.TaggedStruct("recovery_completed", { by: Schema.Literals(["device", "telegram", "guard"]) }),
-  Schema.TaggedStruct("device_signed_out", { scope: Schema.Literals(["one", "others"]) })
+  Schema.TaggedStruct("device_signed_out", { scope: Schema.Literals(["one", "others"]) }),
+
+  // Names under bchip.eth (never the handle: it's a name)
+  Schema.TaggedStruct("name_claimed", {}),
+  Schema.TaggedStruct("name_changed", {}),
+  Schema.TaggedStruct("name_released", {}),
+  Schema.TaggedStruct("name_on_base", {}),
+  Schema.TaggedStruct("profile_published", { public: Schema.Boolean, allocation: Schema.Boolean }),
+  Schema.TaggedStruct("agent_made_public", { public: Schema.Boolean }),
+  Schema.TaggedStruct("agent_copied", {}),
+  Schema.TaggedStruct("agent_listed", { at_lock: Schema.Boolean })
 ] as const
 
 /**

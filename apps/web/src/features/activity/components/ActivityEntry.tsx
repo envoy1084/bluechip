@@ -8,6 +8,7 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney, formatShareCount, formatTime } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
 import { TradeRow } from "../../../components/TradeRow.tsx"
+import { TransferCounterparty } from "../../../components/TransferCounterparty.tsx"
 import { WhoChip } from "../../../components/WhoChip.tsx"
 import {
   activityAt,
@@ -17,6 +18,7 @@ import {
   activityTitle,
   fairPriceText
 } from "../../../lib/activityText.ts"
+import { counterpartyOf } from "../../../lib/addressNames.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../lib/amounts.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 
@@ -60,10 +62,12 @@ function Facts({ trade }: Readonly<{ trade: Trade }>) {
  * filled trade's facts, or calmly, what went wrong and that nothing moved.
  */
 export function ActivityEntry(
-  { item, names, agentName, onOpen }: Readonly<{
+  { item, names, agentName, addressName, onOpen }: Readonly<{
     item: ActivityItem
     names: ReadonlyMap<StockSymbol, string>
     agentName: (id: AgentId) => string | undefined
+    /** A transfer counterparty's name, when Base shows one. */
+    addressName?: (address: string) => string | null
     onOpen: (row: HTMLElement) => void
   }>
 ) {
@@ -72,6 +76,10 @@ export function ActivityEntry(
   const at = DateTime.toDateUtc(activityAt(item))
   const failed = status.tone === "negative"
   const trade = item._tag === "Trade" ? item.trade : null
+  const counterparty = item._tag === "Withdrawal" ? addressName?.(counterpartyOf(item.transfer)) ?? null : null
+  const detail = item._tag === "Withdrawal" && counterparty !== null ?
+    <TransferCounterparty transfer={item.transfer} name={counterparty} /> :
+    activityDetail(item)
 
   return (
     <TradeRow
@@ -93,7 +101,9 @@ export function ActivityEntry(
                   { _tag: "agent", id: trade.agentId, name: agentName(trade.agentId) }}
               />
             )}
-            {failed || trade?.status === "filled" ? null : <span className="min-w-0">{activityDetail(item)}</span>}
+            {failed || trade?.status === "filled"
+              ? null
+              : <span className="min-w-0">{detail}</span>}
           </span>
         )}
 

@@ -12,23 +12,30 @@ import { OnboardingFrame, OnboardingTitle } from "../../../components/layout/Onb
 import { PasskeySignIn } from "../../../components/PasskeySignIn.tsx"
 import { SignedInRedirect } from "../../../components/SignedInRedirect.tsx"
 import { track } from "../../../lib/analytics.ts"
+import { type PasskeyProblem, passkeyProblem } from "../../../lib/passkeyProblem.ts"
 import { signUpAtom } from "../atoms/auth.ts"
 
 type Phase =
-  | { readonly _tag: "Start"; readonly creating: boolean; readonly failed: boolean }
+  | {
+    readonly _tag: "Start"
+    readonly creating: boolean
+    /** Why the passkey wasn't created: a cancelled Face ID is a quiet note, anything else a warning. */
+    readonly failed: PasskeyProblem | null
+  }
   | { readonly _tag: "Created"; readonly me: Me }
 
 export function WelcomeScreen() {
   const signUp = useAtomSet(signUpAtom, { mode: "promise" })
   const navigate = useNavigate()
-  const [phase, setPhase] = useState<Phase>({ _tag: "Start", creating: false, failed: false })
+  const [phase, setPhase] = useState<Phase>({ _tag: "Start", creating: false, failed: null })
 
   const create = () => {
-    setPhase({ _tag: "Start", creating: true, failed: false })
+    setPhase({ _tag: "Start", creating: true, failed: null })
     track({ _tag: "signup_started" })
     signUp(undefined).then(
       (me) => setPhase({ _tag: "Created", me }),
-      () => setPhase({ _tag: "Start", creating: false, failed: true })
+      (error: unknown) =>
+        setPhase({ _tag: "Start", creating: false, failed: passkeyProblem(error, "Nothing was saved.") })
     )
   }
 
@@ -40,14 +47,18 @@ export function WelcomeScreen() {
           <Halftone scene="logo" className="size-full" />
         </div>
         <OnboardingTitle title="Let agents invest for you, inside your limits" />
-        {phase.failed ?
+        {phase.failed === null ?
+          null :
+          phase.failed.cancelled ?
+          <output className="block text-label-sm text-g-600">{phase.failed.text} Try again when you're ready.</output> :
           (
             <Alert variant="warning" className="w-full text-left">
               <AlertTitle>Your passkey wasn't created</AlertTitle>
-              <AlertDescription>Nothing was saved. Try again when you're ready.</AlertDescription>
+              <AlertDescription>
+                {phase.failed.known ? phase.failed.text : "Nothing was saved. Try again when you're ready."}
+              </AlertDescription>
             </Alert>
-          ) :
-          null}
+          )}
         <div className="mt-2.5 grid w-full gap-2.5">
           <Button size="lg" className="w-full" loading={phase.creating} onClick={create}>
             <Icon name="face-id" size={18} />Create account with Face ID

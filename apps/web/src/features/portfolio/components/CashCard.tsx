@@ -36,7 +36,7 @@ export function CashCard({ cash }: Readonly<{ cash: bigint }>) {
             onClick={() =>
               openCash("withdraw")}
           >
-            <Icon name="face-id" size={14} />Withdraw
+            <Icon name="upload" size={14} />Withdraw
           </Button>
         </div>
       </div>

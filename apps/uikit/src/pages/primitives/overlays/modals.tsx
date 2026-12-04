@@ -211,7 +211,7 @@ export function SheetSection() {
                   </SheetHeader>
                   <SheetBody>
                     <div className="flex items-center gap-2.5">
-                      <AgentAvatar agentId="tech-picker" size="sm" />
+                      <AgentAvatar seed="tech-picker" size="sm" />
                       <span className="text-body-sm">By Tech picker, inside its limits</span>
                       <StatusPill tone="positive" className="ml-auto">Filled</StatusPill>
                     </div>

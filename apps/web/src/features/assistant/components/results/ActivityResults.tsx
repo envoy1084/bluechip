@@ -12,8 +12,11 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { formatDate, formatTime } from "@bluechip/ui/lib/format"
 import { UsdcLogo } from "@bluechip/ui/logos/usdc"
 import * as DateTime from "effect/DateTime"
+import { TransferCounterparty } from "../../../../components/TransferCounterparty.tsx"
+import { useAddressNames } from "../../../../hooks/useAddressNames.ts"
 import { useNow } from "../../../../hooks/useNow.ts"
 import { activityAt, activityDetail, activityStatus, activityTitle } from "../../../../lib/activityText.ts"
+import { counterpartyOf } from "../../../../lib/addressNames.ts"
 import { INTENT_STATUS } from "../../../../lib/intentStatus.ts"
 import { localTimeZone } from "../../../../lib/localTime.ts"
 import { waitNote } from "../../../../lib/waitWords.ts"
@@ -39,6 +42,9 @@ export function ActivityResult(
     items.flatMap((item) => item._tag === "Trade" ? [[item.trade.symbol, nameOf(item.trade.symbol)] as const] : [])
   )
   const shown = items.slice(0, SHOWN)
+  const addressName = useAddressNames(
+    shown.flatMap((item) => item._tag === "Withdrawal" ? [counterpartyOf(item.transfer)] : [])
+  )
 
   return (
     <LookedResult
@@ -59,7 +65,15 @@ export function ActivityResult(
               title={activityTitle(item, names)}
               detail={item._tag === "Trade" ?
                 `${agentName(item.trade.agentId)}, ${when(activityAt(item))}` :
-                `${activityDetail(item)}, ${when(activityAt(item))}`}
+                addressName(counterpartyOf(item.transfer)) === null || item.transfer.status === "failed" ?
+                `${activityDetail(item)}, ${when(activityAt(item))}` :
+                (
+                  <TransferCounterparty
+                    transfer={item.transfer}
+                    name={addressName(counterpartyOf(item.transfer))!}
+                    after={`, ${when(activityAt(item))}`}
+                  />
+                )}
               valueDetail={<StatusPill tone={status.tone}>{status.label}</StatusPill>}
             />
           )

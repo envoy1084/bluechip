@@ -3,6 +3,7 @@ import { CurrentUser } from "@bluechip/domain/Auth"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { AgentJournal } from "../journal/AgentJournal.ts"
+import { AgentNames } from "../names/AgentNames.ts"
 import { AgentRequests } from "./AgentRequests.ts"
 import { Agents } from "./Agents.ts"
 import { AgentUpgrades } from "./AgentUpgrades.ts"
@@ -17,6 +18,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
     const upgrades = yield* AgentUpgrades
     const journal = yield* AgentJournal
     const foreign = yield* ForeignSessions
+    const agentNames = yield* AgentNames
 
     return handlers.handleAll({
       list: () => CurrentUser.use((user) => agents.list(user)),
@@ -29,7 +31,18 @@ export const AgentsHandlers = HttpApiBuilder.group(
       resume: ({ params }) => CurrentUser.use((user) => agents.resume(user, params.id)),
       pauseAll: () => CurrentUser.use((user) => agents.pauseAll(user)),
       resumeAll: () => CurrentUser.use((user) => agents.resumeAll(user)),
-      create: ({ payload }) => CurrentUser.use((user) => requests.create(user, payload)),
+      create: ({ payload }) =>
+        CurrentUser.use((user) =>
+          Effect.gen(function*() {
+            // A chosen name label is checked before anything is made, and kept once the agent is.
+            const label = payload.nameLabel === undefined
+              ? null
+              : yield* agentNames.checkLabel(user.id, payload.nameLabel)
+            const request = yield* requests.create(user, payload)
+            if (label !== null) yield* agentNames.keepLabel(request.agent.id, label)
+            return request
+          })
+        ),
       lock: ({ params, payload }) => CurrentUser.use((user) => requests.lock(user, params.id, payload.requestId)),
       change: ({ params, payload }) => CurrentUser.use((user) => requests.change(user, params.id, payload)),
       renew: ({ params, payload }) => CurrentUser.use((user) => requests.renew(user, params.id, payload.requestId)),

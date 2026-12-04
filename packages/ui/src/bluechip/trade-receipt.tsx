@@ -80,26 +80,25 @@ export interface TradeFillProps {
 }
 
 /**
- * `TradeFill`'s frame while its receipt is read, the same height, so the card doesn't grow when the facts arrive.
- * `withTx` keeps the link's line too.
+ * `TradeFill`'s frame while its receipt is read, the same rows and height, so the card doesn't grow when the facts
+ * arrive. `withTx` keeps the link's line too.
  */
 export function TradeFillSkeleton(
   { withTx = false, className }: { readonly withTx?: boolean; readonly className?: string }
 ) {
   return (
     <div data-slot="trade-fill" aria-busy className={cn("grid gap-1.5", className)}>
-      <div className="grid grid-cols-3 gap-3 rounded-[10px] px-3 py-2.5 surface-well">
+      <OrderPreview>
         {["Paid", "Shares", "Price"].map((label) => (
-          <div key={label} className="grid content-start gap-0.5">
-            <span className="text-caption text-g-500">{label}</span>
+          <OrderPreviewRow key={label} label={label}>
             {/* The value's own line, held by an invisible figure, so the height is the filled one's to the pixel. */}
-            <span className="relative text-[13.5px] font-semibold">
+            <span className="relative">
               <span className="invisible">$0.00</span>
-              <SkeletonBlock className="absolute inset-y-[3px] left-0 w-16" />
+              <SkeletonBlock className="absolute inset-y-[3px] right-0 w-16" />
             </span>
-          </div>
+          </OrderPreviewRow>
         ))}
-      </div>
+      </OrderPreview>
       {withTx
         ? <OutcomeLink aria-hidden className="invisible justify-self-center">View on BaseScan</OutcomeLink>
         : null}
@@ -108,26 +107,19 @@ export function TradeFillSkeleton(
 }
 
 /**
- * What a filled trade moved, compact for a card or a row: paid or got, shares and the price they make, side by side on
- * a recessed panel, then the transaction on Base, centred.
+ * What a filled trade moved, compact for a card or a row: paid or got, shares and the price they make, one a row as
+ * a trade's summary reads, then the transaction on Base, centred.
  */
 export function TradeFill({ side, total, shares, price, txUrl, className }: TradeFillProps) {
-  const facts = [
-    { label: side === "buy" ? "Paid" : "Got", value: formatMoney(total) },
-    { label: side === "buy" ? "Shares bought" : "Shares sold", value: formatShareCount(shares) },
-    { label: "Price", value: `${formatMoney(price)} a share` }
-  ]
-
   return (
     <div data-slot="trade-fill" className={cn("grid gap-1.5", className)}>
-      <dl className="grid grid-cols-3 gap-3 rounded-[10px] px-3 py-2.5 surface-well">
-        {facts.map((fact) => (
-          <div key={fact.label} className="grid content-start gap-0.5">
-            <dt className="text-caption text-g-500">{fact.label}</dt>
-            <dd className="text-[13.5px] font-semibold tabular-nums">{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <OrderPreview>
+        <OrderPreviewRow label={side === "buy" ? "Paid" : "Got"}>{formatMoney(total)}</OrderPreviewRow>
+        <OrderPreviewRow label={side === "buy" ? "Shares bought" : "Shares sold"}>
+          {formatShareCount(shares)}
+        </OrderPreviewRow>
+        <OrderPreviewRow label="Price">{formatMoney(price)} a share</OrderPreviewRow>
+      </OrderPreview>
       {txUrl === undefined
         ? null
         : <OutcomeLink href={txUrl} className="justify-self-center">View on BaseScan</OutcomeLink>}

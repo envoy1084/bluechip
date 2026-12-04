@@ -1,6 +1,5 @@
 import type { Conversation } from "@bluechip/domain/assistant/Conversation"
 import type { ConversationId } from "@bluechip/domain/Ids"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import {
@@ -31,6 +30,7 @@ import * as DateTime from "effect/DateTime"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { type RefObject, useRef, useState } from "react"
 import { agentsAtom } from "../../../atoms/agents.ts"
+import { AgentButterfly } from "../../../components/AgentButterfly.tsx"
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { assistantReactivityKey, conversationsAtom, deleteConversationAtom } from "../atoms/assistant.ts"
@@ -136,7 +136,7 @@ function Threads({ current }: Readonly<{ current: ConversationId | null }>) {
                 <i className="grid h-[26px] w-[26px] shrink-0 place-items-center not-italic">
                   {agent === undefined ?
                     <Icon name="chat" size={18} /> :
-                    <AgentAvatar agentId={agent.id} size="sm" />}
+                    <AgentButterfly agentId={agent.id} size="sm" />}
                 </i>
                 <span className="grid gap-px">
                   <span className="truncate">{title}</span>

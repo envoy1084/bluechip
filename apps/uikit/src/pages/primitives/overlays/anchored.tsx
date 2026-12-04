@@ -170,7 +170,7 @@ export function HoverCardSection() {
             </HoverCardTrigger>
             <HoverCardContent>
               <div className="flex items-start gap-3">
-                <AgentAvatar agentId="tech-picker" />
+                <AgentAvatar seed="tech-picker" />
                 <div className="grid flex-1 gap-0.5">
                   <div className="flex items-center justify-between gap-2">
                     <strong className="text-body-sm font-semibold">Tech picker</strong>

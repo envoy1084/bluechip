@@ -1,11 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
-import { withdrawAddressSchema, withdrawAmountSchema } from "../../../../../src/features/funding/model/withdrawForm.ts"
+import {
+  withdrawAmountSchema,
+  withdrawRecipientSchema
+} from "../../../../../src/features/funding/model/withdrawForm.ts"
 
 const issuesOf = (result: unknown) =>
   (result as { readonly issues?: ReadonlyArray<{ readonly message: string }> }).issues?.map((issue) => issue.message) ??
     []
 
-describe("withdrawAddressSchema", () => {
+describe("withdrawRecipientSchema", () => {
   it.each([
     { name: "empty, while typing starts", text: "", expected: [] },
     { name: "a Base address", text: "0x91c4000000000000000000000000000000c077aE", expected: [] },
@@ -23,9 +26,16 @@ describe("withdrawAddressSchema", () => {
       name: "not hex",
       text: "0x91c4000000000000000000000000000000c077aZ",
       expected: ["That isn't a Base address: 0x and 40 letters or digits."]
+    },
+    { name: "a bare handle", text: "bob", expected: [] },
+    { name: "a name", text: "vitalik.eth", expected: [] },
+    {
+      name: "neither: spaces inside",
+      text: "bob smith",
+      expected: ["That isn't an address or a name. Try 0x… or a name like bob.bchip.eth."]
     }
   ])("$name", ({ expected, text }) => {
-    assert.deepStrictEqual(issuesOf(withdrawAddressSchema["~standard"].validate(text)), expected)
+    assert.deepStrictEqual(issuesOf(withdrawRecipientSchema["~standard"].validate(text)), expected)
   })
 })
 

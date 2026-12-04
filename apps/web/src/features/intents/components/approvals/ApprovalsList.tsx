@@ -29,7 +29,7 @@ export function ApprovalsList({ shortcuts = false }: Readonly<{ shortcuts?: bool
   if (AsyncResult.isInitial(approvals)) {
     return (
       <div aria-busy className="grid gap-3">
-        <SkeletonBlock className="h-[150px] w-full rounded-lg" />
+        <SkeletonBlock className="h-[228px] w-full rounded-lg" />
       </div>
     )
   }

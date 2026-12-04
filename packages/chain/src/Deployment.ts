@@ -212,6 +212,13 @@ export interface Deployment {
    * as its addresses are Base's.
    */
   readonly explorerUrl: string
+  /**
+   * ENS's ENSIP-19 `L2ReverseRegistrar` on this chain, where an account sets its primary name (`setName`); `null`
+   * where it isn't (the devnet doesn't copy it).
+   */
+  readonly reverseRegistrar: Address | null
+  /** ERC-8004's registries on this chain, where agents are listed; `null` where they aren't (the devnet). */
+  readonly erc8004: { readonly identityRegistry: Address; readonly reputationRegistry: Address } | null
   /** Paper's operator and feed writer, and whether its addresses are only predicted (paper not deployed yet). */
   readonly paper: { readonly operator: Address; readonly feedWriter: Address; readonly predicted: boolean } | null
 }

@@ -1,4 +1,5 @@
-// The panel's Plan tab: the plan paid for and its payments (`BillingGroup`), use up any of the plan's limits, spend the month's sponsored gas, choose the gas setting, flip
+// The panel's Plan tab: the plan paid for and its payments (`BillingGroup`), use up any of the plan's limits, exports in
+// any state (`ExportsGroup`), spend the month's sponsored gas, choose the gas setting, flip
 // bluechip's switches (trading for everyone or one stock, sponsored gas, automations) and make the bundler stop
 // answering. Agents' next trades and automations' next runs follow what it sets; trades waiting for cash or Base are in
 // the Money tab's trade outcomes.
@@ -12,6 +13,7 @@ import { limitOf, meterUsed } from "../../world/usage.ts"
 import { freshPeriod, setBundler, setGasMode, setSwitch, spendLimit } from "../actions/plan.ts"
 import { Act, Group, Pick, Row, Segmented, usePreview } from "../controls.tsx"
 import { BillingGroup } from "./BillingGroup.tsx"
+import { ExportsGroup } from "./ExportsGroup.tsx"
 
 const METER_LABELS: Readonly<Record<Meter, string>> = {
   "gas.sponsoredUsd": "Sponsored gas",
@@ -73,6 +75,8 @@ export function PlanSection() {
           ))}
         </div>
       </Group>
+
+      <ExportsGroup />
 
       <Group title="Gas" hint="Who pays agents' trades: sponsored gas first, only your cash, or only sponsored.">
         <Row label="Gas setting">

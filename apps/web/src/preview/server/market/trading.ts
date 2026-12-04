@@ -58,7 +58,7 @@ const TradesHandlers = HttpApiBuilder.group(
           if (trade === undefined) {
             return yield* new NotFound({ resource: "signingRequest", id: params.id })
           }
-          yield* followTrade(preview, trade.trade.id)
+          yield* followTrade(preview, trade.trade.id, preview.world.market.signedTrades)
           return trade.trade
         }),
       trade: ({ params }) =>
@@ -191,7 +191,7 @@ const IntentsHandlers = HttpApiBuilder.group(
           const sent = yield* inWorld(preview, (world, now) =>
             Result.map(confirmPlan(world.market, params.id, now), (sent) => [sent, sent.events] as const))
           for (const trade of sent.trades) {
-            yield* followTrade(preview, trade.trade.id)
+            yield* followTrade(preview, trade.trade.id, preview.world.market.signedTrades)
           }
           if (sent.intent === null) {
             return yield* new NotFound({ resource: "signingRequest", id: params.id })

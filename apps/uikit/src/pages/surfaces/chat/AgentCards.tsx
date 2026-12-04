@@ -95,7 +95,7 @@ function DraftAgent() {
   return (
     <AgentDraftCard
       tag={landed ? "New agent" : "Draft agent"}
-      agentId={NIMBUS.id}
+      seed={NIMBUS.id}
       name={NIMBUS.name}
       detail="Runs for 90 days once locked. Pause it any time."
       can={PICKER_RULES.can}
@@ -156,7 +156,7 @@ function PolicyChange({ action }: { readonly action: "update" | "renew" | "remov
   return (
     <PolicyChangeCard
       action={action}
-      agentId={NIMBUS.id}
+      seed={NIMBUS.id}
       name={NIMBUS.name}
       note={done ?
         "Nothing to approve here now." :

@@ -18,13 +18,11 @@ export const FaucetHandlers = HttpApiBuilder.group(
   "faucet",
   Effect.fn(function*(handlers) {
     const preview = yield* Preview
-    // What this preview session got today; the cash shown comes from the money slice, which this doesn't change.
-    let granted = { day: "", amount: BigInt(0) }
 
+    // What the account got today; the cash shown comes from the money slice, which this doesn't change.
     const grantedToday = (now: DateTime.Utc) => {
-      const day = DateTime.formatIsoDate(now)
-      if (granted.day !== day) granted = { day, amount: BigInt(0) }
-      return Usdc.make(granted.amount)
+      const faucet = preview.world.account.faucet
+      return faucet.day === DateTime.formatIsoDate(now) ? faucet.granted : Usdc.make(BigInt(0))
     }
 
     return handlers.handleAll({
@@ -38,8 +36,11 @@ export const FaucetHandlers = HttpApiBuilder.group(
             return yield* new FaucetLimitReached({ remaining: before.remaining, resetsAt: before.resetsAt })
           }
 
-          granted = { ...granted, amount: granted.amount + payload.amount }
           changeNow(preview, (world) => {
+            world.account.faucet = {
+              day: DateTime.formatIsoDate(now),
+              granted: Usdc.make(grantedToday(now) + payload.amount)
+            }
             const dollars = Number(payload.amount / BigInt(1_000_000))
             const deposit = transferOf(nextNumber(world.account), "deposit", dollars, "confirmed", now)
             world.account.transfers.unshift(deposit)

@@ -82,6 +82,7 @@ COPY packages/chain/src packages/chain/src
 COPY content content
 COPY apps/server/drizzle apps/server/drizzle
 COPY apps/server/src apps/server/src
+COPY apps/server/assets apps/server/assets
 
 # The release `/health` and `/api/version` report: the commit deployed (the `release` stage). Last, so a new one
 # rebuilds no layer above.

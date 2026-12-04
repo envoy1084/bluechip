@@ -12,7 +12,7 @@ file before changing anything, then load the [skills](#skills) that match the ta
 4. [Conventions](#conventions): code, Effect, files and folders, web app layout, server layout, screens and copy
 5. [Domain guides](#domain-guides): trades and intents, units, venues and routes, gas and sending, lanes, the chain
    watch, the event log and the audit log, owners and recovery, ledger and performance, agents and rules, the
-   contracts, automations, plans, limits and switches, notifications, feedback, telemetry, product analytics
+   contracts, automations, plans, limits and switches, names, notifications, feedback, telemetry, product analytics
 6. [Tests](#tests): layout, writing tests, chain and browser suites
 7. [Deploy](#deploy)
 8. [Repository scripts, tooling and dependencies](#repository-scripts-tooling-and-dependencies)
@@ -340,7 +340,7 @@ feature): a `Context.Service` is a port, a `Layer` its adapter.
 
 - `modules/<feature>/`: one folder per feature: `accounts`, `activity`, `admin`, `agents`, `analytics`, `assistant`,
   `audit`, `auth`, `automations`, `chainwatch`, `channels`, `dev`, `events`, `exports`, `faucet`, `feedback`, `funding`, `gas`,
-  `history`, `intents`, `journal`, `knowledge`, `ledger`, `market`, `memory`, `notifications`, `paper`, `performance`,
+  `history`, `intents`, `journal`, `knowledge`, `ledger`, `market`, `memory`, `names`, `notifications`, `paper`, `performance`,
   `plans`, `policies` (saved templates), `portfolio`, `push`, `recovery`, `routing`, `rpc`, `sending`, `signing`,
   `system`, `telemetry`, `trading`. Each holds its services (`Agents.ts`, `AgentSessions.ts`), its HTTP handlers
   (`http.ts`), its Drizzle tables (`tables.ts`) and its crons.
@@ -865,6 +865,57 @@ whether the bundler is healthy (`Bundlers.healthy`); the app frame shows them on
 To add a limit: its entitlement in `ENTITLEMENTS` (and a meter in `METERS` if it counts), then `check` or `consume` at
 the one place its thing begins, and its case in `test/e2e/` or the service's integration tests.
 
+### Names
+
+An account may claim a name under `bchip.eth` (`alice.bchip.eth`): an offchain ENS name in Namespace's registry
+(`apps/server/src/modules/names/`, `packages/domain/src/names/`), production's on Ethereum and paper's on Sepolia
+(`ENS_NETWORK`, `NAMESPACE_API_KEY`; without a key, names live in memory). Namespace is the only store: bluechip keeps
+nothing about names in Postgres, and finds a user's name by its `owner`, the account (`NameRegistry.ownedBy`). A name
+carries the account's address on Ethereum and Base (Namespace's coin `8453`; Base Sepolia isn't offered yet) and
+bluechip's records (`NameRecords`). A handle is normalised by ENSIP-15 (`checkHandle` in `packages/chain/src/ens/`, viem's
+`normalize`), then must keep `handleProblem`: 3 to 63 characters, one label, and not reserved (`isReserved` over
+`names/reserved/`: tickers, companies, crypto, public figures, bluechip's own words, a brand with an affix, a staff
+word anywhere). Namespace's create replaces a name that exists, so `Names.claim` holds an advisory lock on the handle
+while it checks and writes. A name changes at most once in 30 days, and one replaced or released is deleted from
+Namespace, records and all, so anyone may claim it again. An agent's name is a label with a dot under
+`bchip.eth` (`momentum.alice`), since a key for `bchip.eth` may not write under `alice.bchip.eth`. An account shows as its name on Base
+(its ENSIP-19 primary name) through one sponsored owner operation calling `setName` on ENS's `L2ReverseRegistrar`
+(`PrimaryNames`, `Deployment.reverseRegistrar`); whether it shows is read from ENS, never stored, and it's offered only
+where names carry the account's Base address (production; paper waits for Namespace to take Base Sepolia). Money goes to a
+name through `EnsNames` (`modules/names/`, over the `EnsLookup` port: ENS through viem with `ENS_RPC_URL`, else
+bluechip's own registry): `resolve` picks the address with the domain's `chooseRecipient` (Base's, a bluechip name's
+Ethereum address, ENSIP-19's default, or Ethereum's only, which the person must acknowledge), and a withdrawal to a
+name is resolved by the server itself when it's prepared, so the address signed is the one found then. Counterparties
+are shown by their primary name on Base (`namesOf`, `POST /api/names/lookup`), cached in Valkey, never stored. Every agent of
+an account with a name gets one at its lock (`AgentNames`, kept by the `agent-names` consumer from the agent's events
+and the account's name changing; turned off or on with `POST /api/names/agents/:id`, and a name turned off stays off):
+its records (`AgentRecords`) hold its account, session key, permission id, guard and rules engine, and the
+configuration and terms read from Base for its session, so anyone can check them (`checkAgent`: `TradeGuard.configOf`
+under Smart Sessions' config id, then `AgentConfigs.termsOf`), as its public profile does (`GET
+/api/public/agents/:label`, the web's `/agent/:label`). Art is drawn from a seed, an account's address or with an
+agent's lane (`accountArtSeed`, `agentArtSeed` in `packages/domain/src/art/`): the app's butterflies, and the PNG and
+SVG the server serves at `/art/butterfly/<seed>` and `/art/header/<seed>` (`ArtRoutes`, rendered with resvg) for the
+names' `avatar` and `header` records. A named agent is public by default (`bluechip.public` on its name; `POST
+/api/names/agents/:id/public` turns it off): its name carries its rules in words and a link to its spec (`GET
+/api/public/agents/:label/spec`), served only when the spec hashes to the terms its name holds (`specTerms` in
+`packages/chain/src/policies/Terms.ts`, the same hash as `AgentConfigs.termsOf`). Anyone may copy a public bluechip
+agent by name (`POST /api/names/agents/copy`, the assistant's `copyAgent`): its spec checked against Base and fitted
+to the copier's venues (`copyFit`), then locked as the copier's own agent (`agents.create` with `copiedFrom`,
+`AgentCopied`). A public agent may be listed on ERC-8004's Identity Registry (`Erc8004Listings`, opt-in;
+`Deployment.erc8004`, Base's and Base Sepolia's registries, none on the devnet): `register(uri)` from the account,
+in its lock's operation (`listOnErc8004`) or on its own, at a registration URI fixed by its art seed
+(`registrationUriOf`, served by `GET /api/public/erc8004/:seed`, built from the name and the chain); its id is found
+in the `Registered` log and kept on its name (`bluechip.erc8004`) with ENSIP-25's record
+(`agent-registration[<ERC-7930 registry>][<id>]`, only while public). A token can't be burnt: a private, removed or
+expired agent's file says it's inactive. Its feedback is read from the Reputation Registry for its profile. An
+account may make a public profile (`AccountProfiles`, `/u/<handle>`, off by default): records on its name
+(`bluechip.profile`, a bio in `description` checked by `bioProblem`, `bluechip.allocation` to show what it holds in
+whole percents with `allocationOf`, never dollars), read by anyone (`GET /api/public/profiles/:handle`, cached a
+minute) with its public agents; admins clear a bio or delete a name with a reason (`POST /api/admin/users/:id/name`).
+Link previews for `/u/*` and `/agent/*` come from the server (`ShareRoutes`: `/share/u/<handle>`,
+`/share/agent/<label>`, the cards `/og/u/<handle>.png` and `/og/agent/<label>.png`, drawn in Inter from
+`apps/server/assets/fonts/`), where the web's Caddy sends link-unfurling bots.
+
 ### Notifications
 
 Features never send messages. They say what happened: an event in the event log, in the transaction of the change
@@ -1113,7 +1164,8 @@ chain id against it, refuses to run as the migration user, and serves no OpenAPI
   Dokploy's Environment tab takes them: `deploy/.env.paper`, `deploy/.env.production`
   (`DATABASE_URL` there is a placeholder for the database's internal URL). The workstation's commands read the same
   files (`contracts deploy`, `axiom apply`, `posthog apply`, the web's `--mode paper` and production builds).
-- **Origins.** Caddy (`apps/web/Caddyfile`) proxies nothing. The browser calls the server's domain (`VITE_API_URL`,
+- **Origins.** Caddy (`apps/web/Caddyfile`) proxies nothing but link-unfurling bots' requests for profiles (to the
+  server's `/share/*`). The browser calls the server's domain (`VITE_API_URL`,
   `apps/web/src/lib/api/origin.ts`) with credentials; the server allows CORS and writes from `PUBLIC_ORIGIN` only
   (`platform/http/Cors.ts`, `OriginCheck.ts`), and Telegram's webhook goes to `API_ORIGIN`. Development, the browser
   suite and preview mode leave `VITE_API_URL` empty: the server's paths stay on the page's origin through Vite's

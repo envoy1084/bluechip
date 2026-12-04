@@ -1,15 +1,20 @@
-import type { Agent } from "@bluechip/domain/agents/Agent"
+import { type Agent, MAX_NAME_LENGTH } from "@bluechip/domain/agents/Agent"
 import type { AgentId, RequestId } from "@bluechip/domain/Ids"
 import type { Stock, StockSymbol } from "@bluechip/domain/market/Market"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
+import type { CopyPreview } from "@bluechip/domain/policies/Copy"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { trade } from "@bluechip/domain/policies/Trade"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
+import { ButtonLink } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
+import { Link } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useEffect, useState } from "react"
 import { stocksAtom } from "../../../atoms/market.ts"
+import { copyPreviewAtom } from "../../../atoms/names.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
 import { track } from "../../../lib/analytics.ts"
 import { agentAtom, removeAgentAtom } from "../atoms/agents.ts"
@@ -20,8 +25,10 @@ import { PoliciesStep } from "../components/new/PoliciesStep.tsx"
 import { ReviewStep } from "../components/new/ReviewStep.tsx"
 import { TemplateStep } from "../components/new/TemplateStep.tsx"
 import { useAgentForm } from "../hooks/useAgentForm.ts"
+import { copyName } from "../model/copyWords.ts"
 import { type Origin, originEventTemplate, originLabel, originOf, originPresets, originSpec } from "../model/origin.ts"
 import { type AutomationSlots, type TemplateAutomation, templateAutomations } from "../model/templateAutomations.ts"
+import { isTemplateId } from "../model/templateLabel.ts"
 
 const newRequestId = () => crypto.randomUUID() as RequestId
 
@@ -40,14 +47,19 @@ function Loading() {
 
 /**
  * A new agent: loads the stocks its rules pick from, then the flow. With `draftId` (a draft the assistant made), the
- * flow starts at its rules, prefilled.
+ * flow starts at its rules, prefilled; with `copyName` (a public agent's label), at the review, its rules copied.
  */
 export function NewAgentScreen(
-  { draftId, automations }: Readonly<{ draftId?: AgentId | undefined; automations: AutomationSlots }>
+  { draftId, copyName, automations }: Readonly<{
+    draftId?: AgentId | undefined
+    copyName?: string | undefined
+    automations: AutomationSlots
+  }>
 ) {
   const stocks = useAtomValue(stocksAtom)
   const refresh = useAtomRefresh(stocksAtom)
   if (AsyncResult.isSuccess(stocks)) {
+    if (copyName !== undefined) return <FromCopy name={copyName} stocks={stocks.value} slots={automations} />
     return draftId === undefined ?
       <NewAgentFlow stocks={stocks.value} start={null} slots={automations} /> :
       <FromDraft id={draftId} stocks={stocks.value} slots={automations} />
@@ -77,10 +89,40 @@ function FromDraft(
   return (
     <NewAgentFlow
       stocks={stocks}
-      start={draft === null ? null : { draft, origin: originOf(draft, saved) }}
+      start={draft === null ? null : { kind: "draft", draft, origin: originOf(draft, saved) }}
       slots={slots}
     />
   )
+}
+
+/**
+ * The flow over a public agent's rules, copied: once they check out on chain and are fitted to your account, at its
+ * review, named "Momentum (copy)". One that can't be copied says why.
+ */
+function FromCopy(
+  { name, stocks, slots }: Readonly<{ name: string; stocks: ReadonlyArray<Stock>; slots: AutomationSlots }>
+) {
+  const preview = useAtomValue(copyPreviewAtom(name))
+  if (AsyncResult.isInitial(preview)) return <Loading />
+  if (AsyncResult.isFailure(preview)) {
+    return (
+      <AppPage title="Copy an agent">
+        <IllustratedEmpty
+          illustration="magnifier"
+          title="This agent can't be copied"
+          action={<ButtonLink render={<Link to="/agents/new" />}>Start a new agent</ButtonLink>}
+        >
+          It isn't public, or its rules don't check out on chain.
+        </IllustratedEmpty>
+      </AppPage>
+    )
+  }
+
+  const copied = preview.value
+  const origin: Origin = isTemplateId(copied.template) ?
+    { kind: "builtIn", template: copied.template } :
+    { kind: "scratch" }
+  return <NewAgentFlow stocks={stocks} start={{ kind: "copy", preview: copied, origin }} slots={slots} />
 }
 
 /**
@@ -91,20 +133,27 @@ function FromDraft(
 function NewAgentFlow(
   { stocks, start, slots }: Readonly<{
     stocks: ReadonlyArray<Stock>
-    start: { readonly draft: Agent; readonly origin: Origin } | null
+    start:
+      | { readonly kind: "draft"; readonly draft: Agent; readonly origin: Origin }
+      | { readonly kind: "copy"; readonly preview: CopyPreview; readonly origin: Origin }
+      | null
     slots: AutomationSlots
   }>
 ) {
   const remove = useAtomSet(removeAgentAtom, { mode: "promise" })
-  const [step, setStep] = useState<"template" | "rules" | "review">(start === null ? "template" : "rules")
+  const [step, setStep] = useState<"template" | "rules" | "review">(
+    start === null ? "template" : start.kind === "copy" ? "review" : "rules"
+  )
   const [origin, setOrigin] = useState<Origin>(() => start === null ? FIRST : start.origin)
   const [initial] = useState(() =>
     start === null ?
       { name: originLabel(FIRST), spec: originSpec(FIRST, []) } :
+      start.kind === "copy" ?
+      { name: copyName(start.preview.agentName, MAX_NAME_LENGTH), spec: start.preview.spec } :
       { name: start.draft.name, spec: start.draft.spec }
   )
   const { form, spec, setSpec, checking, latest, checkNow, retry } = useAgentForm({ ...initial, before: null })
-  const [draft, setDraft] = useState<Agent | null>(start === null ? null : start.draft)
+  const [draft, setDraft] = useState<Agent | null>(start?.kind === "draft" ? start.draft : null)
   const [requestId, setRequestId] = useState(newRequestId)
   const [editProblem, setEditProblem] = useState<string | null>(null)
   const [sent, setSent] = useState<{ readonly agent: Agent; readonly attempt: number } | null>(null)
@@ -114,7 +163,7 @@ function NewAgentFlow(
   >(null)
 
   const startedFrom = originEventTemplate(start === null ? FIRST : start.origin)
-  const entry = start === null ? "new" : "assistant_draft"
+  const entry = start === null ? "new" : start.kind === "copy" ? "copy" : "assistant_draft"
   useEffect(() => track({ _tag: "agent_flow_started", template: startedFrom, entry }), [startedFrom, entry])
   const completed = (finished: "template" | "rules" | "review") =>
     track({ _tag: "agent_step_completed", step: finished, template: originEventTemplate(origin) })
@@ -228,6 +277,7 @@ function NewAgentFlow(
         onSent={firstSend}
         onEdit={() => void backToRules()}
         editProblem={editProblem}
+        copiedFrom={start?.kind === "copy" ? start.preview : null}
         automations={
           <Defaults
             automations={kept}

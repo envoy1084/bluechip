@@ -30,9 +30,13 @@ export function StockScreen({ symbol }: Readonly<{ symbol: StockSymbol }>) {
     <AppPage title={symbol} width="wide">
       {AsyncResult.isInitial(stock) ?
         (
+          // The page's own shape: the price, then the chart beside the trade box.
           <div aria-busy className="grid gap-4">
-            <SkeletonBlock className="h-16 w-64" />
-            <SkeletonBlock className="h-64 w-full" />
+            <SkeletonBlock className="h-[68px] w-64" />
+            <div className="grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+              <SkeletonBlock className="h-[350px] w-full rounded-lg" />
+              <SkeletonBlock className="h-[278px] w-full rounded-lg" />
+            </div>
           </div>
         ) :
         <LoadProblem what="this stock" onRetry={refresh} variant="card" />}

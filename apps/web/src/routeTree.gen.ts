@@ -23,6 +23,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminConsoleRouteImport } from './routes/admin/_console'
 import { Route as AdminEnrollRouteImport } from './routes/admin/enroll'
 import { Route as AdminSigninRouteImport } from './routes/admin/signin'
+import { Route as AgentLabelRouteImport } from './routes/agent/$label'
 import { Route as DevChainRouteImport } from './routes/dev/chain'
 import { Route as DevConnectionRouteImport } from './routes/dev/connection'
 import { Route as HelpIndexRouteImport } from './routes/help/index'
@@ -30,9 +31,11 @@ import { Route as HelpSlugRouteImport } from './routes/help/$slug'
 import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy'
 import { Route as LegalRiskRouteImport } from './routes/legal/risk'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
+import { Route as UHandleRouteImport } from './routes/u/$handle'
 import { Route as WelcomeIndexRouteImport } from './routes/welcome/index'
 import { Route as WelcomeDepositRouteImport } from './routes/welcome/deposit'
 import { Route as WelcomeEligibilityRouteImport } from './routes/welcome/eligibility'
+import { Route as WelcomeNameRouteImport } from './routes/welcome/name'
 import { Route as AppActivityIndexRouteImport } from './routes/_app/activity/index'
 import { Route as AppAgentsIndexRouteImport } from './routes/_app/agents/index'
 import { Route as AppAgentsAgentIdRouteImport } from './routes/_app/agents/$agentId'
@@ -55,6 +58,7 @@ import { Route as AdminConsoleSwitchesRouteImport } from './routes/admin/_consol
 import { Route as AppAgentsAgentIdIndexRouteImport } from './routes/_app/agents/$agentId.index'
 import { Route as AppAgentsAgentIdAutomationsRouteImport } from './routes/_app/agents/$agentId.automations'
 import { Route as AppAgentsAgentIdHistoryRouteImport } from './routes/_app/agents/$agentId.history'
+import { Route as AppAgentsAgentIdIdentityRouteImport } from './routes/_app/agents/$agentId.identity'
 import { Route as AppAgentsAgentIdJournalRouteImport } from './routes/_app/agents/$agentId.journal'
 import { Route as AppAgentsAgentIdResultsRouteImport } from './routes/_app/agents/$agentId.results'
 import { Route as AppAgentsAgentIdUsageRouteImport } from './routes/_app/agents/$agentId.usage'
@@ -131,6 +135,11 @@ const AdminSigninRoute = AdminSigninRouteImport.update({
   path: '/admin/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgentLabelRoute = AgentLabelRouteImport.update({
+  id: '/agent/$label',
+  path: '/agent/$label',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DevChainRoute = DevChainRouteImport.update({
   id: '/dev/chain',
   path: '/dev/chain',
@@ -166,6 +175,11 @@ const LegalTermsRoute = LegalTermsRouteImport.update({
   path: '/legal/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UHandleRoute = UHandleRouteImport.update({
+  id: '/u/$handle',
+  path: '/u/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WelcomeIndexRoute = WelcomeIndexRouteImport.update({
   id: '/welcome/',
   path: '/welcome/',
@@ -179,6 +193,11 @@ const WelcomeDepositRoute = WelcomeDepositRouteImport.update({
 const WelcomeEligibilityRoute = WelcomeEligibilityRouteImport.update({
   id: '/welcome/eligibility',
   path: '/welcome/eligibility',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeNameRoute = WelcomeNameRouteImport.update({
+  id: '/welcome/name',
+  path: '/welcome/name',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppActivityIndexRoute = AppActivityIndexRouteImport.update({
@@ -295,6 +314,12 @@ const AppAgentsAgentIdHistoryRoute = AppAgentsAgentIdHistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => AppAgentsAgentIdRoute,
 } as any)
+const AppAgentsAgentIdIdentityRoute =
+  AppAgentsAgentIdIdentityRouteImport.update({
+    id: '/identity',
+    path: '/identity',
+    getParentRoute: () => AppAgentsAgentIdRoute,
+  } as any)
 const AppAgentsAgentIdJournalRoute = AppAgentsAgentIdJournalRouteImport.update({
   id: '/journal',
   path: '/journal',
@@ -339,14 +364,17 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminConsoleRouteWithChildren
   '/admin/enroll': typeof AdminEnrollRoute
   '/admin/signin': typeof AdminSigninRoute
+  '/agent/$label': typeof AgentLabelRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risk': typeof LegalRiskRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/u/$handle': typeof UHandleRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
+  '/welcome/name': typeof WelcomeNameRoute
   '/admin/': typeof AdminIndexRoute
   '/help/': typeof HelpIndexRoute
   '/welcome/': typeof WelcomeIndexRoute
@@ -371,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/stocks/': typeof AppStocksIndexRoute
   '/agents/$agentId/automations': typeof AppAgentsAgentIdAutomationsRoute
   '/agents/$agentId/history': typeof AppAgentsAgentIdHistoryRoute
+  '/agents/$agentId/identity': typeof AppAgentsAgentIdIdentityRoute
   '/agents/$agentId/journal': typeof AppAgentsAgentIdJournalRoute
   '/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
@@ -392,14 +421,17 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/enroll': typeof AdminEnrollRoute
   '/admin/signin': typeof AdminSigninRoute
+  '/agent/$label': typeof AgentLabelRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risk': typeof LegalRiskRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/u/$handle': typeof UHandleRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
+  '/welcome/name': typeof WelcomeNameRoute
   '/help': typeof HelpIndexRoute
   '/welcome': typeof WelcomeIndexRoute
   '/agents/new': typeof AppAgentsNewRoute
@@ -422,6 +454,7 @@ export interface FileRoutesByTo {
   '/stocks': typeof AppStocksIndexRoute
   '/agents/$agentId/automations': typeof AppAgentsAgentIdAutomationsRoute
   '/agents/$agentId/history': typeof AppAgentsAgentIdHistoryRoute
+  '/agents/$agentId/identity': typeof AppAgentsAgentIdIdentityRoute
   '/agents/$agentId/journal': typeof AppAgentsAgentIdJournalRoute
   '/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
@@ -445,14 +478,17 @@ export interface FileRoutesById {
   '/admin/_console': typeof AdminConsoleRouteWithChildren
   '/admin/enroll': typeof AdminEnrollRoute
   '/admin/signin': typeof AdminSigninRoute
+  '/agent/$label': typeof AgentLabelRoute
   '/dev/chain': typeof DevChainRoute
   '/dev/connection': typeof DevConnectionRoute
   '/help/$slug': typeof HelpSlugRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risk': typeof LegalRiskRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/u/$handle': typeof UHandleRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
+  '/welcome/name': typeof WelcomeNameRoute
   '/admin/': typeof AdminIndexRoute
   '/help/': typeof HelpIndexRoute
   '/welcome/': typeof WelcomeIndexRoute
@@ -477,6 +513,7 @@ export interface FileRoutesById {
   '/_app/stocks/': typeof AppStocksIndexRoute
   '/_app/agents/$agentId/automations': typeof AppAgentsAgentIdAutomationsRoute
   '/_app/agents/$agentId/history': typeof AppAgentsAgentIdHistoryRoute
+  '/_app/agents/$agentId/identity': typeof AppAgentsAgentIdIdentityRoute
   '/_app/agents/$agentId/journal': typeof AppAgentsAgentIdJournalRoute
   '/_app/agents/$agentId/results': typeof AppAgentsAgentIdResultsRoute
   '/_app/agents/$agentId/usage': typeof AppAgentsAgentIdUsageRoute
@@ -500,14 +537,17 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/enroll'
     | '/admin/signin'
+    | '/agent/$label'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
     | '/legal/privacy'
     | '/legal/risk'
     | '/legal/terms'
+    | '/u/$handle'
     | '/welcome/deposit'
     | '/welcome/eligibility'
+    | '/welcome/name'
     | '/admin/'
     | '/help/'
     | '/welcome/'
@@ -532,6 +572,7 @@ export interface FileRouteTypes {
     | '/stocks/'
     | '/agents/$agentId/automations'
     | '/agents/$agentId/history'
+    | '/agents/$agentId/identity'
     | '/agents/$agentId/journal'
     | '/agents/$agentId/results'
     | '/agents/$agentId/usage'
@@ -553,14 +594,17 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/enroll'
     | '/admin/signin'
+    | '/agent/$label'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
     | '/legal/privacy'
     | '/legal/risk'
     | '/legal/terms'
+    | '/u/$handle'
     | '/welcome/deposit'
     | '/welcome/eligibility'
+    | '/welcome/name'
     | '/help'
     | '/welcome'
     | '/agents/new'
@@ -583,6 +627,7 @@ export interface FileRouteTypes {
     | '/stocks'
     | '/agents/$agentId/automations'
     | '/agents/$agentId/history'
+    | '/agents/$agentId/identity'
     | '/agents/$agentId/journal'
     | '/agents/$agentId/results'
     | '/agents/$agentId/usage'
@@ -605,14 +650,17 @@ export interface FileRouteTypes {
     | '/admin/_console'
     | '/admin/enroll'
     | '/admin/signin'
+    | '/agent/$label'
     | '/dev/chain'
     | '/dev/connection'
     | '/help/$slug'
     | '/legal/privacy'
     | '/legal/risk'
     | '/legal/terms'
+    | '/u/$handle'
     | '/welcome/deposit'
     | '/welcome/eligibility'
+    | '/welcome/name'
     | '/admin/'
     | '/help/'
     | '/welcome/'
@@ -637,6 +685,7 @@ export interface FileRouteTypes {
     | '/_app/stocks/'
     | '/_app/agents/$agentId/automations'
     | '/_app/agents/$agentId/history'
+    | '/_app/agents/$agentId/identity'
     | '/_app/agents/$agentId/journal'
     | '/_app/agents/$agentId/results'
     | '/_app/agents/$agentId/usage'
@@ -656,14 +705,17 @@ export interface RootRouteChildren {
   AdminConsoleRoute: typeof AdminConsoleRouteWithChildren
   AdminEnrollRoute: typeof AdminEnrollRoute
   AdminSigninRoute: typeof AdminSigninRoute
+  AgentLabelRoute: typeof AgentLabelRoute
   DevChainRoute: typeof DevChainRoute
   DevConnectionRoute: typeof DevConnectionRoute
   HelpSlugRoute: typeof HelpSlugRoute
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalRiskRoute: typeof LegalRiskRoute
   LegalTermsRoute: typeof LegalTermsRoute
+  UHandleRoute: typeof UHandleRoute
   WelcomeDepositRoute: typeof WelcomeDepositRoute
   WelcomeEligibilityRoute: typeof WelcomeEligibilityRoute
+  WelcomeNameRoute: typeof WelcomeNameRoute
   AdminIndexRoute: typeof AdminIndexRoute
   HelpIndexRoute: typeof HelpIndexRoute
   WelcomeIndexRoute: typeof WelcomeIndexRoute
@@ -769,6 +821,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSigninRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agent/$label': {
+      id: '/agent/$label'
+      path: '/agent/$label'
+      fullPath: '/agent/$label'
+      preLoaderRoute: typeof AgentLabelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dev/chain': {
       id: '/dev/chain'
       path: '/dev/chain'
@@ -818,6 +877,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalTermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/u/$handle': {
+      id: '/u/$handle'
+      path: '/u/$handle'
+      fullPath: '/u/$handle'
+      preLoaderRoute: typeof UHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/welcome/': {
       id: '/welcome/'
       path: '/welcome'
@@ -837,6 +903,13 @@ declare module '@tanstack/react-router' {
       path: '/welcome/eligibility'
       fullPath: '/welcome/eligibility'
       preLoaderRoute: typeof WelcomeEligibilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome/name': {
+      id: '/welcome/name'
+      path: '/welcome/name'
+      fullPath: '/welcome/name'
+      preLoaderRoute: typeof WelcomeNameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/activity/': {
@@ -993,6 +1066,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAgentsAgentIdHistoryRouteImport
       parentRoute: typeof AppAgentsAgentIdRoute
     }
+    '/_app/agents/$agentId/identity': {
+      id: '/_app/agents/$agentId/identity'
+      path: '/identity'
+      fullPath: '/agents/$agentId/identity'
+      preLoaderRoute: typeof AppAgentsAgentIdIdentityRouteImport
+      parentRoute: typeof AppAgentsAgentIdRoute
+    }
     '/_app/agents/$agentId/journal': {
       id: '/_app/agents/$agentId/journal'
       path: '/journal'
@@ -1041,6 +1121,7 @@ declare module '@tanstack/react-router' {
 interface AppAgentsAgentIdRouteChildren {
   AppAgentsAgentIdAutomationsRoute: typeof AppAgentsAgentIdAutomationsRoute
   AppAgentsAgentIdHistoryRoute: typeof AppAgentsAgentIdHistoryRoute
+  AppAgentsAgentIdIdentityRoute: typeof AppAgentsAgentIdIdentityRoute
   AppAgentsAgentIdJournalRoute: typeof AppAgentsAgentIdJournalRoute
   AppAgentsAgentIdResultsRoute: typeof AppAgentsAgentIdResultsRoute
   AppAgentsAgentIdUsageRoute: typeof AppAgentsAgentIdUsageRoute
@@ -1050,6 +1131,7 @@ interface AppAgentsAgentIdRouteChildren {
 const AppAgentsAgentIdRouteChildren: AppAgentsAgentIdRouteChildren = {
   AppAgentsAgentIdAutomationsRoute: AppAgentsAgentIdAutomationsRoute,
   AppAgentsAgentIdHistoryRoute: AppAgentsAgentIdHistoryRoute,
+  AppAgentsAgentIdIdentityRoute: AppAgentsAgentIdIdentityRoute,
   AppAgentsAgentIdJournalRoute: AppAgentsAgentIdJournalRoute,
   AppAgentsAgentIdResultsRoute: AppAgentsAgentIdResultsRoute,
   AppAgentsAgentIdUsageRoute: AppAgentsAgentIdUsageRoute,
@@ -1140,14 +1222,17 @@ const rootRouteChildren: RootRouteChildren = {
   AdminConsoleRoute: AdminConsoleRouteWithChildren,
   AdminEnrollRoute: AdminEnrollRoute,
   AdminSigninRoute: AdminSigninRoute,
+  AgentLabelRoute: AgentLabelRoute,
   DevChainRoute: DevChainRoute,
   DevConnectionRoute: DevConnectionRoute,
   HelpSlugRoute: HelpSlugRoute,
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalRiskRoute: LegalRiskRoute,
   LegalTermsRoute: LegalTermsRoute,
+  UHandleRoute: UHandleRoute,
   WelcomeDepositRoute: WelcomeDepositRoute,
   WelcomeEligibilityRoute: WelcomeEligibilityRoute,
+  WelcomeNameRoute: WelcomeNameRoute,
   AdminIndexRoute: AdminIndexRoute,
   HelpIndexRoute: HelpIndexRoute,
   WelcomeIndexRoute: WelcomeIndexRoute,

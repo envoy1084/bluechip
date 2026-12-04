@@ -1,10 +1,10 @@
 import type { AgentId } from "@bluechip/domain/Ids"
-import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { FilterTabs } from "@bluechip/ui/bluechip/filter-tabs"
 import { DatePicker } from "@bluechip/ui/components/date-picker"
 import { InputGroup, InputGroupButton, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { AgentButterfly } from "../../../components/AgentButterfly.tsx"
 import { AUDIT_KINDS } from "../model/auditKinds.ts"
 import { AUDIT_RANGES, type AuditDays, type AuditRangePreset } from "../model/auditRange.ts"
 
@@ -64,7 +64,7 @@ export function AuditToolbar(
           value={agentId ?? ALL}
           onValueChange={(value) => value !== null && onAgent(value === ALL ? null : value as AgentId)}
         >
-          <SelectTrigger size="sm" aria-label="Done by" className="w-[180px] bg-white">
+          <SelectTrigger size="sm" aria-label="Done by" className="w-[180px] bg-white max-sm:grow">
             <Icon name="agent" size={14} className="shrink-0 text-g-500" />
             <SelectValue />
           </SelectTrigger>
@@ -72,7 +72,7 @@ export function AuditToolbar(
             <SelectItem value={ALL}>All agents</SelectItem>
             {agents.map((agent) => (
               <SelectItem key={agent.id} value={agent.id}>
-                <AgentAvatar agentId={agent.id} size="sm" className="size-5 rounded-full [&_canvas]:w-3.5" />
+                <AgentButterfly agentId={agent.id} size="sm" className="size-5 rounded-full [&_canvas]:w-3.5" />
                 <span className="truncate">{agent.name}</span>
               </SelectItem>
             ))}
@@ -84,7 +84,7 @@ export function AuditToolbar(
           value={range}
           onValueChange={(value) => value !== null && onRange(value)}
         >
-          <SelectTrigger size="sm" aria-label="Days" className="w-[160px] bg-white">
+          <SelectTrigger size="sm" aria-label="Days" className="w-[160px] bg-white max-sm:grow">
             <Icon name="calendar" size={14} className="shrink-0 text-g-500" />
             <SelectValue />
           </SelectTrigger>
