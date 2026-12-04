@@ -51,6 +51,24 @@ describe("gate", () => {
     assert.strictEqual(skipped, expected)
   })
 
+  it.each([
+    { name: "a minute's cooldown, the plan's hour, 30 minutes on: cooldown", least: 60, expected: "cooldown" },
+    { name: "a minute's cooldown, no plan floor, 30 minutes on: goes on", least: undefined, expected: null },
+    { name: "a minute's cooldown, the plan's 5 minutes, 30 minutes on: goes on", least: 5, expected: null }
+  ])("$name", ({ expected, least }) => {
+    const skipped = gate({ ...DEFAULT_SETTINGS, cooldownMinutes: 1 }, {
+      active: true,
+      fires: 1,
+      lastFiredAt: DateTime.makeUnsafe("2026-12-01T10:00:00Z"),
+      now: DateTime.makeUnsafe("2026-12-01T10:30:00Z"),
+      marketOpen: true,
+      marketHours: false,
+      leastCooldownMinutes: least
+    })
+
+    assert.strictEqual(skipped, expected)
+  })
+
   it("no cooldown and a jitter: goes on at once", () => {
     const skipped = gate({ ...DEFAULT_SETTINGS, cooldownMinutes: 0 }, {
       active: true,

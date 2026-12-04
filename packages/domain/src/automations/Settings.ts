@@ -136,13 +136,16 @@ export const gate = (settings: Settings, state: {
   readonly marketHours: boolean
   /** How late after its window a fire may start; none when not given. */
   readonly jitterSeconds?: number | undefined
+  /** The least cooldown the plan allows (`automations.minInterval`), over the automation's own; none when not given. */
+  readonly leastCooldownMinutes?: number | undefined
 }): SkipReason | null => {
   if (!state.active) return "inactive"
   if (settings.expiresAt !== null && !DateTime.isLessThan(state.now, settings.expiresAt)) return "expired"
   if (settings.maxFires !== null && state.fires >= settings.maxFires) return "done"
+  const cooldown = Math.max(settings.cooldownMinutes, state.leastCooldownMinutes ?? 0)
   const cooledAt = state.lastFiredAt === null ? null : DateTime.add(state.lastFiredAt, {
-    minutes: settings.cooldownMinutes,
-    seconds: -Math.min(state.jitterSeconds ?? 0, settings.cooldownMinutes * 60)
+    minutes: cooldown,
+    seconds: -Math.min(state.jitterSeconds ?? 0, cooldown * 60)
   })
   if (cooledAt !== null && DateTime.isLessThan(state.now, cooledAt)) return "cooldown"
   if (settings.quietHours !== null) {

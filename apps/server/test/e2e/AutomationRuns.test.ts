@@ -1,3 +1,5 @@
+import { AutomationDraft } from "@bluechip/domain/automations/Automation"
+import { DEFAULT_SETTINGS } from "@bluechip/domain/automations/Settings"
 import { EMPTY_STATE } from "@bluechip/domain/automations/Trigger"
 import { MarketPrice } from "@bluechip/domain/market/Market"
 import { assert, describe, layer } from "@effect/vitest"
@@ -38,6 +40,27 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_automation
           "It fired less than its cooldown ago."
         )
         assert.strictEqual(detail.automation.fires, 1)
+      }))
+
+    it.effect("no cooldown of its own, run again at once: skipped for the plan's hour", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        const automation = yield* user.client.automations.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            draft: new AutomationDraft({ ...morningNote(null), settings: { ...DEFAULT_SETTINGS, cooldownMinutes: 0 } })
+          }
+        })
+        const runner = yield* AutomationRunner
+
+        yield* runner.fire(automation.id, "floor:1", scheduleFired)
+        yield* runner.fire(automation.id, "floor:2", scheduleFired)
+        const detail = yield* user.client.automations.automation({ params: { id: automation.id } })
+
+        assert.deepStrictEqual(detail.runs.map((run) => [run.outcome, run.reason]), [
+          ["skipped", "Your plan runs an automation at most hourly."],
+          ["notified", "Good morning."]
+        ])
       }))
 
     it.effect("a run skipped for its cooldown: not counted against the day's runs", () =>

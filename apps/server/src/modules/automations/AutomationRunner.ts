@@ -61,6 +61,12 @@ const SKIPPED: Readonly<Record<SkipReason, string>> = {
   expired: "It has expired."
 }
 
+// Skipped for the plan's least interval, not its own cooldown.
+const planIntervalText = (minutes: number) =>
+  `Your plan runs an automation at most ${
+    minutes % 60 === 0 ? (minutes === 60 ? "hourly" : `every ${minutes / 60} hours`) : `every ${minutes} minutes`
+  }.`
+
 // The outcomes that count as a fire: it told you, asked you or proposed trades.
 const FIRED: ReadonlyArray<RunOutcome> = ["notified", "asked", "proposed"]
 
@@ -282,9 +288,10 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
               }, "agent_paused")
             }
 
-            // Its settings say no: not counted either.
+            // Its settings say no, or its plan's least interval (one made on a larger plan that has since ended runs no
+            // faster than the plan in force allows; one that only sells is never slowed): not counted either.
             const now = yield* DateTime.now
-            const skipped = gate(row.settings, {
+            const facts = {
               active: row.status === "active",
               fires: row.fires,
               lastFiredAt: row.lastFiredAt,
@@ -292,8 +299,15 @@ export class AutomationRunner extends Context.Service<AutomationRunner, {
               marketOpen: marketStatus(now).session === "regular",
               marketHours: triggerOf(row.trigger).marketHours,
               jitterSeconds
-            })
+            }
+            const leastCooldownMinutes = isProtective(row.action) ?
+              0 :
+              Math.ceil((yield* entitlements.limitOf(userId, "automations.minInterval")) / 60)
+            const skipped = gate(row.settings, { ...facts, leastCooldownMinutes })
             if (skipped === "done" || skipped === "expired") yield* automations.end(row.id, skipped)
+            if (skipped === "cooldown" && gate(row.settings, facts) === null) {
+              return yield* skip({ reason: planIntervalText(leastCooldownMinutes) }, skipped)
+            }
             if (skipped !== null) return yield* skip({ reason: SKIPPED[skipped] }, skipped)
             if (tradingState !== undefined && !tradingState.canTrade) {
               return yield* skip({ reason: "Its agent is paused or can't trade." }, "agent_cant_trade")
