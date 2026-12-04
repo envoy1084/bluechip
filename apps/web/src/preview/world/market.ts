@@ -35,6 +35,7 @@ export const makeMarket = (cast: Cast, now: Date): MarketSlice => {
     apart: "none",
     missingPrice: false,
     ticking: true,
+    signedTrades: "filled",
     book,
     prices,
     cash: BigInt(Math.round(cast.cash * 1_000_000)),

@@ -11,8 +11,20 @@ export type NetworkMode = "normal" | "slow" | "loading" | "error"
 /** How the live stream behaves: connected, dropped (reconnecting), refused as outdated, or refused as signed out. */
 export type LiveMode = "connected" | "dropped" | "outdated" | "signedOut"
 
-/** What happens when a screen asks for Face ID. */
-export type FaceIdMode = "approve" | "cancel"
+/**
+ * What happens when a screen asks for Face ID: it signs, you cancel it, the browser can't use passkeys, the passkey
+ * can't be used on this device, or the prompt fails for another reason.
+ */
+export type FaceIdMode = "approve" | "cancel" | "unsupported" | "wrongDevice" | "fails"
+
+/** Who the admin console sees signed in: an admin, support (who may only look), or nobody (its sign-in page). */
+export type AdminSession = "admin" | "support" | "signedOut"
+
+/** How the admin console's passkey steps end: accepted, or refused (not an admin's passkey, an invite used up). */
+export type AdminPasskeyMode = "accepted" | "refused"
+
+/** The network the server says it runs on: the app's own, or another one (the app covers itself and stops). */
+export type ServerNetworkMode = "same" | "other"
 
 /** A panel action: a named change to the world with its arguments, saved so a reload plays it again. */
 interface Action {
@@ -48,6 +60,17 @@ interface Settings {
   network: Record<string, NetworkMode>
   live: LiveMode
   faceId: FaceIdMode
+  serverNetwork: ServerNetworkMode
+  admin: AdminSession
+  adminPasskey: AdminPasskeyMode
+}
+
+const DEFAULT_SETTINGS: Omit<Settings, "network"> = {
+  live: "connected",
+  faceId: "approve",
+  serverNetwork: "same",
+  admin: "admin",
+  adminPasskey: "accepted"
 }
 
 const readJson = <A>(key: string, fallback: A): A => {
@@ -77,7 +100,8 @@ export class PreviewStore {
     this.scenario = scenario
     this.cast = castOf(scenario)
     this.world = makeWorld(this.cast, now)
-    this.settings = readJson<Settings>(SETTINGS_KEY, { network: {}, live: "connected", faceId: "approve" })
+    // Settings saved before a setting existed read it as its default.
+    this.settings = { ...DEFAULT_SETTINGS, network: {}, ...readJson<Partial<Settings>>(SETTINGS_KEY, {}) }
     this.#actions = readJson<Array<Action>>(ACTIONS_KEY, [])
     for (const action of this.#actions) this.#definitions.get(action.name)?.(this.world, ...action.args)
   }
@@ -121,6 +145,22 @@ export class PreviewStore {
 
   setFaceId(mode: FaceIdMode) {
     this.settings.faceId = mode
+    this.#saveSettings()
+  }
+
+  setServerNetwork(mode: ServerNetworkMode) {
+    this.settings.serverNetwork = mode
+    this.#saveSettings()
+    this.bounce()
+  }
+
+  setAdmin(session: AdminSession) {
+    this.settings.admin = session
+    this.#saveSettings()
+  }
+
+  setAdminPasskey(mode: AdminPasskeyMode) {
+    this.settings.adminPasskey = mode
     this.#saveSettings()
   }
 

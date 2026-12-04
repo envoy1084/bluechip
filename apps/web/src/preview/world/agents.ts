@@ -1,5 +1,7 @@
 // The preview world's agents slice: the cast's agents with their sessions, usage and journals, the templates you
-// saved, the automations with their runs, and the signing requests prepared for Face ID.
+// saved, the automations with their runs, sessions on the account bluechip didn't make, and the signing requests
+// prepared for Face ID.
+import type { ForeignSession } from "@bluechip/domain/agents/Agent"
 import { AutomationRun, runResultOf } from "@bluechip/domain/automations/Run"
 import type { AgentId, AutomationId, SavedTemplateId } from "@bluechip/domain/Ids"
 import { draftSpec, SavedTemplate } from "@bluechip/domain/policies/Templates"
@@ -19,6 +21,8 @@ export interface AgentsSlice {
   /** Newest first. */
   automations: Array<AutomationRecord>
   templates: Array<SavedTemplate>
+  /** Sessions another app or key enabled on the account, oldest first: none until the panel adds them. */
+  foreign: Array<ForeignSession>
   requests: Array<SigningRequest>
 }
 
@@ -143,5 +147,5 @@ export const makeAgents = (
     .toSorted((a, b) => DateTime.toEpochMillis(b.automation.createdAt) - DateTime.toEpochMillis(a.automation.createdAt))
   for (const agent of agents) sortJournal(agent)
 
-  return { ids, agents, automations, templates: savedTemplates(cast, at), requests: [] }
+  return { ids, agents, automations, templates: savedTemplates(cast, at), foreign: [], requests: [] }
 }

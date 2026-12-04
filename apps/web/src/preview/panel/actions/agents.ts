@@ -1,5 +1,6 @@
 // The panel's agents actions: named changes to the preview's agents and automations, saved across reloads, each
 // telling the app what changed as the server would (`AgentChanged`, `AutomationRan`).
+import { ForeignSession } from "@bluechip/domain/agents/Agent"
 import { limitsOf } from "@bluechip/domain/automations/AgentLimits"
 import type { RunOutcome } from "@bluechip/domain/automations/Run"
 import { LiveEvent } from "@bluechip/domain/Events"
@@ -195,6 +196,22 @@ export const addAutomationRun = defineAction(
     runOf(world, id, { outcome: outcome as RunOutcome, skip: (skip ?? undefined) as RunSkip | undefined })
 )
 
+/**
+ * Sessions another app or key enabled on the account, as the daily check finds them: `(count)`, none to clear them.
+ * Settings lists them, and removing every agent removes them too.
+ */
+export const setForeignSessions = defineAction("agents.foreign", (world, count) => {
+  const found = DateTime.subtract(DateTime.nowUnsafe(), { hours: 5 })
+  world.agents.foreign = Array.from(
+    { length: Number(count) },
+    (_, index) =>
+      new ForeignSession({
+        permissionId: `0x${(index + 1).toString(16).padStart(2, "0")}f0e1d2${"c3b4a596".repeat(7)}`,
+        foundAt: DateTime.subtract(found, { days: index })
+      })
+  )
+})
+
 export const AGENTS_ACTIONS: ReadonlyArray<ActionDef> = [
   setAgentStateAction,
   setAgentUsage,
@@ -205,5 +222,6 @@ export const AGENTS_ACTIONS: ReadonlyArray<ActionDef> = [
   resumeAllAgents,
   setAgentsBehind,
   setAutomationState,
-  addAutomationRun
+  addAutomationRun,
+  setForeignSessions
 ].map((action) => action.def)

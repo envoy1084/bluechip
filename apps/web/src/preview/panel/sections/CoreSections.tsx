@@ -1,10 +1,10 @@
-// The panel's own sections: which made-up account the tab shows, and how the network, the live stream and Face ID
-// behave.
+// The panel's own sections: which made-up account the tab shows, and how the network, the live stream, the server's
+// network and Face ID behave.
 import { switchPreview } from "../../activation.ts"
 import { NETWORK_AREAS } from "../../network.ts"
-import type { FaceIdMode, LiveMode, NetworkMode } from "../../store.ts"
+import type { FaceIdMode, LiveMode, NetworkMode, ServerNetworkMode } from "../../store.ts"
 import { SCENARIOS } from "../../world/cast.ts"
-import { Act, Group, Row, Segmented, usePreview } from "../controls.tsx"
+import { Act, Group, Pick, Row, Segmented, usePreview } from "../controls.tsx"
 
 export function ScenarioSection() {
   const store = usePreview()
@@ -44,6 +44,14 @@ export function ScenarioSection() {
   )
 }
 
+const FACE_ID_MODES: ReadonlyArray<{ readonly value: FaceIdMode; readonly label: string }> = [
+  { value: "approve", label: "Approve" },
+  { value: "cancel", label: "Cancel" },
+  { value: "unsupported", label: "This browser can't use passkeys" },
+  { value: "wrongDevice", label: "This passkey can't be used here" },
+  { value: "fails", label: "Fails for another reason" }
+]
+
 const NETWORK_MODES: ReadonlyArray<{ readonly value: NetworkMode; readonly label: string }> = [
   { value: "normal", label: "Normal" },
   { value: "slow", label: "Slow" },
@@ -56,7 +64,10 @@ export function NetworkSection() {
 
   return (
     <>
-      <Group title="Live stream" hint="What the connection banner and live updates see.">
+      <Group
+        title="Live stream"
+        hint="What the connection banner and live updates see. Outdated asks for a reload; signed out ends your session."
+      >
         <Segmented<LiveMode>
           value={store.settings.live}
           options={[
@@ -68,11 +79,19 @@ export function NetworkSection() {
           onChange={(mode) => store.setLive(mode)}
         />
       </Group>
-      <Group title="Face ID" hint="What happens when a screen asks for your passkey.">
-        <Segmented<FaceIdMode>
+      <Group title="Face ID" hint="What happens when a screen asks for your passkey, the admin console's too.">
+        <Pick<FaceIdMode>
+          label="Face ID"
           value={store.settings.faceId}
-          options={[{ value: "approve", label: "Approve" }, { value: "cancel", label: "Cancel" }]}
+          options={FACE_ID_MODES}
           onChange={(mode) => store.setFaceId(mode)}
+        />
+      </Group>
+      <Group title="Server's network" hint="On another network, the app covers every page and sends nothing.">
+        <Segmented<ServerNetworkMode>
+          value={store.settings.serverNetwork}
+          options={[{ value: "same", label: "The app's" }, { value: "other", label: "Another one" }]}
+          onChange={(mode) => store.setServerNetwork(mode)}
         />
       </Group>
       <Group

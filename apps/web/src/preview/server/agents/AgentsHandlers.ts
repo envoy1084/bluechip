@@ -149,8 +149,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
         id: request.id,
         options: ceremonyOptions(request.id),
         agents: request.agentIds.map((id) => toAgent(findAgent(preview.world.agents, id)!)),
-        // The preview's accounts hold only sessions bluechip made.
-        foreign: [],
+        foreign: preview.world.agents.foreign.filter((session) => request.foreignIds.includes(session.permissionId)),
         expiresAt: request.expiresAt
       })
 
@@ -372,7 +371,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
       resume: setPaused(false),
       pauseAll: setAllPaused(true),
       resumeAll: setAllPaused(false),
-      foreignSessions: () => Effect.succeed([]),
+      foreignSessions: () => Effect.sync(() => preview.world.agents.foreign),
       removeAll: ({ payload }) =>
         Effect.gen(function*() {
           const existing = preview.world.agents.requests.find((request) =>
@@ -380,7 +379,8 @@ export const AgentsHandlers = HttpApiBuilder.group(
           )
           if (existing?.kind === "agents") return toRemoval(existing)
           const records = removable()
-          if (records.length === 0) return yield* agentBusy()
+          const foreign = preview.world.agents.foreign
+          if (records.length === 0 && foreign.length === 0) return yield* agentBusy()
 
           const now = yield* DateTime.now
           return change((slice) => {
@@ -389,6 +389,7 @@ export const AgentsHandlers = HttpApiBuilder.group(
               id: nextId(slice.ids, "signing") as SigningRequestId,
               requestId: payload.requestId,
               agentIds: records.map((record) => record.id),
+              foreignIds: foreign.map((session) => session.permissionId),
               expiresAt: expiresAt(now)
             }
             slice.requests.push(request)
@@ -411,6 +412,13 @@ export const AgentsHandlers = HttpApiBuilder.group(
             })
           })
           yield* Effect.forEach(records, (record) => landLater(record.id), { discard: true })
+          // Nothing on the live stream tells a session bluechip didn't make is gone: the app reads it on reconnecting.
+          yield* afterLanding(() => {
+            change((slice) => {
+              slice.foreign = slice.foreign.filter((session) => !request.foreignIds.includes(session.permissionId))
+            })
+            preview.bounce()
+          })
           return agents
         }),
       // Every active agent on an earlier rules engine (god mode puts them there), up to the most one update moves.

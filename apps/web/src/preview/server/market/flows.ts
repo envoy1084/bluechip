@@ -6,6 +6,7 @@ import type { IntentId, TradeId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import type { PreviewStore } from "../../store.ts"
+import type { SignedTradeOutcome } from "../../world/market/model.ts"
 import { refusal } from "../../world/market/refusals.ts"
 import { advanceIntent, advanceTrade, agentOf, decide, sendIntent } from "../../world/market/trading.ts"
 import type { World } from "../../world/World.ts"
@@ -31,13 +32,17 @@ export const inWorld = <A, E>(
 const step = (preview: PreviewStore, change: (world: World, now: number) => ReadonlyArray<LiveEvent>) =>
   inWorld(preview, (world, now) => Result.succeed([undefined, change(world, now)] as const))
 
-/** A sent trade's progress: accepted by the bundler, then filled on Base. */
-export const followTrade = (preview: PreviewStore, id: TradeId) =>
+/**
+ * A sent trade's progress: accepted by the bundler, then filled on Base, or failed there; a `stuck` one is never
+ * answered and stays sending.
+ */
+export const followTrade = (preview: PreviewStore, id: TradeId, outcome: SignedTradeOutcome = "filled") =>
   Effect.gen(function*() {
+    if (outcome === "stuck") return
     yield* Effect.sleep("1500 millis")
     yield* step(preview, (world, now) => advanceTrade(world.market, id, "confirming", now))
     yield* Effect.sleep("1800 millis")
-    yield* step(preview, (world, now) => advanceTrade(world.market, id, "filled", now))
+    yield* step(preview, (world, now) => advanceTrade(world.market, id, outcome, now))
   }).pipe(Effect.forkDetach, Effect.asVoid)
 
 /** An agent's intent decided by its policies in the background, then sent when it passes. */

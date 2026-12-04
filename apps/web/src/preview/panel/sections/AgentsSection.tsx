@@ -19,7 +19,8 @@ import {
   setAgentsBehind,
   setAgentStateAction,
   setAgentUsage,
-  setAutomationState
+  setAutomationState,
+  setForeignSessions
 } from "../actions/agents.ts"
 import { Act, Group, Pick, Row, Segmented, usePreview } from "../controls.tsx"
 
@@ -200,7 +201,7 @@ export function AgentsSection() {
         )}
       </Group>
       <NewAgent />
-      <Group title="Every agent" hint="As the kill switch does: their locks stay onchain.">
+      <Group title="Every agent" hint="Pausing as the kill switch does: their locks stay onchain.">
         <div className="flex flex-wrap gap-2">
           <Act onClick={() => store.act(pauseAllAgents())}>Pause all</Act>
           <Act onClick={() => store.act(resumeAllAgents())}>Resume all</Act>
@@ -210,6 +211,13 @@ export function AgentsSection() {
             value={store.world.agents.agents.some((record) => record.behind === true) ? "earlier" : "latest"}
             options={[{ value: "latest", label: "Latest" }, { value: "earlier", label: "An earlier one" }]}
             onChange={(engine) => store.act(setAgentsBehind(engine === "earlier"))}
+          />
+        </Row>
+        <Row label="Sessions bluechip didn't make (Settings, Remove all agents)">
+          <Segmented<"0" | "1" | "2">
+            value={String(Math.min(store.world.agents.foreign.length, 2)) as "0" | "1" | "2"}
+            options={[{ value: "0", label: "None" }, { value: "1", label: "One" }, { value: "2", label: "Two" }]}
+            onChange={(count) => store.act(setForeignSessions(Number(count)))}
           />
         </Row>
       </Group>

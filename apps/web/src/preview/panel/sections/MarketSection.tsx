@@ -1,11 +1,11 @@
-// The panel's Money tab: the market's session and prices, the account's cash and holdings, approvals waiting for you
-// and agents' trades in any state.
+// The panel's Money tab: the market's session and prices, the account's cash and holdings, how the trades you sign end,
+// approvals waiting for you and agents' trades in any state.
 import type { AgentId } from "@bluechip/domain/Ids"
 import { WaitReason } from "@bluechip/domain/intents/Intent"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { policyOf } from "@bluechip/domain/policies/Catalog"
 import { useState } from "react"
-import type { ApartSetting, FeedSetting, SessionSetting } from "../../world/market/model.ts"
+import type { ApartSetting, FeedSetting, SessionSetting, SignedTradeOutcome } from "../../world/market/model.ts"
 import { type DayMove, LISTINGS } from "../../world/market/prices.ts"
 import { REFUSALS } from "../../world/market/refusals.ts"
 import { canTrade } from "../../world/market/trading.ts"
@@ -24,6 +24,7 @@ import {
   setMissingPrice,
   setMove,
   setSession,
+  setSignedTrades,
   setTicking,
   tickNow
 } from "../actions/market.ts"
@@ -187,6 +188,17 @@ export function MarketSection() {
               <Act key={amount} onClick={() => store.act(deposit(amount))}>{dollars.format(amount)}</Act>
             ))}
           </div>
+        </Row>
+        <Row label="Trades you sign with Face ID, once sent">
+          <Segmented<SignedTradeOutcome>
+            value={market.signedTrades}
+            options={[
+              { value: "filled", label: "Fill" },
+              { value: "failed", label: "Fail on Base" },
+              { value: "stuck", label: "Never land" }
+            ]}
+            onChange={(outcome) => store.act(setSignedTrades(outcome))}
+          />
         </Row>
         <Row label="Your own buy, filled at once">
           <div className="flex items-center gap-2">

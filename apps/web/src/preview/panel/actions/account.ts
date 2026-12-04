@@ -4,9 +4,11 @@
 import { Device, Eligibility, Passkey, User } from "@bluechip/domain/Account"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { PasskeyId, SessionId } from "@bluechip/domain/Ids"
+import { Usdc } from "@bluechip/domain/market/Units"
 import { notificationOfChatLink, notificationOfTransfer } from "@bluechip/domain/notifications/Drafts"
 import { Notification, NotificationKind } from "@bluechip/domain/notifications/Notification"
 import { notificationOfDevice, notificationOfRecovery } from "@bluechip/domain/notifications/SecurityDrafts"
+import { DAILY_LIMIT } from "@bluechip/domain/paper/Faucet"
 import { isDue, RecoveryRequest } from "@bluechip/domain/recovery/Recovery"
 import * as DateTime from "effect/DateTime"
 import { type ActionDef, defineAction } from "../../store.ts"
@@ -251,6 +253,18 @@ export const setDeployed = defineAction("account.deployed", (world, deployed) =>
   return [accountChanged()]
 })
 
+/** Whether today's test money is all claimed. */
+export const testMoneyUsedUp = (account: AccountSlice): boolean =>
+  account.faucet.day === DateTime.formatIsoDate(DateTime.nowUnsafe()) && account.faucet.granted >= DAILY_LIMIT
+
+/** Today's test money untouched, or all of it claimed: `(usedUp)`. */
+export const setTestMoney = defineAction("account.testMoney", (world, usedUp) => {
+  world.account.faucet = {
+    day: DateTime.formatIsoDate(DateTime.nowUnsafe()),
+    granted: Usdc.make(usedUp === true ? DAILY_LIMIT : BigInt(0))
+  }
+})
+
 export const ACCOUNT_ACTIONS: ReadonlyArray<ActionDef> = [
   setRecovery,
   setPasskeys,
@@ -266,5 +280,6 @@ export const ACCOUNT_ACTIONS: ReadonlyArray<ActionDef> = [
   deposit,
   setDisplayName,
   setEligibility,
-  setDeployed
+  setDeployed,
+  setTestMoney
 ].map((action) => action.def)

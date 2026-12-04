@@ -22,6 +22,9 @@ export type FeedSetting = "live" | "paused" | "stale"
  */
 export type ApartSetting = "none" | "market" | "pool"
 
+/** How the trades you sign with Face ID end once sent: filled, failed on Base, or never answered (still sending). */
+export type SignedTradeOutcome = "filled" | "failed" | "stuck"
+
 /** A trade, the automation whose run made it, if any, and once filled, what its gas cost and who paid. */
 export interface TradeRecord {
   trade: Trade
@@ -74,6 +77,8 @@ export interface MarketSlice {
   missingPrice: boolean
   /** Whether prices tick every few seconds in the tab. */
   ticking: boolean
+  /** How the trades you sign end: yours, and agents' you approve. */
+  signedTrades: SignedTradeOutcome
   readonly book: PriceBook
   prices: Map<StockSymbol, LivePrice>
   /** USDC base units. */

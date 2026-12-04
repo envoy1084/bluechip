@@ -93,3 +93,8 @@ export const setFeedbackStatus = (id: FeedbackId, status: Feedback["status"]): F
   sent[at] = moved
   return moved
 }
+
+/** Empties everyone's feedback, for the console's empty inbox. */
+export const clearFeedback = () => {
+  sent.length = 0
+}

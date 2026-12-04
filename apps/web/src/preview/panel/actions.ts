@@ -1,6 +1,7 @@
 // Every panel action, for the store to play saved ones again.
 import type { ActionDef } from "../store.ts"
 import { ACCOUNT_ACTIONS } from "./actions/account.ts"
+import { ADMIN_ACTIONS } from "./actions/admin.ts"
 import { AGENTS_ACTIONS } from "./actions/agents.ts"
 import { ASSISTANT_ACTIONS } from "./actions/assistant.ts"
 import { BILLING_ACTIONS } from "./actions/billing.ts"
@@ -15,5 +16,6 @@ export const ACTIONS: ReadonlyArray<ActionDef> = [
   ...NAMES_ACTIONS,
   ...ASSISTANT_ACTIONS,
   ...PLAN_ACTIONS,
-  ...BILLING_ACTIONS
+  ...BILLING_ACTIONS,
+  ...ADMIN_ACTIONS
 ]

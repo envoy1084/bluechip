@@ -4,7 +4,7 @@
 import type { Device, Passkey, User } from "@bluechip/domain/Account"
 import type { ChannelLink } from "@bluechip/domain/channels/Channel"
 import type { Address, PasskeyId, RecoveryRequestId } from "@bluechip/domain/Ids"
-import type { Usdc } from "@bluechip/domain/market/Units"
+import { Usdc } from "@bluechip/domain/market/Units"
 import type { Channel, Notification, NotificationKind, QuietHours } from "@bluechip/domain/notifications/Notification"
 import type { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import type { PushDevice } from "@bluechip/domain/push/Push"
@@ -52,6 +52,8 @@ export interface AccountSlice {
   audit: Array<AuditDraft>
   /** Newest first. */
   transfers: Array<Transfer>
+  /** The test money claimed on a day (ISO date, UTC), for the faucet's daily allowance. */
+  faucet: { day: string; granted: Usdc }
   /** Changes prepared for a passkey to sign, by their signing request's id. */
   signing: Map<string, Signing>
   /** The number of the next made-up id, for the records made while the tab is open. */
@@ -87,6 +89,7 @@ export const makeAccount = (cast: Cast, now: Date, plan: PlanSlice): AccountSlic
     notifications: makeNotifications(cast, now),
     audit: startingAudit(cast, now, security, plan, transfers),
     transfers,
+    faucet: { day: "", granted: Usdc.make(BigInt(0)) },
     signing: new Map(),
     nextId: 10_000
   }
