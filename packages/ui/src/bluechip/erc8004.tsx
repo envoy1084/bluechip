@@ -62,7 +62,7 @@ function ListingLinks({ listing }: Readonly<{ listing: Erc8004ListingView }>) {
 function ListingPills({ listing }: Readonly<{ listing: Erc8004ListingView }>) {
   return (
     <>
-      {listing.ensip25 ? <StatusPill tone="positive" icon="check">Verified with ENSIP-25</StatusPill> : null}
+      {listing.ensip25 ? <StatusPill tone="positive" icon="check">Vouched for by its name</StatusPill> : null}
       {listing.active ? null : <StatusPill tone="neutral">Inactive</StatusPill>}
     </>
   )
@@ -76,10 +76,10 @@ export function Erc8004Row({ status, listing, explainer, onList, busy = false, p
   if (status === "listed" && listing !== undefined) {
     return (
       <SettingsRow
-        title="ERC-8004"
+        title="Agent directory"
         description={
           <span className="grid gap-1.5">
-            <span>Listed on ERC-8004 as agent #{listing.agentId}</span>
+            <span>Listed as agent #{listing.agentId}</span>
             <ListingLinks listing={listing} />
           </span>
         }
@@ -93,7 +93,7 @@ export function Erc8004Row({ status, listing, explainer, onList, busy = false, p
 
   return (
     <SettingsRow
-      title="ERC-8004"
+      title="Agent directory"
       description={
         <>
           {status === "notOffered" ? "Not offered on this network." : explainer}
@@ -111,36 +111,62 @@ export function Erc8004Row({ status, listing, explainer, onList, busy = false, p
         null :
         (
           <Button variant="secondary" size="sm" loading={busy || status === "listing"} onClick={onList}>
-            <Icon name="face-id" size={14} />List on ERC-8004
+            <Icon name="face-id" size={14} />List it
           </Button>
         )}
     </SettingsRow>
   )
 }
 
-/** A listed agent on its public profile: its id in the registry, its state, links, and the feedback it has had. */
+/**
+ * A listed agent on its public profile: its number in the agent directory (ERC-8004) and what that means, whether its
+ * name vouches for the listing (ENSIP-25), the feedback it has had, and its token and registration file.
+ */
 export function Erc8004Card(
   { listing, reputation, className }: Readonly<{ listing: Erc8004ListingView; reputation: string; className?: string }>
 ) {
   return (
     <section
       data-slot="erc8004-card"
-      aria-label="ERC-8004"
-      className={cn("grid gap-2.5 rounded-lg bg-white p-5 shadow-e2", className)}
+      aria-label="Agent directory"
+      className={cn("grid gap-4 rounded-lg bg-white p-5 shadow-e2 sm:grid-cols-[auto_minmax(0,1fr)_auto]", className)}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <b className="text-body-sm font-semibold">On ERC-8004 as agent #{listing.agentId}</b>
-        <ListingPills listing={listing} />
+      <span className="grid size-12 place-items-center rounded-[14px] bg-blue-50 text-blue shadow-[inset_0_0_0_1px_var(--color-blue-100)]">
+        <Icon name="book" size={22} />
+      </span>
+      <div className="grid min-w-0 content-center gap-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <b className="text-body font-semibold">Agent #{listing.agentId}</b>
+          <ListingPills listing={listing} />
+        </span>
+        <span className="text-label-sm text-pretty text-g-500">
+          Listed in ERC-8004, the open directory other apps and agents find it in. {reputation}.
+        </span>
       </div>
-      <p className="text-label text-g-600">{reputation}</p>
-      <span className="text-label">
-        <ListingLinks listing={listing} />
+      <span className="flex flex-wrap items-center gap-2 sm:justify-end">
+        {listing.tokenHref === undefined ?
+          null :
+          (
+            <a href={listing.tokenHref} target="_blank" rel="noreferrer" className={pill}>
+              Token<Icon name="external" size={12} />
+            </a>
+          )}
+        {listing.fileHref === undefined ?
+          null :
+          (
+            <a href={listing.fileHref} target="_blank" rel="noreferrer" className={pill}>
+              Registration file<Icon name="external" size={12} />
+            </a>
+          )}
       </span>
     </section>
   )
 }
 
-/** The new agent's review: Also list it on ERC-8004, off until ticked, with what that means under it. */
+const pill =
+  "inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-label font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-g-200)] transition-colors duration-fast ease-brand hover:bg-g-50"
+
+/** The new agent's review: List it in the agent directory (ERC-8004), off until ticked, with what that means under it. */
 export function Erc8004Option(
   { checked, onCheckedChange, explainer, disabled = false }: Readonly<{
     checked: boolean
@@ -162,7 +188,7 @@ export function Erc8004Option(
         className="mt-0.5"
       />
       <span className="grid gap-0.5">
-        <label htmlFor={id} className="text-body-sm font-semibold">Also list it on ERC-8004</label>
+        <label htmlFor={id} className="text-body-sm font-semibold">List it in the agent directory</label>
         <span id={`${id}-explainer`} className="text-label-sm text-pretty text-g-500">{explainer}</span>
       </span>
     </div>

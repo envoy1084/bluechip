@@ -6,6 +6,7 @@ import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Button } from "@bluechip/ui/components/button"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { toast } from "@bluechip/ui/components/toast"
+import { Icon } from "@bluechip/ui/icons/icon"
 import { formatDate } from "@bluechip/ui/lib/format"
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
@@ -14,7 +15,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { adminFeedbackAtom, feedbackChanged, setFeedbackStatusAtom } from "../atoms/admin.ts"
-import { AdminPageTitle } from "../components/AdminFrame.tsx"
+import { AdminPage } from "../components/AdminFrame.tsx"
 import { SupportNote } from "../components/SupportNote.tsx"
 import { useAdminRole } from "../hooks/useAdminRole.ts"
 import { changeBlocked } from "../model/adminAccess.ts"
@@ -39,6 +40,8 @@ const SOURCES: ReadonlyArray<{ readonly value: SourceFilter; readonly label: str
 
 const STATUS_TONE = { new: "pending", seen: "neutral", resolved: "positive" } as const
 
+const SOURCE_ICONS = { user: "user", assistant: "chat", automatic: "zap" } as const
+
 /** One piece of feedback: who told it and what, what it was about, and moving it on (admins only). */
 function FeedbackItem({ feedback, canChange }: Readonly<{ feedback: Feedback; canChange: boolean }>) {
   const setStatus = useAtomSet(setFeedbackStatusAtom, { mode: "promise" })
@@ -54,24 +57,35 @@ function FeedbackItem({ feedback, canChange }: Readonly<{ feedback: Feedback; ca
   }
 
   return (
-    <li className="grid gap-3 rounded-lg bg-white p-5 shadow-e2">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusPill tone={STATUS_TONE[feedback.status]}>{STATUS_LABELS[feedback.status]}</StatusPill>
-        <span className="text-label font-[550]">{KIND_LABELS[feedback.kind]}</span>
-        <span className="text-label-sm text-g-500">
-          {SOURCE_LABELS[feedback.source]}
-          {feedback.surface === "telegram" ? " in Telegram" : ""},{" "}
-          {formatDate(DateTime.toDateUtc(feedback.createdAt), { timeZone, time: true })}
+    <li className="grid gap-3.5 rounded-lg bg-white p-5 shadow-e2">
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-g-50 text-g-700 shadow-[inset_0_0_0_1px_var(--color-g-100)]">
+          <Icon name={SOURCE_ICONS[feedback.source]} size={16} />
         </span>
-        {feedback.rating === null ?
-          null :
-          <StatusPill tone={feedback.rating === "up" ? "positive" : "negative"}>Thumb {feedback.rating}</StatusPill>}
+        <div className="grid min-w-0 flex-1 gap-0.5">
+          <span className="flex flex-wrap items-center gap-2">
+            <b className="text-body-sm font-semibold">{KIND_LABELS[feedback.kind]}</b>
+            {feedback.rating === null ?
+              null :
+              (
+                <StatusPill tone={feedback.rating === "up" ? "positive" : "negative"}>
+                  Thumb {feedback.rating}
+                </StatusPill>
+              )}
+          </span>
+          <span className="text-label-sm text-g-500">
+            {SOURCE_LABELS[feedback.source]}
+            {feedback.surface === "telegram" ? " in Telegram" : ""},{" "}
+            {formatDate(DateTime.toDateUtc(feedback.createdAt), { timeZone, time: true })}
+          </span>
+        </div>
+        <StatusPill tone={STATUS_TONE[feedback.status]}>{STATUS_LABELS[feedback.status]}</StatusPill>
       </div>
       {feedback.text === null ? null : <p className="text-[14.5px] whitespace-pre-wrap text-ink">{feedback.text}</p>}
       {feedback.expected === null ?
         null :
         <p className="text-label-sm whitespace-pre-wrap text-g-600">Expected: {feedback.expected}</p>}
-      <dl className="grid gap-x-4 gap-y-1 text-caption sm:grid-cols-[max-content_1fr]">
+      <dl className="grid gap-x-4 gap-y-1 rounded-md px-3.5 py-3 text-caption surface-well sm:grid-cols-[max-content_1fr]">
         <dt className="text-g-500">User</dt>
         <dd className="min-w-0 truncate">
           <Link to="/admin/users/$userId" params={{ userId: feedback.userId }} className="text-blue hover:underline">
@@ -87,7 +101,7 @@ function FeedbackItem({ feedback, canChange }: Readonly<{ feedback: Feedback; ca
       </dl>
       {canChange && feedback.status !== "resolved" ?
         (
-          <div className="flex gap-2">
+          <div className="flex justify-end gap-2">
             {feedback.status === "new" ?
               (
                 <Button size="sm" variant="secondary" loading={moving === "seen"} onClick={() => move("seen")}>
@@ -129,13 +143,13 @@ export function AdminFeedbackScreen() {
   }
 
   return (
-    <>
-      <AdminPageTitle
-        title="Feedback"
-        sub="What users, the assistant and bluechip itself reported."
-        actions={blocked === null ? undefined : <SupportNote />}
-      />
-      <div className="flex flex-wrap gap-3">
+    <AdminPage
+      title="Feedback"
+      icon="flag"
+      sub="What users, the assistant and bluechip itself reported."
+      actions={blocked === null ? undefined : <SupportNote />}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <FilterTabs label="Status" value={status} options={STATUSES} onChange={(next) => pick(() => setStatus(next))} />
         <FilterTabs label="From" value={source} options={SOURCES} onChange={(next) => pick(() => setSource(next))} />
       </div>
@@ -152,7 +166,7 @@ export function AdminFeedbackScreen() {
           />
         ))}
       </ul>
-    </>
+    </AdminPage>
   )
 }
 

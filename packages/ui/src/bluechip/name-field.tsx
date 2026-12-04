@@ -1,11 +1,11 @@
-import { type ReactNode, useId } from "react"
+import { type ReactNode, useId, useState } from "react"
 import { InputGroup, InputGroupInput, InputGroupText } from "../components/input-group.tsx"
 import { SkeletonBlock } from "../components/skeleton.tsx"
 import { Spinner } from "../components/spinner.tsx"
 import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 
-/** Where the handle typed stands: nothing to say yet, being checked, free, taken, or refused for a reason. */
+/** Where the handle typed stands: nothing to say yet, being checked, available, taken, or refused for a reason. */
 export type NameFieldStatus = "idle" | "checking" | "available" | "taken" | "refused"
 
 export interface NameFieldProps {
@@ -76,6 +76,9 @@ export function NameField(
   const id = useId()
   const messageId = `${id}-status`
   const refused = status === "taken" || status === "refused"
+  const open = suggestions.length > 0
+  const [shownSuggestions, setShownSuggestions] = useState(suggestions)
+  if (open && suggestions.join() !== shownSuggestions.join()) setShownSuggestions(suggestions)
 
   if (state === "loading") {
     return (
@@ -108,20 +111,18 @@ export function NameField(
         />
         <InputGroupText className="text-[15px] font-medium text-g-500">{suffix}</InputGroupText>
       </InputGroup>
-      <p
-        id={messageId}
-        aria-live="polite"
-        className={cn("flex min-h-5 items-center gap-1.5 text-label-sm font-medium", TONE[status])}
+      {/* Suggestions open and close in place (the last ones stay while they close), so nothing below jumps. */}
+      <div
+        inert={!open}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-base ease-brand",
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        )}
       >
-        <StatusIcon status={status} />
-        {message}
-      </p>
-      {suggestions.length === 0 ?
-        null :
-        (
+        <div className="-m-1 min-h-0 overflow-hidden p-1">
           <fieldset className="m-0 flex flex-wrap items-center gap-1.5 border-0 p-0">
             <legend className="sr-only">Suggestions</legend>
-            {suggestions.map((handle) => (
+            {shownSuggestions.map((handle) => (
               <button
                 key={handle}
                 type="button"
@@ -141,7 +142,16 @@ export function NameField(
               </button>
             ))}
           </fieldset>
-        )}
+        </div>
+      </div>
+      <p
+        id={messageId}
+        aria-live="polite"
+        className={cn("flex min-h-5 items-center gap-1.5 text-label-sm font-medium", TONE[status])}
+      >
+        <StatusIcon status={status} />
+        {message}
+      </p>
     </div>
   )
 }

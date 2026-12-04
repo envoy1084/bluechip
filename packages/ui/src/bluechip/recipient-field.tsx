@@ -7,6 +7,7 @@ import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 import { shortAddress } from "./address-chip.tsx"
 import { EnsName } from "./ens-name.tsx"
+import { NameAvatar } from "./name-avatar.tsx"
 
 /**
  * Where what's typed stands: nothing yet, an address, something that's neither (`invalid`, with `problem`), a name
@@ -34,6 +35,8 @@ export interface RecipientFieldProps {
   readonly name?: string
   /** The address a resolved name sends to. */
   readonly address?: string
+  /** A resolved name's own avatar, tried before its address's butterfly. */
+  readonly avatar?: string | undefined
   /** Why what's typed can't be used, for `invalid`. */
   readonly problem?: ReactNode
   /** For `ethereumOnly`: whether you said you're sure it receives on Base. */
@@ -45,18 +48,33 @@ export interface RecipientFieldProps {
   readonly className?: string
 }
 
-const HINT = "Only send to an address that accepts USDC on Base. Sends can't be undone."
+const HINT = "Only send to addresses that take USDC on Base."
+
+/** Where a name resolved to: its avatar (or its address's butterfly) and its name, the address on hover. */
+function Resolved(
+  { name, address, avatar }: Readonly<{ name: string | undefined; address: string; avatar: string | undefined }>
+) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white py-0.5 pr-2.5 pl-0.5 shadow-[inset_0_0_0_1px_var(--color-g-200)]">
+      <NameAvatar address={address} src={avatar} size="sm" />
+      {name === undefined ?
+        <span title={address} className="font-mono text-[12px] text-ink">{shortAddress(address)}</span> :
+        <EnsName name={name} address={address} className="text-[12.5px] font-medium text-ink" />}
+      <Icon name="check-circle" size={12} className="shrink-0 text-gain" />
+    </span>
+  )
+}
 
 /** The line under the field: what the name resolved to, or what to know before sending. */
 function Note(
-  { status, name, address, problem }: Readonly<{
+  { status, name, address, avatar, problem }: Readonly<{
     status: RecipientStatus
     name: string | undefined
     address: string | undefined
+    avatar: string | undefined
     problem: ReactNode
   }>
 ) {
-  const short = address === undefined ? "" : shortAddress(address)
   switch (status) {
     case "empty":
     case "address":
@@ -72,30 +90,10 @@ function Note(
         </span>
       )
     case "bluechip":
-      return (
-        <span className="inline-flex items-center gap-1.5 text-gain">
-          <Icon name="check-circle" size={13} />
-          <span>
-            <span title={address} className="font-mono text-ink">{short}</span>, a bluechip account
-          </span>
-        </span>
-      )
     case "base":
-      return (
-        <span className="inline-flex items-center gap-1.5 text-g-600">
-          <Icon name="check-circle" size={13} className="text-gain" />
-          <span title={address} className="font-mono text-ink">{short}</span>
-        </span>
-      )
     case "anyChain":
-      return (
-        <span className="text-g-600">
-          <span title={address} className="font-mono text-ink">{short}</span>. This name lists one address for every
-          network.
-        </span>
-      )
     case "ethereumOnly":
-      return <span title={address} className="font-mono text-ink">{short}</span>
+      return address === undefined ? null : <Resolved name={name} address={address} avatar={avatar} />
     case "noAddress":
       return <span className="text-loss">This name has no address.</span>
     case "unavailable":
@@ -116,6 +114,7 @@ export function RecipientField(
     status,
     name,
     address,
+    avatar,
     problem,
     acknowledged = false,
     onAcknowledgedChange,
@@ -146,7 +145,7 @@ export function RecipientField(
         className={cn(value.startsWith("0x") && "font-mono")}
       />
       <span id={noteId} aria-live="polite" className="block min-w-0 text-caption">
-        <Note status={status} name={name} address={address} problem={problem} />
+        <Note status={status} name={name} address={address} avatar={avatar} problem={problem} />
       </span>
       {status === "ethereumOnly" ?
         (

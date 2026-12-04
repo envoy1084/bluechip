@@ -19,7 +19,7 @@ import { useState } from "react"
 import { useFieldErrors } from "../../../hooks/useFieldErrors.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { adminSwitchesAtom, setSwitchAtom, switchesChanged } from "../atoms/admin.ts"
-import { AdminPageTitle } from "../components/AdminFrame.tsx"
+import { AdminPage } from "../components/AdminFrame.tsx"
 import { SupportNote } from "../components/SupportNote.tsx"
 import { useAdminRole } from "../hooks/useAdminRole.ts"
 import { changeBlocked } from "../model/adminAccess.ts"
@@ -207,13 +207,13 @@ export function AdminSwitchesScreen() {
   }
 
   return (
-    <>
-      <AdminPageTitle
-        title="Switches"
-        sub="Parts of bluechip turned off for everyone, with why."
-        actions={blocked === null ? undefined : <SupportNote />}
-      />
+    <AdminPage
+      title="Switches"
+      icon="bolt-off"
+      sub="Parts of bluechip turned off for everyone, with why."
+      actions={blocked === null ? undefined : <SupportNote />}
+    >
       {table()}
-    </>
+    </AdminPage>
   )
 }

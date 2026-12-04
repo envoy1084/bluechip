@@ -59,11 +59,8 @@ export function NameModeration({ userId, role }: Readonly<{ userId: UserId; role
   const errors = useFieldErrors(form)
 
   return (
-    <section aria-labelledby="name-moderation" className="grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="name-moderation" className="text-[17px] font-semibold tracking-[-0.02em]">Their name</h2>
-        {blocked === null ? null : <SupportNote />}
-      </div>
+    <section aria-label="Remove from their name" className="grid gap-3">
+      {blocked === null ? null : <SupportNote />}
       <Form
         aria-label="Remove from their name"
         className="gap-4 rounded-lg bg-white p-5 shadow-e2"

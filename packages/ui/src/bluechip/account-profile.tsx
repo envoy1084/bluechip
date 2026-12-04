@@ -83,8 +83,6 @@ export interface ProfileAgentView {
   /** Its butterfly: the image its name points to, or an `AgentAvatar` drawn from its seed. */
   readonly art: ReactNode
   readonly status: { readonly label: string; readonly tone: StatusTone }
-  /** Its name's records match what Base holds for it. */
-  readonly verified: boolean
   /** Listed on ERC-8004. */
   readonly listed: boolean
 }
@@ -109,8 +107,8 @@ export interface ProfileAgentsProps {
 }
 
 /**
- * An account's public agents on its profile: each with its butterfly, name, where it stands and whether its rules are
- * checked on chain, leading to its own profile.
+ * An account's public agents on its profile: each with its butterfly, name and where it stands, leading to its own
+ * profile.
  *
  * @since 0.0.0
  * @category components
@@ -141,7 +139,6 @@ export function ProfileAgents(
                 <span className="truncate text-label-sm text-g-500" title={agent.fullName}>{agent.fullName}</span>
               </span>
               <span className="hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">
-                {agent.verified ? <StatusPill tone="positive" icon="check">Checked on chain</StatusPill> : null}
                 {agent.listed ? <StatusPill tone="neutral">ERC-8004</StatusPill> : null}
                 <StatusPill tone={agent.status.tone} dot>{agent.status.label}</StatusPill>
               </span>

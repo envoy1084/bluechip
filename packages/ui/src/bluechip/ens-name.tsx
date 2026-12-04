@@ -80,9 +80,15 @@ export function EnsName({ name, address, interactive = true, parentClassName, cl
       >
         {text}
       </PopoverTrigger>
-      <PopoverContent side="top" align="center" className="w-auto max-w-[320px] gap-1 p-3">
+      <PopoverContent side="top" align="center" className="w-auto max-w-[min(400px,calc(100vw-16px))] gap-1 p-3">
         <b className="text-label font-semibold break-all text-ink">{name}</b>
-        {address === undefined ? null : <span className="font-mono text-caption break-all text-g-500">{address}</span>}
+        {address === undefined ?
+          null :
+          (
+            <span className="font-mono text-caption whitespace-nowrap text-g-500 max-sm:break-all max-sm:whitespace-normal">
+              {address}
+            </span>
+          )}
       </PopoverContent>
     </Popover>
   )

@@ -1,11 +1,14 @@
 import type { AdminUser } from "@bluechip/domain/api/AdminApi"
+import { accountArtSeed } from "@bluechip/domain/art/Art"
 import { AddressChip } from "@bluechip/ui/bluechip/address-chip"
+import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button } from "@bluechip/ui/components/button"
 import { InputGroup, InputGroupButton, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { cn } from "@bluechip/ui/lib/cn"
 import { formatDate } from "@bluechip/ui/lib/format"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import { useDebouncedValue } from "@tanstack/react-pacer/debouncer"
@@ -16,7 +19,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useEffect, useState } from "react"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { adminUserPagesAtom, adminUsersAtom } from "../atoms/admin.ts"
-import { AdminPageTitle } from "../components/AdminFrame.tsx"
+import { AdminPage } from "../components/AdminFrame.tsx"
 import { userName } from "../model/userText.ts"
 
 // Long enough that a pasted id or address searches once, short enough that typing a name feels live.
@@ -30,18 +33,27 @@ function PageProblem({ q, pageToken }: Readonly<{ q: string; pageToken: string |
   return <LoadProblem what="users" onRetry={refresh} size="sm" />
 }
 
+// The list's columns, shared by its header and each row.
+const ROW =
+  "grid grid-cols-[minmax(0,1fr)] gap-1.5 border-b border-g-100 px-4 py-3 last:border-b-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_140px] md:items-center md:gap-4"
+
 function UserRow({ user, timeZone }: Readonly<{ user: AdminUser; timeZone: string }>) {
   return (
-    <li className="relative grid grid-cols-[minmax(0,1fr)] gap-1 border-b border-g-100 px-4 py-3 transition-colors duration-fast ease-brand last:border-b-0 hover:bg-g-50 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_140px] md:items-center md:gap-4">
-      <span className="grid min-w-0 gap-0.5">
-        <Link
-          to="/admin/users/$userId"
-          params={{ userId: user.id }}
-          className="truncate font-[550] text-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-blue"
-        >
-          {userName(user)}
-        </Link>
-        <code className="truncate text-caption text-g-500">{user.id}</code>
+    <li className={cn(ROW, "relative transition-colors duration-fast ease-brand hover:bg-g-50")}>
+      <span className="flex min-w-0 items-center gap-3">
+        {user.address === null ?
+          <span className="size-[34px] shrink-0 rounded-md bg-g-100" aria-hidden /> :
+          <AgentAvatar seed={accountArtSeed(user.address)} size="md" />}
+        <span className="grid min-w-0 gap-0.5">
+          <Link
+            to="/admin/users/$userId"
+            params={{ userId: user.id }}
+            className="truncate font-[550] text-ink after:absolute after:inset-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-blue"
+          >
+            {userName(user)}
+          </Link>
+          <code className="truncate text-caption text-g-500">{user.id}</code>
+        </span>
       </span>
       <span className="relative z-1 min-w-0 justify-self-start">
         {user.address === null ?
@@ -105,6 +117,11 @@ export function AdminUsersScreen({ q, onSearch }: Readonly<{ q: string; onSearch
     }
     return (
       <>
+        <div aria-hidden className={cn(ROW, "py-2.5 text-caption font-semibold text-g-500 max-md:hidden")}>
+          <span>User</span>
+          <span>Account</span>
+          <span>Joined</span>
+        </div>
         <ul aria-label="Users">
           {users.map((user) => <UserRow key={user.id} user={user} timeZone={timeZone} />)}
         </ul>
@@ -133,9 +150,8 @@ export function AdminUsersScreen({ q, onSearch }: Readonly<{ q: string; onSearch
   }
 
   return (
-    <>
-      <AdminPageTitle title="Users" sub="Find someone to see their plan, usage and history." />
-      <InputGroup className="bg-white">
+    <AdminPage title="Users" icon="user" sub="Find someone to see their plan, usage and history.">
+      <InputGroup className="h-11 bg-white shadow-e1">
         <Icon name="search" size={16} />
         <InputGroupInput
           type="search"
@@ -152,7 +168,7 @@ export function AdminUsersScreen({ q, onSearch }: Readonly<{ q: string; onSearch
           </InputGroupButton>
         )}
       </InputGroup>
-      <div className="min-w-0 rounded-lg bg-white shadow-e2">{body()}</div>
-    </>
+      <div className="min-w-0 overflow-hidden rounded-lg bg-white shadow-e2">{body()}</div>
+    </AdminPage>
   )
 }

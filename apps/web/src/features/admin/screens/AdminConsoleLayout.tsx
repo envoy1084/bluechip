@@ -5,7 +5,7 @@ import { Navigate } from "@tanstack/react-router"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
 import { adminMeAtom } from "../atoms/admin.ts"
-import { AdminFrame } from "../components/AdminFrame.tsx"
+import { AdminFrame, AdminPage } from "../components/AdminFrame.tsx"
 
 /**
  * The console behind its sign-in: signed-out admins go to sign in; the rest see the console in its frame, once it's
@@ -20,7 +20,9 @@ export function AdminConsoleLayout({ children }: Readonly<{ children: ReactNode 
     if (error._tag === "Some" && error.value._tag === "Unauthenticated") return <Navigate to="/admin/signin" replace />
     return (
       <AdminFrame admin={undefined}>
-        <LoadProblem what="the admin console" onRetry={refresh} />
+        <AdminPage title="Admin console">
+          <LoadProblem what="the admin console" onRetry={refresh} />
+        </AdminPage>
       </AdminFrame>
     )
   }
@@ -29,11 +31,12 @@ export function AdminConsoleLayout({ children }: Readonly<{ children: ReactNode 
   if (!AsyncResult.isSuccess(me)) {
     return (
       <AdminFrame admin={undefined}>
-        <div aria-busy className="grid gap-4">
-          <SkeletonBlock className="h-8 w-56 rounded-sm" />
-          <SkeletonBlock className="h-40 w-full rounded-xl" />
-          <SkeletonBlock className="h-40 w-full rounded-xl" />
-        </div>
+        <AdminPage title={<SkeletonBlock className="h-5 w-32 rounded-sm" />}>
+          <div aria-busy className="grid gap-4">
+            <SkeletonBlock className="h-40 w-full rounded-xl" />
+            <SkeletonBlock className="h-40 w-full rounded-xl" />
+          </div>
+        </AdminPage>
       </AdminFrame>
     )
   }

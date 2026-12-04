@@ -1,5 +1,6 @@
 import QrCodeStylingModule, { type Options as QrOptions } from "qr-code-styling"
 import { type ReactNode, useEffect, useId, useState } from "react"
+import { SkeletonBlock } from "../components/skeleton.tsx"
 import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 import { usdcLogoDataUri } from "../logos/usdc.tsx"
@@ -56,6 +57,10 @@ export interface DepositCardProps {
   readonly address: string
   /** Your name under bchip.eth (`alice.bchip.eth`), to share instead of the address; the QR code stays the address. */
   readonly name?: string
+  /** `loading` while the name is read, so the address doesn't show for a moment before it. */
+  readonly nameState?: "ready" | "loading"
+  /** The name's avatar, shown in its pill. */
+  readonly nameAvatar?: string | undefined
   /**
    * What the QR code holds: an EIP-681 request for a USDC transfer to `address` on Base
    * (`ethereum:<USDC>@<chain id>/transfer?address=<address>`), so a wallet that scans it opens the transfer on the right
@@ -74,11 +79,22 @@ export interface DepositCardProps {
 }
 
 /**
- * Where to send cash: a QR code your wallet opens as a USDC transfer on Base, and your address to copy. The warning
- * is loud because other coins or networks can be lost.
+ * Where to send cash: a QR code your wallet opens as a USDC transfer on Base, and your address to copy (with a name,
+ * the name, whose copy menu gives either). The warning is loud because other coins or networks can be lost.
  */
 export function DepositCard(
-  { address, name, paymentRequest, title, description, footer, onAddressCopied, className }: DepositCardProps
+  {
+    address,
+    name,
+    nameState = "ready",
+    nameAvatar,
+    paymentRequest,
+    title,
+    description,
+    footer,
+    onAddressCopied,
+    className
+  }: DepositCardProps
 ) {
   const titleId = useId()
 
@@ -94,12 +110,20 @@ export function DepositCard(
           {description === undefined ? null : <p className="text-label-sm text-g-500">{description}</p>}
         </div>
       )}
-      <div className="grid justify-items-center gap-5 sm:grid-cols-[172px_minmax(0,1fr)] sm:items-center sm:justify-items-stretch">
+      <div className="grid justify-items-center gap-5 sm:grid-cols-[172px_minmax(0,1fr)] sm:items-start sm:justify-items-stretch">
         <figure className="m-0 grid size-[172px] place-items-center rounded-[18px] bg-white shadow-[var(--shadow-e2),0_0_0_1px_rgba(42,91,255,.08)]">
           <PaymentQrCode value={paymentRequest} label={`QR code to send USDC on Base to ${shortAddress(address)}`} />
         </figure>
         <div className="grid w-full min-w-0 gap-3">
-          {name === undefined ?
+          {nameState === "loading" ?
+            (
+              <div aria-busy className="grid gap-2">
+                <SkeletonBlock className="h-[18px] w-56 rounded-sm" />
+                <SkeletonBlock className="h-8 w-40 rounded-full" />
+                <SkeletonBlock className="h-4 w-36 rounded-sm" />
+              </div>
+            ) :
+            name === undefined ?
             (
               <div className="grid gap-0.5">
                 <span className="text-label font-[550] text-g-800">Your address</span>
@@ -112,15 +136,26 @@ export function DepositCard(
                   <span className="shrink-0">Send USDC on Base to</span>
                   <EnsName name={name} />
                 </span>
-                <NameBadge name={name} address={address} className="justify-self-start" />
-                <span className="text-label-sm text-g-500">Or scan it with your wallet, or copy the address.</span>
+                <NameBadge
+                  name={name}
+                  address={address}
+                  avatar={nameAvatar}
+                  copy="menu"
+                  className="justify-self-start"
+                  {...(onAddressCopied === undefined ? {} : { onAddressCopied })}
+                />
+                <span className="text-label-sm text-g-500">Or scan it with your wallet.</span>
               </div>
             )}
-          <AddressChip
-            address={address}
-            className="justify-self-start"
-            {...(onAddressCopied === undefined ? {} : { onCopied: onAddressCopied })}
-          />
+          {name === undefined && nameState === "ready" ?
+            (
+              <AddressChip
+                address={address}
+                className="justify-self-start"
+                {...(onAddressCopied === undefined ? {} : { onCopied: onAddressCopied })}
+              />
+            ) :
+            null}
           <div
             role="note"
             className="flex items-start gap-2.5 rounded-md bg-warn-wash px-3 py-[11px] text-label leading-[1.45] text-[#6b4a00] shadow-[inset_0_0_0_1px_var(--color-warn-line)]"

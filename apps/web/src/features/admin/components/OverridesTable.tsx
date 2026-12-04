@@ -76,10 +76,7 @@ export function OverridesTable({ overrides, role }: Readonly<{ overrides: Readon
 
   return (
     <section aria-label="Overrides" className="grid min-w-0 gap-3 rounded-lg bg-white p-5 shadow-e2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold">Overrides</h2>
-        {blocked === null || overrides.length === 0 ? null : <SupportNote />}
-      </div>
+      {blocked === null || overrides.length === 0 ? null : <SupportNote />}
       {overrides.length === 0 ?
         <p className="text-label text-g-500">No overrides: the plan applies.</p> :
         (
