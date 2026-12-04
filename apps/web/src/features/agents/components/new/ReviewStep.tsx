@@ -1,6 +1,10 @@
 import { type Agent, SESSION_DAYS } from "@bluechip/domain/agents/Agent"
 import type { RequestId } from "@bluechip/domain/Ids"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
+import type { CopyPreview } from "@bluechip/domain/policies/Copy"
+import { configOf } from "@bluechip/domain/policies/Policy"
+import { AGGREGATORS, OFFERED_AGGREGATORS, type Venue, venues } from "@bluechip/domain/policies/Venues"
+import { CopyBanner } from "@bluechip/ui/bluechip/copy-banner"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
@@ -9,10 +13,12 @@ import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useStore } from "@tanstack/react-form"
 import type { ReactNode } from "react"
 import { LimitSlot } from "../../../../components/LimitSlot.tsx"
+import { network } from "../../../../lib/network.ts"
 import { createAgentAtom, lockAgentAtom } from "../../atoms/agents.ts"
 import type { AgentFormApi, SpecChecking } from "../../hooks/useAgentForm.ts"
 import { useAgentSigning } from "../../hooks/useAgentSigning.ts"
 import { useFutureAgentName } from "../../hooks/useFutureAgentName.ts"
+import { copyChangeText } from "../../model/copyWords.ts"
 import { type Origin, originLabel, originTemplate } from "../../model/origin.ts"
 import { SaveTemplate } from "../SaveTemplate.tsx"
 import { AgentAtAGlance } from "../spec/AgentAtAGlance.tsx"
@@ -20,6 +26,11 @@ import { CheckAlerts } from "../spec/CheckAlerts.tsx"
 import { Facts } from "./review/Facts.tsx"
 import { NameCard } from "./review/NameCard.tsx"
 import { WorstCase } from "./review/WorstCase.tsx"
+
+// The venues this network's agents can't trade on: paper money offers Aerodrome alone.
+const NOT_OFFERED: ReadonlyArray<Venue> = network === "sepolia" ?
+  AGGREGATORS :
+  AGGREGATORS.filter((venue) => !OFFERED_AGGREGATORS.includes(venue))
 
 /**
  * Step three: its name, the agent as bluechip reads it (the form's spec check), the automations it comes with, the
@@ -39,7 +50,8 @@ export function ReviewStep(
     onSent,
     onEdit,
     editProblem,
-    automations
+    automations,
+    copiedFrom = null
   }: Readonly<{
     form: AgentFormApi
     checking: SpecChecking
@@ -56,6 +68,8 @@ export function ReviewStep(
     editProblem: string | null
     /** The automations its template comes with. */
     automations: ReactNode
+    /** The public agent it copies, with what copying changed. */
+    copiedFrom?: CopyPreview | null
   }>
 ) {
   const create = useAtomSet(createAgentAtom, { mode: "promise" })
@@ -72,7 +86,13 @@ export function ReviewStep(
       return lock({ params: { id: draft.id }, payload: { requestId: crypto.randomUUID() as RequestId } })
     }
     const request = await create({
-      payload: { requestId, name: name.trim(), template: originTemplate(origin), spec }
+      payload: {
+        requestId,
+        name: name.trim(),
+        template: originTemplate(origin),
+        spec,
+        ...(copiedFrom === null ? {} : { copiedFrom: copiedFrom.from })
+      }
     })
     onDraft(request.agent)
     return request
@@ -81,6 +101,17 @@ export function ReviewStep(
   return (
     <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <div className="grid min-w-0 gap-3">
+        {copiedFrom === null ? null : (
+          <CopyBanner
+            from={copiedFrom.from}
+            changes={copiedFrom.changes.map((change) =>
+              copyChangeText(change, {
+                kept: configOf(copiedFrom.spec.policies, venues)?.venues ?? ["pools"],
+                notOffered: NOT_OFFERED
+              })
+            )}
+          />
+        )}
         <NameCard
           form={form}
           spec={spec}

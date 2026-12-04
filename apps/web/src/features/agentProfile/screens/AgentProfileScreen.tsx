@@ -1,6 +1,7 @@
 import { NotFound } from "@bluechip/domain/Errors"
 import { anchorOf } from "@bluechip/domain/knowledge/Knowledge"
 import type { AgentProfile } from "@bluechip/domain/names/AgentName"
+import { AgentRules } from "@bluechip/ui/bluechip/agent-rules"
 import { ChainCheck } from "@bluechip/ui/bluechip/chain-check"
 import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
@@ -8,6 +9,7 @@ import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { ProfileHeader } from "@bluechip/ui/bluechip/profile-header"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { ButtonLink } from "@bluechip/ui/components/button"
+import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import { Link } from "@tanstack/react-router"
 import * as Cause from "effect/Cause"
@@ -22,8 +24,9 @@ import { checkSummary, lockedText, PROFILE_STATUS, profileRows } from "../model/
 const HOW_TO_CHECK = anchorOf("Your agents' names")
 
 /**
- * An agent's public face, `/agent/momentum.alice`: its art, name and whose agent it is, where it stands, and the
- * check of its name against Base with every value to repeat it on Basescan. No money, trades or rules.
+ * An agent's public face, `/agent/momentum.alice`: its art, name and whose agent it is, where it stands, its rules and
+ * Copy this agent while it's public, and the check of its name against Base with every value to repeat it on
+ * Basescan. No money or trades.
  */
 export function AgentProfileScreen({ label }: Readonly<{ label: string }>) {
   const profile = useAtomValue(agentProfileAtom(label))
@@ -76,6 +79,27 @@ function Profile({ profile }: Readonly<{ profile: AgentProfile }>) {
       >
         {locked === null ? null : <p className="text-label-sm text-g-500">{locked}</p>}
       </ProfileHeader>
+
+      {profile.public ?
+        (
+          <section aria-labelledby="rules" className="grid gap-3">
+            <h2 id="rules" className="text-[19px] font-semibold tracking-[-0.025em]">Rules</h2>
+            <AgentRules
+              can={profile.can}
+              never={profile.never}
+              verified={profile.specVerified}
+              action={profile.specVerified ?
+                (
+                  // Signed out, the app's frame sends the visitor to sign in or up, then back here to copy.
+                  <ButtonLink render={<Link to="/agents/new" search={{ copy: profile.label }} />}>
+                    <Icon name="copy" size={16} />Copy this agent
+                  </ButtonLink>
+                ) :
+                undefined}
+            />
+          </section>
+        ) :
+        null}
 
       <section aria-labelledby="checked-on-chain" className="grid gap-3">
         <h2 id="checked-on-chain" className="text-[19px] font-semibold tracking-[-0.025em]">Checked on chain</h2>

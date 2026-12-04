@@ -23,7 +23,11 @@ const PROFILE = new AgentProfile({
   permission: "0x0000000000000000000000000000000000000000000000000000000000000f6",
   avatar: "https://api.bluechip.markets/art/butterfly/x.png",
   header: "https://api.bluechip.markets/art/header/x.png",
-  check: { status: "verified", mismatch: null }
+  check: { status: "verified", mismatch: null },
+  public: true,
+  can: ["Buys Apple and Nvidia"],
+  never: ["Sells"],
+  specVerified: true
 })
 
 describe("explorerAddressUrl", () => {

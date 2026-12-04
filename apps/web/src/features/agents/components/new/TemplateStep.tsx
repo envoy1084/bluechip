@@ -18,6 +18,7 @@ import { DIRECTION_WORDS } from "../../../../lib/specGlance.ts"
 import { deleteTemplateAtom, templatesAtom } from "../../atoms/policies.ts"
 import { type Origin, originKey, SCRATCH } from "../../model/origin.ts"
 import { isTemplateId, uiTemplate } from "../../model/templateLabel.ts"
+import { CopyByName } from "./CopyByName.tsx"
 import { StepFoot } from "./NewAgentShell.tsx"
 
 const BUILT_IN = templateInfos()
@@ -162,6 +163,8 @@ export function TemplateStep(
       {deleteFailed ?
         <p role="alert" className="text-label-sm text-loss">We couldn't delete that template. Try again.</p> :
         null}
+
+      <CopyByName />
 
       <StepFoot>
         <ButtonLink variant="ghost" render={<Link to="/agents" />}>Cancel</ButtonLink>

@@ -93,6 +93,42 @@ for (const scenario of SCENARIOS) {
         }))
     })
 
+    describe("public agents and copies", () => {
+      it.effect("each named agent public with its rules, served while they check out; copies of the verified ones", () =>
+        Effect.gen(function*() {
+          const { client } = yield* PreviewApi
+          const labels = Object.values((yield* client.names.agentNames()).names).map((name) =>
+            name.replace(/\.bchip\.eth$/, "")
+          )
+          const profiles = yield* Effect.forEach(labels, (label) => client.public.agentProfile({ params: { label } }))
+          const specs = yield* Effect.forEach(
+            labels,
+            (label) => client.public.agentSpec({ params: { label } }).pipe(Effect.option)
+          )
+          const copies = yield* Effect.forEach(
+            labels,
+            (name) => client.names.copyPreview({ payload: { name } }).pipe(Effect.option)
+          )
+          const missing = yield* Effect.flip(client.names.copyPreview({ payload: { name: "nobody.nobody" } }))
+          assert.deepStrictEqual(
+            [
+              profiles.every((profile) => profile.public && profile.can.length > 0),
+              profiles.map((profile) => profile.specVerified),
+              specs.map((spec) => spec._tag === "Some"),
+              copies.map((copy) => copy._tag === "Some"),
+              missing._tag
+            ],
+            [
+              true,
+              profiles.map((profile) => profile.check.status === "verified"),
+              profiles.map((profile) => profile.check.status === "verified"),
+              profiles.map((profile) => profile.check.status === "verified"),
+              "NotFound"
+            ]
+          )
+        }))
+    })
+
     describe("plan, gas, exports and switches", () => {
       it.effect("GET /plan, /gas, /exports and each export, /system/status", () =>
         Effect.gen(function*() {
@@ -289,6 +325,30 @@ layer(PreviewApi.layer("typical"))("the mock API's changes, typical", (it) => {
       const off = yield* client.names.setAgentName({ params: { id: agentId as AgentId }, payload: { on: false } })
       const on = yield* client.names.setAgentName({ params: { id: agentId as AgentId }, payload: { on: true } })
       assert.deepStrictEqual([off.name, on.name], [null, name])
+    }))
+
+  it.effect("POST /names/agents/copy: the first public agent as it is, the second fitted to the venues here", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const [first, second] = Object.values((yield* client.names.agentNames()).names)
+      const a = yield* client.names.copyPreview({ payload: { name: first! } })
+      const b = yield* client.names.copyPreview({ payload: { name: second! } })
+      assert.deepStrictEqual(
+        [a.from, a.verified, a.changes.map((change) => change.why), b.changes.map((change) => change.why)],
+        [first, true, [], ["venueNotOffered"]]
+      )
+    }))
+
+  it.effect("POST /names/agents/:id/public: made private, its rules leave its profile and it can't be copied", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const [agentId, name] = Object.entries((yield* client.names.agentNames()).names)[0]!
+      const label = name.replace(/\.bchip\.eth$/, "")
+      yield* client.names.setAgentPublic({ params: { id: agentId as AgentId }, payload: { on: false } })
+      const profile = yield* client.public.agentProfile({ params: { label } })
+      const copy = yield* Effect.flip(client.names.copyPreview({ payload: { name } }))
+      yield* client.names.setAgentPublic({ params: { id: agentId as AgentId }, payload: { on: true } })
+      assert.deepStrictEqual([profile.public, profile.can, copy._tag], [false, [], "NotFound"])
     }))
 
   it.effect("POST /names/release: the name goes, and anyone can claim it again", () =>

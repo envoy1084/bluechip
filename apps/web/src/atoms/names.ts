@@ -70,5 +70,13 @@ export const setAgentNameAtom = BluechipApiClient.mutation("names", "setAgentNam
 
 /** An agent's public profile by its label (`momentum.alice`), checked against Base; anyone may read it. */
 export const agentProfileAtom = Atom.family((label: string) =>
-  BluechipApiClient.query("public", "agentProfile", { params: { label }, timeToLive: "1 minute" })
+  BluechipApiClient.query("public", "agentProfile", { params: { label }, timeToLive: "1 minute", reactivityKeys: keys })
+)
+
+/** Makes an agent with a name public (its rules on its profile, copyable) or private. */
+export const setAgentPublicAtom = BluechipApiClient.mutation("names", "setAgentPublic")
+
+/** A public agent ready to copy by its name, its rules checked on chain and fitted to your account. */
+export const copyPreviewAtom = Atom.family((name: string) =>
+  BluechipApiClient.query("names", "copyPreview", { payload: { name } })
 )

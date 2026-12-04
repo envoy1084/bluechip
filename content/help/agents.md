@@ -47,3 +47,22 @@ before anything is sent. Automations lists the automations that trade through it
 since it started, what it moved and what that cost. Usage shows how much of each limit it has used today, read from
 Base. History lists everything it did and why: each trade once, with what its rules decided and, once filled, the
 route it took, its automations' runs and each change to its rules.
+
+## Making an agent public
+
+An agent with a name is public until you turn it off: under Name on its page, Public shows whether it is. Its
+public profile, at bluechip.markets/agent/momentum.alice, then shows its rules in words, including how much it may
+spend a day, and whether they're checked on chain: bluechip publishes its rules only when they hash to the terms Base
+holds for its session. The profile never shows your balance or the agent's trades. Turn Public off and its rules
+come off the profile; copies already made stay as they are. An agent without a name can't be public: give it a name
+first.
+
+## Copying an agent
+
+Any public bluechip agent can be copied: press Copy this agent on its profile, or type its name under Copy a public
+agent when you start a new agent. Signed out, you sign in or create your account first, then come back to the copy.
+bluechip checks its rules on chain before you see them, so a copy only ever starts from the rules Base enforces for
+the original. It then fits them to your account: a trading venue not offered here is left out, and an agent on an
+older rules engine is copied onto the latest one with the same rules. The review names the agent it copies, says each
+change, and calls your copy "Momentum (copy)", which you can rename. Your copy is your own agent with your own lock
+and Face ID; nothing ties it to the original on chain, and later changes to the original don't reach it.

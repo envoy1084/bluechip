@@ -1,18 +1,20 @@
 // The mock API's public group: an agent's profile by its label, as anyone sees it without signing in, checked against
-// the made-up chain (one of heavy's agents disagrees with it). Its art is drawn here as data URLs, since the preview
-// serves no images.
+// the made-up chain (one of heavy's agents disagrees with it, so its rules aren't served), and a public agent's rules.
+// Its art is drawn here as data URLs, since the preview serves no images.
 import { BluechipApi } from "@bluechip/domain/Api"
 import { agentArtSeed, avatarSvg, headerSvg } from "@bluechip/domain/art/Art"
 import { NotFound } from "@bluechip/domain/Errors"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { agentNameOf, AgentProfile } from "@bluechip/domain/names/AgentName"
 import { NAME_PARENT } from "@bluechip/domain/names/Name"
+import { describeSpec } from "@bluechip/domain/policies/Catalog"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { network } from "../../../lib/network.ts"
 import { findAgent } from "../../world/agents.ts"
 import { toAgent } from "../../world/agents/AgentRecord.ts"
+import { stockName } from "../../world/agents/stockName.ts"
 import { ACCOUNT_ADDRESS } from "../../world/cast.ts"
 import { Preview } from "../Preview.ts"
 
@@ -43,6 +45,8 @@ export const PublicHandlers = HttpApiBuilder.group(
         }
 
         const agent = toAgent(record)
+        const isPublic = !names.private.has(record.id)
+        const rules = describeSpec(agent.spec, stockName)
         const seed = agentArtSeed(ACCOUNT_ADDRESS, record.lane)
         const config = hexOf(`config-${record.id}`, 20)
         const terms = hexOf(`terms-${record.id}`, 32)
@@ -64,8 +68,22 @@ export const PublicHandlers = HttpApiBuilder.group(
           permission: hexOf(`permission-${record.id}`, 32),
           avatar: dataUrl(avatarSvg(seed)),
           header: dataUrl(headerSvg(seed)),
-          check: mismatch ? { status: "mismatch", mismatch: "terms" } : { status: "verified", mismatch: null }
+          check: mismatch ? { status: "mismatch", mismatch: "terms" } : { status: "verified", mismatch: null },
+          public: isPublic,
+          can: isPublic ? rules.can : [],
+          never: isPublic ? rules.never : [],
+          specVerified: isPublic && !mismatch
         })
+      }),
+
+      agentSpec: Effect.fn(function*({ params }) {
+        const { names, agents } = preview.world
+        const agentId = [...names.agentLabels].find(([, label]) => label === params.label)?.[0]
+        const record = agentId === undefined ? undefined : findAgent(agents, agentId as AgentId)
+        if (record === undefined || names.private.has(record.id) || names.mismatched.has(params.label)) {
+          return yield* new NotFound({ resource: "agentSpec", id: params.label })
+        }
+        return { spec: toAgent(record).spec, template: record.template }
       })
     })
   })

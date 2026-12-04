@@ -5,15 +5,17 @@
 import { checkHandle } from "@bluechip/chain/ens/Handle"
 import { BluechipApi } from "@bluechip/domain/Api"
 import { NotFound } from "@bluechip/domain/Errors"
-import type { SigningRequestId } from "@bluechip/domain/Ids"
+import type { AgentId, SigningRequestId } from "@bluechip/domain/Ids"
 import { agentLabel, AgentNameInfo, agentNameOf } from "@bluechip/domain/names/AgentName"
 import { suggestHandles } from "@bluechip/domain/names/Handle"
-import { HandleCheck, NameRefused, PrimaryNameRequest } from "@bluechip/domain/names/Name"
+import { HandleCheck, NAME_PARENT, NameRefused, PrimaryNameRequest } from "@bluechip/domain/names/Name"
+import { CopyChange, CopyPreview } from "@bluechip/domain/policies/Copy"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { accountChanged, nextNumber, record } from "../../world/account/changes.ts"
 import { findAgent } from "../../world/agents.ts"
+import { toAgent } from "../../world/agents/AgentRecord.ts"
 import { previewId } from "../../world/ids.ts"
 import { accountNameOf, primaryNameOf, recipientOf } from "../../world/names.ts"
 import { Preview } from "../Preview.ts"
@@ -134,6 +136,42 @@ export const NamesHandlers = HttpApiBuilder.group(
         preview.emit(accountChanged())
         const label = world.names.agentLabels.get(agent.id)
         return new AgentNameInfo({ agentId: agent.id, name: label === undefined ? null : agentNameOf(label) })
+      }),
+
+      setAgentPublic: Effect.fn(function*({ params, payload }) {
+        const { names } = preview.world
+        if (!names.agentLabels.has(params.id)) return yield* new NotFound({ resource: "agentName", id: params.id })
+        preview.update((world) => {
+          if (payload.on) world.names.private.delete(params.id)
+          else world.names.private.add(params.id)
+        })
+        preview.emit(accountChanged())
+      }),
+
+      // The first public agent copies as it is; the second as if its 0x weren't offered here; anything else isn't
+      // public, isn't verified or isn't there.
+      copyPreview: Effect.fn(function*({ payload }) {
+        const { names, agents } = preview.world
+        const label = payload.name.trim().toLowerCase().replace(/\.bchip\.eth$/, "")
+        const named = [...names.agentLabels].filter(([agentId, each]) =>
+          !names.private.has(agentId) && !names.mismatched.has(each)
+        )
+        const index = named.findIndex(([, each]) => each === label)
+        const record = index < 0 ? undefined : findAgent(agents, named[index]![0] as AgentId)
+        if (record === undefined || names.mine === null) {
+          return yield* new NotFound({ resource: "agent", id: payload.name })
+        }
+
+        const agent = toAgent(record)
+        return new CopyPreview({
+          from: agentNameOf(label),
+          accountName: `${names.mine.handle}.${NAME_PARENT}`,
+          agentName: agent.name,
+          template: record.template,
+          spec: agent.spec,
+          verified: true,
+          changes: index === 1 ? [new CopyChange({ policy: "venues", why: "venueNotOffered" })] : []
+        })
       }),
 
       primary: () => Effect.sync(() => ({ status: preview.world.names.primary })),

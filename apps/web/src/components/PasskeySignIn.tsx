@@ -7,9 +7,11 @@ import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { signInAtom } from "../atoms/account.ts"
 import { passkeyProblem } from "../lib/passkeyProblem.ts"
+import { takeReturnPath } from "../lib/returnPath.ts"
 
 /**
- * The one way to sign in: "Sign in with passkey", then home (or eligibility, until it is answered), or `onSignedIn`
+ * The one way to sign in: "Sign in with passkey", then the page a signed-out visit was sent away from, else home (or
+ * eligibility, until it is answered), or `onSignedIn`
  * where the page carries on by itself. A cancelled Face ID is a quiet note, not an error.
  */
 export function PasskeySignIn(
@@ -28,7 +30,9 @@ export function PasskeySignIn(
     signIn().then(
       (me) => {
         if (onSignedIn !== undefined) return onSignedIn(me)
-        void navigate({ to: me.user.eligibility === "outsideUs" ? "/home" : "/welcome/eligibility" })
+        if (me.user.eligibility !== "outsideUs") return void navigate({ to: "/welcome/eligibility" })
+        const back = takeReturnPath()
+        void (back === null ? navigate({ to: "/home" }) : navigate({ href: back }))
       },
       (error: unknown) => setState(passkeyProblem(error).cancelled ? "cancelled" : "failed")
     )

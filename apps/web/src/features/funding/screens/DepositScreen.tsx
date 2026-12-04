@@ -6,6 +6,7 @@ import { OnboardingFrame, OnboardingTitle } from "../../../components/layout/Onb
 import { SignedIn } from "../../../components/SignedIn.tsx"
 import { track } from "../../../lib/analytics.ts"
 import { chainName, usdcName } from "../../../lib/network.ts"
+import { takeReturnPath } from "../../../lib/returnPath.ts"
 import { AddCashPanel } from "../components/AddCashPanel.tsx"
 
 /**
@@ -32,7 +33,9 @@ export function DepositScreen() {
               className="justify-self-end"
               onClick={() => {
                 track({ _tag: "welcome_completed", skipped_steps: [] })
-                void navigate({ to: "/home" })
+                // Sign-up from a page that needed an account (a public agent's Copy this agent) goes back to it.
+                const back = takeReturnPath()
+                void (back === null ? navigate({ to: "/home" }) : navigate({ href: back }))
               }}
             >
               Go to home<Icon name="arrow-right" size={16} />

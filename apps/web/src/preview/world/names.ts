@@ -19,6 +19,8 @@ export interface NamesSlice {
   agentLabels: Map<string, string>
   /** The labels whose records no longer match the chain, as a tampered name's would. */
   mismatched: Set<string>
+  /** The named agents their owner made private (a named agent is public by default), by agent id. */
+  private: Set<string>
 }
 
 /** Someone else's: free-looking handles the field finds taken. */
@@ -50,7 +52,8 @@ export const makeNames = (cast: Cast, now: Date): NamesSlice => {
     taken: new Set([...OTHERS, ...(mine === null ? [] : [mine.handle])]),
     primary,
     agentLabels: new Map(),
-    mismatched: new Set()
+    mismatched: new Set(),
+    private: new Set()
   }
 }
 
