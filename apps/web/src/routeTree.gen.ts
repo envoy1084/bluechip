@@ -33,6 +33,7 @@ import { Route as LegalTermsRouteImport } from './routes/legal/terms'
 import { Route as WelcomeIndexRouteImport } from './routes/welcome/index'
 import { Route as WelcomeDepositRouteImport } from './routes/welcome/deposit'
 import { Route as WelcomeEligibilityRouteImport } from './routes/welcome/eligibility'
+import { Route as WelcomeNameRouteImport } from './routes/welcome/name'
 import { Route as AppActivityIndexRouteImport } from './routes/_app/activity/index'
 import { Route as AppAgentsIndexRouteImport } from './routes/_app/agents/index'
 import { Route as AppAgentsAgentIdRouteImport } from './routes/_app/agents/$agentId'
@@ -179,6 +180,11 @@ const WelcomeDepositRoute = WelcomeDepositRouteImport.update({
 const WelcomeEligibilityRoute = WelcomeEligibilityRouteImport.update({
   id: '/welcome/eligibility',
   path: '/welcome/eligibility',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeNameRoute = WelcomeNameRouteImport.update({
+  id: '/welcome/name',
+  path: '/welcome/name',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppActivityIndexRoute = AppActivityIndexRouteImport.update({
@@ -347,6 +353,7 @@ export interface FileRoutesByFullPath {
   '/legal/terms': typeof LegalTermsRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
+  '/welcome/name': typeof WelcomeNameRoute
   '/admin/': typeof AdminIndexRoute
   '/help/': typeof HelpIndexRoute
   '/welcome/': typeof WelcomeIndexRoute
@@ -400,6 +407,7 @@ export interface FileRoutesByTo {
   '/legal/terms': typeof LegalTermsRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
+  '/welcome/name': typeof WelcomeNameRoute
   '/help': typeof HelpIndexRoute
   '/welcome': typeof WelcomeIndexRoute
   '/agents/new': typeof AppAgentsNewRoute
@@ -453,6 +461,7 @@ export interface FileRoutesById {
   '/legal/terms': typeof LegalTermsRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
+  '/welcome/name': typeof WelcomeNameRoute
   '/admin/': typeof AdminIndexRoute
   '/help/': typeof HelpIndexRoute
   '/welcome/': typeof WelcomeIndexRoute
@@ -508,6 +517,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/welcome/deposit'
     | '/welcome/eligibility'
+    | '/welcome/name'
     | '/admin/'
     | '/help/'
     | '/welcome/'
@@ -561,6 +571,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/welcome/deposit'
     | '/welcome/eligibility'
+    | '/welcome/name'
     | '/help'
     | '/welcome'
     | '/agents/new'
@@ -613,6 +624,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/welcome/deposit'
     | '/welcome/eligibility'
+    | '/welcome/name'
     | '/admin/'
     | '/help/'
     | '/welcome/'
@@ -664,6 +676,7 @@ export interface RootRouteChildren {
   LegalTermsRoute: typeof LegalTermsRoute
   WelcomeDepositRoute: typeof WelcomeDepositRoute
   WelcomeEligibilityRoute: typeof WelcomeEligibilityRoute
+  WelcomeNameRoute: typeof WelcomeNameRoute
   AdminIndexRoute: typeof AdminIndexRoute
   HelpIndexRoute: typeof HelpIndexRoute
   WelcomeIndexRoute: typeof WelcomeIndexRoute
@@ -837,6 +850,13 @@ declare module '@tanstack/react-router' {
       path: '/welcome/eligibility'
       fullPath: '/welcome/eligibility'
       preLoaderRoute: typeof WelcomeEligibilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome/name': {
+      id: '/welcome/name'
+      path: '/welcome/name'
+      fullPath: '/welcome/name'
+      preLoaderRoute: typeof WelcomeNameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/activity/': {
@@ -1148,6 +1168,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalTermsRoute: LegalTermsRoute,
   WelcomeDepositRoute: WelcomeDepositRoute,
   WelcomeEligibilityRoute: WelcomeEligibilityRoute,
+  WelcomeNameRoute: WelcomeNameRoute,
   AdminIndexRoute: AdminIndexRoute,
   HelpIndexRoute: HelpIndexRoute,
   WelcomeIndexRoute: WelcomeIndexRoute,

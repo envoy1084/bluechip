@@ -6,6 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { ReactNode } from "react"
 import { dismissNeedAtom, meAtom } from "../../../atoms/account.ts"
 import { agentsAtom } from "../../../atoms/agents.ts"
+import { myNameAtom } from "../../../atoms/names.ts"
 import { portfolioAtom } from "../../../atoms/portfolio.ts"
 import { accountRecoveryAtom } from "../../../atoms/recovery.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
@@ -56,6 +57,7 @@ export function HomeScreen(
   const portfolio = useAtomValue(portfolioAtom)
   const agents = useAtomValue(agentsAtom)
   const recovery = useAtomValue(accountRecoveryAtom)
+  const name = useAtomValue(myNameAtom)
   const { nameOf } = useStockLookup()
   const now = useNow(60_000)
   const setup = useSetup(AsyncResult.isSuccess(me) ? me.value.user : undefined)
@@ -73,6 +75,7 @@ export function HomeScreen(
       recovery: AsyncResult.isSuccess(recovery) ? recovery.value : null,
       cash: AsyncResult.isSuccess(portfolio) ? portfolio.value.cash : null,
       settled,
+      hasName: AsyncResult.isSuccess(name) ? name.value !== null : null,
       dismissed: me.value.user.dismissedNeeds
     },
     now,
@@ -81,6 +84,7 @@ export function HomeScreen(
   const holdings = AsyncResult.isSuccess(portfolio) ? portfolio.value.holdings : NOTHING
   const loaded = setup !== undefined &&
     !AsyncResult.isInitial(portfolio) && !AsyncResult.isInitial(agents) && !AsyncResult.isInitial(recovery) &&
+    !AsyncResult.isInitial(name) &&
     !AsyncResult.isInitial(approvals) && !AsyncResult.isInitial(automations)
 
   return (

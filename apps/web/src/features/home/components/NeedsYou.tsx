@@ -14,7 +14,8 @@ const ICONS: Readonly<Record<string, IconName>> = {
   endingSoon: "timer",
   drafts: "unlock",
   idleCash: "cash",
-  recoveryKey: "key"
+  recoveryKey: "key",
+  claimName: "user"
 }
 
 const TONES: Readonly<Record<Tone, string>> = {
@@ -59,6 +60,10 @@ function NeedButton({ need, onReviewApprovals }: Readonly<{ need: Need; onReview
       )
     case "automations":
       return <ButtonLink variant={variant} size="sm" render={<Link to="/automations" />}>{label}</ButtonLink>
+    case "name":
+      return (
+        <ButtonLink variant={variant} size="sm" render={<Link to="/settings" hash="your-name" />}>{label}</ButtonLink>
+      )
   }
 }
 

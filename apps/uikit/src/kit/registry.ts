@@ -289,6 +289,8 @@ export const KIT: ReadonlyArray<KitGroup> = [
         icon: "settings",
         components: [
           "Settings section",
+          "Name field",
+          "Name badge",
           "Gas mode picker",
           "Plan options",
           "Plan and usage",

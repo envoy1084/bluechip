@@ -18,6 +18,7 @@ import { resetAnalytics, track } from "../../../lib/analytics.ts"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { setDisplayNameAtom, signOutAtom } from "../atoms/settings.ts"
 import { AssistantModelRow } from "../components/AssistantModelRow.tsx"
+import { NameSection } from "../components/NameSection.tsx"
 import { RemoveAllAgents } from "../components/RemoveAllAgents.tsx"
 import { TestMoneyRow } from "../components/TestMoneyRow.tsx"
 import { TimeZoneRow } from "../components/TimeZoneRow.tsx"
@@ -32,7 +33,7 @@ export function SettingsScreen() {
   const { account } = me.value
   return (
     <AppPage title="Settings">
-      <Section title="Account" description="Your name, time zone and address on Base." illustration="wallet">
+      <Section title="Account" description="Your display name, time zone and address on Base." illustration="wallet">
         <NameRow saved={me.value.user.displayName} />
         <TimeZoneRow saved={me.value.user.timeZone} />
         <AssistantModelRow />
@@ -73,6 +74,7 @@ export function SettingsScreen() {
           </Button>
         </Row>
       </Section>
+      <NameSection address={account.address} />
       <Section
         title="Your plan"
         description="What's included, what you've used, and gas."
@@ -170,7 +172,7 @@ const TypedName = Schema.Trim.check(Schema.isMaxLength(64, { message: "Keep it t
 
 const NameForm = Schema.toStandardSchemaV1(Schema.Struct({ name: TypedName }))
 
-/** The optional name bluechip greets you by; saved when it changes. */
+/** The optional display name bluechip greets you by; saved when it changes. */
 function NameRow({ saved }: Readonly<{ saved: string | null }>) {
   const setDisplayName = useAtomSet(setDisplayNameAtom, { mode: "promise" })
   const [failed, setFailed] = useState(false)
@@ -190,9 +192,9 @@ function NameRow({ saved }: Readonly<{ saved: string | null }>) {
 
   return (
     <Row
-      title="Your name"
+      title="Display name"
       description={errors["name"] ??
-        (failed ? "We couldn't save your name. Try again." : "Optional. bluechip greets you by it.")}
+        (failed ? "We couldn't save your display name. Try again." : "Optional. bluechip greets you by it.")}
     >
       <form
         className="flex items-center gap-2"
@@ -204,7 +206,7 @@ function NameRow({ saved }: Readonly<{ saved: string | null }>) {
         <form.Field name="name">
           {(field) => (
             <Input
-              aria-label="Your name"
+              aria-label="Display name"
               aria-invalid={errors["name"] === undefined ? undefined : true}
               value={field.state.value}
               maxLength={64}

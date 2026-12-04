@@ -19,6 +19,7 @@ type NeedAction =
   | { readonly _tag: "newAgent" }
   | { readonly _tag: "automation"; readonly automationId: AutomationId }
   | { readonly _tag: "automations" }
+  | { readonly _tag: "name" }
 
 export interface Need {
   readonly key: string
@@ -45,6 +46,8 @@ export interface NeedsFacts {
   readonly cash: bigint | null
   /** Settled in: the getting-started checklist is gone, so what it would say shows here. */
   readonly settled: boolean
+  /** Whether you have a name under bchip.eth; `null` while it loads or can't be read. */
+  readonly hasName: boolean | null
   /** The suggestions you dismissed for good (`User.dismissedNeeds`). */
   readonly dismissed: ReadonlyArray<DismissibleNeed>
 }

@@ -37,7 +37,7 @@ function EligibilityForm({ saved }: Readonly<{ saved: SavedEligibility }>) {
     setSaving(true)
     await setEligibility({ payload: { answer: "outsideUs" }, reactivityKeys: [accountReactivityKey] })
       .finally(() => setSaving(false))
-    await navigate({ to: "/welcome/deposit" })
+    await navigate({ to: "/welcome/name" })
   }
   return (
     <OnboardingFrame step="Eligibility">

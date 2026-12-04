@@ -8,6 +8,7 @@ import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { DangerZone, ExportExample } from "./settings/AccountCards.tsx"
 import { AuditLog } from "./settings/AuditLog.tsx"
+import { NameBadgeExample, NameFieldExample, NameFieldLoading } from "./settings/NameCards.tsx"
 import { PlanOptions } from "./settings/PlanOptions.tsx"
 import { PlanAndUsage } from "./settings/PlanUsage.tsx"
 import { DevicesCard, PasskeysCard, RecoveryCard, SecurityCardWaiting } from "./settings/SecurityCards.tsx"
@@ -82,6 +83,58 @@ export function SettingsPage() {
         <UsageNote
           when="Every settings page"
           props={[["SettingsRow", "Icon, title and line, with a switch, button or field on the right."]]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Name field"
+        purpose="A name under bchip.eth, checked as you type, with suggestions to pick."
+        source="@bluechip/ui/bluechip/name-field"
+        usedIn={["welcome", "settings"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              {
+                label: "Suggestions",
+                render: () => <NameFieldExample status="available" suggestions={["alice-c", "alice7"]} />
+              },
+              { label: "Nothing typed", render: () => <NameFieldExample status="idle" initial="" /> },
+              { label: "Checking", render: () => <NameFieldExample status="checking" /> },
+              { label: "Free", render: () => <NameFieldExample status="available" /> },
+              { label: "Taken", render: () => <NameFieldExample status="taken" /> },
+              { label: "Refused", render: () => <NameFieldExample status="refused" initial="nvidia" /> },
+              { label: "Loading", render: () => <NameFieldLoading /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="Sign-up's Pick your name, and Your name in settings"
+          props={[
+            ["status", "Where the handle stands; the screen checks it and passes the words in message."],
+            ["suggestions", "Free handles from the display name, one tap each."]
+          ]}
+          copy={["Say what it means: alice.bchip.eth is free. Someone has this name. Try another."]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Name badge"
+        purpose="Your name under bchip.eth, the address it points to on hover, and Copy."
+        source="@bluechip/ui/bluechip/name-badge"
+        usedIn={["welcome", "settings"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              { label: "Ready", render: () => <NameBadgeExample /> },
+              { label: "Loading", render: () => <NameBadgeExample state="loading" /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="Wherever your name is shown"
+          props={[["address", "Shown in the tooltip, never in the badge."]]}
         />
       </KitSection>
 

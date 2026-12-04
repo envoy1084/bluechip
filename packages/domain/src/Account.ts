@@ -27,14 +27,15 @@ export const Eligibility = Schema.Literals(["unknown", "outsideUs", "us"])
 export type Eligibility = typeof Eligibility.Type
 
 /**
- * A suggestion on your home page you can dismiss for good: adding a recovery key, or putting idle cash to work.
+ * A suggestion on your home page you can dismiss for good: adding a recovery key, putting idle cash to work, or
+ * claiming a name under `bchip.eth`.
  * Warnings (a recovery under way, trades waiting, agents that ran out) can't be dismissed.
  *
  * @stability unstable
  * @category models
  * @since 0.0.0
  */
-export const DismissibleNeed = Schema.Literals(["recoveryKey", "idleCash"])
+export const DismissibleNeed = Schema.Literals(["recoveryKey", "idleCash", "claimName"])
 
 /**
  * @stability unstable

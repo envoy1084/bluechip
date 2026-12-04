@@ -7,6 +7,7 @@ interface NetworkArea {
 
 export const NETWORK_AREAS: ReadonlyArray<NetworkArea> = [
   { id: "account", label: "Account and sign-in", prefixes: ["/api/account", "/api/auth", "/api/recovery"] },
+  { id: "names", label: "Names", prefixes: ["/api/names"] },
   { id: "market", label: "Market and stocks", prefixes: ["/api/market"] },
   {
     id: "portfolio",

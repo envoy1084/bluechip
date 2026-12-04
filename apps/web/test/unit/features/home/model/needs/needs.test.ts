@@ -5,6 +5,7 @@ import { agentsNeed } from "../../../../../../src/features/home/model/needs/agen
 import { approvalsNeed } from "../../../../../../src/features/home/model/needs/approvalsNeed.ts"
 import { automationsNeed } from "../../../../../../src/features/home/model/needs/automationsNeed.ts"
 import { idleCashNeed } from "../../../../../../src/features/home/model/needs/cashNeed.ts"
+import { claimNameNeed } from "../../../../../../src/features/home/model/needs/nameNeed.ts"
 import type { NeedsFacts } from "../../../../../../src/features/home/model/needs/need.ts"
 import { recoveryKeyNeed } from "../../../../../../src/features/home/model/needs/recoveryNeeds.ts"
 import { needsYou } from "../../../../../../src/features/home/model/needsYou.ts"
@@ -14,7 +15,7 @@ const at = (iso: string) => DateTime.makeUnsafe(iso)
 const KEEPER = "agent_keeper" as AgentId
 const PICKER = "agent_picker" as AgentId
 
-// Settled in, no agents, no cash, a recovery key: nothing needs you.
+// Settled in, no agents, no cash, a recovery key, a name: nothing needs you.
 const calm: NeedsFacts = {
   approvals: [],
   agents: [],
@@ -22,6 +23,7 @@ const calm: NeedsFacts = {
   recovery: { key: {} as never, request: null },
   cash: BigInt(0),
   settled: true,
+  hasName: true,
   dismissed: []
 }
 const active = (id: AgentId, name: string, lockedUntil: string | null) => ({
@@ -165,6 +167,33 @@ describe("recoveryKeyNeed", () => {
   })
 })
 
+describe("claimNameNeed", () => {
+  it("no name: claim one in Settings", () => {
+    assert.deepStrictEqual(claimNameNeed({ ...calm, hasName: false }), [{
+      key: "claimName",
+      tone: "info",
+      title: "Claim your name",
+      detail: "A name like alice.bchip.eth points to your account, so people can send to it instead of an address.",
+      action: { _tag: "name" },
+      actionLabel: "Pick a name"
+    }])
+  })
+
+  it("not settled in yet: still offered", () => {
+    assert.deepStrictEqual(claimNameNeed({ ...calm, settled: false, hasName: false }).map((need) => need.key), [
+      "claimName"
+    ])
+  })
+
+  it("a name: nothing", () => {
+    assert.deepStrictEqual(claimNameNeed(calm), [])
+  })
+
+  it("not known yet: nothing", () => {
+    assert.deepStrictEqual(claimNameNeed({ ...calm, hasName: null }), [])
+  })
+})
+
 describe("needsYou", () => {
   it("the most pressing first", () => {
     const facts = {
@@ -185,5 +214,9 @@ describe("needsYou", () => {
     }
 
     assert.deepStrictEqual(needsYou(facts, now, "UTC").map((need) => need.key), ["approvals"])
+  })
+
+  it("the name's suggestion dismissed: it stays gone", () => {
+    assert.deepStrictEqual(needsYou({ ...calm, hasName: false, dismissed: ["claimName"] }, now, "UTC"), [])
   })
 })

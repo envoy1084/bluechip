@@ -52,6 +52,20 @@ for (const scenario of SCENARIOS) {
         }))
     })
 
+    describe("names", () => {
+      it.effect("GET /names/me, its suggestions and a check", () =>
+        Effect.gen(function*() {
+          const { client } = yield* PreviewApi
+          const mine = yield* client.names.mine()
+          yield* client.names.suggest()
+          const check = yield* client.names.check({ query: { handle: "Alice" } })
+          assert.deepStrictEqual(
+            [mine === null, check.handle, check.status],
+            [scenario === "newPerson" || scenario === "starter", "alice", "taken"]
+          )
+        }))
+    })
+
     describe("plan, gas, exports and switches", () => {
       it.effect("GET /plan, /gas, /exports and each export, /system/status", () =>
         Effect.gen(function*() {
@@ -186,6 +200,27 @@ layer(PreviewApi.layer("typical"))("the mock API's changes, typical", (it) => {
       const changed = yield* client.gas.change({ payload: { requestId: requestId(), mode: "sponsoredOnly" } })
       const read = yield* client.gas.setting()
       assert.deepStrictEqual([changed.mode, read.mode], ["sponsoredOnly", "sponsoredOnly"])
+    }))
+
+  it.effect("POST /names/claim: within 30 days of the last change, refused with the day it can change", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const refused = yield* Effect.flip(client.names.claim({ payload: { requestId: requestId(), handle: "otter" } }))
+      const mine = yield* client.names.mine()
+      assert.deepStrictEqual(
+        [refused._tag, refused._tag === "NameRefused" && refused.reason, mine?.name],
+        ["NameRefused", "tooSoon", "bluefin.bchip.eth"]
+      )
+    }))
+
+  it.effect("POST /names/release: the name goes, and anyone can claim it again", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      yield* client.names.release({ payload: { requestId: requestId() } })
+      const mine = yield* client.names.mine()
+      const check = yield* client.names.check({ query: { handle: "bluefin" } })
+      const claimed = yield* client.names.claim({ payload: { requestId: requestId(), handle: "bluefin" } })
+      assert.deepStrictEqual([mine, check.status, claimed.name], [null, "available", "bluefin.bchip.eth"])
     }))
 
   it.effect("POST /exports: one more counted against the month's", () =>
