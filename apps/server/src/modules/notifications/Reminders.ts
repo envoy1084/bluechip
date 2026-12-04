@@ -131,7 +131,10 @@ export class Reminders extends Context.Service<Reminders, {
           )
         }
         for (const row of yield* lastPaid(between(billingPayments.until, DateTime.subtract(now, { days: 2 }), now))) {
-          yield* notifications.add(row.userId as UserId, notificationOfPlanEnded({ paymentId: row.id, plan: row.plan }))
+          yield* notifications.add(
+            row.userId as UserId,
+            notificationOfPlanEnded({ paymentId: row.id, plan: row.plan, until: row.until })
+          )
           yield* analytics.capture(row.userId as UserId, { _tag: "plan_lapsed", plan: row.plan }, {
             id: `${row.id}:lapsed`,
             at: row.until

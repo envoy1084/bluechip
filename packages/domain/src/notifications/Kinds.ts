@@ -198,7 +198,7 @@ export const KINDS: ReadonlyArray<KindInfo> = [
     kind: "planEnded",
     group: "money",
     label: "Your plan ended",
-    description: "Back on Free, with nothing deleted or paused.",
+    description: "Back on Free: what changes, and what's deleted when unless you pay again.",
     severity: "important",
     defaults: ["inApp", "push"]
   }),

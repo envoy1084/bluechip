@@ -330,7 +330,11 @@ export const sampleDraft = (kind: NotificationKind, cast: Cast, when: Date, n: n
         days: variant === 0 ? 7 : 1
       })
     case "planEnded":
-      return notificationOfPlanEnded({ paymentId: previewId("payment", 90_000 + n), plan: "plus" })
+      return notificationOfPlanEnded({
+        paymentId: previewId("payment", 90_000 + n),
+        plan: "plus",
+        until: DateTime.subtract(at, { days: 1 })
+      })
     case "dailyDigest": {
       const agent = agentOf(cast, ["active"])
       const automation = automationOf(cast, ["newsSell", "stopLoss"])

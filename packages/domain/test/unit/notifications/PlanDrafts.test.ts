@@ -1,5 +1,7 @@
+import { notificationOfPlanEnded, notificationOfPlanEnding } from "@bluechip/domain/notifications/Drafts"
 import { notificationOfLimit, notificationOfSponsorship } from "@bluechip/domain/notifications/PlanDrafts"
 import { assert, describe, it } from "@effect/vitest"
+import * as DateTime from "effect/DateTime"
 
 describe("notificationOfLimit", () => {
   it.each(
@@ -56,5 +58,38 @@ describe("notificationOfSponsorship", () => {
     { name: "no budget at all: nothing", gas: { usedUsd: 0, limitUsd: 0 }, expected: undefined }
   ])("$name", ({ expected, gas }) => {
     assert.strictEqual(notificationOfSponsorship(gas, "2026-11")?.dedupeKey, expected)
+  })
+})
+
+describe("notificationOfPlanEnding", () => {
+  it("a week before Plus ends: when, what Free slows, and what goes 30 days after", () => {
+    const draft = notificationOfPlanEnding({
+      paymentId: "payment_01",
+      plan: "plus",
+      until: DateTime.makeUnsafe("2026-12-22T10:00:00Z"),
+      days: 7
+    })
+
+    assert.deepStrictEqual({ title: draft.title, body: draft.body }, {
+      title: "Plus ends in a week",
+      body: "It runs until 22 Dec, then you're back on Free, where automations run at most hourly. On 21 Jan, chats " +
+        "older than 90 days and all but 100 memories are deleted unless you pay again."
+    })
+  })
+})
+
+describe("notificationOfPlanEnded", () => {
+  it("Pro ended: agents keep trading, automations slow, and what goes 30 days after", () => {
+    const draft = notificationOfPlanEnded({
+      paymentId: "payment_01",
+      plan: "pro",
+      until: DateTime.makeUnsafe("2026-12-22T10:00:00Z")
+    })
+
+    assert.deepStrictEqual({ title: draft.title, body: draft.body }, {
+      title: "Pro ended",
+      body: "You're on Free now. Your agents keep trading, and automations run at most hourly. On 21 Jan, chats " +
+        "older than 90 days and all but 100 memories are deleted unless you pay again."
+    })
   })
 })

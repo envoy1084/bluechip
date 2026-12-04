@@ -10,6 +10,7 @@ import type { AutomationRun } from "../automations/Run.ts"
 import { describeDecision, describeLeg } from "../intents/Describe.ts"
 import type { Intent } from "../intents/Intent.ts"
 import type { StockSymbol } from "../market/Market.ts"
+import { FREE_PLAN, keptUntil } from "../plans/Plan.ts"
 import { formatShareCount } from "../policies/Format.ts"
 import type { Transfer } from "../portfolio/Transfer.ts"
 import type { NotificationDraft } from "./Notification.ts"
@@ -36,6 +37,17 @@ export interface Names {
 export const APPROVALS_LINK = "/approvals"
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+
+// What going back to Free changes for what's already set up: automations slow to its interval, and once the grace
+// after the plan's end is over, chats past its retention and memories past its count are deleted.
+const onFree = {
+  hours: (FREE_PLAN.entitlements["automations.minInterval"] as number) / 3600,
+  chatDays: FREE_PLAN.entitlements["history.chatRetentionDays"] as number,
+  memories: FREE_PLAN.entitlements["memory.maxItems"] as number
+}
+const deletedOnFree = (until: DateTime.Utc) =>
+  `On ${dateFormat.format(DateTime.toDateUtc(keptUntil(until)))}, chats older than ${onFree.chatDays} days and all ` +
+  `but ${onFree.memories} memories are deleted unless you pay again.`
 
 const centsFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 
@@ -280,7 +292,9 @@ export const notificationOfPlanEnding = (ending: {
   title: ending.days === 1 ? `${PLAN_NAMES[ending.plan]} ends tomorrow` : `${PLAN_NAMES[ending.plan]} ends in a week`,
   body: `It runs until ${
     dateFormat.format(DateTime.toDateUtc(ending.until))
-  }, then you're back on Free. Pay again from your plan page to keep it.`,
+  }, then you're back on Free, where automations run at most ${
+    onFree.hours === 1 ? "hourly" : `every ${onFree.hours} hours`
+  }. ${deletedOnFree(ending.until)}`,
   link: "/settings/plan",
   subjectType: "plan",
   subjectId: ending.paymentId,
@@ -288,7 +302,8 @@ export const notificationOfPlanEnding = (ending: {
 })
 
 /**
- * Your paid plan ended: back on Free, nothing deleted or paused.
+ * Your paid plan ended: back on Free, nothing paused; automations slow to Free's interval, and what Free doesn't keep
+ * is deleted once the grace after its end is over, unless you pay again.
  *
  * @stability unstable
  * @category drafts
@@ -297,10 +312,13 @@ export const notificationOfPlanEnding = (ending: {
 export const notificationOfPlanEnded = (ended: {
   readonly paymentId: string
   readonly plan: "plus" | "pro"
+  readonly until: DateTime.Utc
 }): NotificationDraft => ({
   kind: "planEnded",
   title: `${PLAN_NAMES[ended.plan]} ended`,
-  body: "You're on Free now. Your agents and automations are as they were; Free's limits apply to anything new.",
+  body: `You're on Free now. Your agents keep trading, and automations run at most ${
+    onFree.hours === 1 ? "hourly" : `every ${onFree.hours} hours`
+  }. ${deletedOnFree(ended.until)}`,
   link: "/settings/plan",
   subjectType: "plan",
   subjectId: ended.paymentId,

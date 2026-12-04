@@ -795,7 +795,9 @@ To add a trigger, condition or action:
 
 A user's entitlements are their plan version's (`free`, `plus` or `pro`: `FREE_PLAN`, `PLUS_PLAN`, `PRO_PLAN`,
 versioned data in `packages/domain/src/plans/`, each entitlement's value per plan in `ENTITLEMENTS`; an assignment past
-its `until` lapses to free, deleting and pausing nothing) with their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
+its `until` lapses to free, pausing nothing; what free keeps less of, chat retention and memories, follows the larger of
+the plan in force and any that ended within `KEEP_GRACE_DAYS` (30, `Entitlements.keptLimitOf`), and the reminders say
+when it goes) with their admins' overrides on top, resolved by `Entitlements` (`apps/server/src/modules/plans/`, cached 60 s in Valkey).
 A flag is required where its feature starts (`requireFlag`: a plan without Telegram gets no link code). A count is
 checked where its thing is made (`check`, inside the creating transaction with the user's row locked); a
 meter is consumed atomically (`consume`: a `usage_events` row, a UUIDv5 of user, meter and fact, and its
@@ -810,20 +812,20 @@ only look.
 Where each limit is checked (`ENTITLEMENTS` in `packages/domain/src/plans/Entitlements.ts` lists them all, with the free
 plan's values):
 
-| Limit                       | Checked in                                                                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `agents.max`                | `AgentStore.create`, in its transaction                                                                                                    |
-| `automations.maxActive`     | `Automations.create` and `resume`                                                                                                          |
-| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`)                                                      |
-| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip; never an action that only sells (`isProtective`) |
-| `intents.agentPerDay`       | `Intents.create`, for agents' intents; a guard of 500 on every plan (`GUARDS`), never an automation's protective sale                      |
-| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals or updates                                   |
-| `exports.perMonth`          | `Exports.create`                                                                                                                           |
-| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                                                                          |
-| `assistant.usdPerDay`       | `Budgets`: the day's ceiling (Free's whole budget), with `assistant.usdPerMonth` the month's; `isSpent` at either                          |
-| `memory.maxItems`           | `Memories`: the oldest, least used are dropped                                                                                             |
-| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                                                                        |
-| `history.chatRetentionDays` | `History`: older chats are deleted                                                                                                         |
+| Limit                       | Checked in                                                                                                                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agents.max`                | `AgentStore.create`, in its transaction                                                                                                                                                                     |
+| `automations.maxActive`     | `Automations.create` and `resume`                                                                                                                                                                           |
+| `automations.minInterval`   | `Automations.create` and `update` (`checkAtLeast` against the domain's `runInterval`); `AutomationRunner.fire` as the least cooldown (`gate`'s `leastCooldownMinutes`), never for an action that only sells |
+| `automations.runsPerDay`    | `AutomationRunner.fire`: the run is recorded as skipped, with its reason as a typed skip; never an action that only sells (`isProtective`)                                                                  |
+| `intents.agentPerDay`       | `Intents.create`, for agents' intents; a guard of 500 on every plan (`GUARDS`), never an automation's protective sale                                                                                       |
+| `sessions.installsPerMonth` | `AgentRequests`: locks, changes and renewals when prepared, counted once sent; never removals or updates                                                                                                    |
+| `exports.perMonth`          | `Exports.create`                                                                                                                                                                                            |
+| `gas.sponsoredUsdPerMonth`  | `GasPolicy` ([Gas and sending](#gas-and-sending))                                                                                                                                                           |
+| `assistant.usdPerDay`       | `Budgets`: the day's ceiling (Free's whole budget), with `assistant.usdPerMonth` the month's; `isSpent` at either                                                                                           |
+| `memory.maxItems`           | `Memories`: the oldest, least used are dropped (`keptLimitOf`, so a lapsed plan's count holds through the grace)                                                                                            |
+| `channels.telegram`         | `ChannelLinks`: a plan without it gets no link code                                                                                                                                                         |
+| `history.chatRetentionDays` | `History`: older chats are deleted (`keptLimitOf`, as `memory.maxItems`)                                                                                                                                    |
 
 Your own trades are never metered. A refusal reaches the person as one notice wherever it was refused
 (`LimitNotice`, worded in `apps/web/src/lib/limitWords.ts`), and a trade it stops is a `Limited` decision, never a

@@ -70,7 +70,7 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Paid plans",
-      "Plus and Pro are paid in advance, in USDC from your account to bluechip, for a month or a year at the price shown when you pay. A plan doesn't renew by itself: we remind you before it ends, and when it ends without a new payment your account returns to Free, with nothing deleted or paused. A larger plan starts when its payment lands, and the unused part of your current paid plan is credited against its price. A smaller plan, or the same plan again, starts when your current one ends. Payments are not refunded, in full or in part, other than that credit. On paper money, plans are paid with test USDC."
+      "Plus and Pro are paid in advance, in USDC from your account to bluechip, for a month or a year at the price shown when you pay. A plan doesn't renew by itself: we remind you before it ends, and when it ends without a new payment your account returns to Free, with nothing paused, and Free's limits apply from then on; chats and memories past Free's limits are kept for 30 days after the plan ends, then deleted unless you pay again. A larger plan starts when its payment lands, and the unused part of your current paid plan is credited against its price. A smaller plan, or the same plan again, starts when your current one ends. Payments are not refunded, in full or in part, other than that credit. On paper money, plans are paid with test USDC."
     ],
     [
       "Plans and limits",

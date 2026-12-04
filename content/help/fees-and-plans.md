@@ -48,7 +48,12 @@ If you don't have enough cash, the page says so and offers Add cash.
 
 Plans never renew by themselves. bluechip tells you a week before your plan ends and again the day before (Your plan
 is ending), and you pay again from your plan page to keep it. When it ends without a new payment, you're back on Free,
-and Your plan ended tells you. Nothing is deleted or paused: your agents and automations stay as they are, and Free's
-limits apply to anything new.
+and Your plan ended tells you. Nothing is paused: your agents keep trading and your automations stay on, though none
+runs more often than once an hour (one that only sells, like a stop-loss, isn't slowed). Free's limits apply to
+anything new, and to the day's automation runs, sponsored gas and bluechip's fee from then on.
+
+What Free keeps less of is kept for 30 days after your plan ends: chats older than 90 days, and memories past 100.
+Pay again within those 30 days and nothing is lost; after them, the older chats and the least used memories are
+deleted. The reminders say on which day.
 
 Payments aren't refunded. The only credit is the unused part of a smaller plan when you upgrade.

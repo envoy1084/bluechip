@@ -84,7 +84,7 @@ export const PRICING_QUESTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "What happens when a plan ends?",
-    "You're back on Free. Nothing is deleted or paused: your agents and automations stay as they are, and Free's limits apply to anything new."
+    "You're back on Free. Nothing is paused: your agents keep trading and your automations stay on, at most once an hour. Chats and memories past Free's limits are kept for 30 days, so paying again within them loses nothing."
   ],
   [
     "Can I get a refund?",
