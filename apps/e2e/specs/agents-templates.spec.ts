@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test.ts"
-import { createAgent, dayFromNow, saveTemplate, startAgent } from "../utils/agents.ts"
+import { createAgent, saveTemplate, startAgent } from "../utils/agents.ts"
 
 test.describe("saved templates", () => {
   test("saving from the review says where it went", async ({ page, user: _user }) => {
