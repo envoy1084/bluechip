@@ -11,6 +11,7 @@ import * as Schedule from "effect/Schedule"
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts"
 import { ChainFacts } from "../../../../src/modules/chainwatch/ChainFacts.ts"
 import { watch } from "../../../../src/modules/chainwatch/ChainWatch.ts"
+import { AccountBalances } from "../../../../src/modules/portfolio/AccountBalances.ts"
 import { EventLog } from "../../../../src/platform/eventlog/EventLog.ts"
 import { TestAccounts } from "../../../utils/TestAccounts.ts"
 import { TestEventLog } from "../../../utils/TestEventLog.ts"
@@ -28,7 +29,7 @@ const WatchConfig = Layer.unwrap(Effect.gen(function*() {
 }))
 
 layer(
-  Layer.mergeAll(ChainFacts.layer, TestAccounts.layer).pipe(
+  Layer.mergeAll(ChainFacts.layer.pipe(Layer.provide(AccountBalances.layer)), TestAccounts.layer).pipe(
     Layer.provideMerge(TestEventLog),
     Layer.provide(WatchConfig),
     Layer.provideMerge(DevnetTest.layerIsolated)

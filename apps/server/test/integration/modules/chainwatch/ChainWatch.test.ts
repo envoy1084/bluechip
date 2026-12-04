@@ -16,6 +16,7 @@ import { encodeFunctionData, type Hex } from "viem"
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts"
 import { ChainFacts } from "../../../../src/modules/chainwatch/ChainFacts.ts"
 import { watch } from "../../../../src/modules/chainwatch/ChainWatch.ts"
+import { AccountBalances } from "../../../../src/modules/portfolio/AccountBalances.ts"
 import { EventLog } from "../../../../src/platform/eventlog/EventLog.ts"
 import { TestAccounts } from "../../../utils/TestAccounts.ts"
 import { TestEventLog } from "../../../utils/TestEventLog.ts"
@@ -34,7 +35,7 @@ const WatchConfig = Layer.unwrap(Effect.gen(function*() {
 }))
 
 layer(
-  Layer.mergeAll(ChainFacts.layer, TestAccounts.layer).pipe(
+  Layer.mergeAll(ChainFacts.layer.pipe(Layer.provideMerge(AccountBalances.layer)), TestAccounts.layer).pipe(
     Layer.provideMerge(TestEventLog),
     Layer.provide(WatchConfig),
     Layer.provideMerge(DevnetTest.layer)
@@ -86,6 +87,29 @@ layer(
             logIndex: facts[0]!.logIndex
           }
         ])
+      }).pipe(Effect.scoped))
+
+    it.effect("a deposit just after the balance was read: the next read shows it, not the 15 s cache", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
+        const accounts = yield* TestAccounts
+        const balances = yield* AccountBalances
+        const { address, userId } = yield* accounts.make()
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "USDC", 25_000_000n)
+        const started = yield* DateTime.now
+        yield* Effect.forkScoped(watch)
+        yield* accounts.awaitWatch(started)
+        const before = yield* balances.of(address as Hex)
+
+        yield* transfer(devnet.anvil, deployment, { token: "USDC", from: outsider, to: address, amount: 25_000_000n })
+        yield* accounts.factsOf(userId).pipe(
+          Effect.repeat({ until: (rows) => rows.length > 0, schedule: Schedule.spaced("100 millis") })
+        )
+        const after = yield* balances.of(address as Hex)
+
+        assert.deepStrictEqual([before.get("USDC"), after.get("USDC")], [0n, 25_000_000n])
       }).pipe(Effect.scoped))
 
     it.effect("from a pool: seen, not a deposit", () =>

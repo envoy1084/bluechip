@@ -24,6 +24,7 @@ import { Database } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { ChainWatchFacts, ChainWatchReverted, count } from "../../platform/telemetry/Metrics.ts"
 import { accounts } from "../accounts/tables.ts"
+import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { chainEvents } from "./tables.ts"
 
 /** Where a fact landed. */
@@ -99,6 +100,7 @@ export class ChainFacts extends Context.Service<ChainFacts, {
       const db = yield* Database
       const chain = yield* ChainClient
       const eventLog = yield* EventLog
+      const balances = yield* AccountBalances
       const confirmations = BigInt(yield* Config.Int("CONFIRMATIONS").pipe(Config.withDefault(2)))
       const { deployment } = chain
 
@@ -172,6 +174,8 @@ export class ChainFacts extends Context.Service<ChainFacts, {
         )
         if (!written) return false
 
+        // Before the wake, so the pages it tells to read the account's money read it afresh.
+        if (kindOf(options.events[0]) === "transfer") yield* balances.invalidate(options.account as Hex)
         yield* eventLog.wake
         yield* count(ChainWatchFacts, { kind: kindOf(options.events[0]) })
         return true

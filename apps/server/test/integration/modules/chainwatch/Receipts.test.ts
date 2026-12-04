@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { ChainFacts } from "../../../../src/modules/chainwatch/ChainFacts.ts"
 import { Receipts } from "../../../../src/modules/chainwatch/Receipts.ts"
+import { AccountBalances } from "../../../../src/modules/portfolio/AccountBalances.ts"
 import { Namera } from "../../../../src/platform/namera/Namera.ts"
 import { nvdaAgent } from "../../../fixtures/Specs.ts"
 import { TestAccounts } from "../../../utils/TestAccounts.ts"
@@ -26,7 +27,7 @@ const ReceiptsConfig = Layer.unwrap(Effect.gen(function*() {
 
 layer(
   Layer.mergeAll(Receipts.layer, TestAccounts.layer).pipe(
-    Layer.provideMerge(Layer.mergeAll(ChainFacts.layer, Namera.layer)),
+    Layer.provideMerge(Layer.mergeAll(ChainFacts.layer.pipe(Layer.provide(AccountBalances.layer)), Namera.layer)),
     Layer.provideMerge(TestEventLog),
     Layer.provide(ReceiptsConfig),
     Layer.provideMerge(DevnetTest.layer)

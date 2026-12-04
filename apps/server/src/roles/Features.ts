@@ -232,6 +232,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       SupportAccess.layer
     )
   ),
+  // Above the balances, so the chain's facts clear the same cache the pages read.
+  Layer.provideMerge(ChainFacts.layer),
   Layer.provideMerge(
     Layer.mergeAll(
       LiveEvents.layer,
@@ -242,7 +244,6 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       PushConfig.layer,
       TelegramConfig.layer,
       RpcProxy.layer,
-      ChainFacts.layer,
       Entitlements.layer,
       AdminAuth.layer,
       NameRegistry.layer,

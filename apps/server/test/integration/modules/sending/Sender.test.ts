@@ -16,6 +16,7 @@ import * as RateLimiter from "effect/persistence/RateLimiter"
 import * as Ref from "effect/Ref"
 import { ChainFacts } from "../../../../src/modules/chainwatch/ChainFacts.ts"
 import { Receipts } from "../../../../src/modules/chainwatch/Receipts.ts"
+import { AccountBalances } from "../../../../src/modules/portfolio/AccountBalances.ts"
 import { Bundlers } from "../../../../src/modules/sending/Bundlers.ts"
 import { Sender } from "../../../../src/modules/sending/Sender.ts"
 import { Namera } from "../../../../src/platform/namera/Namera.ts"
@@ -27,7 +28,7 @@ import { TestEventLog } from "../../../utils/TestEventLog.ts"
 layer(
   Layer.mergeAll(Sender.layer, TestAccounts.layer).pipe(
     Layer.provideMerge(Layer.mergeAll(Bundlers.layer, Receipts.layer)),
-    Layer.provideMerge(Layer.mergeAll(Namera.layer, ChainFacts.layer)),
+    Layer.provideMerge(Layer.mergeAll(Namera.layer, ChainFacts.layer.pipe(Layer.provide(AccountBalances.layer)))),
     Layer.provide(RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))),
     Layer.provideMerge(TestEventLog),
     Layer.provide(Layer.unwrap(Effect.gen(function*() {
@@ -225,7 +226,7 @@ layer(
 layer(
   Layer.mergeAll(Sender.layer, TestAccounts.layer).pipe(
     Layer.provideMerge(Layer.mergeAll(Bundlers.layer, Receipts.layer)),
-    Layer.provideMerge(Layer.mergeAll(Namera.layer, ChainFacts.layer)),
+    Layer.provideMerge(Layer.mergeAll(Namera.layer, ChainFacts.layer.pipe(Layer.provide(AccountBalances.layer)))),
     Layer.provide(RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))),
     Layer.provideMerge(TestEventLog),
     Layer.provide(Layer.unwrap(Effect.gen(function*() {
