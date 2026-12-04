@@ -36,6 +36,7 @@ layer(
               label: "alice",
               addresses: { "60": ACCOUNT, "8453": ACCOUNT },
               texts: { "bluechip.kind": "account" },
+              metadata: {},
               owner: ACCOUNT
             })
           )
@@ -82,6 +83,7 @@ layer(
           label: "bob",
           addresses: [{ coin: 60, value: ACCOUNT }, { coin: 8453, value: ACCOUNT }],
           texts: [{ key: "bluechip.kind", value: "account" }],
+          metadata: [],
           owner: ACCOUNT
         })
       }))

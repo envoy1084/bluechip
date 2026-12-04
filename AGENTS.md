@@ -886,7 +886,16 @@ name through `EnsNames` (`modules/names/`, over the `EnsLookup` port: ENS throug
 bluechip's own registry): `resolve` picks the address with the domain's `chooseRecipient` (Base's, a bluechip name's
 Ethereum address, ENSIP-19's default, or Ethereum's only, which the person must acknowledge), and a withdrawal to a
 name is resolved by the server itself when it's prepared, so the address signed is the one found then. Counterparties
-are shown by their primary name on Base (`namesOf`, `POST /api/names/lookup`), cached in Valkey, never stored.
+are shown by their primary name on Base (`namesOf`, `POST /api/names/lookup`), cached in Valkey, never stored. Every agent of
+an account with a name gets one at its lock (`AgentNames`, kept by the `agent-names` consumer from the agent's events
+and the account's name changing; turned off or on with `POST /api/names/agents/:id`, and a name turned off stays off):
+its records (`AgentRecords`) hold its account, session key, permission id, guard and rules engine, and the
+configuration and terms read from Base for its session, so anyone can check them (`checkAgent`: `TradeGuard.configOf`
+under Smart Sessions' config id, then `AgentConfigs.termsOf`), as its public profile does (`GET
+/api/public/agents/:label`, the web's `/agent/:label`). Art is drawn from a seed, an account's address or with an
+agent's lane (`accountArtSeed`, `agentArtSeed` in `packages/domain/src/art/`): the app's butterflies, and the PNG and
+SVG the server serves at `/art/butterfly/<seed>` and `/art/header/<seed>` (`ArtRoutes`, rendered with resvg) for the
+names' `avatar` and `header` records.
 
 ### Notifications
 

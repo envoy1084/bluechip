@@ -29,6 +29,7 @@ import { ReconcileSweep } from "../modules/ledger/ReconcileSweep.ts"
 import { MarketFeedLive } from "../modules/market/MarketFeed.ts"
 import { MemoryDecayCron } from "../modules/memory/DecayCron.ts"
 import { RecallEmbedCron } from "../modules/memory/EmbedCron.ts"
+import { AgentNamesLive } from "../modules/names/AgentNamesConsumer.ts"
 import { DigestCron } from "../modules/notifications/DigestCron.ts"
 import { ReminderCron } from "../modules/notifications/ReminderCron.ts"
 import { PaperFeeds } from "../modules/paper/PaperFeeds.ts"
@@ -75,6 +76,7 @@ export const ControlLive = Layer.mergeAll(
   EventPartitions.cron,
   AuditVerifier.cron.pipe(Layer.provide(AuditVerifier.layer)),
   ActivityProjection.consume,
+  AgentNamesLive,
   LiveFanoutLive,
   ChainWatchLive,
   KnowledgeRefreshCron,

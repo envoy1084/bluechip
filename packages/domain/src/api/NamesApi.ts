@@ -8,7 +8,8 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as Schema from "effect/Schema"
 import { Authentication } from "../Auth.ts"
 import { Conflict, Forbidden, NotFound, SignatureRejected, Unavailable } from "../Errors.ts"
-import { Address, RequestId, SigningRequestId } from "../Ids.ts"
+import { Address, AgentId, RequestId, SigningRequestId } from "../Ids.ts"
+import { AgentNameInfo } from "../names/AgentName.ts"
 import { AccountName, HandleCheck, NameRefused, PrimaryNameRequest, PrimaryNameStatus } from "../names/Name.ts"
 import { Recipient } from "../names/Recipient.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
@@ -56,6 +57,18 @@ export class NamesApi extends HttpApiGroup.make("names").add(
     payload: Schema.Struct({ addresses: Schema.Array(Address) }),
     /** Each address's primary name on Base, `null` without one (or when ENS couldn't answer). */
     success: Schema.Struct({ names: Schema.Record(Schema.String, Schema.NullOr(Schema.String)) })
+  }),
+  HttpApiEndpoint.get("agentNames", "/names/agents", {
+    /** Your agents' names, by agent id; an agent without one is left out. */
+    success: Schema.Struct({ names: Schema.Record(Schema.String, Schema.String) }),
+    error: Unavailable
+  }),
+  HttpApiEndpoint.post("setAgentName", "/names/agents/:id", {
+    params: { id: AgentId },
+    payload: Schema.Struct({ on: Schema.Boolean }),
+    success: AgentNameInfo,
+    /** `NotFound`: not your agent, or (turning it on) your account has no name. */
+    error: [NotFound, Unavailable]
   }),
   HttpApiEndpoint.get("primary", "/names/primary", {
     success: Schema.Struct({ status: PrimaryNameStatus })

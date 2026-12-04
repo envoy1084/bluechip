@@ -41,6 +41,8 @@ export class NameRecord extends Schema.Class<NameRecord>("@bluechip/server/NameR
   label: Schema.String,
   addresses: Schema.Record(Schema.String, Schema.String),
   texts: Schema.Record(Schema.String, Schema.String),
+  /** Namespace's own records, never in ENS: what finds an agent's name from the agent. */
+  metadata: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   owner: Schema.optional(Schema.NullOr(Schema.String))
 }) {}
 
@@ -93,6 +95,7 @@ export class NameRegistry extends Context.Service<NameRegistry, {
               label: record.label,
               addresses: Object.entries(record.addresses).map(([coin, value]) => ({ coin: Number(coin), value })),
               texts: Object.entries(record.texts).map(([key, value]) => ({ key, value })),
+              metadata: Object.entries(record.metadata ?? {}).map(([key, value]) => ({ key, value })),
               owner: record.owner ?? undefined
             }),
             http.execute,

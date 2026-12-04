@@ -6,6 +6,7 @@
 // replaces a name that exists, so a claim holds a lock on its handle (a transaction's advisory lock, which stores
 // nothing) while it checks and writes.
 import { checkHandle } from "@bluechip/chain/ens/Handle"
+import { accountArtSeed } from "@bluechip/domain/art/Art"
 import { NotFound, type Unavailable } from "@bluechip/domain/Errors"
 import { type Address, Address as AddressSchema, type UserId } from "@bluechip/domain/Ids"
 import { suggestHandles } from "@bluechip/domain/names/Handle"
@@ -25,6 +26,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Redis from "effect/persistence/Redis"
 import * as Schema from "effect/Schema"
+import { AppConfig } from "../../config/AppConfig.ts"
 import { Database, type Transaction } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { VALKEY_PREFIX } from "../../platform/valkey/Valkey.ts"
@@ -58,6 +60,7 @@ export class Names extends Context.Service<Names, {
       const audit = yield* AuditLog
       const events = yield* EventLog
       const analytics = yield* Analytics
+      const config = yield* AppConfig
 
       const cacheKey = (userId: UserId) => `${VALKEY_PREFIX}names:${userId}`
       const cacheCodec = Schema.fromJsonString(Schema.NullOr(AccountName))
@@ -158,7 +161,12 @@ export class Names extends Context.Service<Names, {
             const record = new NameRecord({
               label: handle,
               addresses: Object.fromEntries(COINS[registry.network].map((coin) => [String(coin), address])),
-              texts: { [NameRecords.kind]: "account", [NameRecords.changedAt]: DateTime.formatIso(now) },
+              texts: {
+                [NameRecords.kind]: "account",
+                [NameRecords.changedAt]: DateTime.formatIso(now),
+                avatar: `${config.apiOrigin}/art/butterfly/${accountArtSeed(address)}.png`,
+                header: `${config.apiOrigin}/art/header/${accountArtSeed(address)}.png`
+              },
               owner: address
             })
             yield* registry.put(record)

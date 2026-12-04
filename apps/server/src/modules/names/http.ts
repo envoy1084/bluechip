@@ -2,6 +2,7 @@ import { BluechipApi } from "@bluechip/domain/Api"
 import { CurrentUser } from "@bluechip/domain/Auth"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import { AgentNames } from "./AgentNames.ts"
 import { EnsNames } from "./EnsNames.ts"
 import { Names } from "./Names.ts"
 import { PrimaryNames } from "./PrimaryNames.ts"
@@ -14,6 +15,7 @@ export const NamesHandlers = HttpApiBuilder.group(
     const names = yield* Names
     const primaryNames = yield* PrimaryNames
     const ens = yield* EnsNames
+    const agentNames = yield* AgentNames
 
     return handlers.handleAll({
       check: ({ query }) => names.check(query.handle),
@@ -23,10 +25,26 @@ export const NamesHandlers = HttpApiBuilder.group(
       release: () => CurrentUser.use((user) => names.release(user.id)),
       resolve: ({ query }) => ens.resolve(query.name),
       lookup: ({ payload }) => ens.namesOf(payload.addresses).pipe(Effect.map((names) => ({ names }))),
+      agentNames: () => CurrentUser.use((user) => agentNames.namesOf(user.id).pipe(Effect.map((names) => ({ names })))),
+      setAgentName: ({ params, payload }) =>
+        CurrentUser.use((user) => agentNames.setOn(user.id, params.id, payload.on)),
       primary: () => CurrentUser.use((user) => primaryNames.status(user).pipe(Effect.map((status) => ({ status })))),
       preparePrimary: ({ payload }) => CurrentUser.use((user) => primaryNames.prepare(user, payload.requestId)),
       confirmPrimary: ({ params, payload }) =>
         CurrentUser.use((user) => primaryNames.confirm(user, params.id, payload.credential))
+    })
+  })
+)
+
+// What anyone may read without signing in: an agent's public profile.
+export const PublicHandlers = HttpApiBuilder.group(
+  BluechipApi,
+  "public",
+  Effect.fn(function*(handlers) {
+    const agentNames = yield* AgentNames
+
+    return handlers.handleAll({
+      agentProfile: ({ params }) => agentNames.profile(params.label)
     })
   })
 )
