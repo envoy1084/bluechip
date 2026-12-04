@@ -4,12 +4,13 @@ import type { Card } from "@bluechip/domain/assistant/Card"
 import { AutomationDraft, describeAutomation } from "@bluechip/domain/automations/Automation"
 import { defaultAutomations } from "@bluechip/domain/automations/Templates"
 import type { LimitReached, Paused } from "@bluechip/domain/Errors"
-import { type Address, type AgentId, RequestId, SavedTemplateId } from "@bluechip/domain/Ids"
+import { type Address, Address as AddressSchema, type AgentId, RequestId, SavedTemplateId } from "@bluechip/domain/Ids"
 import { describeDecision } from "@bluechip/domain/intents/Describe"
 import { type Intent, IntentRequest, type Leg } from "@bluechip/domain/intents/Intent"
 import { rebalanceLegs } from "@bluechip/domain/intents/RebalanceLegs"
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { Shares, Usdc } from "@bluechip/domain/market/Units"
+import { Recipient } from "@bluechip/domain/names/Recipient"
 import { limitSentence } from "@bluechip/domain/plans/Limits"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import {
@@ -36,6 +37,7 @@ import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import { randomUUID } from "node:crypto"
+import { getAddress, isAddress } from "viem"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { AssistantTradesHeld, count } from "../../platform/telemetry/Metrics.ts"
 import { Activity } from "../activity/Activity.ts"
@@ -51,6 +53,7 @@ import { Quoter } from "../market/Quoter.ts"
 import { Stocks } from "../market/Stocks.ts"
 import { Memories } from "../memory/Memories.ts"
 import { Recall } from "../memory/Recall.ts"
+import { EnsNames } from "../names/EnsNames.ts"
 import { SavedTemplates } from "../policies/SavedTemplates.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { valueHoldings } from "../portfolio/Valuation.ts"
@@ -188,6 +191,7 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
   const journal = yield* AgentJournal
   const knowledge = yield* Knowledge
   const cards = yield* Cards
+  const ens = yield* EnsNames
   const live = yield* LiveEvents
   const automations = yield* Automations
   const analytics = yield* Analytics
@@ -429,6 +433,23 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
         agents: []
       })
     }),
+    proposeWithdrawal: Effect.fn("AssistantTools.proposeWithdrawal")(function*({ dollars, to }) {
+      if (!(dollars > 0)) return yield* problem("A withdrawal sends more than $0.")
+      const amount = Usdc.make(BigInt(Math.round(dollars * 1e6)))
+      const typed = to.trim()
+      const recipient = isAddress(typed, { strict: false }) ?
+        new Recipient({
+          name: getAddress(typed),
+          address: AddressSchema.make(getAddress(typed)),
+          source: "base",
+          bluechip: false
+        }) :
+        yield* ens.resolve(typed).pipe(
+          Effect.catchTag("NotFound", () => Effect.fail(problem(`${typed} isn't a name with an address to send to.`)))
+        )
+      return yield* card({ _tag: "Withdrawal", recipient, amount })
+    }, asProblem),
+
     saveTemplate: Effect.fn("AssistantTools.saveTemplate")(function*({ agentId, draft, name }) {
       const source = agentId !== null ?
         yield* Effect.map(agentSpec(agentId), ({ agent, spec }) => ({ basedOn: agent.template, spec })) :

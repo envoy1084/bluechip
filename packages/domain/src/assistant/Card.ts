@@ -12,6 +12,8 @@ import { AgentId, AutomationId, CardId, RequestId } from "../Ids.ts"
 import { describeDecision, describeLeg } from "../intents/Describe.ts"
 import { Intent, IntentRequest } from "../intents/Intent.ts"
 import type { Quote } from "../market/Market.ts"
+import { Usdc } from "../market/Units.ts"
+import { Recipient } from "../names/Recipient.ts"
 import { AgentSpec } from "../policies/AgentSpec.ts"
 import { policyOf, SpecChanges, SpecDescription } from "../policies/Catalog.ts"
 import { SavedTemplate } from "../policies/Templates.ts"
@@ -101,6 +103,8 @@ export type DraftAutomation = typeof DraftAutomation.Type
  *   saved when you confirm (`automation`, once saved).
  * - `AutomationControl`: pausing or resuming an automation, applied when you confirm.
  * - `Memory`: a memory saved or forgotten, or one the assistant inferred and keeps only if you confirm.
+ * - `Withdrawal`: USDC to send to a name or an address, resolved as the server would send it, opened in the app's
+ *   withdraw review: only your Face ID there sends it.
  * - `Research`: web pages the assistant read, untrusted, with citations.
  * - `Error`: why the assistant stopped early: the day's budget, too many steps in one turn, you cancelled, the
  *   connection to you dropped mid-answer (`interrupted`: what it had written so far is kept above the card), or the
@@ -176,6 +180,7 @@ export const Card = Schema.TaggedUnion({
     memory: Memory,
     status: CardStatus
   },
+  Withdrawal: { id: CardId, recipient: Recipient, amount: Usdc },
   Research: {
     id: CardId,
     query: Schema.String,
@@ -411,6 +416,16 @@ export const describeCard = (card: Card): string => {
         card.status === "expired" ?
         `The question whether to remember "${card.memory.text}" ran out unanswered; it isn't kept.` :
         `The user chose not to keep "${card.memory.text}".`
+    case "Withdrawal": {
+      const to = card.recipient.name === card.recipient.address ?
+        card.recipient.address :
+        `${card.recipient.name} (${card.recipient.address})`
+      const warning = card.recipient.source === "ethereumOnly" ?
+        " The name lists only an Ethereum address: the user must confirm it receives on Base." :
+        ""
+      return `Ready to send ${usd(card.amount)} of USDC to ${to}.${warning} Nothing is sent until the user reviews ` +
+        "it in the app and approves it with Face ID."
+    }
     case "Research":
       return card.citations.length === 0 ?
         `Searched the web for "${card.query}"; nothing was cited.` :

@@ -12,6 +12,8 @@ import type { StockSymbol } from "../market/Market.ts"
 import { actionsOf } from "../notifications/Actions.ts"
 import { APPROVALS_LINK } from "../notifications/Drafts.ts"
 import type { Notification } from "../notifications/Notification.ts"
+import { withdrawalLink } from "../portfolio/Transfer.ts"
+import { usd } from "../tools/Words.ts"
 
 /**
  * What a chat message offers under its text: Confirm and Cancel for a card that waits for you, a link to a page
@@ -177,6 +179,19 @@ export const chatCard = (
           reply(card.status === "applied" ? `Remembered: ${quoted(card.memory.text)}` : "Not kept.")
       }
       return reply(`${card.action === "saved" ? "Remembered" : "Forgotten"}: ${quoted(card.memory.text)}`)
+    case "Withdrawal": {
+      const to = escapeMarkdown(card.recipient.name)
+      const warning = card.recipient.source === "ethereumOnly" ?
+        "\nThis name lists only an Ethereum address: check it receives on Base before you send." :
+        ""
+      return reply(
+        `**Send ${
+          usd(card.amount)
+        } of USDC to ${to}**${warning}\nNothing is sent until you approve it with Face ID in ` +
+          "bluechip.",
+        open("Review in bluechip", withdrawalLink(card.recipient.name, card.amount))
+      )
+    }
     case "Research":
       return card.citations.length === 0 ?
         undefined :

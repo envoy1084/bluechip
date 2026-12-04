@@ -39,6 +39,7 @@ import { Accounts } from "../accounts/Accounts.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { Reservations } from "../intents/Reservations.ts"
+import { EnsNames } from "../names/EnsNames.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
 import { Sender } from "../sending/Sender.ts"
 import { OwnerOperations, type OwnerPasskey } from "../signing/OwnerOperations.ts"
@@ -54,7 +55,12 @@ import { toTransfer } from "./Transfers.ts"
 export class Withdrawals extends Context.Service<Withdrawals, {
   readonly prepare: (
     owner: Owner,
-    input: { readonly requestId: string; readonly to: string; readonly amount: Usdc }
+    input: {
+      readonly requestId: string
+      readonly to: string
+      readonly amount: Usdc
+      readonly acknowledged?: boolean | undefined
+    }
   ) => Effect.Effect<SigningRequest, InsufficientCash | InvalidRequest | Conflict | Unavailable>
   readonly confirm: (
     owner: Owner,
@@ -80,12 +86,17 @@ export class Withdrawals extends Context.Service<Withdrawals, {
       const analytics = yield* Analytics
       const reservations = yield* Reservations
       const sender = yield* Sender
+      const ens = yield* EnsNames
 
       const toSigningRequest = Effect.fnUntraced(function*(row: SigningRequestRow) {
         return new SigningRequest({
           id: row.id as SigningRequestId,
           options: yield* signing.webAuthnOptions(row),
-          withdrawal: { amount: Usdc.make(BigInt(row.payload["amount"]!)), to: row.payload["to"] as Address },
+          withdrawal: {
+            amount: Usdc.make(BigInt(row.payload["amount"]!)),
+            to: row.payload["to"] as Address,
+            toName: row.payload["toName"] ?? null
+          },
           deploysAccount: row.deploysAccount,
           expiresAt: row.expiresAt
         })
@@ -177,12 +188,21 @@ export class Withdrawals extends Context.Service<Withdrawals, {
 
       const prepare = Effect.fn("Withdrawals.prepare")(function*(
         owner: Owner,
-        input: { readonly requestId: string; readonly to: string; readonly amount: Usdc }
-      ) {
-        if (!isAddress(input.to, { strict: false })) {
-          return yield* new InvalidRequest({ field: "to", problem: "invalid" })
+        input: {
+          readonly requestId: string
+          readonly to: string
+          readonly amount: Usdc
+          readonly acknowledged?: boolean | undefined
         }
-        const to = getAddress(input.to)
+      ) {
+        // A name is resolved here, never taken from the browser: the address signed is the one found now.
+        const named = isAddress(input.to, { strict: false }) ? null : yield* ens.resolve(input.to).pipe(
+          Effect.catchTag("NotFound", () => Effect.fail(new InvalidRequest({ field: "to", problem: "invalid" })))
+        )
+        if (named?.source === "ethereumOnly" && input.acknowledged !== true) {
+          return yield* new InvalidRequest({ field: "to", problem: "notAllowed" })
+        }
+        const to = getAddress(named?.address ?? input.to)
         const refused = [
           zeroAddress,
           getAddress(owner.account),
@@ -213,7 +233,7 @@ export class Withdrawals extends Context.Service<Withdrawals, {
         const row = yield* signing.create(owner, {
           requestId: input.requestId,
           kind: "withdrawal",
-          payload: { amount: input.amount.toString(), to },
+          payload: { amount: input.amount.toString(), to, ...(named === null ? {} : { toName: named.name }) },
           calls: [{
             to: usdc,
             data: encodeFunctionData({

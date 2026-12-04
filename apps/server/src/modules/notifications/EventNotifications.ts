@@ -41,6 +41,7 @@ import { AutomationRuns } from "../automations/AutomationRuns.ts"
 import { ChannelLinks } from "../channels/ChannelLinks.ts"
 import { Transfers } from "../funding/Transfers.ts"
 import { IntentStore, toIntent } from "../intents/IntentStore.ts"
+import { EnsNames } from "../names/EnsNames.ts"
 import { Entitlements } from "../plans/Entitlements.ts"
 import { RecoveryStore } from "../recovery/RecoveryStore.ts"
 import { Notifications } from "./Notifications.ts"
@@ -87,6 +88,7 @@ type Requirements =
   | Accounts
   | RecoveryStore
   | ChannelLinks
+  | EnsNames
   | Entitlements
   | ChainDeployment
 
@@ -200,8 +202,11 @@ const draftOf = Effect.fnUntraced(function*(
         event._tag === "ChannelLinked" ? "linked" : event.blocked ? "blocked" : "unlinked"
       )
     }
-    case "DepositReceived":
-      // Told as the chain watch saw it, before reconciliation books its transfer.
+    case "DepositReceived": {
+      // Told as the chain watch saw it, before reconciliation books its transfer, with its sender's name on Base.
+      const from = event.from === undefined
+        ? null
+        : (yield* (yield* EnsNames).namesOf([event.from]))[event.from.toLowerCase()] ?? null
       return notificationOfTransfer(
         {
           id: `${event.txHash}:${event.logIndex ?? 0}`,
@@ -211,8 +216,9 @@ const draftOf = Effect.fnUntraced(function*(
           amount: event.amount
         },
         stock,
-        { paper: paper !== null }
+        { paper: paper !== null, from }
       )
+    }
     case "WithdrawalConfirmed":
     case "WithdrawalFailed": {
       const transfer = yield* (yield* Transfers).get(event.transferId)

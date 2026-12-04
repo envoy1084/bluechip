@@ -2,6 +2,7 @@ import { BluechipApi } from "@bluechip/domain/Api"
 import { CurrentUser } from "@bluechip/domain/Auth"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import { EnsNames } from "./EnsNames.ts"
 import { Names } from "./Names.ts"
 import { PrimaryNames } from "./PrimaryNames.ts"
 
@@ -12,6 +13,7 @@ export const NamesHandlers = HttpApiBuilder.group(
   Effect.fn(function*(handlers) {
     const names = yield* Names
     const primaryNames = yield* PrimaryNames
+    const ens = yield* EnsNames
 
     return handlers.handleAll({
       check: ({ query }) => names.check(query.handle),
@@ -19,6 +21,8 @@ export const NamesHandlers = HttpApiBuilder.group(
       mine: () => CurrentUser.use((user) => names.mine(user.id)),
       claim: ({ payload }) => CurrentUser.use((user) => names.claim(user.id, payload.handle)),
       release: () => CurrentUser.use((user) => names.release(user.id)),
+      resolve: ({ query }) => ens.resolve(query.name),
+      lookup: ({ payload }) => ens.namesOf(payload.addresses).pipe(Effect.map((names) => ({ names }))),
       primary: () => CurrentUser.use((user) => primaryNames.status(user).pipe(Effect.map((status) => ({ status })))),
       preparePrimary: ({ payload }) => CurrentUser.use((user) => primaryNames.prepare(user, payload.requestId)),
       confirmPrimary: ({ params, payload }) =>

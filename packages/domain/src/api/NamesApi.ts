@@ -8,8 +8,9 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as Schema from "effect/Schema"
 import { Authentication } from "../Auth.ts"
 import { Conflict, Forbidden, NotFound, SignatureRejected, Unavailable } from "../Errors.ts"
-import { RequestId, SigningRequestId } from "../Ids.ts"
+import { Address, RequestId, SigningRequestId } from "../Ids.ts"
 import { AccountName, HandleCheck, NameRefused, PrimaryNameRequest, PrimaryNameStatus } from "../names/Name.ts"
+import { Recipient } from "../names/Recipient.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
 
 /**
@@ -43,6 +44,18 @@ export class NamesApi extends HttpApiGroup.make("names").add(
     success: Schema.Void,
     /** `NotFound`: there's no name to release. */
     error: [NotFound, Unavailable]
+  }),
+  HttpApiEndpoint.get("resolve", "/names/resolve", {
+    query: { name: Schema.String },
+    success: Recipient,
+    /** `NotFound`: not a valid name, or it lists no address bluechip can send to. */
+    error: [NotFound, Unavailable]
+  }),
+  HttpApiEndpoint.post("lookup", "/names/lookup", {
+    /** Up to 50 addresses; more are left out. */
+    payload: Schema.Struct({ addresses: Schema.Array(Address) }),
+    /** Each address's primary name on Base, `null` without one (or when ENS couldn't answer). */
+    success: Schema.Struct({ names: Schema.Record(Schema.String, Schema.NullOr(Schema.String)) })
   }),
   HttpApiEndpoint.get("primary", "/names/primary", {
     success: Schema.Struct({ status: PrimaryNameStatus })

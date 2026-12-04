@@ -72,6 +72,8 @@ import { Memories } from "../modules/memory/Memories.ts"
 import { MemoryExtractor } from "../modules/memory/MemoryExtractor.ts"
 import { Recall } from "../modules/memory/Recall.ts"
 import { RecallIndex } from "../modules/memory/RecallIndex.ts"
+import { EnsLookup } from "../modules/names/EnsLookup.ts"
+import { EnsNames } from "../modules/names/EnsNames.ts"
 import { NameRegistry } from "../modules/names/NameRegistry.ts"
 import { Names } from "../modules/names/Names.ts"
 import { PrimaryNames } from "../modules/names/PrimaryNames.ts"
@@ -186,7 +188,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Stocks.layer,
       PortfolioSnapshots.layer,
       ChannelLinks.layer,
-      Ledger.layer
+      Ledger.layer,
+      EnsNames.layer
     )
   ),
   Layer.provideMerge(
@@ -205,7 +208,8 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
       Recall.layer,
       Knowledge.layer,
       Faucet.layer,
-      GasBilling.layer
+      GasBilling.layer,
+      EnsLookup.layer
     )
   ),
   Layer.provideMerge(

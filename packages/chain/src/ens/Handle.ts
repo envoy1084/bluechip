@@ -32,3 +32,28 @@ export const checkHandle = (input: string): { readonly handle: string; readonly 
     return { handle: typed, problem: "invalid" }
   }
 }
+
+/**
+ * Any ENS name as typed, normalised by ENSIP-15 (`Vitalik.ETH` is `vitalik.eth`), or `null` when it isn't one.
+ *
+ * **Example** (Normalising a name)
+ *
+ * ```ts import.meta.vitest
+ * import { normalizeName } from "@bluechip/chain/ens/Handle"
+ *
+ * assert.strictEqual(normalizeName(" Vitalik.ETH "), "vitalik.eth")
+ * assert.strictEqual(normalizeName("a b.eth"), null)
+ * ```
+ *
+ * @stability unstable
+ * @category names
+ * @since 0.0.0
+ */
+export const normalizeName = (input: string): string | null => {
+  try {
+    const name = normalize(input.trim())
+    return name === "" ? null : name
+  } catch {
+    return null
+  }
+}

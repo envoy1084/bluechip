@@ -10,7 +10,6 @@ import { type Conflict, Forbidden, NotFound, type SignatureRejected, type Unavai
 import type { Address, SigningRequestId, UserId } from "@bluechip/domain/Ids"
 import { PrimaryNameRequest, PrimaryNameStatus } from "@bluechip/domain/names/Name"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
-import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -18,8 +17,7 @@ import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Redis from "effect/persistence/Redis"
 import * as Schema from "effect/Schema"
-import { createPublicClient, type Hex, http, toCoinType } from "viem"
-import { mainnet, sepolia } from "viem/chains"
+import type { Hex } from "viem"
 import { Database } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
 import { VALKEY_PREFIX } from "../../platform/valkey/Valkey.ts"
@@ -27,6 +25,7 @@ import { Analytics } from "../analytics/Analytics.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { OwnerOperations, type OwnerPasskey } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
+import { EnsLookup } from "./EnsLookup.ts"
 import { COINS, NameRegistry } from "./NameRegistry.ts"
 import { Names } from "./Names.ts"
 
@@ -62,14 +61,10 @@ export class PrimaryNames extends Context.Service<PrimaryNames, {
       const analytics = yield* Analytics
       const redis = yield* Redis.Redis
       const scope = yield* Effect.scope
+      const lookup = yield* EnsLookup
 
       const registrar = deployment.reverseRegistrar
       const offered = registrar !== null && COINS[registry.network].includes(deployment.chainId)
-      const ensRpc = yield* Config.option(Config.String("ENS_RPC_URL"))
-      const ens = Option.map(
-        ensRpc,
-        (url) => createPublicClient({ chain: registry.network === "mainnet" ? mainnet : sepolia, transport: http(url) })
-      )
 
       const cacheKey = (userId: UserId) => `${VALKEY_PREFIX}primary-name:${userId}`
       const forget = (userId: UserId) => redis.send("DEL", cacheKey(userId)).pipe(Effect.ignore)
@@ -87,12 +82,10 @@ export class PrimaryNames extends Context.Service<PrimaryNames, {
         if (Option.isSome(cached)) return cached.value
 
         const current = yield* names.mine(owner.id).pipe(Effect.option)
-        if (Option.isNone(current) || Option.isNone(ens)) return "unknown" as const
+        if (Option.isNone(current)) return "unknown" as const
         if (current.value === null) return "notShown" as const
 
-        const shown = yield* Effect.tryPromise(() =>
-          ens.value.getEnsName({ address: owner.account as Hex, coinType: toCoinType(deployment.chainId) })
-        ).pipe(Effect.option)
+        const shown = yield* lookup.nameOf(owner.account as Address).pipe(Effect.option)
         if (Option.isNone(shown)) return "unknown" as const
         const answer: PrimaryNameStatus = shown.value === current.value.name ? "shown" : "notShown"
         yield* redis.send("SET", cacheKey(owner.id), answer, "EX", String(CACHE_SECONDS)).pipe(Effect.ignore)

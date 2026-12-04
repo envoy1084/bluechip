@@ -881,7 +881,12 @@ Namespace, records and all, so anyone may claim it again. An agent's name is a l
 `bchip.eth` (`momentum.alice`), since a key for `bchip.eth` may not write under `alice.bchip.eth`. An account shows as its name on Base
 (its ENSIP-19 primary name) through one sponsored owner operation calling `setName` on ENS's `L2ReverseRegistrar`
 (`PrimaryNames`, `Deployment.reverseRegistrar`); whether it shows is read from ENS, never stored, and it's offered only
-where names carry the account's Base address (production; paper waits for Namespace to take Base Sepolia).
+where names carry the account's Base address (production; paper waits for Namespace to take Base Sepolia). Money goes to a
+name through `EnsNames` (`modules/names/`, over the `EnsLookup` port: ENS through viem with `ENS_RPC_URL`, else
+bluechip's own registry): `resolve` picks the address with the domain's `chooseRecipient` (Base's, a bluechip name's
+Ethereum address, ENSIP-19's default, or Ethereum's only, which the person must acknowledge), and a withdrawal to a
+name is resolved by the server itself when it's prepared, so the address signed is the one found then. Counterparties
+are shown by their primary name on Base (`namesOf`, `POST /api/names/lookup`), cached in Valkey, never stored.
 
 ### Notifications
 

@@ -100,3 +100,24 @@ export const ProposeRebalance = Tool.make("proposeRebalance", {
   toModelOutput: (cards) =>
     say(cards.length === 0 ? "Nothing has drifted past the trigger: no trades." : cards.map(describeCard))
 }).annotate(Risk, "propose").annotate(Tool.Strict, true)
+
+/**
+ * @stability unstable
+ * @category tools
+ * @since 0.0.0
+ */
+export const ProposeWithdrawal = Tool.make("proposeWithdrawal", {
+  description: "Prepares sending the user's cash (USDC on Base) to an ENS name (vitalik.eth, bob.bchip.eth, or a " +
+    "bare bluechip handle such as bob) or an address, for the user to review and approve with Face ID in the app. " +
+    "The name is resolved to the address it will be sent to: tell the user the name, the address and the amount, and " +
+    "any warning. Nothing is sent from the chat; money leaves only after the user's Face ID.",
+  parameters: Schema.Struct({
+    to: Schema.String.annotate({ description: "An ENS name, a bluechip handle, or a 0x address." }),
+    dollars: Schema.Finite.annotate({ description: "Dollars of USDC to send." })
+  }),
+  success: Card,
+  failure: ToolProblem,
+  failureMode: "return",
+  dependencies: [Caller],
+  toModelOutput: (card) => say(describeCard(card))
+}).annotate(Risk, "sign").annotate(Tool.Strict, true)
