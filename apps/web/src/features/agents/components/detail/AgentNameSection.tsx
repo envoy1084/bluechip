@@ -15,6 +15,7 @@ import {
   setAgentPublicAtom
 } from "../../../../atoms/names.ts"
 import { accountReactivityKey } from "../../../../lib/api/client.ts"
+import { Erc8004Section } from "./Erc8004Section.tsx"
 
 /**
  * Whether the agent has a name under yours (`momentum.alice.bchip.eth`), with a switch to turn it off or on, and
@@ -76,7 +77,8 @@ export function AgentNameSection({ agent }: Readonly<{ agent: Agent }>) {
 
 /** Whether a named agent's rules are public on its profile (they are, until its owner turns it off). */
 function PublicRow({ name, agent }: Readonly<{ name: string; agent: Agent }>) {
-  const profile = useAtomValue(agentProfileAtom(name.slice(0, -(NAME_PARENT.length + 1))))
+  const label = name.slice(0, -(NAME_PARENT.length + 1))
+  const profile = useAtomValue(agentProfileAtom(label))
   const setPublic = useAtomSet(setAgentPublicAtom, { mode: "promise" })
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -90,11 +92,14 @@ function PublicRow({ name, agent }: Readonly<{ name: string; agent: Agent }>) {
   }
 
   return (
-    <PublicAgentRow
-      checked={AsyncResult.isSuccess(profile) && profile.value.public}
-      busy={saving || !AsyncResult.isSuccess(profile)}
-      {...(failed ? { problem: "We couldn't change that just now. Try again." } : {})}
-      onCheckedChange={(on) => void toggle(on)}
-    />
+    <>
+      <PublicAgentRow
+        checked={AsyncResult.isSuccess(profile) && profile.value.public}
+        busy={saving || !AsyncResult.isSuccess(profile)}
+        {...(failed ? { problem: "We couldn't change that just now. Try again." } : {})}
+        onCheckedChange={(on) => void toggle(on)}
+      />
+      {AsyncResult.isSuccess(profile) ? <Erc8004Section agent={agent} label={label} profile={profile.value} /> : null}
+    </>
   )
 }

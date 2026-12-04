@@ -4,6 +4,7 @@ import type { AgentProfile } from "@bluechip/domain/names/AgentName"
 import { AgentRules } from "@bluechip/ui/bluechip/agent-rules"
 import { ChainCheck } from "@bluechip/ui/bluechip/chain-check"
 import { EnsName } from "@bluechip/ui/bluechip/ens-name"
+import { Erc8004Card } from "@bluechip/ui/bluechip/erc8004"
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { ProfileHeader } from "@bluechip/ui/bluechip/profile-header"
@@ -16,6 +17,7 @@ import * as Cause from "effect/Cause"
 import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { agentProfileAtom } from "../../../atoms/names.ts"
+import { listingTokenUrl, reputationText } from "../../../lib/erc8004.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { ProfileFrame } from "../components/ProfileFrame.tsx"
 import { checkSummary, lockedText, PROFILE_STATUS, profileRows } from "../model/profile.ts"
@@ -100,6 +102,19 @@ function Profile({ profile }: Readonly<{ profile: AgentProfile }>) {
           </section>
         ) :
         null}
+
+      {profile.erc8004 === null ? null : (
+        <Erc8004Card
+          listing={{
+            agentId: profile.erc8004.agentId,
+            active: profile.erc8004.active,
+            ensip25: profile.erc8004.ensip25,
+            tokenHref: listingTokenUrl(profile.erc8004) ?? undefined,
+            fileHref: profile.erc8004.registrationUri ?? undefined
+          }}
+          reputation={reputationText(profile.reputation)}
+        />
+      )}
 
       <section aria-labelledby="checked-on-chain" className="grid gap-3">
         <h2 id="checked-on-chain" className="text-[19px] font-semibold tracking-[-0.025em]">Checked on chain</h2>

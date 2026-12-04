@@ -27,7 +27,9 @@ const PROFILE = new AgentProfile({
   public: true,
   can: ["Buys Apple and Nvidia"],
   never: ["Sells"],
-  specVerified: true
+  specVerified: true,
+  erc8004: null,
+  reputation: null
 })
 
 describe("explorerAddressUrl", () => {

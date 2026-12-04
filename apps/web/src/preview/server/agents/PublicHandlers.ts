@@ -1,21 +1,25 @@
 // The mock API's public group: an agent's profile by its label, as anyone sees it without signing in, checked against
 // the made-up chain (one of heavy's agents disagrees with it, so its rules aren't served), and a public agent's rules.
-// Its art is drawn here as data URLs, since the preview serves no images.
+// Its art is drawn here as data URLs, since the preview serves no images. The first named agent is listed on
+// ERC-8004, with some feedback in typical, and its registration file is served by its art seed.
 import { BluechipApi } from "@bluechip/domain/Api"
 import { agentArtSeed, avatarSvg, headerSvg } from "@bluechip/domain/art/Art"
 import { NotFound } from "@bluechip/domain/Errors"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { agentNameOf, AgentProfile } from "@bluechip/domain/names/AgentName"
+import { Erc8004Listing, REGISTRATION_TYPE, registrationUriOf, Reputation } from "@bluechip/domain/names/Erc8004"
 import { NAME_PARENT } from "@bluechip/domain/names/Name"
 import { describeSpec } from "@bluechip/domain/policies/Catalog"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import { apiOrigin } from "../../../lib/api/origin.ts"
 import { network } from "../../../lib/network.ts"
 import { findAgent } from "../../world/agents.ts"
 import { toAgent } from "../../world/agents/AgentRecord.ts"
 import { stockName } from "../../world/agents/stockName.ts"
 import { ACCOUNT_ADDRESS } from "../../world/cast.ts"
+import { ERC8004_REGISTRY } from "../../world/names.ts"
 import { Preview } from "../Preview.ts"
 
 /** A made-up hex value of `bytes` bytes, the same for the same text. */
@@ -26,6 +30,8 @@ const hexOf = (text: string, bytes: number): string => {
   }
   return `0x${hex.slice(0, bytes * 2)}`
 }
+
+const chainId = network === "sepolia" ? 84532 : 8453
 
 const dataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 
@@ -46,6 +52,7 @@ export const PublicHandlers = HttpApiBuilder.group(
 
         const agent = toAgent(record)
         const isPublic = !names.private.has(record.id)
+        const listedId = names.listed.get(record.id)
         const rules = describeSpec(agent.spec, stockName)
         const seed = agentArtSeed(ACCOUNT_ADDRESS, record.lane)
         const config = hexOf(`config-${record.id}`, 20)
@@ -58,7 +65,7 @@ export const PublicHandlers = HttpApiBuilder.group(
           accountName: `${names.mine.handle}.${NAME_PARENT}`,
           account: ACCOUNT_ADDRESS,
           sessionKey: hexOf(`key-${record.id}`, 20),
-          chainId: network === "sepolia" ? 84532 : 8453,
+          chainId,
           status: expired ? "expired" : agent.paused ? "paused" : "active",
           lockedUntil: agent.lockedUntil === null ? null : DateTime.formatIso(agent.lockedUntil),
           rules: "v0",
@@ -72,8 +79,49 @@ export const PublicHandlers = HttpApiBuilder.group(
           public: isPublic,
           can: isPublic ? rules.can : [],
           never: isPublic ? rules.never : [],
-          specVerified: isPublic && !mismatch
+          specVerified: isPublic && !mismatch,
+          erc8004: listedId === undefined ?
+            null :
+            new Erc8004Listing({
+              agentId: listedId,
+              registry: `eip155:${chainId}:${ERC8004_REGISTRY}`,
+              active: isPublic && !expired && !agent.paused,
+              ensip25: true,
+              registrationUri: registrationUriOf(apiOrigin, seed)
+            }),
+          reputation: listedId === undefined ?
+            null :
+            new Reputation(listedId === "42" ? { count: 7, average: 4.6 } : { count: 0, average: null })
         })
+      }),
+
+      erc8004Registration: Effect.fn(function*({ params }) {
+        const { names, agents } = preview.world
+        const record = agents.agents.find((each) => agentArtSeed(ACCOUNT_ADDRESS, each.lane) === params.seed)
+        const listedId = record === undefined ? undefined : names.listed.get(record.id)
+        const label = record === undefined ? undefined : names.agentLabels.get(record.id)
+        if (record === undefined || listedId === undefined || label === undefined) {
+          return yield* new NotFound({ resource: "registration", id: params.seed })
+        }
+
+        const name = agentNameOf(label)
+        return {
+          type: REGISTRATION_TYPE,
+          name,
+          description: "An agent on bluechip, trading within rules Base enforces.",
+          image: dataUrl(avatarSvg(params.seed)),
+          services: [{ name: "ENS", endpoint: name }],
+          active: !names.private.has(record.id),
+          registrations: [{ agentId: Number(listedId), agentRegistry: `eip155:${chainId}:${ERC8004_REGISTRY}` }],
+          supportedTrust: ["reputation"],
+          bluechip: {
+            account: ACCOUNT_ADDRESS,
+            sessionKey: hexOf(`key-${record.id}`, 20),
+            terms: hexOf(`terms-${record.id}`, 32),
+            guard: hexOf("guard", 20),
+            rules: "v0"
+          }
+        }
       }),
 
       agentSpec: Effect.fn(function*({ params }) {

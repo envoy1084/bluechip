@@ -4,9 +4,10 @@
 // Base shows for addresses.
 import { checkHandle } from "@bluechip/chain/ens/Handle"
 import { BluechipApi } from "@bluechip/domain/Api"
-import { NotFound } from "@bluechip/domain/Errors"
+import { Forbidden, NotFound } from "@bluechip/domain/Errors"
 import type { AgentId, SigningRequestId } from "@bluechip/domain/Ids"
 import { agentLabel, AgentNameInfo, agentNameOf } from "@bluechip/domain/names/AgentName"
+import { ListingRequest } from "@bluechip/domain/names/Erc8004"
 import { suggestHandles } from "@bluechip/domain/names/Handle"
 import { HandleCheck, NAME_PARENT, NameRefused, PrimaryNameRequest } from "@bluechip/domain/names/Name"
 import { CopyChange, CopyPreview } from "@bluechip/domain/policies/Copy"
@@ -144,6 +145,36 @@ export const NamesHandlers = HttpApiBuilder.group(
         preview.update((world) => {
           if (payload.on) world.names.private.delete(params.id)
           else world.names.private.add(params.id)
+        })
+        preview.emit(accountChanged())
+      }),
+
+      prepareListing: Effect.fn(function*({ params }) {
+        const world = preview.world
+        const label = world.names.agentLabels.get(params.id)
+        if (label === undefined) return yield* new NotFound({ resource: "agentName", id: params.id })
+        if (world.names.private.has(params.id) || world.names.listed.has(params.id)) return yield* new Forbidden()
+
+        const id = previewId("signing", nextNumber(world.account)) as SigningRequestId
+        world.account.signing.set(id, { _tag: "Erc8004Listing", agentId: params.id })
+        return new ListingRequest({
+          id,
+          options: authenticationOptions(world),
+          agentName: agentNameOf(label),
+          deploysAccount: !world.account.deployed,
+          expiresAt: expiresSoon()
+        })
+      }),
+
+      // The listing lands at once here: the next id in the registry.
+      confirmListing: Effect.fn(function*({ params }) {
+        const signing = preview.world.account.signing.get(params.id)
+        if (signing?._tag !== "Erc8004Listing") return yield* new NotFound({ resource: "listing", id: params.id })
+
+        preview.update((world) => {
+          world.account.signing.delete(params.id)
+          world.account.deployed = true
+          world.names.listed.set(signing.agentId, String(2_000 + world.names.listed.size))
         })
         preview.emit(accountChanged())
       }),

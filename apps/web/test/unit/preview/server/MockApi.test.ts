@@ -1,3 +1,4 @@
+import { agentArtSeed } from "@bluechip/domain/art/Art"
 import type { AgentId, RequestId } from "@bluechip/domain/Ids"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, layer } from "@effect/vitest"
@@ -125,6 +126,30 @@ for (const scenario of SCENARIOS) {
               profiles.map((profile) => profile.check.status === "verified"),
               "NotFound"
             ]
+          )
+        }))
+    })
+
+    describe("ERC-8004", () => {
+      it.effect("the first named agent is listed, with its registration file served by its seed", () =>
+        Effect.gen(function*() {
+          const { client } = yield* PreviewApi
+          const labels = Object.values((yield* client.names.agentNames()).names).map((name) =>
+            name.replace(/\.bchip\.eth$/, "")
+          )
+          const profiles = yield* Effect.forEach(labels, (label) => client.public.agentProfile({ params: { label } }))
+          const listed = profiles.filter((profile) => profile.erc8004 !== null)
+          const me = yield* client.account.me()
+          const agents = yield* client.agents.list()
+          const firstId = Object.keys((yield* client.names.agentNames()).names)[0]
+          const lane = agents.find((agent) => agent.id === firstId)?.lane
+          const files = lane === undefined ?
+            [] :
+            [yield* client.public.erc8004Registration({ params: { seed: agentArtSeed(me.account.address, lane) } })]
+          const missing = yield* Effect.flip(client.public.erc8004Registration({ params: { seed: "0x0-1" } }))
+          assert.deepStrictEqual(
+            [listed.length, files.map((file) => file.name), missing._tag],
+            [labels.length > 0 ? 1 : 0, profiles.slice(0, files.length).map((profile) => profile.name), "NotFound"]
           )
         }))
     })
@@ -336,6 +361,27 @@ layer(PreviewApi.layer("typical"))("the mock API's changes, typical", (it) => {
       assert.deepStrictEqual(
         [a.from, a.verified, a.changes.map((change) => change.why), b.changes.map((change) => change.why)],
         [first, true, [], ["venueNotOffered"]]
+      )
+    }))
+
+  it.effect("POST /names/agents/:id/erc8004 and its confirm: an unlisted public agent lands on ERC-8004", () =>
+    Effect.gen(function*() {
+      const { client } = yield* PreviewApi
+      const [, [agentId, name]] = Object.entries((yield* client.names.agentNames()).names)
+      const label = name!.replace(/\.bchip\.eth$/, "")
+      const before = yield* client.public.agentProfile({ params: { label } })
+      const request = yield* client.names.prepareListing({
+        params: { id: agentId as AgentId },
+        payload: { requestId: requestId() }
+      })
+      yield* client.names.confirmListing({ params: { id: request.id }, payload: { credential: SIGNED } })
+      const after = yield* client.public.agentProfile({ params: { label } })
+      const again = yield* Effect.flip(
+        client.names.prepareListing({ params: { id: agentId as AgentId }, payload: { requestId: requestId() } })
+      )
+      assert.deepStrictEqual(
+        [before.erc8004, after.erc8004?.ensip25, after.erc8004?.agentId, again._tag],
+        [null, true, "2001", "Forbidden"]
       )
     }))
 

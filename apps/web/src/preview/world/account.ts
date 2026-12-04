@@ -26,6 +26,7 @@ export type Signing =
   | { readonly _tag: "MakeRecovery" }
   | { readonly _tag: "Withdraw"; readonly amount: Usdc; readonly to: Address; readonly toName: string | null }
   | { readonly _tag: "PrimaryName"; readonly name: string }
+  | { readonly _tag: "Erc8004Listing"; readonly agentId: string }
 
 export interface AccountSlice {
   user: User

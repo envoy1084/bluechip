@@ -1,4 +1,4 @@
-import type { Address, RequestId } from "@bluechip/domain/Ids"
+import type { Address, AgentId, RequestId } from "@bluechip/domain/Ids"
 import * as Effect from "effect/Effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -79,4 +79,23 @@ export const setAgentPublicAtom = BluechipApiClient.mutation("names", "setAgentP
 /** A public agent ready to copy by its name, its rules checked on chain and fitted to your account. */
 export const copyPreviewAtom = Atom.family((name: string) =>
   BluechipApiClient.query("names", "copyPreview", { payload: { name } })
+)
+
+/**
+ * Lists a public agent on ERC-8004: the owner operation that registers it from the account (its name's ENSIP-25 record
+ * follows), signed with one of your passkeys (Face ID). It's sent once this answers, and shows once it lands.
+ */
+export const listOnErc8004Atom = BluechipApiClient.runtime.fn(
+  Effect.fnUntraced(function*(input: { readonly agentId: AgentId; readonly requestId: RequestId }) {
+    const client = yield* BluechipApiClient
+    const request = yield* client.names.prepareListing({
+      params: { id: input.agentId },
+      payload: { requestId: input.requestId }
+    })
+    return yield* client.names.confirmListing({
+      params: { id: request.id },
+      payload: { credential: yield* signWithPasskey(request.options) }
+    })
+  }),
+  { reactivityKeys: keys }
 )

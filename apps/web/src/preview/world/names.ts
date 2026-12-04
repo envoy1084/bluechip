@@ -21,7 +21,12 @@ export interface NamesSlice {
   mismatched: Set<string>
   /** The named agents their owner made private (a named agent is public by default), by agent id. */
   private: Set<string>
+  /** The agents listed on ERC-8004, by agent id: their id in the registry. */
+  listed: Map<string, string>
 }
+
+/** ERC-8004's Identity Registry, at the same address on every chain. */
+export const ERC8004_REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
 
 /** Someone else's: free-looking handles the field finds taken. */
 const OTHERS = ["alice", "bob", "alex", "sam", "jordan", "moonshot", "tothemoon"]
@@ -53,7 +58,8 @@ export const makeNames = (cast: Cast, now: Date): NamesSlice => {
     primary,
     agentLabels: new Map(),
     mismatched: new Set(),
-    private: new Set()
+    private: new Set(),
+    listed: new Map()
   }
 }
 
@@ -112,4 +118,8 @@ export const nameAgents = (
   }
   const second = [...names.agentLabels.values()][1]
   if (cast.scenario === "heavy" && second !== undefined) names.mismatched.add(second)
+
+  // The first named agent is on ERC-8004 already; the others aren't listed.
+  const first = [...names.agentLabels.keys()][0]
+  if (first !== undefined) names.listed.set(first, cast.scenario === "heavy" ? "1287" : "42")
 }

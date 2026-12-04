@@ -5,14 +5,16 @@ import type { CopyPreview } from "@bluechip/domain/policies/Copy"
 import { configOf } from "@bluechip/domain/policies/Policy"
 import { AGGREGATORS, OFFERED_AGGREGATORS, type Venue, venues } from "@bluechip/domain/policies/Venues"
 import { CopyBanner } from "@bluechip/ui/bluechip/copy-banner"
+import { Erc8004Option } from "@bluechip/ui/bluechip/erc8004"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useAtomSet } from "@effect/atom-react/Hooks"
 import { useStore } from "@tanstack/react-form"
-import type { ReactNode } from "react"
+import { type ReactNode, useState } from "react"
 import { LimitSlot } from "../../../../components/LimitSlot.tsx"
+import { LISTING_EXPLAINER } from "../../../../lib/erc8004.ts"
 import { network } from "../../../../lib/network.ts"
 import { createAgentAtom, lockAgentAtom } from "../../atoms/agents.ts"
 import type { AgentFormApi, SpecChecking } from "../../hooks/useAgentForm.ts"
@@ -78,6 +80,8 @@ export function ReviewStep(
   const { name, spec } = useStore(form.store, (state) => state.values)
   const nameValid = useStore(form.store, (state) => state.fieldMeta.name?.errors.length === 0)
   const futureName = useFutureAgentName(name.trim() || originLabel(origin))
+  // Off until ticked; offered only with a name of your own, since a listing names the agent.
+  const [listOnErc8004, setListOnErc8004] = useState(false)
 
   const ready = checking.status === "checked" && checking.check.problems.length === 0 && nameValid
 
@@ -91,7 +95,8 @@ export function ReviewStep(
         name: name.trim(),
         template: originTemplate(origin),
         spec,
-        ...(copiedFrom === null ? {} : { copiedFrom: copiedFrom.from })
+        ...(copiedFrom === null ? {} : { copiedFrom: copiedFrom.from }),
+        ...(listOnErc8004 && futureName !== null ? { listOnErc8004: true } : {})
       }
     })
     onDraft(request.agent)
@@ -120,6 +125,10 @@ export function ReviewStep(
           note={`${originLabel(origin)}, runs for ${SESSION_DAYS} days once locked.`}
           futureName={futureName}
         />
+
+        {futureName === null || draft !== null ?
+          null :
+          <Erc8004Option checked={listOnErc8004} onCheckedChange={setListOnErc8004} explainer={LISTING_EXPLAINER} />}
 
         <AgentAtAGlance spec={spec} nameOf={nameOf} />
 
