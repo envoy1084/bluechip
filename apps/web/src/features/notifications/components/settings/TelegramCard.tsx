@@ -1,6 +1,7 @@
 import type { ChannelLink, LinkCode } from "@bluechip/domain/channels/Channel"
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
 import { Button, ButtonLink } from "@bluechip/ui/components/button"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { toast } from "@bluechip/ui/components/toast"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { SettingsRow, SettingsSection } from "@bluechip/ui/layout/settings-section"
@@ -35,7 +36,10 @@ export function TelegramCard() {
       title="Telegram"
       description="The assistant and your notifications, in Telegram."
       illustration="plane"
-      action={code === null ?
+      action={AsyncResult.isInitial(links) ?
+        // While the chats are read, not a Link Telegram that may be wrong.
+        <SkeletonBlock className="h-[30px] w-[130px] rounded-sm" /> :
+        code === null ?
         (
           <Button
             variant="secondary"

@@ -120,7 +120,10 @@ export function ActivityDetails(
                         `${formatMoney(usdcDollars(item.transfer.amount))} USDC` :
                         `${formatShares(shareCount(item.transfer.amount))} ${item.transfer.asset}`}
                     </OrderPreviewRow>
-                    <OrderPreviewRow label={item.transfer.kind === "deposit" ? "From" : "To"}>
+                    <OrderPreviewRow
+                      label={item.transfer.kind === "deposit" ? "From" : "To"}
+                      className="[&>dd]:min-w-0"
+                    >
                       <Address address={counterpartyOf(item.transfer)} />
                     </OrderPreviewRow>
                     <OrderPreviewRow label="Status">{activityStatus(item).label}</OrderPreviewRow>

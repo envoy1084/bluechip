@@ -109,7 +109,10 @@ export function NameField(
           aria-invalid={refused || undefined}
           aria-describedby={messageId}
         />
-        <InputGroupText className="text-[15px] font-medium text-g-500">{suffix}</InputGroupText>
+        {/* A long parent (an agent's, under a long name) is cut short so the handle keeps room to be typed. */}
+        <InputGroupText title={suffix} className="max-w-1/2 min-w-0 truncate text-[15px] font-medium text-g-500">
+          {suffix}
+        </InputGroupText>
       </InputGroup>
       {/* Suggestions open and close in place (the last ones stay while they close), so nothing below jumps. */}
       <div

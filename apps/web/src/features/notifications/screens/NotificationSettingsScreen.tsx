@@ -1,4 +1,6 @@
-import { useAtomValue } from "@effect/atom-react/Hooks"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react/Hooks"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { meAtom } from "../../../atoms/account.ts"
 import { AppPage } from "../../../components/layout/AppPage.tsx"
@@ -12,6 +14,7 @@ import { TelegramCard } from "../components/settings/TelegramCard.tsx"
 /** Where each kind of notification goes (the app, push, Telegram), quiet hours, this device's push and Telegram. */
 export function NotificationSettingsScreen() {
   const settings = useAtomValue(notificationSettingsAtom)
+  const refresh = useAtomRefresh(notificationSettingsAtom)
   const me = useAtomValue(meAtom)
 
   return (
@@ -31,7 +34,15 @@ export function NotificationSettingsScreen() {
             <KindRules rules={settings.value.rules} />
           </>
         ) :
-        null}
+        AsyncResult.isFailure(settings) ?
+        <LoadProblem what="your notification settings" onRetry={refresh} variant="card" /> :
+        (
+          // Quiet hours and the first group of kinds, about their size, while the settings are read.
+          <>
+            <SkeletonBlock className="h-[161px] rounded-lg" />
+            <SkeletonBlock className="h-[458px] rounded-lg" />
+          </>
+        )}
     </AppPage>
   )
 }

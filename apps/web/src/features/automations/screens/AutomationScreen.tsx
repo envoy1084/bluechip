@@ -65,7 +65,12 @@ function AutomationContent(
       width="wide"
     >
       <AutomationHero detail={detail} performance={performance} agent={agent} now={now} AgentState={AgentState} />
-      {performance === undefined || performance.runs === 0 ? null : <ResultsSection performance={performance} />}
+      {/* Its runs say whether the ledger will have results, so their place is held while they're read. */}
+      {AsyncResult.isInitial(result) && detail.runs.length > 0 ?
+        <ResultsSection performance={undefined} /> :
+        performance === undefined || performance.runs === 0 ?
+        null :
+        <ResultsSection performance={performance} />}
       <RunTimeline detail={detail} now={now} Intent={Intent} />
     </AppPage>
   )

@@ -45,7 +45,7 @@ export function ProfileHeader(
           />
         )}
       </div>
-      <div className="grid gap-3 px-5 pb-5 sm:px-7 sm:pb-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-5 pb-5 sm:px-7 sm:pb-6">
         <div className="-mt-10 size-20 overflow-hidden rounded-2xl bg-white p-1 shadow-e3 sm:-mt-14 sm:size-28">
           {loading || avatar === undefined ?
             <SkeletonBlock className="size-full rounded-xl" /> :
@@ -59,7 +59,7 @@ export function ProfileHeader(
             </div>
           ) :
           (
-            <div className="grid min-w-0 gap-1.5">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5">
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                 <h1 className="flex max-w-full min-w-0 text-[24px] leading-tight font-semibold tracking-[-0.03em] sm:text-[28px]">
                   {title}

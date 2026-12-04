@@ -64,7 +64,7 @@ export function AuditToolbar(
           value={agentId ?? ALL}
           onValueChange={(value) => value !== null && onAgent(value === ALL ? null : value as AgentId)}
         >
-          <SelectTrigger size="sm" aria-label="Done by" className="w-[180px] bg-white">
+          <SelectTrigger size="sm" aria-label="Done by" className="w-[180px] bg-white max-sm:grow">
             <Icon name="agent" size={14} className="shrink-0 text-g-500" />
             <SelectValue />
           </SelectTrigger>
@@ -84,7 +84,7 @@ export function AuditToolbar(
           value={range}
           onValueChange={(value) => value !== null && onRange(value)}
         >
-          <SelectTrigger size="sm" aria-label="Days" className="w-[160px] bg-white">
+          <SelectTrigger size="sm" aria-label="Days" className="w-[160px] bg-white max-sm:grow">
             <Icon name="calendar" size={14} className="shrink-0 text-g-500" />
             <SelectValue />
           </SelectTrigger>

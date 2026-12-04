@@ -135,7 +135,12 @@ export function Outcome(
         </h3>
         {description === undefined ?
           null :
-          <p className={cn("mx-auto max-w-[44ch] text-g-600", page ? "text-body" : "text-label")}>{description}</p>}
+          (
+            // A whole address in a sentence breaks where it must rather than widen a phone's dialog.
+            <p className={cn("mx-auto max-w-[44ch] text-g-600 wrap-anywhere", page ? "text-body" : "text-label")}>
+              {description}
+            </p>
+          )}
       </div>
       {Children.toArray(children).length === 0 ? null : <div className="grid w-full gap-2 text-left">{children}</div>}
       {actions === undefined ?

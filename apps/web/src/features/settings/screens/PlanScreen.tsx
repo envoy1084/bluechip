@@ -68,11 +68,23 @@ export function PlanScreen() {
         AsyncResult.isFailure(billing) ?
         <LoadProblem what="your plans and payments" onRetry={refreshBilling} /> :
         (
-          <div className="grid gap-4 lg:grid-cols-3">
-            {["Free", "Plus", "Pro"].map((name) => (
-              <PlanOption key={name} state="loading" name={name} price={null} feeRate="" includes={[]} />
-            ))}
-          </div>
+          // Laid out as the plans will be, heading and cards near their height, so little moves when they arrive.
+          <section aria-label="Plans" className="grid gap-4">
+            <h2 className="flex min-h-9 items-center text-title-3 font-semibold">Plans</h2>
+            <div className="grid gap-4 lg:grid-cols-3">
+              {["Free", "Plus", "Pro"].map((name) => (
+                <PlanOption
+                  key={name}
+                  state="loading"
+                  name={name}
+                  price={null}
+                  feeRate=""
+                  includes={[]}
+                  className="min-h-[460px]"
+                />
+              ))}
+            </div>
+          </section>
         )}
       <UsageList items={usageItems(plan.value, timeZone, { guards: false })} />
       <GasSection />

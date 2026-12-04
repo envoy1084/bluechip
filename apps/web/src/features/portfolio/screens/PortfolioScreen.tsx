@@ -48,9 +48,13 @@ export function PortfolioScreen() {
       }
     >
       {AsyncResult.isInitial(portfolio) && (
+        // The page's own shape: your money, then holdings beside the mix.
         <div aria-busy className="grid gap-4">
-          <SkeletonBlock className="h-64 w-full" />
-          <SkeletonBlock className="h-48 w-full" />
+          <SkeletonBlock className="h-[430px] w-full rounded-lg" />
+          <div className="grid items-start gap-4 min-[860px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+            <SkeletonBlock className="h-80 w-full rounded-lg" />
+            <SkeletonBlock className="h-80 w-full rounded-lg" />
+          </div>
         </div>
       )}
 

@@ -8,7 +8,8 @@ const CARD = "grid gap-3 rounded-lg bg-white px-5 py-4 shadow-e2"
 export function ActivitySummarySkeleton() {
   return (
     <div aria-busy className={CARD}>
-      <SkeletonBlock className="h-12 w-full" />
+      {/* As tall as the tiles: one row of four, two rows of two on a phone. */}
+      <SkeletonBlock className="h-[65px] w-full max-sm:h-[146px]" />
     </div>
   )
 }

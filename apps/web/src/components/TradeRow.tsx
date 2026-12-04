@@ -30,8 +30,9 @@ export function TradeRow(
     <>
       {lead}
       <span className="grid min-w-0 gap-1.5">
-        <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          <span className="flex flex-wrap items-center gap-2">
+        {/* The time keeps the top right corner on a phone too; the title and its pill wrap beside it. */}
+        <span className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <b className="text-[14.5px] font-semibold tracking-[-0.01em]">{title}</b>
             {status === null ? null : <StatusPill tone={status.tone}>{status.label}</StatusPill>}
           </span>

@@ -40,7 +40,7 @@ export function SettingsScreen() {
         <TimeZoneRow saved={me.value.user.timeZone} />
         <AssistantModelRow />
         <Row title="Address" description="Your account on Base. People can send to your name or your address.">
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full min-w-0 items-center gap-2">
             <AccountIdentity address={account.address} />
             {/* Your name under bchip.eth: claim it, or change, release and your public profile. */}
             <Button variant="secondary" size="icon" aria-label="Your name" onClick={() => openName(true)}>
@@ -233,5 +233,5 @@ function AccountIdentity({ address }: Readonly<{ address: string }>) {
   const name = AsyncResult.isSuccess(mine) ? mine.value?.name : undefined
   return name === undefined ?
     <AddressChip address={address} /> :
-    <NameBadge name={name} address={address} avatar={nameAvatarUrl(name)} copy="menu" />
+    <NameBadge name={name} address={address} avatar={nameAvatarUrl(name)} copy="menu" className="min-w-0" />
 }

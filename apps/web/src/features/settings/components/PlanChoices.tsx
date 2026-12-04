@@ -126,7 +126,8 @@ export function PlanChoices({ billing }: Readonly<{ billing: Billing }>) {
                 {
                   action: (
                     <Button
-                      className="w-full"
+                      // A long choice ("Switch to Plus when Pro ends") wraps in a narrow column rather than spill out.
+                      className="h-auto min-h-[38px] w-full py-2 text-balance whitespace-normal"
                       variant={billing.plan === plan ? "secondary" : "primary"}
                       loading={preparing === choice.plan}
                       disabled={preparing !== null}

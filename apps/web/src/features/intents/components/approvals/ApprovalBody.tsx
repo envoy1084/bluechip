@@ -146,7 +146,8 @@ export function ApprovalBody(
         <output className="block text-label-sm text-g-600">{flow.message}</output> :
         null}
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      {/* On a phone, when the two don't fit on one line, each takes a whole line, Approve on top. */}
+      <div className="flex flex-wrap items-center justify-end gap-2 max-sm:flex-wrap-reverse max-sm:[&>button]:grow">
         <Button
           variant="ghost"
           size="sm"

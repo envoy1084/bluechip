@@ -1,4 +1,5 @@
 import type { AutomationPerformance } from "@bluechip/domain/performance/Performance"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
 import { formatChange, formatMoney } from "@bluechip/ui/lib/format"
@@ -148,18 +149,36 @@ function Realised({ performance }: Readonly<{ performance: AutomationPerformance
   )
 }
 
-/** What the automation's runs came to: how they ended, the money its trades moved, and what their sales locked in. */
-export function ResultsSection({ performance }: Readonly<{ performance: AutomationPerformance }>) {
+// Each card's height when stacked (realised money is the shortest), and side by side.
+const PLACEHOLDER_PANELS = [
+  { id: "outcomes", height: "h-[249px]" },
+  { id: "moved", height: "h-[246px]" },
+  { id: "realised", height: "h-[190px]" }
+]
+
+/**
+ * What the automation's runs came to: how they ended, the money its trades moved, and what their sales locked in.
+ * Without `performance`, while the ledger is read, a block the size of each card holds their place.
+ */
+export function ResultsSection({ performance }: Readonly<{ performance: AutomationPerformance | undefined }>) {
   return (
-    <section aria-labelledby="results" className="grid gap-3">
+    <section aria-labelledby="results" aria-busy={performance === undefined || undefined} className="grid gap-3">
       <div className="grid gap-0.5 px-0.5">
         <h2 id="results" className="text-[16px] font-semibold tracking-[-0.015em]">Results</h2>
         <p className="text-label-sm text-g-500">What its runs came to, from the ledger.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
-        <RunOutcomes performance={performance} />
-        <MoneyMoved performance={performance} />
-        <Realised performance={performance} />
+        {performance === undefined ?
+          PLACEHOLDER_PANELS.map(({ id, height }) => (
+            <SkeletonBlock key={id} className={cn(height, "rounded-lg md:h-[263px]")} />
+          )) :
+          (
+            <>
+              <RunOutcomes performance={performance} />
+              <MoneyMoved performance={performance} />
+              <Realised performance={performance} />
+            </>
+          )}
       </div>
     </section>
   )

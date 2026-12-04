@@ -52,7 +52,7 @@ export function AdminFrame({ admin, children }: Readonly<{ admin: Admin | undefi
 
   return (
     <SidebarProvider className="bg-canvas" storageKey="bluechip:admin:sidebar">
-      <Sidebar collapsible="icon" className="bg-g-50">
+      <Sidebar collapsible="icon" label="Admin console" className="bg-g-50">
         <SidebarHeader className="items-center px-2 py-1 group-data-[collapsible=icon]/sidebar-panel:px-[7px] [&_[data-slot=logo]>span]:transition-opacity group-data-[collapsible=icon]/sidebar-panel:[&_[data-slot=logo]>span]:opacity-0">
           <Link to="/admin/users" aria-label="Admin console" className="flex items-center rounded-sm outline-offset-2">
             <Logo />
@@ -152,7 +152,9 @@ export function AdminPage(
             )}
           <div className="grid min-w-0">
             <h1 className="truncate text-[17px] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
-            {sub === undefined ? null : <span className="line-clamp-1 text-label-sm text-g-500">{sub}</span>}
+            {sub === undefined
+              ? null
+              : <span className="line-clamp-2 text-label-sm text-g-500 md:line-clamp-1">{sub}</span>}
           </div>
         </div>
         {actions === undefined ? null : <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}

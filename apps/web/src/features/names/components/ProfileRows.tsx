@@ -35,7 +35,8 @@ export function ProfileRows({ handle }: Readonly<{ handle: string }>) {
       </Row>
     )
   }
-  return <Rows handle={handle} settings={settings.value} />
+  // Keyed by the saved bio, so the editor starts again from it when it changes elsewhere (an admin cleared it).
+  return <Rows key={settings.value.bio ?? ""} handle={handle} settings={settings.value} />
 }
 
 function Rows({ handle, settings }: Readonly<{ handle: string; settings: ProfileSettings }>) {

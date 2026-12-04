@@ -44,7 +44,10 @@ export function ContributionsCard(
               params={{ agentId: line.agentId }}
               className="flex items-center gap-3 px-4 py-3 transition-colors duration-fast ease-brand hover:bg-g-50 focus-visible:shadow-[inset_0_0_0_2px_var(--color-blue)] focus-visible:outline-none"
             >
-              <AgentButterfly agentId={line.agentId} size="sm" />
+              {/* As wide as a stock row's chip, so every name in the list starts at one edge. */}
+              <span className="flex w-12 shrink-0">
+                <AgentButterfly agentId={line.agentId} size="sm" />
+              </span>
               <span className="grid min-w-0 flex-1 gap-px">
                 <b className="truncate text-body-sm font-[550]">{line.name}</b>
                 <span className="text-label-sm text-g-500 tabular-nums">{agentLineDetail(line)}</span>

@@ -89,7 +89,7 @@ export function PagesSection() {
         <section key={group.title} className="grid gap-1 border-b border-g-100 px-3 py-3 last:border-b-0">
           <h3 className="px-1 pb-1 text-[12px] font-semibold tracking-[0.04em] text-g-500 uppercase">{group.title}</h3>
           {group.pages.map((page) => (
-            <PageRow key={page.path} page={page} current={page.path.split("?")[0] === here} onGo={look} />
+            <PageRow key={page.label} page={page} current={page.path.split("?")[0] === here} onGo={look} />
           ))}
         </section>
       ))}

@@ -96,7 +96,7 @@ export function NeedsYou(
             key={need.key}
             className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-g-100 px-4 py-3.5 last:border-b-0 motion-safe:animate-fade-in"
           >
-            <span className="flex min-w-0 flex-[1_1_240px] items-start gap-3">
+            <span className="flex min-w-0 flex-[1_1_260px] items-start gap-3">
               <span
                 aria-hidden
                 className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-[10px]", TONES[need.tone])}

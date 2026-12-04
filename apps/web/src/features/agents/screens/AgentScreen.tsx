@@ -53,8 +53,10 @@ export function AgentScreen(
     <AppPage title="Agent" width="wide">
       {AsyncResult.isInitial(agent) ?
         (
+          // The header and tabs at their size: on a phone the header's butterfly sits above its name.
           <div aria-busy className="grid gap-4">
-            <SkeletonBlock className="h-[112px] w-full rounded-lg" />
+            <SkeletonBlock className="h-[233px] w-full rounded-lg sm:h-[112px]" />
+            <SkeletonBlock className="h-9 w-full max-w-[520px] rounded-[10px]" />
             <SkeletonBlock className="h-64 w-full rounded-lg" />
           </div>
         ) :
@@ -128,7 +130,7 @@ function AgentContent(
             </TabsNav>
           )}
         {/* Named for view transitions: a new tab changes this alone (styles.css). */}
-        <div className="grid min-w-0 [view-transition-name:agent-tab]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] [view-transition-name:agent-tab]">
           <AgentPageContext value={{ agent, usage, nameOf }}>{children}</AgentPageContext>
         </div>
       </div>

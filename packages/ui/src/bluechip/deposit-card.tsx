@@ -114,7 +114,7 @@ export function DepositCard(
         <figure className="m-0 grid size-[172px] place-items-center rounded-[18px] bg-white shadow-[var(--shadow-e2),0_0_0_1px_rgba(42,91,255,.08)]">
           <PaymentQrCode value={paymentRequest} label={`QR code to send USDC on Base to ${shortAddress(address)}`} />
         </figure>
-        <div className="grid w-full min-w-0 gap-3">
+        <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
           {nameState === "loading" ?
             (
               <div aria-busy className="grid gap-2">
@@ -131,7 +131,7 @@ export function DepositCard(
               </div>
             ) :
             (
-              <div className="grid gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 <span className="flex min-w-0 items-baseline gap-1 text-label font-[550] text-g-800">
                   <span className="shrink-0">Send USDC on Base to</span>
                   <EnsName name={name} />

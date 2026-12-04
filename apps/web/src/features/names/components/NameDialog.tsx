@@ -143,7 +143,9 @@ function Manage({ name, address }: Readonly<{ name: AccountName; address: string
             className="grid animate-slide-up gap-3 rounded-lg bg-loss-wash p-4 shadow-[inset_0_0_0_1px_var(--color-loss-line)]"
           >
             <div className="grid gap-0.5">
-              <b id="release-title" className="text-label font-semibold text-loss">{releaseTitle(name.name)}</b>
+              <b id="release-title" className="text-label font-semibold wrap-anywhere text-loss">
+                {releaseTitle(name.name)}
+              </b>
               <p className="text-label-sm text-g-700">{RELEASE_CONSEQUENCE}</p>
             </div>
             <div className="flex justify-end gap-2">

@@ -15,8 +15,8 @@ function StockRows() {
   const refresh = useAtomRefresh(stocksAtom)
   if (AsyncResult.isInitial(stocks)) {
     return PLACEHOLDER_ROWS.map((id) => (
-      <div key={id} className="flex items-center gap-3.5 border-b border-g-100 px-4 py-[15px] last:border-b-0">
-        <SkeletonBlock className="h-[30px] w-14 rounded-[7px]" />
+      <div key={id} className="flex items-center gap-3 border-b border-g-100 px-4 py-[17px] last:border-b-0">
+        <SkeletonBlock className="h-[30px] w-[60px] rounded-[7px]" />
         <SkeletonBlock className="h-4 flex-1" />
         <SkeletonBlock className="h-4 w-20" />
       </div>

@@ -44,7 +44,7 @@ export function AgentIdentity({ agent }: Readonly<{ agent: Agent }>) {
   const art = { header: svgUrl(headerSvg(seed)), avatar: svgUrl(avatarSvg(seed)) }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       {name === undefined ?
         (
           <ProfileHeader
@@ -70,7 +70,7 @@ function NamedCard(
   const read = AsyncResult.isSuccess(profile) ? profile.value : null
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <ProfileHeader
         header={read?.header ?? art.header}
         avatar={read?.avatar ?? art.avatar}
