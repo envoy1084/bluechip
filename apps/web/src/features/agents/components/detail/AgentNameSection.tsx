@@ -51,7 +51,7 @@ export function AgentNameSection({ agent }: Readonly<{ agent: Agent }>) {
   }
 
   return (
-    <SettingsSection title="Name and profile" description="Its own name under yours, with a profile anyone can check.">
+    <SettingsSection>
       {mine.value === null ?
         (
           <SettingsRow title="No name yet" description="Its name goes under yours, so your account needs one first.">

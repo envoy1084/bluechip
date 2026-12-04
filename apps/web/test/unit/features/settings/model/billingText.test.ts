@@ -30,7 +30,7 @@ describe("planInForceText", () => {
       [
         "a paid plan, nothing after",
         PLUS,
-        "Plus runs until Sun 3 Jan, then you're back on Free unless you pay again. It doesn't renew by itself."
+        "Plus runs until Sun 3 Jan, then Free unless you pay again."
       ],
       ["a smaller plan queued", PRO_THEN_PLUS, "Pro runs until Sun 3 Jan, then Plus until Wed 3 Feb."]
     ] as const

@@ -25,7 +25,7 @@ export const planInForceText = (billing: Pick<Billing, "plan" | "until" | "next"
   if (billing.next !== null) {
     return `${runs}, then ${planTitle(billing.next.plan)} until ${day(billing.next.until, timeZone)}.`
   }
-  return `${runs}, then you're back on Free unless you pay again. It doesn't renew by itself.`
+  return `${runs}, then Free unless you pay again.`
 }
 
 /** What one plan's button does for you now. */
