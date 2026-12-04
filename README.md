@@ -8,7 +8,7 @@ You and AI agents trading tokenized US stocks on Base, from your own smart accou
 ![bluechip: agents trade stocks, you set the limits](./apps/web/public/og/default.png)
 
 **Live on Base.** Use bluechip at [bluechip.markets](https://bluechip.markets), with real USDC and bluechip's contracts
-deployed and verified on Base ([Networks](#networks)). Paper money is offline for now.
+deployed and verified on Base ([Networks](#networks)).
 
 ## What it is
 
@@ -215,8 +215,6 @@ update the gas snapshot (`node scripts/bin.ts contracts snapshot`).
 | Local      | Devnet | Anvil from a captured state of Base, with every contract at its real address and settable price feeds (`pnpm dev`)                 |
 | Production | Base   | Live at [bluechip.markets](https://bluechip.markets). Coinbase's tokenized stocks, Chainlink's feeds, Aerodrome's pools, KyberSwap |
 
-Paper money (Base Sepolia, test USDC at live prices) is offline for now; its code and deployment stay in the repository.
-
 bluechip's contracts (`v0`) are verified on Basescan; every address is in
 [`contracts/deployments/8453.json`](./contracts/deployments/8453.json). The main ones:
 
@@ -260,7 +258,7 @@ published.
 ## Status
 
 bluechip is live on Base at [bluechip.markets](https://bluechip.markets), on `v0` contracts that have had an internal
-audit; an external audit comes next. Paper money is offline for now.
+audit; an external audit comes next.
 
 ## Contributing
 
