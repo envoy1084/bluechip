@@ -24,6 +24,7 @@ import { FeedbackApi } from "./api/FeedbackApi.ts"
 import { GasApi } from "./api/GasApi.ts"
 import { IntentsApi } from "./api/IntentsApi.ts"
 import { MarketApi } from "./api/MarketApi.ts"
+import { NamesApi } from "./api/NamesApi.ts"
 import { NotificationsApi } from "./api/NotificationsApi.ts"
 import { PerformanceApi } from "./api/PerformanceApi.ts"
 import { PlansApi } from "./api/PlansApi.ts"
@@ -67,6 +68,7 @@ export class BluechipApi extends HttpApi.make("bluechip")
   .add(PlansApi)
   .add(BillingApi)
   .add(GasApi)
+  .add(NamesApi)
   .add(ExportsApi)
   .add(FeedbackApi)
   .add(AssistantApi)

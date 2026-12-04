@@ -257,7 +257,12 @@ export const SERVER_EVENTS = [
   Schema.TaggedStruct("recovery_started", { by: Schema.Literals(["device", "telegram", "guard"]) }),
   Schema.TaggedStruct("recovery_cancelled", { by: Schema.Literals(["device", "telegram", "guard"]) }),
   Schema.TaggedStruct("recovery_completed", { by: Schema.Literals(["device", "telegram", "guard"]) }),
-  Schema.TaggedStruct("device_signed_out", { scope: Schema.Literals(["one", "others"]) })
+  Schema.TaggedStruct("device_signed_out", { scope: Schema.Literals(["one", "others"]) }),
+
+  // Names under bchip.eth (never the handle: it's a name)
+  Schema.TaggedStruct("name_claimed", {}),
+  Schema.TaggedStruct("name_changed", {}),
+  Schema.TaggedStruct("name_released", {})
 ] as const
 
 /**

@@ -229,7 +229,7 @@ export class Internal extends Schema.TaggedError<Internal>("@bluechip/domain/Err
 ) {}
 
 /**
- * A dependency (the chain, quotes, the database, the model) is down, or the account has no ETH for Base's network fee
+ * A dependency (the chain, quotes, the database, the model, names under bchip.eth) is down, or the account has no ETH for Base's network fee
  * while nothing sponsors it (`gas`); retrying later can succeed.
  *
  * @stability unstable
@@ -239,7 +239,7 @@ export class Internal extends Schema.TaggedError<Internal>("@bluechip/domain/Err
 export class Unavailable extends Schema.TaggedError<Unavailable>("@bluechip/domain/Errors/Unavailable")(
   "Unavailable",
   {
-    dependency: Schema.Literals(["chain", "quotes", "database", "model", "gas"]),
+    dependency: Schema.Literals(["chain", "quotes", "database", "model", "gas", "names"]),
     retryAfterSeconds: Schema.NullOr(Schema.Int)
   },
   { httpApiStatus: 503 }
