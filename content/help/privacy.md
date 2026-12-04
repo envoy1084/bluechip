@@ -2,7 +2,7 @@
 
 ## What bluechip measures
 
-On paper money and with real money, bluechip sends PostHog product analytics: the pages you open, key steps such as
+bluechip sends PostHog product analytics: the pages you open, key steps such as
 signing up, adding cash, making an agent or trading, and counts such as how many agents you have, under your bluechip
 user id. Never your name, address, balances or anything you write. Some sessions are recorded as replays, which never
 show what you type; with real money they hide all text on the screen. For the assistant, PostHog gets the model, the

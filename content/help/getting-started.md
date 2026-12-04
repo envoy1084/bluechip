@@ -13,8 +13,7 @@ residents, so bluechip isn't available to them: choose Outside the United States
 
 ## Adding cash
 
-Then add cash: send USDC on Base to your account's address, or tap Go to home and add it later. On paper money, Get test
-money adds test dollars instead.
+Then add cash: send USDC on Base to your account's address, or tap Go to home and add it later.
 
 ## Your first steps
 

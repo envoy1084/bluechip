@@ -32,7 +32,7 @@ If someone else claims it, money sent to that name reaches them, so tell people 
 
 Showing your name on Base lets wallets and Basescan show your account as your name instead of its address. Claiming
 or changing your name always sets it on Base, with the Face ID that Claim or Change asks for. If you release your
-name, it stops showing by itself. It isn't offered on paper money yet.
+name, it stops showing by itself.
 
 ## Your public profile
 

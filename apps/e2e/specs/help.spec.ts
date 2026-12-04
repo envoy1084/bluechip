@@ -11,7 +11,7 @@ test.describe("help center", () => {
       "The assistant",
       "Your account"
     ])
-    await expect(page.getByRole("region", { name: "Getting started" }).getByRole("link")).toHaveCount(4)
+    await expect(page.getByRole("region", { name: "Getting started" }).getByRole("link")).toHaveCount(3)
   })
 
   test("an article opens on its own page, with its sections and the way back", async ({ page }) => {
@@ -31,9 +31,11 @@ test.describe("help center", () => {
   test("an article leads on to the next one", async ({ page }) => {
     await page.goto("/help/getting-started")
 
-    await page.getByRole("navigation", { name: "More help" }).getByRole("link", { name: /Paper money/ }).click()
+    await page.getByRole("navigation", { name: "More help" }).getByRole("link", {
+      name: /Adding and withdrawing cash/
+    }).click()
 
-    await expect(page).toHaveURL(/\/help\/paper-money$/)
+    await expect(page).toHaveURL(/\/help\/funding$/)
   })
 
   test("an article that doesn't exist is not found, with the way back to help", async ({ page }) => {

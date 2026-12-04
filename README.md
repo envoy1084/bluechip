@@ -7,9 +7,8 @@ You and AI agents trading tokenized US stocks on Base, from your own smart accou
 
 ![bluechip: agents trade stocks, you set the limits](./apps/web/public/og/default.png)
 
-**Live on paper money.** Try bluechip at [paper.bluechip.markets](https://paper.bluechip.markets): Base Sepolia, test
-dollars at live market prices, with bluechip's contracts deployed and verified there ([Networks](#networks)). Base
-mainnet comes after an internal audit of the contracts.
+**Live on Base.** Use bluechip at [bluechip.markets](https://bluechip.markets), with real USDC and bluechip's contracts
+deployed and verified on Base ([Networks](#networks)). Paper money is offline for now.
 
 ## What it is
 
@@ -106,20 +105,20 @@ and no admin key. `RecoveryDelayPolicy` makes a recovery key's owner changes wai
 
 ## Repository layout
 
-| Path              | What it is                                                                                     |
-| ----------------- | ---------------------------------------------------------------------------------------------- |
-| `apps/web`        | The TanStack Start web app: landing, help center and the app itself, feature-first             |
-| `apps/server`     | The Effect HTTP server: API, durable workflows and crons, chain watch, Telegram bot, Drizzle   |
-| `apps/uikit`      | A single-page app showing every `@bluechip/ui` component with its states (port 4000)           |
-| `apps/e2e`        | The browser end-to-end suite (Playwright) against the real server and its own devnet           |
-| `packages/domain` | Shared ids, errors, events, the rule, automation and plan catalogs and the HTTP API contract   |
-| `packages/chain`  | Base from Effect: the viem client, deployments, ABIs, sessions, owners, recovery, routes, gas  |
-| `packages/devnet` | A local Base for tests: Anvil and Alto per Vitest worker, from a captured state of a fork      |
-| `packages/ui`     | The design system: Tailwind v4 theme, components on Base UI, motion and illustrations          |
-| `contracts`       | TradeGuard, its rules, catalogs and venue adapters in Solidity (Foundry), and paper's exchange |
-| `content/help`    | The help center's articles, one Markdown file each, also searched by the assistant             |
-| `scripts`         | The repository's tooling, one Effect CLI (`node scripts/bin.ts <command>`)                     |
-| `deploy`          | Compose files, deploy guides (a VPS with Dokploy, Google Cloud, AWS) and every setting's name  |
+| Path              | What it is                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `apps/web`        | The TanStack Start web app: landing, help center and the app itself, feature-first            |
+| `apps/server`     | The Effect HTTP server: API, durable workflows and crons, chain watch, Telegram bot, Drizzle  |
+| `apps/uikit`      | A single-page app showing every `@bluechip/ui` component with its states (port 4000)          |
+| `apps/e2e`        | The browser end-to-end suite (Playwright) against the real server and its own devnet          |
+| `packages/domain` | Shared ids, errors, events, the rule, automation and plan catalogs and the HTTP API contract  |
+| `packages/chain`  | Base from Effect: the viem client, deployments, ABIs, sessions, owners, recovery, routes, gas |
+| `packages/devnet` | A local Base for tests: Anvil and Alto per Vitest worker, from a captured state of a fork     |
+| `packages/ui`     | The design system: Tailwind v4 theme, components on Base UI, motion and illustrations         |
+| `contracts`       | TradeGuard, its rules, catalogs and venue adapters in Solidity (Foundry)                      |
+| `content/help`    | The help center's articles, one Markdown file each, also searched by the assistant            |
+| `scripts`         | The repository's tooling, one Effect CLI (`node scripts/bin.ts <command>`)                    |
+| `deploy`          | Compose files, deploy guides (a VPS with Dokploy, Google Cloud, AWS) and every setting's name |
 
 [AGENTS.md](./AGENTS.md) is the full guide to the codebase: its conventions, and how to add a rule, an automation
 trigger, a notification or a chat platform.
@@ -131,12 +130,11 @@ trigger, a notification or a chat platform.
   Base UI.
 - **Server:** Effect's HTTP API, Drizzle ORM on Postgres with pgvector, Effect's cluster engine for durable
   workflows, Effect's AI modules for the assistant (Anthropic models, Voyage embeddings), Alpaca for market data.
-- **Chain:** viem, Namera v2 on a Kernel smart account, ERC-4337 through Alto locally and Alchemy on paper money and
-  production, Chainlink feeds and Aerodrome pools.
+- **Chain:** viem, Namera v2 on a Kernel smart account, ERC-4337 through Alto locally and Alchemy in production, Chainlink feeds and Aerodrome pools.
 - **Contracts:** Solidity with Foundry, dependencies through Soldeer.
 - **Quality:** Vitest (with `@effect/vitest`, browser mode for the UI), Playwright, dprint, oxlint with Effect's
   rules, lefthook and commitlint.
-- **Observability:** Axiom (traces, logs, metrics) and PostHog, on paper money and production only.
+- **Observability:** Axiom (traces, logs, metrics) and PostHog, in production only.
 
 ## Getting started
 
@@ -212,20 +210,22 @@ update the gas snapshot (`node scripts/bin.ts contracts snapshot`).
 
 ## Networks
 
-| Network    | Chain        | What it is                                                                                                                                                                                                                                    |
-| ---------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Local      | Devnet       | Anvil from a captured state of Base, with every contract at its real address and settable price feeds (`pnpm dev`)                                                                                                                            |
-| Paper      | Base Sepolia | Live at [paper.bluechip.markets](https://paper.bluechip.markets). A test USDC faucet ($1,000 a tap, up to $10,000 a day), test stocks on bluechip's paper exchange, price feeds written by an operator from live market prices, sponsored gas |
-| Production | Base         | After the internal audit. Coinbase's tokenized stocks, Chainlink's feeds, Aerodrome's pools and the aggregators                                                                                                                               |
+| Network    | Chain  | What it is                                                                                                                         |
+| ---------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Local      | Devnet | Anvil from a captured state of Base, with every contract at its real address and settable price feeds (`pnpm dev`)                 |
+| Production | Base   | Live at [bluechip.markets](https://bluechip.markets). Coinbase's tokenized stocks, Chainlink's feeds, Aerodrome's pools, KyberSwap |
 
-Paper's contracts are verified on Base Sepolia's explorer; every address is in
-[`packages/chain/src/deployments/Sepolia.ts`](./packages/chain/src/deployments/Sepolia.ts). bluechip's rules:
+Paper money (Base Sepolia, test USDC at live prices) is offline for now; its code and deployment stay in the repository.
 
-| Contract              | Base Sepolia                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `TradePolicy`         | [`0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D`](https://sepolia.basescan.org/address/0x0f0687Bc11d87d5c7d1B049D0abeAC6Cb64dea5D) |
-| `TradeGuard`          | [`0x4542d34C60f4e5B9e7a182d4FeDbDF2C128Af77f`](https://sepolia.basescan.org/address/0x4542d34C60f4e5B9e7a182d4FeDbDF2C128Af77f) |
-| `RecoveryDelayPolicy` | [`0x9Cf73BB9379466B08fA25f727a7cEAc37200e173`](https://sepolia.basescan.org/address/0x9Cf73BB9379466B08fA25f727a7cEAc37200e173) |
+bluechip's contracts (`v0`) are verified on Basescan; every address is in
+[`contracts/deployments/8453.json`](./contracts/deployments/8453.json). The main ones:
+
+| Contract              | Base                                                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `TradeGuard`          | [`0x51438Fac3DE15641F92178464bb18FDC08854B42`](https://basescan.org/address/0x51438Fac3DE15641F92178464bb18FDC08854B42) |
+| `StandardRules`       | [`0x76821CF6b2D5885C71F357E0282b559b7eD8CE93`](https://basescan.org/address/0x76821CF6b2D5885C71F357E0282b559b7eD8CE93) |
+| `Catalogs`            | [`0x90DD16960FFA37C05b13821939086E2268f8a44a`](https://basescan.org/address/0x90DD16960FFA37C05b13821939086E2268f8a44a) |
+| `RecoveryDelayPolicy` | [`0x0B32C87EAE4a29D110d932B6091E9b2Bb6Da461c`](https://basescan.org/address/0x0B32C87EAE4a29D110d932B6091E9b2Bb6Da461c) |
 
 Preview mode is none of these: it is a mock of the API in the browser, for reviewing screens.
 
@@ -243,8 +243,7 @@ Preview mode is none of these: it is a mock of the API in the browser, for revie
   never move money past an agent's rules, start a recovery or speed one up: the 48-hour delay is enforced onchain by
   `RecoveryDelayPolicy`, and bluechip's own guard key may only cancel.
 - **Not externally audited.** The contracts have Foundry tests, a frozen fixture of the rules' behaviour, a gas
-  snapshot and internal reviews, but no external audit. They run on Base Sepolia for paper money (test tokens worth
-  nothing); Base mainnet waits on the internal audit.
+  snapshot and an internal audit, but no external audit yet. Their labels stay `v0` until one; then `v1`.
 
 To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
@@ -255,13 +254,13 @@ the API and durable engine, which migrates its database on start (as the owner, 
 runs as a user in the `bluechip_app` role. Beside them: Postgres with pgvector, PgBouncer, Valkey and an S3-compatible
 bucket (Cloudflare R2). [deploy/README.md](./deploy/README.md) deploys to a VPS with Dokploy;
 [deploy/gcp.md](./deploy/gcp.md) and [deploy/aws.md](./deploy/aws.md) to managed clouds. Every setting's name is in
-[deploy/.env.example](./deploy/.env.example). Paper money's contracts are deployed; production's wait on the internal
-audit.
+[deploy/.env.example](./deploy/.env.example). Base's contracts are deployed and its catalog
+published.
 
 ## Status
 
-Paper money is live on Base Sepolia at [paper.bluechip.markets](https://paper.bluechip.markets), and may be reset.
-Base mainnet follows the internal audit of the contracts.
+bluechip is live on Base at [bluechip.markets](https://bluechip.markets), on `v0` contracts that have had an internal
+audit; an external audit comes next. Paper money is offline for now.
 
 ## Contributing
 

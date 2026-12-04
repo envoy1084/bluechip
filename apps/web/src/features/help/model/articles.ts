@@ -97,7 +97,7 @@ export interface HelpGroup {
 }
 
 const GROUPS: ReadonlyArray<{ readonly title: string; readonly image: SocialImage; readonly slugs: Array<string> }> = [
-  { title: "Getting started", image: "default", slugs: ["getting-started", "paper-money", "funding", "gas"] },
+  { title: "Getting started", image: "default", slugs: ["getting-started", "funding", "gas"] },
   {
     title: "Agents and trading",
     image: "agents",

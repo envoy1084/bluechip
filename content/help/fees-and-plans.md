@@ -36,7 +36,7 @@ your trades of the last 30 days, what a larger plan would have saved you.
 On your plan page, choose a plan and monthly or yearly. bluechip shows its price, any credit, what you pay now, and
 when it starts and ends, then you pay with Face ID. The payment is USDC from your bluechip account to bluechip's
 treasury on Base, and its gas is sponsored. It shows as On its way until Base takes it, then Paid, and the plan follows.
-If you don't have enough cash, the page says so and offers Add cash. On paper money, plans are paid with test USDC.
+If you don't have enough cash, the page says so and offers Add cash.
 
 - A new plan starts as soon as its payment lands.
 - A larger plan starts as soon as its payment lands, and the part of your current plan you haven't used is taken off its

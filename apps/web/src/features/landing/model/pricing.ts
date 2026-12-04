@@ -93,10 +93,6 @@ export const PRICING_QUESTIONS: ReadonlyArray<readonly [string, string]> = [
   [
     "Who pays for gas?",
     "bluechip sponsors your trades' gas up to your plan's monthly budget, and always sponsors your own trades, approvals, withdrawals and safety actions. Past the budget, an agent's trades pay their gas from your cash or wait for next month, as your gas setting says."
-  ],
-  [
-    "Can I try a paid plan on paper money?",
-    "Yes. On paper money you pay for Plus or Pro with test USDC, the same way."
   ]
 ]
 

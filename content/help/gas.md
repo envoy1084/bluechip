@@ -17,8 +17,7 @@ It has three choices:
 - Always from your cash: every agent trade pays its own gas from your cash (USDC).
 - Sponsored only: bluechip pays the gas. Once this month's budget is spent, agents' trades wait until it resets.
 
-Your plan decides which of them you can pick, and a change applies from the next trade. Paper money offers Sponsored
-only, because paying gas in USDC needs Base itself.
+Your plan decides which of them you can pick, and a change applies from the next trade.
 
 ## What is always sponsored
 
@@ -40,7 +39,7 @@ over for your agents' trades: your cash pays, or they wait.
 ## Gas from your cash
 
 When your cash pays an agent's gas, it goes through Circle's paymaster in USDC, so your account still needs no ETH.
-Circle's paymaster works only on Base, so paper money doesn't offer it. Once a trade fills, Filled through or Filled
+Once a trade fills, Filled through or Filled
 across opens how it went to market, with its gas and who paid it: paid by bluechip, or paid from your cash.
 
 ## An agent's gas budget

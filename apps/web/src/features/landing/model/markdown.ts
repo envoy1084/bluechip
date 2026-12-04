@@ -27,7 +27,6 @@ export const landingMarkdown = (site: Site, questions: ReadonlyArray<readonly [s
     "- The assistant: ask about your money, trade or set up an agent in plain words, in the app or in Telegram. " +
     "Nothing changes until you confirm it.",
     "- Recovery: a recovery key can replace lost passkeys after a 48-hour wait enforced onchain, which you can cancel.",
-    "- Paper money: the same app on Base Sepolia with test USDC, at paper.bluechip.markets.",
     "",
     "## Pricing",
     "",
