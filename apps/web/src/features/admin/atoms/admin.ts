@@ -71,6 +71,9 @@ export const setOverrideAtom = BluechipApiClient.mutation("admin", "setOverride"
 export const removeOverrideAtom = BluechipApiClient.mutation("admin", "removeOverride")
 export const assignPlanAtom = BluechipApiClient.mutation("admin", "assignPlan")
 
+/** Clears a user's public profile's bio, or deletes their name, with why. */
+export const moderateNameAtom = BluechipApiClient.mutation("admin", "moderateName")
+
 /** What a change that moves a user's plan or usage refetches. */
 export const usageChanged = [adminUsageKey]
 

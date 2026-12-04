@@ -13,6 +13,7 @@ import { localTimeZone } from "../../../lib/localTime.ts"
 import { adminUsageAtom, adminUsersAtom } from "../atoms/admin.ts"
 import { AdminPageTitle } from "../components/AdminFrame.tsx"
 import { AuditTrail } from "../components/AuditTrail.tsx"
+import { NameModeration } from "../components/NameModeration.tsx"
 import { OverrideForm } from "../components/OverrideForm.tsx"
 import { OverridesTable } from "../components/OverridesTable.tsx"
 import { PlanSection } from "../components/PlanSection.tsx"
@@ -56,7 +57,10 @@ function UserTitle({ userId }: Readonly<{ userId: UserId }>) {
   )
 }
 
-/** One user: their plan and usage, their overrides and a way to set one, and their audit log behind a reason. */
+/**
+ * One user: their plan and usage, their overrides and a way to set one, removing their bio or name, and their audit
+ * log behind a reason.
+ */
 export function AdminUserScreen({ userId }: Readonly<{ userId: UserId }>) {
   const usage = useAtomValue(adminUsageAtom(userId))
   const refresh = useAtomRefresh(adminUsageAtom(userId))
@@ -69,6 +73,7 @@ export function AdminUserScreen({ userId }: Readonly<{ userId: UserId }>) {
           <PlanSection userId={userId} usage={usage.value} role={role} />
           <OverridesTable overrides={usage.value.overrides} role={role} />
           <OverrideForm userId={userId} usage={usage.value} role={role} />
+          <NameModeration userId={userId} role={role} />
         </>
       )
     }
