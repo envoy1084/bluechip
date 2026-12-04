@@ -129,7 +129,11 @@ export const pageGroups = (world: World): ReadonlyArray<PageGroup> => {
           hint: "Network tab: Face ID cancelled or failing."
         },
         { label: "Where you live", path: "/welcome/eligibility", session: "user" },
-        { label: "Pick your name", path: "/welcome/name", session: "user" },
+        {
+          label: "Pick your name (the field shows with no name: Names tab, None)",
+          path: "/welcome/name",
+          session: "user"
+        },
         { label: "Add cash", path: "/welcome/deposit", session: "user" },
         {
           label: "Recover your account",

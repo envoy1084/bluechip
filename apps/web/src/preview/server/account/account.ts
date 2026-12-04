@@ -226,9 +226,14 @@ const AuthHandlers = HttpApiBuilder.group(
         Effect.andThen(
           Effect.sync(() => {
             const displayName = payload.displayName
-            if (displayName === undefined) return
+            // A new account has no name yet, whatever the scenario held: sign-up's name step asks for one.
             preview.update((world) => {
-              world.account.user = new User({ ...world.account.user, displayName })
+              if (world.names.mine !== null) world.names.taken.delete(world.names.mine.handle)
+              world.names.mine = null
+              world.names.agentLabels.clear()
+              world.names.primary = "notShown"
+              world.names.profile = { public: false, bio: null, allocation: false }
+              if (displayName !== undefined) world.account.user = new User({ ...world.account.user, displayName })
             })
           }),
           signIn
