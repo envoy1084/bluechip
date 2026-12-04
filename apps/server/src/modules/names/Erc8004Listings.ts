@@ -10,7 +10,7 @@ import { erc8004Abi, registerCall, registeredIn } from "@bluechip/chain/ens/Erc8
 import { agentArtSeed, isArtSeed } from "@bluechip/domain/art/Art"
 import { type Conflict, Forbidden, NotFound, type SignatureRejected, type Unavailable } from "@bluechip/domain/Errors"
 import type { Address, AgentId, SigningRequestId, UserId } from "@bluechip/domain/Ids"
-import { agentNameOf } from "@bluechip/domain/names/AgentName"
+import { agentNameOf, rulesProse } from "@bluechip/domain/names/AgentName"
 import {
   listingRef,
   ListingRequest,
@@ -38,6 +38,7 @@ import { AuditLog } from "../audit/AuditLog.ts"
 import { OwnerOperations } from "../signing/OwnerOperations.ts"
 import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/SigningRequests.ts"
 import { AgentNames } from "./AgentNames.ts"
+import { erc8004Listings } from "./tables.ts"
 
 // How far back after a lock the registry's logs are searched for a listing it made.
 const LOCK_LOOKBACK_BLOCKS = BigInt(2_000)
@@ -60,6 +61,13 @@ export class Erc8004Listings extends Context.Service<Erc8004Listings, {
   readonly afterLock: (agentId: string) => Effect.Effect<void, Unavailable>
   /** A listed agent's registration file, by its art seed. */
   readonly registrationFile: (seed: string) => Effect.Effect<RegistrationFile, NotFound | Unavailable>
+  /**
+   * Every listing bluechip has made, as ERC-8004's endpoint domain verification lists them
+   * (`/.well-known/agent-registration.json`): the agents' web endpoints are all on bluechip's site.
+   */
+  readonly domainRegistrations: Effect.Effect<
+    ReadonlyArray<{ readonly agentId: number; readonly agentRegistry: string }>
+  >
 }>()("@bluechip/server/Erc8004Listings") {
   static readonly layer = Layer.effect(
     Erc8004Listings,
@@ -210,21 +218,42 @@ export class Erc8004Listings extends Context.Service<Erc8004Listings, {
         if (!isArtSeed(seed.toLowerCase()) || match === null) {
           return yield* new NotFound({ resource: "agent", id: seed })
         }
-        const [found] = yield* db.select({ agentId: agents.id, userId: agents.userId }).from(agents)
+        const [found] = yield* db.select({ agentId: agents.id, userId: agents.userId, name: agents.name }).from(agents)
           .innerJoin(accounts, eq(accounts.userId, agents.userId))
           .where(and(sql`lower(${accounts.address}) = ${match[1]!}`, eq(agents.lane, Number(match[2]))))
           .pipe(Effect.orDie)
         if (found === undefined) return yield* new NotFound({ resource: "agent", id: seed })
 
         const name = (yield* names.namesOf(found.userId as UserId))[found.agentId]
-        if (name === undefined) return yield* new NotFound({ resource: "agent", id: seed })
+        // Removed, or its name turned off: a token can't be burnt, so a listed agent's file stays and says it's inactive.
+        if (name === undefined) {
+          const listed = yield* db.select({
+            chainId: erc8004Listings.chainId,
+            registry: erc8004Listings.registry,
+            tokenId: erc8004Listings.tokenId
+          }).from(erc8004Listings).where(eq(erc8004Listings.agentId, found.agentId)).pipe(Effect.orDie)
+          if (listed.length === 0) return yield* new NotFound({ resource: "agent", id: seed })
+          return {
+            type: REGISTRATION_TYPE,
+            name: found.name,
+            description: "This agent no longer trades on bluechip.",
+            image: `${config.apiOrigin}/art/butterfly/${seed.toLowerCase()}.png`,
+            services: [],
+            active: false,
+            registrations: listed.map((row) => ({
+              agentId: Number(row.tokenId),
+              agentRegistry: `eip155:${row.chainId}:${row.registry}`
+            })),
+            supportedTrust: []
+          }
+        }
         const label = name.slice(0, -(NAME_PARENT.length + 1))
         const profile = yield* names.profile(label)
         return {
           type: REGISTRATION_TYPE,
           name: agentNameOf(label),
           description: profile.public && profile.can.length > 0 ?
-            profile.can.join(" ") :
+            rulesProse(profile.can) :
             "An agent on bluechip, trading within rules Base enforces.",
           image: profile.avatar,
           services: [
@@ -247,7 +276,19 @@ export class Erc8004Listings extends Context.Service<Erc8004Listings, {
         }
       })
 
-      return Erc8004Listings.of({ prepare, confirm, afterLock, registrationFile })
+      const domainRegistrations = db.select({
+        chainId: erc8004Listings.chainId,
+        registry: erc8004Listings.registry,
+        tokenId: erc8004Listings.tokenId
+      }).from(erc8004Listings).orderBy(erc8004Listings.listedAt).pipe(
+        Effect.orDie,
+        Effect.map((rows) =>
+          rows.map((row) => ({ agentId: Number(row.tokenId), agentRegistry: `eip155:${row.chainId}:${row.registry}` }))
+        ),
+        Effect.withSpan("Erc8004Listings.domainRegistrations")
+      )
+
+      return Erc8004Listings.of({ prepare, confirm, afterLock, registrationFile, domainRegistrations })
     })
   )
 }

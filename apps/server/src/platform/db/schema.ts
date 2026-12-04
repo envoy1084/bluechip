@@ -34,6 +34,7 @@ export {
   reconciliationDue
 } from "../../modules/ledger/tables.ts"
 export { conversationSummaries, memories, memoryUses, recallEntries } from "../../modules/memory/tables.ts"
+export { erc8004Listings } from "../../modules/names/tables.ts"
 export {
   notificationDeliveries,
   notificationRules,

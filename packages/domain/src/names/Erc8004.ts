@@ -124,13 +124,14 @@ export const RegistrationFile = Schema.Struct({
   active: Schema.Boolean,
   registrations: Schema.Array(Schema.Struct({ agentId: Schema.Number, agentRegistry: Schema.String })),
   supportedTrust: Schema.Array(Schema.String),
-  bluechip: Schema.Struct({
+  /** What its name vouches for; none once the agent has no name (removed, or its name turned off). */
+  bluechip: Schema.optionalKey(Schema.Struct({
     account: Schema.String,
     sessionKey: Schema.String,
     terms: Schema.String,
     guard: Schema.String,
     rules: Schema.String
-  })
+  }))
 })
 
 /**

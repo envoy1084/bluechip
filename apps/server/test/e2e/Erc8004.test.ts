@@ -1,12 +1,17 @@
+import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { Forbidden } from "@bluechip/domain/Errors"
-import { RequestId } from "@bluechip/domain/Ids"
+import { type Address, RequestId } from "@bluechip/domain/Ids"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
+import * as Schema from "effect/Schema"
 import { AgentNames } from "../../src/modules/names/AgentNames.ts"
 import { agentNamesConsumer } from "../../src/modules/names/AgentNamesConsumer.ts"
+import { erc8004ListingsConsumer } from "../../src/modules/names/Erc8004ListingsConsumer.ts"
 import { EventConsumers } from "../../src/platform/eventlog/EventConsumers.ts"
+import { EventLog } from "../../src/platform/eventlog/EventLog.ts"
 import { nvdaAgent } from "../fixtures/Specs.ts"
 import { TestServer } from "../utils/TestServer.ts"
 import { TestUsers } from "../utils/TestUsers.ts"
@@ -81,6 +86,71 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_erc8004"))
         }).pipe(Effect.flip)
 
         assert.deepStrictEqual(refused, new Forbidden())
+      }))
+    describe("GET /.well-known/agent-registration.json", () => {
+      it.effect("an agent listed: in the domain's registrations, for ERC-8004's endpoint domain check", () =>
+        Effect.gen(function*() {
+          const user = yield* (yield* TestUsers).make
+          const draft = yield* user.client.agents.create({
+            payload: {
+              requestId: crypto.randomUUID() as never,
+              name: "Listed" as never,
+              template: null,
+              spec: nvdaAgent
+            }
+          })
+          const tokenId = String(Math.floor(Math.random() * 1_000_000_000))
+          yield* (yield* EventLog).write(
+            { _tag: "AgentListed", agentId: draft.agent.id, erc8004Id: tokenId },
+            { userId: user.id, account: user.account as Address }
+          )
+          // The local chain has no registry: the consumer runs as on Base, where it has one.
+          const deployment = yield* ChainDeployment
+          yield* (yield* EventConsumers).drain(erc8004ListingsConsumer).pipe(
+            Effect.provideService(ChainDeployment, {
+              ...deployment,
+              chainId: 8453,
+              erc8004: { identityRegistry: REGISTRY, reputationRegistry: REGISTRY }
+            })
+          )
+
+          const file = yield* HttpClient.get("/.well-known/agent-registration.json").pipe(
+            Effect.flatMap((response) => response.json),
+            Effect.flatMap(Schema.decodeUnknownEffect(Schema.Struct({
+              registrations: Schema.Array(Schema.Struct({ agentId: Schema.Number, agentRegistry: Schema.String }))
+            })))
+          )
+
+          assert.deepInclude(file.registrations, { agentId: Number(tokenId), agentRegistry: `eip155:8453:${REGISTRY}` })
+        }))
+    })
+    it.effect("a listed agent with no name (removed, or its name off): its file stays, inactive", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        const draft = yield* user.client.agents.create({
+          payload: { requestId: crypto.randomUUID() as never, name: "Gone" as never, template: null, spec: nvdaAgent }
+        })
+        const tokenId = String(Math.floor(Math.random() * 1_000_000_000))
+        yield* (yield* EventLog).write(
+          { _tag: "AgentListed", agentId: draft.agent.id, erc8004Id: tokenId },
+          { userId: user.id, account: user.account as Address }
+        )
+        const deployment = yield* ChainDeployment
+        yield* (yield* EventConsumers).drain(erc8004ListingsConsumer).pipe(
+          Effect.provideService(ChainDeployment, {
+            ...deployment,
+            chainId: 8453,
+            erc8004: { identityRegistry: REGISTRY, reputationRegistry: REGISTRY }
+          })
+        )
+        const seed = `${user.account.toLowerCase()}-${draft.agent.lane}`
+
+        const file = yield* user.client.public.erc8004Registration({ params: { seed } })
+
+        assert.deepStrictEqual(
+          [file.name, file.active, file.services, file.registrations, file.bluechip],
+          ["Gone", false, [], [{ agentId: Number(tokenId), agentRegistry: `eip155:8453:${REGISTRY}` }], undefined]
+        )
       }))
   })
 })

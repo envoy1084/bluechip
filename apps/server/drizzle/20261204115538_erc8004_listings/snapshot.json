@@ -1,0 +1,179 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6ee8fcc8-0435-46f3-9c6c-0e43748daa11",
+  "prevIds": [
+    "c7d9df66-7e48-4916-8fe9-e9c6d15e3e15"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "erc8004_listings"
+      ],
+      "writes": [
+        "s|tbl|public.erc8004_listings",
+        "n|tbl|public.erc8004_listings",
+        "e|tbl|public.erc8004_listings",
+        "n|rel|public.erc8004_listings",
+        "n|type|public.erc8004_listings",
+        "n|rel|public.erc8004_listings_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "erc8004_listings"
+      ],
+      "writes": [
+        "s|fk|public.erc8004_listings.erc8004_listings_agent_id_agents_id_fkey",
+        "n|fk|public.erc8004_listings.erc8004_listings_agent_id_agents_id_fkey",
+        "e|fk|public.erc8004_listings.erc8004_listings_agent_id_agents_id_fkey",
+        "n|con|public.erc8004_listings.erc8004_listings_agent_id_agents_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.erc8004_listings",
+        "n|sch|public",
+        "n|tbl|public.agents",
+        "n|sch|public",
+        "n|col|public.erc8004_listings.agent_id",
+        "n|col|public.agents.id",
+        "e|uniqueness|public.agents.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "erc8004_listings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "erc8004_listings",
+        "name": "chain_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "erc8004_listings",
+        "name": "registry",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "erc8004_listings",
+        "name": "token_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "erc8004_listings",
+        "name": "agent_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "erc8004_listings",
+        "name": "listed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "erc8004_listings",
+        "name": "erc8004_listings_agent_id_agents_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "agent_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "agents",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "erc8004_listings",
+        "name": "erc8004_listings_pkey",
+        "columns": [
+          "chain_id",
+          "registry",
+          "token_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

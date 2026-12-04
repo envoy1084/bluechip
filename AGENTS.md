@@ -907,7 +907,9 @@ in its lock's operation (`listOnErc8004`) or on its own, at a registration URI f
 (`registrationUriOf`, served by `GET /api/public/erc8004/:seed`, built from the name and the chain); its id is found
 in the `Registered` log and kept on its name (`bluechip.erc8004`) with ENSIP-25's record
 (`agent-registration[<ERC-7930 registry>][<id>]`, only while public). A token can't be burnt: a private, removed or
-expired agent's file says it's inactive. Its feedback is read from the Reputation Registry for its profile. An
+expired agent's file says it's inactive. Every listing is kept in `erc8004_listings` (from `AgentListed`, by the
+`erc8004-listings` consumer), which `/.well-known/agent-registration.json` serves for ERC-8004's endpoint domain check:
+the web's Caddy proxies that path, since agents' web endpoints are their profiles on the site. Its feedback is read from the Reputation Registry for its profile. An
 account may make a public profile (`AccountProfiles`, `/u/<handle>`, off by default): records on its name
 (`bluechip.profile`, a bio in `description` checked by `bioProblem`, `bluechip.allocation` to show what it holds in
 whole percents with `allocationOf`, never dollars), read by anyone (`GET /api/public/profiles/:handle`, cached a

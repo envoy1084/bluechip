@@ -42,6 +42,14 @@
 		}
 	}
 
+	# ERC-8004's endpoint domain verification: listed agents' web endpoints are profiles on this site, so the server's list
+	# of every listing is served here too.
+	handle /.well-known/agent-registration.json {
+		reverse_proxy {$API_ORIGIN} {
+			header_up Host {upstream_hostport}
+		}
+	}
+
 	# Hashed build output: a missing chunk is a 404, never the shell (an old tab after a release reloads instead).
 	handle /assets/* {
 		root * /srv

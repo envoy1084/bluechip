@@ -36,6 +36,7 @@ import { ArtRoutes } from "../modules/names/ArtRoutes.ts"
 import { AvatarRoutes } from "../modules/names/AvatarRoutes.ts"
 import { NamesHandlers, PublicHandlers } from "../modules/names/http.ts"
 import { ShareRoutes } from "../modules/names/ShareRoutes.ts"
+import { WellKnownRoutes } from "../modules/names/WellKnownRoutes.ts"
 import { NotificationsHandlers } from "../modules/notifications/http.ts"
 import { PerformanceHandlers } from "../modules/performance/http.ts"
 import { PlansHandlers } from "../modules/plans/http.ts"
@@ -128,6 +129,7 @@ export const ApiRoutes = Layer.mergeAll(
   ArtRoutes,
   AvatarRoutes,
   ShareRoutes,
+  WellKnownRoutes,
   ChatLive,
   RequestIdMiddleware,
   CorsMiddleware,
