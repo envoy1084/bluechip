@@ -14,7 +14,17 @@ export const signingRequests = pgTable("signing_requests", {
   /** The client's request id: preparing the same action again returns this request. */
   requestId: text("request_id").notNull(),
   kind: text("kind", {
-    enum: ["withdrawal", "trade", "agent", "agents", "agentsUpgrade", "billing", "passkey", "recoveryKey"]
+    enum: [
+      "withdrawal",
+      "trade",
+      "agent",
+      "agents",
+      "agentsUpgrade",
+      "billing",
+      "passkey",
+      "recoveryKey",
+      "primaryName"
+    ]
   })
     .notNull(),
   payload: jsonb("payload").$type<Record<string, string>>().notNull(),

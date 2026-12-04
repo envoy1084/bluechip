@@ -7,9 +7,10 @@ import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint"
 import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as Schema from "effect/Schema"
 import { Authentication } from "../Auth.ts"
-import { NotFound, Unavailable } from "../Errors.ts"
-import { RequestId } from "../Ids.ts"
-import { AccountName, HandleCheck, NameRefused } from "../names/Name.ts"
+import { Conflict, Forbidden, NotFound, SignatureRejected, Unavailable } from "../Errors.ts"
+import { RequestId, SigningRequestId } from "../Ids.ts"
+import { AccountName, HandleCheck, NameRefused, PrimaryNameRequest, PrimaryNameStatus } from "../names/Name.ts"
+import { AuthenticationCredential } from "../WebAuthn.ts"
 
 /**
  * @stability unstable
@@ -42,5 +43,20 @@ export class NamesApi extends HttpApiGroup.make("names").add(
     success: Schema.Void,
     /** `NotFound`: there's no name to release. */
     error: [NotFound, Unavailable]
+  }),
+  HttpApiEndpoint.get("primary", "/names/primary", {
+    success: Schema.Struct({ status: PrimaryNameStatus })
+  }),
+  HttpApiEndpoint.post("preparePrimary", "/names/primary", {
+    payload: Schema.Struct({ requestId: RequestId }),
+    success: PrimaryNameRequest,
+    /** `NotFound`: no name to show. `Forbidden`: not offered on this network. */
+    error: [NotFound, Forbidden, Conflict, Unavailable]
+  }),
+  HttpApiEndpoint.post("confirmPrimary", "/names/primary/:id/confirm", {
+    params: { id: SigningRequestId },
+    payload: Schema.Struct({ credential: AuthenticationCredential }),
+    success: Schema.Void,
+    error: [NotFound, SignatureRejected, Unavailable]
   })
 ).middleware(Authentication) {}

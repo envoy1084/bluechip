@@ -33,5 +33,7 @@ export const AccountEvents = {
   /** A name under `bchip.eth` claimed (`alice.bchip.eth`), replaced by another, or released (deleted). */
   NameClaimed: { name: Schema.String },
   NameChanged: { from: Schema.String, to: Schema.String },
-  NameReleased: { name: Schema.String }
+  NameReleased: { name: Schema.String },
+  /** The account's name set as its primary name on Base, once its operation landed. */
+  PrimaryNameSet: { name: Schema.String, userOpHash: Schema.String }
 }

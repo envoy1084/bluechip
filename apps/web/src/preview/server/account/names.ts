@@ -4,14 +4,17 @@
 import { checkHandle } from "@bluechip/chain/ens/Handle"
 import { BluechipApi } from "@bluechip/domain/Api"
 import { NotFound } from "@bluechip/domain/Errors"
+import type { SigningRequestId } from "@bluechip/domain/Ids"
 import { suggestHandles } from "@bluechip/domain/names/Handle"
-import { HandleCheck, NameRefused } from "@bluechip/domain/names/Name"
+import { HandleCheck, NameRefused, PrimaryNameRequest } from "@bluechip/domain/names/Name"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
-import { accountChanged, record } from "../../world/account/changes.ts"
+import { accountChanged, nextNumber, record } from "../../world/account/changes.ts"
+import { previewId } from "../../world/ids.ts"
 import { accountNameOf } from "../../world/names.ts"
 import { Preview } from "../Preview.ts"
+import { authenticationOptions, expiresSoon } from "./ceremonies.ts"
 
 const SUGGESTIONS = 3
 
@@ -56,6 +59,7 @@ export const NamesHandlers = HttpApiBuilder.group(
           if (current !== null) world.names.taken.delete(current.handle)
           world.names.taken.add(handle)
           world.names.mine = claimed
+          world.names.primary = "notShown"
           record(world.account, {
             action: current === null ? "name.claim" : "name.change",
             target: { type: "name", id: claimed.name },
@@ -73,10 +77,46 @@ export const NamesHandlers = HttpApiBuilder.group(
         preview.update((world) => {
           world.names.taken.delete(current.handle)
           world.names.mine = null
+          world.names.primary = "notShown"
           record(world.account, {
             action: "name.release",
             target: { type: "name", id: current.name },
             summary: `Released ${current.name}`
+          })
+        })
+        preview.emit(accountChanged())
+      }),
+
+      primary: () => Effect.sync(() => ({ status: preview.world.names.primary })),
+
+      preparePrimary: Effect.fn(function*() {
+        const world = preview.world
+        const current = world.names.mine
+        if (current === null) return yield* new NotFound({ resource: "name", id: "mine" })
+
+        const id = previewId("signing", nextNumber(world.account)) as SigningRequestId
+        world.account.signing.set(id, { _tag: "PrimaryName", name: current.name })
+        return new PrimaryNameRequest({
+          id,
+          options: authenticationOptions(world),
+          name: current.name,
+          deploysAccount: !world.account.deployed,
+          expiresAt: expiresSoon()
+        })
+      }),
+
+      confirmPrimary: Effect.fn(function*({ params }) {
+        const signing = preview.world.account.signing.get(params.id)
+        if (signing?._tag !== "PrimaryName") return yield* new NotFound({ resource: "primaryName", id: params.id })
+
+        preview.update((world) => {
+          world.account.signing.delete(params.id)
+          world.account.deployed = true
+          world.names.primary = "shown"
+          record(world.account, {
+            action: "name.primary",
+            target: { type: "name", id: signing.name },
+            summary: `Showed ${signing.name} on Base`
           })
         })
         preview.emit(accountChanged())

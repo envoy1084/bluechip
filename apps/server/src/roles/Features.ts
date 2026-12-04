@@ -74,6 +74,7 @@ import { Recall } from "../modules/memory/Recall.ts"
 import { RecallIndex } from "../modules/memory/RecallIndex.ts"
 import { NameRegistry } from "../modules/names/NameRegistry.ts"
 import { Names } from "../modules/names/Names.ts"
+import { PrimaryNames } from "../modules/names/PrimaryNames.ts"
 import { Deliveries } from "../modules/notifications/Deliveries.ts"
 import { Notifications } from "../modules/notifications/Notifications.ts"
 import { Notifiers } from "../modules/notifications/Notifiers.ts"
@@ -145,7 +146,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
   Layer.provideMerge(Conversations.layer),
   Layer.provideMerge(Layer.mergeAll(Cards.layer, Budgets.layer)),
   Layer.provideMerge(Layer.mergeAll(Intents.layer, Memories.layer, Automations.layer, RecoveryKeys.layer, Drift.layer)),
-  Layer.provideMerge(Layer.mergeAll(Recoveries.layer, AgentUpgrades.layer)),
+  Layer.provideMerge(Layer.mergeAll(Recoveries.layer, AgentUpgrades.layer, PrimaryNames.layer)),
   Layer.provideMerge(
     Layer.mergeAll(
       Trades.layer,

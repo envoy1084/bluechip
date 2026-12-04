@@ -262,7 +262,8 @@ export const SERVER_EVENTS = [
   // Names under bchip.eth (never the handle: it's a name)
   Schema.TaggedStruct("name_claimed", {}),
   Schema.TaggedStruct("name_changed", {}),
-  Schema.TaggedStruct("name_released", {})
+  Schema.TaggedStruct("name_released", {}),
+  Schema.TaggedStruct("name_on_base", {})
 ] as const
 
 /**

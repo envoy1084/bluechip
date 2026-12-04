@@ -6,6 +6,8 @@
  */
 import * as DateTime from "effect/DateTime"
 import * as Schema from "effect/Schema"
+import { SigningRequestId } from "../Ids.ts"
+import { CeremonyOptions } from "../WebAuthn.ts"
 import { HandleProblem } from "./Handle.ts"
 
 /**
@@ -120,3 +122,40 @@ export const nextChangeAt = (changedAt: DateTime.Utc, now: DateTime.Utc): DateTi
   const next = DateTime.add(changedAt, { days: NAME_CHANGE_DAYS })
   return DateTime.isLessThanOrEqualTo(next, now) ? null : next
 }
+
+/**
+ * Whether the account shows as its name on Base (its ENSIP-19 primary name): `shown`, `notShown` (no primary name, or
+ * an earlier name's), `notOffered` (where names don't carry the account's address on this chain: paper, for now) or
+ * `unknown` (ENS didn't answer).
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export const PrimaryNameStatus = Schema.Literals(["shown", "notShown", "notOffered", "unknown"])
+
+/**
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export type PrimaryNameStatus = typeof PrimaryNameStatus.Type
+
+/**
+ * Showing the account's name on Base, prepared for an owner passkey to sign: the WebAuthn request (its challenge is
+ * the owner operation's hash) and the name it sets.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.0.0
+ */
+export class PrimaryNameRequest
+  extends Schema.Class<PrimaryNameRequest>("@bluechip/domain/names/Name/PrimaryNameRequest")({
+    id: SigningRequestId,
+    options: CeremonyOptions,
+    name: Schema.String,
+    /** Whether this also deploys the account (its first transaction). */
+    deploysAccount: Schema.Boolean,
+    expiresAt: Schema.DateTimeUtc
+  })
+{}

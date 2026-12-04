@@ -259,6 +259,7 @@ export const baseDeployment: Deployment = {
   },
   fee: { schedule: bpsFee, recipient: BASE_FEE_RECIPIENT, maxBps: 50 },
   explorerUrl: "https://basescan.org",
+  reverseRegistrar: "0x0000000000D8e504002cC26E3Ec46D81971C1664",
   paper: null
 }
 
@@ -273,5 +274,6 @@ export const baseDeployment: Deployment = {
 export const localDeployment: Deployment = {
   ...baseDeployment,
   network: "local",
-  fee: { ...baseDeployment.fee, recipient: LOCAL_FEE_RECIPIENT }
+  fee: { ...baseDeployment.fee, recipient: LOCAL_FEE_RECIPIENT },
+  reverseRegistrar: null
 }

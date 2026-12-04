@@ -86,6 +86,7 @@ export const sepoliaDeployment: Deployment = {
   // payments go to the treasury Safe, as Base's do.
   fee: { schedule: bpsFee, recipient: TREASURY_SAFE, maxBps: 50 },
   explorerUrl: "https://sepolia.basescan.org",
+  reverseRegistrar: "0x00000BeEF055f7934784D6d81b6BC86665630dbA",
   paper: {
     operator: sepoliaAddresses.operator,
     feedWriter: sepoliaAddresses.feedWriter,

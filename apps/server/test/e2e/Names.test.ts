@@ -1,4 +1,4 @@
-import { NotFound } from "@bluechip/domain/Errors"
+import { Forbidden, NotFound } from "@bluechip/domain/Errors"
 import { RequestId } from "@bluechip/domain/Ids"
 import { NameRefused } from "@bluechip/domain/names/Name"
 import { assert, describe, layer } from "@effect/vitest"
@@ -157,6 +157,31 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_names"))),
           .pipe(Effect.flip)
 
         assert.deepStrictEqual(refused, new NotFound({ resource: "name", id: user.id }))
+      }))
+  })
+
+  describe("the primary name on Base", () => {
+    it.effect("GET /api/names/primary on the local chain, which has no registrar: notOffered", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+
+        const primary = yield* user.client.names.primary()
+
+        assert.deepStrictEqual(primary, { status: "notOffered" })
+      }))
+
+    it.effect("403: preparing it where it isn't offered", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* user.client.names.claim({
+          payload: { requestId: RequestId.make(crypto.randomUUID()), handle: `base${crypto.randomUUID().slice(0, 8)}` }
+        })
+
+        const refused = yield* user.client.names.preparePrimary({
+          payload: { requestId: RequestId.make(crypto.randomUUID()) }
+        }).pipe(Effect.flip)
+
+        assert.deepStrictEqual(refused, new Forbidden())
       }))
   })
 })

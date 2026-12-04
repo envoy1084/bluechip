@@ -1,6 +1,6 @@
 // The preview world's names under bchip.eth: yours (typical and heavy have one, a new person and a starter don't) and
 // the handles taken now, by someone else or by you.
-import { AccountName, NAME_PARENT, nextChangeAt } from "@bluechip/domain/names/Name"
+import { AccountName, NAME_PARENT, nextChangeAt, type PrimaryNameStatus } from "@bluechip/domain/names/Name"
 import * as DateTime from "effect/DateTime"
 import type { Cast } from "./cast.ts"
 
@@ -9,6 +9,8 @@ export interface NamesSlice {
   mine: AccountName | null
   /** Every handle someone has now, yours included. */
   taken: Set<string>
+  /** Whether your account shows as your name on Base. */
+  primary: PrimaryNameStatus
 }
 
 /** Someone else's: free-looking handles the field finds taken. */
@@ -32,5 +34,7 @@ export const makeNames = (cast: Cast, now: Date): NamesSlice => {
     accountNameOf("longview", DateTime.subtract(at, { days: 61 }), at) :
     null
 
-  return { mine, taken: new Set([...OTHERS, ...(mine === null ? [] : [mine.handle])]) }
+  // Typical's shows on Base; heavy's was never set.
+  const primary = cast.scenario === "typical" ? "shown" : "notShown"
+  return { mine, taken: new Set([...OTHERS, ...(mine === null ? [] : [mine.handle])]), primary }
 }

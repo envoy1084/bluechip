@@ -1,12 +1,15 @@
-// An account on a fork of Base: Kernel, Namera's WebAuthn validator and the EntryPoint as Base runs them.
+// An account on a fork of Base: Kernel, Namera's WebAuthn validator and the EntryPoint as Base runs them, and ENS's
+// reverse registrar, where it sets its primary name.
 import { addOwnerCall, credentialIdOf, ownersOf, removeOwnerCall } from "@bluechip/chain/account/Owners"
 import { ChainClient } from "@bluechip/chain/ChainClient"
+import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { primaryNameCall } from "@bluechip/chain/ens/PrimaryName"
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import { softwarePasskey } from "@bluechip/devnet/Passkeys"
 import { TestAccounts } from "@bluechip/devnet/TestAccounts"
 import { assert, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
-import { encodeFunctionData, erc20Abi, getAddress } from "viem"
+import { encodeFunctionData, erc20Abi, getAddress, parseAbi } from "viem"
 import { entryPoint07Address } from "viem/account-abstraction"
 
 const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
@@ -57,5 +60,23 @@ layer(DevnetTest.layerFork, { timeout: "120 seconds" })("an account on Base", (i
           after: { threshold: 1, credentialIds: [credentialIdOf(second.publicKey)] }
         }
       )
+    }))
+
+  it.effect("its primary name set on ENS's reverse registrar, which then names it", () =>
+    Effect.gen(function*() {
+      const chain = yield* ChainClient
+      const registrar = (yield* ChainDeployment).reverseRegistrar!
+      const account = yield* (yield* TestAccounts).make()
+
+      yield* account.send([primaryNameCall(registrar, "alice.bchip.eth")])
+      const name = yield* chain.use("reverse name", (client) =>
+        client.readContract({
+          address: registrar,
+          abi: parseAbi(["function nameForAddr(address) view returns (string)"]),
+          functionName: "nameForAddr",
+          args: [account.account]
+        }))
+
+      assert.strictEqual(name, "alice.bchip.eth")
     }))
 })
