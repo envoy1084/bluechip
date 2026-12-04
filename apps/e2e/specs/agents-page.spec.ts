@@ -109,26 +109,15 @@ test.describe("sidebar: your agents", () => {
 })
 
 test.describe("agent page", () => {
-  test("the header says its state, template, dates and promise", async ({ page, funded: _funded }) => {
+  test("the header says its state and promise", async ({ page, funded: _funded }) => {
     await createAgent(page, { template: "Stock picker", name: "Header check" })
 
     await expect(page.getByRole("heading", { name: "Header check", level: 2 })).toBeVisible()
     await expect(statePill(page)).toContainText("Active")
-    await expect(page.getByText(/^Stock picker template, created /)).toHaveText(
-      `Stock picker template, created ${dayFromNow(0)}, locked until ${dayFromNow(90)}`
-    )
     await expect(page.getByText("Buys and sells a few stocks you pick.")).toBeVisible()
     await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "Remove", exact: true })).toBeVisible()
     await expect(page.getByRole("link", { name: "Ask about this agent" })).toBeVisible()
-  })
-
-  test("an agent from scratch is called custom", async ({ page, funded: _funded }) => {
-    await createAgent(page, { template: "Start from scratch", name: "Plain one" })
-
-    await expect(page.getByText(/^Custom, created /)).toHaveText(
-      `Custom, created ${dayFromNow(0)}, locked until ${dayFromNow(90)}`
-    )
   })
 
   test("its rules are said in words, locked until the session ends", async ({ page, funded: _funded }) => {

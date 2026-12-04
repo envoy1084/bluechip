@@ -78,12 +78,12 @@ test.describe("withdraw", () => {
     await page.getByRole("button", { name: "Withdraw" }).first().click()
     const dialog = page.getByRole("dialog", { name: "Withdraw cash" })
     await dialog.getByRole("textbox", { name: "Amount" }).fill("40")
-    await dialog.getByRole("textbox", { name: /^To this address on Base/ }).fill(burn)
+    await dialog.getByRole("textbox", { name: /^To an address or a name on Base/ }).fill(burn)
 
     await dialog.getByRole("button", { name: "Review withdrawal" }).click()
 
     await expect(dialog.getByRole("definition").nth(0)).toHaveText("$40.00")
-    await expect(dialog.getByRole("definition").nth(1)).toHaveText(burn)
+    await expect(dialog.getByRole("definition").nth(1)).toHaveText("0x0000…dEaD")
     await expect(dialog.getByRole("definition").nth(2)).toHaveText("Base, as USDC")
     await expect(
       dialog.getByText(
@@ -100,7 +100,7 @@ test.describe("withdraw", () => {
     const dialog = page.getByRole("dialog", { name: "Withdraw cash" })
 
     await dialog.getByRole("textbox", { name: "Amount" }).fill("1000.01")
-    await dialog.getByRole("textbox", { name: /^To this address on Base/ }).fill(burn)
+    await dialog.getByRole("textbox", { name: /^To an address or a name on Base/ }).fill(burn)
 
     await expect(dialog.getByRole("textbox", { name: "Amount" })).toHaveAttribute("aria-invalid", "true")
     await expect(dialog.getByText("You have $1,000.00 in cash. Lower the amount.")).toBeVisible()
@@ -113,7 +113,7 @@ test.describe("withdraw", () => {
     const dialog = page.getByRole("dialog", { name: "Withdraw cash" })
 
     await dialog.getByRole("textbox", { name: "Amount" }).fill("10")
-    await dialog.getByRole("textbox", { name: /^To this address on Base/ }).fill("0x1234")
+    await dialog.getByRole("textbox", { name: /^To an address or a name on Base/ }).fill("0x1234")
 
     await expect(dialog.getByText("That isn't a Base address: 0x and 40 letters or digits.")).toBeVisible()
     await expect(dialog.getByRole("button", { name: "Review withdrawal" })).toBeDisabled()
@@ -134,7 +134,7 @@ test.describe("withdraw", () => {
     await page.getByRole("button", { name: "Withdraw" }).first().click()
     const dialog = page.getByRole("dialog", { name: "Withdraw cash" })
     await dialog.getByRole("textbox", { name: "Amount" }).fill("10")
-    await dialog.getByRole("textbox", { name: /^To this address on Base/ }).fill(burn)
+    await dialog.getByRole("textbox", { name: /^To an address or a name on Base/ }).fill(burn)
     await dialog.getByRole("button", { name: "Review withdrawal" }).click()
     await authenticator.setVerified(false)
     const confirms: Array<string> = []

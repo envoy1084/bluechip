@@ -11,7 +11,7 @@ test.describe("the admin console", () => {
     await expect(page.getByRole("heading", { name: "Set up your admin passkey", level: 1 })).toBeVisible()
     await page.getByRole("button", { name: "Create passkey" }).click()
     await expect(page.getByRole("heading", { name: "Users", level: 1 })).toBeVisible()
-    await expect(page.getByRole("banner")).toContainText("Ada admin")
+    await expect(page.getByRole("complementary", { name: "Admin console" })).toContainText("Ada admin")
 
     await page.getByRole("button", { name: "Sign out" }).click()
     await expect(page.getByRole("heading", { name: "Sign in to the admin console", level: 1 })).toBeVisible()

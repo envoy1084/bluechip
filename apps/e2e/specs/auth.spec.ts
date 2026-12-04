@@ -60,6 +60,7 @@ test.describe("sign up", () => {
     await page.goto("/welcome")
     await page.getByRole("button", { name: "Create account with Face ID" }).click()
     await page.getByRole("button", { name: "Continue" }).click()
+    await expect(page.getByText("You can use bluechip.")).toBeVisible()
     await page.getByRole("button", { name: "Continue" }).click()
 
     await page.getByRole("textbox", { name: "Your name" }).fill(handle)
@@ -107,7 +108,7 @@ test.describe("sign up", () => {
 
     await page.getByRole("button", { name: "Create account with Face ID" }).click()
 
-    await expect(page.getByText("Your passkey wasn't created")).toBeVisible()
+    await expect(page.getByText(/^You cancelled Face ID\./)).toBeVisible()
     expect(await authenticator.credentials()).toHaveLength(0)
   })
 })

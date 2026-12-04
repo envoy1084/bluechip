@@ -5,7 +5,7 @@ import { createAgent } from "../utils/agents.ts"
 test.describe("settings", () => {
   test("a saved name greets you on home", async ({ page, user: _user }) => {
     await page.goto("/settings")
-    const name = page.getByRole("textbox", { name: "Your name" })
+    const name = page.getByRole("textbox", { name: "Display name" })
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled()
 
     await name.fill("  Ada ")
@@ -18,7 +18,7 @@ test.describe("settings", () => {
 
   test("a cleared name goes back to a plain greeting", async ({ page, user: _user }) => {
     await page.goto("/settings")
-    const name = page.getByRole("textbox", { name: "Your name" })
+    const name = page.getByRole("textbox", { name: "Display name" })
     await name.fill("Grace")
     await page.getByRole("button", { name: "Save" }).click()
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled()
@@ -28,7 +28,7 @@ test.describe("settings", () => {
 
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled()
     await page.reload()
-    await expect(page.getByRole("textbox", { name: "Your name" })).toHaveValue("")
+    await expect(page.getByRole("textbox", { name: "Display name" })).toHaveValue("")
     await page.getByRole("link", { name: "Home", exact: true }).click()
     await expect(page.getByRole("heading", { level: 2, name: /^Good (morning|afternoon|evening)$/ })).toBeVisible()
   })
@@ -83,7 +83,7 @@ test.describe("settings", () => {
   test("the account shows its address", async ({ page, user }) => {
     await page.goto("/settings")
 
-    await expect(page.getByText("Send USDC on Base here to add cash.")).toBeVisible()
+    await expect(page.getByText("Your account on Base. People can send to your name or your address.")).toBeVisible()
     await expect(page.getByRole("main")).toContainText(`${user.address.slice(0, 6)}…${user.address.slice(-4)}`)
   })
 

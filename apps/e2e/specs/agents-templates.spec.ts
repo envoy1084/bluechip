@@ -79,9 +79,7 @@ test.describe("saved templates", () => {
     await page.getByRole("button", { name: "Lock these rules with Face ID" }).click()
     await page.getByRole("link", { name: "Go to Apple daily" }).click()
 
-    await expect(page.getByText(/^Apple daily template, created /)).toHaveText(
-      `Apple daily template, created ${dayFromNow(0)}, locked until ${dayFromNow(90)}`
-    )
+    await expect(page.getByRole("heading", { name: "Apple daily", level: 2 })).toBeVisible()
     await page.goto("/agents")
     await expect(page.getByRole("link", { name: /^Apple daily / })).toContainText("Apple dailyActive")
   })

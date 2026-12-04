@@ -82,9 +82,15 @@ test.describe("home", () => {
     await expect(page).toHaveURL(/\/approvals$/)
   })
 
-  test("nothing needs a new person", async ({ page, user: _user }) => {
+  test("a new person is only asked to claim a name, which opens the name dialog", async ({ page, user: _user }) => {
     await expect(page.getByRole("region", { name: "Your agents" })).toBeHidden()
-    await expect(page.getByRole("region", { name: "Needs you" })).toBeHidden()
+    const needs = page.getByRole("region", { name: "Needs you" })
+    await expect(needs.getByRole("listitem")).toHaveCount(1)
+    await expect(needs).toContainText("Claim your name")
+
+    await needs.getByRole("button", { name: "Pick a name" }).click()
+
+    await expect(page.getByRole("dialog")).toBeVisible()
   })
 
   test("the total counts shares, and today's move is theirs", async ({ page, user }) => {

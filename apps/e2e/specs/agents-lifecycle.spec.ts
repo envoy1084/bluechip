@@ -201,9 +201,6 @@ test.describe("expired", () => {
     await expect(
       page.getByText("Ran out stopped trading. Renew it with Face ID to keep it running with the same rules.")
     ).toBeVisible()
-    await expect(page.getByText(/^Stock picker template, created /)).toHaveText(
-      `Stock picker template, created ${dayFromNow(0)}, ran out on ${ended}`
-    )
     await expect(page.getByText(`Ran out on ${ended}. Renew it to keep these rules`)).toBeVisible()
     await expect(page.getByRole("button", { name: "Edit rules" })).toBeHidden()
     await expect(await rulesHistory(page)).toHaveText([
