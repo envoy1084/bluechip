@@ -8,21 +8,26 @@ import { switchPreview } from "../activation.ts"
 import { SCENARIOS } from "../world/cast.ts"
 import { usePreview } from "./controls.tsx"
 import { AccountSection } from "./sections/AccountSection.tsx"
+import { AdminSection } from "./sections/AdminSection.tsx"
 import { AgentsSection } from "./sections/AgentsSection.tsx"
 import { AssistantSection } from "./sections/AssistantSection.tsx"
 import { NetworkSection, ScenarioSection } from "./sections/CoreSections.tsx"
 import { MarketSection } from "./sections/MarketSection.tsx"
 import { NamesSection } from "./sections/NamesSection.tsx"
+import { PagesSection } from "./sections/PagesSection.tsx"
 import { PlanSection } from "./sections/PlanSection.tsx"
 
+// In the order a review goes: who you are and where to look, then each part of the app, then what goes wrong.
 const SECTIONS: ReadonlyArray<{ readonly id: string; readonly label: string; readonly Section: ComponentType }> = [
-  { id: "scenario", label: "Account", Section: ScenarioSection },
+  { id: "scenario", label: "Scenario", Section: ScenarioSection },
+  { id: "pages", label: "Go to", Section: PagesSection },
   { id: "market", label: "Money", Section: MarketSection },
-  { id: "plan", label: "Plan", Section: PlanSection },
   { id: "agents", label: "Agents", Section: AgentsSection },
-  { id: "names", label: "Names", Section: NamesSection },
   { id: "assistant", label: "Chat", Section: AssistantSection },
+  { id: "plan", label: "Plan", Section: PlanSection },
   { id: "account", label: "Security", Section: AccountSection },
+  { id: "names", label: "Names", Section: NamesSection },
+  { id: "admin", label: "Admin", Section: AdminSection },
   { id: "network", label: "Network", Section: NetworkSection }
 ]
 
@@ -148,7 +153,7 @@ export function Panel() {
             <Icon name="close" size={16} />
           </button>
         </header>
-        <nav className="flex gap-1 overflow-x-auto border-b border-g-100 px-3 py-2">
+        <nav className="flex flex-wrap gap-1 border-b border-g-100 px-3 py-2">
           {SECTIONS.map((section) => (
             <button
               key={section.id}
