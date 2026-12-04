@@ -15,18 +15,14 @@ export const TERMS: LegalDocument = {
   title: "Terms of use",
   path: "/legal/terms",
   description:
-    "The terms of bluechip's early access: what bluechip is, paper and real money, who can use it, agents, fees and paid plans, and what you agree to.",
-  updated: "2026-12-03",
+    "The terms of bluechip's early access: what bluechip is, real money, who can use it, agents, fees and paid plans, and what you agree to.",
+  updated: "2026-12-04",
   intro:
     "These are preview terms for bluechip's early access. Reviewed terms will replace them before bluechip opens to everyone, and we will tell you when they do. By creating an account you agree to them and to the risk disclosure.",
   sections: [
     [
       "What bluechip is",
       "bluechip is software. It sets up a smart account on Base that only your passkeys control, lets you buy and sell tokenized US stocks with it, and lets you make agents and automations that trade for you inside rules you lock onchain. bluechip never holds your money, and it is not a broker, an exchange, a bank or an investment adviser."
-    ],
-    [
-      "Paper money",
-      "Paper money (paper.bluechip.markets) runs on Base Sepolia, a test network, with test USDC and test stocks. They have no value, can't be exchanged for anything or moved to Base, and are given out up to $10,000 a day per account. Paper money may be reset, changed or stopped at any time, and its accounts, balances and history with it."
     ],
     [
       "Real money",
@@ -66,11 +62,11 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Fees",
-      "Each trade, yours or an agent's, pays bluechip a fee: a share of the trade at your plan's rate (0.30% on Free, 0.15% on Plus and 0.05% on Pro), sent to bluechip in the same transaction as the trade. A buy pays it from the amount you put in, a sale from what it brings, a switch from your cash on the value it sells, and trades sent together pay once, on their larger side. Your plan's rate is shown on the pricing page and in Settings, and what the fee took is shown with every filled trade in your activity. Each trade also pays its venues' fees and any slippage. bluechip sponsors your account's gas up to your plan's monthly budget. Past it, an agent's trades pay their gas in USDC from your cash, through Circle's paymaster, or wait for the next month, as your gas setting says. Your own trades, approvals, withdrawals and safety actions stay sponsored, and on paper money all gas is sponsored. We will tell you before a fee rate goes up."
+      "Each trade, yours or an agent's, pays bluechip a fee: a share of the trade at your plan's rate (0.30% on Free, 0.15% on Plus and 0.05% on Pro), sent to bluechip in the same transaction as the trade. A buy pays it from the amount you put in, a sale from what it brings, a switch from your cash on the value it sells, and trades sent together pay once, on their larger side. Your plan's rate is shown on the pricing page and in Settings, and what the fee took is shown with every filled trade in your activity. Each trade also pays its venues' fees and any slippage. bluechip sponsors your account's gas up to your plan's monthly budget. Past it, an agent's trades pay their gas in USDC from your cash, through Circle's paymaster, or wait for the next month, as your gas setting says. Your own trades, approvals, withdrawals and safety actions stay sponsored. We will tell you before a fee rate goes up."
     ],
     [
       "Paid plans",
-      "Plus and Pro are paid in advance, in USDC from your account to bluechip, for a month or a year at the price shown when you pay. A plan doesn't renew by itself: we remind you before it ends, and when it ends without a new payment your account returns to Free, with nothing paused, and Free's limits apply from then on; chats and memories past Free's limits are kept for 30 days after the plan ends, then deleted unless you pay again. A larger plan starts when its payment lands, and the unused part of your current paid plan is credited against its price. A smaller plan, or the same plan again, starts when your current one ends. Payments are not refunded, in full or in part, other than that credit. On paper money, plans are paid with test USDC."
+      "Plus and Pro are paid in advance, in USDC from your account to bluechip, for a month or a year at the price shown when you pay. A plan doesn't renew by itself: we remind you before it ends, and when it ends without a new payment your account returns to Free, with nothing paused, and Free's limits apply from then on; chats and memories past Free's limits are kept for 30 days after the plan ends, then deleted unless you pay again. A larger plan starts when its payment lands, and the unused part of your current paid plan is credited against its price. A smaller plan, or the same plan again, starts when your current one ends. Payments are not refunded, in full or in part, other than that credit."
     ],
     [
       "Plans and limits",
@@ -82,7 +78,7 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Using bluechip fairly",
-      "Don't use bluechip to break the law, to attack it or other people's accounts, or to take more test money than paper money gives each account. We may limit or close access that does."
+      "Don't use bluechip to break the law, to attack it or other people's accounts. We may limit or close access that does."
     ],
     [
       "Availability and changes",
@@ -104,14 +100,10 @@ export const PRIVACY: LegalDocument = {
   path: "/legal/privacy",
   description:
     "What bluechip keeps about you, why, who else sees it and for how long. bluechip never asks for your name, email or phone number.",
-  updated: "2026-11-30",
+  updated: "2026-12-04",
   intro:
     "What bluechip keeps about you, why, and who else sees it. bluechip never asks for your email or phone number, shows no ads and never sells your data.",
   sections: [
-    [
-      "Paper money and real money",
-      "bluechip runs in two places: paper money at paper.bluechip.markets, with test dollars on Base Sepolia, and bluechip at bluechip.markets, with real USDC on Base. This policy covers both. Each keeps its own accounts and data, and nothing moves between them."
-    ],
     [
       "Your account",
       "When you sign up we keep your passkey's public key, a label for where it lives (such as iCloud Keychain on Mac) and whether it syncs to your other devices, your smart account's address, your answer to whether you are a US citizen or resident, and your time zone. A name is optional and only used to greet you. We never see your Face ID, your fingerprint or the private part of your passkey: they stay on your device."
@@ -126,7 +118,7 @@ export const PRIVACY: LegalDocument = {
     ],
     [
       "What is public on Base",
-      "Your account lives on Base (Base Sepolia for paper money), a public network. Your address, its balances and every trade, transfer and change to its passkeys or agents can be seen by anyone who knows the address, for good. That is how public blockchains work, and it is not something bluechip can hide or delete."
+      "Your account lives on Base, a public network. Your address, its balances and every trade, transfer and change to its passkeys or agents can be seen by anyone who knows the address, for good. That is how public blockchains work, and it is not something bluechip can hide or delete."
     ],
     [
       "The assistant and memory",
@@ -142,7 +134,7 @@ export const PRIVACY: LegalDocument = {
     ],
     [
       "Session replays and errors",
-      "Some sessions are recorded as replays, so we can see why something went wrong: a share of all sessions, and any session with an error. Replays never record what you type or what the app sends and receives. They hide every piece of text on the screen, on bluechip and on paper money alike, so your balances, holdings and chats don't appear. PostHog also records errors in the app, how fast pages load and where people click."
+      "Some sessions are recorded as replays, so we can see why something went wrong: a share of all sessions, and any session with an error. Replays never record what you type or what the app sends and receives. They hide every piece of text on the screen, on every page, so your balances, holdings and chats don't appear. PostHog also records errors in the app, how fast pages load and where people click."
     ],
     [
       "The assistant's usage",
@@ -154,7 +146,7 @@ export const PRIVACY: LegalDocument = {
     ],
     [
       "Only where it counts",
-      "Product analytics and telemetry run only on paper money and on bluechip. Both go through bluechip's own server first, so the app talks only to bluechip. A browser that asks sites not to track it sends no analytics from the app."
+      "Product analytics and telemetry run only on bluechip itself, never in development. Both go through bluechip's own server first, so the app talks only to bluechip. A browser that asks sites not to track it sends no analytics from the app."
     ],
     [
       "Who else sees it",
@@ -192,17 +184,13 @@ export const RISK: LegalDocument = {
   path: "/legal/risk",
   description:
     "The risks of investing in tokenized US stocks on Base with AI agents: prices, pools, smart contracts and outages. Read this before you add cash.",
-  updated: "2026-11-30",
+  updated: "2026-12-04",
   intro:
     "Investing can lose money, and doing it onchain with software agents adds risks of its own. Read this before you add cash.",
   sections: [
     [
       "You can lose money",
       "Stock prices go down as well as up. You can lose some or all of what you put in. Nothing on bluechip is a promise of returns, and nothing bluechip, its assistant or its agents say is investment advice."
-    ],
-    [
-      "Paper money isn't the real thing",
-      "On paper money the dollars and stocks are test tokens with no value, its prices come from bluechip's own feeds and its trades from bluechip's test exchange. How an agent does there says little about how it would do with real money."
     ],
     [
       "A tokenized stock is not the share",
@@ -214,7 +202,7 @@ export const RISK: LegalDocument = {
     ],
     [
       "Prices and market hours",
-      "Reference prices come from Chainlink and move from Sunday evening to Friday evening, New York time. On weekends and holidays they hold the last price while the pools keep trading, so the price you trade at can differ from the reference. A feed can also be late or wrong. On paper money, bluechip writes the prices itself from Alpaca's market data."
+      "Reference prices come from Chainlink and move from Sunday evening to Friday evening, New York time. On weekends and holidays they hold the last price while the pools keep trading, so the price you trade at can differ from the reference. A feed can also be late or wrong."
     ],
     [
       "Trading onchain",
