@@ -907,7 +907,13 @@ in its lock's operation (`listOnErc8004`) or on its own, at a registration URI f
 (`registrationUriOf`, served by `GET /api/public/erc8004/:seed`, built from the name and the chain); its id is found
 in the `Registered` log and kept on its name (`bluechip.erc8004`) with ENSIP-25's record
 (`agent-registration[<ERC-7930 registry>][<id>]`, only while public). A token can't be burnt: a private, removed or
-expired agent's file says it's inactive. Its feedback is read from the Reputation Registry for its profile.
+expired agent's file says it's inactive. Its feedback is read from the Reputation Registry for its profile. An
+account may make a public profile (`AccountProfiles`, `/u/<handle>`, off by default): records on its name
+(`bluechip.profile`, a bio in `description` checked by `bioProblem`, `bluechip.allocation` to show what it holds in
+whole percents with `allocationOf`, never dollars), read by anyone (`GET /api/public/profiles/:handle`, cached a
+minute) with its public agents; admins clear a bio or delete a name with a reason (`POST /api/admin/users/:id/name`).
+Link previews for `/u/*` and `/agent/*` come from the server (`ShareRoutes`: `/share/u/<handle>`,
+`/share/agent/<label>`, the card `/og/<seed>.png`), where the web's Caddy sends link-unfurling bots.
 
 ### Notifications
 
@@ -1157,7 +1163,8 @@ chain id against it, refuses to run as the migration user, and serves no OpenAPI
   Dokploy's Environment tab takes them: `deploy/.env.paper`, `deploy/.env.production`
   (`DATABASE_URL` there is a placeholder for the database's internal URL). The workstation's commands read the same
   files (`contracts deploy`, `axiom apply`, `posthog apply`, the web's `--mode paper` and production builds).
-- **Origins.** Caddy (`apps/web/Caddyfile`) proxies nothing. The browser calls the server's domain (`VITE_API_URL`,
+- **Origins.** Caddy (`apps/web/Caddyfile`) proxies nothing but link-unfurling bots' requests for profiles (to the
+  server's `/share/*`). The browser calls the server's domain (`VITE_API_URL`,
   `apps/web/src/lib/api/origin.ts`) with credentials; the server allows CORS and writes from `PUBLIC_ORIGIN` only
   (`platform/http/Cors.ts`, `OriginCheck.ts`), and Telegram's webhook goes to `API_ORIGIN`. Development, the browser
   suite and preview mode leave `VITE_API_URL` empty: the server's paths stay on the page's origin through Vite's

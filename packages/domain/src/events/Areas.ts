@@ -63,6 +63,9 @@ const AREAS: Readonly<Record<EventType, ReadonlyArray<Area>>> = {
   NameChanged: ["account"],
   NameReleased: ["account"],
   PrimaryNameSet: ["account"],
+  ProfilePublished: ["account"],
+  ProfileUpdated: ["account"],
+  ProfileHidden: ["account"],
   // Nothing on a user's screens shows it.
   FeedbackGiven: [],
   DepositReceived: ["portfolio"],

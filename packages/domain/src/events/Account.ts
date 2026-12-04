@@ -35,5 +35,9 @@ export const AccountEvents = {
   NameChanged: { from: Schema.String, to: Schema.String },
   NameReleased: { name: Schema.String },
   /** The account's name set as its primary name on Base, once its operation landed. */
-  PrimaryNameSet: { name: Schema.String, userOpHash: Schema.String }
+  PrimaryNameSet: { name: Schema.String, userOpHash: Schema.String },
+  /** The account's public profile made public, changed (its bio or what it shows) or hidden again. */
+  ProfilePublished: { name: Schema.String },
+  ProfileUpdated: { name: Schema.String },
+  ProfileHidden: { name: Schema.String }
 }

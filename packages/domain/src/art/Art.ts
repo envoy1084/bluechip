@@ -214,3 +214,33 @@ export const agentArtSeed = (account: string, lane: number): string => `${accoun
  * @since 0.0.0
  */
 export const isArtSeed = (seed: string): boolean => /^0x[0-9a-f]{40}(-\d{1,9})?$/.test(seed)
+
+/**
+ * The card a shared link shows (1200 by 630, as link previews take): the header behind, its butterfly in the middle on
+ * a rounded tile.
+ *
+ * **Example** (A card)
+ *
+ * ```ts import.meta.vitest
+ * import { shareCardSvg } from "@bluechip/domain/art/Art"
+ *
+ * shareCardSvg("0x5e1f0000000000000000000000000000000b1c4f").includes('width="1200"') // => true
+ * ```
+ *
+ * @stability unstable
+ * @category art
+ * @since 0.0.0
+ */
+export const shareCardSvg = (seed: string): string => {
+  const width = 1200, height = 630, tile = 300
+  const fit = (svg: string, attributes: string) =>
+    svg.replace(/ width="\d+" height="\d+"/, "").replace("<svg ", `<svg ${attributes} `)
+  const x = (width - tile) / 2, y = (height - tile) / 2
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
+    fit(headerSvg(seed), `x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice"`) +
+    `<defs><clipPath id="card-tile"><rect x="${x}" y="${y}" width="${tile}" height="${tile}" rx="72"/></clipPath>` +
+    `</defs><rect x="${x - 6}" y="${y - 6}" width="${tile + 12}" height="${tile + 12}" rx="78" fill="#ffffff"/>` +
+    `<g clip-path="url(#card-tile)">${
+      fit(avatarSvg(seed), `x="${x}" y="${y}" width="${tile}" height="${tile}"`)
+    }</g></svg>`
+}

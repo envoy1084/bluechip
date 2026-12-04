@@ -12,6 +12,7 @@ import { Address, AgentId, RequestId, SigningRequestId } from "../Ids.ts"
 import { AgentNameInfo } from "../names/AgentName.ts"
 import { ListingRequest } from "../names/Erc8004.ts"
 import { AccountName, HandleCheck, NameRefused, PrimaryNameRequest, PrimaryNameStatus } from "../names/Name.ts"
+import { ProfileRefused, ProfileSettings } from "../names/Profile.ts"
 import { Recipient } from "../names/Recipient.ts"
 import { CopyPreview } from "../policies/Copy.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
@@ -113,5 +114,21 @@ export class NamesApi extends HttpApiGroup.make("names").add(
     payload: Schema.Struct({ credential: AuthenticationCredential }),
     success: Schema.Void,
     error: [NotFound, SignatureRejected, Unavailable]
+  }),
+  HttpApiEndpoint.get("profile", "/names/profile", {
+    /** Your public profile's settings (off, with no bio, without a name). */
+    success: ProfileSettings,
+    error: Unavailable
+  }),
+  HttpApiEndpoint.post("setProfile", "/names/profile", {
+    payload: Schema.Struct({
+      requestId: RequestId,
+      public: Schema.Boolean,
+      bio: Schema.NullOr(Schema.String),
+      allocation: Schema.Boolean
+    }),
+    success: ProfileSettings,
+    /** `ProfileRefused`: the bio breaks a rule, or there's no name to carry the profile. */
+    error: [ProfileRefused, Unavailable]
   })
 ).middleware(Authentication) {}

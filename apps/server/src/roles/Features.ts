@@ -72,6 +72,7 @@ import { Memories } from "../modules/memory/Memories.ts"
 import { MemoryExtractor } from "../modules/memory/MemoryExtractor.ts"
 import { Recall } from "../modules/memory/Recall.ts"
 import { RecallIndex } from "../modules/memory/RecallIndex.ts"
+import { AccountProfiles } from "../modules/names/AccountProfiles.ts"
 import { AgentNames } from "../modules/names/AgentNames.ts"
 import { EnsLookup } from "../modules/names/EnsLookup.ts"
 import { EnsNames } from "../modules/names/EnsNames.ts"
@@ -151,6 +152,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
   Layer.provideMerge(Layer.mergeAll(Cards.layer, Budgets.layer)),
   Layer.provideMerge(Layer.mergeAll(Intents.layer, Memories.layer, Automations.layer, RecoveryKeys.layer, Drift.layer)),
   Layer.provideMerge(Layer.mergeAll(Recoveries.layer, AgentUpgrades.layer, PrimaryNames.layer, Erc8004Listings.layer)),
+  Layer.provideMerge(AccountProfiles.layer),
   Layer.provideMerge(
     Layer.mergeAll(
       Trades.layer,

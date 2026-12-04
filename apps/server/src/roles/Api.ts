@@ -34,6 +34,7 @@ import { IntentsHandlers } from "../modules/intents/http.ts"
 import { MarketHandlers } from "../modules/market/http.ts"
 import { ArtRoutes } from "../modules/names/ArtRoutes.ts"
 import { NamesHandlers, PublicHandlers } from "../modules/names/http.ts"
+import { ShareRoutes } from "../modules/names/ShareRoutes.ts"
 import { NotificationsHandlers } from "../modules/notifications/http.ts"
 import { PerformanceHandlers } from "../modules/performance/http.ts"
 import { PlansHandlers } from "../modules/plans/http.ts"
@@ -124,6 +125,7 @@ export const ApiRoutes = Layer.mergeAll(
   Endpoints,
   TelemetryProxyRoutes,
   ArtRoutes,
+  ShareRoutes,
   ChatLive,
   RequestIdMiddleware,
   CorsMiddleware,

@@ -18,6 +18,7 @@ import {
   NameRefused,
   nextChangeAt
 } from "@bluechip/domain/names/Name"
+import { ProfileRecords } from "@bluechip/domain/names/Profile"
 import { eq, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -48,8 +49,11 @@ export class Names extends Context.Service<Names, {
   readonly mine: (userId: UserId) => Effect.Effect<AccountName | null, Unavailable>
   /** Claims `input` for the user, deleting the name they had; claiming the name they have changes nothing. */
   readonly claim: (userId: UserId, input: string) => Effect.Effect<AccountName, NameRefused | Unavailable>
-  /** Deletes the user's name, which anyone may claim after. */
-  readonly release: (userId: UserId) => Effect.Effect<void, NotFound | Unavailable>
+  /** Deletes the user's name, which anyone may claim after; `by` an admin, with their reason. */
+  readonly release: (
+    userId: UserId,
+    by?: { readonly adminId: string; readonly reason: string }
+  ) => Effect.Effect<void, NotFound | Unavailable>
 }>()("@bluechip/server/Names") {
   static readonly layer = Layer.effect(
     Names,
@@ -93,6 +97,20 @@ export class Names extends Context.Service<Names, {
         registry.ownedBy(address).pipe(
           Effect.map((records) => records.find((record) => record.texts[NameRecords.kind] === "account"))
         )
+
+      // A changed name keeps its public profile: its records, with its page's address at the new handle.
+      const profileCarried = (current: NameRecord | undefined, handle: string): Record<string, string> => {
+        if (current === undefined) return {}
+        const kept = Object.fromEntries(
+          [ProfileRecords.profile, ProfileRecords.allocation, ProfileRecords.description].flatMap((key) => {
+            const value = current.texts[key]
+            return value === undefined ? [] : [[key, value]]
+          })
+        )
+        return kept[ProfileRecords.profile] === "1" ?
+          { ...kept, [ProfileRecords.url]: `${config.publicOrigin}/u/${handle}` } :
+          kept
+      }
 
       // Holds `handle` for the rest of the transaction, across every runner, so two claims of it never interleave.
       const lockHandle = (tx: Transaction, handle: string) =>
@@ -165,7 +183,8 @@ export class Names extends Context.Service<Names, {
                 [NameRecords.kind]: "account",
                 [NameRecords.changedAt]: DateTime.formatIso(now),
                 avatar: `${config.apiOrigin}/art/butterfly/${accountArtSeed(address)}.png`,
-                header: `${config.apiOrigin}/art/header/${accountArtSeed(address)}.png`
+                header: `${config.apiOrigin}/art/header/${accountArtSeed(address)}.png`,
+                ...profileCarried(current, handle)
               },
               owner: address
             })
@@ -204,7 +223,10 @@ export class Names extends Context.Service<Names, {
         return outcome.name
       })
 
-      const release = Effect.fn("Names.release")(function*(userId: UserId) {
+      const release = Effect.fn("Names.release")(function*(
+        userId: UserId,
+        by?: { readonly adminId: string; readonly reason: string }
+      ) {
         const address = yield* addressOf(userId)
         const released = yield* db.transaction((tx) =>
           Effect.gen(function*() {
@@ -216,12 +238,13 @@ export class Names extends Context.Service<Names, {
             const name = `${current.label}.${NAME_PARENT}`
             yield* audit.record(tx, {
               userId,
-              actor: "user",
-              via: "web",
+              ...(by === undefined ?
+                { actor: "user", via: "web" } :
+                { actor: "admin", actorId: by.adminId, via: "admin", reason: by.reason }),
               action: "name.release",
               target: { type: "name", id: name },
               outcome: "allowed",
-              summary: `Released ${name}`
+              summary: by === undefined ? `Released ${name}` : `Removed ${name}`
             })
             yield* events.append(tx, { _tag: "NameReleased", name }, { userId, account: address })
             return name
@@ -229,7 +252,9 @@ export class Names extends Context.Service<Names, {
         ).pipe(Effect.catchTag("SqlError", Effect.die))
         yield* events.wake
         yield* forget(userId)
-        yield* analytics.capture(userId, { _tag: "name_released" }, { id: released, at: yield* DateTime.now })
+        if (by === undefined) {
+          yield* analytics.capture(userId, { _tag: "name_released" }, { id: released, at: yield* DateTime.now })
+        }
       })
 
       return Names.of({ check, suggest, mine, claim, release })

@@ -10,7 +10,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as Schema from "effect/Schema"
 import { AuditEntry } from "../audit/Audit.ts"
 import { AdminAuthentication } from "../Auth.ts"
-import { Conflict, Forbidden, NotFound } from "../Errors.ts"
+import { Conflict, Forbidden, NotFound, Unavailable } from "../Errors.ts"
 import { Feedback, FeedbackSource, FeedbackStatus } from "../feedback/Feedback.ts"
 import { Address, FeedbackId, OverrideId, RequestId, UserId } from "../Ids.ts"
 import { StockSymbol } from "../market/Market.ts"
@@ -104,6 +104,14 @@ export class AdminApi extends HttpApiGroup.make("admin").add(
     }),
     success: Assignment,
     error: [NotFound, Forbidden, Conflict]
+  }),
+  HttpApiEndpoint.post("moderateName", "/admin/users/:id/name", {
+    params: { id: UserId },
+    /** `bio`: clears its public profile's bio; `name`: deletes the name, which anyone may claim after. */
+    payload: Schema.Struct({ requestId: RequestId, remove: Schema.Literals(["bio", "name"]), reason: AdminReason }),
+    success: Schema.Void,
+    /** `NotFound`: no such user, or no name. `Forbidden`: support may only view. */
+    error: [NotFound, Forbidden, Unavailable]
   }),
   HttpApiEndpoint.get("switches", "/admin/switches", {
     success: Schema.Array(Switch)

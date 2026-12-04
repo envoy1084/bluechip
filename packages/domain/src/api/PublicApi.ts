@@ -1,6 +1,6 @@
 /**
- * What anyone may read without signing in: an agent's public profile, checked against Base, and a public agent's
- * rules.
+ * What anyone may read without signing in: an account's public profile, an agent's public profile, checked against
+ * Base, and a public agent's rules.
  *
  * @since 0.0.0
  */
@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema"
 import { NotFound, Unavailable } from "../Errors.ts"
 import { AgentProfile } from "../names/AgentName.ts"
 import { RegistrationFile } from "../names/Erc8004.ts"
+import { AccountProfile } from "../names/Profile.ts"
 import { AgentSpec } from "../policies/AgentSpec.ts"
 
 /**
@@ -18,6 +19,13 @@ import { AgentSpec } from "../policies/AgentSpec.ts"
  * @since 0.0.0
  */
 export class PublicApi extends HttpApiGroup.make("public").add(
+  HttpApiEndpoint.get("accountProfile", "/public/profiles/:handle", {
+    /** The account's handle under bchip.eth: `alice`. */
+    params: { handle: Schema.String },
+    success: AccountProfile,
+    /** `NotFound`: no such name, or its profile isn't public. */
+    error: [NotFound, Unavailable]
+  }),
   HttpApiEndpoint.get("agentProfile", "/public/agents/:label", {
     /** The agent's label under bchip.eth: `momentum.alice`. */
     params: { label: Schema.String },

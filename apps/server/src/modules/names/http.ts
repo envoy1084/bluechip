@@ -1,7 +1,9 @@
 import { BluechipApi } from "@bluechip/domain/Api"
 import { CurrentUser } from "@bluechip/domain/Auth"
+import { ProfileSettings } from "@bluechip/domain/names/Profile"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import { AccountProfiles } from "./AccountProfiles.ts"
 import { AgentNames } from "./AgentNames.ts"
 import { EnsNames } from "./EnsNames.ts"
 import { Erc8004Listings } from "./Erc8004Listings.ts"
@@ -18,6 +20,7 @@ export const NamesHandlers = HttpApiBuilder.group(
     const ens = yield* EnsNames
     const agentNames = yield* AgentNames
     const listings = yield* Erc8004Listings
+    const profiles = yield* AccountProfiles
 
     return handlers.handleAll({
       check: ({ query }) => names.check(query.handle),
@@ -40,20 +43,24 @@ export const NamesHandlers = HttpApiBuilder.group(
       primary: () => CurrentUser.use((user) => primaryNames.status(user).pipe(Effect.map((status) => ({ status })))),
       preparePrimary: ({ payload }) => CurrentUser.use((user) => primaryNames.prepare(user, payload.requestId)),
       confirmPrimary: ({ params, payload }) =>
-        CurrentUser.use((user) => primaryNames.confirm(user, params.id, payload.credential))
+        CurrentUser.use((user) => primaryNames.confirm(user, params.id, payload.credential)),
+      profile: () => CurrentUser.use((user) => profiles.settings(user.id)),
+      setProfile: ({ payload }) => CurrentUser.use((user) => profiles.set(user.id, new ProfileSettings(payload)))
     })
   })
 )
 
-// What anyone may read without signing in: an agent's public profile.
+// What anyone may read without signing in: an account's and an agent's public profiles.
 export const PublicHandlers = HttpApiBuilder.group(
   BluechipApi,
   "public",
   Effect.fn(function*(handlers) {
     const agentNames = yield* AgentNames
     const listings = yield* Erc8004Listings
+    const profiles = yield* AccountProfiles
 
     return handlers.handleAll({
+      accountProfile: ({ params }) => profiles.profile(params.handle),
       agentProfile: ({ params }) => agentNames.profile(params.label),
       agentSpec: ({ params }) => agentNames.spec(params.label),
       erc8004Registration: ({ params }) => listings.registrationFile(params.seed)
