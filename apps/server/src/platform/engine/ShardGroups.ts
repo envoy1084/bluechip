@@ -10,9 +10,10 @@ export type ShardGroup = typeof SHARD_GROUPS[number]
 
 /**
  * Shards per group, fixed for life: an entity's shard is `hash(entityId) % SHARDS_PER_GROUP`, so changing it remaps
- * every entity. Set high before the first deployment with more than one runner.
+ * every entity (only with no message pending in the engine). It caps how many runners share a group, and every runner
+ * rewrites a lock row per shard it holds every 10 s, so it stays no larger than the runners it will ever need.
  */
-export const SHARDS_PER_GROUP = 2048
+export const SHARDS_PER_GROUP = 256
 
 /**
  * The annotation putting an entity or a workflow in `group`, for `.annotate(...inGroup("trading"))`.

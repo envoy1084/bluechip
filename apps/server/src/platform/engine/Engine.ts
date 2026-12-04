@@ -100,7 +100,7 @@ export const engineLayer = (options: {
     assignedShardGroups: shardGroupsOf(options.role),
     preemptiveShutdown: true,
     // Shard locks are rows in the locks table, expiring after 35 s, not advisory locks: Effect takes every shard's
-    // advisory lock in one `SELECT`, and Postgres caps a select list at 1,664 entries, under one group's 2,048 shards.
+    // advisory lock in one `SELECT`, which Postgres caps at 1,664 entries; rows leave `SHARDS_PER_GROUP` free to grow.
     shardLockDisableAdvisory: true,
     // A message sent before this runner holds its shards (just after a start) waits for the next poll: keep that
     // to a second rather than Effect's default 10, since a trade may be waiting behind it.

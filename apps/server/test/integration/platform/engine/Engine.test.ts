@@ -33,7 +33,7 @@ const start = Effect.fnUntraced(function*<A, E>(layer: Layer.Layer<A, E>) {
 })
 
 describe("engineLayer", () => {
-  it.live("a runner takes a whole group of the deployment's 2,048 shards", () =>
+  it.live("a runner takes a whole group of the deployment's 256 shards", () =>
     Effect.gen(function*() {
       const prefix = `cluster_t${crypto.randomUUID().slice(0, 8)}`
       yield* Layer.build(dropEngineTables(prefix))
