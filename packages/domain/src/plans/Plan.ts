@@ -85,6 +85,34 @@ export const PRO_PLAN = planFrom("pro")
 export const PLANS: ReadonlyArray<Plan> = [FREE_PLAN, PLUS_PLAN, PRO_PLAN]
 
 /**
+ * How long what a paid plan kept (chats past Free's retention, memories past Free's count) is kept after it ends, so
+ * paying again within it loses nothing.
+ *
+ * @stability unstable
+ * @category constants
+ * @since 0.0.0
+ */
+export const KEEP_GRACE_DAYS = 30
+
+/**
+ * When what a plan ending at `until` kept starts to go: its end plus {@link KEEP_GRACE_DAYS}.
+ *
+ * **Example** (Plus ends on 22 Dec)
+ *
+ * ```ts import.meta.vitest
+ * import { keptUntil } from "@bluechip/domain/plans/Plan"
+ * import * as DateTime from "effect/DateTime"
+ *
+ * DateTime.formatIso(keptUntil(DateTime.makeUnsafe("2026-12-22T10:00:00Z"))) // => "2027-01-21T10:00:00.000Z"
+ * ```
+ *
+ * @stability unstable
+ * @category grace
+ * @since 0.0.0
+ */
+export const keptUntil = (until: DateTime.Utc): DateTime.Utc => DateTime.add(until, { days: KEEP_GRACE_DAYS })
+
+/**
  * Why a user is on a plan: everyone starts on the default, an admin moved them, or (later) they paid.
  *
  * @stability unstable

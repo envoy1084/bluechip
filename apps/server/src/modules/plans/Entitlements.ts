@@ -9,9 +9,18 @@ import type { DomainEvent } from "@bluechip/domain/events/Catalog"
 import type { UserId } from "@bluechip/domain/Ids"
 import { type EntitlementKey, entitlementOf, type EntitlementValue } from "@bluechip/domain/plans/Entitlements"
 import { type Meter, METERS, MeterUsage } from "@bluechip/domain/plans/Meters"
-import { FREE_PLAN, Override, periodOf, type Plan, PLANS, resetsAt, resolve } from "@bluechip/domain/plans/Plan"
+import {
+  FREE_PLAN,
+  KEEP_GRACE_DAYS,
+  Override,
+  periodOf,
+  type Plan,
+  PLANS,
+  resetsAt,
+  resolve
+} from "@bluechip/domain/plans/Plan"
 import { PlanUsage } from "@bluechip/domain/plans/Usage"
-import { and, desc, eq, isNull, lte, sql } from "drizzle-orm"
+import { and, desc, eq, gt, isNull, lte, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
@@ -62,6 +71,11 @@ export class Entitlements extends Context.Service<Entitlements, {
   readonly resolve: (userId: UserId) => Effect.Effect<Resolution>
   /** A number-valued entitlement's limit for the user (a count, a meter's, a duration's). */
   readonly limitOf: (userId: UserId, key: EntitlementKey) => Effect.Effect<number>
+  /**
+   * What the user keeps under a limit that deletes (chat retention, memories): the larger of the plan in force's and
+   * every plan that ended within `KEEP_GRACE_DAYS`, so paying again within the grace loses nothing.
+   */
+  readonly keptLimitOf: (userId: UserId, key: EntitlementKey) => Effect.Effect<number>
   /** bluechip's fee on the user's trades, in basis points: the plan's rate, never over the catalog's maximum. */
   readonly feeBps: (userId: UserId) => Effect.Effect<number>
   /** Refuses with `LimitReached` when `using` (the count now, before creating one more) is at the limit. */
@@ -110,7 +124,7 @@ export class Entitlements extends Context.Service<Entitlements, {
         const [assigned] = yield* db.select().from(userPlans)
           .where(and(eq(userPlans.userId, userId as `user_${string}`), lte(userPlans.from, now)))
           .orderBy(desc(userPlans.from)).limit(1).pipe(Effect.orDie)
-        // A plan past its `until` has lapsed: back to free, with nothing deleted or paused.
+        // A plan past its `until` has lapsed: back to free, pausing nothing (`keptLimitOf` holds what it kept a while).
         const inForce = assigned !== undefined &&
           (assigned.until === null || DateTime.isGreaterThan(assigned.until, now))
         const plan = inForce ? planOf(assigned.plan, assigned.version) : FREE_PLAN
@@ -146,6 +160,20 @@ export class Entitlements extends Context.Service<Entitlements, {
       const limitOf = Effect.fnUntraced(function*(userId: UserId, key: EntitlementKey) {
         const value = (yield* resolveUser(userId)).entitlements[key]
         return typeof value === "number" ? value : Number.POSITIVE_INFINITY
+      })
+
+      const keptLimitOf = Effect.fn("Entitlements.keptLimitOf")(function*(userId: UserId, key: EntitlementKey) {
+        const now = yield* DateTime.now
+        const lapsed = yield* db.select({ plan: userPlans.plan, version: userPlans.version }).from(userPlans)
+          .where(and(
+            eq(userPlans.userId, userId as `user_${string}`),
+            gt(userPlans.until, DateTime.subtract(now, { days: KEEP_GRACE_DAYS })),
+            lte(userPlans.until, now)
+          )).pipe(Effect.orDie)
+
+        const kept = lapsed.map((row) => planOf(row.plan, row.version).entitlements[key])
+          .filter((value): value is number => typeof value === "number")
+        return Math.max(yield* limitOf(userId, key), ...kept)
       })
 
       // A refusal is told once: the event log (the plan area refreshes), its metric and analytics event, and the
@@ -291,6 +319,7 @@ export class Entitlements extends Context.Service<Entitlements, {
       return Entitlements.of({
         resolve: resolveUser,
         limitOf,
+        keptLimitOf,
         feeBps,
         check,
         checkAtLeast,

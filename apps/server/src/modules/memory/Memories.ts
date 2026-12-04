@@ -207,8 +207,9 @@ export class Memories extends Context.Service<Memories, {
       }) {
         const now = yield* DateTime.now
 
-        // At the plan's most memories, the oldest least-used goes to make room.
-        const limit = yield* entitlements.limitOf(owner.id, "memory.maxItems")
+        // At the plan's most memories, the oldest least-used goes to make room; a paid plan that ended lately still
+        // keeps its count, so paying again within the grace loses none.
+        const limit = yield* entitlements.keptLimitOf(owner.id, "memory.maxItems")
         const [held] = yield* db.select({ n: count() }).from(memories)
           .where(eq(memories.userId, owner.id as `user_${string}`)).pipe(Effect.orDie)
         const over = (held?.n ?? 0) - limit + 1

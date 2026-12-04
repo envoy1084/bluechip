@@ -131,7 +131,8 @@ export class History extends Context.Service<History, {
         ))
         let forgotten = 0
         for (const { userId } of oldest) {
-          const days = yield* entitlements.limitOf(userId as UserId, "history.chatRetentionDays")
+          // A paid plan that ended lately still keeps its chats, so paying again within the grace loses none.
+          const days = yield* entitlements.keptLimitOf(userId as UserId, "history.chatRetentionDays")
           if (!Number.isFinite(days)) continue
           const deleted = yield* db.delete(conversations).where(and(
             eq(conversations.userId, userId),

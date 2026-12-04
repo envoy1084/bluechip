@@ -1,6 +1,6 @@
 import { ENTITLEMENTS } from "@bluechip/domain/plans/Entitlements"
 import { METERS } from "@bluechip/domain/plans/Meters"
-import { FREE_PLAN, periodOf, resetsAt, resolve } from "@bluechip/domain/plans/Plan"
+import { FREE_PLAN, keptUntil, periodOf, resetsAt, resolve } from "@bluechip/domain/plans/Plan"
 import { assert, describe, it } from "@effect/vitest"
 import * as DateTime from "effect/DateTime"
 
@@ -64,5 +64,14 @@ describe("resetsAt", () => {
 describe("periodOf", () => {
   it("is the UTC day or month", () => {
     assert.deepStrictEqual([periodOf("day", now), periodOf("month", now)], ["2026-11-30", "2026-11"])
+  })
+})
+
+describe("keptUntil", () => {
+  it("is 30 days after the plan ends", () => {
+    assert.strictEqual(
+      DateTime.formatIso(keptUntil(DateTime.makeUnsafe("2026-12-22T10:00:00Z"))),
+      "2027-01-21T10:00:00.000Z"
+    )
   })
 })

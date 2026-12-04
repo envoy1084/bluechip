@@ -8,7 +8,7 @@ import { gunzipSync } from "node:zlib"
 import { typeid } from "typeid-js"
 import { conversations } from "../../src/modules/assistant/tables.ts"
 import { archiveKey, History } from "../../src/modules/history/History.ts"
-import { usageEvents } from "../../src/modules/plans/tables.ts"
+import { usageEvents, userPlans } from "../../src/modules/plans/tables.ts"
 import { Database } from "../../src/platform/db/Database.ts"
 import { ObjectStorage } from "../../src/platform/storage/ObjectStorage.ts"
 import { TestServer } from "../utils/TestServer.ts"
@@ -96,6 +96,71 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_history"))
           .where(eq(conversations.userId, user.id as `user_${string}`))
 
         assert.deepStrictEqual([forgotten, kept.map((row) => row.id)], [1, [recent]])
+      }))
+    it.effect("Pro ended 10 days ago: a conversation untouched 91 days stays, within the grace", () =>
+      Effect.gen(function*() {
+        const db = yield* Database
+        const user = yield* (yield* TestUsers).make
+        const now = yield* DateTime.now
+        yield* db.insert(userPlans).values({
+          id: crypto.randomUUID(),
+          userId: user.id as `user_${string}`,
+          plan: "pro",
+          version: 1,
+          source: "billing",
+          reason: null,
+          from: DateTime.subtract(now, { days: 40 }),
+          until: DateTime.subtract(now, { days: 10 })
+        })
+        const old = typeid("conversation").toString() as `conversation_${string}`
+        const at = DateTime.subtract(now, { days: 91 })
+        yield* db.insert(conversations).values({
+          id: old,
+          userId: user.id as `user_${string}`,
+          agentId: null,
+          surface: "web",
+          title: null,
+          createdAt: at,
+          updatedAt: at,
+          archivedAt: null
+        })
+
+        const forgotten = yield* (yield* History).forgetChats(now, { userId: user.id })
+
+        assert.strictEqual(forgotten, 0)
+      }))
+
+    it.effect("Pro ended 31 days ago, past the grace: a conversation untouched 91 days goes", () =>
+      Effect.gen(function*() {
+        const db = yield* Database
+        const user = yield* (yield* TestUsers).make
+        const now = yield* DateTime.now
+        yield* db.insert(userPlans).values({
+          id: crypto.randomUUID(),
+          userId: user.id as `user_${string}`,
+          plan: "pro",
+          version: 1,
+          source: "billing",
+          reason: null,
+          from: DateTime.subtract(now, { days: 61 }),
+          until: DateTime.subtract(now, { days: 31 })
+        })
+        const old = typeid("conversation").toString() as `conversation_${string}`
+        const at = DateTime.subtract(now, { days: 91 })
+        yield* db.insert(conversations).values({
+          id: old,
+          userId: user.id as `user_${string}`,
+          agentId: null,
+          surface: "web",
+          title: null,
+          createdAt: at,
+          updatedAt: at,
+          archivedAt: null
+        })
+
+        const forgotten = yield* (yield* History).forgetChats(now, { userId: user.id })
+
+        assert.strictEqual(forgotten, 1)
       }))
   })
 })
