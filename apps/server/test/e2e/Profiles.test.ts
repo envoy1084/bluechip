@@ -163,7 +163,7 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_profiles")
 
         assert.include(page, `<meta property="og:title" content="${handle}.bchip.eth on bluechip">`)
         assert.include(page, `<meta property="og:description" content="Long-term, mostly chips.">`)
-        assert.include(page, `/og/${accountArtSeed(user.account)}.png`)
+        assert.include(page, `/og/u/${handle}.png`)
         assert.match(page, new RegExp(`http-equiv="refresh" content="0; url=[^"]*/u/${handle}"`))
       }))
 
@@ -178,17 +178,48 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_profiles")
       }))
   })
 
-  describe("GET /og/:seed.png", () => {
-    it.effect("a seed: a PNG", () =>
+  describe("GET /og/u/:handle.png", () => {
+    it.effect("a public profile: its card, a PNG", () =>
       Effect.gen(function*() {
-        const response = yield* HttpClient.get("/og/0x5e1f0000000000000000000000000000000b1c4f.png")
+        const { handle, user } = yield* named
+        yield* user.client.names.setProfile(settings("Long-term, mostly chips."))
+
+        const response = yield* HttpClient.get(`/og/u/${handle}.png`)
 
         assert.deepStrictEqual([response.status, response.headers["content-type"]], [200, "image/png"])
       }))
 
-    it.effect("not a seed: 404", () =>
+    it.effect("a profile that isn't public: 404", () =>
       Effect.gen(function*() {
-        const response = yield* HttpClient.get("/og/not-a-seed.png")
+        const { handle } = yield* named
+
+        const response = yield* HttpClient.get(`/og/u/${handle}.png`)
+
+        assert.strictEqual(response.status, 404)
+      }))
+  })
+
+  describe("GET /art/ens/:name", () => {
+    it.effect("a bluechip name: its butterfly, the PNG its avatar record names", () =>
+      Effect.gen(function*() {
+        const { handle } = yield* named
+
+        // The test client follows the redirect to the art route on the same server.
+        const response = yield* HttpClient.get(`/art/ens/${handle}.bchip.eth`)
+
+        assert.deepStrictEqual([response.status, response.headers["content-type"]], [200, "image/png"])
+      }))
+
+    it.effect("a bluechip name nobody has: 404", () =>
+      Effect.gen(function*() {
+        const response = yield* HttpClient.get(`/art/ens/nobody${crypto.randomUUID().slice(0, 8)}.bchip.eth`)
+
+        assert.strictEqual(response.status, 404)
+      }))
+
+    it.effect("not a name: 404", () =>
+      Effect.gen(function*() {
+        const response = yield* HttpClient.get("/art/ens/a b")
 
         assert.strictEqual(response.status, 404)
       }))

@@ -8,6 +8,7 @@ import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { agentTermsReads } from "@bluechip/chain/ens/AgentTerms"
 import { erc8004Abi } from "@bluechip/chain/ens/Erc8004"
+import { checkHandle } from "@bluechip/chain/ens/Handle"
 import { specTerms } from "@bluechip/chain/policies/Terms"
 import { agentArtSeed } from "@bluechip/domain/art/Art"
 import { NotFound, Unavailable } from "@bluechip/domain/Errors"
@@ -30,7 +31,7 @@ import {
   registrationUriOf,
   Reputation
 } from "@bluechip/domain/names/Erc8004"
-import { NAME_PARENT, NameRecords } from "@bluechip/domain/names/Name"
+import { NAME_PARENT, NameRecords, NameRefused } from "@bluechip/domain/names/Name"
 import { ProfileRecords } from "@bluechip/domain/names/Profile"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { describeSpec } from "@bluechip/domain/policies/Catalog"
@@ -42,10 +43,12 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Redis from "effect/persistence/Redis"
 import type { Hex } from "viem"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { Database } from "../../platform/db/Database.ts"
 import { EventLog } from "../../platform/eventlog/EventLog.ts"
+import { VALKEY_PREFIX } from "../../platform/valkey/Valkey.ts"
 import { accounts } from "../accounts/tables.ts"
 import { contractsOf } from "../agents/AgentSessions.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
@@ -63,7 +66,24 @@ export class AgentNames extends Context.Service<AgentNames, {
     agentId: AgentId,
     on: boolean
   ) => Effect.Effect<AgentNameInfo, NotFound | Unavailable>
-  /** Writes the agent's records from the chain; creates its name only with `create`. */
+  /**
+   * Checks a label the user chose for a new agent's name (`stock-picker` of `stock-picker.alice.bchip.eth`), answering
+   * it as ENSIP-15 normalises it; `NameRefused` when it breaks a rule or one of their agents has it. `null` without a
+   * name of their own, when there's nothing to choose.
+   */
+  readonly checkLabel: (userId: UserId, label: string) => Effect.Effect<string | null, NameRefused | Unavailable>
+  /**
+   * Moves an agent's name to another label under the account's (`fast-mover` for `fast-mover.alice.bchip.eth`), its
+   * records and listing with it, whenever its owner likes; `NameRefused` for a label that breaks a rule or another of
+   * their agents has, `NotFound` for an agent not theirs or one without a name.
+   */
+  readonly rename: (
+    userId: UserId,
+    agentId: AgentId,
+    label: string
+  ) => Effect.Effect<AgentNameInfo, NotFound | NameRefused | Unavailable>
+  /** Keeps a checked label for a new agent until it's locked and named. */
+  readonly keepLabel: (agentId: string, label: string) => Effect.Effect<void>
   /**
    * Writes the agent's records from the chain; creates its name only with `create` (public by default), and sets
    * whether it's public with `public` (else it stays as it was).
@@ -108,6 +128,11 @@ export class AgentNames extends Context.Service<AgentNames, {
       const audit = yield* AuditLog
       const events = yield* EventLog
       const analytics = yield* Analytics
+      const redis = yield* Redis.Redis
+
+      // A label chosen at creation waits here, not in the database: names live only in Namespace.
+      const chosenKey = (agentId: string) => `${VALKEY_PREFIX}names:agent-label:${agentId}`
+      const CHOSEN_SECONDS = 30 * 24 * 60 * 60
 
       const accountOf = (userId: string) =>
         db.select({ address: accounts.address }).from(accounts)
@@ -151,6 +176,19 @@ export class AgentNames extends Context.Service<AgentNames, {
         return { agent, session, terms: specTerms(deployment, session.spec, contractsOf(session)) }
       })
 
+      const checkLabel = Effect.fn("AgentNames.checkLabel")(function*(userId: UserId, input: string) {
+        const { handle, problem } = checkHandle(input)
+        if (problem !== null) return yield* new NameRefused({ reason: problem, nextChangeAt: null })
+        const owned = yield* ownedOf(userId)
+        if (owned.handle === null) return null
+        const taken = owned.records.some((record) => isAgent(record) && record.label === `${handle}.${owned.handle}`)
+        if (taken) return yield* new NameRefused({ reason: "taken", nextChangeAt: null })
+        return handle
+      })
+
+      const keepLabel = (agentId: string, label: string) =>
+        redis.send("SET", chosenKey(agentId), label, "EX", String(CHOSEN_SECONDS)).pipe(Effect.ignore)
+
       const sync = Effect.fn("AgentNames.sync")(function*(
         agentId: string,
         options: {
@@ -186,7 +224,13 @@ export class AgentNames extends Context.Service<AgentNames, {
         }
 
         const taken = new Set(records.map((record) => record.label))
-        const label = existing?.label ?? agentLabel(agent.name, handle, taken)
+        const chosen = existing === undefined ?
+          yield* redis.send<string | null>("GET", chosenKey(agentId)).pipe(Effect.orElseSucceed(() => null)) :
+          null
+        const label = existing?.label ??
+          (chosen !== null && !taken.has(`${chosen}.${handle}`)
+            ? `${chosen}.${handle}`
+            : agentLabel(agent.name, handle, taken))
         const status: AgentNameStatus = agent.status === "expired" ? "expired" : agent.paused ? "paused" : "active"
         const isPublic = options.public ?? (existing === undefined || existing.texts[AgentRecords.public] === "1")
         // Its ERC-8004 listing outlives a rewrite; ENSIP-25's record vouches for it only while the agent is public.
@@ -433,6 +477,59 @@ export class AgentNames extends Context.Service<AgentNames, {
         })
       })
 
+      const rename = Effect.fn("AgentNames.rename")(function*(userId: UserId, agentId: AgentId, input: string) {
+        const agent = yield* store.get(agentId as `agent_${string}`)
+        if (agent === undefined || agent.userId !== userId) {
+          return yield* new NotFound({ resource: "agent", id: agentId })
+        }
+        const owned = yield* ownedOf(userId)
+        const current = owned.records.find((record) =>
+          isAgent(record) && record.metadata?.[AGENT_ID_METADATA] === agentId
+        )
+        if (owned.handle === null || current === undefined) {
+          return yield* new NotFound({ resource: "agentName", id: agentId })
+        }
+        const { handle: label, problem } = checkHandle(input)
+        if (problem !== null) return yield* new NameRefused({ reason: problem, nextChangeAt: null })
+        const next = `${label}.${owned.handle}`
+        if (next === current.label) return new AgentNameInfo({ agentId, name: agentNameOf(next) })
+        if (owned.records.some((record) => record.label === next)) {
+          return yield* new NameRefused({ reason: "taken", nextChangeAt: null })
+        }
+
+        // The same records under the new label, the ones that name it pointing there; then the old name goes.
+        const texts = current.texts
+        yield* registry.put(
+          new NameRecord({
+            ...current,
+            label: next,
+            texts: {
+              ...texts,
+              [AgentRecords.url]: `${config.publicOrigin}/agent/${next}`,
+              ...(texts[AgentRecords.spec] === undefined ?
+                {} :
+                { [AgentRecords.spec]: `${config.apiOrigin}/api/public/agents/${next}/spec` })
+            }
+          })
+        )
+        yield* registry.remove(current.label)
+
+        const [from, to] = [agentNameOf(current.label), agentNameOf(next)]
+        yield* db.transaction((tx) =>
+          audit.record(tx, {
+            userId,
+            actor: "user",
+            via: "web",
+            action: "agent.rename",
+            target: { type: "agent", id: agentId },
+            outcome: "allowed",
+            summary: `Renamed ${from} to ${to}`,
+            changes: { from, to }
+          })
+        ).pipe(Effect.orDie)
+        return new AgentNameInfo({ agentId, name: to })
+      })
+
       const spec = Effect.fn("AgentNames.spec")(function*(label: string) {
         const found = yield* registry.get(label)
         if (Option.isNone(found) || !isAgent(found.value) || found.value.texts[AgentRecords.public] !== "1") {
@@ -473,7 +570,20 @@ export class AgentNames extends Context.Service<AgentNames, {
         })
       })
 
-      return AgentNames.of({ namesOf, setOn, sync, remove, rehome, profile, setPublic, spec, copyPreview })
+      return AgentNames.of({
+        namesOf,
+        setOn,
+        sync,
+        remove,
+        rehome,
+        profile,
+        setPublic,
+        spec,
+        copyPreview,
+        checkLabel,
+        keepLabel,
+        rename
+      })
     })
   )
 }

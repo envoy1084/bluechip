@@ -33,6 +33,8 @@ export const NamesHandlers = HttpApiBuilder.group(
       agentNames: () => CurrentUser.use((user) => agentNames.namesOf(user.id).pipe(Effect.map((names) => ({ names })))),
       setAgentName: ({ params, payload }) =>
         CurrentUser.use((user) => agentNames.setOn(user.id, params.id, payload.on)),
+      renameAgent: ({ params, payload }) =>
+        CurrentUser.use((user) => agentNames.rename(user.id, params.id, payload.label)),
       setAgentPublic: ({ params, payload }) =>
         CurrentUser.use((user) => agentNames.setPublic(user.id, params.id, payload.on)),
       prepareListing: ({ params, payload }) =>

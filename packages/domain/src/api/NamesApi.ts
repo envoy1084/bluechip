@@ -73,6 +73,14 @@ export class NamesApi extends HttpApiGroup.make("names").add(
     /** `NotFound`: not your agent, or (turning it on) your account has no name. */
     error: [NotFound, Unavailable]
   }),
+  HttpApiEndpoint.post("renameAgent", "/names/agents/:id/rename", {
+    params: { id: AgentId },
+    /** The label before your name: `fast-mover` for `fast-mover.alice.bchip.eth`. It can change any time. */
+    payload: Schema.Struct({ label: Schema.String }),
+    success: AgentNameInfo,
+    /** `NameRefused`: the label breaks a rule, or another of your agents has it. `NotFound`: not yours, or unnamed. */
+    error: [NameRefused, NotFound, Unavailable]
+  }),
   HttpApiEndpoint.post("setAgentPublic", "/names/agents/:id/public", {
     params: { id: AgentId },
     payload: Schema.Struct({ on: Schema.Boolean }),

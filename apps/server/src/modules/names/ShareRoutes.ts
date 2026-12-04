@@ -1,21 +1,35 @@
 // Link previews for profiles. The web app is static and renders profiles in the browser, so the bots that unfurl links
 // (X, Telegram, Slack, Discord, iMessage) would read only the shell. The web's Caddy sends those bots' requests for
 // `/u/<handle>` and `/agent/<label>` here (`/share/...`): a small page of Open Graph tags from the same profile the app
-// shows, which sends a person who lands on it to the app. Its image, `/og/<seed>.png`, is the profile's header with
-// its butterfly, drawn from the seed like the rest of the art.
-import { isArtSeed, shareCardSvg } from "@bluechip/domain/art/Art"
+// shows, which sends a person who lands on it to the app. Its image (`/og/u/<handle>.png`, `/og/agent/<label>.png`)
+// is a card of the profile's header and butterfly with its name, a line and bluechip's lockup, drawn in Inter.
+import { isArtSeed, shareCardSvg, type ShareCardText } from "@bluechip/domain/art/Art"
+import { NAME_PARENT } from "@bluechip/domain/names/Name"
+import type { AccountProfile } from "@bluechip/domain/names/Profile"
 import { Resvg } from "@resvg/resvg-js"
 import * as Effect from "effect/Effect"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import * as Redis from "effect/persistence/Redis"
+import { fileURLToPath } from "node:url"
 import { AppConfig } from "../../config/AppConfig.ts"
 import { VALKEY_PREFIX } from "../../platform/valkey/Valkey.ts"
 import { AccountProfiles } from "./AccountProfiles.ts"
 import { AgentNames } from "./AgentNames.ts"
 
-const CARD_CACHED_SECONDS = 24 * 60 * 60
+// A card shows a name and a bio, which can change: kept ten minutes.
+const CARD_CACHED_SECONDS = 10 * 60
+
+// Inter, which the card is drawn in (resvg reads TrueType, not the web app's woff2).
+const FONT = {
+  fontFiles: ["Inter-Medium.ttf", "Inter-Bold.ttf"].map((file) =>
+    fileURLToPath(new URL(`../../../assets/fonts/${file}`, import.meta.url))
+  ),
+  loadSystemFonts: false,
+  defaultFontFamily: "Inter"
+}
 
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -61,7 +75,11 @@ export const ShareRoutes = Layer.effectDiscard(Effect.gen(function*() {
   const profiles = yield* AccountProfiles
   const agentNames = yield* AgentNames
 
-  const card = (seed: string) => `${config.apiOrigin}/og/${seed}.png`
+  const accountLine = (profile: AccountProfile) =>
+    profile.bio ??
+      (profile.agents.length === 0 ?
+        `${profile.name} invests in stocks onchain with bluechip.` :
+        `Invests with ${profile.agents.length} public ${profile.agents.length === 1 ? "agent" : "agents"} on bluechip.`)
   const fallback = (url: string): Preview => ({
     title: "bluechip",
     description: "Stocks onchain, with agents that trade within rules Base enforces.",
@@ -78,14 +96,9 @@ export const ShareRoutes = Layer.effectDiscard(Effect.gen(function*() {
       const preview = yield* profiles.profile(handle).pipe(
         Effect.map((profile): Preview => ({
           title: `${profile.name} on bluechip`,
-          description: profile.bio ??
-            (profile.agents.length === 0 ?
-              `${profile.name} invests in stocks onchain with bluechip.` :
-              `${profile.name} invests with ${profile.agents.length} public ${
-                profile.agents.length === 1 ? "agent" : "agents"
-              } on bluechip.`),
+          description: accountLine(profile),
           url,
-          image: seedOf(profile.avatar) === null ? null : card(seedOf(profile.avatar)!)
+          image: `${config.apiOrigin}/og/u/${encodeURIComponent(profile.handle)}.png`
         })),
         Effect.orElseSucceed(() => fallback(url))
       )
@@ -106,7 +119,7 @@ export const ShareRoutes = Layer.effectDiscard(Effect.gen(function*() {
             agent.can.join(" ") :
             `An agent of ${agent.accountName}, trading within rules Base enforces.`,
           url,
-          image: seedOf(agent.avatar) === null ? null : card(seedOf(agent.avatar)!)
+          image: `${config.apiOrigin}/og/agent/${encodeURIComponent(agent.label)}.png`
         })),
         Effect.orElseSucceed(() => fallback(url))
       )
@@ -114,26 +127,58 @@ export const ShareRoutes = Layer.effectDiscard(Effect.gen(function*() {
     })
   )
 
+  // Draws a card once a while (a bio or a name changes it), from Valkey in between.
+  const cardPng = Effect.fnUntraced(function*(key: string, seed: string, text: ShareCardText) {
+    const cached = yield* redis.send<string | null>("GET", key).pipe(Effect.orElseSucceed(() => null))
+    if (cached !== null) return Buffer.from(cached, "base64")
+    const png = new Resvg(shareCardSvg(seed, text), { font: FONT }).render().asPng()
+    yield* redis.send("SET", key, Buffer.from(png).toString("base64"), "EX", String(CARD_CACHED_SECONDS)).pipe(
+      Effect.ignore
+    )
+    return png
+  })
+  const pngOf = (png: Uint8Array) =>
+    HttpServerResponse.uint8Array(png, {
+      contentType: "image/png",
+      headers: { "cache-control": `public, max-age=${CARD_CACHED_SECONDS}`, "access-control-allow-origin": "*" }
+    })
+  const nameIn = (file: string | undefined) => /^(.+)\.png$/.exec(decodeURIComponent(file ?? ""))?.[1]?.toLowerCase()
+
   yield* router.add(
     "GET",
-    "/og/:file",
+    "/og/u/:file",
     Effect.gen(function*() {
-      const { file } = yield* HttpRouter.params
-      const seed = /^(.+)\.png$/.exec(file ?? "")?.[1]?.toLowerCase()
-      if (seed === undefined || !isArtSeed(seed)) return HttpServerResponse.empty({ status: 404 })
+      const handle = nameIn((yield* HttpRouter.params).file)
+      if (handle === undefined) return HttpServerResponse.empty({ status: 404 })
+      const profile = yield* profiles.profile(handle).pipe(Effect.option)
+      if (Option.isNone(profile)) return HttpServerResponse.empty({ status: 404 })
+      const seed = seedOf(profile.value.avatar) ?? profile.value.account.toLowerCase()
+      return pngOf(
+        yield* cardPng(`${VALKEY_PREFIX}art:card:u:${handle}`, seed, {
+          label: profile.value.handle,
+          parent: `.${NAME_PARENT}`,
+          line: accountLine(profile.value)
+        })
+      )
+    })
+  )
 
-      const key = `${VALKEY_PREFIX}art:card:${seed}`
-      const cached = yield* redis.send<string | null>("GET", key).pipe(Effect.orElseSucceed(() => null))
-      const png = cached !== null ? Buffer.from(cached, "base64") : new Resvg(shareCardSvg(seed)).render().asPng()
-      if (cached === null) {
-        yield* redis.send("SET", key, Buffer.from(png).toString("base64"), "EX", String(CARD_CACHED_SECONDS)).pipe(
-          Effect.ignore
-        )
-      }
-      return HttpServerResponse.uint8Array(png, {
-        contentType: "image/png",
-        headers: { "cache-control": "public, max-age=31536000, immutable", "access-control-allow-origin": "*" }
-      })
+  yield* router.add(
+    "GET",
+    "/og/agent/:file",
+    Effect.gen(function*() {
+      const label = nameIn((yield* HttpRouter.params).file)
+      if (label === undefined) return HttpServerResponse.empty({ status: 404 })
+      const agent = yield* agentNames.profile(label).pipe(Effect.option)
+      const seed = Option.isNone(agent) ? null : seedOf(agent.value.avatar)
+      if (Option.isNone(agent) || seed === null) return HttpServerResponse.empty({ status: 404 })
+      return pngOf(
+        yield* cardPng(`${VALKEY_PREFIX}art:card:agent:${label}`, seed, {
+          label: label.slice(0, label.indexOf(".")),
+          parent: `.${agent.value.accountName}`,
+          line: `An agent of ${agent.value.accountName}`
+        })
+      )
     })
   )
 }))

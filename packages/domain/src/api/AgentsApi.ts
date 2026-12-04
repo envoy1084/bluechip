@@ -18,6 +18,7 @@ import { Authentication } from "../Auth.ts"
 import { Conflict, InvalidSpec, LimitReached, NotFound, Paused, SignatureRejected, Unavailable } from "../Errors.ts"
 import { AgentId, RequestId, SigningRequestId } from "../Ids.ts"
 import { JournalEntry } from "../journal/Journal.ts"
+import { NameRefused } from "../names/Name.ts"
 import { Page, PageQuery } from "../Page.ts"
 import { AgentSpec } from "../policies/AgentSpec.ts"
 import { AuthenticationCredential } from "../WebAuthn.ts"
@@ -69,11 +70,19 @@ export class AgentsApi extends HttpApiGroup.make("agents").add(
       /** The public agent it copies, by name, when it's a copy. */
       copiedFrom: Schema.optionalKey(Schema.String),
       /** Its lock also lists it on ERC-8004, where the network offers it (it must be public and named to show). */
-      listOnErc8004: Schema.optionalKey(Schema.Boolean)
+      listOnErc8004: Schema.optionalKey(Schema.Boolean),
+      /**
+       * The label its name takes under yours, chosen rather than made from its name: `stock-picker` for
+       * `stock-picker.alice.bchip.eth`. Kept until it's locked and named.
+       */
+      nameLabel: Schema.optionalKey(Schema.String)
     }),
     success: AgentRequest,
-    /** `LimitReached`: the plan's agents (`agents.max`). */
-    error: [InvalidSpec, NotFound, Conflict, LimitReached, Unavailable]
+    /**
+     * `LimitReached`: the plan's agents (`agents.max`). `NameRefused`: the chosen label breaks a rule, or another of
+     * your agents has it; nothing was made.
+     */
+    error: [InvalidSpec, NotFound, Conflict, LimitReached, NameRefused, Unavailable]
   }),
   HttpApiEndpoint.post("lock", "/agents/:id/lock", {
     params: { id: AgentId },

@@ -33,6 +33,7 @@ import { GasHandlers } from "../modules/gas/http.ts"
 import { IntentsHandlers } from "../modules/intents/http.ts"
 import { MarketHandlers } from "../modules/market/http.ts"
 import { ArtRoutes } from "../modules/names/ArtRoutes.ts"
+import { AvatarRoutes } from "../modules/names/AvatarRoutes.ts"
 import { NamesHandlers, PublicHandlers } from "../modules/names/http.ts"
 import { ShareRoutes } from "../modules/names/ShareRoutes.ts"
 import { NotificationsHandlers } from "../modules/notifications/http.ts"
@@ -125,6 +126,7 @@ export const ApiRoutes = Layer.mergeAll(
   Endpoints,
   TelemetryProxyRoutes,
   ArtRoutes,
+  AvatarRoutes,
   ShareRoutes,
   ChatLive,
   RequestIdMiddleware,

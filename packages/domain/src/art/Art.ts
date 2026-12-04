@@ -216,31 +216,78 @@ export const agentArtSeed = (account: string, lane: number): string => `${accoun
 export const isArtSeed = (seed: string): boolean => /^0x[0-9a-f]{40}(-\d{1,9})?$/.test(seed)
 
 /**
- * The card a shared link shows (1200 by 630, as link previews take): the header behind, its butterfly in the middle on
- * a rounded tile.
+ * The words on a shared link's card: the name's first label in bold and the rest after it (`alice` and `.bchip.eth`,
+ * `momentum` and `.alice.bchip.eth`), and one line under it.
+ *
+ * @stability unstable
+ * @category art
+ * @since 0.0.0
+ */
+export interface ShareCardText {
+  readonly label: string
+  readonly parent: string
+  readonly line: string
+}
+
+const escapeXml = (text: string): string =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+
+const cut = (text: string, most: number): string => text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`
+
+/**
+ * The card a shared link shows (1200 by 630, as link previews take), drawn in Inter: the header behind, fading to
+ * white behind the words so they always read; its butterfly on a white tile; the name, large, its first label in ink
+ * and the rest in grey, smaller as it grows longer; a line under it; and bluechip's lockup along the bottom.
  *
  * **Example** (A card)
  *
  * ```ts import.meta.vitest
  * import { shareCardSvg } from "@bluechip/domain/art/Art"
  *
- * shareCardSvg("0x5e1f0000000000000000000000000000000b1c4f").includes('width="1200"') // => true
+ * const card = shareCardSvg("0x5e1f0000000000000000000000000000000b1c4f", {
+ *   label: "alice",
+ *   parent: ".bchip.eth",
+ *   line: "Long-term, mostly chips."
+ * })
+ * card.includes(">alice<") // => true
  * ```
  *
  * @stability unstable
  * @category art
  * @since 0.0.0
  */
-export const shareCardSvg = (seed: string): string => {
-  const width = 1200, height = 630, tile = 300
+export const shareCardSvg = (seed: string, text: ShareCardText): string => {
+  const width = 1200, height = 630, tile = 168, left = 80
   const fit = (svg: string, attributes: string) =>
     svg.replace(/ width="\d+" height="\d+"/, "").replace("<svg ", `<svg ${attributes} `)
-  const x = (width - tile) / 2, y = (height - tile) / 2
+
+  // Its own ids, so they never meet the header's and the butterfly's inside it. The name shrinks to stay on one line (Inter's bold runs about 0.6 of its size a character), never under 40.
+  const label = cut(text.label, 28)
+  const parent = cut(text.parent, 40 - Math.min(label.length, 20))
+  const nameSize = Math.max(40, Math.min(76, Math.floor((width - left * 2) / (0.6 * (label.length + parent.length)))))
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
+    `<defs><linearGradient id="card-fade" x1="0" y1="0" x2="1" y2="0">` +
+    `<stop offset="0" stop-color="#ffffff" stop-opacity="0.97"/><stop offset="0.62" stop-color="#ffffff" stop-opacity="0.93"/>` +
+    `<stop offset="1" stop-color="#ffffff" stop-opacity="0.35"/></linearGradient>` +
+    `<clipPath id="card-tile"><rect x="${left}" y="88" width="${tile}" height="${tile}" rx="40"/></clipPath>` +
+    `<mask id="card-mark" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">` +
+    `<circle cx="32" cy="32" r="30" fill="#fff"/><polyline points="-2,48 22,32 32,40 66,12" fill="none" stroke="#000" ` +
+    `stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/></mask></defs>` +
     fit(headerSvg(seed), `x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice"`) +
-    `<defs><clipPath id="card-tile"><rect x="${x}" y="${y}" width="${tile}" height="${tile}" rx="72"/></clipPath>` +
-    `</defs><rect x="${x - 6}" y="${y - 6}" width="${tile + 12}" height="${tile + 12}" rx="78" fill="#ffffff"/>` +
+    `<rect width="${width}" height="${height}" fill="url(#card-fade)"/>` +
+    `<rect x="${left - 6}" y="82" width="${tile + 12}" height="${tile + 12}" rx="46" fill="#ffffff"/>` +
     `<g clip-path="url(#card-tile)">${
-      fit(avatarSvg(seed), `x="${x}" y="${y}" width="${tile}" height="${tile}"`)
-    }</g></svg>`
+      fit(avatarSvg(seed), `x="${left}" y="88" width="${tile}" height="${tile}"`)
+    }</g>` +
+    `<text x="${left}" y="${340 + Math.round(nameSize * 0.35)}" font-family="Inter" font-size="${nameSize}" ` +
+    `letter-spacing="-${(nameSize * 0.03).toFixed(1)}">` +
+    `<tspan font-weight="700" fill="#0a0b0d">${escapeXml(label)}</tspan>` +
+    `<tspan font-weight="500" fill="#8a909c">${escapeXml(parent)}</tspan></text>` +
+    `<text x="${left}" y="${410 + Math.round(nameSize * 0.35)}" font-family="Inter" font-weight="500" font-size="30" ` +
+    `fill="#4a4f5a">${escapeXml(cut(text.line, 62))}</text>` +
+    `<g transform="translate(${left} 522)"><svg width="40" height="40" viewBox="0 0 64 64">` +
+    `<rect width="64" height="64" fill="#2a5bff" mask="url(#card-mark)"/></svg></g>` +
+    `<text x="${left + 52}" y="553" font-family="Inter" font-weight="700" font-size="33" letter-spacing="-1.4" ` +
+    `fill="#0a0b0d">bluechip</text></svg>`
 }

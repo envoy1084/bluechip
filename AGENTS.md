@@ -913,7 +913,8 @@ account may make a public profile (`AccountProfiles`, `/u/<handle>`, off by defa
 whole percents with `allocationOf`, never dollars), read by anyone (`GET /api/public/profiles/:handle`, cached a
 minute) with its public agents; admins clear a bio or delete a name with a reason (`POST /api/admin/users/:id/name`).
 Link previews for `/u/*` and `/agent/*` come from the server (`ShareRoutes`: `/share/u/<handle>`,
-`/share/agent/<label>`, the card `/og/<seed>.png`), where the web's Caddy sends link-unfurling bots.
+`/share/agent/<label>`, the cards `/og/u/<handle>.png` and `/og/agent/<label>.png`, drawn in Inter from
+`apps/server/assets/fonts/`), where the web's Caddy sends link-unfurling bots.
 
 ### Notifications
 

@@ -1,5 +1,6 @@
 import { NotFound } from "@bluechip/domain/Errors"
 import { RequestId } from "@bluechip/domain/Ids"
+import { NameRefused } from "@bluechip/domain/names/Name"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -66,6 +67,112 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_name
         )
         assert.match(profile.sessionKey, /^0x[0-9a-fA-F]{40}$/)
         assert.deepStrictEqual([off.names, stillOff.names, on.name], [{}, {}, `${label}.bchip.eth`])
+      }))
+
+    it.effect("a label chosen at creation: its name, instead of one made from its name", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        const handle = `chose${crypto.randomUUID().slice(0, 8)}`
+        yield* user.client.names.claim({ payload: { requestId: RequestId.make(crypto.randomUUID()), handle } })
+        const lock = yield* user.client.agents.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            name: "Momentum" as never,
+            template: null,
+            spec: nvdaAgent,
+            nameLabel: "Fast-Mover"
+          }
+        })
+        yield* user.client.agents.confirm({
+          params: { id: lock.id },
+          payload: { credential: user.passkey.assert(lock.options["challenge"] as string) }
+        })
+        yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
+          Effect.repeat({ until: (agent) => agent.status === "active", schedule: Schedule.spaced("250 millis") })
+        )
+        // Every test server drains the same consumer group over one database: drain until this name is written.
+        yield* (yield* EventConsumers).drain(agentNamesConsumer).pipe(
+          Effect.andThen(user.client.names.agentNames()),
+          Effect.repeat({
+            until: (named) => named.names[lock.agent.id] !== undefined,
+            schedule: Schedule.spaced("250 millis")
+          })
+        )
+
+        const named = yield* user.client.names.agentNames()
+
+        assert.deepStrictEqual(named.names, { [lock.agent.id]: `fast-mover.${handle}.bchip.eth` })
+      }))
+
+    it.effect("renamed any time: the name moves, its profile with it, and the old one is gone", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        const handle = `move${crypto.randomUUID().slice(0, 8)}`
+        yield* user.client.names.claim({ payload: { requestId: RequestId.make(crypto.randomUUID()), handle } })
+        const lock = yield* user.client.agents.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            name: "Momentum" as never,
+            template: null,
+            spec: nvdaAgent
+          }
+        })
+        yield* user.client.agents.confirm({
+          params: { id: lock.id },
+          payload: { credential: user.passkey.assert(lock.options["challenge"] as string) }
+        })
+        yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
+          Effect.repeat({ until: (agent) => agent.status === "active", schedule: Schedule.spaced("250 millis") })
+        )
+        // Every test server drains the same consumer group over one database: drain until this name is written.
+        yield* (yield* EventConsumers).drain(agentNamesConsumer).pipe(
+          Effect.andThen(user.client.names.agentNames()),
+          Effect.repeat({
+            until: (named) => named.names[lock.agent.id] !== undefined,
+            schedule: Schedule.spaced("250 millis")
+          })
+        )
+
+        const renamed = yield* user.client.names.renameAgent({
+          params: { id: lock.agent.id },
+          payload: { label: "Steady" }
+        })
+        const again = yield* user.client.names.renameAgent({
+          params: { id: lock.agent.id },
+          payload: { label: "fast-mover" }
+        })
+        const profile = yield* user.client.public.agentProfile({ params: { label: `fast-mover.${handle}` } })
+        const old = yield* user.client.public.agentProfile({ params: { label: `momentum.${handle}` } }).pipe(
+          Effect.flip
+        )
+
+        assert.deepStrictEqual([renamed.name, again.name], [
+          `steady.${handle}.bchip.eth`,
+          `fast-mover.${handle}.bchip.eth`
+        ])
+        assert.strictEqual(profile.check.status, "verified")
+        assert.instanceOf(old, NotFound)
+      }))
+
+    it.effect("422: a chosen label that reads as staff, and nothing made", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        const handle = `staff${crypto.randomUUID().slice(0, 8)}`
+        yield* user.client.names.claim({ payload: { requestId: RequestId.make(crypto.randomUUID()), handle } })
+
+        const refused = yield* user.client.agents.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            name: "Helper" as never,
+            template: null,
+            spec: nvdaAgent,
+            nameLabel: "official-support"
+          }
+        }).pipe(Effect.flip)
+        const agents = yield* user.client.agents.list()
+
+        assert.deepStrictEqual(refused, new NameRefused({ reason: "reserved", nextChangeAt: null }))
+        assert.strictEqual(agents.length, 0)
       }))
 
     it.effect("a record that disagrees with Base: mismatch, naming it", () =>
