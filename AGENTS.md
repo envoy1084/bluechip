@@ -873,7 +873,7 @@ An account may claim a name under `bchip.eth` (`alice.bchip.eth`): an offchain E
 nothing about names in Postgres, and finds a user's name by its `owner`, the account (`NameRegistry.ownedBy`). A name
 carries the account's address on Ethereum and Base (Namespace's coin `8453`; Base Sepolia isn't offered yet) and
 bluechip's records (`NameRecords`). A handle is normalised by ENSIP-15 (`checkHandle` in `packages/chain/src/ens/`, viem's
-`normalize`), then must keep `handleProblem`: 3 to 20 characters, one label, and not reserved (`isReserved` over
+`normalize`), then must keep `handleProblem`: 3 to 63 characters, one label, and not reserved (`isReserved` over
 `names/reserved/`: tickers, companies, crypto, public figures, bluechip's own words, a brand with an affix, a staff
 word anywhere). Namespace's create replaces a name that exists, so `Names.claim` holds an advisory lock on the handle
 while it checks and writes. A name changes at most once in 30 days, and one replaced or released is deleted from

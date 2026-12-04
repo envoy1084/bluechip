@@ -297,6 +297,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
         components: [
           "Settings section",
           "Name field",
+          "ENS name",
           "Name badge",
           "Name on Base",
           "Gas mode picker",

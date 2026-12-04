@@ -4,6 +4,7 @@ import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 import { usdcLogoDataUri } from "../logos/usdc.tsx"
 import { AddressChip, shortAddress } from "./address-chip.tsx"
+import { EnsName } from "./ens-name.tsx"
 import { NameBadge } from "./name-badge.tsx"
 
 // The package ships CommonJS whose export is the class, while its types describe an ES module's default export, which
@@ -107,7 +108,10 @@ export function DepositCard(
             ) :
             (
               <div className="grid gap-2">
-                <span className="text-label font-[550] text-g-800">Send USDC on Base to {name}</span>
+                <span className="flex min-w-0 items-baseline gap-1 text-label font-[550] text-g-800">
+                  <span className="shrink-0">Send USDC on Base to</span>
+                  <EnsName name={name} />
+                </span>
                 <NameBadge name={name} address={address} className="justify-self-start" />
                 <span className="text-label-sm text-g-500">Or scan it with your wallet, or copy the address.</span>
               </div>

@@ -82,6 +82,18 @@ export function FundingSections() {
               )
             },
             {
+              label: "With a long name",
+              render: () => (
+                <InContext>
+                  <DepositCard
+                    address={ACCOUNT_ADDRESS}
+                    name="averyveryverylongnameforbluechip.bchip.eth"
+                    paymentRequest={PAYMENT_REQUEST}
+                  />
+                </InContext>
+              )
+            },
+            {
               label: "Arrived",
               render: () => (
                 <InContext>

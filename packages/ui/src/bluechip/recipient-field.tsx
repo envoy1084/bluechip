@@ -6,6 +6,7 @@ import { Spinner } from "../components/spinner.tsx"
 import { Icon } from "../icons/icon.tsx"
 import { cn } from "../lib/cn.ts"
 import { shortAddress } from "./address-chip.tsx"
+import { EnsName } from "./ens-name.tsx"
 
 /**
  * Where what's typed stands: nothing yet, an address, something that's neither (`invalid`, with `problem`), a name
@@ -64,8 +65,10 @@ function Note(
       return <span className="text-loss">{problem}</span>
     case "resolving":
       return (
-        <span className="inline-flex items-center gap-1.5 text-g-500">
-          <Spinner size={12} />Looking up {name}…
+        <span className="flex min-w-0 items-center gap-1.5 text-g-500">
+          <Spinner size={12} />
+          <span className="shrink-0">Looking up</span>
+          {name === undefined ? null : <EnsName name={name} />}
         </span>
       )
     case "bluechip":
@@ -96,7 +99,7 @@ function Note(
     case "noAddress":
       return <span className="text-loss">This name has no address.</span>
     case "unavailable":
-      return <span className="text-loss">We couldn't look up {name} just now. Try again, or use an address.</span>
+      return <span className="text-loss">We couldn't look up that name just now. Try again, or use an address.</span>
   }
 }
 
@@ -142,7 +145,7 @@ export function RecipientField(
         aria-describedby={noteId}
         className={cn(value.startsWith("0x") && "font-mono")}
       />
-      <span id={noteId} aria-live="polite" className="text-caption">
+      <span id={noteId} aria-live="polite" className="block min-w-0 text-caption">
         <Note status={status} name={name} address={address} problem={problem} />
       </span>
       {status === "ethereumOnly" ?

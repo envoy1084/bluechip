@@ -8,6 +8,7 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney, formatShareCount, formatTime } from "@bluechip/ui/lib/format"
 import * as DateTime from "effect/DateTime"
 import { TradeRow } from "../../../components/TradeRow.tsx"
+import { TransferCounterparty } from "../../../components/TransferCounterparty.tsx"
 import { WhoChip } from "../../../components/WhoChip.tsx"
 import {
   activityAt,
@@ -17,6 +18,7 @@ import {
   activityTitle,
   fairPriceText
 } from "../../../lib/activityText.ts"
+import { counterpartyOf } from "../../../lib/addressNames.ts"
 import { priceDollars, shareCount, usdcDollars } from "../../../lib/amounts.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 
@@ -74,6 +76,10 @@ export function ActivityEntry(
   const at = DateTime.toDateUtc(activityAt(item))
   const failed = status.tone === "negative"
   const trade = item._tag === "Trade" ? item.trade : null
+  const counterparty = item._tag === "Withdrawal" ? addressName?.(counterpartyOf(item.transfer)) ?? null : null
+  const detail = item._tag === "Withdrawal" && counterparty !== null ?
+    <TransferCounterparty transfer={item.transfer} name={counterparty} /> :
+    activityDetail(item)
 
   return (
     <TradeRow
@@ -97,7 +103,7 @@ export function ActivityEntry(
             )}
             {failed || trade?.status === "filled"
               ? null
-              : <span className="min-w-0">{activityDetail(item, addressName)}</span>}
+              : <span className="min-w-0">{detail}</span>}
           </span>
         )}
 

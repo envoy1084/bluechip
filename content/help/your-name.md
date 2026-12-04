@@ -12,7 +12,7 @@ After you create your account, bluechip offers Pick your name, with a few sugges
 can type your own, and the field tells you as you type whether it's free. Skip for now leaves it for later: Home
 offers Claim your name until you claim one or dismiss it, and Settings has Your name.
 
-A name is 3 to 20 characters. It follows ENS's own rules for names (ENSIP-15), so capitals become small letters and
+A name is 3 to 63 characters. It follows ENS's own rules for names (ENSIP-15), so capitals become small letters and
 look-alike characters aren't allowed; emoji are fine. Names of stocks, companies, crypto projects, well-known people
 and anything that reads as bluechip's staff are reserved, so no one can pass as them.
 

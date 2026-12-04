@@ -1,7 +1,7 @@
 import { SkeletonBlock } from "../components/skeleton.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "../components/tooltip.tsx"
 import { cn } from "../lib/cn.ts"
 import { CopyButton } from "./copy-button.tsx"
+import { EnsName } from "./ens-name.tsx"
 
 export interface NameBadgeProps {
   /** The whole name: `alice.bchip.eth`. */
@@ -16,9 +16,10 @@ export interface NameBadgeProps {
 }
 
 /**
- * An account's name under `bchip.eth`, with the address it points to in a tooltip and a button that copies the name.
+ * An account's name under `bchip.eth` (`EnsName`: a long one shortened, the whole name and the address it points to
+ * on hover, focus or tap) and a button that copies the name.
  */
-export function NameBadge({ name = "", address = "", copy = true, state = "ready", className }: NameBadgeProps) {
+export function NameBadge({ name = "", address, copy = true, state = "ready", className }: NameBadgeProps) {
   if (state === "loading") {
     return (
       <span data-slot="name-badge" data-state="loading" aria-busy className={cn("inline-flex", className)}>
@@ -26,10 +27,6 @@ export function NameBadge({ name = "", address = "", copy = true, state = "ready
       </span>
     )
   }
-
-  const dot = name.indexOf(".")
-  const handle = dot < 0 ? name : name.slice(0, dot)
-  const parent = dot < 0 ? "" : name.slice(dot)
 
   return (
     <span
@@ -39,17 +36,12 @@ export function NameBadge({ name = "", address = "", copy = true, state = "ready
         className
       )}
     >
-      <Tooltip>
-        <TooltipTrigger
-          type="button"
-          aria-label={`${name}, pointing to ${address}`}
-          className="min-w-0 cursor-default truncate rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-        >
-          <span className="text-ink">{handle}</span>
-          <span className="text-g-500">{parent}</span>
-        </TooltipTrigger>
-        <TooltipContent className="font-mono text-caption break-all">{address}</TooltipContent>
-      </Tooltip>
+      <EnsName
+        name={name}
+        {...(address === undefined ? {} : { address })}
+        parentClassName="text-g-500"
+        className="text-ink"
+      />
       {copy ? <CopyButton text={name} what="the name" /> : <span className="w-2" />}
     </span>
   )

@@ -1,6 +1,7 @@
 import type { Transfer } from "@bluechip/domain/portfolio/Transfer"
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
+import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
@@ -94,10 +95,10 @@ function WithdrawalRow({ transfer, name }: Readonly<{ transfer: Transfer; name: 
         {/* The date and the address wrap onto two lines on a phone rather than cut off. */}
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 text-label-sm text-g-500">
           <span>{formatDate(DateTime.toDateUtc(transfer.createdAt), { time: false, timeZone: localTimeZone() })},</span>
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex max-w-full min-w-0 items-center gap-1">
             to {name === null ?
               <span title={transfer.to} className="font-mono tracking-[-0.01em]">{shortAddress(transfer.to)}</span> :
-              <span title={transfer.to}>{name}</span>}
+              <EnsName name={name} address={transfer.to} />}
             <CopyButton text={transfer.to} what="the address" className="size-5 text-g-400" />
           </span>
         </span>

@@ -3,6 +3,7 @@ import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { type Trade, tradeCash } from "@bluechip/domain/trading/Trade"
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
+import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
 import {
@@ -47,10 +48,10 @@ function Transaction({ txHash }: Readonly<{ txHash: string | null }>) {
 function Address({ address }: Readonly<{ address: string }>) {
   const name = useAddressNames([address])(address)
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-1">
       {name === null ?
         <span title={address} className="font-mono">{shortAddress(address)}</span> :
-        <span title={address}>{name}</span>}
+        <EnsName name={name} address={address} />}
       <CopyButton text={address} what="the address" />
     </span>
   )

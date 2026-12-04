@@ -31,6 +31,12 @@ const STATES: ReadonlyArray<readonly [label: string, status: RecipientStatus, ty
   ["An address", "address", OTHER_ADDRESS],
   ["Neither", "invalid", "bob smith"],
   ["Looking up", "resolving", "bob", "bob.bchip.eth"],
+  [
+    "Looking up a long name",
+    "resolving",
+    "averyveryverylongnameforbluechip",
+    "averyveryverylongnameforbluechip.bchip.eth"
+  ],
   ["bluechip account", "bluechip", "bob", "bob.bchip.eth"],
   ["Base address", "base", "jesse.base.eth", "jesse.base.eth"],
   ["Any network", "anyChain", "nick.eth", "nick.eth"],

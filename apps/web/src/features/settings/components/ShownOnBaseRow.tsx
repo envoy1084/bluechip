@@ -12,10 +12,10 @@ import { nameOnBaseStatus } from "../model/nameOnBase.ts"
 const LOOK_AGAIN_MS = 3000
 
 /**
- * Whether Base shows your account as `name`, with Show on Base (one Face ID) while it doesn't. Nothing where this
- * network can't show it. Keyed by the name, so a changed name starts over as not shown.
+ * Whether Base shows your account as your name, with Show on Base (one Face ID) while it doesn't. Nothing where this
+ * network can't show it. Keyed by the name where it's used, so a changed name starts over as not shown.
  */
-export function ShownOnBaseRow({ name }: Readonly<{ name: string }>) {
+export function ShownOnBaseRow() {
   const primary = useAtomValue(primaryNameAtom)
   const refresh = useAtomRefresh(primaryNameAtom)
   const { show, busy, problem } = useShowNameOnBase()
@@ -30,7 +30,7 @@ export function ShownOnBaseRow({ name }: Readonly<{ name: string }>) {
   return (
     <NameOnBase
       status={status}
-      description={nameOnBaseText(status, name)}
+      description={nameOnBaseText(status)}
       busy={busy}
       problem={problem === undefined ? undefined : { text: problem.text, quiet: problem.cancelled }}
       onShow={() => void show().then(setSent)}

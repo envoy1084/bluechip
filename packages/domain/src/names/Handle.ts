@@ -24,13 +24,14 @@ import { WEB3 } from "./reserved/Web3.ts"
 export const HANDLE_MIN = 3
 
 /**
- * The most characters a handle has.
+ * The most characters a handle has: one DNS label's 63, as Namespace allows. Screens shorten a long name and show it
+ * whole on hover.
  *
  * @stability unstable
  * @category constants
  * @since 0.0.0
  */
-export const HANDLE_MAX = 20
+export const HANDLE_MAX = 63
 
 /**
  * Why a handle can't be had: not a valid ENS name (ENSIP-15), too short or long, more than one label, or reserved.

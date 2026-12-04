@@ -8,7 +8,14 @@ import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { DangerZone, ExportExample } from "./settings/AccountCards.tsx"
 import { AuditLog } from "./settings/AuditLog.tsx"
-import { NameBadgeExample, NameFieldExample, NameFieldLoading, NameOnBaseExample } from "./settings/NameCards.tsx"
+import {
+  EnsNameExample,
+  LONG_NAME,
+  NameBadgeExample,
+  NameFieldExample,
+  NameFieldLoading,
+  NameOnBaseExample
+} from "./settings/NameCards.tsx"
 import { PlanOptions } from "./settings/PlanOptions.tsx"
 import { PlanAndUsage } from "./settings/PlanUsage.tsx"
 import { DevicesCard, PasskeysCard, RecoveryCard, SecurityCardWaiting } from "./settings/SecurityCards.tsx"
@@ -114,7 +121,37 @@ export function SettingsPage() {
             ["status", "Where the handle stands; the screen checks it and passes the words in message."],
             ["suggestions", "Free handles from the display name, one tap each."]
           ]}
-          copy={["Say what it means: alice.bchip.eth is free. Someone has this name. Try another."]}
+          copy={["Say what it means: It's free. Someone has this name. Try another. The name itself is in the field."]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="ENS name"
+        purpose="Any ENS name on one line: a long one keeps its start and its parent, the whole name on hover, focus or tap."
+        source="@bluechip/ui/bluechip/ens-name"
+        usedIn={["settings", "activity", "portfolio", "funding", "assistant"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              { label: "Short", render: () => <EnsNameExample name="alice.bchip.eth" /> },
+              { label: "Long bluechip name", render: () => <EnsNameExample name={LONG_NAME} /> },
+              {
+                label: "Long outside name",
+                render: () => <EnsNameExample name="averyveryverylongname.eth" width={160} />
+              },
+              { label: "Agent's name", render: () => <EnsNameExample name="momentum.alice.bchip.eth" width={150} /> },
+              { label: "With address", render: () => <EnsNameExample name="alice.bchip.eth" address /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote
+          when="Wherever a name is shown, except in a text box"
+          props={[
+            ["address", "Shown with the whole name when it's opened."],
+            ["interactive", "Off inside a row you press: the whole name in the row's tooltip instead."]
+          ]}
+          copy={["The parent always shows: averyvery….bchip.eth, never avery…"]}
         />
       </KitSection>
 
@@ -128,13 +165,14 @@ export function SettingsPage() {
           <StateSwitch
             states={[
               { label: "Ready", render: () => <NameBadgeExample /> },
+              { label: "Long name", render: () => <NameBadgeExample name={LONG_NAME} /> },
               { label: "Loading", render: () => <NameBadgeExample state="loading" /> }
             ]}
           />
         </InContext>
         <UsageNote
           when="Wherever your name is shown"
-          props={[["address", "Shown in the tooltip, never in the badge."]]}
+          props={[["address", "Shown when the name is opened, never in the badge."]]}
         />
       </KitSection>
 

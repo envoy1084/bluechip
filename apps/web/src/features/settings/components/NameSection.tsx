@@ -41,7 +41,7 @@ export function NameSection({ address }: Readonly<{ address: string }>) {
             (
               <>
                 <NameRow name={mine.value} address={address} />
-                <ShownOnBaseRow key={mine.value.name} name={mine.value.name} />
+                <ShownOnBaseRow key={mine.value.name} />
               </>
             ) :
           AsyncResult.isFailure(mine) ?

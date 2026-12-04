@@ -1,4 +1,5 @@
 import type { SigningRequest, Transfer } from "@bluechip/domain/portfolio/Transfer"
+import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
 import { Alert, AlertDescription } from "@bluechip/ui/components/alert"
@@ -31,10 +32,10 @@ export function WithdrawReview(
     <div className="grid gap-4">
       <OrderPreview>
         <OrderPreviewRow label="You send">{formatMoney(usdcDollars(amount))}</OrderPreviewRow>
-        <OrderPreviewRow label="To" className="items-start">
+        <OrderPreviewRow label="To" className="items-start [&>dd]:min-w-0">
           {/* Every character of what's signed, before a send that can't be undone; the name it came from above it. */}
-          <span className="grid min-w-0 justify-items-end gap-0.5 text-right">
-            {toName === null ? null : <span className="font-semibold">{toName}</span>}
+          <span className="grid max-w-full min-w-0 justify-items-end gap-0.5 text-right">
+            {toName === null ? null : <EnsName name={toName} className="font-semibold" />}
             <span className="font-mono text-label break-all">{to}</span>
           </span>
         </OrderPreviewRow>

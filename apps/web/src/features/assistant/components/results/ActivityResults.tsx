@@ -12,6 +12,7 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { formatDate, formatTime } from "@bluechip/ui/lib/format"
 import { UsdcLogo } from "@bluechip/ui/logos/usdc"
 import * as DateTime from "effect/DateTime"
+import { TransferCounterparty } from "../../../../components/TransferCounterparty.tsx"
 import { useAddressNames } from "../../../../hooks/useAddressNames.ts"
 import { useNow } from "../../../../hooks/useNow.ts"
 import { activityAt, activityDetail, activityStatus, activityTitle } from "../../../../lib/activityText.ts"
@@ -64,7 +65,15 @@ export function ActivityResult(
               title={activityTitle(item, names)}
               detail={item._tag === "Trade" ?
                 `${agentName(item.trade.agentId)}, ${when(activityAt(item))}` :
-                `${activityDetail(item, addressName)}, ${when(activityAt(item))}`}
+                addressName(counterpartyOf(item.transfer)) === null || item.transfer.status === "failed" ?
+                `${activityDetail(item)}, ${when(activityAt(item))}` :
+                (
+                  <TransferCounterparty
+                    transfer={item.transfer}
+                    name={addressName(counterpartyOf(item.transfer))!}
+                    after={`, ${when(activityAt(item))}`}
+                  />
+                )}
               valueDetail={<StatusPill tone={status.tone}>{status.label}</StatusPill>}
             />
           )

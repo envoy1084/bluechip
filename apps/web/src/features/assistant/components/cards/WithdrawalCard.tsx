@@ -1,6 +1,7 @@
 import type { Card } from "@bluechip/domain/assistant/Card"
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { ChatCard, ChatCardHeadline, ChatCardNote } from "@bluechip/ui/bluechip/chat-card"
+import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { ButtonLink } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { formatMoney } from "@bluechip/ui/lib/format"
@@ -31,9 +32,14 @@ export function WithdrawalCard({ card }: Readonly<{ card: Extract<Card, { _tag: 
       }
     >
       <ChatCardHeadline
-        title={`Send ${formatMoney(usdcDollars(amount))} to ${
-          named ? recipient.name : shortAddress(recipient.address)
-        }`}
+        title={
+          <span className="flex min-w-0 items-baseline gap-1.5">
+            <span className="shrink-0">Send {formatMoney(usdcDollars(amount))} to</span>
+            {named ?
+              <EnsName name={recipient.name} address={recipient.address} /> :
+              <span className="font-mono">{shortAddress(recipient.address)}</span>}
+          </span>
+        }
         detail={
           <>
             <span title={recipient.address} className="font-mono">{shortAddress(recipient.address)}</span>

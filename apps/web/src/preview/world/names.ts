@@ -30,11 +30,12 @@ export const accountNameOf = (handle: string, changedAt: DateTime.Utc, now: Date
 
 export const makeNames = (cast: Cast, now: Date): NamesSlice => {
   const at = DateTime.fromDateUnsafe(now)
-  // Typical's was claimed 12 days ago, so it can't change yet; heavy's two months ago, so it can.
+  // Typical's was claimed 12 days ago, so it can't change yet; heavy's (a long one, to see it shortened) two months
+  // ago, so it can.
   const mine = cast.scenario === "typical" ?
     accountNameOf("bluefin", DateTime.subtract(at, { days: 12 }), at) :
     cast.scenario === "heavy" ?
-    accountNameOf("longview", DateTime.subtract(at, { days: 61 }), at) :
+    accountNameOf("longviewfromthehillsabovethebay", DateTime.subtract(at, { days: 61 }), at) :
     null
 
   // Typical's shows on Base; heavy's was never set.
@@ -55,7 +56,8 @@ const addressOfHandle = (handle: string): Address => {
 // and one listing only an Ethereum address.
 const OUTSIDE: Readonly<Record<string, { readonly anyChain: Address | null; readonly ethereum: Address | null }>> = {
   "nick.eth": { anyChain: OWN_WALLET as Address, ethereum: OWN_WALLET as Address },
-  "oldwallet.eth": { anyChain: null, ethereum: "0x5aeda56215b167893e80b4fe645ba6d5bab767de" as Address }
+  "oldwallet.eth": { anyChain: null, ethereum: "0x5aeda56215b167893e80b4fe645ba6d5bab767de" as Address },
+  "averyveryverylongname.eth": { anyChain: "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc" as Address, ethereum: null }
 }
 
 /** Where sending to `typed` (a name, or a bare handle under bchip.eth) goes, or `null` when it lists no address. */

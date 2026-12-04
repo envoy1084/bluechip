@@ -47,18 +47,16 @@ export const activityTitle = (item: ActivityItem, names: ReadonlyMap<StockSymbol
   return `${buying ? "Buying" : "Selling"} ${what}`
 }
 
-const noName = (): null => null
-
 /**
  * The line under the title: a trade's shares and price (quoted until it fills) or that nothing moved, a transfer's
- * counterparty on Base (its name when `nameOf` knows one, else its address shortened) or that the cash stayed put.
+ * counterparty's address on Base, shortened (a list with its name shows `TransferCounterparty` instead), or that the
+ * cash stayed put.
  */
-export const activityDetail = (item: ActivityItem, nameOf: (address: string) => string | null = noName): string => {
+export const activityDetail = (item: ActivityItem): string => {
   if (item._tag === "Withdrawal") {
     const { kind, status } = item.transfer
     if (status === "failed") return kind === "deposit" ? "Nothing arrived." : "Your cash is where it was."
-    const address = counterpartyOf(item.transfer)
-    const who = nameOf(address) ?? shortAddress(address)
+    const who = shortAddress(counterpartyOf(item.transfer))
     return kind === "deposit" ? `From ${who} on Base` : `To ${who} on Base`
   }
 

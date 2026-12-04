@@ -27,9 +27,6 @@ export const NAME_PRIVACY = "Anyone can see what this name holds on Base. Pick s
 /** When names can't be reached (Namespace is down). */
 export const NAMES_UNAVAILABLE = "Names can't be claimed right now. Try again later."
 
-/** `alice` as the whole name: `alice.bchip.eth`. */
-export const fullName = (handle: string): string => `${handle}${NAME_SUFFIX}`
-
 /** When a name can change again, in the viewer's zone: "You can change it again on Sun 3 Jan." */
 export const changeAgainText = (at: DateTime.Utc, timeZone: string): string =>
   `You can change it again on ${formatDate(DateTime.toDateUtc(at), { timeZone, time: false })}.`
@@ -39,10 +36,11 @@ export const nameFieldText = (state: NameFieldState): string | undefined => {
   switch (state._tag) {
     case "idle":
       return undefined
+    // The name is in the field just above, however long: the line says only where it stands.
     case "checking":
-      return `Checking ${fullName(state.handle)}…`
+      return "Checking it's free…"
     case "available":
-      return `${fullName(state.handle)} is free.`
+      return "It's free."
     case "taken":
       return REASONS.taken
     case "refused":
@@ -72,14 +70,17 @@ export const SHOW_ON_BASE_LABEL = "Show this name on Base"
 /** Sign-up's line before the Face ID that shows the name on Base. */
 export const SHOW_ON_BASE_ASK = "One more Face ID to show your name on Base"
 
-/** What "Shown on Base" means in each state, under its title in Settings; `undefined` while it's read. */
-export const nameOnBaseText = (status: NameOnBaseStatus, name: string): string | undefined => {
+/**
+ * What "Shown on Base" means in each state, under its title in Settings; `undefined` while it's read. It says "your
+ * name", not the name itself, which shows in full just above it.
+ */
+export const nameOnBaseText = (status: NameOnBaseStatus): string | undefined => {
   switch (status) {
     case "shown":
-      return `Wallets and Basescan show your account as ${name}.`
+      return "Wallets and Basescan show your account by your name."
     case "notShown":
     case "unknown":
-      return `Wallets and Basescan can show your account as ${name}. It takes one Face ID.`
+      return "Wallets and Basescan can show your account by your name. It takes one Face ID."
     case "showing":
       return "It shows as soon as Base has it, in a few seconds."
     case "checking":
