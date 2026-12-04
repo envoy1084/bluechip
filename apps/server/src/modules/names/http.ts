@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { AgentNames } from "./AgentNames.ts"
 import { EnsNames } from "./EnsNames.ts"
+import { Erc8004Listings } from "./Erc8004Listings.ts"
 import { Names } from "./Names.ts"
 import { PrimaryNames } from "./PrimaryNames.ts"
 
@@ -16,6 +17,7 @@ export const NamesHandlers = HttpApiBuilder.group(
     const primaryNames = yield* PrimaryNames
     const ens = yield* EnsNames
     const agentNames = yield* AgentNames
+    const listings = yield* Erc8004Listings
 
     return handlers.handleAll({
       check: ({ query }) => names.check(query.handle),
@@ -30,6 +32,10 @@ export const NamesHandlers = HttpApiBuilder.group(
         CurrentUser.use((user) => agentNames.setOn(user.id, params.id, payload.on)),
       setAgentPublic: ({ params, payload }) =>
         CurrentUser.use((user) => agentNames.setPublic(user.id, params.id, payload.on)),
+      prepareListing: ({ params, payload }) =>
+        CurrentUser.use((user) => listings.prepare(user, params.id, payload.requestId)),
+      confirmListing: ({ params, payload }) =>
+        CurrentUser.use((user) => listings.confirm(user, params.id, payload.credential)),
       copyPreview: ({ payload }) => agentNames.copyPreview(payload.name),
       primary: () => CurrentUser.use((user) => primaryNames.status(user).pipe(Effect.map((status) => ({ status })))),
       preparePrimary: ({ payload }) => CurrentUser.use((user) => primaryNames.prepare(user, payload.requestId)),
@@ -45,10 +51,12 @@ export const PublicHandlers = HttpApiBuilder.group(
   "public",
   Effect.fn(function*(handlers) {
     const agentNames = yield* AgentNames
+    const listings = yield* Erc8004Listings
 
     return handlers.handleAll({
       agentProfile: ({ params }) => agentNames.profile(params.label),
-      agentSpec: ({ params }) => agentNames.spec(params.label)
+      agentSpec: ({ params }) => agentNames.spec(params.label),
+      erc8004Registration: ({ params }) => listings.registrationFile(params.seed)
     })
   })
 )

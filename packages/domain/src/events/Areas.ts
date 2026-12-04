@@ -46,6 +46,7 @@ const AREAS: Readonly<Record<EventType, ReadonlyArray<Area>>> = {
   AgentPublished: ["agents"],
   AgentUnpublished: ["agents"],
   AgentCopied: ["agents"],
+  AgentListed: ["agents"],
   AccountCreated: ["account"],
   SignedIn: ["account"],
   SignedOut: ["account"],

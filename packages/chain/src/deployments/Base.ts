@@ -260,6 +260,10 @@ export const baseDeployment: Deployment = {
   fee: { schedule: bpsFee, recipient: BASE_FEE_RECIPIENT, maxBps: 50 },
   explorerUrl: "https://basescan.org",
   reverseRegistrar: "0x0000000000D8e504002cC26E3Ec46D81971C1664",
+  erc8004: {
+    identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63"
+  },
   paper: null
 }
 
@@ -275,5 +279,6 @@ export const localDeployment: Deployment = {
   ...baseDeployment,
   network: "local",
   fee: { ...baseDeployment.fee, recipient: LOCAL_FEE_RECIPIENT },
-  reverseRegistrar: null
+  reverseRegistrar: null,
+  erc8004: null
 }

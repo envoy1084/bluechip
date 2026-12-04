@@ -7,6 +7,7 @@
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
 import { agentTermsReads } from "@bluechip/chain/ens/AgentTerms"
+import { erc8004Abi } from "@bluechip/chain/ens/Erc8004"
 import { specTerms } from "@bluechip/chain/policies/Terms"
 import { agentArtSeed } from "@bluechip/domain/art/Art"
 import { NotFound, Unavailable } from "@bluechip/domain/Errors"
@@ -22,6 +23,13 @@ import {
   agentRecords,
   checkAgent
 } from "@bluechip/domain/names/AgentName"
+import {
+  agentRegistrationKey,
+  Erc8004Listing,
+  parseListingRef,
+  registrationUriOf,
+  Reputation
+} from "@bluechip/domain/names/Erc8004"
 import { NAME_PARENT, NameRecords } from "@bluechip/domain/names/Name"
 import type { AgentSpec } from "@bluechip/domain/policies/AgentSpec"
 import { describeSpec } from "@bluechip/domain/policies/Catalog"
@@ -61,7 +69,12 @@ export class AgentNames extends Context.Service<AgentNames, {
    */
   readonly sync: (
     agentId: string,
-    options: { readonly create: boolean; readonly public?: boolean | undefined }
+    options: {
+      readonly create: boolean
+      readonly public?: boolean | undefined
+      /** Its ERC-8004 listing's reference (`listingRef`), once listed; else it keeps what it had. */
+      readonly listing?: string | undefined
+    }
   ) => Effect.Effect<void, Unavailable>
   /** Makes the agent public or not; `NotFound` for an agent not the user's, or one without a name. */
   readonly setPublic: (
@@ -139,7 +152,11 @@ export class AgentNames extends Context.Service<AgentNames, {
 
       const sync = Effect.fn("AgentNames.sync")(function*(
         agentId: string,
-        options: { readonly create: boolean; readonly public?: boolean | undefined }
+        options: {
+          readonly create: boolean
+          readonly public?: boolean | undefined
+          readonly listing?: string | undefined
+        }
       ) {
         const { agent, session } = yield* store.tradingState(agentId)
         if (agent === undefined) return
@@ -171,33 +188,45 @@ export class AgentNames extends Context.Service<AgentNames, {
         const label = existing?.label ?? agentLabel(agent.name, handle, taken)
         const status: AgentNameStatus = agent.status === "expired" ? "expired" : agent.paused ? "paused" : "active"
         const isPublic = options.public ?? (existing === undefined || existing.texts[AgentRecords.public] === "1")
+        // Its ERC-8004 listing outlives a rewrite; ENSIP-25's record vouches for it only while the agent is public.
+        const listing = options.listing ?? existing?.texts[AgentRecords.erc8004]
+        const listed = listing === undefined ? null : parseListingRef(listing)
+        const listingRecords = listing === undefined ? {} : {
+          [AgentRecords.erc8004]: listing,
+          ...(listed === null || !isPublic ?
+            {} :
+            { [agentRegistrationKey(listed.chainId, listed.registry, listed.agentId)]: "1" })
+        }
         yield* registry.put(
           new NameRecord({
             label,
             addresses: Object.fromEntries(COINS[registry.network].map((coin) => [String(coin), account])),
-            texts: agentRecords({
-              label,
-              accountName: `${handle}.${NAME_PARENT}`,
-              accountAddress: account,
-              sessionKey: session.sessionKey,
-              chainId: deployment.chainId,
-              permissionId: session.permissionId,
-              config: read.config,
-              terms: read.terms,
-              guard: session.tradeGuard,
-              rules: session.contractsVersion,
-              status,
-              lockedUntil: DateTime.formatIso(session.validUntil),
-              siteUrl: config.publicOrigin,
-              artUrl: config.apiOrigin,
-              artSeed: agentArtSeed(account, agent.lane),
-              published: isPublic ?
-                {
-                  sentences: describeSpec(session.spec, stockName).can,
-                  template: agent.templateId ?? "custom"
-                } :
-                null
-            }),
+            texts: {
+              ...agentRecords({
+                label,
+                accountName: `${handle}.${NAME_PARENT}`,
+                accountAddress: account,
+                sessionKey: session.sessionKey,
+                chainId: deployment.chainId,
+                permissionId: session.permissionId,
+                config: read.config,
+                terms: read.terms,
+                guard: session.tradeGuard,
+                rules: session.contractsVersion,
+                status,
+                lockedUntil: DateTime.formatIso(session.validUntil),
+                siteUrl: config.publicOrigin,
+                artUrl: config.apiOrigin,
+                artSeed: agentArtSeed(account, agent.lane),
+                published: isPublic ?
+                  {
+                    sentences: describeSpec(session.spec, stockName).can,
+                    template: agent.templateId ?? "custom"
+                  } :
+                  null
+              }),
+              ...listingRecords
+            },
             metadata: { [AGENT_ID_METADATA]: agentId },
             owner: account
           })
@@ -292,8 +321,58 @@ export class AgentNames extends Context.Service<AgentNames, {
           avatar: text(AgentRecords.avatar) ?? "",
           header: text(AgentRecords.header) ?? "",
           check: checkAgent(claimed, read),
-          ...yield* publicPart(found.value)
+          ...yield* publicPart(found.value),
+          ...yield* listingPart(found.value)
         })
+      })
+
+      // Where a listed agent's registration file is served: by its art seed, its account's address and its lane.
+      const registrationUri = Effect.fnUntraced(function*(record: NameRecord) {
+        const agentId = record.metadata?.[AGENT_ID_METADATA]
+        const account = record.texts[AgentRecords.accountAddress]
+        if (agentId === undefined || account === undefined) return null
+        const agent = yield* store.get(agentId as `agent_${string}`)
+        return agent === undefined ? null : registrationUriOf(config.apiOrigin, agentArtSeed(account, agent.lane))
+      })
+
+      // A listed agent's ERC-8004 entry, whether ENSIP-25's record on its name vouches for it, and its feedback.
+      const listingPart = Effect.fnUntraced(function*(record: NameRecord) {
+        const listed = parseListingRef(record.texts[AgentRecords.erc8004] ?? "")
+        if (listed === null) return { erc8004: null, reputation: null }
+        const ensip25 =
+          (record.texts[agentRegistrationKey(listed.chainId, listed.registry, listed.agentId)] ?? "") !== ""
+        const erc8004 = new Erc8004Listing({
+          agentId: listed.agentId,
+          registry: `eip155:${listed.chainId}:${listed.registry}`,
+          active: record.texts[AgentRecords.public] === "1" && record.texts[AgentRecords.status] === "active",
+          ensip25,
+          registrationUri: yield* registrationUri(record)
+        })
+        const reputationRegistry = deployment.erc8004?.reputationRegistry
+        if (reputationRegistry === undefined || listed.chainId !== deployment.chainId) {
+          return { erc8004, reputation: null }
+        }
+        const reputation = yield* chain.use("agent reputation", async (client) => {
+          const id = BigInt(listed.agentId)
+          const clients = await client.readContract({
+            address: reputationRegistry,
+            abi: erc8004Abi,
+            functionName: "getClients",
+            args: [id]
+          })
+          if (clients.length === 0) return new Reputation({ count: 0, average: null })
+          const [count, value, decimals] = await client.readContract({
+            address: reputationRegistry,
+            abi: erc8004Abi,
+            functionName: "getSummary",
+            args: [id, clients, "", ""]
+          })
+          return new Reputation({
+            count: Number(count),
+            average: count === BigInt(0) ? null : Number(value) / 10 ** decimals
+          })
+        }).pipe(Effect.orElseSucceed(() => null))
+        return { erc8004, reputation }
       })
 
       // What a public agent's profile adds: its rules in words, and whether its spec hashes to its terms record.

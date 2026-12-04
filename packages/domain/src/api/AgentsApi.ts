@@ -67,7 +67,9 @@ export class AgentsApi extends HttpApiGroup.make("agents").add(
       template: Schema.NullOr(Schema.String),
       spec: AgentSpec,
       /** The public agent it copies, by name, when it's a copy. */
-      copiedFrom: Schema.optionalKey(Schema.String)
+      copiedFrom: Schema.optionalKey(Schema.String),
+      /** Its lock also lists it on ERC-8004, where the network offers it (it must be public and named to show). */
+      listOnErc8004: Schema.optionalKey(Schema.Boolean)
     }),
     success: AgentRequest,
     /** `LimitReached`: the plan's agents (`agents.max`). */

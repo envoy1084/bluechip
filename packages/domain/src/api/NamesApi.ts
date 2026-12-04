@@ -10,6 +10,7 @@ import { Authentication } from "../Auth.ts"
 import { Conflict, Forbidden, NotFound, SignatureRejected, Unavailable } from "../Errors.ts"
 import { Address, AgentId, RequestId, SigningRequestId } from "../Ids.ts"
 import { AgentNameInfo } from "../names/AgentName.ts"
+import { ListingRequest } from "../names/Erc8004.ts"
 import { AccountName, HandleCheck, NameRefused, PrimaryNameRequest, PrimaryNameStatus } from "../names/Name.ts"
 import { Recipient } from "../names/Recipient.ts"
 import { CopyPreview } from "../policies/Copy.ts"
@@ -77,6 +78,19 @@ export class NamesApi extends HttpApiGroup.make("names").add(
     success: Schema.Void,
     /** `NotFound`: not your agent, or it has no name. */
     error: [NotFound, Unavailable]
+  }),
+  HttpApiEndpoint.post("prepareListing", "/names/agents/:id/erc8004", {
+    params: { id: AgentId },
+    payload: Schema.Struct({ requestId: RequestId }),
+    success: ListingRequest,
+    /** `NotFound`: not your agent, or unnamed. `Forbidden`: not offered here, not public, or already listed. */
+    error: [NotFound, Forbidden, Conflict, Unavailable]
+  }),
+  HttpApiEndpoint.post("confirmListing", "/names/erc8004/:id/confirm", {
+    params: { id: SigningRequestId },
+    payload: Schema.Struct({ credential: AuthenticationCredential }),
+    success: Schema.Void,
+    error: [NotFound, SignatureRejected, Unavailable]
   }),
   HttpApiEndpoint.post("copyPreview", "/names/agents/copy", {
     /** A public bluechip agent's name: `momentum.alice.bchip.eth` or `momentum.alice`. */

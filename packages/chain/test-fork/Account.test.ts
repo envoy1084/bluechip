@@ -3,6 +3,7 @@
 import { addOwnerCall, credentialIdOf, ownersOf, removeOwnerCall } from "@bluechip/chain/account/Owners"
 import { ChainClient } from "@bluechip/chain/ChainClient"
 import { ChainDeployment } from "@bluechip/chain/ChainDeployment"
+import { registerCall, registeredIn } from "@bluechip/chain/ens/Erc8004"
 import { primaryNameCall } from "@bluechip/chain/ens/PrimaryName"
 import * as DevnetTest from "@bluechip/devnet/DevnetTest"
 import { softwarePasskey } from "@bluechip/devnet/Passkeys"
@@ -78,5 +79,31 @@ layer(DevnetTest.layerFork, { timeout: "120 seconds" })("an account on Base", (i
         }))
 
       assert.strictEqual(name, "alice.bchip.eth")
+    }))
+
+  it.effect("listed on ERC-8004 from the account: it owns the agent's token, at the registration file's address", () =>
+    Effect.gen(function*() {
+      const chain = yield* ChainClient
+      const registry = (yield* ChainDeployment).erc8004!.identityRegistry
+      const account = yield* (yield* TestAccounts).make()
+      const uri = `https://api.bluechip.markets/api/public/erc8004/${account.account.toLowerCase()}-0`
+
+      const receipt = yield* account.send([registerCall(registry, uri)])
+      const id = registeredIn(receipt.logs, registry, account.account, uri)!
+      const token = yield* chain.use("agent token", async (client) => {
+        const abi = parseAbi([
+          "function ownerOf(uint256) view returns (address)",
+          "function tokenURI(uint256) view returns (string)"
+        ])
+        return {
+          owner: await client.readContract({ address: registry, abi, functionName: "ownerOf", args: [id] }),
+          uri: await client.readContract({ address: registry, abi, functionName: "tokenURI", args: [id] })
+        }
+      })
+
+      assert.deepStrictEqual({ owner: getAddress(token.owner), uri: token.uri }, {
+        owner: getAddress(account.account),
+        uri
+      })
     }))
 })

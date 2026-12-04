@@ -87,6 +87,10 @@ export const sepoliaDeployment: Deployment = {
   fee: { schedule: bpsFee, recipient: TREASURY_SAFE, maxBps: 50 },
   explorerUrl: "https://sepolia.basescan.org",
   reverseRegistrar: "0x00000BeEF055f7934784D6d81b6BC86665630dbA",
+  erc8004: {
+    identityRegistry: "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+    reputationRegistry: "0x8004B663056A597Dffe9eCcC1965A193B7388713"
+  },
   paper: {
     operator: sepoliaAddresses.operator,
     feedWriter: sepoliaAddresses.feedWriter,

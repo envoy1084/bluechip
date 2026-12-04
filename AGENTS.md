@@ -901,7 +901,13 @@ names' `avatar` and `header` records. A named agent is public by default (`bluec
 `packages/chain/src/policies/Terms.ts`, the same hash as `AgentConfigs.termsOf`). Anyone may copy a public bluechip
 agent by name (`POST /api/names/agents/copy`, the assistant's `copyAgent`): its spec checked against Base and fitted
 to the copier's venues (`copyFit`), then locked as the copier's own agent (`agents.create` with `copiedFrom`,
-`AgentCopied`).
+`AgentCopied`). A public agent may be listed on ERC-8004's Identity Registry (`Erc8004Listings`, opt-in;
+`Deployment.erc8004`, Base's and Base Sepolia's registries, none on the devnet): `register(uri)` from the account,
+in its lock's operation (`listOnErc8004`) or on its own, at a registration URI fixed by its art seed
+(`registrationUriOf`, served by `GET /api/public/erc8004/:seed`, built from the name and the chain); its id is found
+in the `Registered` log and kept on its name (`bluechip.erc8004`) with ENSIP-25's record
+(`agent-registration[<ERC-7930 registry>][<id>]`, only while public). A token can't be burnt: a private, removed or
+expired agent's file says it's inactive. Its feedback is read from the Reputation Registry for its profile.
 
 ### Notifications
 

@@ -9,6 +9,7 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup"
 import * as Schema from "effect/Schema"
 import { NotFound, Unavailable } from "../Errors.ts"
 import { AgentProfile } from "../names/AgentName.ts"
+import { RegistrationFile } from "../names/Erc8004.ts"
 import { AgentSpec } from "../policies/AgentSpec.ts"
 
 /**
@@ -27,6 +28,13 @@ export class PublicApi extends HttpApiGroup.make("public").add(
     params: { label: Schema.String },
     /** Its rules, only while it's public and they hash to the terms its name holds (and Base, through the profile). */
     success: Schema.Struct({ spec: AgentSpec, template: Schema.NullOr(Schema.String) }),
+    error: [NotFound, Unavailable]
+  }),
+  HttpApiEndpoint.get("erc8004Registration", "/public/erc8004/:seed", {
+    /** A listed agent's art seed: its account's address and lane (`0x…-3`). */
+    params: { seed: Schema.String },
+    /** Its ERC-8004 registration file. */
+    success: RegistrationFile,
     error: [NotFound, Unavailable]
   })
 ) {}

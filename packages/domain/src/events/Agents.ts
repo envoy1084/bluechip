@@ -26,6 +26,8 @@ export const AgentEvents = {
   AgentUnpublished: { agentId: AgentId },
   /** Made as a copy of a public agent, by its name. */
   AgentCopied: { agentId: AgentId, from: Schema.String },
+  /** Listed on ERC-8004's Identity Registry: its id there, as a decimal string. */
+  AgentListed: { agentId: AgentId, erc8004Id: Schema.String },
   /** A session on the account that bluechip didn't make (none of its agents', recovery's or the guard's). */
   ForeignSessionFound: { permissionId: Schema.String }
 }

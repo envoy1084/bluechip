@@ -5,6 +5,7 @@
  * @since 0.0.0
  */
 import * as Schema from "effect/Schema"
+import { Erc8004Listing, Reputation } from "./Erc8004.ts"
 import { HANDLE_MAX } from "./Handle.ts"
 import { NAME_PARENT } from "./Name.ts"
 import { ROLE_WORDS } from "./reserved/RoleWords.ts"
@@ -33,6 +34,7 @@ export const AgentRecords = {
   summary: "bluechip.summary",
   spec: "bluechip.spec",
   template: "bluechip.template",
+  erc8004: "bluechip.erc8004",
   url: "url",
   avatar: "avatar",
   header: "header",
@@ -284,5 +286,9 @@ export class AgentProfile extends Schema.Class<AgentProfile>("@bluechip/domain/n
   can: Schema.Array(Schema.String),
   never: Schema.Array(Schema.String),
   /** While public: whether its published rules hash to the terms Base holds, so copying gives the same limits. */
-  specVerified: Schema.Boolean
+  specVerified: Schema.Boolean,
+  /** Its ERC-8004 listing, when listed. */
+  erc8004: Schema.NullOr(Erc8004Listing),
+  /** Its feedback in ERC-8004's Reputation Registry, when listed and readable. */
+  reputation: Schema.NullOr(Reputation)
 }) {}

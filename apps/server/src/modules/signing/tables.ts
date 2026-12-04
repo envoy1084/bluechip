@@ -23,7 +23,8 @@ export const signingRequests = pgTable("signing_requests", {
       "billing",
       "passkey",
       "recoveryKey",
-      "primaryName"
+      "primaryName",
+      "erc8004"
     ]
   })
     .notNull(),

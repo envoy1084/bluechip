@@ -8,12 +8,13 @@ import type { Consumer } from "../../platform/eventlog/EventConsumers.ts"
 import { EventConsumers } from "../../platform/eventlog/EventConsumers.ts"
 import { AgentStore } from "../agents/AgentStore.ts"
 import { AgentNames } from "./AgentNames.ts"
+import { Erc8004Listings } from "./Erc8004Listings.ts"
 
 /** The consumer group that keeps agents' names. */
 export const AGENT_NAMES_GROUP = "agent-names"
 
 /** Keeps every agent's name in step with its agent and its account's name. */
-export const agentNamesConsumer: Consumer<AgentNames | AgentStore> = {
+export const agentNamesConsumer: Consumer<AgentNames | AgentStore | Erc8004Listings> = {
   group: AGENT_NAMES_GROUP,
   types: [
     "AgentLocked",
@@ -34,8 +35,11 @@ export const agentNamesConsumer: Consumer<AgentNames | AgentStore> = {
     const event = envelope.event
 
     switch (event._tag) {
-      case "AgentLocked":
-        return yield* names.sync(event.agentId, { create: true })
+      case "AgentLocked": {
+        yield* names.sync(event.agentId, { create: true })
+        // A lock may have listed the agent on ERC-8004 in the same operation: recorded once its name exists.
+        return yield* (yield* Erc8004Listings).afterLock(event.agentId)
+      }
       case "AgentChanged":
       case "AgentRenewed":
       case "AgentPaused":
