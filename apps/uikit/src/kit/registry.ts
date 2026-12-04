@@ -317,7 +317,9 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Audit log",
           "Danger zone",
           "Export row",
-          "Switch banner"
+          "Switch banner",
+          "Profile holdings",
+          "Profile agents"
         ]
       },
       {

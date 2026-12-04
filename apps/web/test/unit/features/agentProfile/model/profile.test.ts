@@ -24,6 +24,7 @@ const PROFILE = new AgentProfile({
   avatar: "https://api.bluechip.markets/art/butterfly/x.png",
   header: "https://api.bluechip.markets/art/header/x.png",
   check: { status: "verified", mismatch: null },
+  accountProfile: false,
   public: true,
   can: ["Buys Apple and Nvidia"],
   never: ["Sells"],

@@ -1,5 +1,5 @@
 // The panel's names actions: your name under bchip.eth (none, short or as long as a label goes, and whether it can
-// change yet), whether Base shows it, and each agent's name: on or off, public or private, listed on ERC-8004, and
+// change yet), whether Base shows it, your public profile, and each agent's name: on or off, public or private, listed on ERC-8004, and
 // whether its records match the chain.
 import { agentLabel } from "@bluechip/domain/names/AgentName"
 import { HANDLE_MAX } from "@bluechip/domain/names/Handle"
@@ -45,6 +45,7 @@ export const setMyName = defineAction("names.mine", (world, value) => {
     names.mine = null
     names.agentLabels.clear()
     if (names.primary === "shown") names.primary = "notShown"
+    names.profile = { public: false, bio: null, allocation: false }
     return [accountChanged()]
   }
 
@@ -109,7 +110,30 @@ export const setAgentNameState = defineAction("names.agent", (world, id, value) 
   return [accountChanged()]
 })
 
+const PROFILE_STATES = ["off", "public", "bio", "holdings", "full"] as const
+export type ProfileState = typeof PROFILE_STATES[number]
+
+const SAMPLE_BIO = "Long-term, mostly chips. Agents do the rebalancing."
+
+/** Your public profile as the panel offers it: off, public bare, with a bio, showing what it holds, or both. */
+export const profileStateOf = (world: World): ProfileState => {
+  const { allocation, bio } = world.names.profile
+  if (!world.names.profile.public) return "off"
+  return bio !== null && allocation ? "full" : bio !== null ? "bio" : allocation ? "holdings" : "public"
+}
+
+export const setProfileState = defineAction("names.profile", (world, value) => {
+  const state = oneOf(value, PROFILE_STATES, "full")
+  world.names.profile = {
+    public: state !== "off",
+    bio: state === "bio" || state === "full" ? SAMPLE_BIO : null,
+    allocation: state === "holdings" || state === "full"
+  }
+  return [accountChanged()]
+})
+
 export const NAMES_ACTIONS: ReadonlyArray<ActionDef> = [
+  setProfileState,
   setMyName,
   setNameChangeable,
   setPrimary,

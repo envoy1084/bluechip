@@ -32,7 +32,7 @@ const messageOf = (errors: ReadonlyArray<unknown>): string | undefined =>
 export function WithdrawForm(
   { cash, initial, problem: initialProblem = null, onPrepared }: Readonly<{
     cash: bigint
-    initial?: { readonly to: string; readonly amount: bigint } | undefined
+    initial?: { readonly to: string; readonly amount: bigint | null } | undefined
     /** Why the filled-in withdrawal couldn't be prepared straight away. */
     problem?: string | null
     onPrepared: (request: SigningRequest) => void
@@ -77,7 +77,7 @@ export function WithdrawForm(
         {(field) => (
           <MoneyInput
             label="Amount"
-            {...(initial === undefined ? {} : { defaultValue: usdcDollars(initial.amount) })}
+            {...(initial?.amount == null ? {} : { defaultValue: usdcDollars(initial.amount) })}
             currency="usdc"
             available={usdcDollars(cash)}
             showMax

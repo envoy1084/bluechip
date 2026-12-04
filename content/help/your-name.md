@@ -33,6 +33,17 @@ Showing your name on Base lets wallets and Basescan show your account as your na
 claim a name, Show this name on Base is on, and it takes one more Face ID; you can also do it later from Your name in
 Settings. If you change or release your name, it stops showing by itself. It isn't offered on paper money yet.
 
+## Your public profile
+
+Your name can have a public page, bluechip.markets/u/ followed by your handle, to share. It's off until you turn it
+on in Settings, under Your name, with Public profile. It shows your name and butterfly, how long you've been on
+bluechip, a short bio if you write one, and your public agents with whether their rules are checked on chain. Show
+what you hold adds each stock's share of your account in whole percents; it's off until you turn it on. Your profile
+never shows dollar amounts or your trades, and search engines don't list it. A bio can be up to 160 characters, with
+no links and no words that sound like bluechip's staff. Anyone visiting can tap Send money to withdraw to your name
+from their own account. When you change your name, your profile moves with it; when you release it, the profile goes
+too. Links to profiles show a preview card with your name and butterfly in chats and on social sites.
+
 ## Paying by name
 
 When you withdraw, you can type a name instead of an address: a name under bchip.eth, such as bob.bchip.eth, or just

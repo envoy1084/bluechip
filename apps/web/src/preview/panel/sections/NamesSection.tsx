@@ -8,10 +8,13 @@ import {
   canChangeName,
   type NameKind,
   nameKindOf,
+  type ProfileState,
+  profileStateOf,
   setAgentNameState,
   setMyName,
   setNameChangeable,
-  setPrimary
+  setPrimary,
+  setProfileState
 } from "../actions/names.ts"
 import { Group, Pick, Row, Segmented, usePreview } from "../controls.tsx"
 
@@ -20,6 +23,14 @@ const PRIMARY_OPTIONS: ReadonlyArray<{ readonly value: PrimaryNameStatus; readon
   { value: "notShown", label: "Not shown" },
   { value: "notOffered", label: "Not offered" },
   { value: "unknown", label: "Couldn't read" }
+]
+
+const PROFILE_OPTIONS: ReadonlyArray<{ readonly value: ProfileState; readonly label: string }> = [
+  { value: "off", label: "Off" },
+  { value: "public", label: "Public, nothing added" },
+  { value: "bio", label: "Public, with a bio" },
+  { value: "holdings", label: "Public, showing what it holds" },
+  { value: "full", label: "Public, bio and holdings" }
 ]
 
 const AGENT_NAME_OPTIONS: ReadonlyArray<{ readonly value: AgentNameState; readonly label: string }> = [
@@ -81,6 +92,16 @@ export function NamesSection() {
             />
           </Row>
         )}
+        {names.mine === null ? null : (
+          <Row label="Public profile">
+            <Pick
+              label="Public profile"
+              value={profileStateOf(world)}
+              options={PROFILE_OPTIONS}
+              onChange={(state) => store.act(setProfileState(state))}
+            />
+          </Row>
+        )}
         <Row label="On Base (the account shows as the name)">
           <Pick
             label="On Base"
@@ -139,7 +160,10 @@ export function NamesSection() {
         <div className="grid gap-1">
           <PageLink href="/welcome/name">Sign-up: choose a name</PageLink>
           <PageLink href="/home">Home: claim your name card (with no name)</PageLink>
-          <PageLink href="/settings">Settings: your name, and showing it on Base</PageLink>
+          <PageLink href="/settings">Settings: your name, showing it on Base, and your public profile</PageLink>
+          {names.mine === null ?
+            null :
+            <PageLink href={`/u/${names.mine.handle}`}>Your public profile (turn it on above)</PageLink>}
           <PageLink href="/agents/new">New agent: its name and listing on ERC-8004 at review</PageLink>
           {publicLabel === undefined ? null : (
             <>

@@ -18,6 +18,7 @@ import {
 } from "./settings/NameCards.tsx"
 import { PlanOptions } from "./settings/PlanOptions.tsx"
 import { PlanAndUsage } from "./settings/PlanUsage.tsx"
+import { ProfileSections } from "./settings/ProfileSections.tsx"
 import { DevicesCard, PasskeysCard, RecoveryCard, SecurityCardWaiting } from "./settings/SecurityCards.tsx"
 
 const BANNERS: ReadonlyArray<readonly [label: string, part: SwitchedPart, reason?: string]> = [
@@ -473,6 +474,7 @@ export function SettingsPage() {
         />
         <UsageNote when="Top of every page, while off" props={[["reason", "Why, when bluechip gave one."]]} />
       </KitSection>
+      <ProfileSections />
     </KitPage>
   )
 }

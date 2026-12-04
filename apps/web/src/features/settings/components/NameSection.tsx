@@ -19,6 +19,7 @@ import { NameClaimForm } from "../../../components/NameClaimForm.tsx"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
 import { changeAgainText, NAMES_UNAVAILABLE, RELEASE_CONSEQUENCE, releaseTitle } from "../../../lib/nameWords.ts"
+import { ProfileRows } from "./ProfileRows.tsx"
 import { ShownOnBaseRow } from "./ShownOnBaseRow.tsx"
 
 /** The anchor Home's "Claim your name" leads to. */
@@ -28,7 +29,7 @@ const DESCRIPTION = "A name under bchip.eth that points to your account, so peop
 
 /**
  * Your name under bchip.eth: the name with Copy, Change (once every 30 days: until then it says when) and Release
- * behind a confirmation, then whether Base shows it; without one, the field to claim it.
+ * behind a confirmation, then whether Base shows it and your public profile; without one, the field to claim it.
  */
 export function NameSection({ address }: Readonly<{ address: string }>) {
   const mine = useAtomValue(myNameAtom)
@@ -44,6 +45,7 @@ export function NameSection({ address }: Readonly<{ address: string }>) {
               <>
                 <NameRow name={mine.value} address={address} />
                 <ShownOnBaseRow key={mine.value.name} />
+                <ProfileRows key={`profile-${mine.value.name}`} handle={mine.value.handle} />
               </>
             ) :
           AsyncResult.isFailure(mine) ?

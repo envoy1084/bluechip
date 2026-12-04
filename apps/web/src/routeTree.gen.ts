@@ -31,6 +31,7 @@ import { Route as HelpSlugRouteImport } from './routes/help/$slug'
 import { Route as LegalPrivacyRouteImport } from './routes/legal/privacy'
 import { Route as LegalRiskRouteImport } from './routes/legal/risk'
 import { Route as LegalTermsRouteImport } from './routes/legal/terms'
+import { Route as UHandleRouteImport } from './routes/u/$handle'
 import { Route as WelcomeIndexRouteImport } from './routes/welcome/index'
 import { Route as WelcomeDepositRouteImport } from './routes/welcome/deposit'
 import { Route as WelcomeEligibilityRouteImport } from './routes/welcome/eligibility'
@@ -171,6 +172,11 @@ const LegalRiskRoute = LegalRiskRouteImport.update({
 const LegalTermsRoute = LegalTermsRouteImport.update({
   id: '/legal/terms',
   path: '/legal/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UHandleRoute = UHandleRouteImport.update({
+  id: '/u/$handle',
+  path: '/u/$handle',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeIndexRoute = WelcomeIndexRouteImport.update({
@@ -358,6 +364,7 @@ export interface FileRoutesByFullPath {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risk': typeof LegalRiskRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/u/$handle': typeof UHandleRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
   '/welcome/name': typeof WelcomeNameRoute
@@ -413,6 +420,7 @@ export interface FileRoutesByTo {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risk': typeof LegalRiskRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/u/$handle': typeof UHandleRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
   '/welcome/name': typeof WelcomeNameRoute
@@ -468,6 +476,7 @@ export interface FileRoutesById {
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/risk': typeof LegalRiskRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/u/$handle': typeof UHandleRoute
   '/welcome/deposit': typeof WelcomeDepositRoute
   '/welcome/eligibility': typeof WelcomeEligibilityRoute
   '/welcome/name': typeof WelcomeNameRoute
@@ -525,6 +534,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/risk'
     | '/legal/terms'
+    | '/u/$handle'
     | '/welcome/deposit'
     | '/welcome/eligibility'
     | '/welcome/name'
@@ -580,6 +590,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/risk'
     | '/legal/terms'
+    | '/u/$handle'
     | '/welcome/deposit'
     | '/welcome/eligibility'
     | '/welcome/name'
@@ -634,6 +645,7 @@ export interface FileRouteTypes {
     | '/legal/privacy'
     | '/legal/risk'
     | '/legal/terms'
+    | '/u/$handle'
     | '/welcome/deposit'
     | '/welcome/eligibility'
     | '/welcome/name'
@@ -687,6 +699,7 @@ export interface RootRouteChildren {
   LegalPrivacyRoute: typeof LegalPrivacyRoute
   LegalRiskRoute: typeof LegalRiskRoute
   LegalTermsRoute: typeof LegalTermsRoute
+  UHandleRoute: typeof UHandleRoute
   WelcomeDepositRoute: typeof WelcomeDepositRoute
   WelcomeEligibilityRoute: typeof WelcomeEligibilityRoute
   WelcomeNameRoute: typeof WelcomeNameRoute
@@ -849,6 +862,13 @@ declare module '@tanstack/react-router' {
       path: '/legal/terms'
       fullPath: '/legal/terms'
       preLoaderRoute: typeof LegalTermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$handle': {
+      id: '/u/$handle'
+      path: '/u/$handle'
+      fullPath: '/u/$handle'
+      preLoaderRoute: typeof UHandleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome/': {
@@ -1187,6 +1207,7 @@ const rootRouteChildren: RootRouteChildren = {
   LegalPrivacyRoute: LegalPrivacyRoute,
   LegalRiskRoute: LegalRiskRoute,
   LegalTermsRoute: LegalTermsRoute,
+  UHandleRoute: UHandleRoute,
   WelcomeDepositRoute: WelcomeDepositRoute,
   WelcomeEligibilityRoute: WelcomeEligibilityRoute,
   WelcomeNameRoute: WelcomeNameRoute,

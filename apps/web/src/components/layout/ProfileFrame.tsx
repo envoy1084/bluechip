@@ -3,11 +3,11 @@ import { buttonVariants } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Link } from "@tanstack/react-router"
 import type { ReactNode } from "react"
-import { PaperBadge } from "../../../components/layout/PaperBadge.tsx"
+import { PaperBadge } from "./PaperBadge.tsx"
 
 const footerLink = "rounded-sm text-body-sm text-g-600 transition-colors duration-base hover:text-ink"
 
-/** A public agent page: the lockup, the way into the app, the page in one column, then the legal pages. */
+/** A public profile page (an account's or an agent's): the lockup, the way into the app, the page in one column, then the legal pages. */
 export function ProfileFrame({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <div className="flex min-h-dvh flex-col bg-[radial-gradient(ellipse_70%_30%_at_50%_0%,var(--color-blue-50),transparent_70%),var(--color-canvas)] text-ink">

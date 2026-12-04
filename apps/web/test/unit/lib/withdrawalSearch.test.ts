@@ -13,7 +13,7 @@ describe("withdrawalSearch", () => {
       search: { withdrawTo: "bob", withdrawAmount: 20_000_000 },
       expected: { withdrawTo: "bob", withdrawAmount: "20000000" }
     },
-    { name: "no amount", search: { withdrawTo: "bob" }, expected: {} },
+    { name: "no amount: who it goes to alone", search: { withdrawTo: "bob" }, expected: { withdrawTo: "bob" } },
     { name: "no one to send to", search: { withdrawTo: " ", withdrawAmount: "1" }, expected: {} },
     { name: "a zero amount", search: { withdrawTo: "bob", withdrawAmount: "0" }, expected: {} },
     { name: "a fractional amount", search: { withdrawTo: "bob", withdrawAmount: "1.5" }, expected: {} },

@@ -25,8 +25,12 @@ function PortfolioPage() {
   const openCash = useAtomSet(cashDialogAtom)
 
   useEffect(() => {
-    if (withdrawTo === undefined || withdrawAmount === undefined) return
-    prefill({ to: withdrawTo, amount: BigInt(withdrawAmount), requestId: RequestId.make(crypto.randomUUID()) })
+    if (withdrawTo === undefined) return
+    prefill({
+      to: withdrawTo,
+      amount: withdrawAmount === undefined ? null : BigInt(withdrawAmount),
+      requestId: RequestId.make(crypto.randomUUID())
+    })
     openCash("withdraw")
     // Taken once: a reload or Back doesn't open it again.
     void navigate({ search: {}, replace: true })

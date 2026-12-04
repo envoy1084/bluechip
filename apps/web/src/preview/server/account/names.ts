@@ -10,6 +10,7 @@ import { agentLabel, AgentNameInfo, agentNameOf } from "@bluechip/domain/names/A
 import { ListingRequest } from "@bluechip/domain/names/Erc8004"
 import { suggestHandles } from "@bluechip/domain/names/Handle"
 import { HandleCheck, NAME_PARENT, NameRefused, PrimaryNameRequest } from "@bluechip/domain/names/Name"
+import { bioProblem, normalizeBio, ProfileRefused, ProfileSettings } from "@bluechip/domain/names/Profile"
 import { CopyChange, CopyPreview } from "@bluechip/domain/policies/Copy"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -105,6 +106,7 @@ export const NamesHandlers = HttpApiBuilder.group(
           world.names.mine = null
           world.names.agentLabels.clear()
           world.names.primary = "notShown"
+          world.names.profile = { public: false, bio: null, allocation: false }
           record(world.account, {
             action: "name.release",
             target: { type: "name", id: current.name },
@@ -238,6 +240,33 @@ export const NamesHandlers = HttpApiBuilder.group(
           })
         })
         preview.emit(accountChanged())
+      }),
+
+      profile: () => Effect.sync(() => new ProfileSettings(preview.world.names.profile)),
+
+      setProfile: Effect.fn(function*({ payload }) {
+        const bio = normalizeBio(payload.bio)
+        const problem = bio === null ? null : bioProblem(bio)
+        if (problem !== null) return yield* new ProfileRefused({ reason: problem })
+        const mine = preview.world.names.mine
+        if (mine === null) return yield* new ProfileRefused({ reason: "noName" })
+
+        const next = { public: payload.public, bio, allocation: payload.allocation }
+        preview.update((world) => {
+          const before = world.names.profile
+          world.names.profile = next
+          record(world.account, {
+            action: "name.profile",
+            target: { type: "name", id: mine.name },
+            summary: before.public === next.public ?
+              "Changed the public profile" :
+              next.public ?
+              "Made the public profile public" :
+              "Hid the public profile"
+          })
+        })
+        preview.emit(accountChanged())
+        return new ProfileSettings(next)
       })
     })
   })

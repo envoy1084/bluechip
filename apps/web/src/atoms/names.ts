@@ -99,3 +99,18 @@ export const listOnErc8004Atom = BluechipApiClient.runtime.fn(
   }),
   { reactivityKeys: keys }
 )
+
+/** Your public profile's settings: off, with no bio, until you make it public. */
+export const profileSettingsAtom = BluechipApiClient.query("names", "profile", { reactivityKeys: keys })
+
+/** Saves your public profile's settings. */
+export const setProfileAtom = BluechipApiClient.mutation("names", "setProfile")
+
+/** An account's public profile by its handle; anyone may read it. */
+export const accountProfileAtom = Atom.family((handle: string) =>
+  BluechipApiClient.query("public", "accountProfile", {
+    params: { handle },
+    timeToLive: "1 minute",
+    reactivityKeys: keys
+  })
+)

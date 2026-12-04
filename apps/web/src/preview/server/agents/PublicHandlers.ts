@@ -3,22 +3,25 @@
 // Its art is drawn here as data URLs, since the preview serves no images. The first named agent is listed on
 // ERC-8004, with some feedback in typical, and its registration file is served by its art seed.
 import { BluechipApi } from "@bluechip/domain/Api"
-import { agentArtSeed, avatarSvg, headerSvg } from "@bluechip/domain/art/Art"
+import { accountArtSeed, agentArtSeed, avatarSvg, headerSvg } from "@bluechip/domain/art/Art"
 import { NotFound } from "@bluechip/domain/Errors"
 import type { AgentId } from "@bluechip/domain/Ids"
 import { agentNameOf, AgentProfile } from "@bluechip/domain/names/AgentName"
 import { Erc8004Listing, REGISTRATION_TYPE, registrationUriOf, Reputation } from "@bluechip/domain/names/Erc8004"
 import { NAME_PARENT } from "@bluechip/domain/names/Name"
+import { AccountProfile, allocationOf, ProfileAgent } from "@bluechip/domain/names/Profile"
 import { describeSpec } from "@bluechip/domain/policies/Catalog"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import { apiOrigin } from "../../../lib/api/origin.ts"
 import { network } from "../../../lib/network.ts"
+import { accountAgeDays } from "../../world/account/security.ts"
 import { findAgent } from "../../world/agents.ts"
 import { toAgent } from "../../world/agents/AgentRecord.ts"
 import { stockName } from "../../world/agents/stockName.ts"
 import { ACCOUNT_ADDRESS } from "../../world/cast.ts"
+import { portfolioOf } from "../../world/market/valuation.ts"
 import { ERC8004_REGISTRY } from "../../world/names.ts"
 import { Preview } from "../Preview.ts"
 
@@ -42,6 +45,42 @@ export const PublicHandlers = HttpApiBuilder.group(
     const preview = yield* Preview
 
     return handlers.handleAll({
+      // Yours, while it's public: what the account holds from the market's portfolio, and its public agents.
+      accountProfile: Effect.fn(function*({ params }) {
+        const { names, agents, market, cast } = preview.world
+        if (names.mine === null || names.mine.handle !== params.handle.toLowerCase() || !names.profile.public) {
+          return yield* new NotFound({ resource: "profile", id: params.handle })
+        }
+        const seed = accountArtSeed(ACCOUNT_ADDRESS)
+        const publicAgents = [...names.agentLabels].flatMap(([agentId, label]) => {
+          const record = names.private.has(agentId) ? undefined : findAgent(agents, agentId as AgentId)
+          if (record === undefined) return []
+          const agent = toAgent(record)
+          const expired = agent.lockedUntil !== null && DateTime.isLessThan(agent.lockedUntil, DateTime.nowUnsafe())
+          return [
+            new ProfileAgent({
+              name: agent.name,
+              label,
+              avatar: dataUrl(avatarSvg(agentArtSeed(ACCOUNT_ADDRESS, record.lane))),
+              status: expired ? "expired" : agent.paused ? "paused" : "active",
+              verified: !names.mismatched.has(label),
+              listed: names.listed.has(agentId)
+            })
+          ]
+        })
+        return new AccountProfile({
+          name: names.mine.name,
+          handle: names.mine.handle,
+          account: ACCOUNT_ADDRESS,
+          avatar: dataUrl(avatarSvg(seed)),
+          header: dataUrl(headerSvg(seed)),
+          bio: names.profile.bio,
+          since: DateTime.subtract(DateTime.nowUnsafe(), { days: accountAgeDays(cast) }),
+          allocation: names.profile.allocation ? allocationOf(portfolioOf(market, Date.now())) : null,
+          agents: publicAgents
+        })
+      }),
+
       agentProfile: Effect.fn(function*({ params }) {
         const { names, agents } = preview.world
         const agentId = [...names.agentLabels].find(([, label]) => label === params.label)?.[0]
@@ -76,6 +115,7 @@ export const PublicHandlers = HttpApiBuilder.group(
           avatar: dataUrl(avatarSvg(seed)),
           header: dataUrl(headerSvg(seed)),
           check: mismatch ? { status: "mismatch", mismatch: "terms" } : { status: "verified", mismatch: null },
+          accountProfile: names.profile.public,
           public: isPublic,
           can: isPublic ? rules.can : [],
           never: isPublic ? rules.never : [],

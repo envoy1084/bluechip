@@ -123,6 +123,29 @@ const AdminHandlers = HttpApiBuilder.group(
           return yield* new Conflict({ reason: "samePlan" })
         }),
       switches: () => Effect.sync(() => preview.world.plan.switches),
+      moderateName: ({ payload }) =>
+        Effect.gen(function*() {
+          yield* mayChange
+          const mine = preview.world.names.mine
+          if (mine === null) return yield* new NotFound({ resource: "name", id: USER_ID })
+          preview.update((world) => {
+            if (payload.remove === "bio") world.names.profile.bio = null
+            else {
+              world.names.taken.delete(mine.handle)
+              world.names.mine = null
+              world.names.agentLabels.clear()
+              world.names.profile = { public: false, bio: null, allocation: false }
+            }
+          })
+          yield* write({
+            actor: "admin",
+            action: payload.remove === "bio" ? "name.bioRemoved" : "name.release",
+            target: { type: "name", id: mine.name },
+            reason: payload.reason,
+            summary: payload.remove === "bio" ? "Removed the public profile's bio" : `Removed ${mine.name}`,
+            changes: null
+          })
+        }),
       setSwitch: ({ params, payload }) =>
         Effect.gen(function*() {
           yield* mayChange

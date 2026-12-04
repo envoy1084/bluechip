@@ -17,9 +17,9 @@ import * as Cause from "effect/Cause"
 import * as Option from "effect/Option"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { agentProfileAtom } from "../../../atoms/names.ts"
+import { ProfileFrame } from "../../../components/layout/ProfileFrame.tsx"
 import { listingTokenUrl, reputationText } from "../../../lib/erc8004.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
-import { ProfileFrame } from "../components/ProfileFrame.tsx"
 import { checkSummary, lockedText, PROFILE_STATUS, profileRows } from "../model/profile.ts"
 
 // The help article's section that walks through the check on Basescan.
@@ -74,7 +74,17 @@ function Profile({ profile }: Readonly<{ profile: AgentProfile }>) {
         subtitle={
           <span className="flex max-w-full min-w-0 items-baseline gap-1">
             <span className="shrink-0">An agent of</span>
-            <EnsName name={profile.accountName} address={profile.account} className="font-medium text-ink" />
+            {profile.accountProfile ?
+              (
+                <Link
+                  to="/u/$handle"
+                  params={{ handle: profile.accountName.slice(0, -".bchip.eth".length) }}
+                  className="min-w-0 rounded-sm hover:underline"
+                >
+                  <EnsName name={profile.accountName} className="font-medium text-blue" />
+                </Link>
+              ) :
+              <EnsName name={profile.accountName} address={profile.account} className="font-medium text-ink" />}
           </span>
         }
         aside={<StatusPill tone={status.tone}>{status.label}</StatusPill>}

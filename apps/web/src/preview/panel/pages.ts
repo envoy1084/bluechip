@@ -150,6 +150,14 @@ export const pageGroups = (world: World): ReadonlyArray<PageGroup> => {
         ...(label === undefined ?
           [] :
           [{ label: `A public agent: ${label}`, path: `/agent/${label}`, session: "any" as const }]),
+        ...(world.names.mine === null ?
+          [] :
+          [{
+            label: `Your public profile: /u/${world.names.mine.handle} (Names tab turns it on)`,
+            path: `/u/${world.names.mine.handle}`,
+            session: "any" as const
+          }]),
+        { label: "A profile that isn't public", path: "/u/nobody", session: "any" },
         { label: "Terms", path: "/legal/terms", session: "any" },
         { label: "Privacy", path: "/legal/privacy", session: "any" },
         { label: "Risk disclosure", path: "/legal/risk", session: "any" },

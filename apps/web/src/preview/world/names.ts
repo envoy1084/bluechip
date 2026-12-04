@@ -23,6 +23,8 @@ export interface NamesSlice {
   private: Set<string>
   /** The agents listed on ERC-8004, by agent id: their id in the registry. */
   listed: Map<string, string>
+  /** Your public profile's settings (`/u/<handle>`). */
+  profile: { public: boolean; bio: string | null; allocation: boolean }
 }
 
 /** ERC-8004's Identity Registry, at the same address on every chain. */
@@ -59,7 +61,11 @@ export const makeNames = (cast: Cast, now: Date): NamesSlice => {
     agentLabels: new Map(),
     mismatched: new Set(),
     private: new Set(),
-    listed: new Map()
+    listed: new Map(),
+    // Typical's profile is public with a bio and what it holds; heavy's is off.
+    profile: cast.scenario === "typical" ?
+      { public: true, bio: "Long-term, mostly chips. Agents do the rebalancing.", allocation: true } :
+      { public: false, bio: null, allocation: false }
   }
 }
 
