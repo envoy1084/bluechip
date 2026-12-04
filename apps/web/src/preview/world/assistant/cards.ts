@@ -25,7 +25,7 @@ export const CARD_KINDS = [
   { id: "draftAgent", label: "Draft agent with automations", confirmable: false },
   { id: "draftAgentPlain", label: "Draft agent without automations", confirmable: false },
   { id: "draftAgentLive", label: "Draft agent, now live", confirmable: false },
-  { id: "policyUpdate", label: "Change an agent's policies", confirmable: false },
+  { id: "policyUpdate", label: "Change an agent's rules", confirmable: false },
   { id: "policyRenew", label: "Renew an agent", confirmable: false },
   { id: "policyRemove", label: "Remove an agent", confirmable: false },
   { id: "policyRemoveDraft", label: "Draft removed", confirmable: false },
