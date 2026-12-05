@@ -256,6 +256,9 @@ export const cardAsOf = (card: Card, shownAt: DateTime.Utc, now: DateTime.Utc): 
 // What became of a trade, in words the model can pass on.
 const tradeOutcome = (intent: Intent): string => {
   const decided = intent.decision === null ? "" : `${describeDecision(intent.decision)} `
+  // Only the user's Face ID sends an agent's trade decided this way, so one sent or filled was approved by them.
+  const approved = intent.agentId !== null &&
+    (intent.decision?._tag === "OverLargestTrade" || intent.decision?._tag === "Ask")
   switch (intent.status) {
     case "proposed":
     case "deciding":
@@ -270,10 +273,16 @@ const tradeOutcome = (intent: Intent): string => {
       return `${decided}Nothing was sent.`
     case "sending":
     case "confirming":
+      if (approved) {
+        return "The user approved it with Face ID, so it is on its way now. It usually fills within seconds: say " +
+          "it's on its way, not that it filled or that it hasn't."
+      }
       return "Within its rules, so it is on its way now. It usually fills within seconds and the user is told when " +
         "it does: say it's on its way, not that it filled or that it hasn't."
     case "filled":
-      return "It is filled (getActivity has the fill)."
+      return approved ?
+        "The user approved it with Face ID, and it is filled (getActivity has the fill)." :
+        "It is filled (getActivity has the fill)."
     case "failed":
       return "It failed on Base, so nothing moved."
     case "declined":
