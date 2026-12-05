@@ -150,6 +150,6 @@ export default defineConfig(({ mode }) => {
         Object.fromEntries(articles.map((article) => [article.slug, article.updated]))
       )
     },
-    server: { proxy: { "/api": server, "/auth": server } }
+    server: { proxy: { "/api": server, "/auth": server, "/art": server } }
   }
 })
