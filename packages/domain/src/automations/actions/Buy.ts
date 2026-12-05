@@ -20,7 +20,10 @@ import { formatBps, formatUsd } from "../Format.ts"
  * @category schemas
  * @since 0.0.0
  */
-export const Allocation = Schema.Struct({ symbol: StockSymbol, weight: Schema.Int })
+export const Allocation = Schema.Struct({
+  symbol: StockSymbol,
+  weight: Schema.Int.annotate({ description: "Its share in basis points: the split's weights add up to 10000 (100%)." })
+})
 
 /**
  * @stability unstable
