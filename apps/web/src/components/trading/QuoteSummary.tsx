@@ -9,13 +9,14 @@ import { bpsPercent, priceDollars, shareCount, usdcDollars } from "../../lib/amo
 const usdc = (units: bigint) => formatMoney(usdcDollars(units))
 const shares = (units: bigint) => formatShareCount(shareCount(units))
 
-// The server's fair-price limits: 1% off Chainlink, 0.5% while prices are paused.
+// How far from Chainlink a price reads as fair: 1%, 0.5% while prices are paused. Beyond it the check shows in red;
+// your own trades still go.
 const LIVE_LIMIT_BPS = 100
 const PAUSED_LIMIT_BPS = 50
 
 /**
  * How far the pool's price is from Chainlink's, from the trader's side (the quote's gap is positive when worse for
- * them). While prices are paused, Chainlink's is the last one before the pause, and the check says so.
+ * them): a buy paying more is above it, a sale getting less below.
  */
 function FairPrice({ quote }: Readonly<{ quote: Quote }>) {
   const paused = quote.reference.status === "paused"
@@ -29,8 +30,7 @@ function FairPrice({ quote }: Readonly<{ quote: Quote }>) {
   }
   return (
     <FairPriceCheck passed={false}>
-      {bpsPercent(quote.gapBps).toFixed(2)}% worse than Chainlink's price
-      {paused ? " (paused)" : ""}
+      {bpsPercent(quote.gapBps).toFixed(2)}% {quote.side === "buy" ? "above" : "below"} Chainlink
     </FairPriceCheck>
   )
 }
