@@ -16,7 +16,7 @@ export const TERMS: LegalDocument = {
   path: "/legal/terms",
   description:
     "The terms of bluechip's early access: what bluechip is, real money, who can use it, agents, fees and paid plans, and what you agree to.",
-  updated: "2026-12-04",
+  updated: "2026-12-06",
   intro:
     "These are preview terms for bluechip's early access. Reviewed terms will replace them before bluechip opens to everyone, and we will tell you when they do. By creating an account you agree to them and to the risk disclosure.",
   sections: [
@@ -42,7 +42,7 @@ export const TERMS: LegalDocument = {
     ],
     [
       "Your trades",
-      "You sign each of your own trades with your passkey. The quote shows the least you get; a trade that would fill for less fails, and nothing is traded. bluechip refuses a trade more than 1% worse than Chainlink's price (0.5% while prices are paused), or when Chainlink's price is too old."
+      "You sign each of your own trades with your passkey. The quote shows the least you get; a trade that would fill for less fails, and nothing is traded. bluechip shows how far each quote is from Chainlink's price and warns you when it's more than 1% worse (0.5% while prices are paused); a trade you sign goes at the price it shows."
     ],
     [
       "Agents",

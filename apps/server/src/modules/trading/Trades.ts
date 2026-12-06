@@ -10,7 +10,6 @@ import {
   type NotFound,
   NotTradable,
   type Paused,
-  PriceCheckFailed,
   QuoteUnavailable,
   type SignatureRejected,
   Unavailable
@@ -53,10 +52,6 @@ import { type Owner, type SigningRequestRow, SigningRequests } from "../signing/
 import { trades } from "./tables.ts"
 import { toTrade, TradeLedger, type TradeRow } from "./TradeLedger.ts"
 
-// The fair-price check: how much worse than Chainlink a trade may be. Tighter while prices are paused (weekends,
-// holidays), when Chainlink's is the last price before the pause and the pool may have drifted.
-const LIVE_LIMIT_BPS = 100
-const PAUSED_LIMIT_BPS = 50
 // The stock market and Chainlink this far apart deserve a second look before signing.
 const APART_BPS = 100
 // Alpaca's free feed goes quiet after hours: an old last trade says nothing about how far apart they are.
@@ -65,7 +60,7 @@ const RECENT_TRADE = Duration.minutes(30)
 // from the chain's latest block, since the swap checks it against `block.timestamp`, not the server's clock.
 // Your account trades through every venue; the tolerance is the planner's default.
 const ACCOUNT_VENUES = ["pools", "kyber", "zeroEx"] as const
-const ACCOUNT_COLLAR_BPS = LIVE_LIMIT_BPS
+const ACCOUNT_COLLAR_BPS = 100
 
 /** The intent a trade carries out, and whether it is yours or an agent's trade you approved. */
 export type TradeLink = {
@@ -97,7 +92,6 @@ export class Trades extends Context.Service<Trades, {
     | InsufficientShares
     | NotTradable
     | QuoteUnavailable
-    | PriceCheckFailed
     | NotFound
     | Conflict
     | Paused
@@ -372,16 +366,7 @@ export class Trades extends Context.Service<Trades, {
           const marketPrices = yield* market.prices
           const warnings = new Set<TradeWarning>()
           for (const quote of quotes) {
-            const limitBps = quote.reference.status === "paused" ? PAUSED_LIMIT_BPS : LIVE_LIMIT_BPS
-            if (quote.reference.status === "stale" || quote.gapBps > limitBps) {
-              return yield* new PriceCheckFailed({
-                symbol: quote.symbol,
-                reason: quote.reference.status === "stale" ? "stale" : "gap",
-                gapBps: quote.gapBps,
-                limitBps
-              })
-            }
-
+            // Your own trades go at any price: the gap to Chainlink is shown and warned about, never refused.
             if (quote.reference.status === "paused") warnings.add("pricesPaused")
             const price = marketPrices.get(quote.symbol)
             const recent = price !== undefined &&

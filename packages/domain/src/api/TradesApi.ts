@@ -12,7 +12,6 @@ import {
   NotFound,
   NotTradable,
   Paused,
-  PriceCheckFailed,
   QuoteUnavailable,
   SignatureRejected,
   Unavailable
@@ -49,7 +48,6 @@ export class TradesApi extends HttpApiGroup.make("trades").add(
       InsufficientShares,
       NotTradable,
       QuoteUnavailable,
-      PriceCheckFailed,
       NotFound,
       Conflict,
       Paused,

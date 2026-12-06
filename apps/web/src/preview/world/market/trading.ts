@@ -1,13 +1,7 @@
 // Trading in the made-up world, the way bluechip's pipeline does it: quotes from a pool that tracks Chainlink, the
 // price check before signing, an agent's decision, and trades and intents moving through their statuses. Each change
 // returns the live events the server would send, for the mock API (on a timer) and the panel (at once) alike.
-import {
-  Conflict,
-  InsufficientCash,
-  InsufficientShares,
-  PriceCheckFailed,
-  QuoteUnavailable
-} from "@bluechip/domain/Errors"
+import { Conflict, InsufficientCash, InsufficientShares, QuoteUnavailable } from "@bluechip/domain/Errors"
 import { LiveEvent } from "@bluechip/domain/Events"
 import type { AgentId, AutomationId, IntentId, TradeId } from "@bluechip/domain/Ids"
 import { type Decision, Intent, type IntentEvent, type Leg, transition } from "@bluechip/domain/intents/Intent"
@@ -89,27 +83,13 @@ export const quoteOf = (
   )
 }
 
-/**
- * The server's check before signing: the quote may be at most 1% from Chainlink (0.5% while prices are paused) and
- * Chainlink's price not stale; paused prices and a market apart from Chainlink are warnings.
- */
+/** The server's warnings before signing: paused prices, and a market apart from Chainlink. Never a refusal. */
 export const checkQuotes = (
   market: MarketSlice,
   quotes: ReadonlyArray<Quote>
-): Result.Result<ReadonlyArray<TradeWarning>, PriceCheckFailed> => {
+): Result.Result<ReadonlyArray<TradeWarning>, never> => {
   const warnings = new Set<TradeWarning>()
   for (const quote of quotes) {
-    const limitBps = quote.reference.status === "paused" ? 50 : 100
-    if (quote.reference.status === "stale" || quote.gapBps > limitBps) {
-      return Result.fail(
-        new PriceCheckFailed({
-          symbol: quote.symbol,
-          reason: quote.reference.status === "stale" ? "stale" : "gap",
-          gapBps: quote.gapBps,
-          limitBps
-        })
-      )
-    }
     if (quote.reference.status === "paused") warnings.add("pricesPaused")
     if (market.apart === "market") warnings.add("marketApart")
   }

@@ -13,7 +13,6 @@ import {
   NotFound,
   NotTradable,
   Paused,
-  PriceCheckFailed,
   QuoteUnavailable,
   SignatureRejected,
   Unavailable
@@ -32,7 +31,6 @@ const TradeErrors = [
   Paused,
   NotTradable,
   QuoteUnavailable,
-  PriceCheckFailed,
   NotFound,
   Conflict,
   Unavailable

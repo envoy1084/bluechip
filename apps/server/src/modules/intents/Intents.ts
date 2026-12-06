@@ -6,7 +6,6 @@ import {
   NotFound,
   type NotTradable,
   type Paused,
-  type PriceCheckFailed,
   type QuoteUnavailable,
   type SignatureRejected,
   Unavailable
@@ -47,7 +46,6 @@ type TradeError =
   | InsufficientShares
   | NotTradable
   | QuoteUnavailable
-  | PriceCheckFailed
   | NotFound
   | Conflict
   | Paused

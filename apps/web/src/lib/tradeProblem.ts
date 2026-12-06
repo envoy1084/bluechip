@@ -3,12 +3,11 @@ import {
   InsufficientShares,
   LimitReached,
   Paused,
-  PriceCheckFailed,
   QuoteUnavailable,
   Unavailable
 } from "@bluechip/domain/Errors"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
-import { bpsPercent, shareCount, usdcDollars } from "./amounts.ts"
+import { shareCount, usdcDollars } from "./amounts.ts"
 import { type ConfirmProblem, confirmProblem } from "./confirmProblem.ts"
 import { limitProblem } from "./limitWords.ts"
 import { passkeyProblem } from "./passkeyProblem.ts"
@@ -25,13 +24,6 @@ const tradeRefusal = (error: unknown, side: TradeSide): string | null => {
     return error.reason === "belowMinimum" ?
       `The smallest trade is $1. ${nothing}` :
       `We couldn't get a price from the pool. ${nothing}`
-  }
-  if (error instanceof PriceCheckFailed) {
-    return error.reason === "stale" ?
-      `Chainlink's price isn't updating, so there's nothing to check the trade against. ${nothing}` :
-      `The pool's price is ${bpsPercent(error.gapBps).toFixed(2)}% off Chainlink's, more than the ${
-        bpsPercent(error.limitBps)
-      }% allowed. ${nothing}`
   }
   if (error instanceof Unavailable) return unavailableProblem(error)
   if (error instanceof LimitReached) return limitProblem(error)

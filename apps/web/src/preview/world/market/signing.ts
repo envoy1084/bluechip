@@ -1,6 +1,6 @@
 // What your passkey signs: your own trades, and agents' trades waiting for your approval (a plan's other legs go with
 // the same signature), prepared as the server prepares them and sent once signed.
-import { Conflict, NotFound, type PriceCheckFailed, type QuoteUnavailable } from "@bluechip/domain/Errors"
+import { Conflict, NotFound, type QuoteUnavailable } from "@bluechip/domain/Errors"
 import type { LiveEvent } from "@bluechip/domain/Events"
 import type { IntentId } from "@bluechip/domain/Ids"
 import { waves } from "@bluechip/domain/intents/Batch"
@@ -56,7 +56,7 @@ export const prepareTrade = (
   leg: Leg,
   feeBps: number,
   now: number
-): Result.Result<TradeRequest, QuoteUnavailable | PriceCheckFailed> =>
+): Result.Result<TradeRequest, QuoteUnavailable> =>
   Result.gen(function*() {
     const quote = yield* quoteOf(market, now, leg)
     const warnings = yield* checkQuotes(market, [quote])
@@ -109,7 +109,7 @@ export const prepareIntents = (
   now: number
 ): Result.Result<
   { readonly request: IntentRequest; readonly events: ReadonlyArray<LiveEvent> },
-  NotFound | Conflict | QuoteUnavailable | PriceCheckFailed
+  NotFound | Conflict | QuoteUnavailable
 > =>
   Result.gen(function*() {
     const market = world.market
