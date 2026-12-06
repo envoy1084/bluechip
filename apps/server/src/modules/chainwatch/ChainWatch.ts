@@ -74,6 +74,9 @@ const settings = Effect.gen(function*() {
   return {
     url: yield* Config.String("BASE_WS_URL").pipe(Config.withDefault(chain.rpcUrl.replace(/^http/, "ws"))),
     chunkSize: yield* Config.Int("CHUNK_SIZE").pipe(Config.withDefault(5_000)),
+    // How often the sweep reads the blocks since its cursors over HTTP: the socket delivers logs as they land, so this
+    // only catches one it dropped. Every read costs RPC credits whether anything moved or not.
+    sweepEvery: yield* Config.Duration("CHAIN_WATCH_SWEEP").pipe(Config.withDefault("5 minutes")),
     // Accounts made before this aren't watched: every account by default. A test watching a database other tests
     // share sets it to when it started, so it watches its own accounts, not everyone's.
     accountsSince: yield* Config.schema(Schema.DateTimeUtcFromString, "CHAIN_WATCH_ACCOUNTS_SINCE").pipe(
@@ -97,7 +100,7 @@ const session = Effect.gen(function*() {
   const db = yield* Database
   const chain = yield* ChainClient
   const facts = yield* ChainFacts
-  const { accountsSince, chunkSize, url } = yield* settings
+  const { accountsSince, chunkSize, sweepEvery, url } = yield* settings
   const { usdc } = chain.deployment
   const policy = currentContracts(chain.deployment).recoveryDelayPolicy
   // Every listed stock's token: its transfers into and out of the accounts.
@@ -204,38 +207,43 @@ const session = Effect.gen(function*() {
       )
     } else {
       for (const chunk of Arr.chunksOf(addresses, LOG_ADDRESSES)) {
+        // Into the accounts, USDC and stocks in one read (`handle` tells them apart by token), then stocks out of them.
         logs.push(
           ...yield* readLogs(
             (fromBlock, toBlock) =>
               chain.use(
-                "read deposits",
+                "read transfers in",
                 (client) =>
-                  client.getLogs({ address: usdc, event: transferEvent, args: { to: [...chunk] }, fromBlock, toBlock })
+                  client.getLogs({
+                    address: [usdc, ...stockTokens],
+                    event: transferEvent,
+                    args: { to: [...chunk] },
+                    fromBlock,
+                    toBlock
+                  })
               ),
             from,
             to
           )
         )
-        for (const side of ["to", "from"] as const) {
-          logs.push(
-            ...yield* readLogs(
-              (fromBlock, toBlock) =>
-                chain.use(
-                  "read stock transfers",
-                  (client) =>
-                    client.getLogs({
-                      address: stockTokens,
-                      event: transferEvent,
-                      args: { [side]: [...chunk] },
-                      fromBlock,
-                      toBlock
-                    })
-                ),
-              from,
-              to
-            )
+        logs.push(
+          ...yield* readLogs(
+            (fromBlock, toBlock) =>
+              chain.use(
+                "read stock transfers out",
+                (client) =>
+                  client.getLogs({
+                    address: stockTokens,
+                    event: transferEvent,
+                    args: { from: [...chunk] },
+                    fromBlock,
+                    toBlock
+                  })
+              ),
+            from,
+            to
           )
-        }
+        )
       }
     }
     for (const log of logs.sort(byPosition)) yield* handle(log)
@@ -337,7 +345,7 @@ const session = Effect.gen(function*() {
         Effect.failCause(cause) :
         Effect.logWarning("The chain watch's sweep failed; its cursors stay where they were", cause)
     ),
-    Effect.repeat(Schedule.spaced("30 seconds")),
+    Effect.repeat(Schedule.spaced(sweepEvery)),
     Effect.forkScoped
   )
 

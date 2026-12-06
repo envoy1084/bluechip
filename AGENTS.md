@@ -530,7 +530,7 @@ is written once each through `ChainFacts`, as a `chain_events` row (partitioned 
   shares, so reconciliation finds a stock moved outside bluechip within a minute), `CHUNK_SIZE` accounts a subscription,
   and `RecoveryDelayPolicy`'s events. USDC from outside bluechip
   (`isOwnCounterparty`, and not the account's own operation) is also `DepositReceived`. A session subscribes, then
-  backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; every 30 s it sweeps the blocks since its
+  backfills from its cursors (`chain_watch_cursors`) with `eth_getLogs`; every `CHAIN_WATCH_SWEEP` (5 minutes: each read costs RPC credits, and the socket already delivers) it sweeps the blocks since its
   cursors the same way and moves them only over what a sweep read; new accounts join within seconds; a removed
   log deletes its row and writes `ChainFactReverted`.
 
