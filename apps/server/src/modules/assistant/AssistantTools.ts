@@ -94,7 +94,6 @@ type Failure =
   | { readonly _tag: "InsufficientShares"; readonly symbol: string }
   | { readonly _tag: "NotTradable"; readonly symbol: string }
   | { readonly _tag: "QuoteUnavailable"; readonly symbol: string; readonly reason: string }
-  | { readonly _tag: "PriceCheckFailed"; readonly symbol: string }
   | { readonly _tag: "Unavailable" | "ChainError" | "AlpacaError" }
   | LimitReached
   | Paused
@@ -132,8 +131,6 @@ const problemOf = (failure: Failure): ToolProblem => {
       return new ToolProblem({ problem: `${failure.symbol} has no pool to trade in.` })
     case "QuoteUnavailable":
       return new ToolProblem({ problem: `No quote for ${failure.symbol} right now (${failure.reason}).` })
-    case "PriceCheckFailed":
-      return new ToolProblem({ problem: `${failure.symbol}'s pool price is too far from Chainlink's to trade now.` })
     default:
       return new ToolProblem({ problem: "Base or a price source isn't answering; try again in a moment." })
   }

@@ -27,7 +27,7 @@ export function TradeChecks(
             <AlertTitle>{paused ? "Prices are paused" : "Prices disagree"}</AlertTitle>
             <AlertDescription>
               {paused ?
-                "It's the weekend or a holiday: Chainlink shows the last price before the pause, and the pool may have moved since. Trades must stay within 0.5% of it." :
+                "It's the weekend or a holiday: Chainlink shows the last price before the pause, and the pool may have moved since." :
                 `The stock market and Chainlink are ${
                   Math.abs(gap!).toFixed(1)
                 }% apart. The trade is checked against Chainlink's price.`}

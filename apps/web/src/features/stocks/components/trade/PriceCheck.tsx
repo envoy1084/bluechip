@@ -42,8 +42,8 @@ export function PriceCheck({ stock }: Readonly<{ stock: Stock }>) {
           updated {formatRelative(DateTime.toDateUtc(reference.updatedAt)).toLowerCase()}
         </p>
         <p className="text-label-sm text-pretty text-g-600">
-          Chainlink is an independent price feed on Base. A trade more than 1% worse than it doesn't go through (0.5%
-          while prices are paused), so a thin pool can't fill you at a bad price.
+          Chainlink is an independent price feed on Base. When a trade's price is more than 1% worse than it (0.5% while
+          prices are paused), the quote shows it in red before you sign.
         </p>
       </PopoverContent>
     </Popover>

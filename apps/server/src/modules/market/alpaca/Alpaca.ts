@@ -2,6 +2,7 @@ import * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -11,6 +12,7 @@ import * as Queue from "effect/Queue"
 import * as Redacted from "effect/Redacted"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { lastPrice } from "../LastPrice.ts"
 import { readNewsFrame, type ShareNews } from "./NewsFrames.ts"
 
 export class AlpacaError extends Data.TaggedError("AlpacaError")<{
@@ -24,7 +26,7 @@ export class NewsStreamRefused extends Data.TaggedError("NewsStreamRefused")<{
   readonly message: string
 }> {}
 
-/** A stock's latest trade and the previous session's close, in dollars per share. */
+/** A stock's price as shown (`lastPrice`) and the close before it, in dollars per share. */
 interface ShareSnapshot {
   readonly price: number
   readonly tradedAt: string
@@ -49,7 +51,8 @@ const Snapshots = Schema.Record(
   Schema.String,
   Schema.Struct({
     latestTrade: Schema.NullishOr(Schema.Struct({ p: Schema.Number, t: Schema.String })),
-    prevDailyBar: Schema.NullishOr(Schema.Struct({ c: Schema.Number }))
+    dailyBar: Schema.NullishOr(Schema.Struct({ c: Schema.Number, t: Schema.String })),
+    prevDailyBar: Schema.NullishOr(Schema.Struct({ c: Schema.Number, t: Schema.String }))
   })
 )
 
@@ -137,14 +140,20 @@ export class Alpaca extends Context.Service<Alpaca, {
           Snapshots
         )
 
+        const now = yield* DateTime.now
+        const bar = (found: { readonly c: number; readonly t: string } | null | undefined) =>
+          found == null ? null : { close: found.c, at: found.t }
         return new Map(
-          Object.entries(body).flatMap(([symbol, snapshot]): Array<[string, ShareSnapshot]> =>
-            snapshot.latestTrade == null ? [] : [[symbol, {
-              price: snapshot.latestTrade.p,
-              tradedAt: snapshot.latestTrade.t,
-              previousClose: snapshot.prevDailyBar?.c ?? null
-            }]]
-          )
+          Object.entries(body).flatMap(([symbol, snapshot]): Array<[string, ShareSnapshot]> => {
+            const shown = lastPrice({
+              latestTrade: snapshot.latestTrade == null ?
+                null :
+                { price: snapshot.latestTrade.p, at: snapshot.latestTrade.t },
+              dailyBar: bar(snapshot.dailyBar),
+              prevDailyBar: bar(snapshot.prevDailyBar)
+            }, now)
+            return shown === null ? [] : [[symbol, shown]]
+          })
         )
       })
 

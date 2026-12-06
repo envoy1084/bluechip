@@ -109,6 +109,13 @@ const upcomingSessions = (day: Day): ReadonlyArray<Session> => {
   return sessions
 }
 
+/** When the regular session of the New York day `at` falls on ends: 4 pm, or 1 pm on an early close. */
+export const regularCloseOn = (at: DateTime.Utc): DateTime.Utc => {
+  const parts = DateTime.toParts(DateTime.setZone(at, NEW_YORK))
+  const day: Day = { year: parts.year, month: parts.month, day: parts.day }
+  return newYorkTime(day, EARLY_CLOSES.has(key(day)) ? 13 : 16, 0)
+}
+
 /**
  * The market's session at `now`: regular, pre-market, after-hours or overnight while prices move (Sunday 8 pm to
  * Friday 8 pm New York, NYSE holidays and early closes included), otherwise paused, with when that changes.

@@ -41,8 +41,9 @@ checked by what arrived. Agent rules explains each of them.
 
 ## The fair price check
 
-Every trade is checked against Chainlink's price for the stock. bluechip refuses a trade that would fill more than 1%
-worse than it, 0.5% while prices are paused, and any trade while Chainlink's price is too old. When the stock market and
+Every trade is checked against Chainlink's price for the stock. When a trade of yours would fill more than 1% worse
+than it (0.5% while prices are paused), the quote shows the gap in red before you sign; it still goes if you sign. An
+agent's trades stay within its fair price rule, which Base enforces. When the stock market and
 Chainlink are more than 1% apart, the quote warns you: Prices disagree.
 
 ## Prices on weekends and holidays
