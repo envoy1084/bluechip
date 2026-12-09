@@ -222,6 +222,45 @@ export const automations: ReadonlyArray<InsightSpec> = [
   )
 ]
 
+/** Names under bchip.eth: claimed, changed and released, shown on Base, public profiles, and agents' names. */
+export const names: ReadonlyArray<InsightSpec> = [
+  insight(
+    "Names claimed, changed and released",
+    "Names under bchip.eth claimed, changed to another and released, per day.",
+    () => trends([event("name_claimed"), event("name_changed"), event("name_released")])
+  ),
+  insight(
+    "Names shown on Base",
+    "Names set as the account's primary name on Base, once the transaction landed.",
+    () => trends([event("name_on_base")])
+  ),
+  insight(
+    "Public profiles",
+    "Profile settings saved, by whether the profile is public and shows what it holds.",
+    () => trends([event("profile_published")], { breakdown: { by: "public" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Agents named",
+    "Agents given their own name under their owner's, by whether the owner chose the label.",
+    () => trends([event("agent_named")], { breakdown: { by: "chosen" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Agents made public or private",
+    "An agent's name turned public or private.",
+    () => trends([event("agent_made_public")], { breakdown: { by: "public" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Agents listed in the agent directory",
+    "Agents listed on ERC-8004, at their lock or later.",
+    () => trends([event("agent_listed")], { breakdown: { by: "at_lock" }, display: "ActionsBar" })
+  ),
+  insight(
+    "Agents copied by name",
+    "Public agents copied as someone's own, per day.",
+    () => trends([event("agent_copied")])
+  )
+]
+
 /** The assistant and its models' cost, latency and errors. */
 export const assistant: ReadonlyArray<InsightSpec> = [
   insight(

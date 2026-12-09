@@ -276,6 +276,13 @@ export class AgentNames extends Context.Service<AgentNames, {
             owner: account
           })
         )
+        // Its name made, once: whether its owner chose the label or it was made from the agent's name.
+        if (existing === undefined) {
+          yield* analytics.capture(agent.userId as UserId, { _tag: "agent_named", chosen: chosen !== null }, {
+            id: `${agentId}:named:${label}`,
+            at: yield* DateTime.now
+          })
+        }
       })
 
       const remove = Effect.fn("AgentNames.remove")(function*(userId: UserId, agentId: string) {

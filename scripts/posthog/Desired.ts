@@ -9,6 +9,7 @@ import {
   growth,
   landing,
   money,
+  names as nameInsights,
   plans,
   trading,
   webQuality
@@ -19,7 +20,7 @@ import { type DashboardSpec, ENVIRONMENTS, type InsightSpec, type PostHogDesired
 const names = (insights: ReadonlyArray<InsightSpec>) => insights.map((insight) => insight.name)
 
 /**
- * Everything the project should say: its settings, actions, cohorts, insights, and the ten dashboards once per
+ * Everything the project should say: its settings, actions, cohorts, insights, and the eleven dashboards once per
  * deployment, each filtered to its `environment` (the insights are shared; a dashboard's filter narrows its tiles).
  */
 export const desired = (): PostHogDesired => {
@@ -109,6 +110,22 @@ export const desired = (): PostHogDesired => {
         "Agent creation",
         "Agent to first agent trade",
         "Approval"
+      ]
+    },
+    {
+      name: "bluechip: Names",
+      description:
+        "Names under bchip.eth claimed and shown on Base, public profiles, and agents made public, listed and copied.",
+      insights: [
+        ...names(top.names),
+        "Names claimed, changed and released",
+        "Names shown on Base",
+        "Agents named",
+        "Public profiles",
+        "Agents made public or private",
+        "Agents listed in the agent directory",
+        "Agents copied by name",
+        "Sign-up to a name"
       ]
     },
     {
@@ -203,6 +220,7 @@ export const desired = (): PostHogDesired => {
       ...trading,
       ...agents,
       ...automations,
+      ...nameInsights,
       ...plans,
       ...assistant,
       ...engagement,

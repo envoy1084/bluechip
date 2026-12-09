@@ -18,6 +18,20 @@ const counter = (name: string, description: string, series: Series | ((refs: Ref
 
 /** The numbers at the top of each dashboard, by dashboard. */
 export const counters = {
+  names: [
+    counter("Names claimed, 7 days", "Names under bchip.eth claimed in the last 7 days.", event("name_claimed")),
+    counter(
+      "Names on Base, 7 days",
+      "Names set as the account's name on Base in the last 7 days.",
+      event("name_on_base")
+    ),
+    counter("Agents named, 7 days", "Agents given their own name in the last 7 days.", event("agent_named")),
+    counter(
+      "Agents listed, 7 days",
+      "Agents listed in the ERC-8004 agent directory in the last 7 days.",
+      event("agent_listed")
+    )
+  ],
   growth: [
     counter("Visitors, 7 days", "Unique visitors in the last 7 days.", event("$pageview", { math: "dau" })),
     counter("Sign-ups, 7 days", "Sign-ups in the last 7 days.", event("signed_up")),

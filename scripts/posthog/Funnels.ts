@@ -34,6 +34,11 @@ export const funnels: ReadonlyArray<InsightSpec> = (() => {
       query: (refs) => funnel(activation(refs), { window: [14, "day"], timeToConvert: true })
     },
     {
+      name: "Sign-up to a name",
+      description: "Signed up, then claimed a name, then shown on Base, 7 days.",
+      query: () => funnel([event("signed_up"), event("name_claimed"), event("name_on_base")], { window: [7, "day"] })
+    },
+    {
       name: "Sign-up friction",
       description: "Passkey prompt opened to signed up.",
       query: () => funnel([event("signup_started"), event("signed_up")], { window: [1, "day"] })
