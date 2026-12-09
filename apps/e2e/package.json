@@ -14,11 +14,11 @@
     "@bluechip/chain": "workspace:*",
     "@bluechip/devnet": "workspace:*",
     "@bluechip/domain": "workspace:*",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "typescript": "catalog:",
     "viem": "catalog:",
-    "vite": "8.4.0"
+    "vite": "8.4.2"
   }
 }
