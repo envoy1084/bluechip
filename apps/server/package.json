@@ -17,10 +17,10 @@
   "dependencies": {
     "@bluechip/chain": "workspace:^",
     "@bluechip/domain": "workspace:^",
-    "@effect/ai-anthropic": "4.2.0",
-    "@effect/chat-telegram": "4.2.0",
+    "@effect/ai-anthropic": "4.2.1",
+    "@effect/chat-telegram": "4.2.1",
     "@effect/platform-node": "catalog:",
-    "@effect/sql-pg": "4.2.0",
+    "@effect/sql-pg": "4.2.1",
     "@namera-ai/sdk": "catalog:",
     "@resvg/resvg-js": "2.6.2",
     "@simplewebauthn/server": "catalog:",

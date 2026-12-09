@@ -174,8 +174,8 @@ settings:
 catalogs:
   default:
     '@effect/platform-node':
-      specifier: 4.2.0
-      version: 4.2.0
+      specifier: 4.2.1
+      version: 4.2.1
     '@namera-ai/contracts':
       specifier: 2.0.0-rc.2
       version: 2.0.0-rc.2
@@ -201,8 +201,8 @@ catalogs:
       specifier: 19.3.0
       version: 19.3.0
     effect:
-      specifier: 4.2.0
-      version: 4.2.0
+      specifier: 4.2.1
+      version: 4.2.1
     ox:
       specifier: 1.9.1
       version: 1.9.1
@@ -251,11 +251,11 @@ importers:
         specifier: 0.1.0
         version: 0.1.0(oxlint@1.96.0)
       '@effect/tsgo':
-        specifier: 0.74.4
-        version: 0.74.4
+        specifier: 0.76.2
+        version: 0.76.2
       '@effect/vitest':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(vitest@5.1.2)
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
       '@interfere/landmines':
         specifier: 0.4.0
         version: 0.4.0(oxlint@1.96.0)
@@ -270,7 +270,7 @@ importers:
         version: 0.66.1
       effect:
         specifier: 'catalog:'
-        version: 4.2.0
+        version: 4.2.1
       lefthook:
         specifier: 2.2.4
         version: 2.2.4
@@ -312,7 +312,7 @@ importers:
         version: 26.6.11
       effect:
         specifier: 'catalog:'
-        version: 4.2.0
+        version: 4.2.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -332,20 +332,20 @@ importers:
         specifier: workspace:^
         version: link:../../packages/domain
       '@effect/ai-anthropic':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@effect/chat-telegram':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.2.0(effect@4.2.0)(redis@6.4.0(@opentelemetry/api@1.9.1))
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))
       '@effect/sql-pg':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@namera-ai/sdk':
         specifier: 'catalog:'
-        version: 2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.0)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)
+        version: 2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.1)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)
       '@resvg/resvg-js':
         specifier: 2.6.2
         version: 2.6.2
@@ -357,10 +357,10 @@ importers:
         version: 1.0.20
       drizzle-orm:
         specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-pglite@4.1.5(effect@4.2.0))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.0)(zod@4.6.6)
+        version: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-pglite@4.1.5(effect@4.2.1))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.1)(zod@4.6.6)
       effect:
         specifier: 'catalog:'
-        version: 4.2.0
+        version: 4.2.1
       redis:
         specifier: 6.4.0
         version: 6.4.0(@opentelemetry/api@1.9.1)
@@ -379,7 +379,7 @@ importers:
         version: 26.6.11
       drizzle-kit:
         specifier: 1.0.0-rc.6
-        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-pglite@4.1.5(effect@4.2.0))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.0)(zod@4.6.6))
+        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-pglite@4.1.5(effect@4.2.1))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.1)(zod@4.6.6))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -436,8 +436,8 @@ importers:
         specifier: workspace:^
         version: link:../../packages/ui
       '@effect/atom-react':
-        specifier: 4.2.0
-        version: 4.2.0(effect@4.2.0)(react@19.3.1)(scheduler@0.28.0)
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)
       '@simplewebauthn/browser':
         specifier: 14.0.0
         version: 14.0.0
@@ -464,7 +464,7 @@ importers:
         version: 3.14.31(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       effect:
         specifier: 'catalog:'
-        version: 4.2.0
+        version: 4.2.1
       posthog-js:
         specifier: 1.456.7
         version: 1.456.7(@types/react@19.3.3)(react@19.3.1)
@@ -525,14 +525,14 @@ importers:
         version: 2.0.0-rc.2
       '@namera-ai/sdk':
         specifier: 'catalog:'
-        version: 2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.0)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)
+        version: 2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.1)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)
     devDependencies:
       '@bluechip/devnet':
         specifier: workspace:*
         version: link:../devnet
       effect:
         specifier: 'catalog:'
-        version: 4.2.0
+        version: 4.2.1
       viem:
         specifier: 'catalog:'
         version: 2.58.8(typescript@7.0.2)(zod@4.6.6)
@@ -550,7 +550,7 @@ importers:
         version: 2.0.0-rc.2
       '@namera-ai/sdk':
         specifier: 'catalog:'
-        version: 2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.0)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)
+        version: 2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.1)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)
       '@pimlico/alto':
         specifier: 0.0.21
         version: 0.0.21(patch_hash=1203313375502cab601b1f51aaeb784ec272ce6b671fe14c2cf98dc9240f1f76)(supports-color@7.2.0)(typescript@7.0.2)
@@ -563,7 +563,7 @@ importers:
     devDependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.2.0
+        version: 4.2.1
       viem:
         specifier: 'catalog:'
         version: 2.58.8(typescript@7.0.2)(zod@3.25.76)
@@ -572,7 +572,7 @@ importers:
     devDependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.2.0
+        version: 4.2.1
 
   packages/ui:
     dependencies:
@@ -684,13 +684,13 @@ importers:
         version: link:../packages/domain
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.2.0(effect@4.2.0)(redis@6.4.0(@opentelemetry/api@1.9.1))
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))
       '@namera-ai/contracts':
         specifier: 'catalog:'
         version: 2.0.0-rc.2
       effect:
         specifier: 'catalog:'
-        version: 4.2.0
+        version: 4.2.1
       glob:
         specifier: 14.0.7
         version: 14.0.7
@@ -1065,89 +1065,89 @@ packages:
     peerDependencies:
       oxlint: ^1.94.0
 
-  '@effect/ai-anthropic@4.2.0':
-    resolution: {integrity: sha512-iUWiEKqffmhwkDD6B4+7/8fRy6FeKxxLzgLOI6FR15UY/tiDTpflI5rze9idqDrrRN5/o43DoNXTZUwTrJRNtg==}
+  '@effect/ai-anthropic@4.2.1':
+    resolution: {integrity: sha512-HWES05v3WnIRfg9I7a1+g+uUs5phBK3KFv7ND00IGUV9MJMjZ9107jxL2xCs1ml0B0SIxmYaFCD8mHdvJYvfAQ==}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
 
-  '@effect/atom-react@4.2.0':
-    resolution: {integrity: sha512-nOax5yBTt7wPDx5D5+IfmIphpLJE6zchpBZy2EMgKG46M9b8o3apcbegSOfL5SNb8xrzHA+fzIfSNiuQTi5nsA==}
+  '@effect/atom-react@4.2.1':
+    resolution: {integrity: sha512-xM80ymZEG6ZfH3xyGnYZS+haJ2gL6ywkcF7o2bUhXb8/Buh5mGthNM8UDsH07R7L2RFixJu+rWDQtCt1QKGZjQ==}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
       react: '>=19.0.0 <20.0.0'
       scheduler: '>=0.25.0 <0.29.0'
 
-  '@effect/chat-telegram@4.2.0':
-    resolution: {integrity: sha512-mQcur1Tlao2ZPDOy4CFO7r4py9LsboY9rhyCvsi9PVRMEAWncHxYJ3DuQ5xSppZ6xgAnwPXnZf5tmub3FDyDZw==}
+  '@effect/chat-telegram@4.2.1':
+    resolution: {integrity: sha512-QtchoJLyQ3AXYyrgX7EwOFwEn1brQPYSn6eEFo3kGWEJuxWXPcvGIwsm1YNqdcuszxeBCCRZ0fN91mI9I83FKA==}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
 
-  '@effect/platform-node-shared@4.2.0':
-    resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
+  '@effect/platform-node-shared@4.2.1':
+    resolution: {integrity: sha512-c2dtjIuXQZ9O5NfizsFnV5ecIDGx/AekcS8dMXT1WVAf+hreBypVyYnpWYjkKqCxaJUqBfFkByJWsm8yruzsMQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
 
-  '@effect/platform-node@4.2.0':
-    resolution: {integrity: sha512-WkG7WrPHMqwt4qEZJ7areQD3jrCqErPsfcwpi/qqgC2aw5ylkIf5iabNxKxzVyyqkkrM6Dmp5BKwZZ+9SXQKHw==}
+  '@effect/platform-node@4.2.1':
+    resolution: {integrity: sha512-CnhbuIoM8oxEzgsRznv7cCyaQtN8XBMoDuUtd7z/V759GlJOBZccu6L84Su5LQb+i1ywoZQ+K2laF8ZX9v7rHQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
       redis: '>=5.1.0 <7.0.0'
 
-  '@effect/sql-pg@4.2.0':
-    resolution: {integrity: sha512-NDVY4mmoD3xU2QYH7lfafWYPRkAKwsIJWjEY1bEl0FybMqrjDBs+/P2jxbSpH9yoPu7Luq8/E9b+4sAefelTzQ==}
+  '@effect/sql-pg@4.2.1':
+    resolution: {integrity: sha512-C4WzGmF60i0oss4KAxw4XRgquLIx/dciz3DVFAxNluho0to5DXzfHLYXbvO00YNz/pngc3K89bTO8kmAFweV2w==}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
 
   '@effect/sql-pglite@4.1.5':
     resolution: {integrity: sha512-E2kEB9PI9DRs+1nSLPxFsj2w43fGnl8gEgJJNqHqEk/3d0Z7D8JiAYQROZRPd8SB5a9Gt4VsRDdE259syvwUmg==}
     peerDependencies:
       effect: ^4.1.5
 
-  '@effect/tsgo-darwin-arm64@0.74.4':
-    resolution: {integrity: sha512-oQ4Y8v+LuJuEg0FcYqyIPgQpWRX4a/IwWn7Qzc6ZsHysGpbyu/X0q4RRAnSEee6Ayys+Vq5/YrW9xqzyJ/fZOg==}
+  '@effect/tsgo-darwin-arm64@0.76.2':
+    resolution: {integrity: sha512-VBuxqd6cdvO5cyvFCom8BXaT2sFzevTndkwVCzthTw3zbEqN9hiZ6cBvARspx8rNbEPuywyogeF1l9T9ihqCXg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@effect/tsgo-darwin-x64@0.74.4':
-    resolution: {integrity: sha512-eiBrnrnNdhNgnbOvGUJVw2jF6eooMEXNQ82E9tmDnXXIBOrU8eOlaE6motKGj25OmjvWCKu2kE5Hs7P5FJym/Q==}
+  '@effect/tsgo-darwin-x64@0.76.2':
+    resolution: {integrity: sha512-XK4J8Tc9CysGC5SA5pNIrz4riPI8FBBY/yONx+9U+Y0xw/eA7Ysc8j9Tg7cVTg1R9Pt9IzAG0V3AQmS4tsM4rQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@effect/tsgo-linux-arm64@0.74.4':
-    resolution: {integrity: sha512-RrYJ5zquWqjj9QTTPvFPVjcMbBJwmFfkyqbFmDHNHjpZVNUhZZyUeyLFu29nlszHHU6gr43i5P+0GIKPoHEHaA==}
+  '@effect/tsgo-linux-arm64@0.76.2':
+    resolution: {integrity: sha512-5d4qdTEawQHZWTqVtb2TzzWnAg24HqnAEO4tFmwGthiBXayyeHryQs8DN5KDwjDmiEjdP3G/1uhHBPe1IzVLJA==}
     cpu: [arm64]
     os: [linux]
 
-  '@effect/tsgo-linux-arm@0.74.4':
-    resolution: {integrity: sha512-U8t2ZhEbkoO1dlUqgzxcuD7g9sc1jvVwLAfo8Xzt1io+I7jR+2zaDRuMT0if2KJG1xTsRs0E2QbpY9Kzl1qE9w==}
+  '@effect/tsgo-linux-arm@0.76.2':
+    resolution: {integrity: sha512-VPPAUQPM/h9HkUI18WxV81alLXoUPSHfKtd+onWSVU5ZraWrjCUzLoSGLG0O+uUlD7uPlydqpTrUtqSmZVIWFA==}
     cpu: [arm]
     os: [linux]
 
-  '@effect/tsgo-linux-x64@0.74.4':
-    resolution: {integrity: sha512-Gpl2Lnx6TSdcZXPkgFLQW7TQd66tzLf8AEBMS/H/uA6YIxSWFRFYpQnDAhhcxaTLkLY478T+ZBC+c5ULhXiHVw==}
+  '@effect/tsgo-linux-x64@0.76.2':
+    resolution: {integrity: sha512-DAdAE4ptbJ183ZJsXdrXdv2K9S8kg5DCn6e9ek48iI6LgpYKI+/VYSFBB5YeamAtl+ObU2EfEgDGonjIDI5KDA==}
     cpu: [x64]
     os: [linux]
 
-  '@effect/tsgo-win32-arm64@0.74.4':
-    resolution: {integrity: sha512-Owm1ISwB5qx7qitzXcuMOuoOgUGsYfzTiuK+eS0Z3OCRmdW/YICKYdF7CDmh4RzA3kjYuaf1xK2gnepdOKWTzg==}
+  '@effect/tsgo-win32-arm64@0.76.2':
+    resolution: {integrity: sha512-4UJSN+1xAIgMFyDACPEyxTJvf7cRm0Rq7Hs+45gOVAFGUNE6MMvNP7Xb4xJcxC1bO97TQkgor4popWFkWGdRUA==}
     cpu: [arm64]
     os: [win32]
 
-  '@effect/tsgo-win32-x64@0.74.4':
-    resolution: {integrity: sha512-tvHVEwAV73h2w3DcRx6J3Lov40NZ5Vv1azeebU8jIVCa0mf/yO2w7PdSDr5Wv6biWsmZfkXiu7z5QKEY1mY6uA==}
+  '@effect/tsgo-win32-x64@0.76.2':
+    resolution: {integrity: sha512-hXWzKVJWGQsNwYEaphRvykvf+AiIHqMiI+j+HdII11VOdjtCfxQhH/T6TuFKY8+83PfGPjV+QuQ/T4fOW1NxsQ==}
     cpu: [x64]
     os: [win32]
 
-  '@effect/tsgo@0.74.4':
-    resolution: {integrity: sha512-9z1FnAE+opu3XRHOF0f79/4ajdUTdXGimOfKS18YJnEMfXngykp5tZpBkS3T4JcDIO8Jt0ouoZ4ZFlbuLrlqog==}
+  '@effect/tsgo@0.76.2':
+    resolution: {integrity: sha512-IzF38vGxb71R1kAHDkYlQKxgVDtA0DbFJQI5sj9DG2tW6KSSy2lCNa8wHojw9NfBGaMCqLT3vIAhkX10kNuHRg==}
     hasBin: true
 
-  '@effect/vitest@4.2.0':
-    resolution: {integrity: sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA==}
+  '@effect/vitest@4.2.1':
+    resolution: {integrity: sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg==}
     peerDependencies:
-      effect: ^4.2.0
+      effect: ^4.2.1
       vitest: '>=5.0.0 <6.0.0'
 
   '@electric-sql/pglite@0.5.17':
@@ -4486,8 +4486,8 @@ packages:
   duplexify@4.1.3:
     resolution: {integrity: sha512-M3BmBhwJRZsSx38lZyhE53Csddgzl5R7xGJNk7CVddZD6CcmwMCH8J+7AprIrQKH7TonKxaCjcv27Qmf+sQ+oA==}
 
-  effect@4.2.0:
-    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   electron-to-chromium@1.5.492:
     resolution: {integrity: sha512-4uMs7omhajKiud0GqALLTazS/zyvHLTLmDWVTR+e6BnyJo5bSNrph/JoRWEFJJmY75ct9hCiSGsbFF9fLe5gDw==}
@@ -7069,83 +7069,83 @@ snapshots:
       oxlint: 1.96.0
       typescript: 6.0.3
 
-  '@effect/ai-anthropic@4.2.0(effect@4.2.0)':
+  '@effect/ai-anthropic@4.2.1(effect@4.2.1)':
     dependencies:
-      effect: 4.2.0
+      effect: 4.2.1
 
-  '@effect/atom-react@4.2.0(effect@4.2.0)(react@19.3.1)(scheduler@0.28.0)':
+  '@effect/atom-react@4.2.1(effect@4.2.1)(react@19.3.1)(scheduler@0.28.0)':
     dependencies:
-      effect: 4.2.0
+      effect: 4.2.1
       react: 19.3.1
       scheduler: 0.28.0
 
-  '@effect/chat-telegram@4.2.0(effect@4.2.0)':
+  '@effect/chat-telegram@4.2.1(effect@4.2.1)':
     dependencies:
-      effect: 4.2.0
+      effect: 4.2.1
 
-  '@effect/platform-node-shared@4.2.0(effect@4.2.0)':
+  '@effect/platform-node-shared@4.2.1(effect@4.2.1)':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.2.0
+      effect: 4.2.1
       ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0(@opentelemetry/api@1.9.1))':
+  '@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))':
     dependencies:
-      '@effect/platform-node-shared': 4.2.0(effect@4.2.0)
-      effect: 4.2.0
+      '@effect/platform-node-shared': 4.2.1(effect@4.2.1)
+      effect: 4.2.1
       redis: 6.4.0(@opentelemetry/api@1.9.1)
       undici: 8.14.0
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/sql-pg@4.2.0(effect@4.2.0)':
+  '@effect/sql-pg@4.2.1(effect@4.2.1)':
     dependencies:
-      effect: 4.2.0
+      effect: 4.2.1
 
-  '@effect/sql-pglite@4.1.5(effect@4.2.0)':
+  '@effect/sql-pglite@4.1.5(effect@4.2.1)':
     dependencies:
       '@electric-sql/pglite': 0.5.17
-      effect: 4.2.0
+      effect: 4.2.1
     optional: true
 
-  '@effect/tsgo-darwin-arm64@0.74.4':
+  '@effect/tsgo-darwin-arm64@0.76.2':
     optional: true
 
-  '@effect/tsgo-darwin-x64@0.74.4':
+  '@effect/tsgo-darwin-x64@0.76.2':
     optional: true
 
-  '@effect/tsgo-linux-arm64@0.74.4':
+  '@effect/tsgo-linux-arm64@0.76.2':
     optional: true
 
-  '@effect/tsgo-linux-arm@0.74.4':
+  '@effect/tsgo-linux-arm@0.76.2':
     optional: true
 
-  '@effect/tsgo-linux-x64@0.74.4':
+  '@effect/tsgo-linux-x64@0.76.2':
     optional: true
 
-  '@effect/tsgo-win32-arm64@0.74.4':
+  '@effect/tsgo-win32-arm64@0.76.2':
     optional: true
 
-  '@effect/tsgo-win32-x64@0.74.4':
+  '@effect/tsgo-win32-x64@0.76.2':
     optional: true
 
-  '@effect/tsgo@0.74.4':
+  '@effect/tsgo@0.76.2':
     optionalDependencies:
-      '@effect/tsgo-darwin-arm64': 0.74.4
-      '@effect/tsgo-darwin-x64': 0.74.4
-      '@effect/tsgo-linux-arm': 0.74.4
-      '@effect/tsgo-linux-arm64': 0.74.4
-      '@effect/tsgo-linux-x64': 0.74.4
-      '@effect/tsgo-win32-arm64': 0.74.4
-      '@effect/tsgo-win32-x64': 0.74.4
+      '@effect/tsgo-darwin-arm64': 0.76.2
+      '@effect/tsgo-darwin-x64': 0.76.2
+      '@effect/tsgo-linux-arm': 0.76.2
+      '@effect/tsgo-linux-arm64': 0.76.2
+      '@effect/tsgo-linux-x64': 0.76.2
+      '@effect/tsgo-win32-arm64': 0.76.2
+      '@effect/tsgo-win32-x64': 0.76.2
 
-  '@effect/vitest@4.2.0(effect@4.2.0)(vitest@5.1.2)':
+  '@effect/vitest@4.2.1(effect@4.2.1)(vitest@5.1.2)':
     dependencies:
-      effect: 4.2.0
+      effect: 4.2.1
       vitest: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
 
   '@electric-sql/pglite@0.5.17':
@@ -7376,10 +7376,10 @@ snapshots:
 
   '@namera-ai/contracts@2.0.0-rc.2': {}
 
-  '@namera-ai/sdk@2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.0)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)':
+  '@namera-ai/sdk@2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.1)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@3.25.76))(zod@3.25.76)':
     dependencies:
       '@namera-ai/contracts': 2.0.0-rc.2
-      effect: 4.2.0
+      effect: 4.2.1
       ox: 0.14.67(typescript@7.0.2)(zod@3.25.76)
       viem: 2.58.8(typescript@7.0.2)(zod@3.25.76)
     optionalDependencies:
@@ -7388,10 +7388,10 @@ snapshots:
       - typescript
       - zod
 
-  '@namera-ai/sdk@2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.0)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)':
+  '@namera-ai/sdk@2.0.0-rc.2(@opentelemetry/api@1.9.1)(effect@4.2.1)(typescript@7.0.2)(viem@2.58.8(typescript@7.0.2)(zod@4.6.6))(zod@4.6.6)':
     dependencies:
       '@namera-ai/contracts': 2.0.0-rc.2
-      effect: 4.2.0
+      effect: 4.2.1
       ox: 0.14.67(typescript@7.0.2)(zod@4.6.6)
       viem: 2.58.8(typescript@7.0.2)(zod@4.6.6)
     optionalDependencies:
@@ -10443,18 +10443,18 @@ snapshots:
       '@dprint/win32-arm64': 0.66.1
       '@dprint/win32-x64': 0.66.1
 
-  drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-pglite@4.1.5(effect@4.2.0))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.0)(zod@4.6.6)):
+  drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-pglite@4.1.5(effect@4.2.1))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.1)(zod@4.6.6)):
     optionalDependencies:
-      drizzle-orm: 1.0.0-rc.6(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-pglite@4.1.5(effect@4.2.0))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.0)(zod@4.6.6)
+      drizzle-orm: 1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-pglite@4.1.5(effect@4.2.1))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.1)(zod@4.6.6)
 
-  drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.0(effect@4.2.0))(@effect/sql-pglite@4.1.5(effect@4.2.0))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.0)(zod@4.6.6):
+  drizzle-orm@1.0.0-rc.6(@effect/sql-pg@4.2.1(effect@4.2.1))(@effect/sql-pglite@4.1.5(effect@4.2.1))(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.9.1)(@types/pg@8.6.1)(effect@4.2.1)(zod@4.6.6):
     optionalDependencies:
-      '@effect/sql-pg': 4.2.0(effect@4.2.0)
-      '@effect/sql-pglite': 4.1.5(effect@4.2.0)
+      '@effect/sql-pg': 4.2.1(effect@4.2.1)
+      '@effect/sql-pglite': 4.1.5(effect@4.2.1)
       '@electric-sql/pglite': 0.6.0
       '@opentelemetry/api': 1.9.1
       '@types/pg': 8.6.1
-      effect: 4.2.0
+      effect: 4.2.1
       zod: 4.6.6
 
   dunder-proto@1.0.1:
@@ -10470,7 +10470,7 @@ snapshots:
       readable-stream: 3.6.2
       stream-shift: 1.0.3
 
-  effect@4.2.0: {}
+  effect@4.2.1: {}
 
   electron-to-chromium@1.5.492: {}
 
