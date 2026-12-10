@@ -23,6 +23,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useState } from "react"
 import { myNameAtom, nameSuggestionsAtom, primaryNameAtom, releaseNameAtom } from "../../../atoms/names.ts"
 import { NameClaimForm } from "../../../components/NameClaimForm.tsx"
+import { SettingNameOnBase } from "../../../components/SettingNameOnBase.tsx"
 import { useShowNameOnBase } from "../../../hooks/useShowNameOnBase.ts"
 import { accountReactivityKey } from "../../../lib/api/client.ts"
 import { localTimeZone } from "../../../lib/localTime.ts"
@@ -55,6 +56,19 @@ export function NameDialog(
 function Body({ address, onClose }: Readonly<{ address: string; onClose: () => void }>) {
   const mine = useAtomValue(myNameAtom)
   const refresh = useAtomRefresh(myNameAtom)
+  const primary = useAtomValue(primaryNameAtom)
+  const { show } = useShowNameOnBase()
+  // A name claimed or changed, while it's set on Base: the dialog holds here until Face ID is done, rather than
+  // switching to the name (which the claim refetches) before the prompt.
+  const [settingUp, setSettingUp] = useState<AccountName | null>(null)
+  const offered = !(AsyncResult.isSuccess(primary) && primary.value.status === "notOffered")
+  const setOnBase = async (name: AccountName) => {
+    if (!offered) return
+    setSettingUp(name)
+    await show().finally(() => setSettingUp(null))
+  }
+
+  if (settingUp !== null) return <SettingNameOnBase name={settingUp} address={address} />
 
   if (AsyncResult.isFailure(mine)) {
     return Option.getOrUndefined(Cause.findErrorOption(mine.cause)) instanceof Unavailable ?
@@ -69,22 +83,18 @@ function Body({ address, onClose }: Readonly<{ address: string; onClose: () => v
     return <NameField state="loading" value="" onValueChange={() => undefined} status="idle" />
   }
   return mine.value === null ?
-    <Claim address={address} onClose={onClose} /> :
-    <Manage key={mine.value.name} name={mine.value} address={address} />
+    <Claim address={address} onClose={onClose} setOnBase={setOnBase} /> :
+    <Manage key={mine.value.name} name={mine.value} address={address} setOnBase={setOnBase} />
 }
 
 /** Sets a name just claimed or changed on Base, where the network offers it, with the Face ID the same tap starts. */
-function useSetOnBase() {
-  const primary = useAtomValue(primaryNameAtom)
-  const { show } = useShowNameOnBase()
-  const offered = !(AsyncResult.isSuccess(primary) && primary.value.status === "notOffered")
-  return () => offered ? show() : Promise.resolve(false)
-}
+type SetOnBase = (name: AccountName) => Promise<void>
 
-function Claim({ address, onClose }: Readonly<{ address: string; onClose: () => void }>) {
+function Claim(
+  { address, onClose, setOnBase }: Readonly<{ address: string; onClose: () => void; setOnBase: SetOnBase }>
+) {
   const suggestions = useAtomValue(nameSuggestionsAtom)
   const handles = AsyncResult.isSuccess(suggestions) ? suggestions.value.handles : []
-  const setOnBase = useSetOnBase()
 
   return (
     <NameClaimForm
@@ -98,9 +108,10 @@ function Claim({ address, onClose }: Readonly<{ address: string; onClose: () => 
   )
 }
 
-function Manage({ name, address }: Readonly<{ name: AccountName; address: string }>) {
+function Manage(
+  { name, address, setOnBase }: Readonly<{ name: AccountName; address: string; setOnBase: SetOnBase }>
+) {
   const release = useAtomSet(releaseNameAtom, { mode: "promise" })
-  const setOnBase = useSetOnBase()
   const [changing, setChanging] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [releasing, setReleasing] = useState(false)
@@ -114,7 +125,7 @@ function Manage({ name, address }: Readonly<{ name: AccountName; address: string
         submitLabel="Change"
         preview={{ address }}
         secondary={<Button variant="ghost" onClick={() => setChanging(false)}>Cancel</Button>}
-        onClaimed={() => setOnBase()}
+        onClaimed={setOnBase}
       />
     )
   }

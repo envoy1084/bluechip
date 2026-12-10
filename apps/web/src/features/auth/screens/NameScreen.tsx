@@ -12,6 +12,7 @@ import { useState } from "react"
 import { myNameAtom, nameSuggestionsAtom, primaryNameAtom } from "../../../atoms/names.ts"
 import { OnboardingFrame, OnboardingTitle } from "../../../components/layout/OnboardingFrame.tsx"
 import { NameClaimForm } from "../../../components/NameClaimForm.tsx"
+import { SettingNameOnBase } from "../../../components/SettingNameOnBase.tsx"
 import { SignedIn } from "../../../components/SignedIn.tsx"
 import { useShowNameOnBase } from "../../../hooks/useShowNameOnBase.ts"
 import { NAMES_UNAVAILABLE, SHOW_ON_BASE_ASK } from "../../../lib/nameWords.ts"
@@ -32,13 +33,17 @@ function PickName({ address }: Readonly<{ address: string }>) {
   const suggestions = useAtomValue(nameSuggestionsAtom)
   const primary = useAtomValue(primaryNameAtom)
   const [claimed, setClaimed] = useState<AccountName | null>(null)
+  // Set as the claim lands, before the name refetches: the screen holds here until Face ID is done.
+  const [settingUp, setSettingUp] = useState<AccountName | null>(null)
   const { show, problem } = useShowNameOnBase()
   const next = () => void navigate({ to: "/welcome/deposit" })
 
   // Claim sets the name on Base too, with the Face ID the same tap starts; only a cancel or a failure stops here.
   const claimedName = async (name: AccountName) => {
     if (!offered) return next()
+    setSettingUp(name)
     if (await show()) return next()
+    setSettingUp(null)
     setClaimed(name)
   }
 
@@ -53,6 +58,7 @@ function PickName({ address }: Readonly<{ address: string }>) {
     if (claimed !== null) {
       return <ShowOnBase name={claimed} address={address} problem={problem} onDone={next} />
     }
+    if (settingUp !== null) return <SettingNameOnBase name={settingUp} address={address} />
     if (loading) return <NameField state="loading" value="" onValueChange={() => undefined} status="idle" />
     if (unavailable) {
       return (
