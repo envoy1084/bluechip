@@ -17,7 +17,7 @@
     "@bluechip/chain": "workspace:^",
     "@bluechip/domain": "workspace:^",
     "@bluechip/ui": "workspace:^",
-    "@effect/atom-react": "4.2.0",
+    "@effect/atom-react": "4.2.1",
     "@simplewebauthn/browser": "14.0.0",
     "@tanstack/react-form": "1.33.6",
     "@tanstack/react-hotkeys": "catalog:",
