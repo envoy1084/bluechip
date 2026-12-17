@@ -10,7 +10,7 @@
 # Run it with the server's environment (apps/server/.env.example, deploy/README.md). It applies pending migrations,
 # then serves on PORT (8080).
 
-ARG NODE_IMAGE=node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+ARG NODE_IMAGE=node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
 
 FROM ${NODE_IMAGE} AS pnpm
 # The version in package.json's packageManager (Node 26 ships no Corepack).
