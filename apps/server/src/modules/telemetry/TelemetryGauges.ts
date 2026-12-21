@@ -71,6 +71,10 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
           Effect.orDie
         )
 
+      // The groups and entities ever behind: once caught up, a query returns no row for them, and they read zero.
+      const lagGroups = new Set<string>()
+      const backlogEntities = new Set<string>()
+
       // Every label set, zero when nothing counted: a gauge keeps its last value otherwise.
       const setAll = <K extends string>(
         instrument: Instrument<K>,
@@ -147,10 +151,12 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
           from event_cursors c join events e on e.bucket = c.bucket and (e.tx, e.id) > (c.last_tx, c.last_id)
           where e.at > now() - interval '1 day'
           group by c."group"`)
-        for (const [group, seconds] of lag) yield* record(ConsumerLag, seconds, { group })
+        for (const group of lag.keys()) lagGroups.add(group)
+        yield* setAll(ConsumerLag, "group", [...lagGroups], lag)
 
         const engine = yield* engineMessages.unprocessed
-        for (const [entity, n] of engine) yield* record(EngineBacklog, n, { entity })
+        for (const entity of engine.keys()) backlogEntities.add(entity)
+        yield* setAll(EngineBacklog, "entity", [...backlogEntities], engine)
         yield* record(DeskQueue, engine.get("AccountDesk") ?? 0, {})
 
         yield* setAll(
@@ -218,7 +224,8 @@ export class TelemetryGauges extends Context.Service<TelemetryGauges, {
         }
         for (const [within, hours] of [["24h", 24], ["7d", 168]] as const) {
           const ending = yield* counts(sql`select 'sessions' as label, count(*)::int as n from agent_sessions
-            where status = 'active' and valid_until < now() + make_interval(hours => ${hours})`)
+            where status = 'active' and valid_until > now()
+              and valid_until < now() + make_interval(hours => ${hours})`)
           yield* record(AgentsSessionsExpiring, ending.get("sessions") ?? 0, { within })
         }
       }).pipe(Effect.withSpan("TelemetryGauges.sample"))
