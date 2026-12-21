@@ -18,7 +18,6 @@ import { limitSentence } from "@bluechip/domain/plans/Limits"
 import * as Chat from "effect/chat/Chat"
 import * as ChatThread from "effect/chat/ChatThread"
 import * as Context from "effect/Context"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
@@ -32,9 +31,7 @@ import { Agents } from "../agents/Agents.ts"
 import { Analytics } from "../analytics/Analytics.ts"
 import { Assistant } from "../assistant/Assistant.ts"
 import { Conversations } from "../assistant/Conversations.ts"
-import { MarketPrices } from "../market/MarketPrices.ts"
-import { AccountBalances } from "../portfolio/AccountBalances.ts"
-import { valueHoldings } from "../portfolio/Valuation.ts"
+import { Portfolios } from "../portfolio/Portfolios.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { type ChannelLinkRow, ChannelLinks } from "./ChannelLinks.ts"
 import { chatContent } from "./ChatContent.ts"
@@ -93,10 +90,9 @@ export class ChatBot extends Context.Service<ChatBot, {
       const assistant = yield* Assistant
       const conversations = yield* Conversations
       const agents = yield* Agents
-      const balances = yield* AccountBalances
+      const portfolios = yield* Portfolios
       const { paper, stocks } = yield* ChainDeployment
       const stockName = (symbol: StockSymbol) => stocks.find((stock) => stock.symbol === symbol)?.name ?? symbol
-      const market = yield* MarketPrices
       const { publicOrigin } = yield* AppConfig
       const analytics = yield* Analytics
 
@@ -225,11 +221,11 @@ export class ChatBot extends Context.Service<ChatBot, {
       })
 
       const portfolio = Effect.fn("ChatBot.portfolio")(function*(owner: Owner) {
-        const holdings = yield* balances.of(owner.account as Address).pipe(Effect.option)
-        if (holdings._tag === "None") {
+        const portfolio = yield* portfolios.current(owner.id, owner.account as Address).pipe(Effect.option)
+        if (portfolio._tag === "None") {
           return "Base isn't answering, so I can't read your account. Try again in a moment."
         }
-        return chatPortfolio(valueHoldings(holdings.value, yield* market.prices, yield* DateTime.now), stockName)
+        return chatPortfolio(portfolio.value, stockName)
       })
 
       return ChatBot.of({

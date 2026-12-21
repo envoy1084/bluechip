@@ -9,7 +9,7 @@ import type { Address, AgentId, IntentId, TradeId, TxHash, UserId } from "@bluec
 import type { StockSymbol } from "@bluechip/domain/market/Market"
 import { bpsBetween, Price, priceOf, Shares, Usdc, valueOf } from "@bluechip/domain/market/Units"
 import { Trade, transition } from "@bluechip/domain/trading/Trade"
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, gt, inArray, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -38,6 +38,7 @@ import { intentRoutes, intents } from "../intents/tables.ts"
 import { Ledger } from "../ledger/Ledger.ts"
 import { ReferencePrices } from "../market/ReferencePrices.ts"
 import { AccountBalances } from "../portfolio/AccountBalances.ts"
+import type { DayFill } from "../portfolio/Valuation.ts"
 import { type Receipt, shareOf } from "../signing/OwnerOperations.ts"
 import type { Owner } from "../signing/SigningRequests.ts"
 import { trades } from "./tables.ts"
@@ -74,6 +75,8 @@ export class TradeLedger extends Context.Service<TradeLedger, {
   readonly row: (id: string) => Effect.Effect<TradeRow | undefined>
   /** The owner's trade with this id. */
   readonly find: (owner: Owner, id: TradeId) => Effect.Effect<Trade, NotFound>
+  /** The user's trades filled after `since`, with the cash each took or brought (bluechip's fee included). */
+  readonly filledSince: (userId: UserId, since: DateTime.Utc) => Effect.Effect<ReadonlyArray<DayFill>>
   /**
    * Records how a sent trade ended, from its receipt (`undefined` when none came), in the caller's transaction:
    * filled with exactly what moved (read from the logs), with its intent's `IntentSettled` (its gas as recorded), or
@@ -125,6 +128,21 @@ export class TradeLedger extends Context.Service<TradeLedger, {
       const row = Effect.fn("TradeLedger.row")(function*(id: string) {
         const [row] = yield* db.select().from(trades).where(eq(trades.id, id as `trade_${string}`)).pipe(Effect.orDie)
         return row
+      })
+
+      const filledSince = Effect.fn("TradeLedger.filledSince")(function*(userId: UserId, since: DateTime.Utc) {
+        const rows = yield* db.select().from(trades).where(and(
+          eq(trades.userId, userId as `user_${string}`),
+          eq(trades.status, "filled"),
+          gt(trades.settledAt, since)
+        )).pipe(Effect.orDie)
+        return rows.map((row): DayFill => ({
+          symbol: row.symbol,
+          side: row.side,
+          shares: row.shares,
+          cash: row.side === "buy" ? row.usdc + row.bluechipFee : row.usdc - row.bluechipFee,
+          at: row.settledAt!
+        }))
       })
 
       const find = Effect.fn("TradeLedger.find")(function*(owner: Owner, id: TradeId) {
@@ -435,7 +453,7 @@ export class TradeLedger extends Context.Service<TradeLedger, {
         }
       )
 
-      return TradeLedger.of({ record, accept, row, find, settle, receiptsOf, told })
+      return TradeLedger.of({ record, accept, row, find, filledSince, settle, receiptsOf, told })
     })
   )
 }

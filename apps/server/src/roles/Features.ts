@@ -90,6 +90,7 @@ import { Performance } from "../modules/performance/Performance.ts"
 import { Entitlements } from "../modules/plans/Entitlements.ts"
 import { SavedTemplates } from "../modules/policies/SavedTemplates.ts"
 import { AccountBalances } from "../modules/portfolio/AccountBalances.ts"
+import { Portfolios } from "../modules/portfolio/Portfolios.ts"
 import { PortfolioSnapshots } from "../modules/portfolio/PortfolioSnapshots.ts"
 import { PushConfig } from "../modules/push/PushConfig.ts"
 import { PushNotifier } from "../modules/push/PushNotifier.ts"
@@ -156,6 +157,7 @@ export const FeaturesLive = Layer.mergeAll(ChatBot.layer, Deliveries.layer, Remi
   Layer.provideMerge(
     Layer.mergeAll(
       Trades.layer,
+      Portfolios.layer,
       Withdrawals.layer,
       Payments.layer,
       Names.layer,

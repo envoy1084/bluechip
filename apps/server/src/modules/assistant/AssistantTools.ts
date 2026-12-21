@@ -32,7 +32,6 @@ import type { ProposedTrade } from "@bluechip/domain/tools/TradeTools"
 import * as AnthropicTool from "@effect/ai-anthropic/AnthropicTool"
 import type * as Tool from "effect/ai/Tool"
 import * as Toolkit from "effect/ai/Toolkit"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
@@ -57,8 +56,7 @@ import { Recall } from "../memory/Recall.ts"
 import { AgentNames } from "../names/AgentNames.ts"
 import { EnsNames } from "../names/EnsNames.ts"
 import { SavedTemplates } from "../policies/SavedTemplates.ts"
-import { AccountBalances } from "../portfolio/AccountBalances.ts"
-import { valueHoldings } from "../portfolio/Valuation.ts"
+import { Portfolios } from "../portfolio/Portfolios.ts"
 import { AccountToolsLive } from "./AccountTools.ts"
 import { Cards } from "./Cards.ts"
 import { FeedbackToolsLive } from "./FeedbackTools.ts"
@@ -176,7 +174,7 @@ const fromPatch = ({ problems, spec }: PatchedSpec): Effect.Effect<AgentSpec, To
  * there, so only the user's passkey completes them.
  */
 export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
-  const balances = yield* AccountBalances
+  const portfolios = yield* Portfolios
   const market = yield* MarketPrices
   const stockList = yield* Stocks
   const quoter = yield* Quoter
@@ -203,8 +201,7 @@ export const CoreToolsLive = CoreToolkit.toLayer(Effect.gen(function*() {
 
   const portfolio = Effect.gen(function*() {
     const caller = yield* Caller
-    const holdings = yield* balances.of(caller.account as Address & `0x${string}`)
-    return valueHoldings(holdings, yield* market.prices, yield* DateTime.now)
+    return yield* portfolios.current(caller.id, caller.account as Address & `0x${string}`)
   })
 
   const agentSpec = Effect.fnUntraced(function*(agentId: AgentId) {

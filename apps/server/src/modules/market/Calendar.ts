@@ -117,6 +117,22 @@ export const regularCloseOn = (at: DateTime.Utc): DateTime.Utc => {
 }
 
 /**
+ * The last regular session's close before `at`: the close a price set at `at` is compared with for the day's change
+ * (yesterday's during today's session, and still yesterday's once today's close is the price).
+ */
+export const previousRegularClose = (at: DateTime.Utc): DateTime.Utc => {
+  const parts = DateTime.toParts(DateTime.setZone(at, NEW_YORK))
+  let day: Day = { year: parts.year, month: parts.month, day: parts.day }
+  for (;;) {
+    if (closedFor(day) === undefined) {
+      const close = newYorkTime(day, EARLY_CLOSES.has(key(day)) ? 13 : 16, 0)
+      if (DateTime.isLessThan(close, at)) return close
+    }
+    day = previousDay(day)
+  }
+}
+
+/**
  * The market's session at `now`: regular, pre-market, after-hours or overnight while prices move (Sunday 8 pm to
  * Friday 8 pm New York, NYSE holidays and early closes included), otherwise paused, with when that changes.
  */
