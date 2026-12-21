@@ -64,7 +64,7 @@ interface Deposit {
  * Reconciliation: each account's balances on chain (USDC and every stock) against what its ledger expects. USDC the
  * chain watch saw arrive from outside (`DepositReceived`) is recorded as a deposit (and tells its owner); any other difference becomes a flagged
  * ledger adjustment (a stock at the market price) and a `balanceUnexplained` notification. An account with a trade or
- * withdrawal on its way is left for the next round.
+ * withdrawal on its way, or a deposit past the block its balances were read at, is left for the next round.
  */
 export class Reconciliation extends Context.Service<Reconciliation, {
   /** Checks every account (or one user's); returns how many were checked and how many left for the next round. */
@@ -266,8 +266,11 @@ export class Reconciliation extends Context.Service<Reconciliation, {
           for (const row of held) add(row.userId, row.symbol, BigInt(row.shares ?? 0))
         }
 
-        // Deposits the chain watch saw (`DepositReceived`) and the ledger doesn't hold yet.
+        // Deposits the chain watch saw (`DepositReceived`) and the ledger doesn't hold yet. One that landed after the
+        // block read (its socket delivers ahead of its cursors) leaves its account for the next round: booked now, the
+        // ledger would hold money the balances read don't, and the difference would read as money gone.
         const deposits = new Map<string, Array<Deposit>>()
+        const ahead = new Set<string>()
         if (readyIds.length > 0) {
           const [seen, recorded, standing] = yield* Effect.all([
             db.select({ userId: events.userId, payload: events.payload }).from(events)
@@ -279,16 +282,21 @@ export class Reconciliation extends Context.Service<Reconciliation, {
                 eq(transfers.status, "confirmed")
               )),
             // What the chain still shows: a reorganisation deletes an orphaned transfer's row.
-            db.select({ txHash: chainEvents.txHash }).from(chainEvents)
+            db.select({ txHash: chainEvents.txHash, blockNumber: chainEvents.blockNumber }).from(chainEvents)
               .where(and(inArray(chainEvents.userId, readyIds), eq(chainEvents.kind, "transfer")))
           ]).pipe(Effect.orDie)
           const known = new Set(recorded.map((row) => row.txHash?.toLowerCase()))
-          const onChain = new Set(standing.map((row) => row.txHash.toLowerCase()))
+          const onChain = new Map(standing.map((row) => [row.txHash.toLowerCase(), row.blockNumber]))
           for (const row of seen) {
             const event = row.payload
             if (event._tag !== "DepositReceived" || row.userId === null) continue
             if (known.has(event.txHash.toLowerCase()) || event.from === undefined) continue
-            if (!onChain.has(event.txHash.toLowerCase())) continue
+            const landed = onChain.get(event.txHash.toLowerCase())
+            if (landed === undefined) continue
+            if (landed > block) {
+              ahead.add(row.userId)
+              continue
+            }
             deposits.set(row.userId, [
               ...(deposits.get(row.userId) ?? []),
               { amount: event.amount, from: event.from as Address, txHash: event.txHash }
@@ -298,7 +306,8 @@ export class Reconciliation extends Context.Service<Reconciliation, {
         const isOpening = (owner: (typeof owners)[number]) =>
           owner.cursor === null && DateTime.isLessThan(owner.createdAt, DateTime.subtract(startedAt, NEW_ACCOUNT))
 
-        for (const owner of ready) {
+        const checking = ready.filter((owner) => !ahead.has(owner.userId))
+        for (const owner of checking) {
           const userId = owner.userId as UserId
           const address = owner.address as Address
           const held = onchain.balances.get(address)!
@@ -420,7 +429,7 @@ export class Reconciliation extends Context.Service<Reconciliation, {
           yield* live.publish(LiveEvent.cases.PortfolioChanged.make({}), userId)
         }
 
-        return { checked: ready.length, skipped: owners.length - ready.length }
+        return { checked: checking.length, skipped: owners.length - checking.length }
       })
 
       const check = Effect.fn("Reconciliation.check")(

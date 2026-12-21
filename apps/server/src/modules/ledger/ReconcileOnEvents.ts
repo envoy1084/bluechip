@@ -54,7 +54,15 @@ export class ReconcileOnEvents extends Context.Service<ReconcileOnEvents, {
               DateTime.formatIso(now)
             } for update skip locked limit ${options.limit ?? 50})`
           )).returning({ userId: reconciliationDue.userId }).pipe(Effect.orDie)
-          for (const { userId } of due) yield* reconciliation.check({ userId: userId as UserId })
+          for (const { userId } of due) {
+            const { skipped } = yield* reconciliation.check({ userId: userId as UserId })
+            // Left for the next round (money still on its way, or a deposit past the block read): due again.
+            if (skipped === 0) continue
+            yield* db.insert(reconciliationDue)
+              .values({ userId, dueAt: DateTime.add(now, DEBOUNCE) })
+              .onConflictDoNothing()
+              .pipe(Effect.orDie)
+          }
           return due.map((row) => row.userId as UserId)
         }
       )
