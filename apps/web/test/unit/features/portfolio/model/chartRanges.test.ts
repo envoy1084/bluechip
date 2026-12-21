@@ -71,4 +71,14 @@ describe("profitRanges", () => {
     }))
     assert.deepStrictEqual(profitRanges(series).map((range) => range.id), expected)
   })
+
+  it("the past 30 days count from the day before them: $9 made before, $30 in them", () => {
+    const series = Array.from({ length: 40 }, (_, index) => ({
+      day: new Date(Date.UTC(2026, 10, 30) - (39 - index) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      total: BigInt(index * 1_000_000)
+    }))
+    const [month] = profitRanges(series)
+
+    assert.deepStrictEqual([month!.points[0]!.value, month!.points.at(-1)!.value], [1, 30])
+  })
 })

@@ -54,7 +54,7 @@ export const valueRanges = (
 
 /**
  * Each day's profit and loss since the first trade as ranges: the past 30 days, then all of it. The 30 days are offered
- * only once there is more than that.
+ * only once there is more than that, counted from the day before they start, so their headline is the 30 days' own.
  */
 export const profitRanges = (
   series: ReadonlyArray<{ readonly day: string; readonly total: bigint }>
@@ -68,7 +68,9 @@ export const profitRanges = (
   const all: PortfolioRange = { id: "All", description: "Since your first trade", points: plotted.map(withoutTime) }
 
   if (month.length < 2 || month.length === plotted.length) return [all]
-  return [{ id: "1M", description: "Past 30 days", points: month.map(withoutTime) }, all]
+  const before = plotted[plotted.length - month.length - 1]!.value
+  const points = month.map((point) => withoutTime({ ...point, value: point.value - before }))
+  return [{ id: "1M", description: "Past 30 days", points }, all]
 }
 
 const withoutTime = (
