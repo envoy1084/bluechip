@@ -4,10 +4,13 @@ import type { ObjectSpec } from "./Spec.ts"
 /** The action retention counts as coming back. */
 export const CAME_BACK = "Came back"
 
-/** Money arriving, either deployment's way: a deposit on production, the faucet's test dollars on paper. */
+/**
+ * Money arriving: every deposit, the faucet's test dollars on paper included (reconciliation books a mint as one), so
+ * `faucet_minted` isn't counted beside it.
+ */
 export const MONEY_IN = "Money in"
 
-/** A person's first money, either way: `first_funded` on production, any faucet mint on paper (count people). */
+/** A person's first money (count people): `first_funded`, a faucet mint's on paper too. */
 export const FUNDED = "Funded"
 
 /** Actions: events grouped under one name. */
@@ -19,13 +22,13 @@ export const actions: ReadonlyArray<ObjectSpec> = [
   },
   {
     name: MONEY_IN,
-    description: "A deposit (production) or the faucet's test dollars (paper), each with its usd.",
-    body: { steps: [{ event: "deposit_detected" }, { event: "faucet_minted" }] }
+    description: "A deposit, the faucet's test dollars on paper included, each with its usd.",
+    body: { steps: [{ event: "deposit_detected" }] }
   },
   {
     name: FUNDED,
-    description: "A first deposit (production) or a faucet mint (paper): count people for the first time funded.",
-    body: { steps: [{ event: "first_funded" }, { event: "faucet_minted" }] }
+    description: "A first deposit, a faucet mint's on paper too: count people for the first time funded.",
+    body: { steps: [{ event: "first_funded" }] }
   }
 ]
 
@@ -60,19 +63,8 @@ export const cohorts: ReadonlyArray<ObjectSpec> = [
   },
   {
     name: "Funded, never traded",
-    description: "Got money in (a first deposit, or the faucet on paper) and never traded.",
-    body: {
-      filters: {
-        properties: {
-          type: "OR",
-          values: ["first_funded", "faucet_minted"].map((funded) => ({
-            type: "AND",
-            values: [performed(funded, 365), performed("trade_filled", 365, true)]
-          }))
-        }
-      },
-      is_static: false
-    }
+    description: "Got money in (a first deposit, the faucet's on paper too) and never traded.",
+    body: all(performed("first_funded", 365), performed("trade_filled", 365, true))
   },
   {
     name: "Has an active agent",
