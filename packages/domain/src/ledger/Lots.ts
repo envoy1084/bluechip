@@ -85,7 +85,8 @@ export interface Closing {
 }
 
 /**
- * The lots and closings after `entries`, taken in order. A sale closes the oldest shares first; a lot sold in part
+ * The lots and closings after `entries`, taken in order. A sale closes the oldest shares its seller bought first (an
+ * agent's own lots, or yours), then the oldest of the rest, so each one's profit is its own; a lot sold in part
  * keeps the rest of its cost exactly (the part sold is rounded down), and a sale across several lots splits its
  * proceeds by shares (rounded down, the last lot taking what's left), so costs and proceeds always add up.
  *
@@ -131,7 +132,13 @@ export const replay = (
 
     let left: bigint = entry.shares
     let proceedsLeft: bigint = entry.proceeds
-    for (let index = 0; index < lots.length && left > zero; index++) {
+    const indices = lots.map((_, index) => index)
+    const order = [
+      ...indices.filter((index) => lots[index]!.agentId === entry.agentId),
+      ...indices.filter((index) => lots[index]!.agentId !== entry.agentId)
+    ]
+    for (const index of order) {
+      if (left === zero) break
       const lot = lots[index]!
       if (lot.remaining === zero) continue
 
