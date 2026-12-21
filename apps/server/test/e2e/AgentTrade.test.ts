@@ -156,6 +156,53 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_agent_trad
         assert.deepStrictEqual(usage.gasThisMonth, new AgentGas({ sponsoredUsd: 0, usdcUsd: sent.gas!.usd }))
       }))
 
+    it.effect("a $20 buy with exactly $20 and gas from your cash: waits for cash, never sent to fail", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        yield* devnet.alignPools
+        const user = yield* (yield* TestUsers).make
+        yield* devnet.fund(user.account, "USDC", 20_000_000n)
+        yield* user.client.gas.change({ payload: { requestId: crypto.randomUUID() as never, mode: "usdcOnly" } })
+
+        const lock = yield* user.client.agents.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            name: "Spender" as never,
+            template: null,
+            spec: nvdaAgent
+          }
+        })
+        yield* user.client.agents.confirm({
+          params: { id: lock.id },
+          payload: { credential: user.passkey.assert(lock.options["challenge"] as string) }
+        })
+        yield* user.client.agents.agent({ params: { id: lock.agent.id } }).pipe(
+          Effect.repeat({
+            until: (current) => current.status !== "locking" && current.status !== "draft",
+            schedule: Schedule.spaced("250 millis")
+          })
+        )
+        const created = yield* user.client.intents.create({
+          payload: {
+            requestId: crypto.randomUUID() as never,
+            agentId: lock.agent.id,
+            leg: { symbol: "NVDA", side: "buy", amount: { usdc: Usdc.make(20_000_000n) } }
+          }
+        })
+        const id = (created as { readonly id: IntentId }).id
+        const intent = yield* user.client.intents.intent({ params: { id } }).pipe(
+          Effect.repeat({
+            until: (current) => !["proposed", "deciding", "sending"].includes(current.status),
+            schedule: Schedule.spaced("250 millis")
+          })
+        )
+
+        assert.deepStrictEqual(
+          [intent.status, intent.decision?._tag, intent.decision?._tag === "Wait" ? intent.decision.reason : null],
+          ["waiting", "Wait", "cash"]
+        )
+      }))
+
     it.effect("GET /api/agents/:id/usage: a draft agent, nothing counted and no gas", () =>
       Effect.gen(function*() {
         const user = yield* (yield* TestUsers).make

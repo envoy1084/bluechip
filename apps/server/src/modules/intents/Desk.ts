@@ -327,6 +327,26 @@ export const AccountDeskLive = AccountDesk.toLayer(Effect.gen(function*() {
       return waitUntil(paying.until)
     }
 
+    // Circle's paymaster takes the gas from the same cash: held with what the legs spend, or a buy of everything
+    // fails once its gas is taken.
+    if (paying.payer === "usdc") {
+      const gasUsdc = BigInt(Math.ceil(ownUsd * 1e6))
+      totals.set("USDC", (totals.get("USDC") ?? BigInt(0)) + gasUsdc)
+      const withGas = yield* reservations.reserve(
+        { holder: first.id as IntentId, userId: first.userId as UserId, account: context.address },
+        [...totals].map(([asset, amount]) => ({ asset: asset as Need["asset"], amount })),
+        holdUntil
+      )
+      if (withGas._tag === "Short") {
+        yield* reservations.release(first.id as IntentId)
+        yield* gas.release(gasKeyOf(first))
+        const until = DateTime.add(now, SHORT_RETRY)
+        const decision = { _tag: "Wait" as const, reason: "cash" as const, until }
+        for (const row of rows) yield* intents.advance(row, { _tag: "Decided", decision }, { retryAt: until })
+        return waitUntil(until)
+      }
+    }
+
     const signed = yield* executor.sign(context.agentId, context.session, decided.calls!, decided.gas!, paying.payer)
     const recorded: Array<{ readonly row: IntentRow; readonly trade: TradeRow }> = []
     for (const [index, row] of rows.entries()) {
