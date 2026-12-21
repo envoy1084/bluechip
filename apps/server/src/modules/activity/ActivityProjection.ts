@@ -1,4 +1,5 @@
-// The activity timeline, projected from the event log: a settled intent's trade and a sent withdrawal become items
+// The activity timeline, projected from the event log: a settled intent's trade, a deposit seen arriving (shown once
+// reconciliation books it) and a sent withdrawal become items
 // (`activity_items`), each once whatever the replays (`ON CONFLICT DO NOTHING` on the event's id). Rebuilding empties
 // it and moves the group's cursors back to the start, so the next drain replays every event.
 import type { EventEnvelope } from "@bluechip/domain/events/Catalog"
@@ -11,8 +12,8 @@ import { type Consumer, EventConsumers } from "../../platform/eventlog/EventCons
 import { eventCursors } from "../../platform/eventlog/tables.ts"
 import { activityItems } from "./tables.ts"
 
-/** The consumer group the projection reads as. */
-export const ACTIVITY_GROUP = "activity"
+/** The consumer group the projection reads as: a new name replays the log, filling in the deposits it once skipped. */
+export const ACTIVITY_GROUP = "activity.v2"
 
 /** The item an event makes, if it makes one. */
 const itemOf = (envelope: EventEnvelope) => {
@@ -23,6 +24,8 @@ const itemOf = (envelope: EventEnvelope) => {
       return { kind: "trade" as const, refId: event.tradeId as string }
     case "WithdrawalSent":
       return { kind: "withdrawal" as const, refId: event.transferId as string }
+    case "DepositReceived":
+      return { kind: "deposit" as const, refId: event.txHash.toLowerCase() }
     default:
       return undefined
   }
@@ -31,7 +34,7 @@ const itemOf = (envelope: EventEnvelope) => {
 /** The projection's consumer. */
 export const activityConsumer: Consumer = {
   group: ACTIVITY_GROUP,
-  types: ["IntentSettled", "WithdrawalSent"],
+  types: ["IntentSettled", "WithdrawalSent", "DepositReceived"],
   handle: (envelope: EventEnvelope, tx: Transaction) => {
     const item = itemOf(envelope)
     if (item === undefined) return Effect.void

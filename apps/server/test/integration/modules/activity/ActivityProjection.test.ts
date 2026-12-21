@@ -20,7 +20,7 @@ layer(ActivityProjection.layer.pipe(Layer.provideMerge(TestEventLog)))("Activity
   })
 
   describe("catchUp", () => {
-    it.effect("a settled trade and a withdrawal become items; a deposit doesn't", () =>
+    it.effect("a settled trade, a deposit and a withdrawal become items, the deposit by its transaction", () =>
       Effect.gen(function*() {
         const log = yield* EventLog
         const user = newUser()
@@ -34,6 +34,7 @@ layer(ActivityProjection.layer.pipe(Layer.provideMerge(TestEventLog)))("Activity
 
         assert.deepStrictEqual(yield* itemsOf(user), [
           { kind: "trade", refId: tradeId },
+          { kind: "deposit", refId: `0x${"ab".repeat(32)}` },
           { kind: "withdrawal", refId: transferId }
         ])
       }))

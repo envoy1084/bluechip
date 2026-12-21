@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schedule from "effect/Schedule"
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts"
+import { ActivityProjection } from "../../src/modules/activity/ActivityProjection.ts"
 import { ChainFacts } from "../../src/modules/chainwatch/ChainFacts.ts"
 import { Reconciliation } from "../../src/modules/ledger/Reconciliation.ts"
 import { ledgerAdjustments } from "../../src/modules/ledger/tables.ts"
@@ -61,6 +62,42 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_reconcile"
           ["deposit", 40_000_000n, "confirmed"]
         ])
         assert.strictEqual(notified.items.filter((item) => item.kind === "deposit").length, 1)
+      }))
+
+    it.effect("GET /api/activity after a $25 deposit is booked: listed as cash in", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
+        const user = yield* (yield* TestUsers).make
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "USDC", 25_000_000n)
+        const sent = yield* transfer(devnet.anvil, deployment, {
+          token: "USDC",
+          from: outsider,
+          to: user.account,
+          amount: 25_000_000n
+        })
+        const log = sent.logs.find((entry) => entry.address.toLowerCase() === deployment.usdc.toLowerCase())!
+        yield* (yield* ChainFacts).transferIn({
+          blockNumber: sent.blockNumber,
+          blockHash: sent.blockHash,
+          txHash: sent.transactionHash,
+          logIndex: log.logIndex,
+          from: outsider as Address,
+          to: user.account as Address,
+          amount: 25_000_000n
+        })
+        yield* (yield* Reconciliation).check({ userId: user.id })
+        yield* ActivityProjection.use((projection) => projection.catchUp).pipe(
+          Effect.provide(ActivityProjection.layer)
+        )
+
+        const page = yield* user.client.activity.list({ query: { kind: "cash" } })
+
+        assert.deepStrictEqual(
+          page.items.map((item) => item._tag === "Withdrawal" && [item.transfer.kind, item.transfer.amount]),
+          [["deposit", 25_000_000n]]
+        )
       }))
 
     it.effect("$5 leaving the account by no trade or withdrawal: flagged as unexplained", () =>

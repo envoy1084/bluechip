@@ -8,7 +8,8 @@ import { dateTimeUtc, typeId } from "../../platform/db/columns.ts"
 export const activityItems = pgTable("activity_items", {
   eventId: uuid("event_id").primaryKey(),
   userId: typeId("user")("user_id").notNull(),
-  kind: text("kind", { enum: ["trade", "withdrawal"] }).notNull(),
+  /** A deposit's `refId` is its transaction's hash: it's booked as a transfer after the event that tells it. */
+  kind: text("kind", { enum: ["trade", "withdrawal", "deposit"] }).notNull(),
   /** The trade's or the transfer's id. */
   refId: text("ref_id").notNull(),
   at: dateTimeUtc("at").notNull()
