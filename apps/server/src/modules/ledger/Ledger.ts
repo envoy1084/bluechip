@@ -124,40 +124,44 @@ export class Ledger extends Context.Service<Ledger, {
       const refreshDay = Effect.fnUntraced(function*(userId: UserId, day: string) {
         const { end, start } = dayBounds(day)
         const user = userId as `user_${string}`
-        const filled = yield* db.select().from(trades).where(and(
-          eq(trades.userId, user),
-          eq(trades.status, "filled"),
-          gte(trades.settledAt, start),
-          lt(trades.settledAt, end)
-        )).pipe(Effect.orDie)
-        const closed = yield* db.select().from(lotClosings).where(and(
-          eq(lotClosings.userId, user),
-          gte(lotClosings.closedAt, start),
-          lt(lotClosings.closedAt, end)
-        )).pipe(Effect.orDie)
 
-        const rows = dailyRows(
-          filled.map((trade) => ({
-            day,
-            symbol: trade.symbol,
-            agentId: trade.agentId,
-            fee: trade.fee ?? zero,
-            bluechipFee: trade.bluechipFee,
-            slippage: trade.slippage ?? zero,
-            // Only gas the person paid is a cost of theirs: what bluechip sponsored cost them nothing.
-            gasWei: trade.gasPaidBy === "account" ? trade.gasWei ?? zero : zero
-          })),
-          closed.map((closing) => ({
-            day,
-            symbol: closing.symbol,
-            agentId: closing.agentId,
-            realised: closing.realised
-          }))
-        )
-
-        // Rows of the day nothing fills any more keep their unrealised measurement and lose the rest.
+        // One refresh of a user's day at a time, reading after the lock: two stocks' rebuilds rewrite the same rows,
+        // and one reading before the other's commit would write its day back without it.
         yield* db.transaction((tx) =>
           Effect.gen(function*() {
+            yield* tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`pnl:${userId}:${day}`}))`)
+            const filled = yield* tx.select().from(trades).where(and(
+              eq(trades.userId, user),
+              eq(trades.status, "filled"),
+              gte(trades.settledAt, start),
+              lt(trades.settledAt, end)
+            ))
+            const closed = yield* tx.select().from(lotClosings).where(and(
+              eq(lotClosings.userId, user),
+              gte(lotClosings.closedAt, start),
+              lt(lotClosings.closedAt, end)
+            ))
+
+            const rows = dailyRows(
+              filled.map((trade) => ({
+                day,
+                symbol: trade.symbol,
+                agentId: trade.agentId,
+                fee: trade.fee ?? zero,
+                bluechipFee: trade.bluechipFee,
+                slippage: trade.slippage ?? zero,
+                // Only gas the person paid is a cost of theirs: what bluechip sponsored cost them nothing.
+                gasWei: trade.gasPaidBy === "account" ? trade.gasWei ?? zero : zero
+              })),
+              closed.map((closing) => ({
+                day,
+                symbol: closing.symbol,
+                agentId: closing.agentId,
+                realised: closing.realised
+              }))
+            )
+
+            // Rows of the day nothing fills any more keep their unrealised measurement and lose the rest.
             yield* tx.update(pnlDaily).set({
               realised: zero,
               fees: zero,
