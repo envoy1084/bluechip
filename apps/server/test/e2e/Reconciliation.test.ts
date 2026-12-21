@@ -155,5 +155,52 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_reconcile"
 
         assert.deepStrictEqual(adjusted, [])
       }))
+
+    it.effect("a month of Plus paid for: its $9 to the treasury explained, nothing flagged", () =>
+      Effect.gen(function*() {
+        const devnet = yield* Devnet
+        const deployment = yield* ChainDeployment
+        const user = yield* (yield* TestUsers).make
+        const reconciliation = yield* Reconciliation
+        // $20 deposited the way the chain watch sees deposits, so the account starts explained.
+        const outsider = privateKeyToAddress(generatePrivateKey())
+        yield* devnet.fund(outsider, "USDC", 20_000_000n)
+        const sent = yield* transfer(devnet.anvil, deployment, {
+          token: "USDC",
+          from: outsider,
+          to: user.account,
+          amount: 20_000_000n
+        })
+        const log = sent.logs.find((entry) => entry.address.toLowerCase() === deployment.usdc.toLowerCase())!
+        yield* (yield* ChainFacts).transferIn({
+          blockNumber: sent.blockNumber,
+          blockHash: sent.blockHash,
+          txHash: sent.transactionHash,
+          logIndex: log.logIndex,
+          from: outsider as Address,
+          to: user.account as Address,
+          amount: 20_000_000n
+        })
+        const checkout = yield* user.client.billing.checkout({
+          payload: { requestId: crypto.randomUUID() as never, plan: "plus", period: "month" }
+        })
+        yield* user.client.billing.confirm({
+          params: { id: checkout.id },
+          payload: { credential: user.passkey.assert(checkout.options["challenge"] as string) }
+        })
+        yield* user.client.billing.mine().pipe(
+          Effect.repeat({
+            until: (current) => current.payments[0]?.status !== "pending",
+            schedule: Schedule.spaced("250 millis"),
+            times: 80
+          })
+        )
+
+        yield* reconciliation.check({ userId: user.id })
+        const adjusted = yield* (yield* Database).select().from(ledgerAdjustments)
+          .where(eq(ledgerAdjustments.userId, user.id as `user_${string}`))
+
+        assert.deepStrictEqual(adjusted, [])
+      }))
   })
 })

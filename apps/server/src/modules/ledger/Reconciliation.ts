@@ -31,6 +31,7 @@ import {
 } from "../../platform/telemetry/Metrics.ts"
 import { accounts, users } from "../accounts/tables.ts"
 import { Analytics } from "../analytics/Analytics.ts"
+import { billingPayments } from "../billing/tables.ts"
 import { chainEvents, chainWatchCursors } from "../chainwatch/tables.ts"
 import { transfers } from "../funding/tables.ts"
 import { toTransfer } from "../funding/Transfers.ts"
@@ -47,9 +48,9 @@ const PAGE = 200
 const zero = BigInt(0)
 const one = BigInt(1)
 
-// How far behind the head the chain watch's cursors may be (its heartbeat moves them every 30 s): what settled in that
-// time is left for the next check.
-const SETTLED_WINDOW = { minutes: 5 }
+// The balances are read at the chain watch's cursors, which its sweep moves to a few blocks behind the head of the
+// time it ran: what settled since a minute before that may be past the block read, so it's left for the next check.
+const SETTLED_WINDOW = { minutes: 1 }
 
 // A new account's first check isn't an opening: its deposits are in the event log from the start.
 const NEW_ACCOUNT = { hours: 1 }
@@ -157,8 +158,10 @@ export class Reconciliation extends Context.Service<Reconciliation, {
         // balances are read where the chain watch has seen everything (its cursors), so a deposit it hasn't written
         // yet is never taken for money it can't explain.
         const [watched] = watching
-          ? yield* db.select({ blockNumber: min(chainWatchCursors.blockNumber) }).from(chainWatchCursors)
-            .pipe(Effect.orDie)
+          ? yield* db.select({
+            blockNumber: min(chainWatchCursors.blockNumber),
+            updatedAt: min(chainWatchCursors.updatedAt)
+          }).from(chainWatchCursors).pipe(Effect.orDie)
           : []
         const head = yield* chain.use("read the head", (client) => client.getBlockNumber()).pipe(Effect.orDie)
         const through = watched?.blockNumber ?? null
@@ -174,7 +177,10 @@ export class Reconciliation extends Context.Service<Reconciliation, {
         const recent = DateTime.subtract(startedAt, { hours: 1 })
         // Settled after the block read: the chain doesn't show it yet, the ledger does. Read at the head, that's only
         // what settles during this check.
-        const settledSince = watching ? DateTime.subtract(startedAt, SETTLED_WINDOW) : startedAt
+        const readAt = watched?.updatedAt ?? null
+        const settledSince = readAt !== null && through !== null && through <= head
+          ? DateTime.subtract(DateTime.min(readAt, startedAt), SETTLED_WINDOW)
+          : startedAt
         const moving = yield* db.selectDistinct({ userId: trades.userId }).from(trades).where(and(
           inArray(trades.userId, ids),
           or(
@@ -188,6 +194,20 @@ export class Reconciliation extends Context.Service<Reconciliation, {
               and(eq(transfers.status, "pending"), gt(transfers.createdAt, recent)),
               gte(transfers.settledAt, settledSince)
             )
+          ))
+        ).union(
+          db.selectDistinct({ userId: billingPayments.userId }).from(billingPayments).where(and(
+            inArray(billingPayments.userId, ids),
+            or(
+              and(eq(billingPayments.status, "pending"), gt(billingPayments.createdAt, recent)),
+              gte(billingPayments.paidAt, settledSince)
+            )
+          ))
+        ).union(
+          // Any operation of the account in a block past the one read: its fills, payment or gas aren't in the balances.
+          db.selectDistinct({ userId: userOperations.userId }).from(userOperations).where(and(
+            inArray(userOperations.userId, ids),
+            gt(userOperations.blockNumber, block)
           ))
         ).pipe(Effect.orDie)
         const skipped = new Set(moving.map((row) => row.userId))
@@ -241,6 +261,17 @@ export class Reconciliation extends Context.Service<Reconciliation, {
             .groupBy(ledgerAdjustments.userId).pipe(Effect.orDie)
           for (const row of adjusted) {
             add(row.userId, "USDC", BigInt(row.amount ?? 0))
+          }
+
+          // Plans paid for: their USDC went to the treasury.
+          const paidFor = yield* db.select({ userId: billingPayments.userId, amount: sum(billingPayments.amount) })
+            .from(billingPayments).where(and(
+              inArray(billingPayments.userId, readyIds),
+              eq(billingPayments.status, "paid")
+            ))
+            .groupBy(billingPayments.userId).pipe(Effect.orDie)
+          for (const row of paidFor) {
+            add(row.userId, "USDC", -BigInt(row.amount ?? 0))
           }
 
           // Gas Circle's paymaster took in USDC: no trade's, so the fills don't carry it. Its dollars are the USDC it
@@ -330,11 +361,18 @@ export class Reconciliation extends Context.Service<Reconciliation, {
             Effect.gen(function*() {
               const transferRows = []
               for (const deposit of result.deposits) {
-                const [seen] = yield* tx.select({ id: transfers.id }).from(transfers).where(and(
-                  eq(transfers.userId, owner.userId),
-                  eq(transfers.kind, "deposit"),
-                  sql`lower(${transfers.txHash}) = ${deposit.txHash.toLowerCase()}`
-                ))
+                const [seen] = yield* tx.select({ id: transfers.id, status: transfers.status }).from(transfers)
+                  .where(and(
+                    eq(transfers.userId, owner.userId),
+                    eq(transfers.kind, "deposit"),
+                    sql`lower(${transfers.txHash}) = ${deposit.txHash.toLowerCase()}`
+                  ))
+                // Unbooked when a reorganisation orphaned it, and included again since: booked again.
+                if (seen?.status === "failed") {
+                  yield* tx.update(transfers).set({ status: "confirmed", settledAt: now }).where(
+                    eq(transfers.id, seen.id)
+                  )
+                }
                 if (seen !== undefined) continue
                 const [row] = yield* tx.insert(transfers).values({
                   id: typeid("transfer").toString() as `transfer_${string}`,
