@@ -9,7 +9,7 @@ import { type LotEntry, replay, unrealised } from "@bluechip/domain/ledger/Lots"
 import type { MarketPrice, StockSymbol } from "@bluechip/domain/market/Market"
 import { Price, Shares, Usdc } from "@bluechip/domain/market/Units"
 import { HeldLot } from "@bluechip/domain/performance/Performance"
-import { and, asc, eq, gt, gte, isNull, lt, ne, sql } from "drizzle-orm"
+import { and, asc, eq, gt, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -337,11 +337,14 @@ export class Ledger extends Context.Service<Ledger, {
           })
         }
 
-        // A stock sold out since the last measurement is measured at nothing.
+        // A stock sold out since the last measurement is measured at nothing; one without a price keeps the last.
+        const priced = [...prices.keys()]
         yield* db.transaction((tx) =>
           Effect.gen(function*() {
-            yield* tx.update(pnlDaily).set({ unrealised: zero })
-              .where(and(eq(pnlDaily.day, day), ne(pnlDaily.unrealised, zero)))
+            if (priced.length > 0) {
+              yield* tx.update(pnlDaily).set({ unrealised: zero })
+                .where(and(eq(pnlDaily.day, day), ne(pnlDaily.unrealised, zero), inArray(pnlDaily.symbol, priced)))
+            }
             for (const group of groups.values()) {
               yield* tx.insert(pnlDaily).values({
                 userId: group.userId as `user_${string}`,

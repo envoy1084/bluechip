@@ -338,6 +338,7 @@ export class Reconciliation extends Context.Service<Reconciliation, {
           owner.cursor === null && DateTime.isLessThan(owner.createdAt, DateTime.subtract(startedAt, NEW_ACCOUNT))
 
         const checking = ready.filter((owner) => !ahead.has(owner.userId))
+        let unpriced = 0
         for (const owner of checking) {
           const userId = owner.userId as UserId
           const address = owner.address as Address
@@ -355,6 +356,17 @@ export class Reconciliation extends Context.Service<Reconciliation, {
             onchain: new Map(assets.map((asset, index) => [asset.symbol, held[index] ?? zero])),
             deposits: (deposits.get(owner.userId) ?? []).filter((log) => !tradeTxs.has(log.txHash.toLowerCase()))
           })
+
+          // A stock moved in or out is booked at its price, never at nothing (a gain or loss of its whole value): without
+          // one, the account waits for the next round.
+          if (
+            result.adjustments.some((adjustment) =>
+              adjustment.asset !== "USDC" && !prices.has(adjustment.asset as StockSymbol)
+            )
+          ) {
+            unpriced++
+            continue
+          }
 
           const now = yield* DateTime.now
           const { adjustmentRows, transferRows } = yield* db.transaction((tx) =>
@@ -399,11 +411,7 @@ export class Reconciliation extends Context.Service<Reconciliation, {
                       ? undefined
                       : prices.get(adjustment.asset as StockSymbol)
                     const size = adjustment.amount < zero ? -adjustment.amount : adjustment.amount
-                    const value = adjustment.asset === "USDC" ?
-                      size :
-                      price === undefined ?
-                      zero :
-                      valueOf(Shares.make(size), price.price)
+                    const value = price === undefined ? size : valueOf(Shares.make(size), price.price)
                     return {
                       id: typeid("adjustment").toString() as `adjustment_${string}`,
                       userId: owner.userId,
@@ -467,7 +475,7 @@ export class Reconciliation extends Context.Service<Reconciliation, {
           yield* live.publish(LiveEvent.cases.PortfolioChanged.make({}), userId)
         }
 
-        return { checked: checking.length, skipped: owners.length - checking.length }
+        return { checked: checking.length - unpriced, skipped: owners.length - checking.length + unpriced }
       })
 
       const check = Effect.fn("Reconciliation.check")(
