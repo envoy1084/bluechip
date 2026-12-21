@@ -7,13 +7,22 @@ import { usdcDollars } from "../../../lib/amounts.ts"
 export interface Mover {
   readonly symbol: StockSymbol
   readonly value: number
-  /** The stock's move today in percent, and what today did to your holding in dollars. */
+  /**
+   * What today did to your holding, in dollars and as a percent of what it was worth at the last close (with what you
+   * paid today), so the two agree: a stock down 7% bought after the fall moves your holding by what it did since.
+   */
   readonly percent: number
   readonly dollars: number
 }
 
 const MOVERS = 3
 const MIX_PARTS = 4
+
+// Today's change against what the holding was worth before it: at the last close, with what you paid today.
+const percentOf = (value: bigint, change: bigint) => {
+  const before = value - change
+  return before <= BigInt(0) ? 0 : (usdcDollars(change) / usdcDollars(before)) * 100
+}
 
 /** The holdings that moved most today, either way, biggest first; those with no price today are left out. */
 export const movers = (
@@ -24,7 +33,7 @@ export const movers = (
       holding.change24h === null ? [] : [{
         symbol: holding.symbol,
         value: usdcDollars(holding.value),
-        percent: holding.change24h / 100,
+        percent: percentOf(holding.value, holding.dayChange),
         dollars: usdcDollars(holding.dayChange)
       }]
     )
