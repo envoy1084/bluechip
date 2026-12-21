@@ -23,10 +23,24 @@ export class Portfolios extends Context.Service<Portfolios, {
       const tradeLedger = yield* TradeLedger
 
       const current = Effect.fn("Portfolios.current")(function*(userId: UserId, account: Address) {
-        const holdings = yield* balances.of(account)
         const prices = yield* market.prices
         const now = yield* DateTime.now
         const fills = yield* tradeLedger.filledSince(userId, dayStartOf(prices, now))
+        const bought = new Map<string, bigint>()
+        for (const fill of fills) {
+          bought.set(
+            fill.symbol,
+            (bought.get(fill.symbol) ?? BigInt(0)) + (fill.side === "buy" ? fill.shares : -fill.shares)
+          )
+        }
+
+        // Balances read before a fill another process settled hold fewer shares than today's buys: read them again,
+        // or the buy's whole cost would read as the day's loss.
+        let holdings = yield* balances.of(account)
+        if ([...bought].some(([symbol, net]) => (holdings.get(symbol) ?? BigInt(0)) < net)) {
+          yield* balances.invalidate(account)
+          holdings = yield* balances.of(account)
+        }
         return valueHoldings(holdings, prices, now, fills)
       })
 
