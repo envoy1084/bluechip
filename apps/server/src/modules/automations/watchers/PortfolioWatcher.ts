@@ -106,6 +106,8 @@ export class PortfolioWatcher extends Context.Service<PortfolioWatcher, {
               Effect.gen(function*() {
                 const address = (yield* accounts.me(userId as UserId)).account.address as Address
                 const portfolio = valueHoldings(yield* balances.of(address), prices, now)
+                // A stock held without a price would count as nothing, and its weight as moved to cash: next sweep.
+                if (portfolio.holdings.some((holding) => holding.price === null)) return
                 for (const row of rows) {
                   yield* move(row, portfolio).pipe(
                     Effect.catchCause((cause) => Effect.logWarning(`Automation ${row.id} couldn't be checked`, cause))

@@ -51,6 +51,8 @@ export class Drift extends Context.Service<Drift, {
 
             const address = (yield* accounts.me(agent.userId as UserId)).account.address as Address
             const portfolio = valueHoldings(yield* balances.of(address), prices, now)
+            // Unpriced, a stock counts as nothing and the mix reads as drifted: measured next hour instead.
+            if (portfolio.holdings.some((holding) => holding.price === null)) return
             yield* performance.recordDrift({
               agentId: agent.id as AgentId,
               userId: agent.userId as UserId,

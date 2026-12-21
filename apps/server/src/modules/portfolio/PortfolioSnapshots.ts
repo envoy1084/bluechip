@@ -53,15 +53,20 @@ export class PortfolioSnapshots extends Context.Service<PortfolioSnapshots, {
 
           if (owners.length > 0) {
             const { balances } = yield* readBalances(chain, owners.map((owner) => owner.address as Address))
-            const rows = owners.map((owner) => {
+            // An account holding a stock without a price is left out, not drawn as a dip.
+            const rows = owners.flatMap((owner) => {
               const portfolio = valueHoldings(
                 holdingsFrom(chain.deployment, balances.get(owner.address as Address)!),
                 prices,
                 at
               )
-              return { userId: owner.userId, at, value: portfolio.value, cash: portfolio.cash }
+              return portfolio.holdings.some((holding) => holding.price === null)
+                ? []
+                : [{ userId: owner.userId, at, value: portfolio.value, cash: portfolio.cash }]
             })
-            yield* db.insert(portfolioSnapshots).values(rows).onConflictDoNothing().pipe(Effect.orDie)
+            if (rows.length > 0) {
+              yield* db.insert(portfolioSnapshots).values(rows).onConflictDoNothing().pipe(Effect.orDie)
+            }
           }
 
           yield* db.delete(portfolioSnapshots).where(lt(portfolioSnapshots.at, DateTime.subtract(at, KEPT))).pipe(
