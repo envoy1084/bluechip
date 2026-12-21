@@ -95,7 +95,11 @@ export class Entitlements extends Context.Service<Entitlements, {
     options: { readonly fact: string; readonly limited?: boolean | undefined; readonly tx?: Executor | undefined }
   ) => Effect.Effect<void, LimitReached>
   /** What the user has used of `meter` this period. */
-  readonly used: (userId: UserId, meter: Meter) => Effect.Effect<number>
+  readonly used: (
+    userId: UserId,
+    meter: Meter,
+    options?: { readonly tx?: Executor | undefined }
+  ) => Effect.Effect<number>
   /** The user's plan, overrides and every meter, as `GET /plan` shows them. */
   readonly usage: (userId: UserId) => Effect.Effect<PlanUsage>
   /** Forgets the user's cached entitlements, after an override or a plan change. */
@@ -278,10 +282,14 @@ export class Entitlements extends Context.Service<Entitlements, {
           eq(usageCounters.period, period)
         )).pipe(Effect.map(([row]) => row?.total ?? 0))
 
-      const used = Effect.fn("Entitlements.used")(function*(userId: UserId, meter: Meter) {
+      const used = Effect.fn("Entitlements.used")(function*(
+        userId: UserId,
+        meter: Meter,
+        options: { readonly tx?: Executor | undefined } = {}
+      ) {
         const key = METERS[meter].limit
         const period = periodOf(key === null ? "month" : entitlementOf(key).period ?? "month", yield* DateTime.now)
-        return yield* usedIn(db, userId, meter, period).pipe(Effect.orDie)
+        return yield* usedIn(options.tx ?? db, userId, meter, period).pipe(Effect.orDie)
       })
 
       const usage = Effect.fn("Entitlements.usage")(function*(userId: UserId) {

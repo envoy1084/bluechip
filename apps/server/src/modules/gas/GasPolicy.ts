@@ -176,7 +176,6 @@ export class GasPolicy extends Context.Service<GasPolicy, {
           Effect.orElseSucceed(() => false)
         )
         const monthlyUsd = yield* entitlements.limitOf(input.userId, "gas.sponsoredUsdPerMonth")
-        const spent = yield* entitlements.used(input.userId, "gas.sponsoredUsd")
         const allowed = yield* modesOf(input.userId)
 
         const decided = yield* db.transaction((tx) =>
@@ -190,6 +189,9 @@ export class GasPolicy extends Context.Service<GasPolicy, {
               ne(gasReservations.key, input.key),
               gt(gasReservations.until, now)
             ))
+            // Read after the holds: an operation recorded in between counts twice (on the meter and as a hold), never
+            // not at all.
+            const spent = yield* entitlements.used(input.userId, "gas.sponsoredUsd", { tx })
             // Everyone's day, read but not locked: the cap is a backstop, and a hot row would serialise every trade.
             const [day] = yield* tx.select({ usd: gasDays.sponsoredUsd }).from(gasDays).where(
               eq(gasDays.day, dayOf(now))
