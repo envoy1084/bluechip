@@ -62,5 +62,32 @@ layer(
           ["Some", moved._tag === "Some" ? moved.value.price.toString() : null, "2026-11-30T15:00:05.000Z"]
         )
       }).pipe(Effect.scoped))
+
+    it.effect("the next session's first trade: compared with the price held from the last session", () =>
+      Effect.gen(function*() {
+        const market = yield* TestMarket
+        yield* clearStoredPrices
+        yield* Effect.forkScoped(runMarketFeed)
+        const prices = yield* reader
+        const changes = yield* prices.subscribe
+
+        // The feed's own snapshot of the last session comes first; the next session's trade follows it.
+        const [held, moved] = yield* changes.pipe(
+          Stream.flatMap((batch) => Stream.fromIterable(batch)),
+          Stream.filter((price) => price.symbol === "NVDA"),
+          Stream.take(2),
+          Stream.tap((price) =>
+            price.tradedAt.toJSON() === "2026-12-01T14:31:00.000Z"
+              ? Effect.void
+              : Queue.offer(market.trades, { symbol: "NVDA", price: 200, tradedAt: "2026-12-01T14:31:00Z" })
+          ),
+          Stream.runCollect
+        )
+
+        assert.deepStrictEqual(
+          [moved?.tradedAt.toJSON(), moved?.previousClose],
+          ["2026-12-01T14:31:00.000Z", held?.price]
+        )
+      }).pipe(Effect.scoped))
   })
 })

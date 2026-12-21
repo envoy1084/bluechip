@@ -18,7 +18,7 @@ import * as Stream from "effect/Stream"
 import { LiveEvents } from "../../platform/live/LiveEvents.ts"
 import { count, MarketStreamReconnects } from "../../platform/telemetry/Metrics.ts"
 import { Alpaca } from "./alpaca/Alpaca.ts"
-import { marketStatus } from "./Calendar.ts"
+import { marketStatus, previousRegularClose } from "./Calendar.ts"
 import { MULTIPLIERS_KEY, PRICES_CHANNEL, PRICES_KEY, toTokenPrice } from "./StoredPrices.ts"
 
 /** The singleton's name in the engine. */
@@ -39,11 +39,17 @@ export const runMarketFeed = Effect.gen(function*() {
   const changed = yield* Ref.make<ReadonlySet<StockSymbol>>(new Set())
 
   // A price older than the one held (a snapshot behind the trade stream) is dropped, except outside the regular
-  // session, when the snapshot's official close replaces any after-hours trade.
-  const store = Effect.fnUntraced(function*(next: MarketPrice, options?: { readonly replace: boolean }) {
-    const known = (yield* Ref.get(prices)).get(next.symbol)
-    const older = known !== undefined && DateTime.isLessThan(next.tradedAt, known.tradedAt)
-    if (older && options?.replace !== true) return
+  // session, when the snapshot's official close replaces any after-hours trade. A dropped snapshot's previous close
+  // is still Alpaca's word on it.
+  const store = Effect.fnUntraced(function*(received: MarketPrice, options?: { readonly replace: boolean }) {
+    const known = (yield* Ref.get(prices)).get(received.symbol)
+    const older = known !== undefined && DateTime.isLessThan(received.tradedAt, known.tradedAt)
+    if (older && options?.replace !== true && (received.previousClose ?? known.previousClose) === known.previousClose) {
+      return
+    }
+    const next = older && options?.replace !== true ?
+      new MarketPrice({ ...known!, previousClose: received.previousClose }) :
+      received
     yield* Ref.update(prices, (current) => new Map(current).set(next.symbol, next))
     yield* Ref.update(changed, (current) => new Set(current).add(next.symbol))
     yield* redis.send("HSET", PRICES_KEY, next.symbol, yield* Schema.encodeEffect(PriceJson)(next).pipe(Effect.orDie))
@@ -86,12 +92,19 @@ export const runMarketFeed = Effect.gen(function*() {
         // Outside the regular session the price shown is the official close (`lastPrice`), not IEX's few trades.
         if (marketStatus(tradedAt).session !== "regular") return
         const current = (yield* Ref.get(prices)).get(trade.symbol as StockSymbol)
+        // The session's first trade: the price held is the last close itself, this session's previous close.
+        const sessionStart = previousRegularClose(tradedAt)
+        const previousClose = current === undefined ?
+          null :
+          DateTime.isLessThanOrEqualTo(current.tradedAt, sessionStart) ?
+          current.price :
+          current.previousClose
         yield* store(
           new MarketPrice({
             symbol: trade.symbol as StockSymbol,
             price: toTokenPrice(trade.price, yield* multiplierOf(trade.symbol)),
             tradedAt,
-            previousClose: current?.previousClose ?? null
+            previousClose
           })
         )
       })

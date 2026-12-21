@@ -26,7 +26,8 @@ export const TestAlpaca = Layer.effect(
           new Map(symbols.map((symbol: string) => [symbol, {
             price,
             tradedAt: "2026-11-30T15:00:00Z",
-            previousClose: price
+            // The session before closed $2 lower.
+            previousClose: price - 2
           }]))),
       bars: () => unused,
       news: () => unused,
