@@ -59,6 +59,8 @@ interface Deposit {
   readonly amount: bigint
   readonly from: Address
   readonly txHash: string
+  /** Its block's time. */
+  readonly at: DateTime.Utc
 }
 
 /**
@@ -313,24 +315,25 @@ export class Reconciliation extends Context.Service<Reconciliation, {
                 eq(transfers.status, "confirmed")
               )),
             // What the chain still shows: a reorganisation deletes an orphaned transfer's row.
-            db.select({ txHash: chainEvents.txHash, blockNumber: chainEvents.blockNumber }).from(chainEvents)
+            db.select({ txHash: chainEvents.txHash, blockNumber: chainEvents.blockNumber, at: chainEvents.at })
+              .from(chainEvents)
               .where(and(inArray(chainEvents.userId, readyIds), eq(chainEvents.kind, "transfer")))
           ]).pipe(Effect.orDie)
           const known = new Set(recorded.map((row) => row.txHash?.toLowerCase()))
-          const onChain = new Map(standing.map((row) => [row.txHash.toLowerCase(), row.blockNumber]))
+          const onChain = new Map(standing.map((row) => [row.txHash.toLowerCase(), row]))
           for (const row of seen) {
             const event = row.payload
             if (event._tag !== "DepositReceived" || row.userId === null) continue
             if (known.has(event.txHash.toLowerCase()) || event.from === undefined) continue
             const landed = onChain.get(event.txHash.toLowerCase())
             if (landed === undefined) continue
-            if (landed > block) {
+            if (landed.blockNumber > block) {
               ahead.add(row.userId)
               continue
             }
             deposits.set(row.userId, [
               ...(deposits.get(row.userId) ?? []),
-              { amount: event.amount, from: event.from as Address, txHash: event.txHash }
+              { amount: event.amount, from: event.from as Address, txHash: event.txHash, at: landed.at }
             ])
           }
         }
@@ -381,7 +384,7 @@ export class Reconciliation extends Context.Service<Reconciliation, {
                   ))
                 // Unbooked when a reorganisation orphaned it, and included again since: booked again.
                 if (seen?.status === "failed") {
-                  yield* tx.update(transfers).set({ status: "confirmed", settledAt: now }).where(
+                  yield* tx.update(transfers).set({ status: "confirmed", settledAt: deposit.at }).where(
                     eq(transfers.id, seen.id)
                   )
                 }
@@ -397,7 +400,8 @@ export class Reconciliation extends Context.Service<Reconciliation, {
                   status: "confirmed",
                   txHash: deposit.txHash,
                   createdAt: now,
-                  settledAt: now
+                  // When it arrived, so the value chart counts it as put in from then.
+                  settledAt: deposit.at
                 }).returning()
                 // Told from the chain watch's `DepositReceived`, which this booking follows.
                 transferRows.push(row!)
