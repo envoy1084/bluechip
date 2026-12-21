@@ -20,6 +20,11 @@ export interface PortfolioPoint {
   readonly label: string
   /** The time axis's shorter label, when `label` is too long for a tick: "24 Nov" for "Tue 24 Nov, 14:30". */
   readonly tick?: string
+  /**
+   * A value's cash put in by then, less what was taken out: a change between two points leaves out the money moved in
+   * or out between them, so a deposit isn't read as a gain.
+   */
+  readonly deposited?: number
 }
 
 export interface PortfolioRange {
@@ -279,7 +284,12 @@ export function PortfolioChart(
   )
 
   const current = index === null ? rows.at(-1) : rows[index]
-  const base = rows[0]?.value ?? 0
+  const first = rows[0]
+  // The change from the range's start, less the money moved in or out since, against what was in it: the start's value
+  // with what was added since.
+  const moved = (current?.deposited ?? 0) - (first?.deposited ?? 0)
+  const change = (current?.value ?? 0) - (first?.value ?? 0) - moved
+  const start = (first?.value ?? 0) + Math.max(0, moved)
   const direction = measure === "profit" && current ? priceDirection(current.value) : "flat"
 
   return (
@@ -328,8 +338,8 @@ export function PortfolioChart(
                     <PriceChange value={range.change.percent} amount={range.change.amount} /> :
                     (
                       <PriceChange
-                        value={base === 0 ? 0 : ((current.value - base) / base) * 100}
-                        amount={current.value - base}
+                        value={start === 0 ? 0 : (change / start) * 100}
+                        amount={change}
                       />
                     )
                 )}

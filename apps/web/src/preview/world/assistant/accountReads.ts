@@ -80,7 +80,9 @@ export const getPortfolio = (mint: Mint, empty = false): Beat => {
           ...holding,
           price: marketPrice(mint, holding.symbol),
           weightBps: Bps.make(value === BigInt(0) ? 0 : Number(holding.value * BigInt(10_000) / value)),
-          change24h: dayChange(holding.symbol)
+          change24h: dayChange(holding.symbol),
+          dayChange: holding.value * BigInt(dayChange(holding.symbol)) /
+            BigInt(10_000 + dayChange(holding.symbol))
         })
       ),
       change24h: value / BigInt(80),

@@ -40,6 +40,26 @@ export const valueHoldings = (
 ): Portfolio => {
   const cash = Usdc.make(holdings.get("USDC") ?? zero)
 
+  // What today did to a stock: what it's worth now, with what today's sales brought, against what was held at the
+  // previous close (at the close) and what today's buys cost. Nothing without a previous close.
+  const dayChangeOf = (symbol: string): bigint => {
+    const price = prices.get(symbol as StockSymbol)
+    if (price?.previousClose == null) return zero
+    const since = previousRegularClose(price.tradedAt)
+
+    const shares = holdings.get(symbol) ?? zero
+    let atClose = shares
+    let cash = zero
+    for (const fill of fills) {
+      if (fill.symbol !== symbol || !DateTime.isGreaterThan(fill.at, since)) continue
+      atClose += fill.side === "buy" ? -fill.shares : fill.shares
+      cash += fill.side === "buy" ? -fill.cash : fill.cash
+    }
+    const now = valueOf(Shares.make(shares), price.price)
+    const before = atClose > zero ? valueOf(Shares.make(atClose), price.previousClose) : zero
+    return now + cash - before
+  }
+
   const held = StockSymbol.literals.flatMap((symbol) => {
     const shares = Shares.make(holdings.get(symbol) ?? zero)
     if (shares === zero) return []
@@ -53,29 +73,16 @@ export const valueHoldings = (
       shares,
       price,
       value,
-      change24h: price?.previousClose == null ? null : bpsBetween(price.price, price.previousClose)
+      change24h: price?.previousClose == null ? null : bpsBetween(price.price, price.previousClose),
+      dayChange: dayChangeOf(symbol)
     }]
   })
 
-  // Each stock held now or traded today: sold out today, its sales still count.
-  const traded = new Set<string>([...held.map((holding) => holding.symbol), ...fills.map((fill) => fill.symbol)])
-  const moved = [...traded].reduce((sum, symbol) => {
-    const price = prices.get(symbol as StockSymbol)
-    if (price?.previousClose == null) return sum
-    const since = previousRegularClose(price.tradedAt)
-    const today = fills.filter((fill) => fill.symbol === symbol && DateTime.isGreaterThan(fill.at, since))
-
-    const shares = holdings.get(symbol) ?? zero
-    let atClose = shares
-    let cash = zero
-    for (const fill of today) {
-      atClose += fill.side === "buy" ? -fill.shares : fill.shares
-      cash += fill.side === "buy" ? -fill.cash : fill.cash
-    }
-    const now = valueOf(Shares.make(shares), price.price)
-    const before = atClose > zero ? valueOf(Shares.make(atClose), price.previousClose) : zero
-    return sum + now + cash - before
-  }, zero)
+  // A stock sold out today isn't held, but its sales still count.
+  const heldSymbols = new Set<string>(held.map((holding) => holding.symbol))
+  const soldOut = [...new Set(fills.map((fill) => fill.symbol))].filter((symbol) => !heldSymbols.has(symbol))
+  const change24h = [...held.map((holding) => holding.dayChange), ...soldOut.map(dayChangeOf)]
+    .reduce((sum, change) => sum + change, zero)
 
   const invested = Usdc.make(held.reduce((sum, holding) => sum + holding.value, zero))
   const value = Usdc.make(cash + invested)
@@ -87,10 +94,8 @@ export const valueHoldings = (
     value,
     holdings: held
       .sort((a, b) => (a.value === b.value ? 0 : a.value > b.value ? -1 : 1))
-      .map(({ change24h, price, shares, symbol, value }) =>
-        new Holding({ symbol, shares, price, value, weightBps: weight(value), change24h })
-      ),
-    change24h: moved,
+      .map((holding) => new Holding({ ...holding, weightBps: weight(holding.value) })),
+    change24h,
     asOf
   })
 }

@@ -19,20 +19,20 @@ const revalue = (portfolio: Portfolio, live: ReadonlyMap<StockSymbol, MarketPric
     const price = live.get(holding.symbol) ?? holding.price
     if (price === null || price === holding.price) return holding
 
+    const value = valueOf(holding.shares, price.price)
     return new Holding({
       ...holding,
       price,
-      value: valueOf(holding.shares, price.price),
-      change24h: price.previousClose === null ? holding.change24h : bpsBetween(price.price, price.previousClose)
+      value,
+      change24h: price.previousClose === null ? holding.change24h : bpsBetween(price.price, price.previousClose),
+      // The server's change knows today's fills: only what the newer price did to the holding is added to it.
+      dayChange: holding.dayChange + value - holding.value
     })
   })
 
   const invested = Usdc.make(holdings.reduce((sum, holding) => sum + holding.value, BigInt(0)))
   const value = Usdc.make(portfolio.cash + invested)
-  const change24h = holdings.reduce((sum, holding) => {
-    const close = holding.price?.previousClose
-    return close == null ? sum : sum + holding.value - valueOf(holding.shares, close)
-  }, BigInt(0))
+  const change24h = portfolio.change24h + invested - portfolio.invested
 
   return new Portfolio({
     ...portfolio,

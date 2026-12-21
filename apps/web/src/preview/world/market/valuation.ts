@@ -118,20 +118,48 @@ export const stocksOf = (market: MarketSlice, now: number): ReadonlyArray<Stock>
     })
   })
 
-/** The account's cash and holdings at market prices, biggest holding first. */
+/**
+ * The account's cash and holdings at market prices, biggest holding first. Today's change is the server's: shares
+ * held at the previous close (here, a day ago) count from it, shares bought since from what was paid, and sales since
+ * with what they brought.
+ */
 export const portfolioOf = (market: MarketSlice, now: number): Portfolio => {
+  const today = market.trades.flatMap(({ trade }) => {
+    const at = trade.settledAt?.epochMilliseconds ?? trade.createdAt.epochMilliseconds
+    return trade.status === "filled" && at > now - 24 * HOUR ? [trade] : []
+  })
+  const dayChangeOf = (symbol: StockSymbol, price: MarketPrice | null, shares: bigint): bigint => {
+    if (price?.previousClose == null) return BigInt(0)
+    let atClose = shares
+    let cash = BigInt(0)
+    for (const trade of today) {
+      if (trade.symbol !== symbol) continue
+      atClose += trade.side === "buy" ? -trade.shares : trade.shares
+      cash += trade.side === "buy" ? -trade.usdc : trade.usdc
+    }
+    const before = atClose > BigInt(0) ? valueOf(Shares.make(atClose), price.previousClose) : BigInt(0)
+    return valueOf(Shares.make(shares), price.price) + cash - before
+  }
+
   const held = [...market.holdings].filter(([, shares]) => shares > BigInt(0)).map(([symbol, units]) => {
     const shares = Shares.make(units)
     const price = marketPriceOf(market, symbol, now)
-    return { symbol, shares, price, value: price === null ? Usdc.make(BigInt(0)) : valueOf(shares, price.price) }
+    return {
+      symbol,
+      shares,
+      price,
+      value: price === null ? Usdc.make(BigInt(0)) : valueOf(shares, price.price),
+      dayChange: dayChangeOf(symbol, price, shares)
+    }
   })
   const invested = held.reduce((sum, holding) => sum + holding.value, BigInt(0))
   const value = market.cash + invested
-  const change24h = held.reduce(
-    (sum, { price, shares, value }) =>
-      price?.previousClose == null ? sum : sum + value - valueOf(shares, price.previousClose),
-    BigInt(0)
-  )
+  const soldOut = [...new Set(today.map((trade) => trade.symbol))]
+    .filter((symbol) => !held.some((holding) => holding.symbol === symbol))
+  const change24h = [
+    ...held.map((holding) => holding.dayChange),
+    ...soldOut.map((symbol) => dayChangeOf(symbol, marketPriceOf(market, symbol, now), BigInt(0)))
+  ].reduce((sum, change) => sum + change, BigInt(0))
 
   return new Portfolio({
     cash: Usdc.make(market.cash),
@@ -159,18 +187,21 @@ const movesOf = (market: MarketSlice) =>
     ) => ({
       at: transfer.createdAt.epochMilliseconds,
       cash: transfer.kind === "deposit" ? transfer.amount : -transfer.amount,
+      deposited: transfer.kind === "deposit" ? transfer.amount : -transfer.amount,
       symbol: null,
       shares: BigInt(0)
     })),
     ...market.trades.filter(({ trade }) => trade.status === "filled").map(({ trade }) => ({
       at: trade.settledAt?.epochMilliseconds ?? trade.createdAt.epochMilliseconds,
       cash: trade.side === "buy" ? -trade.usdc : trade.usdc,
+      deposited: BigInt(0),
       symbol: trade.symbol,
       shares: trade.side === "buy" ? trade.shares : -trade.shares
     })),
     ...market.adjustments.map((adjustment) => ({
       at: adjustment.at,
       cash: BigInt(0),
+      deposited: BigInt(0),
       symbol: adjustment.symbol,
       shares: adjustment.shares
     }))
@@ -185,6 +216,7 @@ export const portfolioHistoryOf = (market: MarketSlice, now: number): ReadonlyAr
   const from = Math.max(now - 30 * 24 * HOUR, Math.ceil(moves[0]!.at / step) * step)
   const shares = new Map<StockSymbol, bigint>()
   let cash = BigInt(0)
+  let deposited = BigInt(0)
   let next = 0
   const points: Array<PortfolioPoint> = []
 
@@ -192,16 +224,20 @@ export const portfolioHistoryOf = (market: MarketSlice, now: number): ReadonlyAr
     while (next < moves.length && moves[next]!.at <= at) {
       const move = moves[next++]!
       cash += move.cash
+      deposited += move.deposited
       if (move.symbol !== null) shares.set(move.symbol, (shares.get(move.symbol) ?? BigInt(0)) + move.shares)
     }
     let value = cash
     for (const [symbol, units] of shares) {
       value += valueOf(Shares.make(units), toPrice(priceAt(market.book, market.prices.get(symbol)!, at)))
     }
-    points.push(new PortfolioPoint({ at: utc(at), value: Usdc.make(value < BigInt(0) ? BigInt(0) : value) }))
+    points.push(
+      new PortfolioPoint({ at: utc(at), value: Usdc.make(value < BigInt(0) ? BigInt(0) : value), deposited })
+    )
   }
 
-  points.push(new PortfolioPoint({ at: utc(now), value: portfolioOf(market, now).value }))
+  const everDeposited = moves.reduce((sum, move) => sum + move.deposited, BigInt(0))
+  points.push(new PortfolioPoint({ at: utc(now), value: portfolioOf(market, now).value, deposited: everDeposited }))
   return points
 }
 

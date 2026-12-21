@@ -1,7 +1,6 @@
 import { BluechipApi } from "@bluechip/domain/Api"
 import { CurrentUser } from "@bluechip/domain/Auth"
 import { Unavailable } from "@bluechip/domain/Errors"
-import { PortfolioPoint } from "@bluechip/domain/portfolio/Portfolio"
 import * as Effect from "effect/Effect"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as Option from "effect/Option"
@@ -27,14 +26,15 @@ export const PortfolioHandlers = HttpApiBuilder.group(
       portfolio: () => current,
       history: Effect.fn(function*() {
         const user = yield* CurrentUser
-        const history = yield* snapshots.history(user.id)
         // The chart ends at the value now; if the chain can't be read, it ends at the last snapshot.
         const now = yield* current.pipe(Effect.option)
-
-        return Option.match(now, {
-          onNone: () => history,
-          onSome: (portfolio) => [...history, new PortfolioPoint({ at: portfolio.asOf, value: portfolio.value })]
-        })
+        return yield* snapshots.history(
+          user.id,
+          Option.match(now, {
+            onNone: () => undefined,
+            onSome: (portfolio) => ({ at: portfolio.asOf, value: portfolio.value })
+          })
+        )
       })
     })
   })

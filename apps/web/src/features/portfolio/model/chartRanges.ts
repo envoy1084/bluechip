@@ -18,15 +18,16 @@ const hourMinute = (at: Date, timeZone: string) =>
  * The value history (a snapshot every 4 hours over 30 days) as ranges: today, the past week, then the past 30 days, in
  * the viewer's time, ticked by day. Today's change is `today` (from the price 24 hours ago, more exact than its first
  * snapshot) and is offered when the last day has a line of its own; the week when it has one and is shorter than the
- * month. Each says its change includes deposits.
+ * month. Each point carries the cash put in by then, so the chart's changes leave deposits and withdrawals out.
  */
 export const valueRanges = (
-  points: ReadonlyArray<{ readonly at: DateTime.Utc; readonly value: bigint }>,
+  points: ReadonlyArray<{ readonly at: DateTime.Utc; readonly value: bigint; readonly deposited: bigint }>,
   today: { readonly amount: number; readonly percent: number } | null,
   timeZone = localTimeZone()
 ): ReadonlyArray<PortfolioRange> => {
   const plotted = points.map((point) => ({
     value: usdcDollars(point.value),
+    deposited: usdcDollars(point.deposited),
     label: formatDate(DateTime.toDateUtc(point.at), { timeZone }),
     tick: dayMonth(DateTime.toDateUtc(point.at), timeZone),
     at: DateTime.toEpochMillis(point.at)

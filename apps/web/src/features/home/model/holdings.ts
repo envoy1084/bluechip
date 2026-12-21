@@ -7,7 +7,7 @@ import { usdcDollars } from "../../../lib/amounts.ts"
 export interface Mover {
   readonly symbol: StockSymbol
   readonly value: number
-  /** Today's move in percent, and in dollars on what you hold. */
+  /** The stock's move today in percent, and what today did to your holding in dollars. */
   readonly percent: number
   readonly dollars: number
 }
@@ -17,15 +17,17 @@ const MIX_PARTS = 4
 
 /** The holdings that moved most today, either way, biggest first; those with no price today are left out. */
 export const movers = (
-  holdings: ReadonlyArray<Pick<Holding, "symbol" | "value" | "change24h">>
+  holdings: ReadonlyArray<Pick<Holding, "symbol" | "value" | "change24h" | "dayChange">>
 ): ReadonlyArray<Mover> =>
   holdings
-    .flatMap((holding) => {
-      if (holding.change24h === null) return []
-      const value = usdcDollars(holding.value)
-      const bps = holding.change24h
-      return [{ symbol: holding.symbol, value, percent: bps / 100, dollars: (value * bps) / (10_000 + bps) }]
-    })
+    .flatMap((holding) =>
+      holding.change24h === null ? [] : [{
+        symbol: holding.symbol,
+        value: usdcDollars(holding.value),
+        percent: holding.change24h / 100,
+        dollars: usdcDollars(holding.dayChange)
+      }]
+    )
     .toSorted((a, b) => Math.abs(b.percent) - Math.abs(a.percent) || a.symbol.localeCompare(b.symbol))
     .slice(0, MOVERS)
 

@@ -23,7 +23,12 @@ export class Holding extends Schema.Class<Holding>("@bluechip/domain/portfolio/P
   /** Its share of the portfolio's value (cash included). */
   weightBps: Bps,
   /** The market price against the previous close. */
-  change24h: Schema.NullOr(Bps)
+  change24h: Schema.NullOr(Bps),
+  /**
+   * What today did to this holding, in USDC base units (negative when down): since the previous close for shares held
+   * then, since what was paid for shares bought today.
+   */
+  dayChange: Schema.BigInt
 }) {}
 
 /**
@@ -41,7 +46,10 @@ export class Portfolio extends Schema.Class<Portfolio>("@bluechip/domain/portfol
   value: Usdc,
   /** Biggest holding first. */
   holdings: Schema.Array(Holding),
-  /** What price moves since the previous close did to the stocks held now (USDC base units; negative when down). */
+  /**
+   * What today did to the stocks (USDC base units; negative when down): since the previous close for shares held then,
+   * since what was paid for shares bought today, and what today's sales brought; deposits and withdrawals aren't in it.
+   */
   change24h: Schema.BigInt,
   asOf: Schema.DateTimeUtc
 }) {}
@@ -56,6 +64,11 @@ export class Portfolio extends Schema.Class<Portfolio>("@bluechip/domain/portfol
 export class PortfolioPoint
   extends Schema.Class<PortfolioPoint>("@bluechip/domain/portfolio/Portfolio/PortfolioPoint")({
     at: Schema.DateTimeUtc,
-    value: Usdc
+    value: Usdc,
+    /**
+     * The cash put in by then, less what was taken out (withdrawals, plan payments), in USDC base units: a range's
+     * change is its values' difference less this one's, so money moved in or out isn't read as a gain or a loss.
+     */
+    deposited: Schema.BigInt
   })
 {}
