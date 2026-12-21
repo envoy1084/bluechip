@@ -102,7 +102,7 @@ export class AuditLog extends Context.Service<AuditLog, {
       readonly before?: string | undefined
     }
   ) => Effect.Effect<{ readonly items: ReadonlyArray<AuditEntry>; readonly nextPageToken: string | null }>
-  /** A user's entries, oldest first, at most `EXPORT_LIMIT`. */
+  /** A user's entries, oldest first: the newest `EXPORT_LIMIT` of them. */
   readonly export: (userId: UserId, query: AuditQuery) => Effect.Effect<ReadonlyArray<AuditEntry>>
   /** A user's whole chain, in its order, for verifying it. */
   readonly chain: (userId: UserId) => Effect.Effect<ReadonlyArray<AuditEntry>>
@@ -198,8 +198,8 @@ export class AuditLog extends Context.Service<AuditLog, {
 
       const exportEntries = Effect.fn("AuditLog.export")(function*(userId: UserId, query: AuditQuery) {
         const rows = yield* db.select().from(auditLog).where(and(...where(userId, query)))
-          .orderBy(auditLog.seq).limit(EXPORT_LIMIT).pipe(Effect.orDie)
-        return rows.map(toEntry)
+          .orderBy(desc(auditLog.seq)).limit(EXPORT_LIMIT).pipe(Effect.orDie)
+        return rows.reverse().map(toEntry)
       })
 
       const chain = Effect.fn("AuditLog.chain")(function*(userId: UserId) {
