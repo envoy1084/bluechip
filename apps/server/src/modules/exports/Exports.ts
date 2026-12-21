@@ -14,6 +14,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import { typeid } from "typeid-js"
+import { formatUnits } from "viem"
 import { Database } from "../../platform/db/Database.ts"
 import { ObjectStorage } from "../../platform/storage/ObjectStorage.ts"
 import { count, ExportsCreated } from "../../platform/telemetry/Metrics.ts"
@@ -26,6 +27,11 @@ import { trades } from "../trading/tables.ts"
 import { exports } from "./tables.ts"
 
 const KEEP_SECONDS = 7 * 24 * 60 * 60
+
+// The app's units (`packages/domain/src/market/Units.ts`): USDC in 6 decimals, shares in 8, prices in USD × 1e8.
+const USDC_DECIMALS = 6
+const SHARE_DECIMALS = 8
+const PRICE_DECIMALS = 8
 
 type ExportKind = typeof ExportKinds.Type
 type ExportFormat = typeof ExportFormats.Type
@@ -87,25 +93,72 @@ export class Exports extends Context.Service<Exports, {
         })
       })
 
+      // Each kind's rows in dollars, shares and ETH, as a spreadsheet or a tax tool reads them, never base units.
       const rowsOf = Effect.fnUntraced(function*(userId: UserId, kind: ExportKind, taxYear: number | null) {
         const user = userId as `user_${string}`
+        const time = (at: DateTime.Utc | null) => at === null ? null : DateTime.formatIso(at)
         switch (kind) {
-          case "trades":
-            return yield* db.select().from(trades).where(eq(trades.userId, user)).orderBy(asc(trades.createdAt))
-          case "transfers":
-            return yield* db.select().from(transfers).where(eq(transfers.userId, user)).orderBy(
-              asc(transfers.createdAt)
-            )
+          case "trades": {
+            const rows = yield* db.select().from(trades)
+              .where(and(eq(trades.userId, user), eq(trades.status, "filled"))).orderBy(asc(trades.settledAt))
+            return rows.map((trade) => ({
+              id: trade.id,
+              settledAt: time(trade.settledAt),
+              source: trade.source,
+              agentId: trade.agentId,
+              symbol: trade.symbol,
+              side: trade.side,
+              switchTo: trade.switchTo,
+              shares: formatUnits(trade.shares, SHARE_DECIMALS),
+              usd: formatUnits(trade.usdc, USDC_DECIMALS),
+              priceUsd: formatUnits(trade.price, PRICE_DECIMALS),
+              referencePriceUsd: formatUnits(trade.reference, PRICE_DECIMALS),
+              bluechipFeeUsd: formatUnits(trade.bluechipFee, USDC_DECIMALS),
+              poolFeesUsd: trade.fee === null ? null : formatUnits(trade.fee, USDC_DECIMALS),
+              slippageUsd: trade.slippage === null ? null : formatUnits(trade.slippage, USDC_DECIMALS),
+              gasEth: trade.gasWei === null ? null : formatUnits(trade.gasWei, 18),
+              gasPaidBy: trade.gasPaidBy,
+              txHash: trade.txHash
+            }))
+          }
+          case "transfers": {
+            const rows = yield* db.select().from(transfers)
+              .where(and(eq(transfers.userId, user), eq(transfers.status, "confirmed")))
+              .orderBy(asc(transfers.settledAt))
+            return rows.map((transfer) => ({
+              id: transfer.id,
+              settledAt: time(transfer.settledAt),
+              kind: transfer.kind,
+              asset: transfer.asset,
+              // USDC in dollars, a stock in shares.
+              amount: formatUnits(transfer.amount, transfer.asset === "USDC" ? USDC_DECIMALS : SHARE_DECIMALS),
+              from: transfer.from,
+              to: transfer.to,
+              txHash: transfer.txHash
+            }))
+          }
           case "realisedPnl": {
             const year = taxYear ?? new Date().getUTCFullYear()
-            return yield* db.select().from(lotClosings).where(and(
+            const rows = yield* db.select().from(lotClosings).where(and(
               eq(lotClosings.userId, user),
               gte(lotClosings.closedAt, DateTime.makeUnsafe(Date.UTC(year, 0, 1))),
               lt(lotClosings.closedAt, DateTime.makeUnsafe(Date.UTC(year + 1, 0, 1)))
             )).orderBy(asc(lotClosings.closedAt))
+            return rows.map((closing) => ({
+              closedAt: time(closing.closedAt),
+              symbol: closing.symbol,
+              agentId: closing.agentId,
+              tradeId: closing.tradeId,
+              shares: formatUnits(closing.shares, SHARE_DECIMALS),
+              costUsd: formatUnits(closing.cost, USDC_DECIMALS),
+              proceedsUsd: formatUnits(closing.proceeds, USDC_DECIMALS),
+              realisedUsd: formatUnits(closing.realised, USDC_DECIMALS),
+              flagged: closing.flagged
+            }))
           }
           case "audit":
-            return (yield* audit.export(userId, {})).map((entry) => ({ ...entry }))
+            // The whole log, however long: a file in storage has no reason to stop at the page's cap.
+            return (yield* audit.chain(userId)).map((entry) => ({ ...entry }))
         }
       })
 
@@ -121,7 +174,8 @@ export class Exports extends Context.Service<Exports, {
         )).pipe(Effect.orDie)
         if (existing !== undefined) return yield* toExport(existing)
 
-        yield* entitlements.consume(userId, "exports", 1, { fact: request.requestId })
+        // Checked before building, counted only once built: a failed export leaves the month's allowance as it was.
+        yield* entitlements.check(userId, "exports.perMonth", yield* entitlements.used(userId, "exports"))
         const now = yield* DateTime.now
         const id = typeid("export").toString() as `export_${string}`
         const rows = (yield* rowsOf(userId, request.kind, request.taxYear).pipe(Effect.orDie)).map((row) =>
@@ -133,18 +187,23 @@ export class Exports extends Context.Service<Exports, {
           contentType: request.format === "csv" ? "text/csv" : "application/json"
         }).pipe(Effect.as(true), Effect.orElseSucceed(() => false))
 
-        const [row] = yield* db.insert(exports).values({
-          id,
-          userId: userId as `user_${string}`,
-          requestId: request.requestId,
-          kind: request.kind,
-          format: request.format,
-          taxYear: request.taxYear,
-          status: built ? "ready" : "failed",
-          objectKey: built ? objectKey : null,
-          expiresAt: built ? DateTime.add(now, { seconds: KEEP_SECONDS }) : null,
-          createdAt: now
-        }).returning().pipe(Effect.orDie)
+        const [row] = yield* db.transaction((tx) =>
+          Effect.gen(function*() {
+            if (built) yield* entitlements.consume(userId, "exports", 1, { fact: request.requestId, tx })
+            return yield* tx.insert(exports).values({
+              id,
+              userId: userId as `user_${string}`,
+              requestId: request.requestId,
+              kind: request.kind,
+              format: request.format,
+              taxYear: request.taxYear,
+              status: built ? "ready" : "failed",
+              objectKey: built ? objectKey : null,
+              expiresAt: built ? DateTime.add(now, { seconds: KEEP_SECONDS }) : null,
+              createdAt: now
+            }).returning().pipe(Effect.orDie)
+          })
+        ).pipe(Effect.catchTag("SqlError", Effect.die))
 
         const made = { kind: request.kind, format: request.format, outcome: row!.status as "ready" | "failed" }
         yield* count(ExportsCreated, made)
