@@ -224,8 +224,17 @@ export class Entitlements extends Context.Service<Entitlements, {
         const period = periodOf(key === null ? "month" : entitlementOf(key).period ?? "month", now)
 
         const counted = Effect.fnUntraced(function*(tx: Executor) {
+          // The key holds the month it's counted in: a fact replayed after the month turned was counted in the last.
+          const id = usageIdOf(userId, meter, options.fact)
+          const month = DateTime.startOf(now, "month")
+          const [before] = yield* tx.select({ id: usageEvents.id }).from(usageEvents).where(and(
+            eq(usageEvents.id, id),
+            eq(usageEvents.at, DateTime.subtract(month, { months: 1 }))
+          )).limit(1)
+          if (before !== undefined) return
+
           const [written] = yield* tx.insert(usageEvents).values({
-            id: usageIdOf(userId, meter, options.fact),
+            id,
             userId: userId as `user_${string}`,
             meter,
             quantity,
@@ -233,7 +242,7 @@ export class Entitlements extends Context.Service<Entitlements, {
             period,
             plan: plan.name,
             version: plan.version,
-            at: DateTime.startOf(now, "month"),
+            at: month,
             recordedAt: now
           }).onConflictDoNothing().returning({ id: usageEvents.id })
           if (written === undefined) return
