@@ -117,7 +117,8 @@ export const periodEnd = (from: DateTime.Utc, period: BillingPeriod): DateTime.U
  * free or once it has ended):
  * - nothing paid: from now;
  * - the same plan: from when the paid one ends, adding to it;
- * - a larger plan: from now, the unused share of what was paid for the smaller one credited (never past the price);
+ * - a larger plan: from now, the unused share of what was paid for the smaller one credited (never past the price),
+ *   less what earlier upgrades already took of it (`credited`);
  * - a smaller plan: from when the larger one ends.
  *
  * **Example** (Pro for a month, halfway through a month of Plus)
@@ -149,6 +150,7 @@ export const termOf = (options: {
     readonly price: Usdc
     readonly from: DateTime.Utc
     readonly until: DateTime.Utc
+    readonly credited?: Usdc
   } | null
 }): {
   readonly price: Usdc
@@ -166,9 +168,11 @@ export const termOf = (options: {
   let credit = BigInt(0)
   if (inForce && RANK[options.plan] > RANK[paid.plan]) {
     const length = BigInt(DateTime.toEpochMillis(paid.until) - DateTime.toEpochMillis(paid.from))
-    const left = BigInt(DateTime.toEpochMillis(paid.until) - DateTime.toEpochMillis(now))
-    const unused = length <= BigInt(0) ? BigInt(0) : paid.price * left / length
-    credit = unused < price ? unused : price
+    // A term that hasn't started is unused from its start, and what earlier upgrades took of it is used.
+    const start = DateTime.max(paid.from, now)
+    const left = BigInt(DateTime.toEpochMillis(paid.until) - DateTime.toEpochMillis(start))
+    const unused = length <= BigInt(0) ? BigInt(0) : paid.price * left / length - (paid.credited ?? BigInt(0))
+    credit = unused <= BigInt(0) ? BigInt(0) : unused < price ? unused : price
   }
 
   return {

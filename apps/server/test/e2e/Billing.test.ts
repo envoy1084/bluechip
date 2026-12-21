@@ -1,5 +1,6 @@
 import { Devnet } from "@bluechip/devnet/Devnet"
-import { InsufficientCash } from "@bluechip/domain/Errors"
+import type { Checkout } from "@bluechip/domain/billing/Billing"
+import { Conflict, InsufficientCash } from "@bluechip/domain/Errors"
 import { Usdc } from "@bluechip/domain/market/Units"
 import { assert, describe, layer } from "@effect/vitest"
 import * as Effect from "effect/Effect"
@@ -69,6 +70,37 @@ layer(TestUsers.layer.pipe(Layer.provideMerge(TestServer("cluster_e2e_billing"))
         // Plus was paid seconds ago: nearly all of its $9 comes off Pro's $29.
         assert.deepStrictEqual([billing.plan, pro!.plan, pro!.credit > 8_990_000n], ["pro", "pro", true])
         assert.strictEqual(pro!.amount, Usdc.make(29_000_000n - pro!.credit))
+      }))
+
+    it.effect("409: a second Pro priced with the credit the first one took", () =>
+      Effect.gen(function*() {
+        const user = yield* (yield* TestUsers).make
+        yield* (yield* Devnet).fund(user.account, "USDC", 50_000_000n)
+        const settled = user.client.billing.mine().pipe(
+          Effect.repeat({
+            until: (current) => current.payments.every((payment) => payment.status !== "pending"),
+            schedule: Schedule.spaced("250 millis"),
+            times: 80
+          })
+        )
+        const buy = (plan: "plus" | "pro") =>
+          user.client.billing.checkout({ payload: { requestId: crypto.randomUUID() as never, plan, period: "month" } })
+        const confirm = (checkout: Checkout) =>
+          user.client.billing.confirm({
+            params: { id: checkout.id },
+            payload: { credential: user.passkey.assert(checkout.options["challenge"] as string) }
+          })
+        yield* confirm(yield* buy("plus"))
+        yield* settled
+
+        const first = yield* buy("pro")
+        const second = yield* buy("pro")
+        yield* confirm(first)
+        yield* settled
+        const error = yield* confirm(second).pipe(Effect.flip)
+
+        assert.deepStrictEqual([first.credit > 0n, second.credit > 0n], [true, true])
+        assert.deepStrictEqual(error, new Conflict({ reason: "staleUpdate" }))
       }))
 
     it.effect("Plus during Pro: Pro stays, Plus starts when Pro ends", () =>

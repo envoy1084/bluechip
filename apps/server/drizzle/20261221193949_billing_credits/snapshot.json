@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "fd345151-abec-4aba-a452-202107a5b3b3",
+  "prevIds": [
+    "6ee8fcc8-0435-46f3-9c6c-0e43748daa11"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "billing_payments",
+        "credits"
+      ],
+      "writes": [
+        "s|col|public.billing_payments.credits",
+        "n|col|public.billing_payments.credits",
+        "e|col|public.billing_payments.credits"
+      ],
+      "reads": [
+        "n|tbl|public.billing_payments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "billing_payments",
+        "credited"
+      ],
+      "writes": [
+        "s|col|public.billing_payments.credited",
+        "n|col|public.billing_payments.credited",
+        "e|col|public.billing_payments.credited"
+      ],
+      "reads": [
+        "n|tbl|public.billing_payments",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "billing_payments",
+        "name": "credits",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "billing_payments",
+        "name": "credited",
+        "type": "numeric(78,0)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'0'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

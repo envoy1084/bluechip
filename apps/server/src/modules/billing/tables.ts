@@ -5,7 +5,8 @@ import { users } from "../accounts/tables.ts"
 /**
  * Payments for a plan, from sent to paid or failed: what it bought (`plan`, `period`, `from`, `until`), its price, the
  * credit from the plan it replaced and the amount sent to the treasury. A paid one is what the plan's assignment
- * (`user_plans`, source `billing`) was made from.
+ * (`user_plans`, source `billing`) was made from. `credits` names the payment an upgrade took its credit from, and
+ * `credited` is how much of a payment's value upgrades have taken, so no credit is given twice.
  */
 export const billingPayments = pgTable("billing_payments", {
   id: typeId("payment")("id").primaryKey(),
@@ -14,6 +15,8 @@ export const billingPayments = pgTable("billing_payments", {
   period: text("period", { enum: ["month", "year"] }).notNull(),
   price: units("price").notNull(),
   credit: units("credit").notNull(),
+  credits: typeId("payment")("credits"),
+  credited: units("credited").notNull().default(BigInt(0)),
   amount: units("amount").notNull(),
   from: dateTimeUtc("from").notNull(),
   until: dateTimeUtc("until").notNull(),

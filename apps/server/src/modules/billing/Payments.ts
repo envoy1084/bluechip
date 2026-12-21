@@ -9,7 +9,7 @@ import type { PlanName } from "@bluechip/domain/plans/Plan"
 import type { BillingPeriod } from "@bluechip/domain/plans/Prices"
 import { formatDollars } from "@bluechip/domain/policies/Format"
 import type { AuthenticationCredential } from "@bluechip/domain/WebAuthn"
-import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lte, sum } from "drizzle-orm"
+import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lte, sql, sum } from "drizzle-orm"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -97,7 +97,14 @@ export class Payments extends Context.Service<Payments, {
         )).orderBy(desc(billingPayments.until)).limit(1).pipe(Effect.orDie)
         return row === undefined
           ? null
-          : { plan: row.plan, price: Usdc.make(row.price), from: row.from, until: row.until }
+          : {
+            id: row.id,
+            plan: row.plan,
+            price: Usdc.make(row.price),
+            from: row.from,
+            until: row.until,
+            credited: Usdc.make(row.credited)
+          }
       })
 
       const toCheckout = Effect.fnUntraced(function*(row: SigningRequestRow) {
@@ -152,6 +159,12 @@ export class Payments extends Context.Service<Payments, {
                 .returning()
               if (saved === undefined || !landed) return saved
 
+              // The credit is spent: the payment it came from can't give it again.
+              if (row.credits !== null && row.credit > BigInt(0)) {
+                yield* tx.update(billingPayments)
+                  .set({ credited: sql`${billingPayments.credited} + ${row.credit.toString()}` })
+                  .where(eq(billingPayments.id, row.credits))
+              }
               yield* tx.insert(userPlans).values({
                 id: crypto.randomUUID(),
                 userId: row.userId,
@@ -265,7 +278,8 @@ export class Payments extends Context.Service<Payments, {
         if (pending !== undefined) return yield* new Conflict({ reason: "paymentPending" })
 
         const now = yield* DateTime.now
-        const term = termOf({ ...input, now, paid: yield* paidInForce(owner.id, now) })
+        const paid = yield* paidInForce(owner.id, now)
+        const term = termOf({ ...input, now, paid })
         const cash = yield* chain.use(
           "read cash",
           (client) =>
@@ -286,6 +300,9 @@ export class Payments extends Context.Service<Payments, {
             period: input.period,
             price: term.price.toString(),
             credit: term.credit.toString(),
+            ...(term.credit > BigInt(0) && paid !== null ?
+              { credits: paid.id, creditedBefore: paid.credited.toString() } :
+              {}),
             amount: term.amount.toString(),
             from: DateTime.formatIso(term.from),
             until: DateTime.formatIso(term.until)
@@ -309,6 +326,20 @@ export class Payments extends Context.Service<Payments, {
       ) {
         const { passkey, request } = yield* signing.claim(owner, id, "billing", credential)
         const { payload } = request
+
+        // Another payment sent since this one was priced may have taken the same credit, or decide what it follows.
+        const [pending] = yield* db.select({ id: billingPayments.id }).from(billingPayments).where(and(
+          eq(billingPayments.userId, owner.id as `user_${string}`),
+          eq(billingPayments.status, "pending")
+        )).limit(1).pipe(Effect.orDie)
+        if (pending !== undefined) return yield* new Conflict({ reason: "paymentPending" })
+        if (payload["credits"] !== undefined) {
+          const [credited] = yield* db.select({ credited: billingPayments.credited }).from(billingPayments)
+            .where(eq(billingPayments.id, payload["credits"] as `payment_${string}`)).pipe(Effect.orDie)
+          if (credited?.credited.toString() !== payload["creditedBefore"]) {
+            return yield* new Conflict({ reason: "staleUpdate" })
+          }
+        }
         const amount = BigInt(payload["amount"]!)
 
         // The cash it sends, held until its receipt so the agents' lanes don't spend it too.
@@ -333,6 +364,7 @@ export class Payments extends Context.Service<Payments, {
           period: payload["period"] as BillingPeriod,
           price: BigInt(payload["price"]!),
           credit: BigInt(payload["credit"]!),
+          credits: (payload["credits"] ?? null) as `payment_${string}` | null,
           amount,
           from: DateTime.makeUnsafe(payload["from"]!),
           until: DateTime.makeUnsafe(payload["until"]!),
