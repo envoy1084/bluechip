@@ -87,10 +87,6 @@ export class Reservations extends Context.Service<Reservations, {
         yield* Effect.annotateCurrentSpan("user.id", reservation.userId)
         if (isIntent(holder)) yield* Effect.annotateCurrentSpan("intent.id", holder)
         const address = getAddress(reservation.account)
-        const onchain = yield* readBalances(chain, [address])
-        const held = onchain.balances.get(address) ?? []
-        const balanceOf = (asset: Asset) =>
-          held[assets.findIndex((candidate) => candidate.symbol === asset)] ?? BigInt(0)
         const now = yield* DateTime.now
         const owner = { userId: reservation.userId, account: address as never }
 
@@ -98,6 +94,12 @@ export class Reservations extends Context.Service<Reservations, {
           Effect.gen(function*() {
             yield* tx.select({ userId: accounts.userId }).from(accounts)
               .where(eq(accounts.userId, reservation.userId as `user_${string}`)).for("update")
+            // Read under the lock: another lane's operation landing and letting go of its hold before it would leave
+            // a balance without what it spent, and no hold for it either.
+            const onchain = yield* readBalances(chain, [address])
+            const held = onchain.balances.get(address) ?? []
+            const balanceOf = (asset: Asset) =>
+              held[assets.findIndex((candidate) => candidate.symbol === asset)] ?? BigInt(0)
 
             for (const need of options.force === true ? [] : needs) {
               const [others] = yield* tx.select({ amount: sum(reservations.amount) }).from(reservations).where(and(
@@ -137,7 +139,7 @@ export class Reservations extends Context.Service<Reservations, {
             (short): Effect.Effect<Reserved> =>
               Effect.succeed({ _tag: "Short", asset: short.asset, available: short.available })
           ),
-          Effect.orDie
+          Effect.catch((error) => error._tag === "ChainError" ? Effect.fail(error) : Effect.die(error))
         )
         yield* count(ReservationsHeld, {
           holder: isIntent(holder) ? "agent" : "owner",
