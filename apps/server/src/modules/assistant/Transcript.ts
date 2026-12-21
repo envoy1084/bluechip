@@ -16,7 +16,9 @@ const isCard = Schema.is(Card)
  * A model round's parts as stored: its text, thinking (with the provider options that let it be sent back), tool
  * calls and their results. A round cut off (cancelled, the client gone, the model failing) keeps the text it was
  * writing as far as it got, but not unfinished thinking, which the provider only takes back with the signature sent
- * at its end. A tool call without a result is dropped too, since the model can't be shown a call that never answered.
+ * at its end. A call of bluechip's without a result is dropped too, since the model can't be shown a call that never
+ * answered; one Anthropic runs (tool search, web search) is kept, since its result can arrive in the next round, when
+ * the model asked for it beside one of bluechip's tools.
  */
 export const storedParts = (parts: ReadonlyArray<Response.AnyPart>): ReadonlyArray<MessagePart> => {
   const open = new Set<string>()
@@ -62,7 +64,7 @@ export const storedParts = (parts: ReadonlyArray<Response.AnyPart>): ReadonlyArr
   }
 
   const answered = new Set(stored.flatMap((part) => part.type === "toolResult" ? [part.id] : []))
-  return stored.filter((part) => part.type !== "toolCall" || answered.has(part.id))
+  return stored.filter((part) => part.type !== "toolCall" || part.providerExecuted || answered.has(part.id))
 }
 
 /** The cards a round's tool results carry, with the tool call that made each. */
@@ -140,7 +142,9 @@ export const usageOf = (parts: ReadonlyArray<Response.AnyPart>, prompt: Prompt.P
  * by message id), as a system message; tool results are the words the model was first given (what the user did with
  * a card later is in a later turn's context). Thinking is sent back with its signature, except thinking written at
  * or before `thinkingAfter` (the summary the prompt now starts with was written after it). Cards and errors are the
- * user's view and are left out.
+ * user's view and are left out. A tool call is sent only with its result and a result only after its call, wherever
+ * each was stored: the provider refuses either alone, and rounds stored before calls Anthropic runs were kept
+ * unanswered hold their results only.
  */
 export const promptOf = (
   messages: ReadonlyArray<Message>,
@@ -150,6 +154,11 @@ export const promptOf = (
   } = {}
 ): Prompt.Prompt => {
   const encoded: Array<Prompt.MessageEncoded> = []
+  const answered = new Set<string>()
+  for (const message of messages) {
+    for (const part of message.parts) if (part.type === "toolResult") answered.add(part.id)
+  }
+  const called = new Set<string>()
 
   for (const message of messages) {
     if (message.role === "user") {
@@ -180,6 +189,8 @@ export const promptOf = (
           }
           break
         case "toolCall":
+          if (!answered.has(part.id)) break
+          called.add(part.id)
           assistant.push({
             type: "tool-call",
             id: part.id,
@@ -189,6 +200,7 @@ export const promptOf = (
           })
           break
         case "toolResult": {
+          if (!called.has(part.id)) break
           const result: Prompt.ToolResultPartEncoded = {
             type: "tool-result",
             id: part.id,
