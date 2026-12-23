@@ -190,6 +190,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Price change",
           "Market status",
           "Stock header",
+          "Price chart",
           "Holding detail",
           "Trade box",
           "Order preview",
@@ -226,10 +227,11 @@ export const KIT: ReadonlyArray<KitGroup> = [
         label: "Agents",
         icon: "agents",
         components: [
+          "Agents list",
           "Agent card",
           "Agent status",
           "Agent header",
-          "Agent name",
+          "Agent identity",
           "Profile header",
           "Chain check",
           "Agent rules",
@@ -239,11 +241,9 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "ERC-8004 option",
           "ERC-8004 listing",
           "Trade with this agent",
-          "Trades in line",
           "Today's usage",
           "History",
           "Agent results",
-          "Agent trades",
           "Rule changes"
         ]
       },
@@ -251,7 +251,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
         to: "/surfaces/agent-builder",
         label: "Agent builder",
         icon: "shield",
-        components: ["Template card", "Policy row", "Policy fields", "Target mix", "Review", "Lock outcome"]
+        components: ["Template card", "Rule row", "Rule fields", "Target mix", "Review", "Lock outcome"]
       },
       {
         to: "/surfaces/automations",
@@ -264,6 +264,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Editor steps",
           "Editor summary",
           "Automations overview",
+          "Automations list",
           "Automation row",
           "No automations"
         ]
@@ -272,7 +273,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
         to: "/surfaces/approvals",
         label: "Approvals",
         icon: "approvals",
-        components: ["Approval request", "Approvals bell", "Intent status", "Decision line", "Trade approval card"]
+        components: ["Approval request", "Approvals list", "Intent status", "Decision line"]
       }
     ]
   },
@@ -284,12 +285,17 @@ export const KIT: ReadonlyArray<KitGroup> = [
         label: "Assistant",
         icon: "chat",
         components: [
-          "Agent cards",
-          "Confirm cards",
+          "Chat start",
+          "Feedback dialog",
           "Chat message",
+          "Answer rating",
           "Chat composer",
           "Chat result",
-          "Trade approval card"
+          "Trade approval card",
+          "Withdrawal card",
+          "Agent cards",
+          "Confirm cards",
+          "Memory"
         ]
       },
       {
@@ -309,11 +315,11 @@ export const KIT: ReadonlyArray<KitGroup> = [
           "Name avatar",
           "ENS name",
           "Name badge",
+          "Your name",
           "Gas mode picker",
           "Plan options",
           "Plan and usage",
           "Security cards",
-          "Security log row",
           "Audit log",
           "Danger zone",
           "Export row",
@@ -326,13 +332,22 @@ export const KIT: ReadonlyArray<KitGroup> = [
         to: "/surfaces/admin",
         label: "Admin",
         icon: "key",
-        components: ["Overrides", "Switches", "Admin reason field", "Support look"]
+        components: [
+          "Users",
+          "Their plan",
+          "Overrides",
+          "Name moderation",
+          "Their audit log",
+          "Switches",
+          "Feedback inbox",
+          "Admin reason field"
+        ]
       },
       {
         to: "/surfaces/sign-in",
         label: "Sign-in and recovery",
         icon: "face-id",
-        components: ["Passkey sign-in", "Eligibility choice", "Recovery steps"]
+        components: ["Create account", "Passkey sign-in", "Eligibility choice", "Recovery steps"]
       }
     ]
   },
@@ -343,7 +358,7 @@ export const KIT: ReadonlyArray<KitGroup> = [
         to: "/states",
         label: "States",
         icon: "check-circle",
-        components: ["Nothing yet", "Outcome", "Agent trade", "Market closed", "Automation run"]
+        components: ["Outcome", "Agent trade", "Waiting note", "Market closed", "Automation run", "Nothing yet"]
       },
       { to: "/social", label: "Social images", icon: "share", components: ["Link preview"] }
     ]

@@ -83,7 +83,9 @@ more detail:
 - **`apps/uikit`**: a TanStack Router single-page app (`pnpm --filter @bluechip/uikit dev`, port 4000): the kit of the
   web app, in the web app's own frame, by product surface (`src/kit/registry.ts`: brand, foundations, primitives,
   money, agents, account, showcase). Each page shows the components its feature's screens are built from, each
-  switched between its states in place (`StateSwitch`), never a whole screen. Its `/social` page holds the web app's
+  switched between its states in place (`StateSwitch`), never a whole screen. Its logos, illustrations, motion and
+  social images copy as PNG and download as SVG, PNG at any scale, or MP4 (WebM where the browser can't write MP4)
+  (`src/kit/export/`). Its `/social` page holds the web app's
   link previews and icons, which `node scripts/bin.ts og` renders into `apps/web/public/` (rerun it after changing
   them; the PNGs are committed).
 - **`apps/e2e`**: the web app in Chromium against the real server and its own devnet, with a virtual passkey
