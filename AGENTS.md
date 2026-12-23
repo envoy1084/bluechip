@@ -1150,12 +1150,14 @@ card (coverage table in `apps/e2e/README.md`).
 Paper and production run on Dokploy from `deploy/compose.yaml` (step by step in `deploy/README.md`; Google Cloud and AWS in `deploy/gcp.md` and `deploy/aws.md`, every setting in `deploy/.env.example`), each service on
 its own domain, on Postgres with pgvector:
 
-| Service  | Image                                | Production             | Paper                        |
-| -------- | ------------------------------------ | ---------------------- | ---------------------------- |
-| `web`    | `apps/web/Dockerfile`: static, Caddy | `bluechip.markets`     | `paper.bluechip.markets`     |
-| `server` | `apps/server/Dockerfile`: Node       | `api.bluechip.markets` | `paper-api.bluechip.markets` |
+| Service  | Image                                  | Production             | Paper                        |
+| -------- | -------------------------------------- | ---------------------- | ---------------------------- |
+| `web`    | `apps/web/Dockerfile`: static, Caddy   | `bluechip.markets`     | `paper.bluechip.markets`     |
+| `server` | `apps/server/Dockerfile`: Node         | `api.bluechip.markets` | `paper-api.bluechip.markets` |
+| `uikit`  | `apps/uikit/Dockerfile`: static, Caddy | the kit's own domain   | –                            |
 
-`web` is the static build behind Caddy (`VITE_*` are build args); `server` is Node running the sources in the
+`web` is the static build behind Caddy (`VITE_*` are build args); `uikit` the component kit's, with no settings;
+`server` is Node running the sources in the
 workspace's layout, migrations then the server: one or two copies of `ROLE=all` to start, beside PgBouncer, Valkey and
 an S3-compatible bucket (Cloudflare R2; SeaweedFS locally), splitting into roles by configuration later (a service per
 `ROLE`, each with its replica count; `deploy/compose.yaml` and the deploy guide). Each runner registers its own
@@ -1176,7 +1178,7 @@ chain id against it, refuses to run as the migration user, and serves no OpenAPI
   proxy.
 - **Images** build from the repository root (`docker build -f apps/server/Dockerfile .`); `.dockerignore` keeps env
   files, tests and local state out. A new workspace member adds its
-  `package.json` line to both Dockerfiles.
+  `package.json` line to every Dockerfile (web, server, uikit).
 - **Base's contracts** (v0) are deployed and verified at the addresses `Deployed.ts` predicts, recorded in
   `contracts/deployments/8453.json`, the catalog published (`contracts deploy --network base --broadcast`, signed with
   paper's operator key; CREATE2 makes the addresses whoever sends). On Base, 0x is listed in the catalog but not offered

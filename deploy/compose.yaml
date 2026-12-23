@@ -28,6 +28,16 @@ services:
     expose:
       - "80"
 
+  # The component kit (apps/uikit): @bluechip/ui's components with example data, static, kept out of search engines.
+  # It needs no settings; attach its domain on port 80 as the web app's.
+  uikit:
+    build:
+      context: ..
+      dockerfile: apps/uikit/Dockerfile
+    restart: unless-stopped
+    expose:
+      - "80"
+
   server:
     build:
       context: ..

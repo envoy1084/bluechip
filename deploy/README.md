@@ -11,6 +11,8 @@ Telegram ─▶           └─▶ paper-api.bluechip.markets ─▶ server (No
 ```
 
 - **web** (`apps/web/Dockerfile`): the static build behind Caddy. `VITE_*` settings are **build args**.
+- **uikit** (`apps/uikit/Dockerfile`): the component kit, static behind Caddy, with no settings. It shows example data
+  and talks to no server; search engines are kept off it.
 - **server** (`apps/server/Dockerfile`): the API, background work and the Telegram bot. It runs pending migrations,
   then starts. Its settings are **runtime environment variables**.
 - **Postgres 18 with pgvector**, holding two databases: `bluechip` and `bluechip_engine` (the durable engine's).
@@ -62,7 +64,9 @@ The databases' URLs have no defaults:
 Domains tab, HTTPS with Let's Encrypt:
 
 - service **web**, `paper.bluechip.markets`, port **80**;
-- service **server**, `paper-api.bluechip.markets`, port **8080**.
+- service **server**, `paper-api.bluechip.markets`, port **8080**;
+- service **uikit**, the kit's own domain (for example `kit.bluechip.markets`), port **80**. It is the same in every
+  deployment, so one domain for it is enough.
 
 Deploy, then open `https://paper-api.bluechip.markets/api/version` and the site.
 

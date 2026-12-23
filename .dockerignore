@@ -38,8 +38,6 @@ deploy
 # Workspace members the images never build: their manifests stay, so pnpm sees the workspace the lockfile describes.
 apps/e2e/*
 !apps/e2e/package.json
-apps/uikit/*
-!apps/uikit/package.json
 scripts/*
 !scripts/package.json
 contracts
