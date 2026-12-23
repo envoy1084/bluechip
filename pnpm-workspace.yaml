@@ -6,22 +6,22 @@ packages:
 # Versions referenced by more than one package.json. A dependency only one package uses is pinned
 # in that package.json instead.
 catalog:
-  "@namera-ai/contracts": "2.0.0-rc.2"
-  "@namera-ai/sdk": "2.0.0-rc.2"
+  "@namera-ai/contracts": "2.0.1"
+  "@namera-ai/sdk": "2.0.1"
   "@effect/platform-node": "4.2.0"
-  "@simplewebauthn/server": "14.1.0"
-  "@tanstack/react-hotkeys": "0.29.6"
+  "@simplewebauthn/server": "14.2.1"
+  "@tanstack/react-hotkeys": "1.1.0"
   "@tanstack/react-pacer": "0.24.1"
-  "@types/node": "26.6.11"
-  "@types/react": "19.3.3"
+  "@types/node": "26.6.12"
+  "@types/react": "19.3.4"
   "@types/react-dom": "19.3.0"
   effect: "4.2.0"
-  ox: "1.9.1"
+  ox: "1.10.7"
   react: "19.3.1"
   react-dom: "19.3.1"
   tailwindcss: "4.3.5"
-  typescript: "7.0.2"
-  viem: "2.58.8"
+  typescript: "7.1.2"
+  viem: "2.58.15"
 
 engineStrict: true
 # Exact versions when adding dependencies; published libraries write their ranges by hand.
