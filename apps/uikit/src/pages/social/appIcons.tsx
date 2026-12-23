@@ -1,5 +1,7 @@
 import { LogoMark } from "@bluechip/ui/bluechip/logo"
 import { cn } from "@bluechip/ui/lib/cn"
+import { type ReactNode, useRef } from "react"
+import { ExportActions } from "../../kit/export/ExportActions.tsx"
 import { Capture } from "./frame.tsx"
 
 const BLUE_TILE =
@@ -26,22 +28,42 @@ export function AppIconTile({ size, bleed, mark }: Readonly<{ size: number; blee
   )
 }
 
+// An icon with its export buttons under it; the buttons sit outside the capture, which og takes alone.
+function Exported({ name, children }: Readonly<{ name: string; children: ReactNode }>) {
+  const holder = useRef<HTMLDivElement>(null)
+  return (
+    <figure className="grid justify-items-center gap-1">
+      <div ref={holder}>{children}</div>
+      <ExportActions compact name={name} source="page" target={holder} scales={[1]} />
+    </figure>
+  )
+}
+
 function AppIcon(
   { capture, size, bleed, mark }: Readonly<{ capture: string; size: number; bleed: boolean; mark: number }>
 ) {
   return (
-    <Capture capture={capture} width={size} height={size} className="grid place-items-center bg-transparent">
-      <AppIconTile size={size} bleed={bleed} mark={mark} />
-    </Capture>
+    <Exported name={capture}>
+      <Capture capture={capture} width={size} height={size} className="grid place-items-center bg-transparent">
+        <AppIconTile size={size} bleed={bleed} mark={mark} />
+      </Capture>
+    </Exported>
   )
 }
 
 /** The favicon's sizes for `favicon.ico`: the blue chip alone, on a transparent square. */
 function FaviconPng({ size }: Readonly<{ size: number }>) {
   return (
-    <Capture capture={`favicon-${size}`} width={size} height={size} className="grid place-items-center bg-transparent">
-      <LogoMark size={size} />
-    </Capture>
+    <Exported name={`favicon-${size}`}>
+      <Capture
+        capture={`favicon-${size}`}
+        width={size}
+        height={size}
+        className="grid place-items-center bg-transparent"
+      >
+        <LogoMark size={size} />
+      </Capture>
+    </Exported>
   )
 }
 

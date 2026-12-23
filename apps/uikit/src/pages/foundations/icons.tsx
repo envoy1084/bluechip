@@ -2,7 +2,7 @@ import { Empty, EmptyDescription, EmptyTitle } from "@bluechip/ui/components/emp
 import { InputGroup, InputGroupInput } from "@bluechip/ui/components/input-group"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
-import { Asset } from "../../kit/AssetActions.tsx"
+import { Asset } from "../../kit/Asset.tsx"
 import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { ICON_GROUPS, ICONS } from "./icons/catalog.ts"

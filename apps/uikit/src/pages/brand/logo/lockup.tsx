@@ -2,7 +2,7 @@ import { Logo, LogoMark } from "@bluechip/ui/bluechip/logo"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
-import { Asset } from "../../../kit/AssetActions.tsx"
+import { Asset } from "../../../kit/Asset.tsx"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 
 export function LogoSection() {

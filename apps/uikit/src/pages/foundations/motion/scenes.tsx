@@ -2,7 +2,8 @@ import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { DotGrid } from "@bluechip/ui/motion/dot-grid"
 import { Halftone, type HalftoneSceneName } from "@bluechip/ui/motion/halftone"
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { ExportActions } from "../../../kit/export/ExportActions.tsx"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 
@@ -43,7 +44,7 @@ const SCENES: ReadonlyArray<SceneEntry> = [
   {
     scene: "coin",
     label: "Chip spin",
-    used: "Not used in the web app yet.",
+    used: "The pricing page's last call to start, on blue.",
     still: "The chip with three chips frozen on their orbit."
   },
   {
@@ -70,10 +71,12 @@ const SCENES: ReadonlyArray<SceneEntry> = [
 
 function Scene({ entry }: { readonly entry: SceneEntry }) {
   const [run, setRun] = useState(0)
+  const holder = useRef<HTMLDivElement>(null)
+  const replay = () => setRun((value) => value + 1)
 
   return (
     <InContext frame="page" className="grid">
-      <div className="relative h-[300px] overflow-hidden">
+      <div ref={holder} className="relative h-[300px] overflow-hidden">
         <Halftone key={run} scene={entry.scene} className="absolute inset-0 size-full" />
         {entry.replays === true ?
           (
@@ -82,12 +85,21 @@ function Scene({ entry }: { readonly entry: SceneEntry }) {
               size="sm"
               className="absolute top-3 right-3"
               aria-label={`Play ${entry.label} again`}
-              onClick={() => setRun((value) => value + 1)}
+              onClick={replay}
             >
               <Icon name="refresh" size={14} />Again
             </Button>
           ) :
           null}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-g-100 py-2 pr-3 pl-5">
+        <b className="text-label font-semibold">{entry.label}</b>
+        <ExportActions
+          name={`halftone-${entry.scene}`}
+          source="canvas"
+          target={holder}
+          motion={entry.replays === true ? { seconds: 6, replay } : { seconds: 6 }}
+        />
       </div>
       <dl className="grid gap-1 border-t border-g-100 px-5 py-4 text-label sm:grid-cols-[120px_minmax(0,1fr)]">
         <dt className="text-g-500">Where</dt>
@@ -128,6 +140,8 @@ export function HalftoneSection() {
 }
 
 export function DotGridSection() {
+  const holder = useRef<HTMLDivElement>(null)
+
   return (
     <KitSection
       name="Dot grid"
@@ -135,11 +149,16 @@ export function DotGridSection() {
       source="@bluechip/ui/motion/dot-grid"
       usedIn={[]}
     >
-      <InContext frame="page" className="relative h-[240px]">
-        <DotGrid cell={14} gap={4} />
-        <span className="pointer-events-none absolute bottom-2.5 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-0.5 text-caption text-g-500 shadow-hair">
-          <Icon name="hand" size={14} />Move or tap
-        </span>
+      <InContext frame="page" className="grid">
+        <div ref={holder} className="relative h-[240px]">
+          <DotGrid cell={14} gap={4} />
+          <span className="pointer-events-none absolute bottom-2.5 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-0.5 text-caption text-g-500 shadow-hair">
+            <Icon name="hand" size={14} />Move or tap
+          </span>
+        </div>
+        <div className="flex justify-end border-t border-g-100 px-3 py-2">
+          <ExportActions name="dot-grid" source="canvas" target={holder} motion={{ seconds: 5 }} />
+        </div>
       </InContext>
       <UsageNote
         when="A quiet ground for an empty page."

@@ -2,8 +2,9 @@ import { LogoMark } from "@bluechip/ui/bluechip/logo"
 import { BaseLogo } from "@bluechip/ui/logos/base"
 import { companyLogos } from "@bluechip/ui/logos/company"
 import { UsdcLogo } from "@bluechip/ui/logos/usdc"
-import { useId } from "react"
-import { Asset } from "../../../kit/AssetActions.tsx"
+import { type ComponentType, useId, useRef } from "react"
+import { Asset } from "../../../kit/Asset.tsx"
+import { ExportActions } from "../../../kit/export/ExportActions.tsx"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { AppIconTile } from "../../social/appIcons.tsx"
 
@@ -78,17 +79,20 @@ export function PartnerLogosSection() {
             <BaseLogo size={18} />On Base
           </span>
         </span>
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
-          {Object.entries(companyLogos).map(([symbol, CompanyLogo]) => (
-            <li key={symbol} className="grid justify-items-center gap-2 rounded-lg bg-white p-3 shadow-e1">
-              <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-white shadow-e1 [&_svg]:h-auto [&_svg]:max-h-5 [&_svg]:max-w-6">
-                <CompanyLogo />
-              </span>
-              <code className="font-mono text-[11px] text-g-500">{symbol}</code>
-            </li>
-          ))}
-        </ul>
       </InContext>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Asset name="usdc" label="USDC, 48">
+          <UsdcLogo size={48} />
+        </Asset>
+        <Asset name="base" label="Base, 40">
+          <BaseLogo size={40} />
+        </Asset>
+      </div>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3">
+        {Object.entries(companyLogos).map(([symbol, CompanyLogo]) => (
+          <CompanyTile key={symbol} symbol={symbol} logo={CompanyLogo} />
+        ))}
+      </ul>
       <UsageNote
         when="Only to say whose thing it is."
         props={[
@@ -97,6 +101,25 @@ export function PartnerLogosSection() {
         ]}
       />
     </KitSection>
+  )
+}
+
+// A company's mark, small, with icon-only export buttons under it.
+function CompanyTile({ symbol, logo: CompanyLogo }: { readonly symbol: string; readonly logo: ComponentType }) {
+  const holder = useRef<HTMLSpanElement>(null)
+  return (
+    <li className="grid justify-items-center gap-2 rounded-lg bg-white px-3 pt-3 pb-1.5 shadow-e1">
+      <span
+        ref={holder}
+        className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-white shadow-e1 [&_svg]:h-auto [&_svg]:max-h-5 [&_svg]:max-w-6"
+      >
+        <CompanyLogo />
+      </span>
+      <span className="flex w-full items-center justify-between gap-1">
+        <code className="pl-1 font-mono text-[11px] text-g-500">{symbol}</code>
+        <ExportActions compact name={`logo-${symbol.toLowerCase()}`} source="svg" target={holder} />
+      </span>
+    </li>
   )
 }
 

@@ -82,7 +82,7 @@ export function NumberRollSection() {
       name="Number roll"
       purpose="Numbers that roll as they change."
       source="@bluechip/ui/motion/number-roll"
-      usedIn={["agents", "automations", "stocks (Price)"]}
+      usedIn={["agents", "automations", "landing (pricing)", "stocks (Price)"]}
     >
       <InContext frame="phone" className="grid justify-items-center gap-3 text-center">
         <span className="text-caption-sm font-semibold tracking-[.06em] text-g-500 uppercase">Portfolio</span>

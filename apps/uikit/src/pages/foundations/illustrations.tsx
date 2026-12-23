@@ -1,7 +1,7 @@
 import { Illustration, ILLUSTRATION_NAMES, ILLUSTRATIONS } from "@bluechip/ui/illustrations/illustration"
 import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
-import { CanvasPng } from "./illustrations/canvas-png.tsx"
+import { CanvasAsset } from "./illustrations/canvas-asset.tsx"
 import { USED_IN } from "./illustrations/usage.ts"
 
 const SIZES = [24, 48, 96, 160, 240] as const
@@ -82,12 +82,12 @@ export function IllustrationsPage() {
             return (
               <article key={name} className="grid grid-rows-[auto_1fr] overflow-hidden rounded-lg bg-white shadow-e2">
                 <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-2 border-b border-g-100 bg-g-50 py-3 pr-3 pl-4">
-                  <CanvasPng name={`${name}-pixel-96`}>
+                  <CanvasAsset name={`${name}-pixel-96`}>
                     <span className="grid size-24 place-items-center rounded-lg bg-white shadow-e1">
                       <Illustration name={name} size={96} />
                     </span>
-                  </CanvasPng>
-                  <CanvasPng name={`${name}-halftone-160`}>
+                  </CanvasAsset>
+                  <CanvasAsset name={`${name}-halftone-160`}>
                     <Illustration
                       name={name}
                       variant="halftone"
@@ -95,7 +95,7 @@ export function IllustrationsPage() {
                       animate={false}
                       label={`${object.label}, halftone`}
                     />
-                  </CanvasPng>
+                  </CanvasAsset>
                 </div>
                 <div className="grid content-start gap-1.5 px-4 pt-3.5 pb-4">
                   <div className="flex items-center justify-between gap-2.5">

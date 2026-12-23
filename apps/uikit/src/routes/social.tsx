@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
-import type { ReactNode } from "react"
+import { type ReactNode, useRef } from "react"
+import { ExportActions } from "../kit/export/ExportActions.tsx"
 import { KitPage, KitSection } from "../kit/Page.tsx"
 import { AppIcons } from "../pages/social/appIcons.tsx"
 import { DefaultCard, LegalCard, PaperCard } from "../pages/social/cards.tsx"
@@ -16,15 +17,21 @@ import { XAvatar, XHeader } from "../pages/social/xProfile.tsx"
 
 export const Route = createFileRoute("/social")({ component: KitSocial })
 
-function Shown({ name, use, children }: Readonly<{ name: string; use: string; children: ReactNode }>) {
+function Shown(
+  { name, file, use, children }: Readonly<{ name: string; file: string; use: string; children: ReactNode }>
+) {
+  const holder = useRef<HTMLDivElement>(null)
   return (
     <figure className="grid min-w-0 gap-3 [contain:inline-size]">
-      <figcaption className="grid gap-0.5">
-        <b className="text-body font-semibold">{name}</b>
-        <span className="text-body-sm text-g-600">{use}</span>
+      <figcaption className="flex flex-wrap items-end justify-between gap-2">
+        <span className="grid gap-0.5">
+          <b className="text-body font-semibold">{name}</b>
+          <span className="text-body-sm text-g-600">{use}</span>
+        </span>
+        <ExportActions name={file} source="page" target={holder} />
       </figcaption>
       {/* No rounding or clipping here: the capture takes the frame exactly as drawn. */}
-      <div className="w-fit max-w-full overflow-x-auto shadow-e3">{children}</div>
+      <div ref={holder} className="w-fit max-w-full overflow-x-auto shadow-e3">{children}</div>
     </figure>
   )
 }
@@ -44,25 +51,25 @@ function KitSocial() {
         source="pages/social/cards.tsx"
         usedIn={["apps/web/public/og (pageHead's social image)"]}
       >
-        <Shown name="Default" use="The landing and every page without its own image">
+        <Shown name="Default" file="bluechip-og-default" use="The landing and every page without its own image">
           <DefaultCard />
         </Shown>
-        <Shown name="Paper money" use="Every page of paper.bluechip.markets">
+        <Shown name="Paper money" file="bluechip-og-paper" use="Every page of paper.bluechip.markets">
           <PaperCard />
         </Shown>
-        <Shown name="Agents" use="Agents, a new agent, an agent's page">
+        <Shown name="Agents" file="bluechip-og-agents" use="Agents, a new agent, an agent's page">
           <AgentsCard />
         </Shown>
-        <Shown name="Automations" use="Automations and their pages">
+        <Shown name="Automations" file="bluechip-og-automations" use="Automations and their pages">
           <AutomationsCard />
         </Shown>
-        <Shown name="Assistant" use="The assistant's chat and its memory">
+        <Shown name="Assistant" file="bluechip-og-assistant" use="The assistant's chat and its memory">
           <AssistantCard />
         </Shown>
-        <Shown name="Safety" use="Security settings and account recovery">
+        <Shown name="Safety" file="bluechip-og-safety" use="Security settings and account recovery">
           <SafetyCard />
         </Shown>
-        <Shown name="Legal" use="Terms, privacy policy and risk disclosure">
+        <Shown name="Legal" file="bluechip-og-legal" use="Terms, privacy policy and risk disclosure">
           <LegalCard />
         </Shown>
       </KitSection>
@@ -72,28 +79,44 @@ function KitSocial() {
         source="pages/social/xHeaders.tsx"
         usedIn={["apps/web/public/brand"]}
       >
-        <Shown name="X header" use="The profile header on X, 1500 × 500 (the picture covers its bottom left)">
+        <Shown
+          name="X header"
+          file="bluechip-x-header"
+          use="The profile header on X, 1500 × 500 (the picture covers its bottom left)"
+        >
           <XHeader />
         </Shown>
-        <Shown name="X header: butterflies" use="Another header to choose from, 1500 × 500">
+        <Shown
+          name="X header: butterflies"
+          file="bluechip-x-header-butterflies"
+          use="Another header to choose from, 1500 × 500"
+        >
           <XHeaderButterflies />
         </Shown>
-        <Shown name="X header: market" use="Another header to choose from, 1500 × 500">
+        <Shown name="X header: market" file="bluechip-x-header-market" use="Another header to choose from, 1500 × 500">
           <XHeaderMarket />
         </Shown>
-        <Shown name="X header: blue" use="Another header to choose from, 1500 × 500">
+        <Shown name="X header: blue" file="bluechip-x-header-blue" use="Another header to choose from, 1500 × 500">
           <XHeaderBlue />
         </Shown>
-        <Shown name="X header: tickers" use="Another header to choose from, 1500 × 500">
+        <Shown
+          name="X header: tickers"
+          file="bluechip-x-header-tickers"
+          use="Another header to choose from, 1500 × 500"
+        >
           <XHeaderTickers />
         </Shown>
-        <Shown name="X header: agent" use="Another header to choose from, 1500 × 500">
+        <Shown name="X header: agent" file="bluechip-x-header-agent" use="Another header to choose from, 1500 × 500">
           <XHeaderAgent />
         </Shown>
-        <Shown name="X header: garden" use="Another header to choose from, 1500 × 500">
+        <Shown name="X header: garden" file="bluechip-x-header-garden" use="Another header to choose from, 1500 × 500">
           <XHeaderGarden />
         </Shown>
-        <Shown name="X profile picture" use="The profile picture on X, 400 × 400, cropped to a circle">
+        <Shown
+          name="X profile picture"
+          file="bluechip-x-avatar"
+          use="The profile picture on X, 400 × 400, cropped to a circle"
+        >
           <XAvatar />
         </Shown>
       </KitSection>

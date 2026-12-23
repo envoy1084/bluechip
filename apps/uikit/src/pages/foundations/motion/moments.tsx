@@ -7,11 +7,13 @@ import { Confetti } from "@bluechip/ui/motion/confetti"
 import { Seal, type SealHandle } from "@bluechip/ui/motion/seal"
 import { MomentScope, useMoment } from "@bluechip/ui/motion/sweep"
 import { useEffect, useRef, useState } from "react"
+import { ExportActions } from "../../../kit/export/ExportActions.tsx"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { AGENTS } from "../../primitives/examples.ts"
 
 export function SealSection() {
   const seal = useRef<SealHandle>(null)
+  const holder = useRef<HTMLDivElement>(null)
 
   return (
     <KitSection
@@ -21,10 +23,20 @@ export function SealSection() {
       usedIn={["auth"]}
     >
       <InContext frame="phone" className="grid justify-items-center gap-2 py-8 text-center">
-        <Seal ref={seal} playing className="mb-1 size-[136px]" label="Passkey saved" />
-        <Button variant="secondary" size="sm" onClick={() => seal.current?.play()}>
-          <Icon name="refresh" size={14} />Again
-        </Button>
+        <div ref={holder} className="mb-1">
+          <Seal ref={seal} playing className="size-[136px]" label="Passkey saved" />
+        </div>
+        <span className="flex flex-wrap items-center justify-center gap-1">
+          <Button variant="secondary" size="sm" onClick={() => seal.current?.play()}>
+            <Icon name="refresh" size={14} />Again
+          </Button>
+          <ExportActions
+            name="seal"
+            source="canvas"
+            target={holder}
+            motion={{ seconds: 3, replay: () => seal.current?.play() }}
+          />
+        </span>
       </InContext>
       <UsageNote
         when="Once, on the welcome screen."
@@ -40,6 +52,7 @@ export function SealSection() {
 
 export function ButterflySection() {
   const fly = useRef<ButterflyAssembleHandle>(null)
+  const holder = useRef<HTMLDivElement>(null)
   const [agent, setAgent] = useState(AGENTS[0]!)
 
   return (
@@ -50,11 +63,19 @@ export function ButterflySection() {
       usedIn={["agents"]}
     >
       <InContext frame="sheet" className="grid justify-items-center gap-3 text-center">
-        <ButterflyAssemble
-          ref={fly}
-          seed={agent.id}
-          label={`${agent.name}'s butterfly`}
-          className="h-[132px] w-[180px]"
+        <div ref={holder}>
+          <ButterflyAssemble
+            ref={fly}
+            seed={agent.id}
+            label={`${agent.name}'s butterfly`}
+            className="h-[132px] w-[180px]"
+          />
+        </div>
+        <ExportActions
+          name={`butterfly-${agent.name.toLowerCase().replaceAll(" ", "-")}`}
+          source="canvas"
+          target={holder}
+          motion={{ seconds: 3, replay: () => fly.current?.play() }}
         />
         <span className="flex flex-wrap justify-center gap-1.5">
           {AGENTS.map((candidate) => (
