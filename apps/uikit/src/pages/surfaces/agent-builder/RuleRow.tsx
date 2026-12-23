@@ -34,6 +34,8 @@ export function RuleRow({ policy, marked, problem }: {
       control={policy.required ? LOCK : (
         <Switch
           aria-label={policy.title}
+          title={policy.note}
+          aria-description={policy.note}
           checked={on}
           onCheckedChange={(checked) => {
             setOn(checked)

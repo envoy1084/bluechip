@@ -7,7 +7,10 @@ import type { ChangeKind } from "../agents/ChangeRows.tsx"
 const illustrationOf = (name: string): IllustrationName =>
   AGENT_TEMPLATES.find((template) => template.name === name)?.illustration ?? "certificate"
 
-/** A starting point on the first step: a built-in template, a saved one, or from scratch. */
+/**
+ * A starting point on the first step: a built-in template (in the catalog's order, tagged with which way it trades),
+ * a saved one (told apart by its stocks and daily budget), or from scratch.
+ */
 export interface Origin {
   readonly value: string
   readonly title: string
@@ -19,18 +22,18 @@ export interface Origin {
 
 export const ORIGINS: ReadonlyArray<Origin> = [
   {
+    value: "rebalancer",
+    title: "Rebalancer",
+    summary: "Keeps your target mix, trading only to bring you back to it.",
+    tag: "Buys and sells",
+    illustration: illustrationOf("rebalancer")
+  },
+  {
     value: "stockPicker",
     title: "Stock picker",
     summary: "Buys and sells a few stocks you pick.",
     tag: "Buys and sells",
     illustration: illustrationOf("stock-picker")
-  },
-  {
-    value: "rebalancer",
-    title: "Rebalancer",
-    summary: "Keeps your target mix, trading only to bring you back to it.",
-    tag: "Only rebalances",
-    illustration: illustrationOf("rebalancer")
   },
   {
     value: "weeklyBuyer",
@@ -49,7 +52,7 @@ export const ORIGINS: ReadonlyArray<Origin> = [
   {
     value: "saved-chips",
     title: "Chip basket",
-    summary: "Nvidia, AMD and Broadcom, $400 a day.",
+    summary: "NVDA, AMD and AVGO, $400 a day.",
     tag: "Saved, buys and sells",
     illustration: illustrationOf("stock-picker"),
     saved: true
@@ -100,6 +103,8 @@ export interface PolicyExample {
   readonly on: boolean
   readonly summary: string
   readonly offSummary?: string
+  /** What switching it also changes, or why it can't switch, said on its switch rather than in the summary. */
+  readonly note?: string
   /** What it means, beside its title, when its one field is named by the title. */
   readonly help?: string
   /** Its field, as the editor sets it. */
@@ -113,6 +118,10 @@ export interface PolicyExample {
   /** How it compares with the rules in force, on the edit page. */
   readonly change?: ChangeKind
 }
+
+/** What each venue choice means, beside the "Where it trades" rule's title. */
+export const VENUES_HELP =
+  "Best price trades wherever the price is best, on Aerodrome or KyberSwap, and comes with a weekly loss limit. Aerodrome only trades only in Aerodrome's pools."
 
 export const LIMIT_POLICIES: ReadonlyArray<PolicyExample> = [
   {
@@ -129,10 +138,10 @@ export const LIMIT_POLICIES: ReadonlyArray<PolicyExample> = [
     title: "Weekly loss limit",
     required: true,
     on: true,
-    summary: "Never lose more than $17.50 to prices in a week.",
+    summary: "Never lose more than $20 to prices in a week.",
     help:
       "What it may lose to prices, its fills against Chainlink's, over any seven days. It frees up as the week ages.",
-    field: { label: "Weekly loss limit", unit: "dollars", value: 17.5, max: 100, step: 0.5 }
+    field: { label: "Weekly loss limit", unit: "dollars", value: 20, max: 100, step: 0.5 }
   },
   {
     id: "stockCap",
@@ -159,7 +168,8 @@ export const LIMIT_POLICIES: ReadonlyArray<PolicyExample> = [
     required: false,
     on: false,
     summary: "Trade only to bring you back to your target mix, once it drifts 5%.",
-    offSummary: "Your target mix: it only trades to bring the portfolio back to it, once it drifts past the trigger."
+    offSummary: "Your target mix: it only trades to bring the portfolio back to it, once it drifts past the trigger.",
+    note: "Turning it on makes it trade only toward your mix."
   },
   {
     id: "stopLossFloor",
@@ -192,7 +202,8 @@ export const FINE_TUNING: ReadonlyArray<PolicyExample> = [
     title: "Where it trades",
     required: true,
     on: true,
-    summary: "Trade through Aerodrome, KyberSwap and 0x."
+    summary: "Trade through Aerodrome and KyberSwap.",
+    help: VENUES_HELP
   },
   {
     id: "fairPrice",
@@ -208,7 +219,7 @@ export const FINE_TUNING: ReadonlyArray<PolicyExample> = [
     required: true,
     on: true,
     summary: "Trade 12 times a day at most.",
-    help: "The most trades it sends in a day; 500 or more is no limit of its own. Resets at 1:00 am.",
+    help: "The most trades it sends in a day; 500 or more is no limit of its own. Resets at 01:00, midnight UTC.",
     field: { label: "Trades a day", unit: "count", value: 12, max: 50, step: 1 }
   }
 ]
@@ -226,12 +237,8 @@ export const CAN_NOW = [
   "Up to $100 at once. Anything bigger asks you"
 ] as const
 
-/** Where an agent may trade, as its venues field offers it. */
+/** Where an agent may trade, as its venues field offers it; what each means is said once, beside the rule's title. */
 export const VENUES = [
-  {
-    value: "bestPrice",
-    label: "Best price",
-    help: "It trades wherever the price is best: Aerodrome, KyberSwap or 0x. It comes with a weekly loss limit."
-  },
-  { value: "aerodrome", label: "Aerodrome only", help: "It trades only in Aerodrome's pools." }
+  { value: "bestPrice", label: "Best price" },
+  { value: "aerodrome", label: "Aerodrome only" }
 ] as const

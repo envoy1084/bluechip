@@ -16,7 +16,7 @@ export function StarterPicker() {
     <section aria-label="Start from an idea" className="grid gap-3.5 rounded-lg bg-white p-[18px] shadow-e2">
       <div className="grid gap-0.5">
         <h2 className="text-[16px] font-semibold tracking-[-0.01em]">Start from an idea</h2>
-        <p className="text-label text-g-500">It fills in the steps. Change anything after.</p>
+        <p className="text-label text-g-500">It fills in the steps below, and you can change anything after.</p>
       </div>
       <div className="@container">
         <RadioGroup

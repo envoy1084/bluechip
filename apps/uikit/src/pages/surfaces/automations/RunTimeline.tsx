@@ -1,5 +1,6 @@
 // An automation's runs (`features/automations/components/detail/RunTimeline.tsx`, `RunEntry.tsx`, `JudgmentCard.tsx`):
 // newest first by day under what comes next, each with what fired it, what it checked, how it ended and its trades.
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Button } from "@bluechip/ui/components/button"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
@@ -144,10 +145,12 @@ function ProposedTrade({ side, title, status, children }: {
 }
 
 /** The timeline under what comes next; an automation that ended shows no next. */
-export function RunTimeline({ automation, standing, empty = false }: {
+export function RunTimeline({ automation, standing, empty = false, skip }: {
   readonly automation: ExampleAutomation
   readonly standing: Standing
   readonly empty?: boolean
+  /** Its latest run skipped before its conditions: by the plan's limit, or a switch bluechip turned off. */
+  readonly skip?: "limited" | "switched"
 }) {
   const ended = standing === "expired" || standing === "ended"
   const paused = standing === "paused"
@@ -175,7 +178,9 @@ export function RunTimeline({ automation, standing, empty = false }: {
                 <Icon name={paused ? "pause" : automation.now.icon} size={14} />
               </span>
               <span className="grid gap-0.5">
-                <b className="text-[14px] font-semibold text-ink">{paused ? "Paused" : automation.now.text}</b>
+                <b className="text-[14px] font-semibold text-ink">
+                  {paused ? "Paused, nothing runs until you resume it" : automation.now.text}
+                </b>
                 <span className="text-label-sm text-g-600">
                   {paused
                     ? "Once resumed, it runs when Nvidia falls 10% from its high."
@@ -191,6 +196,31 @@ export function RunTimeline({ automation, standing, empty = false }: {
               <section aria-label="Today">
                 <DayHeading>Today</DayHeading>
                 <ol className="border-b border-g-100">
+                  {skip === undefined ? null : (
+                    <RunEntry time="12:40" result="skipped">
+                      <AutomationSentence
+                        parts={[{ stock: "NVDA", name: "Nvidia" }, " fell ", { amount: "10.6%" }, " from its high"]}
+                        className="text-label text-g-700"
+                      />
+                      {skip === "limited" ?
+                        (
+                          <LimitNotice
+                            title="No more automation runs today"
+                            resetsAt="01:00"
+                            lift="Plus allows 200 automation runs a day."
+                            action={<Button variant="secondary" size="sm">See your plan</Button>}
+                          >
+                            You've used your 24 automation runs today.
+                          </LimitNotice>
+                        ) :
+                        (
+                          <p className="flex items-start gap-1.5 text-label-sm text-g-600">
+                            <Icon name="pause" size={14} className="mt-px shrink-0 text-g-400" />
+                            bluechip had paused automations, so it didn't run. Prices are being checked.
+                          </p>
+                        )}
+                    </RunEntry>
+                  )}
                   <RunEntry time="12:14" result="failed">
                     <AutomationSentence
                       parts={[{ stock: "NVDA", name: "Nvidia" }, " fell ", { amount: "10.2%" }, " from its high of ", {

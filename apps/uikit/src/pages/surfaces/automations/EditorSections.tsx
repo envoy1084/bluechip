@@ -74,8 +74,14 @@ export function SummarySection() {
       usedIn={["automations"]}
     >
       <StateSwitch
-        states={(["ready", "checking", "problems", "failed"] as const).map((reading) => ({
-          label: { ready: "Ready", checking: "Checking", problems: "Something to fix", failed: "Not checked" }[reading],
+        states={(["ready", "checking", "problems", "failed", "limited"] as const).map((reading) => ({
+          label: {
+            ready: "Ready",
+            checking: "Checking",
+            problems: "Something to fix",
+            failed: "Not checked",
+            limited: "The plan's limit"
+          }[reading],
           render: () => <SaveDemo initial={reading} />
         }))}
       />

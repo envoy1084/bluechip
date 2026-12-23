@@ -12,14 +12,18 @@ const EXPLAINER =
 const LISTING = { agentId: "42", active: true, ensip25: true, tokenHref: "#", fileHref: "#" }
 
 /** The row in one state; listing pretends for a moment, then lands. */
-function RowExample({ initial }: { readonly initial: Erc8004RowStatus }) {
+function RowExample({ initial, problem }: {
+  readonly initial: Erc8004RowStatus
+  readonly problem?: { readonly text: string; readonly quiet: boolean }
+}) {
   const [status, setStatus] = useState(initial)
   return (
-    <SettingsSection title="Name">
+    <SettingsSection>
       <Erc8004Row
         status={status}
         listing={initial === "listed" ? LISTING : { ...LISTING, agentId: "2001" }}
         explainer={EXPLAINER}
+        problem={problem}
         onList={() => {
           setStatus("listing")
           setTimeout(() => setStatus("listed"), 1200)
@@ -52,9 +56,30 @@ export function Erc8004Sections() {
               {
                 label: "Listed, inactive",
                 render: () => (
-                  <SettingsSection title="Name">
+                  <SettingsSection>
                     <Erc8004Row status="listed" listing={{ ...LISTING, active: false }} />
                   </SettingsSection>
+                )
+              },
+              {
+                label: "Face ID closed",
+                render: () => (
+                  <RowExample
+                    initial="notListed"
+                    problem={{ text: "You cancelled Face ID. Nothing was sent.", quiet: true }}
+                  />
+                )
+              },
+              {
+                label: "Didn't list",
+                render: () => (
+                  <RowExample
+                    initial="notListed"
+                    problem={{
+                      text: "Face ID didn't finish, or the request couldn't be sent. Nothing was sent.",
+                      quiet: false
+                    }}
+                  />
                 )
               },
               { label: "Not offered", render: () => <RowExample initial="notOffered" /> }

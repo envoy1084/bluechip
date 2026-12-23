@@ -1,10 +1,6 @@
 import { KitPage } from "../../kit/Page.tsx"
-import {
-  ApprovalRequestSection,
-  DecisionLineSection,
-  IntentStatusSection,
-  TradeApprovalCardSection
-} from "./approvals/Sections.tsx"
+import { DecisionLineSection } from "./approvals/DecisionLine.tsx"
+import { ApprovalRequestSection, ApprovalsListSection, IntentStatusSection } from "./approvals/Sections.tsx"
 
 export function ApprovalsPage() {
   return (
@@ -13,9 +9,9 @@ export function ApprovalsPage() {
       intro="Trades waiting for your Face ID, and how a trade's state is said."
     >
       <ApprovalRequestSection />
+      <ApprovalsListSection />
       <IntentStatusSection />
       <DecisionLineSection />
-      <TradeApprovalCardSection />
     </KitPage>
   )
 }

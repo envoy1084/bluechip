@@ -3,51 +3,62 @@
 import { AllocationEditor, type AllocationTarget } from "@bluechip/ui/bluechip/allocation-editor"
 import { PolicyGroup } from "@bluechip/ui/bluechip/policy-row"
 import { PresetPicker } from "@bluechip/ui/bluechip/preset-picker"
+import { CASH_SYMBOL } from "@bluechip/ui/bluechip/ticker-chip"
 import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { NumberField } from "@bluechip/ui/components/fields/number-field"
-import { RadioGroup } from "@bluechip/ui/components/radio-group"
 import type { LimitPresetName } from "@bluechip/ui/lib/agent-limits"
 import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { TargetMix } from "../agents/TargetMix.tsx"
-import { DIRECTIONS, FINE_TUNING, LIMIT_POLICIES, ORIGINS, VENUES } from "./examples.ts"
+import { DIRECTIONS, FINE_TUNING, LIMIT_POLICIES, VENUES, VENUES_HELP } from "./examples.ts"
 import { type Landing, LockStep } from "./LockOutcome.tsx"
-import { Facts, TemplateAutomations, WorstCase } from "./Review.tsx"
+import { type Check, LockColumn, NameCard, TemplateAutomations } from "./Review.tsx"
 import { RuleRow } from "./RuleRow.tsx"
 import { StockField } from "./StockField.tsx"
-import { TemplateCard } from "./TemplateCard.tsx"
+import { type SavedState, TemplateStep } from "./TemplateStep.tsx"
 
 export function TemplateCardSection() {
-  const [picked, setPicked] = useState("stockPicker")
-
   return (
     <KitSection
       name="Template card"
-      purpose="A starting point for a new agent."
+      purpose="A starting point for a new agent: a built-in template, a saved one, or from scratch."
       source="@bluechip/ui/components/radio-group"
       usedIn={["agents"]}
     >
-      <InContext className="@container">
-        <RadioGroup
-          aria-label="Agent templates"
-          value={picked}
-          onValueChange={(value) => setPicked(String(value))}
-          className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2"
-        >
-          {ORIGINS.map((origin) => <TemplateCard key={origin.value} origin={origin} />)}
-        </RadioGroup>
-      </InContext>
+      <StateSwitch
+        states={[
+          { label: "With saved", render: () => <TemplateDemo saved="loaded" /> },
+          { label: "Saved loading", render: () => <TemplateDemo saved="loading" /> },
+          { label: "Saved couldn't load", render: () => <TemplateDemo saved="failed" /> },
+          { label: "Delete fails", render: () => <TemplateDemo saved="loaded" deleteFails /> }
+        ]}
+      />
+      <UsageNote
+        when="Copy"
+        copy={[
+          "A built-in's tag says which way it trades: “Buys and sells”, “Only buys”, “Only sells”.",
+          "A saved one is told apart by its stocks and daily budget; pick it to delete it."
+        ]}
+      />
     </KitSection>
+  )
+}
+
+function TemplateDemo({ saved, deleteFails }: { readonly saved: SavedState; readonly deleteFails?: boolean }) {
+  return (
+    <InContext frame="page">
+      <TemplateStep saved={saved} deleteFails={deleteFails ?? false} />
+    </InContext>
   )
 }
 
 const policy = (id: string) => [...LIMIT_POLICIES, ...FINE_TUNING].find((each) => each.id === id)!
 
-export function PolicyRowSection() {
+export function RuleRowSection() {
   return (
     <KitSection
-      name="Policy row"
+      name="Rule row"
       purpose="A rule folded to what it does; open it to change it."
       source="@bluechip/ui/bluechip/policy-row"
       usedIn={["agents"]}
@@ -58,7 +69,7 @@ export function PolicyRowSection() {
             label: "Every agent has it",
             render: () => (
               <InContext>
-                <PolicyGroup title="Its limits">
+                <PolicyGroup title="Its limits" description="Checked onchain on every trade it makes.">
                   <RuleRow policy={policy("tradeSize")} marked={false} />
                   <RuleRow policy={policy("fairPrice")} marked={false} />
                 </PolicyGroup>
@@ -69,9 +80,10 @@ export function PolicyRowSection() {
             label: "Optional",
             render: () => (
               <InContext>
-                <PolicyGroup title="Its limits">
+                <PolicyGroup title="Its limits" description="Checked onchain on every trade it makes.">
                   <RuleRow policy={policy("stockCap")} marked={false} />
                   <RuleRow policy={policy("cashReserve")} marked={false} />
+                  <RuleRow policy={policy("rebalance")} marked={false} />
                 </PolicyGroup>
               </InContext>
             )
@@ -80,7 +92,7 @@ export function PolicyRowSection() {
             label: "Problem",
             render: () => (
               <InContext>
-                <PolicyGroup title="Its limits">
+                <PolicyGroup title="Its limits" description="Checked onchain on every trade it makes.">
                   <RuleRow
                     policy={policy("tradeSize")}
                     marked={false}
@@ -94,7 +106,7 @@ export function PolicyRowSection() {
             label: "Marked on edit",
             render: () => (
               <InContext>
-                <PolicyGroup title="Its limits">
+                <PolicyGroup title="Its limits" description="Checked onchain on every trade it makes.">
                   <RuleRow policy={policy("tradeSize")} marked />
                   <RuleRow policy={policy("stockCap")} marked />
                 </PolicyGroup>
@@ -106,7 +118,10 @@ export function PolicyRowSection() {
       <UsageNote
         when="Props"
         props={[
-          ["control", "A lock for every agent's rules, a switch for optional ones."],
+          [
+            "control",
+            "A lock for every agent's rules, a switch for optional ones; its title says what else it changes."
+          ],
           ["badge", "Tighter, looser, new or removed, on the edit page."],
           ["problem", "Opens the row and replaces its summary."]
         ]}
@@ -127,22 +142,26 @@ function FieldsDemo() {
     <InContext className="grid max-w-[560px] gap-5">
       <StockField initial={["NVDA", "AAPL", "MSFT"]} />
       <ChoiceField
-        label="Direction"
+        label="What it does"
         options={DIRECTIONS}
         value={direction}
         onChange={setDirection}
         help={DIRECTIONS.find((option) => option.value === direction)?.help}
       />
-      <PresetPicker
-        value={preset}
-        onValueChange={(next) => {
-          setPreset(next.name)
-          setBudget(next.limits.dailySpend)
-        }}
-      />
+      <div className="grid gap-2">
+        <span className="text-label font-semibold text-g-800">Start from a preset</span>
+        <PresetPicker
+          value={preset}
+          onValueChange={(next) => {
+            setPreset(next.name)
+            setBudget(next.limits.dailySpend)
+          }}
+        />
+        {preset === null && <p className="text-label-sm text-g-500">Custom amounts.</p>}
+      </div>
       <NumberField
         label="Most a day"
-        help="The most it spends on buys in a day."
+        help="The most it can spend on buys in a day. Resets at 01:00, midnight UTC."
         value={budget}
         onChange={(next) => {
           setBudget(next)
@@ -165,21 +184,15 @@ function FieldsDemo() {
         unit="dollars"
         problem={atOnce > budget ? `Can't be more than the most a day ($${budget}).` : undefined}
       />
-      <ChoiceField
-        label="Where it trades"
-        options={VENUES}
-        value={venue}
-        onChange={setVenue}
-        help={VENUES.find((option) => option.value === venue)?.help}
-      />
+      <ChoiceField label="Where it trades" options={VENUES} value={venue} onChange={setVenue} help={VENUES_HELP} />
     </InContext>
   )
 }
 
-export function PolicyFieldsSection() {
+export function RuleFieldsSection() {
   return (
     <KitSection
-      name="Policy fields"
+      name="Rule fields"
       purpose="Stocks, a choice, a preset, amounts and venues."
       source="@bluechip/ui/components/fields"
       usedIn={["agents", "automations"]}
@@ -193,7 +206,7 @@ export function PolicyFieldsSection() {
           ["ceiling", "Above the slider's max: Custom amount types it."],
           ["problem", "Shown under the field, never behind the (i)."]
         ]}
-        copy={["Labels are the catalog's: “Most a day”, “Most at once”."]}
+        copy={["Labels are the catalog's: “Can trade”, “What it does”, “Most a day”, “Most at once”."]}
       />
     </KitSection>
   )
@@ -205,7 +218,6 @@ export function TargetMixSection() {
     { symbol: "AAPL", target: 30 },
     { symbol: "TSLA", target: 30 }
   ])
-  const names: Readonly<Record<string, string>> = { NVDA: "Nvidia", AAPL: "Apple", TSLA: "Tesla" }
   const stocks = parts.reduce((sum, part) => sum + part.target, 0)
 
   return (
@@ -224,12 +236,8 @@ export function TargetMixSection() {
         />
         <TargetMix
           parts={[
-            ...parts.map((part) => ({
-              id: part.symbol,
-              label: names[part.symbol] ?? part.symbol,
-              percent: part.target
-            })),
-            { id: "cash", label: "Cash", percent: Math.max(0, 100 - stocks) }
+            ...parts.map((part) => ({ symbol: part.symbol, percent: part.target })),
+            { symbol: CASH_SYMBOL, percent: Math.max(0, 100 - stocks) }
           ]}
         />
       </InContext>
@@ -237,7 +245,7 @@ export function TargetMixSection() {
         when="Props"
         props={[["cap", "Max in one stock, in percent."], ["reserve", "The cash reserve, in percent."], [
           "parts",
-          "AllocationBar: each stock's share, cash in grey."
+          "The mix read back: each stock's share and cash's."
         ]]}
       />
     </KitSection>
@@ -248,21 +256,47 @@ export function ReviewSection() {
   return (
     <KitSection
       name="Review"
-      purpose="The worst it could do, before Face ID."
+      purpose="Its name, its automations and the worst it could do, before Face ID."
       source="@bluechip/ui/bluechip/worst-case-card"
       usedIn={["agents"]}
     >
-      <InContext className="@container">
-        <div className="grid items-start gap-4 @3xl:grid-cols-2">
-          <TemplateAutomations />
-          <div className="grid gap-3">
-            <WorstCase />
-            <Facts />
-          </div>
-        </div>
-      </InContext>
-      <UsageNote when="Copy" copy={["Say it can never move money out."]} />
+      <StateSwitch
+        states={[
+          { label: "Ready", render: () => <ReviewDemo check="passed" /> },
+          { label: "Draft saved", render: () => <ReviewDemo check="passed" saved /> },
+          { label: "Can't be locked yet", render: () => <ReviewDemo check="problems" /> },
+          { label: "Couldn't check", render: () => <ReviewDemo check="failed" /> },
+          { label: "Only sells", render: () => <ReviewDemo check="passed" onlySells /> }
+        ]}
+      />
+      <UsageNote
+        when="Copy"
+        copy={[
+          "Say it can never move money out of your account.",
+          "An agent that only sells says it never buys, with no daily spend."
+        ]}
+      />
     </KitSection>
+  )
+}
+
+function ReviewDemo(
+  { check, saved = false, onlySells = false }: {
+    readonly check: Check
+    readonly saved?: boolean
+    readonly onlySells?: boolean
+  }
+) {
+  return (
+    <InContext frame="page">
+      <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-3">
+          <NameCard saved={saved} />
+          <TemplateAutomations />
+        </div>
+        <LockColumn check={check} onlySells={onlySells} />
+      </div>
+    </InContext>
   )
 }
 
@@ -291,8 +325,14 @@ export function LockOutcomeSection() {
       usedIn={["agents"]}
     >
       <StateSwitch
-        states={(["landed", "landedNoCash", "sending", "failed"] as const).map((landing) => ({
-          label: { landed: "Live", landedNoCash: "Live, no cash", sending: "Locking", failed: "Didn't land" }[landing],
+        states={(["landed", "landedNoCash", "sending", "failed", "removed"] as const).map((landing) => ({
+          label: {
+            landed: "Live",
+            landedNoCash: "Live, no cash",
+            sending: "Locking",
+            failed: "Didn't land",
+            removed: "Draft removed"
+          }[landing],
           render: () => <LockDemo initial={landing} />
         }))}
       />

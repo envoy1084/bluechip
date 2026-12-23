@@ -1,19 +1,17 @@
-// The agents page's sections for what its tabs show: trading with it, its trades in line, today's usage, the journal,
-// its results, its trades and its rules over time.
-import { LaneQueue, type LaneTrade } from "@bluechip/ui/bluechip/lane-queue"
+// The agents page's sections for what its tabs show: trading with it, today's usage, its history, its results and a
+// change of its rules on its way.
 import { Button } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { SectionHeader } from "@bluechip/ui/layout/section-header"
 import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { ChangeRows, CHANGES } from "./ChangeRows.tsx"
-import { KEEL, MONDAY, NIMBUS } from "./examples.ts"
-import { AgentTrades } from "./HistoryTab.tsx"
+import { FLOOR, HARBOR, KEEL, MONDAY, NIMBUS } from "./examples.ts"
 import { JournalTab } from "./JournalTab.tsx"
 import { ResultsTab } from "./ResultsTab.tsx"
-import { DoneForToday, IN_LINE, RebalanceNow, TradeBox, TradeBoxWaiting } from "./TradeWithAgent.tsx"
+import { DoneForToday, RebalanceNow, TradeBox, TradeBoxWaiting } from "./TradeWithAgent.tsx"
 import { UsageTab } from "./UsageTab.tsx"
-import { useRetry } from "./useRetry.ts"
 
 export function TradeWithAgentSection() {
   return (
@@ -34,10 +32,18 @@ export function TradeWithAgentSection() {
             )
           },
           {
+            label: "Only sells",
+            render: () => (
+              <InContext className="max-w-[460px]">
+                <TradeBox agent={FLOOR} sides={["sell"]} />
+              </InContext>
+            )
+          },
+          {
             label: "Cash loading",
             render: () => (
               <InContext className="max-w-[460px]">
-                <TradeBoxWaiting failed={false} />
+                <TradeBoxWaiting agent={NIMBUS} failed={false} />
               </InContext>
             )
           },
@@ -45,7 +51,7 @@ export function TradeWithAgentSection() {
             label: "Cash didn't load",
             render: () => (
               <InContext className="max-w-[460px]">
-                <TradeBoxWaiting failed />
+                <TradeBoxWaiting agent={NIMBUS} failed />
               </InContext>
             )
           },
@@ -71,76 +77,9 @@ export function TradeWithAgentSection() {
         when="Copy"
         copy={[
           "The button names the agent: “Ask Nimbus to buy”.",
+          "Buy and Sell show only when its rules let it do both.",
           "An amount it can't ask for says why under the field, as the stock's trade box does."
         ]}
-      />
-    </KitSection>
-  )
-}
-
-/** A line that didn't load, read again with Try again. */
-function LaneRetry() {
-  const [state, retry] = useRetry<"error" | "loading" | "ready">("error", "loading", "ready")
-  return <LaneQueue agentName={NIMBUS.name} trades={IN_LINE} state={state} onRetry={retry} />
-}
-
-/** The line moving on: the first trade lands, the next goes out. */
-function LaneDemo() {
-  const [trades, setTrades] = useState<ReadonlyArray<LaneTrade>>(IN_LINE)
-
-  const next = () =>
-    setTrades((now) =>
-      now.slice(1).map((trade, index) => index === 0 ? { id: trade.id, title: trade.title, status: "sending" } : trade)
-    )
-
-  return (
-    <InContext className="grid max-w-[460px] gap-3">
-      <LaneQueue agentName={NIMBUS.name} trades={trades} />
-      <div className="flex gap-2">
-        <Button size="sm" variant="secondary" disabled={trades.length === 0} onClick={next}>
-          <Icon name="check" size={14} />First one lands
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setTrades(IN_LINE)}>Start again</Button>
-      </div>
-    </InContext>
-  )
-}
-
-export function TradesInLineSection() {
-  return (
-    <KitSection
-      name="Trades in line"
-      purpose="An agent's trades going out, one at a time."
-      source="@bluechip/ui/bluechip/lane-queue"
-      usedIn={["agents"]}
-    >
-      <StateSwitch
-        states={[
-          { label: "In line", render: () => <LaneDemo /> },
-          {
-            label: "Loading",
-            render: () => (
-              <InContext className="max-w-[460px]">
-                <LaneQueue agentName={NIMBUS.name} trades={[]} state="loading" />
-              </InContext>
-            )
-          },
-          {
-            label: "Didn't load",
-            render: () => (
-              <InContext className="max-w-[460px]">
-                <LaneRetry />
-              </InContext>
-            )
-          }
-        ]}
-      />
-      <UsageNote
-        when="Props"
-        props={[["trades", "In the order they go out, the one in flight first."], [
-          "status",
-          "sending, confirming, waiting or queued."
-        ]]}
       />
     </KitSection>
   )
@@ -191,30 +130,21 @@ export function UsageSection() {
       <StateSwitch
         states={[
           { label: "Room left", render: () => <UsageDemo /> },
-          {
-            label: "Used up",
+          ...([
+            ["Nearly used", NIMBUS, "loaded", 210],
+            ["Used up", MONDAY, "used", undefined],
+            ["Loading", NIMBUS, "loading", undefined],
+            ["Didn't load", NIMBUS, "error", undefined],
+            ["Session ended", NIMBUS, "ended", undefined],
+            ["Not locked", HARBOR, "unlocked", undefined]
+          ] as const).map(([label, agent, state, spent]) => ({
+            label,
             render: () => (
               <InContext>
-                <UsageTab agent={MONDAY} state="used" />
+                <UsageTab agent={agent} state={state} {...(spent === undefined ? {} : { spent, trades: 9 })} />
               </InContext>
             )
-          },
-          {
-            label: "Didn't load",
-            render: () => (
-              <InContext>
-                <UsageTab agent={NIMBUS} state="error" />
-              </InContext>
-            )
-          },
-          {
-            label: "Session ended",
-            render: () => (
-              <InContext>
-                <UsageTab agent={NIMBUS} state="ended" />
-              </InContext>
-            )
-          }
+          }))
         ]}
       />
       <UsageNote
@@ -224,7 +154,10 @@ export function UsageSection() {
           ["dayGone", "How much of the day has gone, 0 to 1."],
           ["compact", "The bar alone, beside its own words."]
         ]}
-        copy={["Blue while there's room, amber from 80%, red when used up."]}
+        copy={[
+          "Blue while there's room, amber from 80%, red when used up.",
+          "Its reads come from Base, so a read that fails says so and nothing else."
+        ]}
       />
     </KitSection>
   )
@@ -239,14 +172,35 @@ export function JournalSection() {
       usedIn={["agents"]}
     >
       <StateSwitch
-        states={(["loaded", "empty", "error"] as const).map((state) => ({
-          label: { loaded: "Written", empty: "Nothing yet", error: "Didn't load" }[state],
-          render: () => (
-            <InContext>
-              <JournalTab agent={NIMBUS} state={state} />
-            </InContext>
-          )
-        }))}
+        states={[
+          ...(["loaded", "loading", "empty", "error"] as const).map((state) => ({
+            label: { loaded: "Written", loading: "Loading", empty: "Nothing yet", error: "Didn't load" }[state],
+            render: () => (
+              <InContext>
+                <JournalTab agent={NIMBUS} state={state} />
+              </InContext>
+            )
+          })),
+          {
+            label: "Only trades",
+            render: () => (
+              <InContext>
+                <JournalTab agent={NIMBUS} state="loaded" only="trades" />
+              </InContext>
+            )
+          }
+        ]}
+      />
+      <UsageNote
+        when="Props"
+        props={[
+          ["WaitingNote reason", "cash, shares, chain, limit, approval, sponsoredGas, prices, gas, dayEnding."],
+          ["LimitNotice resetsAt", "When the plan's limit frees up."]
+        ]}
+        copy={[
+          "A trade is the activity page's row: a sent one opens its details, one not sent says why.",
+          "A filter with nothing under it says where its lines would show."
+        ]}
       />
     </KitSection>
   )
@@ -279,6 +233,14 @@ export function ResultsSection() {
             )
           },
           {
+            label: "Loading",
+            render: () => (
+              <InContext>
+                <ResultsTab agent={NIMBUS} state="loading" />
+              </InContext>
+            )
+          },
+          {
             label: "No results yet",
             render: () => (
               <InContext>
@@ -301,37 +263,6 @@ export function ResultsSection() {
   )
 }
 
-export function AgentTradesSection() {
-  return (
-    <KitSection
-      name="Agent trades"
-      purpose="Every trade it was asked for, and how it ended."
-      source="@bluechip/ui/bluechip/route-breakdown"
-      usedIn={["agents", "intents"]}
-    >
-      <StateSwitch
-        states={(["loaded", "empty", "error"] as const).map((state) => ({
-          label: { loaded: "Trades", empty: "No trades yet", error: "Didn't load" }[state],
-          render: () => (
-            <InContext>
-              <AgentTrades agent={NIMBUS} state={state} />
-            </InContext>
-          )
-        }))}
-      />
-      <UsageNote
-        when="Props"
-        props={[
-          ["WaitingNote reason", "cash, shares, chain, limit, approval, prices, gas, dayEnding."],
-          ["LimitNotice resetsAt", "When the plan's limit frees up."],
-          ["RouteBreakdown venues", "Each venue and its share of the trade."]
-        ]}
-        copy={["Say whether money moved: “Nothing was sold.”"]}
-      />
-    </KitSection>
-  )
-}
-
 export function RuleChangesSection() {
   return (
     <KitSection
@@ -345,7 +276,13 @@ export function RuleChangesSection() {
           {
             label: "A change",
             render: () => (
-              <InContext className="max-w-[640px]">
+              <InContext className="grid max-w-[640px] gap-3">
+                <SectionHeader
+                  id="rules-change-example"
+                  level="h3"
+                  title="The change on its way"
+                  description="Its new rules take force once Base has them."
+                />
                 <div className="overflow-hidden rounded-lg bg-white shadow-e2">
                   <ChangeRows changes={CHANGES} />
                 </div>

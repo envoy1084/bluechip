@@ -69,10 +69,10 @@ export const TRIGGERS: ReadonlyArray<{ readonly type: TriggerType; readonly titl
     }
   ]
 
-/** Who trades for it: you with Face ID, or an agent. */
-export type Trader = { readonly agent: { readonly id: string; readonly name: string } } | {
-  readonly you: "trades" | "tells"
-}
+/** Who trades for it: you with Face ID, or an agent (one since removed keeps its id, not its name). */
+export type Trader =
+  | { readonly agent: { readonly id: string; readonly name: string }; readonly removed?: boolean }
+  | { readonly you: "trades" | "tells" }
 
 /** One automation as its row and page read it. */
 export interface ExampleAutomation {
@@ -84,6 +84,10 @@ export interface ExampleAutomation {
   readonly sentence: ReadonlyArray<SentencePart>
   readonly trader: Trader
   readonly now: { readonly icon: IconName; readonly text: string }
+  /** When a scheduled one runs next, and how long until then. */
+  readonly nextRun?: { readonly at: string; readonly until: string }
+  /** Who set it up; you, unless said. */
+  readonly createdBy?: "owner" | "assistant" | "template"
   readonly lastRan: { readonly when: string; readonly result: RunResult } | null
   readonly attention: string | null
   /** Its latest runs, newest first. */
@@ -104,7 +108,8 @@ export const AUTOMATIONS: ReadonlyArray<ExampleAutomation> = [
       amount: "$100"
     }, " of Nvidia"],
     trader: { agent: NIMBUS },
-    now: { icon: "eye", text: "Watching Nvidia, 4% under its high" },
+    now: { icon: "eye", text: "Watching prices live" },
+    createdBy: "template",
     lastRan: { when: "2 h ago", result: "failed" },
     attention: "Its last run failed. The price feed was more than an hour old, so it didn't trade.",
     runs: ["failed", "traded", "traded", "blocked", "traded"]
@@ -117,7 +122,8 @@ export const AUTOMATIONS: ReadonlyArray<ExampleAutomation> = [
     standing: "active",
     sentence: ["Every Monday at 10:00, buy ", { amount: "$50" }, " of ", { stock: "MSFT", name: "Microsoft" }],
     trader: { you: "trades" },
-    now: { icon: "clock", text: "Next on Mon 1 Dec at 10:00" },
+    now: { icon: "clock", text: "Next run Mon 1 Dec, 10:00, in 2 days" },
+    nextRun: { at: "Mon 1 Dec, 10:00", until: "in 2 days" },
     lastRan: { when: "Mon 24 Nov", result: "traded" },
     attention: null,
     runs: ["traded", "traded", "asked", "traded", "traded", "traded", "skipped", "traded"]
@@ -140,7 +146,7 @@ export const AUTOMATIONS: ReadonlyArray<ExampleAutomation> = [
       { amount: "half" }
     ],
     trader: { agent: NIMBUS },
-    now: { icon: "eye", text: "Watching the news on Nvidia and AMD" },
+    now: { icon: "eye", text: "Watching the news" },
     lastRan: { when: "11:05", result: "asked" },
     attention: null,
     runs: ["asked", "skipped", "skipped", "notTraded"]
@@ -153,7 +159,7 @@ export const AUTOMATIONS: ReadonlyArray<ExampleAutomation> = [
     standing: "active",
     sentence: ["When your mix drifts ", { amount: "5%" }, " from its target, trade back to the target mix"],
     trader: { agent: KEEL },
-    now: { icon: "eye", text: "Watching your mix, 2.4% off" },
+    now: { icon: "eye", text: "Watching your portfolio" },
     lastRan: { when: "Yesterday", result: "partlyTraded" },
     attention: null,
     runs: ["partlyTraded", "traded", "traded"]
@@ -166,7 +172,7 @@ export const AUTOMATIONS: ReadonlyArray<ExampleAutomation> = [
     standing: "paused",
     sentence: ["When ", { stock: "TSLA", name: "Tesla" }, " falls under ", { amount: "$300" }, ", tell you"],
     trader: { you: "tells" },
-    now: { icon: "pause", text: "Paused" },
+    now: { icon: "pause", text: "Paused, nothing runs until you resume it" },
     lastRan: { when: "3 Nov", result: "notified" },
     attention: null,
     runs: ["notified"]
@@ -182,12 +188,33 @@ export const AUTOMATIONS: ReadonlyArray<ExampleAutomation> = [
       name: "Apple"
     }],
     trader: { agent: NIMBUS },
-    now: { icon: "flag", text: "Ended on 31 Aug" },
+    now: { icon: "flag", text: "Ended on its end date" },
     lastRan: null,
     attention: null,
     runs: []
   }
 ]
+
+/** One whose agent was removed: it needs a look, and its chip names no agent. */
+export const ORPHANED: ExampleAutomation = {
+  id: "aut_weekly",
+  name: "Weekly Apple",
+  trigger: "schedule",
+  triggerTitle: "On a schedule",
+  standing: "active",
+  sentence: ["Every Friday at 15:00, buy ", { amount: "$25" }, " of ", { stock: "AAPL", name: "Apple" }],
+  trader: { agent: { id: "agt_ridge", name: "Ridge" }, removed: true },
+  now: { icon: "clock", text: "Next run Fri 26 Dec, 15:00, in 3 days" },
+  nextRun: { at: "Fri 26 Dec, 15:00", until: "in 3 days" },
+  lastRan: { when: "Fri 19 Dec", result: "traded" },
+  attention: "Its agent was removed, so it can't trade.",
+  runs: ["traded", "traded"]
+}
+
+/** Why a trigger can't start an automation for anyone who could trade it, as the empty list dims it. */
+export const UNAVAILABLE: Readonly<Partial<Record<TriggerType, string>>> = {
+  drift: "Only an agent with a target mix can watch drift."
+}
 
 export const [DIP, MONDAY] = AUTOMATIONS as [ExampleAutomation, ExampleAutomation]
 

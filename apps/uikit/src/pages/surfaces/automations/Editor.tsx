@@ -3,6 +3,7 @@
 import { Button } from "@bluechip/ui/components/button"
 import { ChoiceField } from "@bluechip/ui/components/fields/choice-field"
 import { NumberField } from "@bluechip/ui/components/fields/number-field"
+import { ToggleField } from "@bluechip/ui/components/fields/toggle-field"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
 import { EditorSummary, type Reading, SaveBar, SaveProblems } from "./EditorSave.tsx"
@@ -58,17 +59,30 @@ const STOCK_OPTIONS = [
 ] as const
 
 const REFERENCE_OPTIONS = [
-  { value: "high", label: "Its high", help: "The highest it closed in the last 30 days." },
-  { value: "close", label: "Yesterday's close", help: "Where it closed on the last trading day." }
+  { value: "previousClose", label: "Its last close" },
+  { value: "open", label: "Today's open" },
+  { value: "trailingHigh", label: "Its high" },
+  { value: "price", label: "Its price now" }
+] as const
+
+/** The waits between runs the settings offer, in minutes; a plan's least wait leaves the shorter ones out. */
+const COOLDOWNS = [
+  { value: 0, label: "No wait" },
+  { value: 15, label: "15 min" },
+  { value: 60, label: "1 hour" },
+  { value: 240, label: "4 hours" },
+  { value: 1440, label: "1 day" },
+  { value: 10_080, label: "1 week" }
 ] as const
 
 /** The three steps and the settings, threaded from one to the next. */
 export function AutomationForm({ problem = false }: { readonly problem?: boolean }) {
   const [stock, setStock] = useState<(typeof STOCK_OPTIONS)[number]["value"]>("NVDA")
-  const [reference, setReference] = useState<(typeof REFERENCE_OPTIONS)[number]["value"]>("high")
+  const [reference, setReference] = useState<(typeof REFERENCE_OPTIONS)[number]["value"]>("trailingHigh")
   const [fall, setFall] = useState(10)
   const [amount, setAmount] = useState(problem ? 300 : 100)
-  const [wait, setWait] = useState(24)
+  const [wait, setWait] = useState<(typeof COOLDOWNS)[number]["value"]>(1440)
+  const [stopAfter, setStopAfter] = useState(true)
   const [runs, setRuns] = useState(5)
   const [checks, setChecks] = useState(1)
 
@@ -81,13 +95,7 @@ export function AutomationForm({ problem = false }: { readonly problem?: boolean
           summary="When a stock rises or falls a percentage from its close, its high or another reference."
         >
           <ChoiceField label="Stock" options={STOCK_OPTIONS} value={stock} onChange={setStock} />
-          <ChoiceField
-            label="From"
-            options={REFERENCE_OPTIONS}
-            value={reference}
-            onChange={setReference}
-            help={REFERENCE_OPTIONS.find((option) => option.value === reference)?.help}
-          />
+          <ChoiceField label="From" options={REFERENCE_OPTIONS} value={reference} onChange={setReference} />
           <NumberField label="Falls by" value={fall} onChange={setFall} min={1} max={50} step={1} unit="percent" />
         </PickedFields>
       </EditorSection>
@@ -112,9 +120,9 @@ export function AutomationForm({ problem = false }: { readonly problem?: boolean
         {checks > 1 ?
           (
             <CheckRow
-              icon="scales"
-              title="Judgment"
-              said="Only if the assistant judges it a real dip"
+              icon="refresh"
+              title="Prices fresh"
+              said="While prices are fresh"
               label="condition 2"
               onRemove={() => setChecks(checks - 1)}
             />
@@ -151,16 +159,17 @@ export function AutomationForm({ problem = false }: { readonly problem?: boolean
       <div className="h-3.5" />
       <SettingsSection>
         <div className="grid gap-4">
-          <NumberField
-            label="Wait between runs, in hours"
+          <ChoiceField
+            label="Wait between runs"
+            help="Your plan waits at least 60 min between runs."
+            options={COOLDOWNS.filter((option) => option.value >= 60)}
             value={wait}
             onChange={setWait}
-            min={0}
-            max={168}
-            step={1}
-            unit="count"
           />
-          <NumberField label="Runs at most" value={runs} onChange={setRuns} min={1} max={50} step={1} unit="count" />
+          <ToggleField label="Stop after a number of runs" checked={stopAfter} onChange={setStopAfter} />
+          {stopAfter ?
+            <NumberField label="Runs" value={runs} onChange={setRuns} min={1} max={50} step={1} unit="count" /> :
+            null}
         </div>
       </SettingsSection>
     </div>

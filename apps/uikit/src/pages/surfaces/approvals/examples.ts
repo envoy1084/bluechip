@@ -25,33 +25,47 @@ export const INTENT_STATUS: ReadonlyArray<
 export const NIMBUS_BUY: Approval = {
   agentId: "agt_nimbus",
   agentName: "Nimbus",
-  asks: "buy $150 of Nvidia",
-  trades: [{ symbol: "NVDA", trade: "Buy $150 of Nvidia", line: "You get about 0.82 shares at $182.40 a share" }],
-  why: "Over its $100 limit, so it needs your approval.",
-  askedAt: "14:32",
+  trade: "Buy $150.00 of Nvidia",
+  sent: { going: "Buying $150.00 of Nvidia", done: "Bought $150.00 of Nvidia" },
+  trades: [{ symbol: "NVDA", trade: "Buy $150.00 of Nvidia", line: "You get about 0.82 shares at $182.40 a share" }],
   expires: "Expires in 14 min"
 }
 
+/** A plan of mixed sides names only its stocks, each once. */
 export const KEEL_PLAN: Approval = {
   agentId: "agt_keel",
   agentName: "Keel",
-  asks: "sell $220 of Tesla and buy $180 of Apple and $40 of Nvidia",
+  trade: "Trade Tesla, Apple and Nvidia",
+  sent: { going: "Trading Tesla, Apple and Nvidia", done: "Traded Tesla, Apple and Nvidia" },
   trades: [
-    { symbol: "TSLA", trade: "Sell $220 of Tesla", line: "You receive about $219.40 at $341.20 a share" },
+    { symbol: "TSLA", trade: "Sell $220.00 of Tesla", line: "You receive about $219.40 at $341.20 a share" },
     {
       symbol: "AAPL",
-      trade: "Buy $180 of Apple",
+      trade: "Buy $180.00 of Apple",
       line: "You get about 0.94 shares at $190.62 a share, step 2 of the plan"
     },
     {
       symbol: "NVDA",
-      trade: "Buy $40 of Nvidia",
+      trade: "Buy $40.00 of Nvidia",
       line: "You get about 0.22 shares at $182.40 a share, step 2 of the plan"
     }
   ],
-  why: "Over its $150 limit, so it needs your approval.",
-  askedAt: "09:30",
   expires: "Expires in 3 h"
+}
+
+/** A switch is one trade moving two stocks. */
+export const RIDGE_SWITCH: Approval = {
+  agentId: "agt_ridge",
+  agentName: "Ridge",
+  trade: "Switch 0.5 shares of Apple to Microsoft",
+  sent: { going: "Switching 0.5 shares of Apple to Microsoft", done: "Switched 0.5 shares of Apple to Microsoft" },
+  trades: [{
+    symbol: "AAPL",
+    to: "MSFT",
+    trade: "Switch 0.5 shares of Apple to Microsoft",
+    line: "About $95.31 of Apple at $190.62 a share"
+  }],
+  expires: "Expires in 40 min"
 }
 
 /** "2 trades wait for your approval", or that nothing does. */

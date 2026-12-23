@@ -18,7 +18,7 @@ const SOURCE: Readonly<Record<Source, { readonly label: string; readonly icon: I
 }
 
 const CHIP =
-  "inline-flex h-[22px] w-fit shrink-0 items-center gap-1 rounded-full bg-g-100 px-2 text-caption font-medium whitespace-nowrap text-g-700"
+  "inline-flex h-[18px] w-fit shrink-0 items-center gap-1 rounded-full bg-g-100 px-1.5 text-caption-sm font-medium whitespace-nowrap text-g-700"
 
 /** Who asked: an agent with its butterfly, anyone else with an icon; `children` names it more precisely. */
 export function WhoChip({ source, agent, children }: {
@@ -69,12 +69,13 @@ export function TradeRow({ lead, title, status, time, tone = "plain", children }
       <div className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-3.5 px-5 py-4 text-left">
         {lead}
         <span className="grid min-w-0 gap-1.5">
-          <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-            <span className="flex flex-wrap items-center gap-2">
+          {/* The time keeps the top right corner on a phone too; the title and its pill wrap beside it. */}
+          <span className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <b className="text-[14.5px] font-semibold tracking-[-0.01em]">{title}</b>
               {isWords(status) ? <StatusPill tone={status.tone}>{status.label}</StatusPill> : status}
             </span>
-            <span className="text-label-sm text-g-500 tabular-nums">{time}</span>
+            <time className="text-label-sm text-g-500 tabular-nums">{time}</time>
           </span>
           {children}
         </span>
@@ -104,7 +105,7 @@ export function Why({ children }: { readonly children: ReactNode }) {
   )
 }
 
-/** What a policy decided, with its icon in its tone (`DecisionLine`). */
+/** What its rules decided, with its icon in its tone (`DecisionLine`). */
 export function Decided({ icon, tone, children }: {
   readonly icon: IconName
   readonly tone: "gain" | "blue" | "loss" | "warn" | "grey"

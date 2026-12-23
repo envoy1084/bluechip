@@ -1,9 +1,11 @@
-// A public agent's parts: its rules on its profile with Copy this agent, the banner atop a copy's review, and the
-// switch that makes an agent public.
+// A public agent's parts (`features/agentProfile/screens/AgentProfileScreen.tsx`): its rules on its profile with Copy
+// this agent, the banner atop a copy's review, and the switch that makes an agent public.
+import { AgentGlance } from "@bluechip/ui/bluechip/agent-glance"
 import { AgentRules } from "@bluechip/ui/bluechip/agent-rules"
 import { CopyBanner } from "@bluechip/ui/bluechip/copy-banner"
 import { PublicAgentRow } from "@bluechip/ui/bluechip/public-agent-row"
-import { Button } from "@bluechip/ui/components/button"
+import { ButtonLink } from "@bluechip/ui/components/button"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { SettingsSection } from "@bluechip/ui/layout/settings-section"
 import { useState } from "react"
@@ -13,25 +15,52 @@ import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 const CAN = ["Buys Apple, Nvidia and Microsoft", "Spends up to $250 a day, $100 at a time", "Sells to rebalance"]
 const NEVER = ["Puts more than 30% in one stock", "Trades when prices are more than a minute old"]
 
-const COPY = (
-  <Button>
-    <Icon name="copy" size={16} />Copy this agent
-  </Button>
-)
+/** Its rules as the new agent's review shows them, read from the spec its name links to, with Copy this agent. */
+function PublicRules() {
+  return (
+    <AgentGlance
+      stocks={["AAPL", "NVDA", "MSFT"]}
+      direction="Buys and sells"
+      stats={[{ label: "A day", value: "$250" }, { label: "At once", value: "$100" }, {
+        label: "Trades a day",
+        value: "12"
+      }]}
+      rules={[
+        { kind: "can", text: "Trade through Aerodrome" },
+        { kind: "never", text: "Never put more than 30% in one stock" },
+        { kind: "never", text: "Never trade on a price more than a minute old" }
+      ]}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-label-sm text-gain">
+            <Icon name="check-circle" size={13} />Checked on chain, so a copy gets the same limits
+          </span>
+          <ButtonLink size="sm" href="#agent-rules">
+            <Icon name="copy" size={14} />Copy this agent
+          </ButtonLink>
+        </div>
+      }
+    />
+  )
+}
 
 /** The switch, turned in place, saving for a moment. */
-function PublicExample({ initial }: { readonly initial: boolean }) {
+function PublicExample({ initial, fails = false }: { readonly initial: boolean; readonly fails?: boolean }) {
   const [on, setOn] = useState(initial)
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
   return (
-    <SettingsSection title="Name">
+    <SettingsSection>
       <PublicAgentRow
         checked={on}
         busy={busy}
+        {...(failed ? { problem: "We couldn't change that just now. Try again." } : {})}
         onCheckedChange={(next) => {
           setBusy(true)
+          setFailed(false)
           setTimeout(() => {
-            setOn(next)
+            if (fails) setFailed(true)
+            else setOn(next)
             setBusy(false)
           }, 600)
         }}
@@ -46,14 +75,17 @@ export function PublicSections() {
       <KitSection
         name="Agent rules"
         purpose="A public agent's rules in words, whether they're checked on chain, and Copy this agent."
-        source="@bluechip/ui/bluechip/agent-rules"
+        source="@bluechip/ui/bluechip/agent-glance + agent-rules"
         usedIn={["agentProfile"]}
       >
         <StateSwitch
           states={[
-            { label: "Checked", render: () => <AgentRules can={CAN} never={NEVER} verified action={COPY} /> },
+            { label: "Checked", render: () => <PublicRules /> },
             { label: "Doesn't match", render: () => <AgentRules can={CAN} never={NEVER} verified={false} /> },
-            { label: "Loading", render: () => <AgentRules state="loading" /> }
+            {
+              label: "Loading",
+              render: () => <SkeletonBlock aria-busy className="h-[320px] w-full rounded-lg" />
+            }
           ]}
         />
         <UsageNote
@@ -108,10 +140,11 @@ export function PublicSections() {
             states={[
               { label: "Public", render: () => <PublicExample initial /> },
               { label: "Private", render: () => <PublicExample initial={false} /> },
+              { label: "Didn't change", render: () => <PublicExample initial fails /> },
               {
                 label: "No name",
                 render: () => (
-                  <SettingsSection title="Name">
+                  <SettingsSection>
                     <PublicAgentRow checked={false} unavailable="Give it a name first" />
                   </SettingsSection>
                 )

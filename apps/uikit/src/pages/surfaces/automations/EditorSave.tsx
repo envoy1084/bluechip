@@ -1,11 +1,11 @@
 // The automation editor's side column (`features/automations/components/editor/EditorSummary.tsx`, `SaveBar.tsx`):
 // the sentence it will do with its name and who trades, then Save with what stops it.
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { Alert, AlertDescription, AlertTitle } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
 import { Input } from "@bluechip/ui/components/input"
 import { Kbd, KbdGroup } from "@bluechip/ui/components/kbd"
 import { Spinner } from "@bluechip/ui/components/spinner"
-import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
@@ -93,8 +93,11 @@ export function EditorSummary(
   )
 }
 
-/** Whether bluechip has read the draft yet, and what it found. */
-export type Reading = "checking" | "failed" | "ready" | "problems"
+/**
+ * Whether bluechip has read the draft yet, and what it found; `limited` is a save the plan refused (one more active
+ * automation than it allows).
+ */
+export type Reading = "checking" | "failed" | "ready" | "problems" | "limited"
 
 const READING: Readonly<Record<Reading, ReactNode>> = {
   checking: (
@@ -113,7 +116,8 @@ const READING: Readonly<Record<Reading, ReactNode>> = {
     </>
   ),
   // Save being enabled says it: only what holds it back is told.
-  ready: null
+  ready: null,
+  limited: null
 }
 
 /** What stops it from saving, each problem leading to its part, or that bluechip couldn't check it. */
@@ -128,6 +132,17 @@ export function SaveProblems({ reading, onRetry }: { readonly reading: Reading; 
           </button>
         </AlertDescription>
       </Alert>
+    )
+  }
+  if (reading === "limited") {
+    return (
+      <LimitNotice
+        title="No more active automations on your plan"
+        lift="Plus allows 25 active automations."
+        action={<Button variant="secondary" size="sm">See your plan</Button>}
+      >
+        You have 5 active automations, the most your plan allows.
+      </LimitNotice>
     )
   }
   if (reading !== "problems") return null
@@ -147,41 +162,34 @@ export function SaveProblems({ reading, onRetry }: { readonly reading: Reading; 
   )
 }
 
-/** Save, always in reach: where the draft stands, Cancel and Save, which ⌘ with Enter presses too. */
+/** Save, always in reach: what holds the draft back, Cancel and Save, which ⌘ with Enter presses too. */
 export function SaveBar({ reading, saveLabel, footer, onSaved }: {
   readonly reading: Reading
   readonly saveLabel: string
   readonly footer?: ReactNode
   readonly onSaved?: () => void
 }) {
-  const [saving, setSaving] = useState<"idle" | "busy" | "saved">("idle")
+  const [saving, setSaving] = useState(false)
 
   const save = () => {
-    setSaving("busy")
-    setTimeout(() => setSaving("saved"), 700)
+    setSaving(true)
     setTimeout(() => {
-      setSaving("idle")
+      setSaving(false)
       onSaved?.()
-    }, 1600)
+    }, 700)
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-white p-3 shadow-e2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-white/95 p-3 shadow-e3 backdrop-blur">
       <span aria-live="polite" className="mr-auto inline-flex items-center gap-1.5 text-label font-medium text-g-600">
         {READING[reading]}
       </span>
       <div className="flex items-center gap-2">
         {footer}
-        <Button
-          size="lg"
-          disabled={reading !== "ready"}
-          loading={saving === "busy"}
-          onClick={save}
-        >
-          <TextMorph>{saving === "saved" ? "Saved" : saveLabel}</TextMorph>
-          <KbdGroup aria-hidden className="ml-1 inline-flex">
-            <Kbd variant="inverse">⌘</Kbd>
-            <Kbd variant="inverse">↵</Kbd>
+        <Button size="lg" disabled={reading !== "ready" && reading !== "limited"} loading={saving} onClick={save}>
+          {saveLabel}
+          <KbdGroup aria-hidden className="ml-1 hidden sm:inline-flex">
+            <Kbd variant="inverse">⌘↵</Kbd>
           </KbdGroup>
         </Button>
       </div>

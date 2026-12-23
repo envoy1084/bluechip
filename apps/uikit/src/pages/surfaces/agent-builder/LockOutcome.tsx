@@ -2,14 +2,14 @@
 // live, or the lock didn't land and Face ID tries again.
 import { Outcome } from "@bluechip/ui/bluechip/outcome"
 import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
-import { Button } from "@bluechip/ui/components/button"
+import { Button, ButtonLink } from "@bluechip/ui/components/button"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { ButterflyAssemble } from "@bluechip/ui/motion/butterfly-assemble"
 import { faceId } from "../agents/faceId.ts"
 import { CAN_NOW, TEMPLATE_AUTOMATIONS } from "./examples.ts"
 
-/** Where the lock is: on its way, landed, or not taken. */
-export type Landing = "sending" | "landed" | "landedNoCash" | "failed"
+/** Where the lock is: on its way, landed, not taken, or its draft removed meanwhile. */
+export type Landing = "sending" | "landed" | "landedNoCash" | "failed" | "removed"
 
 /** The new agent, live: its butterfly, how long its rules are locked, what it can do now, and where to go next. */
 function DoneStep({ noCash = false }: { readonly noCash?: boolean }) {
@@ -76,7 +76,17 @@ export function LockStep({ landing, onRetry }: { readonly landing: Landing; read
             tone="pending"
             size="page"
             title="Locking Nimbus's rules"
-            description="Confirming on Base, usually a few seconds."
+            description="Confirming on Base, usually a few seconds. Once locked, every trade it makes is checked against them."
+          />
+        ) :
+        landing === "removed" ?
+        (
+          <Outcome
+            tone="failure"
+            size="page"
+            title="Nimbus's rules weren't locked"
+            description="This draft was removed, so there's nothing to lock."
+            actions={<ButtonLink variant="secondary" href="#lock-outcome">See your agents</ButtonLink>}
           />
         ) :
         (
@@ -89,6 +99,7 @@ export function LockStep({ landing, onRetry }: { readonly landing: Landing; read
               <PasskeyButton
                 size="lg"
                 doneLabel="Sent"
+                errorMessage={null}
                 resetAfter={500}
                 onAuthenticate={() =>
                   faceId().then(() => {

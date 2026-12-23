@@ -1,44 +1,39 @@
-// The agents page's sections for who an agent is: its card in each layout, its status, and its page's header.
+// The agents page's sections for who an agent is: its rules at a glance and its card in chat, its status, and its
+// page's header.
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { AgentCard, type AgentControlAction } from "@bluechip/ui/bluechip/agent-card"
 import { AgentGlance } from "@bluechip/ui/bluechip/agent-glance"
 import { AGENT_STATES, type AgentState, AgentStatus } from "@bluechip/ui/bluechip/agent-status"
 import type { ChatCardStatus } from "@bluechip/ui/bluechip/chat-card"
+import { Button } from "@bluechip/ui/components/button"
+import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
-import { AgentListCard } from "./AgentListCard.tsx"
 import { type ExampleAgent, FLOOR, HARBOR, KEEL, MONDAY, NIMBUS, RIDGE } from "./examples.ts"
-import { AgentAlerts, AgentHeader, RemoveConfirm } from "./Header.tsx"
+import { AgentAlerts, AgentHeader, type AgentNews, RemoveConfirm, RenewButton } from "./Header.tsx"
 
-const NIMBUS_CARD = {
-  id: NIMBUS.id,
-  name: NIMBUS.name,
-  description: "Buys and sells a few stocks you pick",
-  state: "active",
-  limits: {
-    stocks: NIMBUS.stocks,
-    mode: "buy-and-sell",
-    dailySpend: 250,
-    maxPerTrade: 100,
-    maxInOneStock: 30,
-    cashReserve: 10,
-    weeklyLoss: 50
-  },
-  spentToday: 140,
-  lockedUntil: "22 Feb"
-} as const
+/** Where an agent's lock stands under its rules on its page, and what it offers there. */
+const GLANCES: ReadonlyArray<readonly [string, string, "edit" | "renew" | null]> = [
+  ["Its rules", "Locked with Face ID until 22 Feb", "edit"],
+  ["Ran out", "Ran out on 10 Aug. Renew it to keep these rules", "renew"],
+  ["Not locked yet", "Not locked yet", null],
+  ["Removed", "Removed, so these rules no longer apply", null]
+]
 
-/** Pausing from chat, confirmed in place. */
-function PauseFromChat({ action }: { readonly action: AgentControlAction }) {
+/** Pausing from chat, confirmed in place; `fails` shows what a pause that didn't go says. */
+function PauseFromChat({ action, fails = false }: { readonly action: AgentControlAction; readonly fails?: boolean }) {
   const [status, setStatus] = useState<ChatCardStatus>("pending")
   const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
 
   const answer = (choice: "confirm" | "dismiss") => {
     setBusy(choice)
+    setProblem(null)
     setTimeout(() => {
       setBusy(null)
-      setStatus(choice === "confirm" ? "applied" : "dismissed")
+      if (fails && choice === "confirm") setProblem("We couldn't pause it just now. Try again.")
+      else setStatus(choice === "confirm" ? "applied" : "dismissed")
     }, 700)
   }
 
@@ -50,6 +45,7 @@ function PauseFromChat({ action }: { readonly action: AgentControlAction }) {
         agentName={action === "pauseAll" ? null : NIMBUS.name}
         status={status}
         busy={busy}
+        problem={problem}
         onConfirm={() => answer("confirm")}
         onDismiss={() => answer("dismiss")}
       />
@@ -70,26 +66,16 @@ export function AgentCardSection() {
   return (
     <KitSection
       name="Agent card"
-      purpose="One agent, in the layout its place needs."
+      purpose="An agent's rules at a glance, and pausing it from chat."
       source="@bluechip/ui/bluechip/agent-card"
       usedIn={["agents", "assistant"]}
     >
       <StateSwitch
-        label="Layout"
         states={[
-          {
-            label: "In the list",
+          ...GLANCES.map(([label, lockedLine, action]) => ({
+            label,
             render: () => (
-              <InContext className="grid max-w-[420px] gap-3">
-                <AgentListCard agent={NIMBUS} />
-                <AgentListCard agent={RIDGE} />
-              </InContext>
-            )
-          },
-          {
-            label: "Glance",
-            render: () => (
-              <InContext className="grid max-w-[420px] gap-3">
+              <InContext className="max-w-[460px]">
                 <AgentGlance
                   stocks={NIMBUS.stocks}
                   direction="Buys and sells"
@@ -102,20 +88,30 @@ export function AgentCardSection() {
                     { kind: "never", text: "Never trade more than 1% away from Chainlink's price" },
                     { kind: "never", text: "Never lose more than $35 to prices in a week" }
                   ]}
-                  footer={<span className="text-label-sm text-g-500">Locked with Face ID until 21 Feb</span>}
+                  footer={
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <span className="inline-flex items-center gap-1.5 text-label-sm text-g-500">
+                        <Icon name="lock" size={13} />
+                        {lockedLine}
+                      </span>
+                      {action === "edit" ?
+                        (
+                          <span className="flex flex-wrap items-start gap-2">
+                            <RenewButton />
+                            <Button variant="secondary" size="sm">
+                              <Icon name="edit" size={14} />Edit rules
+                            </Button>
+                          </span>
+                        ) :
+                        action === "renew" ?
+                        <RenewButton variant="primary" /> :
+                        null}
+                    </div>
+                  }
                 />
-                <AgentGlance tone="well" stocks={[]} stats={[{ label: "A day", value: "$250" }]} rules={[]} />
               </InContext>
             )
-          },
-          {
-            label: "Full",
-            render: () => (
-              <InContext className="max-w-[460px]">
-                <AgentCard agent={NIMBUS_CARD} lastAction="Bought $60 of Apple at 15:20" />
-              </InContext>
-            )
-          },
+          })),
           {
             label: "Pause from chat",
             render: () => (
@@ -133,10 +129,10 @@ export function AgentCardSection() {
             )
           },
           {
-            label: "Loading",
+            label: "Pause didn't go",
             render: () => (
-              <InContext className="grid max-w-[460px] gap-3">
-                <AgentCard state="loading" />
+              <InContext className="max-w-[460px]">
+                <PauseFromChat action="pause" fails />
               </InContext>
             )
           }
@@ -145,10 +141,8 @@ export function AgentCardSection() {
       <UsageNote
         when="Layouts"
         props={[
-          ["layout", "list (default), glance, or control."],
-          ["state", "loading draws a list or glance card in shimmer."],
-          ["stats", "Glance: its three numbers."],
-          ["action", "Control: pause, resume or pauseAll."]
+          ["Glance", "AgentGlance: its stocks, three numbers and its rules, with where its lock stands under them."],
+          ["layout", "control: pause, resume or pauseAll, confirmed in chat."]
         ]}
         copy={["Pausing never sells: say “Nothing is sold.”"]}
       />
@@ -201,31 +195,52 @@ export function AgentStatusSection() {
   )
 }
 
-const HEADERS: ReadonlyArray<readonly [string, ExampleAgent, AgentState]> = [
+/** Each header state: its label, agent, state, and what's on its way or just landed. */
+const HEADERS: ReadonlyArray<readonly [string, ExampleAgent, AgentState, AgentNews?]> = [
   ["Active", NIMBUS, "active"],
+  ["Just live", NIMBUS, "active", "live"],
+  ["New rules locked", NIMBUS, "active", "changed"],
+  ["Renewed", NIMBUS, "active", "renewed"],
   ["Needs approval", KEEL, "needs-approval"],
   ["Paused", FLOOR, "paused"],
   ["Done for today", MONDAY, "stopped"],
   ["Ran out", RIDGE, "expired"],
   ["Not locked", HARBOR, "unlocked"],
+  ["Locking", HARBOR, "sending", "locking"],
+  ["Changing", NIMBUS, "sending", "changing"],
+  ["Renewing", NIMBUS, "sending", "renewing"],
+  ["Removing", NIMBUS, "sending", "removing"],
   ["Removed", NIMBUS, "removed"]
 ]
 
 /** The head of an agent's page: Remove opens the confirm, which removes it for real. */
-function HeaderDemo({ agent, state: initial }: { readonly agent: ExampleAgent; readonly state: AgentState }) {
+function HeaderDemo({ agent, state: initial, news, fails = false }: {
+  readonly agent: ExampleAgent
+  readonly state: AgentState
+  readonly news?: AgentNews | undefined
+  readonly fails?: boolean
+}) {
   const [confirming, setConfirming] = useState(false)
   const [removed, setRemoved] = useState(false)
   const state = removed ? "removed" : initial
 
   return (
     <InContext className="grid gap-4">
-      <AgentAlerts agent={agent} state={state} />
-      <AgentHeader key={state} agent={agent} state={state} onRemove={() => setConfirming(true)} />
+      <AgentAlerts agent={agent} state={state} {...(news === undefined || removed ? {} : { news })} />
+      <AgentHeader
+        key={state}
+        agent={agent}
+        state={state}
+        updating={news === "changing" || news === "renewing"}
+        pauseFails={fails}
+        onRemove={() => setConfirming(true)}
+      />
       {confirming && !removed ?
         (
           <RemoveConfirm
             agent={agent}
             draft={state === "unlocked"}
+            fails={fails}
             onKeep={() => setConfirming(false)}
             onRemoved={() => setRemoved(true)}
           />
@@ -244,16 +259,20 @@ export function AgentHeaderSection() {
       usedIn={["agents"]}
     >
       <StateSwitch
-        states={HEADERS.map(([label, agent, state]) => ({
-          label,
-          render: () => <HeaderDemo agent={agent} state={state} />
-        }))}
+        states={[
+          ...HEADERS.map(([label, agent, state, news]) => ({
+            label,
+            render: () => <HeaderDemo agent={agent} state={state} news={news} />
+          })),
+          { label: "Pause or removal fails", render: () => <HeaderDemo agent={NIMBUS} state="active" fails /> }
+        ]}
       />
       <UsageNote
         when="Copy"
         copy={[
-          "Removing says what stays: “Your stocks and cash stay, and nothing is sold.”",
-          "Keep agent comes first; a locked agent's removal takes Face ID."
+          "Removing says what stays: “Your stocks and cash stay in your account; nothing is sold.”",
+          "Keep agent comes first; a locked agent's removal takes Face ID.",
+          "Paused is said in the header, beside its Resume, never as an alert."
         ]}
       />
     </KitSection>

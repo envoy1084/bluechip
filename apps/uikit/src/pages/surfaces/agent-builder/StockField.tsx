@@ -12,7 +12,7 @@ export function StockField(
 
   return (
     <div className="grid gap-1.5">
-      <span id={id} className="text-[13.5px] font-medium text-g-700">Stocks</span>
+      <span id={id} className="text-[13.5px] font-medium text-g-700">Can trade</span>
       <fieldset aria-labelledby={id} className="flex flex-wrap gap-1.5">
         {STOCKS.map((stock) => (
           <TickerToggle

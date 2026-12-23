@@ -2,7 +2,6 @@
 // `AutomationRow.tsx`, `AutomationRows.tsx`): how they stand at a glance, then one row per automation.
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { Button } from "@bluechip/ui/components/button"
-import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration } from "@bluechip/ui/illustrations/illustration"
 import { cn } from "@bluechip/ui/lib/cn"
@@ -12,78 +11,135 @@ import { WhoChip } from "../agents/parts.tsx"
 import { type ExampleAutomation, RUN_RESULT } from "./examples.ts"
 import { AutomationSentence, RunStrip, StandingPill, TriggerArt } from "./parts.tsx"
 
+/** Which automations need a look, by name, and how often they ran today: the overview's counts. */
+export interface Glance {
+  readonly active: number
+  readonly paused: number
+  readonly needLook: ReadonlyArray<string>
+  readonly today: number
+}
+
+/** The line under the headline: which need attention, else how often they ran today. */
+const detailOf = ({ needLook, today }: Glance): string => {
+  if (needLook.length === 1) return `${needLook[0]} needs attention.`
+  if (needLook.length > 1) {
+    return `${needLook.length} need attention: ${needLook.slice(0, -1).join(", ")} and ${needLook.at(-1)}.`
+  }
+  if (today === 0) return "Nothing has run yet today."
+  return today === 1 ? "They ran once today." : `They ran ${today} times today.`
+}
+
 /** How the automations stand: a headline, which need a look, then the counts and today's runs. */
-export function AutomationsOverview({ attention = true }: { readonly attention?: boolean }) {
+export function AutomationsOverview({ glance }: { readonly glance: Glance }) {
+  const attention = glance.needLook.length
   const tiles = [
-    { label: "Active", value: 4, dot: "bg-gain", warn: false },
-    { label: "Paused", value: 1, dot: "bg-g-300", warn: false },
-    { label: "Needs attention", value: attention ? 1 : 0, dot: "bg-[#f5b400]", warn: attention },
-    { label: "Runs today", value: 3, dot: "bg-g-500", warn: false }
+    { label: "Active", value: glance.active, dot: "bg-gain", warn: false },
+    { label: "Paused", value: glance.paused, dot: "bg-g-300", warn: false },
+    { label: "Needs attention", value: attention, dot: "bg-[#f5b400]", warn: attention > 0 },
+    { label: "Runs today", value: glance.today, dot: "bg-g-500", warn: false }
   ]
 
   return (
-    <div className="@container">
-      <section
-        aria-label="Overview"
-        className="grid items-center gap-5 rounded-lg bg-white p-5 shadow-e2 @xl:grid-cols-[auto_minmax(0,1fr)] @xl:p-6"
-      >
-        <Illustration
-          name="bolt"
-          variant="halftone"
-          size={136}
-          animate
-          className="justify-self-center @max-xl:hidden"
-        />
-        <div className="grid gap-4">
-          <div className="grid gap-1">
-            <h2 className="text-[22px] leading-[1.2] font-semibold tracking-[-0.025em] text-balance">
-              4 automations watching for you
-            </h2>
-            <p className={cn("text-body-sm text-pretty", attention ? "text-warn" : "text-g-600")}>
-              {attention ? "Buy the dip needs attention." : "They ran 3 times today."}
-            </p>
-          </div>
-          <dl className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
-            {tiles.map((tile) => (
-              <div
-                key={tile.label}
-                className={cn(
-                  "grid gap-1 rounded-md px-3.5 py-3",
-                  tile.warn ? "bg-warn-wash shadow-[inset_0_0_0_1px_var(--color-warn-line)]" : "surface-well"
-                )}
-              >
-                <dt className="flex items-center gap-1.5 text-label-sm text-g-600">
-                  <i aria-hidden className={cn("size-2 rounded-full", tile.dot)} />
-                  {tile.label}
-                </dt>
-                <dd>
-                  <NumberRoll
-                    value={tile.value}
-                    className={cn(
-                      "text-[24px] leading-none font-semibold tracking-[-0.03em]",
-                      tile.warn && "text-warn"
-                    )}
-                  />
-                </dd>
-              </div>
-            ))}
-          </dl>
+    <section
+      aria-label="Overview"
+      className="grid items-center gap-5 rounded-lg bg-white p-5 shadow-e2 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-6"
+    >
+      <Illustration name="bolt" variant="halftone" size={136} animate className="justify-self-center max-sm:hidden" />
+      <div className="grid gap-4">
+        <div className="grid gap-1">
+          <h2 className="text-[22px] leading-[1.2] font-semibold tracking-[-0.025em] text-balance">
+            {glance.active === 0 ?
+              "Nothing running right now" :
+              `${glance.active} ${glance.active === 1 ? "automation" : "automations"} watching for you`}
+          </h2>
+          <p className={cn("text-body-sm text-pretty", attention > 0 ? "text-warn" : "text-g-600")}>
+            {detailOf(glance)}
+          </p>
         </div>
-      </section>
-    </div>
+        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {tiles.map((tile) => (
+            <div
+              key={tile.label}
+              className={cn(
+                "grid gap-1 rounded-md px-3.5 py-3",
+                tile.warn ? "bg-warn-wash shadow-[inset_0_0_0_1px_var(--color-warn-line)]" : "surface-well"
+              )}
+            >
+              <dt className="flex items-center gap-1.5 text-label-sm text-g-600">
+                <i aria-hidden className={cn("size-2 rounded-full", tile.dot)} />
+                {tile.label}
+              </dt>
+              <dd>
+                <NumberRoll
+                  value={tile.value}
+                  className={cn("text-[24px] leading-none font-semibold tracking-[-0.03em]", tile.warn && "text-warn")}
+                />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
   )
 }
 
 /** Who trades on a row: you with Face ID (or just you, for a message), or the agent with its butterfly. */
 function Trader({ automation }: { readonly automation: ExampleAutomation }) {
   const { trader } = automation
-  if ("agent" in trader) return <WhoChip agent={trader.agent} />
+  if ("agent" in trader) {
+    return <WhoChip agent={trader.agent}>{trader.removed === true ? "A removed agent" : undefined}</WhoChip>
+  }
   return <WhoChip source="owner">{trader.you === "trades" ? "You, with Face ID" : "You, a message only"}</WhoChip>
+}
+
+/** Pause or Resume in one tap; a change that didn't go says so under it. */
+function PauseToggle(
+  { name, paused, fails, onChange }: {
+    readonly name: string
+    readonly paused: boolean
+    readonly fails: boolean
+    readonly onChange: (paused: boolean) => void
+  }
+) {
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const toggle = () => {
+    setBusy(true)
+    setProblem(null)
+    setTimeout(() => {
+      setBusy(false)
+      if (fails) setProblem("We couldn't reach bluechip just now. Nothing changed, so try again.")
+      else onChange(!paused)
+    }, 700)
+  }
+
+  return (
+    <span className="grid justify-items-end gap-1">
+      <Button
+        variant="secondary"
+        size="xs"
+        loading={busy}
+        aria-label={`${paused ? "Resume" : "Pause"} ${name}`}
+        onClick={toggle}
+      >
+        <Icon name={paused ? "play" : "pause"} size={13} />
+        {paused ? "Resume" : "Pause"}
+      </Button>
+      {problem === null
+        ? null
+        : <span role="alert" className="max-w-[24ch] text-right text-caption text-loss">{problem}</span>}
+    </span>
+  )
 }
 
 /** One automation in a list: its trigger, name and standing, what it does, what it's doing now, its runs, Pause. */
 export function AutomationRow(
-  { automation, showTrader }: { readonly automation: ExampleAutomation; readonly showTrader: boolean }
+  { automation, showTrader, pauseFails = false }: {
+    readonly automation: ExampleAutomation
+    readonly showTrader: boolean
+    readonly pauseFails?: boolean
+  }
 ) {
   const [paused, setPaused] = useState(automation.standing === "paused")
   const ended = automation.standing === "expired" || automation.standing === "ended"
@@ -93,7 +149,7 @@ export function AutomationRow(
   return (
     <li
       className={cn(
-        "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-3 border-b border-g-100 px-5 py-4 last:border-b-0 @xl:grid-cols-[auto_minmax(0,1fr)_auto]",
+        "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-3 border-b border-g-100 px-5 py-4 last:border-b-0 sm:grid-cols-[auto_minmax(0,1fr)_auto]",
         "transition-colors duration-fast ease-brand hover:bg-g-50/60",
         standing === "failing" && "bg-[linear-gradient(180deg,#fffcf2,#fff8e1)] hover:bg-warn-wash"
       )}
@@ -115,7 +171,7 @@ export function AutomationRow(
           {showTrader ? <Trader automation={automation} /> : null}
           <span className="inline-flex items-center gap-1.5">
             <Icon name={paused ? "pause" : automation.now.icon} size={13} className="text-g-400" />
-            {paused ? "Paused" : automation.now.text}
+            {paused ? "Paused, nothing runs until you resume it" : automation.now.text}
           </span>
           {automation.lastRan === null ?
             (standing === "active" ? <span>Hasn't run yet</span> : null) :
@@ -137,21 +193,11 @@ export function AutomationRow(
             </span>
           )}
       </a>
-      <div className="col-start-2 flex items-center justify-between gap-3 @xl:col-start-3 @xl:row-start-1 @xl:flex-col @xl:items-end @xl:justify-start">
+      <div className="col-start-2 flex items-center justify-between gap-3 sm:col-start-3 sm:row-start-1 sm:flex-col sm:items-end sm:justify-start">
         {automation.runs.length === 0 ? null : <RunStrip runs={automation.runs} />}
         {ended ?
           null :
-          (
-            <Button
-              variant="secondary"
-              size="xs"
-              aria-label={`${paused ? "Resume" : "Pause"} ${automation.name}`}
-              onClick={() => setPaused(!paused)}
-            >
-              <Icon name={paused ? "play" : "pause"} size={13} />
-              <TextMorph>{paused ? "Resume" : "Pause"}</TextMorph>
-            </Button>
-          )}
+          <PauseToggle name={automation.name} paused={paused} fails={pauseFails} onChange={setPaused} />}
       </div>
     </li>
   )

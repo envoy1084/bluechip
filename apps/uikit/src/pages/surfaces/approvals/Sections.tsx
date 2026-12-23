@@ -1,26 +1,24 @@
-// The approvals page's sections: the approval card, a trade's status, what its rules decided,
-// and your own trade from chat.
-import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
-import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
-import { PasskeyButton } from "@bluechip/ui/bluechip/passkey-button"
+// The approvals page's sections: the approval card, the list of them, a trade's status and what its rules decided.
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
-import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
-import { TradeApprovalCard } from "@bluechip/ui/bluechip/trade-approval-card"
-import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
-import { Button } from "@bluechip/ui/components/button"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
-import { faceId } from "../agents/faceId.ts"
-import { Decided } from "../agents/parts.tsx"
+import { useRetry } from "../agents/useRetry.ts"
 import { type ApprovalFlow, ApprovalRequest } from "./ApprovalRequest.tsx"
-import { INTENT_STATUS, KEEL_PLAN, NIMBUS_BUY } from "./examples.ts"
+import { INTENT_STATUS, KEEL_PLAN, NIMBUS_BUY, RIDGE_SWITCH, waitingText } from "./examples.ts"
 
 const FLOWS: ReadonlyArray<readonly [string, ApprovalFlow]> = [
   ["Waiting", "waiting"],
+  ["Preparing", "preparing"],
+  ["Declining", "declining"],
   ["Cancelled", "cancelled"],
   ["Changed", "failed"],
   ["No answer", "unknown"],
-  ["Filled", "filled"]
+  ["Sending", "sending"],
+  ["Filled", "filled"],
+  ["Declined", "declined"]
 ]
 
 export function ApprovalRequestSection() {
@@ -48,10 +46,93 @@ export function ApprovalRequestSection() {
                 <ApprovalRequest approval={KEEL_PLAN} />
               </InContext>
             )
+          },
+          {
+            label: "A switch",
+            render: () => (
+              <InContext className="max-w-[640px]">
+                <ApprovalRequest approval={RIDGE_SWITCH} />
+              </InContext>
+            )
           }
         ]}
       />
-      <UsageNote when="Copy" copy={["Title from the agent: “Nimbus wants to buy $150 of Nvidia”."]} />
+      <UsageNote
+        when="Copy"
+        copy={[
+          "Title from the agent: “Nimbus wants to buy $150.00 of Nvidia”.",
+          "A plan of buys and sales names only its stocks: “Keel wants to trade Tesla, Apple and Nvidia”."
+        ]}
+      />
+    </KitSection>
+  )
+}
+
+type ListState = "loading" | "error" | "empty" | "waiting"
+
+/** The approvals page's list in `state`; Try again loads it. */
+function ApprovalsList({ initial }: { readonly initial: ListState }) {
+  const [state, retry] = useRetry<ListState>(initial, "loading", "waiting")
+
+  if (state === "loading") {
+    return (
+      <div aria-busy className="grid gap-3">
+        <SkeletonBlock className="h-[228px] w-full rounded-lg" />
+      </div>
+    )
+  }
+  if (state === "error") return <LoadProblem what="your approvals" onRetry={retry} size="sm" />
+  if (state === "empty") {
+    return (
+      <IllustratedEmpty illustration="passkey" size={120} variant="outline" compact title="All clear">
+        When an agent's trade needs your approval, it shows up here.
+      </IllustratedEmpty>
+    )
+  }
+  return (
+    <div className="grid gap-3">
+      <p className="text-label text-g-600">{waitingText(2)}</p>
+      <ul className="grid gap-3">
+        {[NIMBUS_BUY, KEEL_PLAN].map((approval) => (
+          <li key={approval.agentId}>
+            <ApprovalRequest approval={approval} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export function ApprovalsListSection() {
+  return (
+    <KitSection
+      name="Approvals list"
+      purpose="Every agent's trade waiting for your Face ID, newest first."
+      source="@bluechip/ui/bluechip/illustrated-empty"
+      usedIn={["intents"]}
+    >
+      <StateSwitch
+        states={([
+          ["With approvals", "waiting"],
+          ["Loading", "loading"],
+          ["Couldn't load", "error"],
+          ["All clear", "empty"]
+        ] as const).map(([label, state]) => ({
+          label,
+          render: () => (
+            <InContext className="max-w-[640px]">
+              <ApprovalsList key={state} initial={state} />
+            </InContext>
+          )
+        }))}
+      />
+      <UsageNote
+        when="Copy"
+        copy={[
+          "The page's subtitle counts them once read: “2 trades wait for your approval”.",
+          "A approves and D declines the newest."
+        ]}
+      />
     </KitSection>
   )
 }
@@ -69,146 +150,5 @@ export function IntentStatusSection() {
       </InContext>
       <UsageNote when="Copy" copy={["Not decided in time: “Timed out”."]} />
     </KitSection>
-  )
-}
-
-export function DecisionLineSection() {
-  return (
-    <KitSection
-      name="Decision line"
-      purpose="What its rules decided, in a sentence."
-      source="@bluechip/ui/bluechip/waiting-note"
-      usedIn={["intents", "agents", "automations"]}
-    >
-      <StateSwitch
-        states={[
-          {
-            label: "Decided",
-            render: () => (
-              <InContext className="grid gap-2.5">
-                <Decided icon="check-circle" tone="gain">Within its rules, so it sends it itself.</Decided>
-                <Decided icon="face-id" tone="blue">Over its $100 limit, so it needs your approval.</Decided>
-                <Decided icon="stop-sign" tone="loss">Fair price: the pool is 1.4% from Chainlink's price.</Decided>
-              </InContext>
-            )
-          },
-          {
-            label: "Waiting",
-            render: () => (
-              <InContext className="grid max-w-[460px] gap-2.5">
-                <WaitingNote reason="cash" retryAt="14:35" />
-                <WaitingNote reason="prices" retryAt="14:30" />
-                <WaitingNote reason="dayEnding" retryAt="01:00" />
-              </InContext>
-            )
-          },
-          {
-            label: "Refused by the plan",
-            render: () => (
-              <InContext className="max-w-[460px]">
-                <LimitNotice
-                  title="No more agent trades today"
-                  resetsAt="01:00"
-                  action={<Button variant="secondary" size="xs">See your plan</Button>}
-                >
-                  You've used your plan's 20 agent trades today.
-                </LimitNotice>
-              </InContext>
-            )
-          }
-        ]}
-      />
-      <UsageNote
-        when="Props"
-        props={[["reason", "WaitingNote: cash, shares, chain, limit, approval, prices, gas, dayEnding."], [
-          "resetsAt",
-          "LimitNotice: when the plan's limit frees up."
-        ]]}
-        copy={["Beside a Blocked pill, name only the rule and why."]}
-      />
-    </KitSection>
-  )
-}
-
-export function TradeApprovalCardSection() {
-  return (
-    <KitSection
-      name="Trade approval card"
-      purpose="Your own trade from chat, ready for Face ID."
-      source="@bluechip/ui/bluechip/trade-approval-card"
-      usedIn={["assistant"]}
-    >
-      <StateSwitch
-        states={[
-          {
-            label: "Ready",
-            render: () => (
-              <InContext className="max-w-[480px]">
-                <ApprovalCard />
-              </InContext>
-            )
-          },
-          {
-            label: "Market closed",
-            render: () => (
-              <InContext className="max-w-[480px]">
-                <ApprovalCard
-                  warnings={["The market is closed, so prices are paused. It trades at the pool's price."]}
-                />
-              </InContext>
-            )
-          },
-          {
-            label: "First trade",
-            render: () => (
-              <InContext className="max-w-[480px]">
-                <ApprovalCard setsUpAccount />
-              </InContext>
-            )
-          },
-          {
-            label: "Didn't go",
-            render: () => (
-              <InContext className="max-w-[480px]">
-                <ApprovalCard problem="Your buy didn't go through. Nothing was bought." />
-              </InContext>
-            )
-          }
-        ]}
-      />
-      <UsageNote when="Copy" copy={["The button names the trade: “Buy with Face ID”."]} />
-    </KitSection>
-  )
-}
-
-function ApprovalCard({ warnings, setsUpAccount = false, problem = null }: {
-  readonly warnings?: ReadonlyArray<string>
-  readonly setsUpAccount?: boolean
-  readonly problem?: string | null
-}) {
-  return (
-    <TradeApprovalCard
-      title="Buy $50 of Apple"
-      detail="At the pool's price now, checked against Chainlink's"
-      preview={
-        <OrderPreview>
-          <OrderPreviewRow label="Buy">
-            <TickerChip symbol="AAPL" size="sm" />Apple
-          </OrderPreviewRow>
-          <OrderPreviewRow label="You pay">$50.00</OrderPreviewRow>
-          <OrderPreviewRow label="Price">$190.62 a share</OrderPreviewRow>
-          <OrderPreviewRow label="You get about">0.26 shares</OrderPreviewRow>
-          <OrderPreviewRow label="Fair price check">
-            <FairPriceCheck>Within 1%</FairPriceCheck>
-          </OrderPreviewRow>
-          <OrderPreviewRow label="At least, after 0.5% slippage">0.2610 shares</OrderPreviewRow>
-        </OrderPreview>
-      }
-      reason="Apple is under its target in your mix after Tuesday's sale."
-      {...(warnings === undefined ? {} : { warnings })}
-      setsUpAccount={setsUpAccount}
-      problem={problem}
-      action={<PasskeyButton doneLabel="Sent" onAuthenticate={faceId}>Buy with Face ID</PasskeyButton>}
-    />
   )
 }

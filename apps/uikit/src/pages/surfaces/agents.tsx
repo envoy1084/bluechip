@@ -1,14 +1,13 @@
 import { KitPage } from "../../kit/Page.tsx"
+import { AgentListSection } from "./agents/AgentList.tsx"
 import { AgentCardSection, AgentHeaderSection, AgentStatusSection } from "./agents/AgentSections.tsx"
 import { Erc8004Sections } from "./agents/Erc8004Sections.tsx"
 import { NameSections } from "./agents/NameSections.tsx"
 import { PublicSections } from "./agents/PublicSections.tsx"
 import {
-  AgentTradesSection,
   JournalSection,
   ResultsSection,
   RuleChangesSection,
-  TradesInLineSection,
   TradeWithAgentSection,
   UsageSection
 } from "./agents/TabSections.tsx"
@@ -16,6 +15,7 @@ import {
 export function AgentsPage() {
   return (
     <KitPage title="Agents" intro="An agent, what it does, and what it did.">
+      <AgentListSection />
       <AgentCardSection />
       <AgentStatusSection />
       <AgentHeaderSection />
@@ -23,11 +23,9 @@ export function AgentsPage() {
       <PublicSections />
       <Erc8004Sections />
       <TradeWithAgentSection />
-      <TradesInLineSection />
       <UsageSection />
       <JournalSection />
       <ResultsSection />
-      <AgentTradesSection />
       <RuleChangesSection />
     </KitPage>
   )

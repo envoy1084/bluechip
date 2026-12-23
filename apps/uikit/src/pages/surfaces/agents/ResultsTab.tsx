@@ -1,5 +1,5 @@
 // An agent's Results tab (`features/agents/components/detail/results/`): its profit, what it moved and what that cost,
-// how its rules decided, and a rebalancer's drift from its target mix.
+// how its rules decided, and a rebalancer's drift from its target mix (`AgentResults.tsx`, `ResultsPanels.tsx`).
 import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { PortfolioChart } from "@bluechip/ui/bluechip/portfolio-chart"
@@ -8,7 +8,7 @@ import { LineChart } from "@bluechip/ui/components/chart"
 import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { Illustration, type IllustrationName } from "@bluechip/ui/illustrations/illustration"
-import { PageSection } from "@bluechip/ui/layout/page-section"
+import { SectionHeader } from "@bluechip/ui/layout/section-header"
 import { cn } from "@bluechip/ui/lib/cn"
 import type { ReactNode } from "react"
 import type { ExampleAgent } from "./examples.ts"
@@ -85,30 +85,42 @@ export function ResultsTab({ agent, state: initial }: {
   const [state, retry] = useRetry(initial, "loading", "loaded")
 
   return (
-    <PageSection title="Results" description="Since it started, from the ledger." level="h3">
+    <section aria-labelledby={`results-${agent.id}`} className="grid content-start gap-3">
+      <SectionHeader
+        id={`results-${agent.id}`}
+        level="h3"
+        title="Results"
+        description="What it made or lost since it started, what it moved and what that cost, from the ledger."
+      />
       {state === "loading" ?
         (
           <div aria-busy className="grid gap-4">
-            <SkeletonBlock className="h-[320px] w-full rounded-lg" />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+              <SkeletonBlock className="h-[320px] w-full rounded-lg" />
+              <SkeletonBlock className="h-[320px] w-full rounded-lg" />
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              {["a", "b", "c"].map((key) => <SkeletonBlock key={key} className="h-[200px] w-full rounded-lg" />)}
+            </div>
           </div>
         ) :
         state === "error" ?
-        <LoadProblem what="its results" variant="card" onRetry={retry} /> :
+        <LoadProblem what="its results" onRetry={retry} /> :
         state === "empty" ?
         (
           <IllustratedEmpty illustration="chart" title="No results yet">
-            Once {agent.name} trades, its profit and costs show up here.
+            Once {agent.name} trades, its profit, what it bought and sold, and its costs show up here.
           </IllustratedEmpty>
         ) :
         <Loaded agent={agent} />}
-    </PageSection>
+    </section>
   )
 }
 
 function Loaded({ agent }: { readonly agent: ExampleAgent }) {
   return (
-    <div className="grid gap-4 @container">
-      <div className="grid gap-4 @[640px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <div className="grid gap-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <PortfolioChart
           title="Profit and loss"
           measure="profit"
@@ -149,7 +161,7 @@ function Loaded({ agent }: { readonly agent: ExampleAgent }) {
           </dl>
         </section>
       </div>
-      <div className="grid gap-4 @[640px]:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-3">
         <Panel illustration="coins" title="Money moved" sub="14 trades filled">
           <div className="grid gap-3">
             <ShareRow label="Bought" value="$1,312.50" share={1} tone="bg-blue" />
@@ -157,15 +169,16 @@ function Loaded({ agent }: { readonly agent: ExampleAgent }) {
           </div>
           <p className={FOOT}>$826.30 more put into stocks than taken out.</p>
         </Panel>
-        <Panel illustration="receipt" title="What it cost" sub="Pool fees and slippage">
-          <b className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">$4.96</b>
+        <Panel illustration="receipt" title="What it cost" sub="Pool fees, bluechip's fees and slippage">
+          <b className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">$9.46</b>
           <div className="grid gap-3">
-            <ShareRow label="Pool fees" value="$3.60" share={1} tone="bg-[#f5b400]" />
-            <ShareRow label="Slippage" value="$1.36" share={0.38} tone="bg-loss" />
+            <ShareRow label="Pool fees" value="$3.60" share={0.8} tone="bg-[#f5b400]" />
+            <ShareRow label="bluechip fees" value="$4.50" share={1} tone="bg-blue" />
+            <ShareRow label="Slippage" value="$1.36" share={0.3} tone="bg-loss" />
           </div>
-          <p className={FOOT}>0.28% of the $1,798.70 it traded.</p>
+          <p className={FOOT}>0.53% of the $1,798.70 it traded.</p>
         </Panel>
-        <Panel illustration="shield" title="Its policies" sub="17 trades checked onchain">
+        <Panel illustration="shield" title="Its rules" sub="17 trades checked onchain">
           <div className="flex items-baseline gap-2">
             <b className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">14</b>
             <span className="text-label-sm text-g-500">passed, 3 blocked</span>
@@ -192,7 +205,7 @@ function Loaded({ agent }: { readonly agent: ExampleAgent }) {
               illustration="target"
               title="Drift from its target mix"
               sub="It rebalances once the mix is 5% off"
-              className="@[640px]:col-span-3"
+              className="md:col-span-3"
             >
               <div className="flex items-baseline gap-2">
                 <b className="text-[26px] leading-none font-semibold tracking-[-0.03em] tabular-nums">2.4%</b>

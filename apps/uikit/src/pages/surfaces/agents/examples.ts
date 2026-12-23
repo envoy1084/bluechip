@@ -9,9 +9,9 @@ export interface ExampleAgent {
   readonly id: string
   readonly name: string
   readonly state: AgentState
-  /** "Rebalancer template, created 24 Aug, locked until 22 Feb". */
-  readonly summary: string
-  /** "Buys and sells", "Only rebalances". */
+  /** Its template's promise, under its name; a custom agent has none. */
+  readonly summary?: string
+  /** "Buys and sells", "Only buys", "Only sells". */
   readonly trades: string
   readonly stocks: ReadonlyArray<string>
   /** The one thing worth knowing now, on its card. */
@@ -27,7 +27,7 @@ const AGENTS: ReadonlyArray<ExampleAgent> = [
     id: "agt_nimbus",
     name: "Nimbus",
     state: "active",
-    summary: "Stock picker template, created 24 Aug, locked until 22 Feb",
+    summary: "Buys and sells a few stocks you pick.",
     trades: "Buys and sells",
     stocks: ["NVDA", "AAPL", "MSFT", "AMD"],
     glance: "$140 of $250 today",
@@ -37,8 +37,8 @@ const AGENTS: ReadonlyArray<ExampleAgent> = [
     id: "agt_keel",
     name: "Keel",
     state: "needs-approval",
-    summary: "Rebalancer template, created 2 Sept, locked until 1 Mar",
-    trades: "Only rebalances",
+    summary: "Keeps your target mix, trading only to bring you back to it.",
+    trades: "Buys and sells",
     stocks: ["NVDA", "AAPL", "TSLA"],
     glance: "1 trade waits for your approval",
     glanceTone: "attention",
@@ -48,7 +48,7 @@ const AGENTS: ReadonlyArray<ExampleAgent> = [
     id: "agt_monday",
     name: "Monday buyer",
     state: "stopped",
-    summary: "Weekly buyer template, created 9 Sept, locked until 8 Mar",
+    summary: "Buys the stocks you pick on a schedule.",
     trades: "Only buys",
     stocks: ["MSFT"],
     glance: "Starts again at 01:00, midnight UTC"
@@ -57,7 +57,7 @@ const AGENTS: ReadonlyArray<ExampleAgent> = [
     id: "agt_floor",
     name: "Floor",
     state: "paused",
-    summary: "Stop-loss guard template, created 30 Aug, locked until 26 Feb",
+    summary: "Only sells, to protect what you hold.",
     trades: "Only sells",
     stocks: ["TSLA"],
     glance: "Won't trade until you resume it"
@@ -66,7 +66,6 @@ const AGENTS: ReadonlyArray<ExampleAgent> = [
     id: "agt_ridge",
     name: "Ridge",
     state: "expired",
-    summary: "Custom, created 12 May, ran out on 10 Aug",
     trades: "Buys and sells",
     stocks: ["GOOGL", "AMZN", "META", "NFLX", "ORCL"],
     glance: "Ran out on 10 Aug"
@@ -75,7 +74,7 @@ const AGENTS: ReadonlyArray<ExampleAgent> = [
     id: "agt_draft",
     name: "Harbor",
     state: "unlocked",
-    summary: "Stock picker template, created 28 Nov",
+    summary: "Buys and sells a few stocks you pick.",
     trades: "Buys and sells",
     stocks: ["AAPL", "COIN"],
     glance: "Lock its rules with Face ID to start it"
@@ -100,6 +99,7 @@ export interface ExampleLimit {
   readonly limit: number | null
   /** What it reads after the number: "used of 12", "lost". */
   readonly of: string
+  /** Its pill when it has no cap; a capped limit's pill says how it stands. */
   readonly pill: { readonly label: string; readonly tone: StatusTone } | null
   readonly footer: string | ((used: number) => string)
   readonly format?: (value: number) => string
@@ -114,17 +114,17 @@ export const LIMITS: ReadonlyArray<ExampleLimit> = [
     used: 4,
     limit: 12,
     of: "used of 12",
-    pill: { label: "Plenty left", tone: "positive" },
+    pill: null,
     footer: (used) => used >= 12 ? "None left. Starts again at 01:00." : `${12 - used} left until 01:00.`
   },
   {
-    title: "Weekly slippage",
+    title: "Lost to prices this week",
     illustration: "receipt",
     used: 3.18,
     limit: null,
     of: "lost",
     pill: { label: "This week", tone: "neutral" },
-    footer: "Lost to prices over 7 days. It stops at 0.5% of your money.",
+    footer: "What it lost to prices over the last 7 days; it stops at $35.00.",
     format: dollars
   },
   {
@@ -133,7 +133,7 @@ export const LIMITS: ReadonlyArray<ExampleLimit> = [
     used: 0.0021,
     limit: 0.01,
     of: "used of 0.01 ETH",
-    pill: { label: "Plenty left", tone: "positive" },
+    pill: null,
     footer: "0.0079 ETH left until 01:00.",
     format: (value) => `${value} ETH`
   }
