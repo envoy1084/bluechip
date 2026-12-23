@@ -3,8 +3,8 @@ import type { ResearchCitation } from "@bluechip/ui/bluechip/research-card"
 import type { ToolCallState } from "@bluechip/ui/bluechip/tool-call-row"
 import type { IconName } from "@bluechip/ui/icons/icon"
 
-export const NIMBUS = { id: "agt_01JDX4N7NIMBUS", name: "Nimbus" } as const
-const ORBIT = { id: "agt_01JDX4P2ORBIT", name: "Orbit" } as const
+export const NIMBUS = { id: "agt_01JDX4N7NIMBUS", name: "Nimbus", status: "active" } as const
+const ORBIT = { id: "agt_01JDX4P2ORBIT", name: "Orbit", status: "paused" } as const
 export const AGENTS = [NIMBUS, ORBIT] as const
 
 export const QUESTION = "How did Nvidia do today, and should Nimbus buy more before earnings?"
@@ -49,14 +49,14 @@ export const CITATIONS: ReadonlyArray<ResearchCitation> = [
   }
 ]
 
-/** The chat notices, one per way an answer stops early (`ERROR_LOOK` in the web). */
+/** The chat notices, one per way an answer stops early (`ERROR_LOOK` in the web), worded as the server sends them. */
 export const NOTICES: ReadonlyArray<{
   readonly label: string
   readonly icon: IconName
   readonly quiet: boolean
   readonly message: string
 }> = [
-  { label: "Cancelled", icon: "stop", quiet: true, message: "You stopped this answer." },
+  { label: "Cancelled", icon: "stop", quiet: true, message: "Stopped." },
   {
     label: "Interrupted",
     icon: "bolt-off",
@@ -67,13 +67,14 @@ export const NOTICES: ReadonlyArray<{
     label: "Budget",
     icon: "warning",
     quiet: false,
-    message: "You've used today's assistant budget. It resets at midnight."
+    message: "You've used today's assistant budget, so I'll stop here. It resets at midnight UTC; " +
+      "everything else in bluechip still works."
   },
   {
     label: "Too many steps",
     icon: "warning",
     quiet: false,
-    message: "That took too many steps for one answer. Ask a smaller part of it."
+    message: "That took more steps than I'm allowed in one go. Tell me what to do next and I'll carry on."
   },
   {
     label: "Unavailable",

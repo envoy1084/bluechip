@@ -1,3 +1,4 @@
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button } from "@bluechip/ui/components/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyTitle } from "@bluechip/ui/components/empty"
 import { Icon } from "@bluechip/ui/icons/icon"
@@ -112,17 +113,15 @@ export function NothingYetSection() {
             label: "Didn't load",
             render: () => (
               <InContext frame="phone">
-                <Empty size="sm">
-                  <EmptyDescription>
-                    We couldn't load your agents. Check your connection and try again. Your money is safe, only this
-                    view didn't load.
-                  </EmptyDescription>
-                  <EmptyContent>
-                    <Button variant="secondary" size="sm">
-                      <Icon name="refresh" size={14} />Try again
-                    </Button>
-                  </EmptyContent>
-                </Empty>
+                <LoadProblem what="your agents" onRetry={() => undefined} />
+              </InContext>
+            )
+          },
+          {
+            label: "Money didn't load",
+            render: () => (
+              <InContext frame="phone">
+                <LoadProblem what="your portfolio" onRetry={() => undefined} safe />
               </InContext>
             )
           }
@@ -132,7 +131,8 @@ export function NothingYetSection() {
         when="What will appear, and how to start."
         props={[
           ["Illustration", "Halftone, 110 to 160 px, animated (still under reduced motion)."],
-          ["Empty size", "md on a page, sm in a panel or a popover."]
+          ["Empty size", "md on a page, sm in a panel or a popover."],
+          ["LoadProblem", "What didn't load, with Try again; safe on a view about money."]
         ]}
         copy={[
           "The title says what isn't here yet (“No agents yet”), the line what will be and how.",

@@ -1,10 +1,11 @@
-// The cards bluechip applies when you confirm them, no Face ID needed: an automation drafted from your words, pausing
-// one, saving a template and keeping a memory (`ConfirmCards`, `AutomationCards` in the web).
+// The cards bluechip applies when you confirm them, no Face ID needed: an automation drafted or changed from your
+// words, pausing or resuming one, saving a template and keeping a memory (`ConfirmCards`, `AutomationCards` in the web).
 import {
   ChatCard,
   ChatCardAnswer,
   ChatCardHeadline,
   ChatCardNote,
+  ChatCardProblem,
   type ChatCardStatus
 } from "@bluechip/ui/bluechip/chat-card"
 import { MemoryCard } from "@bluechip/ui/bluechip/memory-card"
@@ -33,36 +34,59 @@ const SEE_IT = (
   </ButtonLink>
 )
 
-/** A card you answer: confirming takes a moment, then it's applied; Not now leaves it as it was. */
-function useAnswer(initial: ChatCardStatus) {
+const PROBLEM = "We couldn't reach bluechip just now. Nothing changed, so try again."
+
+/** A card you answer: confirming takes a moment, then it's applied; Not now leaves it as it was. `failing` refuses. */
+function useAnswer(initial: ChatCardStatus, failing = false) {
   const [status, setStatus] = useState<ChatCardStatus>(initial)
   const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   const answer = (to: "confirm" | "dismiss") => {
     setBusy(to)
+    setProblem(null)
     setTimeout(() => {
       setBusy(null)
-      setStatus(to === "confirm" ? "applied" : "dismissed")
+      if (failing) setProblem(PROBLEM)
+      else setStatus(to === "confirm" ? "applied" : "dismissed")
     }, 700)
   }
-  return { status, busy, confirm: () => answer("confirm"), dismiss: () => answer("dismiss") }
+  return { status, busy, problem, confirm: () => answer("confirm"), dismiss: () => answer("dismiss") }
 }
 
-function AutomationCard({ initial }: { readonly initial: ChatCardStatus }) {
-  const { status, busy, confirm, dismiss } = useAnswer(initial)
+function AutomationCard({ initial, change = false, failing = false }: {
+  readonly initial: ChatCardStatus
+  readonly change?: boolean
+  readonly failing?: boolean
+}) {
+  const { status, busy, problem, confirm, dismiss } = useAnswer(initial, failing)
   const state = STATE[status]
 
   return (
     <ChatCard
-      tag="New automation"
+      tag={change ? "Automation change" : "New automation"}
       icon="zap"
       state={state.label}
       tone={state.tone}
       footer={status === "pending" ?
-        <ChatCardAnswer busy={busy} confirmLabel="Save automation" onConfirm={confirm} onDismiss={dismiss} /> :
+        (
+          <ChatCardAnswer
+            busy={busy}
+            confirmLabel={change ? "Save changes" : "Save automation"}
+            onConfirm={confirm}
+            onDismiss={dismiss}
+          />
+        ) :
         undefined}
     >
       {status === "applied" ?
-        <Outcome tone="success" title="Buy the dip is on" description={SENTENCE} actions={SEE_IT} /> :
+        (
+          <Outcome
+            tone="success"
+            title={change ? "Buy the dip is changed" : "Buy the dip is on"}
+            description={SENTENCE}
+            actions={SEE_IT}
+          />
+        ) :
         (
           <>
             <ChatCardHeadline title="Buy the dip" />
@@ -70,39 +94,37 @@ function AutomationCard({ initial }: { readonly initial: ChatCardStatus }) {
             <ChatCardNote icon="clock">At most once every 4 hours, up to 3 times, until 26 Dec 2026.</ChatCardNote>
           </>
         )}
+      <ChatCardProblem>{problem}</ChatCardProblem>
     </ChatCard>
   )
 }
 
-function PauseAutomationCard() {
+function AutomationControlCard({ resume = false }: { readonly resume?: boolean }) {
   const { status, busy, confirm, dismiss } = useAnswer("pending")
   const state = STATE[status]
+  const ask = resume ? "Resume Buy the dip" : "Pause Buy the dip"
+  const detail = resume ? "It runs again from now." : "It stops running until you resume it. Nothing is sold."
 
   return (
     <ChatCard
-      tag="Pause"
-      icon="pause"
+      tag={resume ? "Resume" : "Pause"}
+      icon={resume ? "play" : "pause"}
       state={state.label}
       tone={state.tone}
       footer={status === "pending" ?
-        <ChatCardAnswer busy={busy} confirmLabel="Pause Buy the dip" onConfirm={confirm} onDismiss={dismiss} /> :
+        <ChatCardAnswer busy={busy} confirmLabel={ask} onConfirm={confirm} onDismiss={dismiss} /> :
         undefined}
     >
       {status === "applied" ?
         (
           <Outcome
             tone="success"
-            title="Buy the dip is paused"
-            description="It won't run until you resume it."
+            title={resume ? "Buy the dip is running again" : "Buy the dip is paused"}
+            description={resume ? "It runs again from now." : "It won't run until you resume it."}
             actions={SEE_IT}
           />
         ) :
-        (
-          <ChatCardHeadline
-            title="Pause Buy the dip"
-            detail={status === "dismissed" ? undefined : "It stops running until you resume it. Nothing is sold."}
-          />
-        )}
+        <ChatCardHeadline title={ask} detail={status === "dismissed" ? undefined : detail} />}
     </ChatCard>
   )
 }
@@ -161,8 +183,11 @@ export function ConfirmCardSections() {
         <StateSwitch
           states={[
             { label: "New automation", render: () => <AutomationCard initial="pending" /> },
+            { label: "Automation change", render: () => <AutomationCard initial="pending" change /> },
+            { label: "Saving fails", render: () => <AutomationCard initial="pending" failing /> },
             { label: "Ran out", render: () => <AutomationCard initial="expired" /> },
-            { label: "Pause automation", render: () => <PauseAutomationCard /> },
+            { label: "Pause automation", render: () => <AutomationControlCard /> },
+            { label: "Resume automation", render: () => <AutomationControlCard resume /> },
             { label: "Save template", render: () => <SaveTemplate /> },
             { label: "Keep a memory?", render: () => <Memory action="confirm" /> },
             { label: "Remembered", render: () => <Memory action="saved" /> },
@@ -175,9 +200,14 @@ export function ConfirmCardSections() {
         props={[
           ["tag, icon", "What kind of card: New automation, Pause, Resume."],
           ["state, tone", "Waiting for you, Done, Dismissed, or Ran out (unanswered for 7 days)."],
-          ["footer", "ChatCardAnswer while it waits, nothing once answered."]
+          ["footer", "ChatCardAnswer while it waits, nothing once answered."],
+          ["ChatCardProblem", "Under the card when confirming didn't reach bluechip."]
         ]}
-        copy={["The action names the thing: Save automation, Pause Buy the dip.", "Not now leaves it as it was."]}
+        copy={[
+          "The action names the thing: Save automation, Save changes, Pause Buy the dip.",
+          "Not now leaves it as it was.",
+          "A failure says nothing changed."
+        ]}
       />
     </KitSection>
   )

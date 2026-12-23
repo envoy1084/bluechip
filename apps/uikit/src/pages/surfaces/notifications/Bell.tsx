@@ -12,12 +12,16 @@ import { ACTION_LABELS, DAYS, type NotificationAction, type NotificationExample 
 
 export type CenterState = "list" | "caughtUp" | "nothing" | "loading" | "failed"
 
-/** What a notification still lets you do right here: Review, Pause all agents, Cancel recovery. */
+/**
+ * What a notification still lets you do right here: Review, Pause all agents, Cancel recovery. The kit's Cancel
+ * recovery fails once, to show Try again.
+ */
 function NotificationActions({ actions }: { readonly actions: ReadonlyArray<NotificationAction> }) {
-  const [state, setState] = useState<Partial<Record<NotificationAction, "busy" | "done">>>({})
+  const [state, setState] = useState<Partial<Record<NotificationAction, "busy" | "done" | "failed">>>({})
   const run = (action: NotificationAction) => {
+    const failsFirst = action === "cancelRecovery" && state[action] === undefined
     setState((current) => ({ ...current, [action]: "busy" }))
-    setTimeout(() => setState((current) => ({ ...current, [action]: "done" })), 700)
+    setTimeout(() => setState((current) => ({ ...current, [action]: failsFirst ? "failed" : "done" })), 700)
   }
 
   return (
@@ -32,7 +36,11 @@ function NotificationActions({ actions }: { readonly actions: ReadonlyArray<Noti
           onClick={() => run(action)}
         >
           <Icon name={state[action] === "done" ? "check" : ACTION_LABELS[action].icon} size={12} />
-          {state[action] === "done" ? ACTION_LABELS[action].done : ACTION_LABELS[action].idle}
+          {state[action] === "done" ?
+            ACTION_LABELS[action].done :
+            state[action] === "failed" ?
+            "Try again" :
+            ACTION_LABELS[action].idle}
         </Button>
       ))}
     </div>
@@ -121,7 +129,7 @@ function CenterList({ state, unread, onOpen }: {
   if (state === "nothing") {
     return (
       <IllustratedEmpty illustration="bell" size={88} variant="plain" compact title="Nothing yet">
-        Trades, approvals and account safety show up here.
+        Trades, approvals, your agents' news and account safety show up here.
       </IllustratedEmpty>
     )
   }
@@ -196,12 +204,12 @@ export function NotificationBell({ count = 3, state = "list" }: {
         {count === 0 ?
           null :
           (
-            <span className="absolute -top-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-blue px-[5px] text-caption-sm font-semibold text-white tabular-nums ring-2 ring-canvas">
+            <span className="absolute -top-1 left-[calc(50%+2px)] grid h-[18px] min-w-[18px] place-items-center rounded-full bg-blue px-[5px] text-caption-sm font-semibold text-white tabular-nums ring-2 ring-canvas">
               {count > 99 ? "99+" : count}
             </span>
           )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(400px,calc(100vw-32px))] gap-0 overflow-hidden p-0">
+      <PopoverContent align="end" className="w-[400px] gap-0 overflow-hidden p-0">
         <NotificationCenter state={count === 0 && state === "list" ? "caughtUp" : state} title="popover" />
       </PopoverContent>
     </Popover>

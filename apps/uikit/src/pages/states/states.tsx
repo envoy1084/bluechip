@@ -1,7 +1,7 @@
 import { KitPage } from "../../kit/Page.tsx"
 import { NothingYetSection } from "./states/empty.tsx"
 import { AgentTradeSection, OutcomeSection } from "./states/outcomes.tsx"
-import { AutomationRunSection, MarketClosedSection } from "./states/waits.tsx"
+import { AutomationRunSection, MarketClosedSection, WaitingNoteSection } from "./states/waits.tsx"
 
 export function StatesPage() {
   return (
@@ -11,6 +11,7 @@ export function StatesPage() {
     >
       <OutcomeSection />
       <AgentTradeSection />
+      <WaitingNoteSection />
       <MarketClosedSection />
       <AutomationRunSection />
       <NothingYetSection />

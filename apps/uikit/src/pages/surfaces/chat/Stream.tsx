@@ -46,7 +46,7 @@ export function StreamedAnswer({ text, stopped = false, toolCalls, attachments, 
         toolCalls={toolCalls}
         {...(done ? { attachments } : {})}
       />
-      {stopped && !done ? <ChatNotice icon="stop" quiet>You stopped this answer.</ChatNotice> : null}
+      {stopped && !done ? <ChatNotice icon="stop" quiet>Stopped.</ChatNotice> : null}
     </div>
   )
 }

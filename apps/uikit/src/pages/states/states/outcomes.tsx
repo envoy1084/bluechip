@@ -1,7 +1,10 @@
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { Outcome, OutcomeLink, OutcomeMark, type OutcomeTone } from "@bluechip/ui/bluechip/outcome"
 import { StatusPill, type StatusTone } from "@bluechip/ui/bluechip/status-pill"
+import { WaitingNote } from "@bluechip/ui/bluechip/waiting-note"
 import { Button } from "@bluechip/ui/components/button"
+import { Spinner } from "@bluechip/ui/components/spinner"
 import { Icon, type IconName } from "@bluechip/ui/icons/icon"
 import { cn } from "@bluechip/ui/lib/cn"
 import { ButterflyAssemble } from "@bluechip/ui/motion/butterfly-assemble"
@@ -43,7 +46,7 @@ function LiveOutcome() {
           <Outcome
             tone={stage === "pending" ? "pending" : "success"}
             title={stage === "pending" ? "Buying $50.00 of Apple" : "Bought $50.00 of Apple"}
-            description={stage === "pending" ? "Confirming on Base, usually a few seconds." : "It's in your portfolio."}
+            {...(stage === "pending" ? { description: "Confirming on Base, usually a few seconds." } : {})}
             actions={stage === "filled" ?
               <Button variant="secondary" className="w-full" onClick={() => setStage("ready")}>Buy more Apple</Button> :
               undefined}
@@ -83,7 +86,6 @@ export function OutcomeSection() {
                 <Outcome
                   tone="success"
                   title="Bought $50.00 of Apple"
-                  description="It's in your portfolio."
                   actions={<Button variant="secondary" className="w-full">Buy more Apple</Button>}
                 >
                   <OrderPreview>
@@ -105,19 +107,6 @@ export function OutcomeSection() {
                   title="Your buy didn't go through"
                   description="Base turned it down. You can try again in a moment."
                   actions={<Button className="w-full">Try again</Button>}
-                />
-              </Card>
-            )
-          },
-          {
-            label: "Declined",
-            render: () => (
-              <Card>
-                <Outcome
-                  tone="neutral"
-                  title="Declined"
-                  description="You declined it. Nothing was bought. Your cash is where it was."
-                  actions={<Button variant="secondary" className="w-full">Done</Button>}
                 />
               </Card>
             )
@@ -176,12 +165,13 @@ export function OutcomeSection() {
       <UsageNote
         when="Once sent, in the place it was sent from."
         props={[
-          ["tone", "pending, success, failure, neutral."],
+          ["tone", "pending, success or failure; neutral for an end that's neither."],
           ["size", "card (a 40 px mark) or page (56 px, with media like the agent's butterfly)."],
           ["actions, children", "The next step; the receipt and a BaseScan link under the words."]
         ]}
         copy={[
           "Title: what it does, then what it did: “Buying $50.00 of Apple”, “Bought $50.00 of Apple”.",
+          "A fill needs no line under its title: the receipt says what it got.",
           "A failure says Base turned it down, then offers Try again."
         ]}
       />
@@ -189,58 +179,103 @@ export function OutcomeSection() {
   )
 }
 
-interface AgentTrade {
-  readonly label: string
-  readonly status: string
-  readonly tone: StatusTone
-  readonly icon: IconName
-  readonly line: string
-  readonly lineTone: string
-  readonly after?: string
+type AgentTrade =
+  | { readonly label: string; readonly status: keyof typeof STATUS; readonly note: ReactNode; readonly cancel?: true }
+  | { readonly label: string; readonly status: keyof typeof STATUS; readonly quiet: string }
+
+// `INTENT_STATUS`'s words and tones for the statuses shown here.
+const STATUS = {
+  deciding: { label: "Checking", tone: "pending" },
+  waiting: { label: "Waiting", tone: "attention" },
+  needsApproval: { label: "Needs your approval", tone: "pending" },
+  blocked: { label: "Blocked", tone: "negative" },
+  declined: { label: "Declined", tone: "neutral" },
+  expired: { label: "Timed out", tone: "neutral" },
+  cancelled: { label: "Cancelled", tone: "neutral" }
+} as const satisfies Record<string, { readonly label: string; readonly tone: StatusTone }>
+
+function Line({ icon, tone, children }: { readonly icon: IconName; readonly tone: string; readonly children: string }) {
+  return (
+    <span className={cn("flex items-start gap-1.5 text-label-sm font-[550]", tone)}>
+      <Icon name={icon} size={14} className="mt-px shrink-0" />
+      <span>{children}</span>
+    </span>
+  )
 }
 
 const AGENT_TRADES: ReadonlyArray<AgentTrade> = [
   {
-    label: "Blocked by a limit",
-    status: "Blocked",
-    tone: "negative",
-    icon: "stop-sign",
-    line: "Blocked by Max in one stock: Nvidia would be 31% of your portfolio, over its 25%.",
-    lineTone: "text-loss",
-    after: "Nothing was bought. Your cash is where it was."
+    label: "Checking",
+    status: "deciding",
+    note: (
+      <p className="flex items-center gap-2 text-label-sm text-g-600">
+        <Spinner size={14} />Checking it against the agent's rules…
+      </p>
+    ),
+    cancel: true
+  },
+  {
+    label: "Blocked by a rule",
+    status: "blocked",
+    note: (
+      <Line icon="stop-sign" tone="text-loss">
+        Blocked by Max in one stock. It would put over 30% of your money in Nvidia.
+      </Line>
+    )
   },
   {
     label: "Waiting",
-    status: "Waiting",
-    tone: "attention",
-    icon: "clock",
-    line: "Waiting: markets are closed, and it waits for them to open. It tries again at 14:30.",
-    lineTone: "text-warn"
+    status: "waiting",
+    note: <WaitingNote reason="prices" retryAt="14:30" detail="Markets are closed, and it waits for them to open." />,
+    cancel: true
+  },
+  {
+    label: "Over a plan limit",
+    status: "blocked",
+    note: (
+      <LimitNotice
+        title="No more agent trades today"
+        resetsAt="01:00"
+        action={<Button variant="secondary" size="sm">See your plan</Button>}
+      >
+        Your plan's limit of 500 agent trades a day is reached.
+      </LimitNotice>
+    )
+  },
+  {
+    label: "Switched off",
+    status: "blocked",
+    note: (
+      <Line icon="pause" tone="text-warn">
+        Not sent: bluechip has paused trading for now. Base is upgrading its network.
+      </Line>
+    )
   },
   {
     label: "Needs you",
-    status: "Needs your approval",
-    tone: "pending",
-    icon: "face-id",
-    line: "Over its $100 limit, so it needs your approval.",
-    lineTone: "text-blue"
+    status: "needsApproval",
+    note: (
+      <div className="grid gap-3">
+        <Line icon="face-id" tone="text-blue">Over its $100 limit, so it needs your approval.</Line>
+        <div className="grid gap-2">
+          <Button size="lg">
+            <Icon name="face-id" size={18} />Approve with Face ID
+          </Button>
+          <Button variant="ghost">Decline</Button>
+        </div>
+      </div>
+    )
   },
-  {
-    label: "Timed out",
-    status: "Timed out",
-    tone: "neutral",
-    icon: "hourglass",
-    line: "It ran out before it was sent.",
-    lineTone: "text-g-600",
-    after: "Nothing was bought. Your cash is where it was."
-  }
+  { label: "Declined", status: "declined", quiet: "You declined it." },
+  { label: "Timed out", status: "expired", quiet: "It ran out before it was sent." },
+  { label: "Cancelled", status: "cancelled", quiet: "You cancelled it." }
 ]
 
 export function AgentTradeSection() {
   return (
     <KitSection
       name="Agent trade"
-      purpose="Blocked, waiting or asking you."
+      purpose="A trade you asked an agent for, before it's sent: checking, blocked, waiting, asking you, or ended unsent."
       source="@bluechip/ui/bluechip/status-pill"
       usedIn={["intents", "assistant", "approvals"]}
     >
@@ -252,30 +287,17 @@ export function AgentTradeSection() {
               <div className="grid gap-3 rounded-lg bg-white p-4 shadow-e2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <b className="text-[15px] font-semibold tracking-[-0.01em]">Buy $150.00 of Nvidia</b>
-                  <StatusPill tone={trade.tone}>{trade.status}</StatusPill>
+                  <StatusPill tone={STATUS[trade.status].tone}>{STATUS[trade.status].label}</StatusPill>
                 </div>
-                <span className={cn("flex items-start gap-1.5 text-label-sm font-[550]", trade.lineTone)}>
-                  <Icon name={trade.icon} size={14} className="mt-px shrink-0" />
-                  <span>{trade.line}</span>
-                </span>
-                {trade.after === undefined ?
-                  null :
+                {"quiet" in trade ?
                   (
                     <p className="inline-flex items-center gap-1.5 text-label-sm text-g-600">
                       <Icon name="shield" size={14} />
-                      {trade.after}
+                      {trade.quiet}
                     </p>
-                  )}
-                {trade.status === "Needs your approval" ?
-                  (
-                    <div className="grid gap-2">
-                      <Button size="lg">
-                        <Icon name="face-id" size={18} />Approve with Face ID
-                      </Button>
-                      <Button variant="ghost">Decline</Button>
-                    </div>
                   ) :
-                  trade.status === "Waiting" ?
+                  trade.note}
+                {"cancel" in trade ?
                   (
                     <div className="flex justify-end">
                       <Button variant="secondary" size="sm">Cancel trade</Button>
@@ -292,13 +314,13 @@ export function AgentTradeSection() {
         props={[
           ["StatusPill", "The trade's status in the words and tone of INTENT_STATUS."],
           [
-            "The decision line",
-            "The limit's decision with its icon: check-circle passes, face-id asks, stop-sign blocks, clock waits."
+            "The decision",
+            "A wait as a WaitingNote, a plan's limit as a LimitNotice, anything else as its decision line."
           ]
         ]}
         copy={[
-          "A block names the limit by its title and says why: “Blocked by Max in one stock: …”.",
-          "A wait says why and when it tries again."
+          "A block names the rule by its title and says why: Blocked by Max in one stock. …",
+          "A trade that ended unsent says only how: You declined it."
         ]}
       />
     </KitSection>

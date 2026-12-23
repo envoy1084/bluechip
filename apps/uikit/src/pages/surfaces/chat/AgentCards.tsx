@@ -84,13 +84,26 @@ const GLANCE = (
   />
 )
 
+/** Where a signed agent card stands: Base taking it for a moment, then landed. */
+type Signed = "waiting" | "confirming" | "landed"
+
+/** Face ID, then a few seconds on Base, then landed, as the card follows the agent live. */
+function useSigned() {
+  const [signed, setSigned] = useState<Signed>("waiting")
+  const approve = async () => {
+    await faceId()
+    setSigned("confirming")
+    setTimeout(() => setSigned("landed"), 1800)
+  }
+  return { signed, approve }
+}
+
+const CONFIRMING = "Confirming on Base, usually a few seconds."
+
 /** A drafted agent; Lock with Face ID turns it into the live agent. */
 function DraftAgent() {
-  const [landed, setLanded] = useState(false)
-  const lock = async () => {
-    await faceId()
-    setLanded(true)
-  }
+  const { signed, approve: lock } = useSigned()
+  const landed = signed !== "waiting"
 
   return (
     <AgentDraftCard
@@ -102,24 +115,20 @@ function DraftAgent() {
       never={PICKER_RULES.never}
       glance={GLANCE}
       worstCase={<WorstCaseCard tone="quiet">{WORST_CASE}</WorstCaseCard>}
-      state={landed ? "Active" : "Draft"}
-      tone={landed ? "done" : "waiting"}
+      state={signed === "landed" ? "Active" : signed === "confirming" ? "Locking" : "Draft"}
+      tone={signed === "landed" ? "done" : signed === "confirming" ? "quiet" : "waiting"}
       automations={landed ? undefined : <DraftAutomations />}
       footer={landed ? OPEN_AGENT : (
         <>
           <ButtonLink variant="ghost" render={<ExampleLink />}>Customize</ButtonLink>
-          <PasskeyButton doneLabel="Sent" onAuthenticate={lock}>Lock with Face ID</PasskeyButton>
+          <PasskeyButton doneLabel="Sent" errorMessage={null} onAuthenticate={lock}>Lock with Face ID</PasskeyButton>
         </>
       )}
     >
-      {landed ?
-        (
-          <Outcome
-            tone="success"
-            title="Nimbus is live"
-            description="Its rules are locked onchain. It trades inside them from now on."
-          />
-        ) :
+      {signed === "landed" ?
+        <Outcome tone="success" title="Nimbus is live" description="It trades inside its rules." /> :
+        signed === "confirming" ?
+        <Outcome tone="pending" title="Locking Nimbus's rules" description={CONFIRMING} /> :
         undefined}
     </AgentDraftCard>
   )
@@ -141,15 +150,12 @@ const CHANGES: ReadonlyArray<PolicyRuleChange> = [
 
 /** A change to an agent's rules; approving it with Face ID puts the new rules in force. */
 function PolicyChange({ action }: { readonly action: "update" | "renew" | "remove" }) {
-  const [done, setDone] = useState(false)
-  const approve = async () => {
-    await faceId()
-    setDone(true)
-  }
+  const { signed, approve } = useSigned()
   const button = { update: "Approve with Face ID", renew: "Renew with Face ID", remove: "Remove with Face ID" }[action]
-  const outcome = {
-    update: ["Nimbus's new rules are in force", "It trades inside them from now on."],
-    renew: ["Nimbus runs for 90 more days", "Same rules, new key."],
+  const doing = { update: "Changing Nimbus's rules", renew: "Renewing Nimbus", remove: "Removing Nimbus" }[action]
+  const landed = {
+    update: ["Nimbus's new rules are locked", "It trades inside its rules."],
+    renew: ["Nimbus is renewed", "It trades inside its rules."],
     remove: ["Nimbus is removed", "Your stocks and cash stay in your account."]
   }[action]
 
@@ -158,26 +164,59 @@ function PolicyChange({ action }: { readonly action: "update" | "renew" | "remov
       action={action}
       seed={NIMBUS.id}
       name={NIMBUS.name}
-      note={done ?
+      note={signed !== "waiting" ?
         "Nothing to approve here now." :
         action === "update" ?
         "Its new rules are locked onchain once you approve." :
         action === "renew" ?
-        "Nimbus ran out. Renewing locks the same rules with a new key for 90 more days." :
+        "Nimbus ran out. Renewing locks the same rules for 90 more days." :
         "It stops for good. Your stocks and cash stay in your account."}
       {...(action === "update" ? { changes: CHANGES, looser: true } : {})}
       {...(action === "remove" ? {} : { glance: GLANCE, can: PICKER_RULES.can, never: PICKER_RULES.never })}
-      state={done ? (action === "remove" ? "Removed" : "Active") : "Waiting for Face ID"}
-      tone={done ? "done" : "waiting"}
-      footer={done ? OPEN_AGENT : <PasskeyButton doneLabel="Sent" onAuthenticate={approve}>{button}</PasskeyButton>}
+      state={signed === "waiting" ?
+        "Waiting for Face ID" :
+        signed === "confirming" ?
+        (action === "remove" ? "Removing" : "Updating") :
+        action === "remove" ?
+        "Removed" :
+        "Active"}
+      tone={signed === "waiting" ? "waiting" : signed === "landed" ? "done" : "quiet"}
+      footer={signed === "waiting" ?
+        <PasskeyButton doneLabel="Sent" errorMessage={null} onAuthenticate={approve}>{button}</PasskeyButton> :
+        OPEN_AGENT}
     >
-      {done ? <Outcome tone="success" title={outcome[0]} description={outcome[1]} /> : undefined}
+      {signed === "landed" ?
+        <Outcome tone="success" title={landed[0]} description={landed[1]} /> :
+        signed === "confirming" ?
+        <Outcome tone="pending" title={doing} description={CONFIRMING} /> :
+        undefined}
     </PolicyChangeCard>
   )
 }
 
-/** Pausing an agent (or removing a draft) from chat: confirm and it's done in place. */
-function AgentControlCard({ action }: { readonly action: "pause" | "remove" }) {
+/** A draft's removal: it needs no Face ID, so the card only says it happened. */
+function DraftRemoved() {
+  return (
+    <PolicyChangeCard
+      action="remove"
+      seed={NIMBUS.id}
+      name={NIMBUS.name}
+      note=""
+      state="Done"
+      tone="done"
+      footer={undefined}
+    >
+      <Outcome
+        tone="success"
+        title="Nimbus is removed"
+        description="It was a draft, so it was removed right away. Nothing was onchain."
+      />
+    </PolicyChangeCard>
+  )
+}
+
+/** Pausing or resuming an agent, pausing every agent, or removing a draft, from chat: confirm and it's done in place. */
+function AgentControlCard({ action }: { readonly action: "pause" | "resume" | "pauseAll" | "remove" }) {
   const [status, setStatus] = useState<ChatCardStatus>("pending")
   const [busy, setBusy] = useState<"confirm" | "dismiss" | null>(null)
   const answer = (to: "confirm" | "dismiss") => {
@@ -225,7 +264,10 @@ export function AgentCardSections() {
             { label: "Change", render: () => <PolicyChange action="update" /> },
             { label: "Renew", render: () => <PolicyChange action="renew" /> },
             { label: "Remove", render: () => <PolicyChange action="remove" /> },
+            { label: "Draft removed", render: () => <DraftRemoved /> },
             { label: "Pause", render: () => <AgentControlCard action="pause" /> },
+            { label: "Resume", render: () => <AgentControlCard action="resume" /> },
+            { label: "Pause every agent", render: () => <AgentControlCard action="pauseAll" /> },
             { label: "Remove a draft", render: () => <AgentControlCard action="remove" /> }
           ]}
         />
@@ -235,9 +277,15 @@ export function AgentCardSections() {
         props={[
           ["glance", "AgentCard layout=\"glance\": its stocks, direction and numbers."],
           ["changes, looser", "Each rule that moved; looser warns it gets more room."],
-          ["layout=\"control\"", "Pause, resume or remove a draft, confirmed in place without Face ID."]
+          [
+            "layout=\"control\"",
+            "Pause, resume, pause every agent or remove a draft, confirmed in place without Face ID."
+          ]
         ]}
-        copy={["Never lines start with what it never does: Never send money out of your account."]}
+        copy={[
+          "Never lines start with what it never does: Never send money out of your account.",
+          "Once signed the card follows the agent: Confirming on Base, usually a few seconds, then what landed."
+        ]}
       />
     </KitSection>
   )

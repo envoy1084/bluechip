@@ -1,83 +1,104 @@
-// Example: the three plans side by side, as the pricing page and your plan page show them, by the month or the year.
+// Example: the three plans side by side, as the pricing page shows them (`PricingPlans` in the web's landing feature),
+// by the month or the year. Prices, fees and what each includes follow the plans' catalog.
 import { PlanOption } from "@bluechip/ui/bluechip/plan-option"
 import { Button } from "@bluechip/ui/components/button"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
-import type { ReactNode } from "react"
 import { useState } from "react"
-
-export type PlanOptionsState = "pricing" | "yours" | "loading"
 
 const PLANS = [
   {
     name: "Free",
-    pitch: "Try agents and automations with real money.",
+    pitch: "Try agents and automations with real money, at bluechip's standard fee.",
     month: null,
     year: null,
     feeRate: "0.30%",
-    includes: ["2 agents", "5 active automations", "$1.00 of sponsored gas a month"]
+    includes: [
+      "2 agents",
+      "5 active automations, every hour at most",
+      "$1.00 of sponsored gas a month",
+      "The assistant on its quick model"
+    ]
   },
   {
     name: "Plus",
-    pitch: "For a few agents trading every week.",
+    pitch: "For a few agents trading every week, at half the fee.",
     month: 9,
     year: 90,
     feeRate: "0.15%",
-    includes: ["5 agents", "25 active automations", "$5.00 of sponsored gas a month"]
+    includes: [
+      "5 agents",
+      "25 active automations, every 5 minutes at most",
+      "$5.00 of sponsored gas a month",
+      "The assistant on its standard model, or its quick one when you pick it"
+    ]
   },
   {
     name: "Pro",
-    pitch: "For running many agents and automations.",
+    pitch: "For running many agents and automations, at the lowest fee.",
     month: 29,
     year: 290,
     feeRate: "0.05%",
-    includes: ["20 agents", "100 active automations", "$15.00 of sponsored gas a month"]
+    includes: [
+      "20 agents",
+      "100 active automations, every minute at most",
+      "$15.00 of sponsored gas a month",
+      "The assistant on its standard model, or its quick one when you pick it"
+    ]
   }
 ] as const
 
 type Period = "month" | "year"
 
-// What each plan's button says: Get started on pricing; on your plan page, renew Plus, upgrade to Pro.
-const actionOf = (state: PlanOptionsState, name: string, period: Period): ReactNode => {
-  if (state === "pricing") {
-    return <Button variant={name === "Plus" ? "primary" : "secondary"} className="w-full">Get started</Button>
-  }
-  if (name === "Plus") return <Button variant="secondary" className="w-full">Add a {period} of Plus</Button>
-  if (name === "Pro") return <Button className="w-full">Upgrade to Pro</Button>
-  return undefined
+/** Monthly or yearly, for the plans and the calculator: a year costs ten months. */
+export function PeriodToggle(
+  { period, onChange }: { readonly period: Period; readonly onChange: (period: Period) => void }
+) {
+  return (
+    <Tabs
+      variant="segmented"
+      value={period}
+      onValueChange={(value) => onChange(value as Period)}
+      className="justify-items-center"
+    >
+      <TabsList aria-label="Pay by">
+        <TabsTab value="month">Monthly</TabsTab>
+        <TabsTab value="year">Yearly, two months free</TabsTab>
+      </TabsList>
+    </Tabs>
+  )
 }
 
-/** The plans to choose from, with the month or year toggle: to sign up from pricing, or to change on your plan page. */
-export function PlanOptions({ state }: { readonly state: PlanOptionsState }) {
+/** The plans to choose from, with the month or year toggle: Free signs up, a paid plan goes to your plan page. */
+export function PlanOptions({ state }: { readonly state: "pricing" | "loading" }) {
   const [period, setPeriod] = useState<Period>("month")
 
   return (
     <div className="grid gap-4">
-      <Tabs variant="segmented" value={period} onValueChange={(value) => setPeriod(value as Period)}>
-        <TabsList aria-label="Pay by">
-          <TabsTab value="month">Monthly</TabsTab>
-          <TabsTab value="year">Yearly, two months free</TabsTab>
-        </TabsList>
-      </Tabs>
+      <PeriodToggle period={period} onChange={setPeriod} />
       <div className="grid gap-4 lg:grid-cols-3">
         {PLANS.map((plan) => {
-          const yours = state === "yours" && plan.name === "Plus"
-          const yearly = plan.year !== null && period === "year"
-          const action = actionOf(state, plan.name, period)
+          const price = plan[period]
           return (
             <PlanOption
               key={plan.name}
               state={state === "loading" ? "loading" : "ready"}
               name={plan.name}
               pitch={plan.pitch}
-              price={plan[period]}
+              price={price}
               per={`a ${period}`}
-              {...(yearly ? { priceNote: `$${(plan.year / 12).toFixed(2)} a month, paid for the year` } : {})}
+              priceNote={plan.year === null ?
+                "No payment, no card" :
+                period === "year" ?
+                `$${(plan.year / 12).toFixed(2)} a month, paid for the year` :
+                "Paid for the month, in USDC"}
               feeRate={plan.feeRate}
               includes={plan.includes}
-              featured={state === "yours" ? yours : plan.name === "Plus"}
-              {...(yours ? { badge: "Your plan" } : {})}
-              {...(action === undefined ? {} : { action })}
-              {...(state === "yours" && plan.name === "Free" ? { note: "You go back to Free when Plus ends." } : {})}
+              featured={plan.name === "Plus"}
+              action={
+                <Button variant={plan.name === "Plus" ? "primary" : "secondary"} className="w-full">
+                  {plan.name === "Free" ? "Get started" : `Choose ${plan.name}`}
+                </Button>
+              }
             />
           )
         })}

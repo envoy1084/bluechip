@@ -1,5 +1,6 @@
 // Who a new conversation's trades go through, in the composer's corner (`AgentPicker` in the web): one of your agents,
-// or your own account; once the conversation starts it stays, shown as its name alone.
+// or your own account, each agent's butterfly with its state's dot; once the conversation starts it stays, shown as its
+// name alone.
 import { AccountAvatar, AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { AGENTS } from "./examples.ts"
@@ -14,7 +15,9 @@ export function AgentPicker({ agentId, onChange, locked = false }: {
   const picked = AGENTS.find((agent) => agent.id === agentId)
   const name = (
     <span className="inline-flex min-w-0 items-center gap-1.5">
-      {picked === undefined ? <AccountAvatar size="sm" aria-hidden /> : <AgentAvatar seed={picked.id} size="sm" />}
+      {picked === undefined
+        ? <AccountAvatar size="sm" aria-hidden />
+        : <AgentAvatar seed={picked.id} status={picked.status} size="sm" />}
       <span className="truncate">{picked?.name ?? "My account"}</span>
     </span>
   )
@@ -41,7 +44,7 @@ export function AgentPicker({ agentId, onChange, locked = false }: {
         </SelectItem>
         {AGENTS.map((agent) => (
           <SelectItem key={agent.id} value={agent.id}>
-            <AgentAvatar seed={agent.id} size="sm" />
+            <AgentAvatar seed={agent.id} status={agent.status} size="sm" />
             {agent.name}
           </SelectItem>
         ))}

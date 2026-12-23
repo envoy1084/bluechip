@@ -1,3 +1,5 @@
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
+import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { InContext, KitPage, KitSection, UsageNote } from "../../kit/Page.tsx"
 import { StateSwitch } from "../../kit/StateSwitch.tsx"
 import { type CenterState, NotificationBell, NotificationCenter } from "./notifications/Bell.tsx"
@@ -54,10 +56,16 @@ export function NotificationsPage() {
           <StateSwitch
             states={[
               { label: "Not linked", render: () => <TelegramCard state="unlinked" /> },
-              { label: "Linked", render: () => <TelegramCard state="linked" /> }
+              { label: "Linked", render: () => <TelegramCard state="linked" /> },
+              { label: "Loading", render: () => <TelegramCard state="loading" /> },
+              { label: "Fails", render: () => <TelegramCard state="failed" /> }
             ]}
           />
         </InContext>
+        <UsageNote
+          when="Link Telegram sits beside the title"
+          copy={["The code works once, for 10 minutes.", "Linking and unlinking are security notifications."]}
+        />
       </KitSection>
 
       <KitSection
@@ -69,40 +77,68 @@ export function NotificationsPage() {
         <InContext frame="card">
           <StateSwitch
             states={[
-              { label: "Allowed", render: () => <PushCard state="on" /> },
+              { label: "On", render: () => <PushCard state="on" /> },
+              { label: "Off", render: () => <PushCard state="off" /> },
               { label: "Blocked", render: () => <PushCard state="blocked" /> },
-              { label: "Unsupported", render: () => <PushCard state="unsupported" /> }
+              { label: "Unsupported", render: () => <PushCard state="unsupported" /> },
+              { label: "Not set up", render: () => <PushCard state="unavailable" /> },
+              { label: "Failed", render: () => <PushCard state="failed" /> }
+            ]}
+          />
+        </InContext>
+        <UsageNote when="This device's switch sits beside the title" copy={["Say why it can't change."]} />
+      </KitSection>
+
+      <KitSection
+        name="Quiet hours"
+        purpose="Push and Telegram wait; security never does."
+        source="@bluechip/ui/components/fields/time-field"
+        usedIn={["notifications"]}
+      >
+        <InContext frame="card">
+          <StateSwitch
+            states={[
+              { label: "On", render: () => <QuietHoursCard /> },
+              { label: "Off", render: () => <QuietHoursCard initiallyOn={false} /> }
             ]}
           />
         </InContext>
       </KitSection>
 
       <KitSection
-        name="Quiet hours"
-        purpose="Push and Telegram wait; security never does."
-        source="@bluechip/ui/components/time-picker"
-        usedIn={["notifications"]}
-      >
-        <InContext frame="card">
-          <QuietHoursCard />
-        </InContext>
-      </KitSection>
-
-      <KitSection
         name="Notification rules"
-        purpose="A switch per kind and channel."
+        purpose="A switch per kind and channel, and which kinds wait for the daily digest."
         source="@bluechip/ui/components/switch"
         usedIn={["notifications"]}
       >
         <InContext frame="card" className="grid gap-[18px]">
-          <KindRules only={2} />
+          <StateSwitch
+            states={[
+              { label: "Trades and agents", render: () => <KindRules groups={["trades", "agents"]} /> },
+              { label: "Security", render: () => <KindRules groups={["security"]} /> },
+              { label: "Daily digest", render: () => <KindRules groups={["digest"]} /> },
+              {
+                label: "Loading",
+                render: () => (
+                  <div className="grid gap-[18px]">
+                    <SkeletonBlock className="h-[161px] rounded-lg" />
+                    <SkeletonBlock className="h-[458px] rounded-lg" />
+                  </div>
+                )
+              },
+              {
+                label: "Failed",
+                render: () => <LoadProblem what="your notification settings" onRetry={() => undefined} variant="card" />
+              }
+            ]}
+          />
         </InContext>
         <UsageNote
           when="Built from the kinds' catalog"
-          props={[["locked", "A security kind: on everywhere, can't change."], [
-            "digest",
-            "A kind that can wait: Only in the morning digest."
-          ]]}
+          props={[
+            ["Security", "Locked on everywhere: the card says so and lists nothing."],
+            ["Daily digest", "Where the digest goes, then a switch for each kind that may wait for it."]
+          ]}
         />
       </KitSection>
     </KitPage>

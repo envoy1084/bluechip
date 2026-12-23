@@ -1,72 +1,140 @@
-// The ways in, piece by piece: signing in with a passkey (`PasskeySignIn` in `features/auth/`), eligibility, and a
-// recovery's steps (`RecoverScreen` in `features/recover/`). Face ID is simulated.
-import { Outcome, type OutcomeTone } from "@bluechip/ui/bluechip/outcome"
+// The ways in, piece by piece: signing in with a passkey (`components/PasskeySignIn.tsx`), creating an account
+// (`features/auth/screens/WelcomeScreen.tsx`) and eligibility (`EligibilityScreen.tsx`). Face ID is simulated and the
+// address is an example.
+import { AddressChip } from "@bluechip/ui/bluechip/address-chip"
 import { Alert, AlertDescription, AlertTitle } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
 import { RadioCard, RadioCardContent, RadioCardIcon, RadioGroup } from "@bluechip/ui/components/radio-group"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { Seal } from "@bluechip/ui/motion/seal"
 import { useState } from "react"
 import { faceId, faceIdCancelled } from "../account-frames/faceId.ts"
 
-type SignInResult = "idle" | "signedIn" | "cancelled" | "failed"
-
-/** Sign in with passkey: Face ID, then signed in, a quiet note when it's cancelled, or a warning when it failed. */
-export function PasskeySignIn({ outcome = "signedIn", variant = "secondary", label = "Sign in with passkey" }: {
-  readonly outcome?: Exclude<SignInResult, "idle">
-  readonly variant?: "primary" | "secondary"
-  readonly label?: string
-}) {
-  const [waiting, setWaiting] = useState(false)
-  const [result, setResult] = useState<SignInResult>("idle")
-
-  const signIn = async () => {
-    setWaiting(true)
-    setResult("idle")
-    await (outcome === "cancelled" ? faceIdCancelled() : faceId()).catch(() => undefined)
-    setWaiting(false)
-    setResult(outcome)
-  }
-
+/** The onboarding pages' title and the line under it. */
+export function OnboardingTitle({ title, children }: Readonly<{ title: string; children?: string }>) {
   return (
-    <div className="grid gap-2.5 text-center">
-      <Button size="lg" variant={variant} className="w-full" loading={waiting} onClick={() => void signIn()}>
-        <Icon name="face-id" size={18} />
-        {label}
-      </Button>
-      {result === "failed" ?
-        (
-          <Alert variant="warning" className="w-full text-left">
-            <AlertTitle>We couldn't sign you in</AlertTitle>
-            <AlertDescription>Try again, or create an account if this device has no bluechip passkey.</AlertDescription>
-          </Alert>
-        ) :
-        result === "cancelled" ?
-        <output className="block text-label-sm text-g-600">You cancelled Face ID. Sign in when you're ready.</output> :
-        result === "signedIn" ?
-        <output className="block text-label-sm font-medium text-gain">Signed in. Taking you home.</output> :
-        null}
-    </div>
+    <>
+      <h1 className="text-[28px] leading-[1.12] font-semibold tracking-[-0.035em] max-sm:text-2xl">{title}</h1>
+      {children === undefined ? null : <p className="max-w-[42ch] text-[15px] text-g-600">{children}</p>}
+    </>
   )
 }
 
-/** Where you live, asked before you add cash: a US answer has no way on, only Sign out. */
-export function EligibilityChoice({ initial = "outsideUs" }: { readonly initial?: "outsideUs" | "us" }) {
-  const [answer, setAnswer] = useState(initial)
-  const [saved, setSaved] = useState(false)
+/**
+ * Sign in with passkey: Face ID, then the app goes on (home, or eligibility when it isn't answered); a quiet note when
+ * it's cancelled, a warning with the browser's reason (or ours) when it failed.
+ */
+export function PasskeySignIn(
+  { outcome = "failed", reason, variant = "secondary", label = "Sign in with passkey" }: Readonly<{
+    outcome?: "cancelled" | "failed"
+    reason?: string
+    variant?: "primary" | "secondary"
+    label?: string
+  }>
+) {
+  const [state, setState] = useState<"idle" | "waiting" | "failed" | "cancelled">("idle")
 
-  if (saved) {
+  const start = async () => {
+    setState("waiting")
+    await (outcome === "cancelled" ? faceIdCancelled() : faceId()).catch(() => undefined)
+    setState(outcome)
+  }
+
+  return (
+    <>
+      <Button size="lg" variant={variant} className="w-full" loading={state === "waiting"} onClick={() => void start()}>
+        <Icon name="face-id" size={18} />
+        {label}
+      </Button>
+      {state === "failed" ?
+        (
+          <Alert variant="warning" className="w-full text-left">
+            <AlertTitle>We couldn't sign you in</AlertTitle>
+            <AlertDescription>
+              {reason ?? "Try again, or create an account if this device has no bluechip passkey."}
+            </AlertDescription>
+          </Alert>
+        ) :
+        state === "cancelled" ?
+        <output className="block text-label-sm text-g-600">You cancelled Face ID. Sign in when you're ready.</output> :
+        null}
+    </>
+  )
+}
+
+/** Create account with Face ID, or sign in: then the account is ready, or why the passkey wasn't made. */
+export function CreateAccount({ outcome }: Readonly<{ outcome: "created" | "cancelled" | "failed" }>) {
+  const [phase, setPhase] = useState<"start" | "creating" | "cancelled" | "failed" | "created">("start")
+
+  const create = async () => {
+    setPhase("creating")
+    await (outcome === "cancelled" ? faceIdCancelled() : faceId()).catch(() => undefined)
+    setPhase(outcome)
+  }
+
+  if (phase === "created") {
     return (
-      <Outcome
-        tone="success"
-        title={answer === "us" ? "You're signed out" : "You can use bluechip"}
-        description={answer === "us" ? "No money was moved." : "Add cash next."}
-        actions={<Button variant="secondary" onClick={() => setSaved(false)}>Back</Button>}
-      />
+      <section className="grid w-full animate-slide-up justify-items-center gap-1.5 rounded-[30px] bg-white/90 px-6 pt-7 pb-6 text-center shadow-e4">
+        <Seal playing className="mb-1 size-[136px]" label="Passkey saved" />
+        <OnboardingTitle title="Your account is ready" />
+        <div className="mt-4 grid w-full justify-items-center gap-2 border-t border-g-100 pt-5">
+          <span className="text-label-sm font-medium text-g-500">Your account on Base</span>
+          <AddressChip address="0x5aE1c2B3d4E5f60718293a4B5c6D7e8F9012A3b4" />
+          <Button size="lg" className="mt-4 w-full" onClick={() => setPhase("start")}>
+            Continue<Icon name="arrow-right" size={16} />
+          </Button>
+        </div>
+      </section>
     )
   }
 
   return (
-    <div className="grid w-full gap-3.5">
+    <div className="grid w-full justify-items-center gap-3.5 text-center">
+      <OnboardingTitle title="Let agents invest for you, inside your limits" />
+      {phase === "cancelled" ?
+        (
+          <output className="block text-label-sm text-g-600">
+            You cancelled Face ID. Nothing was saved. Try again when you're ready.
+          </output>
+        ) :
+        phase === "failed" ?
+        (
+          <Alert variant="warning" className="w-full text-left">
+            <AlertTitle>Your passkey wasn't created</AlertTitle>
+            <AlertDescription>Nothing was saved. Try again when you're ready.</AlertDescription>
+          </Alert>
+        ) :
+        null}
+      <div className="mt-2.5 grid w-full gap-2.5">
+        <Button size="lg" className="w-full" loading={phase === "creating"} onClick={() => void create()}>
+          <Icon name="face-id" size={18} />Create account with Face ID
+        </Button>
+        <PasskeySignIn />
+      </div>
+      <p className="text-[12px] text-g-500">
+        By continuing you agree to the{" "}
+        <span className="font-medium text-g-700 underline underline-offset-2">Terms</span> and the{" "}
+        <span className="font-medium text-g-700 underline underline-offset-2">Risk disclosure</span>.
+      </p>
+    </div>
+  )
+}
+
+/** Where you live, asked once after the account is made: a US answer has no way on, only Sign out. */
+export function EligibilityChoice({ initial = "outsideUs" }: Readonly<{ initial?: "outsideUs" | "us" }>) {
+  const [answer, setAnswer] = useState(initial)
+  const [busy, setBusy] = useState(false)
+
+  const go = () => {
+    setBusy(true)
+    setTimeout(() => setBusy(false), 700)
+  }
+
+  return (
+    <div className="grid w-full gap-3.5 text-left">
+      <OnboardingTitle title="Are you a US citizen or resident?">
+        Tokenized US stocks can't be offered to US citizens or residents, so bluechip isn't available to them.
+      </OnboardingTitle>
       <RadioGroup
         aria-label="Where you live"
         value={answer}
@@ -95,89 +163,27 @@ export function EligibilityChoice({ initial = "outsideUs" }: { readonly initial?
           <Alert variant="warning">
             <AlertTitle>bluechip isn't available in the US</AlertTitle>
             <AlertDescription>
-              No money was moved. You can delete the passkey from your device settings.
+              We can't open an account for you. No money was moved, and you can delete the passkey from your device
+              settings.
             </AlertDescription>
           </Alert>
         ) :
-        null}
-      <Button
-        size="lg"
-        variant={answer === "us" ? "secondary" : "primary"}
-        className="w-full"
-        onClick={() => setSaved(true)}
-      >
-        {answer === "us" ?
-          (
-            <>
-              <Icon name="logout" size={16} />Sign out
-            </>
-          ) :
-          (
-            <>
-              Continue<Icon name="arrow-right" size={16} />
-            </>
-          )}
-      </Button>
-    </div>
-  )
-}
-
-export type RecoverStep = "ask" | "waiting" | "ready" | "completed"
-
-const STEPS: Readonly<Record<RecoverStep, { tone: OutcomeTone; title: string; description: string }>> = {
-  ask: {
-    tone: "neutral",
-    title: "Ask for a recovery",
-    description:
-      "Make a passkey on this device, then touch your recovery key. It replaces your passkeys 48 hours later."
-  },
-  waiting: {
-    tone: "neutral",
-    title: "Your recovery is waiting",
-    description: "Come back from Wed 2 Dec, 09:40 and use your recovery key again. Until then, the owner can cancel it."
-  },
-  ready: { tone: "neutral", title: "Your recovery is ready", description: "Touch your recovery key once more." },
-  completed: {
-    tone: "success",
-    title: "Your account is yours again",
-    description: "This device's new passkey owns it."
-  }
-}
-
-const NEXT: Readonly<
-  Partial<Record<RecoverStep, readonly [label: string, icon: "key" | "face-id", next: RecoverStep]>>
-> = {
-  ask: ["Make a passkey and ask", "face-id", "waiting"],
-  ready: ["Recover my account", "key", "completed"]
-}
-
-/** Where a recovery stands, with the one thing to do next. */
-export function RecoverStepCard({ step: initial }: { readonly step: RecoverStep }) {
-  const [step, setStep] = useState(initial)
-  const [busy, setBusy] = useState(false)
-  const next = NEXT[step]
-
-  return (
-    <div className="grid w-full justify-items-center gap-3">
-      <Outcome tone={STEPS[step].tone} size="page" title={STEPS[step].title} description={STEPS[step].description} />
-      {next === undefined ? null : (
-        <Button
-          size="lg"
-          className="w-full"
-          loading={busy}
-          onClick={() => {
-            setBusy(true)
-            void faceId().then(() => {
-              setBusy(false)
-              setStep(next[2])
-            })
-          }}
-        >
-          <Icon name={next[1]} size={18} />
-          {next[0]}
-        </Button>
-      )}
-      {step === "completed" ? <PasskeySignIn variant="primary" label="Sign in with your new passkey" /> : null}
+        (
+          <p className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-gain">
+            <Icon name="check-circle" size={14} />You can use bluechip.
+          </p>
+        )}
+      {answer === "us" ?
+        (
+          <Button size="lg" variant="secondary" className="w-full" loading={busy} onClick={go}>
+            <Icon name="logout" size={16} />Sign out
+          </Button>
+        ) :
+        (
+          <Button size="lg" className="w-full" loading={busy} onClick={go}>
+            Continue<Icon name="arrow-right" size={16} />
+          </Button>
+        )}
     </div>
   )
 }

@@ -29,7 +29,8 @@ export const DAYS: ReadonlyArray<
         id: "n1",
         icon: "approvals",
         title: "Orbit needs your approval",
-        body: "Buy $150.00 of Apple is over its largest trade of $100.",
+        body:
+          "Buy $150.00 of Apple. Over its $100 limit, so it needs your approval. Approve or decline it with Face ID.",
         time: "Just now",
         unread: true,
         actions: ["review"]
@@ -37,8 +38,8 @@ export const DAYS: ReadonlyArray<
       {
         id: "n2",
         icon: "receipt",
-        title: "A policy stopped Nimbus",
-        body: "Buy $120.00 of Nvidia would put over 30% of your money in one stock.",
+        title: "A rule stopped Nimbus",
+        body: "Buy $120.00 of Nvidia. Blocked by Max in one stock. It would put over 30% of your money in Nvidia.",
         time: "12 min ago",
         unread: true,
         actions: ["pauseAll"]
@@ -47,7 +48,8 @@ export const DAYS: ReadonlyArray<
         id: "n3",
         icon: "shield",
         title: "Someone asked to recover your account",
-        body: "Your recovery key asked to replace your passkeys. It can go through on Wed 2 Dec, 09:40.",
+        body:
+          "Your recovery key asked to replace your passkeys with a new one. It can happen from Wed 2 Dec, 09:40 UTC. If this wasn't you, cancel it now.",
         time: "09:40",
         unread: true,
         security: true,
@@ -56,8 +58,8 @@ export const DAYS: ReadonlyArray<
       {
         id: "n4",
         icon: "receipt",
-        title: "Bought $50.00 of Nvidia",
-        body: "Nimbus bought 0.2756 shares at $181.42.",
+        title: "Nimbus bought $50.00 of Nvidia",
+        body: "Filled at $181.42 a share: 0.2756 for $50.00.",
         time: "08:05",
         unread: false
       }
@@ -69,17 +71,26 @@ export const DAYS: ReadonlyArray<
       {
         id: "n5",
         icon: "wallet",
-        title: "Cash arrived",
-        body: "$500.00 of USDC reached your account.",
+        title: "$500.00 of USDC arrived",
+        body: "It's in your account, ready to trade.",
         time: "Yesterday, 18:20",
         unread: false
       },
       {
         id: "n6",
         icon: "agents",
-        title: "Nimbus's session ends in 7 days",
-        body: "Renew it with Face ID to keep it trading.",
+        title: "Nimbus stops in a week",
+        body: "It stops trading on 1 Dec unless you renew it with Face ID.",
         time: "Tue 24 Nov, 09:00",
+        unread: false
+      },
+      {
+        id: "n7",
+        icon: "wallet",
+        title: "Plus ends in a week",
+        body:
+          "It runs until 31 Dec, then you're back on Free, where automations run at most hourly. On 30 Jan, chats older than 90 days and all but 100 memories are deleted unless you pay again.",
+        time: "Tue 24 Nov, 08:00",
         unread: false
       }
     ]
@@ -103,21 +114,25 @@ export interface KindExample {
   readonly channels: ReadonlyArray<Channel>
   /** What's on now. */
   readonly on: ReadonlyArray<Channel>
-  readonly locked?: boolean
-  /** It can wait for the morning digest, and does now. */
+  /** It can wait for the daily digest (`digestable`), and whether it does now. */
   readonly digest?: boolean
 }
 
 const EVERYWHERE: ReadonlyArray<Channel> = ["inApp", "push", "telegram"]
 
-/** The settings page's sections, from the domain's `KINDS` (a few of each). */
+/**
+ * The settings page's sections, from the domain's `KINDS` (a few of each). Security is locked, so its card lists
+ * nothing; the digest's card lists the digest itself, then each kind that may wait for it.
+ */
 export const SECTIONS: ReadonlyArray<{
+  readonly group: "trades" | "agents" | "automations" | "money" | "security" | "digest"
   readonly title: string
   readonly description: string
   readonly illustration: IllustrationName
   readonly kinds: ReadonlyArray<KindExample>
 }> = [
   {
+    group: "trades",
     title: "Trades",
     description: "Approvals, fills and blocked trades.",
     illustration: "certificate",
@@ -144,6 +159,28 @@ export const SECTIONS: ReadonlyArray<{
     ]
   },
   {
+    group: "agents",
+    title: "Agents",
+    description: "Pauses, renewals and sessions ending.",
+    illustration: "butterfly",
+    kinds: [
+      {
+        label: "An agent was paused",
+        description: "From any device, the assistant or Telegram.",
+        channels: EVERYWHERE,
+        on: EVERYWHERE
+      },
+      {
+        label: "An agent was renewed",
+        description: "Its rules hold for another 90 days.",
+        channels: EVERYWHERE,
+        on: ["inApp"],
+        digest: true
+      }
+    ]
+  },
+  {
+    group: "automations",
     title: "Automations",
     description: "Runs, and the ones held back.",
     illustration: "bolt",
@@ -158,27 +195,34 @@ export const SECTIONS: ReadonlyArray<{
     ]
   },
   {
-    title: "Security",
-    description: "Always on, on every channel, through quiet hours.",
-    illustration: "shield",
+    group: "money",
+    title: "Money",
+    description: "Cash arriving and withdrawals.",
+    illustration: "wallet",
     kinds: [
       {
-        label: "A new passkey",
-        description: "Always on, on every channel.",
+        label: "Cash arrived",
+        description: "USDC or ETH sent to your account.",
         channels: EVERYWHERE,
-        on: EVERYWHERE,
-        locked: true
+        on: EVERYWHERE
       },
       {
-        label: "Someone asked to recover your account",
-        description: "Always on, on every channel.",
+        label: "Withdrawals",
+        description: "When a withdrawal lands, or fails.",
         channels: EVERYWHERE,
-        on: EVERYWHERE,
-        locked: true
+        on: ["inApp", "push"]
       }
     ]
   },
   {
+    group: "security",
+    title: "Security",
+    description: "Always on, on every channel, through quiet hours.",
+    illustration: "shield",
+    kinds: []
+  },
+  {
+    group: "digest",
     title: "Daily digest",
     description: "One morning message. What you add here waits for it.",
     illustration: "sun",

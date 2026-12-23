@@ -116,7 +116,7 @@ function UsageResult() {
   const [trades, setTrades] = useState(2)
 
   return (
-    <ChatResult title="Nimbus today" icon="agent" action={<OpenLink />}>
+    <ChatResult title="Today's usage" icon="timer" action={<OpenLink />}>
       <div className="flex flex-wrap justify-around gap-3">
         <UsageMeter
           variant="ring"
@@ -131,7 +131,7 @@ function UsageResult() {
         <UsageMeter variant="ring" size="sm" label="Lost to prices" used={0.4} limit={null} detail="No limit" />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <p className="text-label-sm text-g-500">They start again at 01:00, in 9 h.</p>
+        <p className="text-label-sm text-g-500">Starts again at 01:00, midnight UTC, in 9 h</p>
         <Button variant="secondary" size="xs" onClick={() => setTrades(trades >= 5 ? 0 : trades + 1)}>
           {trades >= 5 ? "Reset" : "Trade $50"}
         </Button>

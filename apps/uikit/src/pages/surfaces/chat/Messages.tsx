@@ -3,8 +3,10 @@ import { AnswerRating, type AnswerRatingValue } from "@bluechip/ui/bluechip/answ
 import { ChatComposer } from "@bluechip/ui/bluechip/chat-composer"
 import { ChatMessage } from "@bluechip/ui/bluechip/chat-message"
 import { ChatNotice } from "@bluechip/ui/bluechip/chat-notice"
+import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { ToolCallRow } from "@bluechip/ui/bluechip/tool-call-row"
 import { Button } from "@bluechip/ui/components/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bluechip/ui/components/select"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
@@ -33,23 +35,68 @@ function ToolRows({ running = false }: { readonly running?: boolean }) {
   )
 }
 
-/** The composer as the chat page sets it: large, with who the trades go through in its corner. */
-function Composer({ onSend, sending = false, onStop, locked = false }: {
-  readonly onSend: (message: string) => void
-  readonly sending?: boolean
-  readonly onStop?: () => void
-  readonly locked?: boolean
-}) {
-  const [agentId, setAgentId] = useState<string | null>(NIMBUS.id)
+type Model = "standard" | "small"
+
+const MODEL_NAMES: Readonly<Record<Model, string>> = { standard: "Standard", small: "Quick" }
+
+/** Which model answers (`ModelPicker` in the web): offered on Plus and Pro only. */
+function ModelPicker() {
+  const [model, setModel] = useState<Model>("standard")
+  return (
+    <Select value={model} onValueChange={(value) => value !== null && setModel(value)}>
+      <SelectTrigger size="sm" aria-label={`Assistant model: ${MODEL_NAMES[model]}`} className="w-auto gap-1.5">
+        <SelectValue>{() => MODEL_NAMES[model]}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="standard">Standard</SelectItem>
+        <SelectItem value="small">Quick</SelectItem>
+      </SelectContent>
+    </Select>
+  )
+}
+
+/** The composer as the chat page sets it: large, with who the trades go through and, on Plus and Pro, the model. */
+export function Composer(
+  { onSend, sending = false, onStop, locked = false, choosable = false, agent = NIMBUS.id }: {
+    readonly onSend: (message: string) => void
+    readonly sending?: boolean
+    readonly onStop?: () => void
+    readonly locked?: boolean
+    readonly choosable?: boolean
+    /** Who the trades go through at first: an agent's id, or `null` for your own account. */
+    readonly agent?: string | null
+  }
+) {
+  const [agentId, setAgentId] = useState<string | null>(agent)
   return (
     <ChatComposer
       onSend={onSend}
       sending={sending}
       {...(onStop === undefined ? {} : { onStop })}
       size="lg"
-      leading={<AgentPicker agentId={agentId} onChange={setAgentId} locked={locked} />}
+      leading={
+        <div className="flex min-w-0 items-center gap-1.5">
+          <AgentPicker agentId={agentId} onChange={setAgentId} locked={locked} />
+          {choosable ? <ModelPicker /> : null}
+        </div>
+      }
     />
   )
+}
+
+/** The notice over the composer once the assistant's budget is spent, as the chat page words it. */
+function BudgetNotice({ spent }: { readonly spent: "day" | "month" }) {
+  return spent === "day" ?
+    (
+      <LimitNotice title="The assistant is done for today" resetsAt="01:00">
+        You've used today's assistant budget. Everything else in bluechip still works.
+      </LimitNotice>
+    ) :
+    (
+      <LimitNotice title="The assistant is done for this month" resetsAt="Tue 1 Dec, 01:00">
+        You've used this month's assistant budget. Everything else in bluechip still works.
+      </LimitNotice>
+    )
 }
 
 /** An answer streaming in, with Replay to watch it again. */
@@ -72,7 +119,7 @@ function Rating({ sending = false }: { readonly sending?: boolean }) {
 }
 
 /** The composer over the turns it sends: type, send, and Stop while the answer comes in. */
-function LiveComposer() {
+function LiveComposer({ choosable = false }: { readonly choosable?: boolean }) {
   const turns = useTurns()
   return (
     <div className="grid gap-5">
@@ -82,6 +129,7 @@ function LiveComposer() {
         sending={turns.answering}
         onStop={turns.stop}
         locked={turns.view.length > 0}
+        choosable={choosable}
       />
     </div>
   )
@@ -120,7 +168,7 @@ export function MessageSections() {
                     from="bluechip"
                     text="Nvidia closed at $181.42, up 2.4% today."
                     status="error"
-                    error="The answer stopped partway. Nothing was changed, so try again."
+                    error="The connection dropped before the answer finished. Try again, or carry on."
                     onRetry={() => undefined}
                   />
                 )
@@ -150,7 +198,10 @@ export function MessageSections() {
             ["status", "streaming, done or error (with onRetry)."],
             ["footer", "Under a finished answer: its rating."]
           ]}
-          copy={["Say what it can't know: I can't tell you what the results will be."]}
+          copy={[
+            "Say what it can't know: I can't tell you what the results will be.",
+            "A stopped answer says only Stopped."
+          ]}
         />
       </KitSection>
 
@@ -186,12 +237,38 @@ export function MessageSections() {
         usedIn={["assistant"]}
       >
         <InContext frame="card">
-          <LiveComposer />
+          <StateSwitch
+            states={[
+              { label: "Free", render: () => <LiveComposer /> },
+              { label: "Plus: picks the model", render: () => <LiveComposer choosable /> },
+              {
+                label: "Done for today",
+                render: () => (
+                  <div className="grid gap-2.5">
+                    <BudgetNotice spent="day" />
+                    <Composer onSend={() => undefined} />
+                  </div>
+                )
+              },
+              {
+                label: "Done for the month",
+                render: () => (
+                  <div className="grid gap-2.5">
+                    <BudgetNotice spent="month" />
+                    <Composer onSend={() => undefined} />
+                  </div>
+                )
+              }
+            ]}
+          />
         </InContext>
         <UsageNote
           when="Once per chat"
           props={[
-            ["leading", "The agent picker; locked once the chat starts."],
+            [
+              "leading",
+              "The agent picker, each agent with its state's dot, locked once the chat starts; then Standard or Quick on Plus and Pro."
+            ],
             ["sending, onStop", "Send turns into Stop while an answer comes in."],
             ["defaultMessage", "Put in the box from elsewhere."]
           ]}
