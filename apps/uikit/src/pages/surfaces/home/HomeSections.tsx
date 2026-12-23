@@ -7,7 +7,7 @@ import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { ComingUpCard, MoversCard } from "./ComingUp.tsx"
-import { IDLE_CASH, MOVERS, NEEDS, STARTING_STEPS, UPCOMING, WATCHING, WELCOME_STEPS } from "./examples.ts"
+import { DRAFT_STEPS, IDLE_CASH, MOVERS, NEEDS, STARTING_STEPS, UPCOMING, WATCHING, WELCOME_STEPS } from "./examples.ts"
 import { GettingStarted } from "./GettingStarted.tsx"
 import { Headline, HomeMoneyCard } from "./Headline.tsx"
 import { NeedsYou } from "./NeedsYou.tsx"
@@ -130,7 +130,11 @@ export function HomeSections() {
         />
         <UsageNote
           when="Copy"
-          copy={["The title says the fact: \"2 trades wait for your approval\".", "One short button: Review, Renew."]}
+          copy={[
+            "The title says the fact: \"2 trades wait for your approval\".",
+            "One short button: Review, Renew.",
+            "A suggestion (a recovery key, idle cash, a name) has a close button that hides it for good."
+          ]}
         />
       </KitSection>
 
@@ -151,7 +155,15 @@ export function HomeSections() {
               )
             },
             {
-              label: "Two left",
+              label: "A draft to finish",
+              render: () => (
+                <InContext>
+                  <GettingStarted steps={DRAFT_STEPS} welcome={false} />
+                </InContext>
+              )
+            },
+            {
+              label: "One left",
               render: () => (
                 <InContext>
                   <GettingStarted steps={STARTING_STEPS} welcome={false} />
@@ -201,7 +213,13 @@ export function HomeSections() {
         <InContext>
           <MoversCard movers={MOVERS} />
         </InContext>
-        <UsageNote when="Copy" copy={["\"$3,903.57 held\" under the name."]} />
+        <UsageNote
+          when="Copy"
+          copy={[
+            "\"$3,903.57 held\" under the name.",
+            "The move is the holding's own day: what you paid today counts, so the percent and the dollars agree."
+          ]}
+        />
       </KitSection>
     </>
   )

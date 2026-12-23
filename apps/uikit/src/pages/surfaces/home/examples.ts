@@ -40,7 +40,7 @@ export const NEEDS: ReadonlyArray<Need> = [
   {
     key: "endingSoon",
     icon: "timer",
-    tone: "warn",
+    tone: "info",
     title: "Dip Buyer's rules end in 2 days",
     detail: "Renew them with Face ID for another 30 days of trading.",
     actionLabel: "Renew",
@@ -54,8 +54,20 @@ export const NEEDS: ReadonlyArray<Need> = [
     detail: "If you lose this device, a second passkey gets you back in.",
     actionLabel: "Add key",
     opens: "Security"
+  },
+  {
+    key: "claimName",
+    icon: "user",
+    tone: "info",
+    title: "Claim your name",
+    detail: "People can send to your name instead of your address.",
+    actionLabel: "Pick a name",
+    opens: "Your name"
   }
 ]
+
+/** The needs you can dismiss for good: suggestions, never something that needs you (`DismissibleNeed`). */
+export const DISMISSIBLE: ReadonlyArray<string> = ["recoveryKey", "idleCash", "claimName"]
 
 /** The idle cash note, for someone settled whose agents can't trade. */
 export const IDLE_CASH: Need = {
@@ -111,6 +123,17 @@ export const WELCOME_STEPS: ReadonlyArray<Step> = [
   step("trade", false)
 ]
 
+/** Cash in and a draft left unlocked: the agent step points at the draft. */
+export const DRAFT_STEPS: ReadonlyArray<Step> = [
+  step("cash", true),
+  {
+    ...step("agent", false),
+    detail: "Momentum is a draft. Lock its rules with Face ID to start it.",
+    action: { label: "Finish it" }
+  },
+  step("trade", false)
+]
+
 /** Cash in and an agent locked: its first trade left. */
 export const STARTING_STEPS: ReadonlyArray<Step> = [
   step("cash", true),
@@ -157,8 +180,23 @@ export const WATCHING: ReadonlyArray<{ readonly name: string; readonly watches: 
   { name: "Earnings reader", watches: "the news" }
 ]
 
-/** The holdings that moved most today, biggest move first. */
-export const MOVERS = HOLDINGS.toSorted((a, b) => Math.abs(b.stock.change) - Math.abs(a.stock.change)).slice(0, 3)
+/** A holding as "Moving today" shows it: its move in dollars, and as a percent of what it was worth before today. */
+export interface Mover {
+  readonly symbol: string
+  readonly name: string
+  readonly value: number
+  readonly dollars: number
+  readonly percent: number
+}
+
+/** The holdings that moved most today, biggest move first, each by its own day (what you paid today included). */
+export const MOVERS: ReadonlyArray<Mover> = HOLDINGS.map((holding) => ({
+  symbol: holding.stock.symbol,
+  name: holding.stock.name,
+  value: holding.value,
+  dollars: holding.dayChange,
+  percent: (holding.dayChange / (holding.value - holding.dayChange)) * 100
+})).toSorted((a, b) => Math.abs(b.percent) - Math.abs(a.percent)).slice(0, 3)
 
 /** The past 7 days of your money, ending now, for the money card's sparkline. */
 export const WEEK = walk("home-week", 42, TOTAL * 0.97, TOTAL, TOTAL * 0.006)
@@ -179,3 +217,17 @@ export const MIX: ReadonlyArray<AllocationPart> = [
   })),
   { id: "cash", label: "Cash", percent: (CASH / TOTAL) * 100 }
 ]
+
+// The legend's whole percents add up to 100, as home's `wholePercents` gives them: each rounded down, the points left
+// over to the parts that lost most in rounding.
+const floors = MIX.map((part) => Math.floor(part.percent))
+const left = 100 - floors.reduce((sum, floor) => sum + floor, 0)
+const topped = new Set(
+  MIX.map((part, index) => ({ index, remainder: part.percent - floors[index]! }))
+    .toSorted((a, b) => b.remainder - a.remainder)
+    .slice(0, left)
+    .map((each) => each.index)
+)
+
+/** The mix's legend, in whole percents that add up to 100. */
+export const MIX_PERCENTS: ReadonlyArray<number> = floors.map((floor, index) => topped.has(index) ? floor + 1 : floor)

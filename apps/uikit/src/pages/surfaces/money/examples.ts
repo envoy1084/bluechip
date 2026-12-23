@@ -78,21 +78,41 @@ const points = (values: ReadonlyArray<number>, step: number, timed: boolean): Ar
       { value, label: formatDate(at, { time: false }), tick: dayMonth(at) }
   })
 
-/** The portfolio's value: a snapshot every 4 hours, the past week then the past 30 days, ending at `value`. */
+/** Example: $1,000 added 10 days ago, which the chart's changes leave out (each point carries what was put in by then). */
+const DEPOSIT = { amount: 1000, daysAgo: 10 } as const
+const DEPOSITED_BEFORE = 11_000
+
+/**
+ * The portfolio's value: a snapshot every 4 hours, the past week then the past 30 days, ending at `value`, each point
+ * with the cash put in by then, so the month's change leaves the deposit out.
+ */
 export const valueRanges = (value: number): ReadonlyArray<PortfolioRange> => {
   const month = walk("portfolio-value", 180, value * 0.82, value, value * 0.012)
-  const plotted = points(month, 4 * HOUR, false)
+  const depositAt = month.length - 1 - DEPOSIT.daysAgo * 6
+  const plotted = points(month, 4 * HOUR, false).map((point, index) =>
+    index < depositAt ?
+      { ...point, value: point.value - DEPOSIT.amount, deposited: DEPOSITED_BEFORE } :
+      { ...point, deposited: DEPOSITED_BEFORE + DEPOSIT.amount }
+  )
   return [
     { id: "1W", description: "Past week", points: plotted.slice(-42) },
     { id: "1M", description: "Past 30 days", points: plotted }
   ]
 }
 
-/** Each day's profit and loss since the first trade: the past 30 days, then all of it, ending at `total`. */
+/**
+ * Each day's profit and loss since the first trade, ending at `total`: the past 30 days counted from the day before
+ * they start (so their headline is the 30 days' own), then all of it.
+ */
 export const profitRanges = (total: number): ReadonlyArray<PortfolioRange> => {
   const all = points(walk("portfolio-profit", 64, 0, total, Math.abs(total) * 0.08 + 20), DAY, false)
+  const before = all.at(-31)?.value ?? 0
   return [
-    { id: "1M", description: "Past 30 days", points: all.slice(-30) },
+    {
+      id: "1M",
+      description: "Past 30 days",
+      points: all.slice(-30).map((point) => ({ ...point, value: point.value - before }))
+    },
     { id: "All", description: "Since your first trade", points: all }
   ]
 }

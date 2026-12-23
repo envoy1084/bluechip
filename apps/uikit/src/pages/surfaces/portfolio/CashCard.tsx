@@ -1,7 +1,9 @@
 // Cash on the portfolio (`features/portfolio/components/CashCard.tsx`): cash ready to invest, the ways to add or take
-// it out, and your latest withdrawals (`WithdrawalList.tsx`), each with where it stands.
+// it out, and your latest withdrawals (`WithdrawalList.tsx`), each with where it stands and who it went to, by name
+// where Base shows one.
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
+import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
@@ -39,9 +41,12 @@ function WithdrawalRow({ withdrawal }: { readonly withdrawal: Withdrawal }) {
         <b className="text-body-sm font-semibold tabular-nums">{formatMoney(withdrawal.amount)}</b>
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 text-label-sm text-g-500">
           <span>{withdrawal.date},</span>
-          <span className="inline-flex items-center gap-1">
-            to <span title={withdrawal.to} className="font-mono tracking-[-0.01em]">{shortAddress(withdrawal.to)}</span>
-            <CopyButton text={withdrawal.to} what="the address" className="size-5" />
+          <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+            to {withdrawal.name === undefined ?
+              <span title={withdrawal.to} className="font-mono tracking-[-0.01em]">{shortAddress(withdrawal.to)}
+              </span> :
+              <EnsName name={withdrawal.name} address={withdrawal.to} />}
+            <CopyButton text={withdrawal.to} what="the address" className="size-5 text-g-400" />
           </span>
         </span>
       </span>

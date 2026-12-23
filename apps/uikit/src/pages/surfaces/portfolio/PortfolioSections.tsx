@@ -1,4 +1,5 @@
 // The portfolio's parts: the summary, the chart, your holdings and what each added, your mix and your cash.
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { Button } from "@bluechip/ui/components/button"
 import { toast } from "@bluechip/ui/components/toast"
@@ -6,6 +7,7 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
+import { opens } from "../money/opens.ts"
 import { CashCard } from "./CashCard.tsx"
 import { ContributionsCard, HoldingsCard, MixCard } from "./Holdings.tsx"
 import { YourMoneyCard } from "./Results.tsx"
@@ -59,10 +61,47 @@ export function PortfolioSections() {
               )
             },
             {
+              label: "Chart didn't load",
+              render: () => (
+                <InContext>
+                  <YourMoneyCard state="chartFailed" />
+                </InContext>
+              )
+            },
+            {
+              label: "Change from outside",
+              render: () => (
+                <InContext>
+                  <YourMoneyCard flagged={1} />
+                </InContext>
+              )
+            },
+            {
               label: "Didn't load",
               render: () => (
                 <InContext>
                   <LoadProblem what="your portfolio" safe variant="card" onRetry={() => toast("Trying again")} />
+                </InContext>
+              )
+            },
+            {
+              label: "No stocks yet",
+              render: () => (
+                <InContext>
+                  <IllustratedEmpty
+                    illustration="seedling"
+                    title="No stocks yet"
+                    action={
+                      <>
+                        <Button onClick={opens("Add cash")}>
+                          <Icon name="plus" size={16} />Add cash
+                        </Button>
+                        <Button variant="ghost" onClick={opens("Stocks")}>See stocks</Button>
+                      </>
+                    }
+                  >
+                    Add cash, then buy a stock you like. Your chart starts with your first deposit.
+                  </IllustratedEmpty>
                 </InContext>
               )
             }
@@ -72,8 +111,13 @@ export function PortfolioSections() {
           when="Props"
           props={[
             ["ranges", "Today (with today's move), the week and the month; profit's past 30 days and all."],
+            ["deposited", "Each point's cash put in by then, so a deposit never reads as a gain."],
             ["measure", "value (dollars and percent) or profit (signed amounts)."],
             ["height", "170 on the portfolio, 210 by default."]
+          ]}
+          copy={[
+            "Profit's past 30 days count from the day before they start: their own profit, not the lifetime's.",
+            "\"Your trades cost $18.22 in pool fees, $6.12 in bluechip fees and $6.91 of slippage, plus 0.00031 ETH of gas.\""
           ]}
         />
       </KitSection>
@@ -84,32 +128,14 @@ export function PortfolioSections() {
         source="@bluechip/ui/bluechip/holding-row"
         usedIn={["portfolio"]}
       >
-        <StateSwitch
-          states={[
-            {
-              label: "Holdings",
-              render: () => (
-                <InContext>
-                  <HoldingsCard />
-                </InContext>
-              )
-            },
-            {
-              label: "Under an agent's limits",
-              render: () => (
-                <InContext>
-                  <HoldingsCard cap={30} reserve={10} />
-                </InContext>
-              )
-            }
-          ]}
-        />
+        <InContext>
+          <HoldingsCard />
+        </InContext>
         <UsageNote
           when="Props"
           props={[
             ["shares, value, weight", "What you hold, in shares, dollars and percent."],
-            ["change", "Today's move in percent, or null."],
-            ["cap / reserve", "Only while an agent's limits apply."]
+            ["change", "Today's move in percent, or null."]
           ]}
         />
       </KitSection>

@@ -12,9 +12,7 @@ import { QUOTE, quotedPrice } from "./examples.ts"
 /** The quote's fair-price check: within 1% of Chainlink (0.5% while prices are paused), or how far worse. */
 export type FairPrice = "within" | "withinPaused" | "worse"
 
-/**
- * A buy or a sale of `dollars` of the stock, quoted a touch over its price.
- */
+/** A buy or a sale of `dollars` of the stock, quoted a touch over its price, in its side's words. */
 export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = QUOTE.usdc }: {
   readonly stock: ExampleStock
   readonly fair?: FairPrice
@@ -31,16 +29,16 @@ export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = Q
         <TickerChip symbol={stock.symbol} size="sm" />
         {stock.name}
       </OrderPreviewRow>
-      <OrderPreviewRow label={buying ? "You pay" : "You sell about"}>
+      <OrderPreviewRow label={buying ? "You pay" : "You sell"}>
         {buying ? formatMoney(dollars) : formatShareCount(shares)}
       </OrderPreviewRow>
       <OrderPreviewRow label="Price">{formatMoney(price)} a share</OrderPreviewRow>
-      <OrderPreviewRow label={buying ? "You get about" : "You get"}>
+      <OrderPreviewRow label="You get about">
         {buying ? formatShareCount(shares) : formatMoney(dollars)}
       </OrderPreviewRow>
       <OrderPreviewRow label="Fair price check">
         {fair === "worse" ?
-          <FairPriceCheck passed={false}>1.34% worse than Chainlink's price</FairPriceCheck> :
+          <FairPriceCheck passed={false}>1.34% {buying ? "above" : "below"} Chainlink</FairPriceCheck> :
           <FairPriceCheck>{fair === "withinPaused" ? "Within 0.5%" : "Within 1%"}</FairPriceCheck>}
       </OrderPreviewRow>
       <OrderPreviewRow label="At least, after 0.5% slippage">
@@ -52,8 +50,9 @@ export function QuoteSummary({ stock, fair = "within", side = "buy", dollars = Q
 
 /** The summary's own rows while the quote loads: the labels and the stock are known, only the values shimmer. */
 export function QuoteSummarySkeleton(
-  { stock }: { readonly stock: ExampleStock }
+  { stock, side = "buy" }: { readonly stock: ExampleStock; readonly side?: "buy" | "sell" }
 ) {
+  // The summary sits in a grey well, so its bars shimmer a shade darker than on white.
   const value = (width: string) => (
     <SkeletonBlock
       className={`my-[3px] h-3.5 bg-[linear-gradient(90deg,var(--color-g-200)_0%,var(--color-g-100)_40%,var(--color-g-200)_80%)] ${width}`}
@@ -62,11 +61,11 @@ export function QuoteSummarySkeleton(
   return (
     <div aria-busy aria-label="Getting a quote">
       <OrderPreview>
-        <OrderPreviewRow label="Buy">
+        <OrderPreviewRow label={side === "buy" ? "Buy" : "Sell"}>
           <TickerChip symbol={stock.symbol} size="sm" />
           {stock.name}
         </OrderPreviewRow>
-        <OrderPreviewRow label="You pay">{value("w-24")}</OrderPreviewRow>
+        <OrderPreviewRow label={side === "buy" ? "You pay" : "You sell"}>{value("w-24")}</OrderPreviewRow>
         <OrderPreviewRow label="Price">{value("w-28")}</OrderPreviewRow>
         <OrderPreviewRow label="You get about">{value("w-28")}</OrderPreviewRow>
         <OrderPreviewRow label="Fair price check">{value("w-20")}</OrderPreviewRow>
@@ -79,38 +78,40 @@ export function QuoteSummarySkeleton(
 /** Where a sent trade is: Base taking it, filled, or not gone through. */
 export type TradeEnd = "sending" | "filled" | "failed"
 
+/**
+ * A sent trade in `tradeOutcome`'s words: a buy by its dollars, a sale by its shares; on its way, what it filled at,
+ * or that Base turned it down.
+ */
 export function TradeProgress({ stock, end, side = "buy", dollars = QUOTE.usdc, onNext }: {
   readonly stock: ExampleStock
   readonly end: TradeEnd
   readonly side?: "buy" | "sell"
   readonly dollars?: number
-  /** Buy more, or Try again. */
+  /** Buy more or Trade again, or Try again. */
   readonly onNext?: () => void
 }) {
-  const money = formatMoney(dollars)
   const price = quotedPrice(stock.price)
   const buying = side === "buy"
+  const what = `${buying ? formatMoney(dollars) : formatShareCount(dollars / price)} of ${stock.name}`
 
   return (
     <Outcome
       tone={end === "filled" ? "success" : end === "failed" ? "failure" : "pending"}
       title={end === "filled" ?
-        `${buying ? "Bought" : "Sold"} ${money} of ${stock.name}` :
+        `${buying ? "Bought" : "Sold"} ${what}` :
         end === "failed" ?
-        `Your ${buying ? "buy" : "sale"} didn't go through` :
-        `${buying ? "Buying" : "Selling"} ${money} of ${stock.name}`}
-      description={end === "filled" ?
-        buying ? "It's in your portfolio." : "The cash is in your account." :
-        end === "failed" ?
-        `Base didn't take it. Nothing was ${buying ? "bought" : "sold"}. Your ${
-          buying ? "cash is" : "shares are"
-        } where it was.` :
-        "Confirming on Base, usually a few seconds."}
+        `Your ${side} didn't go through` :
+        `${buying ? "Buying" : "Selling"} ${what}`}
+      description={end === "failed" ?
+        "Base turned it down. You can try again in a moment." :
+        end === "sending" ?
+        "Confirming on Base, usually a few seconds." :
+        undefined}
       actions={end === "sending" ?
         undefined :
         (
           <Button variant={end === "failed" ? "primary" : "secondary"} className="w-full" onClick={onNext}>
-            {end === "failed" ? "Try again" : `${buying ? "Buy" : "Sell"} more ${stock.name}`}
+            {end === "failed" ? "Try again" : buying ? `Buy more ${stock.name}` : "Trade again"}
           </Button>
         )}
     >
@@ -121,11 +122,11 @@ export function TradeProgress({ stock, end, side = "buy", dollars = QUOTE.usdc, 
               {formatShareCount(dollars / price)}
             </OrderPreviewRow>
             <OrderPreviewRow label="Price">{formatMoney(price)} a share</OrderPreviewRow>
-            <OrderPreviewRow label={buying ? "You paid" : "You got"}>{money}</OrderPreviewRow>
+            <OrderPreviewRow label={buying ? "You paid" : "You got"}>{formatMoney(dollars)}</OrderPreviewRow>
           </OrderPreview>
         ) :
         undefined}
-      {end === "failed" ? undefined : <OutcomeLink href="#trade-progress">View on BaseScan</OutcomeLink>}
+      {end === "filled" ? <OutcomeLink href="#trade-progress">View on BaseScan</OutcomeLink> : undefined}
     </Outcome>
   )
 }

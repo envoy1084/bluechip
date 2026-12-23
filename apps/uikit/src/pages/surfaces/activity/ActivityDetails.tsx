@@ -2,6 +2,7 @@
 // prices and the check against Chainlink, or a transfer's address, with its status and transaction.
 import { shortAddress } from "@bluechip/ui/bluechip/address-chip"
 import { CopyButton } from "@bluechip/ui/bluechip/copy-button"
+import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { FairPriceCheck, OrderPreview, OrderPreviewRow } from "@bluechip/ui/bluechip/order-preview"
 import { RouteBreakdown } from "@bluechip/ui/bluechip/route-breakdown"
 import { TickerChip } from "@bluechip/ui/bluechip/ticker-chip"
@@ -25,10 +26,13 @@ function Transaction({ txHash }: { readonly txHash: string | null | undefined })
   )
 }
 
-function Address({ address }: { readonly address: string }) {
+/** An address as its name when Base shows one, else shortened to its ends; whole in its tooltip, with a copy button. */
+function Address({ address, name }: { readonly address: string; readonly name: string | undefined }) {
   return (
-    <span className="inline-flex items-center gap-1">
-      <span title={address} className="font-mono">{shortAddress(address)}</span>
+    <span className="inline-flex max-w-full min-w-0 items-center gap-1">
+      {name === undefined ?
+        <span title={address} className="font-mono">{shortAddress(address)}</span> :
+        <EnsName name={name} address={address} />}
       <CopyButton text={address} what="the address" />
     </span>
   )
@@ -42,8 +46,8 @@ export function ActivityFacts({ item }: { readonly item: ExampleActivity }) {
       <OrderPreview>
         <OrderPreviewRow label="Type">{transfer.type}</OrderPreviewRow>
         <OrderPreviewRow label="Amount">{transfer.amount}</OrderPreviewRow>
-        <OrderPreviewRow label={transfer.type === "Deposit" ? "From" : "To"}>
-          <Address address={transfer.address} />
+        <OrderPreviewRow label={transfer.type === "Deposit" ? "From" : "To"} className="[&>dd]:min-w-0">
+          <Address address={transfer.address} name={transfer.name} />
         </OrderPreviewRow>
         <OrderPreviewRow label="Status">{item.status.label}</OrderPreviewRow>
         <OrderPreviewRow label="Transaction">
@@ -59,7 +63,7 @@ export function ActivityFacts({ item }: { readonly item: ExampleActivity }) {
   return (
     <>
       <OrderPreview>
-        <OrderPreviewRow label={trade.filled ? buying ? "Bought" : "Sold" : buying ? "Buy" : "Sell"}>
+        <OrderPreviewRow label={buying ? "Bought" : "Sold"}>
           <TickerChip symbol={item.lead.symbol} size="sm" />
           {trade.name}
         </OrderPreviewRow>
@@ -69,7 +73,10 @@ export function ActivityFacts({ item }: { readonly item: ExampleActivity }) {
         </OrderPreviewRow>
         <OrderPreviewRow label="Shares">{trade.shares}</OrderPreviewRow>
         <OrderPreviewRow label="Price">{trade.price}</OrderPreviewRow>
-        <OrderPreviewRow label="Chainlink price">{trade.chainlink}</OrderPreviewRow>
+        <OrderPreviewRow label="Chainlink price">
+          {trade.chainlink}
+          {trade.chainlinkPaused === true ? " (paused)" : ""}
+        </OrderPreviewRow>
         <OrderPreviewRow label="Fair price check">
           <FairPriceCheck>{trade.fairPrice}</FairPriceCheck>
         </OrderPreviewRow>

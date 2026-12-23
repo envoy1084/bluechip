@@ -17,6 +17,8 @@ export interface TradeFacts {
   readonly shares: string
   readonly price: string
   readonly chainlink: string
+  /** Chainlink's price was paused for the weekend or a holiday when it was checked. */
+  readonly chainlinkPaused?: boolean
   readonly fairPrice: string
   /** How a filled trade was routed. */
   readonly route?: Pick<RouteBreakdownReadyProps, "venues" | "arrived" | "gas" | "gasPaidBy">
@@ -36,7 +38,8 @@ export interface ExampleActivity {
   readonly at: Date
   readonly time: string
   readonly who?: Who
-  readonly detail: string
+  /** The line under the title; `null` where the row says nothing more (a trade still waiting). */
+  readonly detail: string | null
   /** What went wrong, calmly, when it didn't go through. */
   readonly problem?: string
   readonly trade?: TradeFacts
@@ -45,9 +48,13 @@ export interface ExampleActivity {
     readonly type: string
     readonly amount: string
     readonly address: string
+    /** The address's primary name on Base, when it has one. */
+    readonly name?: string
     readonly txHash: string | null
   }
   readonly txHash?: string | null
+  /** Not sent yet (waiting, or blocked by a rule, a limit or a switch): its row opens nothing. */
+  readonly unsent?: boolean
   /** Why a waiting trade waits, and when it tries again. */
   readonly waiting?: { readonly reason: WaitingReason; readonly retryAt: string }
   /** The plan limit that stopped it, as `limitSentence` says it. */
@@ -119,47 +126,39 @@ export const ACTIVITY: ReadonlyArray<ExampleActivity> = [
     at: at(30, 13, 5),
     time: "13:05",
     who: STEADY,
-    detail: "About 0.24635 shares at $487.12",
-    waiting: { reason: "cash", retryAt: "15:50" },
-    trade: {
-      side: "buy",
-      name: "Microsoft",
-      filled: false,
-      paid: "$120.00",
-      shares: "0.24635 shares",
-      price: "$487.12 a share",
-      chainlink: "$487.02",
-      fairPrice: "0.02% worse than Chainlink"
-    },
-    txHash: null
+    detail: null,
+    unsent: true,
+    waiting: { reason: "cash", retryAt: "15:50" }
   },
   {
     id: "t-crcl-limit",
     day: "Today",
     lead: { _tag: "stock", symbol: "CRCL" },
     title: "Buy $80.00 of Circle",
-    status: { label: "Blocked", tone: "neutral" },
+    status: { label: "Blocked", tone: "negative" },
     at: at(30, 12, 41),
     time: "12:41",
     who: DIP,
-    detail: "Nothing was bought.",
+    detail: null,
+    unsent: true,
     limit: {
       title: "No more agent trades today",
       sentence: "You've used your 100 agent trades today.",
       lift: "Plus allows 200 agent trades a day.",
       resetsAt: "01:00"
-    },
-    trade: {
-      side: "buy",
-      name: "Circle",
-      filled: false,
-      paid: "$80.00",
-      shares: "0.97395 shares",
-      price: "$82.14 a share",
-      chainlink: "$82.11",
-      fairPrice: "0.04% worse than Chainlink"
-    },
-    txHash: null
+    }
+  },
+  {
+    id: "t-amzn-rule",
+    day: "Today",
+    lead: { _tag: "stock", symbol: "AMZN" },
+    title: "Buy $400.00 of Amazon",
+    status: { label: "Blocked", tone: "negative" },
+    at: at(30, 12, 2),
+    time: "12:02",
+    who: STEADY,
+    detail: "Blocked by Stocks and direction. More than it may spend today.",
+    unsent: true
   },
   {
     id: "w-250",
@@ -171,6 +170,23 @@ export const ACTIVITY: ReadonlyArray<ExampleActivity> = [
     time: "11:20",
     detail: "To 0x91c4…77aE on Base",
     transfer: { type: "Withdrawal", amount: "$250.00 USDC", address: OTHER_ADDRESS, txHash: null }
+  },
+  {
+    id: "w-1200",
+    day: "Today",
+    lead: { _tag: "cash", kind: "withdrawal" },
+    title: "Withdrew $1,200.00",
+    status: { label: "Sent", tone: "positive" },
+    at: at(30, 10, 5),
+    time: "10:05",
+    detail: "To jesse.base.eth on Base",
+    transfer: {
+      type: "Withdrawal",
+      amount: "$1,200.00 USDC",
+      address: "0x5aE14c7B92d03F6e8A1b4C9D2e7f0A3b6C8d1E4f",
+      name: "jesse.base.eth",
+      txHash: "0x7d9f1b3c5e7a9c0e2f4b6d8a0c1e3f5b7d9a1c3e5f7b9d0a2c4e6f8b0d2e4f6a"
+    }
   },
   {
     id: "t-tsla",
@@ -259,7 +275,7 @@ export const SUMMARY = {
     { label: "Bought", value: "$150.00", detail: "1 buy" },
     { label: "Sold", value: "$243.56", detail: "1 sale" },
     { label: "Added", value: "$2,000.00", detail: "1 deposit" },
-    { label: "Withdrew", value: "None", detail: "In this period" }
+    { label: "Withdrew", value: "$1,200.00", detail: "1 withdrawal" }
   ],
   trades: [
     { label: "Bought", value: "$150.00", detail: "1 buy" },
@@ -267,6 +283,6 @@ export const SUMMARY = {
   ],
   cash: [
     { label: "Added", value: "$2,000.00", detail: "1 deposit" },
-    { label: "Withdrew", value: "None", detail: "In this period" }
+    { label: "Withdrew", value: "$1,200.00", detail: "1 withdrawal" }
   ]
 } as const

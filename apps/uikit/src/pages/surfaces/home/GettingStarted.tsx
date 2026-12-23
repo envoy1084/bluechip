@@ -63,7 +63,10 @@ export function GettingStarted({ steps: start, welcome: greeting }: {
   const left = steps.length - done
 
   return (
-    <section aria-label="Getting started" className="grid overflow-hidden rounded-lg bg-white shadow-e2">
+    <section
+      aria-label="Getting started"
+      className="grid overflow-hidden rounded-lg bg-white shadow-e2 motion-safe:animate-slide-up"
+    >
       <div
         className={cn(
           "grid items-center gap-x-5 gap-y-3 border-b border-g-100 px-5 py-[18px]",
@@ -96,7 +99,13 @@ export function GettingStarted({ steps: start, welcome: greeting }: {
             className="flex gap-1"
           >
             {steps.map((step) => (
-              <i key={step.id} className={cn("h-1.5 flex-1 rounded-full", step.done ? "bg-gain" : "bg-g-100")} />
+              <i
+                key={step.id}
+                className={cn(
+                  "h-1.5 flex-1 rounded-full transition-colors duration-slow ease-brand",
+                  step.done ? "bg-gain" : "bg-g-100"
+                )}
+              />
             ))}
           </div>
         </div>

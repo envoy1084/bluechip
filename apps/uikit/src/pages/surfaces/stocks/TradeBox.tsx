@@ -1,16 +1,20 @@
 // The box to buy or sell one stock on its page (`features/stocks/components/QuoteBox.tsx`): amount in dollars or
-// shares, the quote, the price checks, then Face ID and where the trade stands. Each scenario starts it in one state;
+// shares, the quote, the check against Chainlink's price, then Face ID and where the trade stands. Each scenario starts it in one state;
 // typing gets a new quote, and Buy or Sell goes through Face ID to the fill.
 import { Alert, AlertDescription, AlertTitle } from "@bluechip/ui/components/alert"
 import { Button } from "@bluechip/ui/components/button"
+import { Spinner } from "@bluechip/ui/components/spinner"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
 import { TextMorph } from "@bluechip/ui/components/text-morph"
 import { Icon } from "@bluechip/ui/icons/icon"
+import { cn } from "@bluechip/ui/lib/cn"
 import { formatMoney, formatShareCount } from "@bluechip/ui/lib/format"
+import { ButtonCheck } from "@bluechip/ui/motion/button-check"
 import { useEffect, useState } from "react"
 import { type ExampleStock, gapOf } from "../money/examples.ts"
 import { AmountField, type AmountUnit } from "./AmountField.tsx"
 import { CASH_AVAILABLE, HELD_SHARES, QUOTE } from "./examples.ts"
+import { PriceCheck } from "./PriceCheck.tsx"
 import { QuoteSummary, QuoteSummarySkeleton, TradeProgress } from "./TradeFacts.tsx"
 
 /** Where the box starts. */
@@ -23,19 +27,34 @@ export type TradeScenario =
   | "apart"
   | "paused"
   | "notTradable"
+  | "lastTryFailed"
 
 const STARTING_TEXT: Partial<Record<TradeScenario, string>> = {
   quoted: "150",
   overCash: "2000",
   quoteFailed: "150",
   apart: "150",
-  paused: "150"
+  paused: "150",
+  lastTryFailed: "150"
 }
 
-/** How long a quote, Face ID and Base each take in the example. */
+/** Where signing and sending stand: the form, the price checked, Face ID asked, signed, then Base taking it. */
+type Phase = "form" | "preparing" | "signing" | "signed" | "sending" | "filled"
+
+/** How long a quote and each step of signing and sending take in the example, and what follows each. */
 const QUOTE_MS = 700
-const FACE_ID_MS = 1300
-const BASE_MS = 1600
+const NEXT: Partial<Record<Phase, readonly [next: Phase, ms: number]>> = {
+  preparing: ["signing", 600],
+  signing: ["signed", 1300],
+  signed: ["sending", 500],
+  sending: ["filled", 1600]
+}
+
+const LABELS: Readonly<Record<"preparing" | "signing" | "signed", string>> = {
+  preparing: "Checking the price…",
+  signing: "Waiting for Face ID…",
+  signed: "Signed with Face ID"
+}
 
 const CARD = "grid content-start gap-3.5 rounded-lg bg-white px-5 py-[18px] shadow-e2"
 
@@ -46,7 +65,7 @@ export function TradeBox(
   const [unit, setUnit] = useState<AmountUnit>("usd")
   const [text, setText] = useState(STARTING_TEXT[scenario] ?? "")
   const [answered, setAnswered] = useState("")
-  const [phase, setPhase] = useState<"form" | "signing" | "sending" | "filled">("form")
+  const [phase, setPhase] = useState<Phase>("form")
 
   // A new amount gets a new quote; Face ID, then Base, move a sent trade on.
   const asked = `${side} ${unit} ${text}`
@@ -57,11 +76,9 @@ export function TradeBox(
     return () => clearTimeout(timer)
   }, [asked, answered])
   useEffect(() => {
-    if (phase !== "signing" && phase !== "sending") return
-    const timer = setTimeout(
-      () => setPhase(phase === "signing" ? "sending" : "filled"),
-      phase === "signing" ? FACE_ID_MS : BASE_MS
-    )
+    const next = NEXT[phase]
+    if (next === undefined) return
+    const timer = setTimeout(() => setPhase(next[0]), next[1])
     return () => clearTimeout(timer)
   }, [phase])
 
@@ -99,23 +116,18 @@ export function TradeBox(
   const available = side === "buy" ?
     `${formatMoney(cash)} cash available` :
     `${formatShareCount(HELD_SHARES)}, worth ${formatMoney(HELD_SHARES * stock.price)}`
+  // Said only when the amount can't trade: the order preview shows what you'd get, a failed quote's alert what went wrong.
   const hint = over ?
     side === "buy" ? "That's more than your cash." : "That's more than you have." :
     belowMinimum ?
     "The smallest trade is $1." :
-    quote === "loading" ?
-    "Getting a price…" :
-    quote === "ready" || quote === "failed" ?
-    null :
-    side === "buy" ?
-    "Enter an amount. The smallest trade is $1." :
-    "Enter how much to sell."
+    null
 
   const max = () => {
     if (side === "buy") setText(unit === "usd" ? cash.toFixed(2) : (cash / stock.price).toFixed(5))
     else setText(unit === "shares" ? String(HELD_SHARES) : (HELD_SHARES * stock.price).toFixed(2))
   }
-  const signing = phase === "signing"
+  const busy = phase !== "form"
   const tradable = scenario !== "notTradable"
   const gap = gapOf(stock)
   const paused = scenario === "paused" && quote === "ready"
@@ -182,7 +194,7 @@ export function TradeBox(
         ) :
         null}
 
-      {quote === "loading" && <QuoteSummarySkeleton stock={stock} />}
+      {quote === "loading" && <QuoteSummarySkeleton stock={stock} side={side} />}
       {quote === "ready" && dollars !== null && (
         <QuoteSummary
           stock={stock}
@@ -197,13 +209,15 @@ export function TradeBox(
         </Alert>
       )}
 
+      {tradable ? <PriceCheck stock={stock} reference={scenario === "paused" ? "paused" : "live"} /> : null}
+
       {paused || Math.abs(gap) > 1 ?
         (
           <Alert variant="warning">
             <AlertTitle>{paused ? "Prices are paused" : "Prices disagree"}</AlertTitle>
             <AlertDescription>
               {paused ?
-                "It's the weekend or a holiday: Chainlink shows the last price before the pause, and the pool may have moved since. Trades must stay within 0.5% of it." :
+                "It's the weekend or a holiday: Chainlink shows the last price before the pause, and the pool may have moved since." :
                 `The stock market and Chainlink are ${
                   Math.abs(gap).toFixed(1)
                 }% apart. The trade is checked against Chainlink's price.`}
@@ -212,14 +226,27 @@ export function TradeBox(
         ) :
         null}
 
+      {scenario === "lastTryFailed" && quote === "ready" ?
+        (
+          <Alert variant="destructive">
+            <AlertDescription>You cancelled Face ID. Nothing was bought.</AlertDescription>
+          </Alert>
+        ) :
+        null}
+
       <Button
         size="lg"
-        disabled={!tradable || quote !== "ready" || signing}
-        aria-busy={signing || undefined}
-        className="gap-2.5 disabled:opacity-100"
-        onClick={() => setPhase("signing")}
+        disabled={!tradable || quote !== "ready" || busy}
+        aria-busy={busy || undefined}
+        className={cn(
+          "gap-2.5 transition-[background,box-shadow,filter] duration-slow disabled:opacity-100 aria-busy:grayscale-0",
+          busy && "disabled:grayscale-0"
+        )}
+        onClick={() => setPhase("preparing")}
       >
-        {signing ?
+        {phase === "preparing" ?
+          <Spinner size={16} /> :
+          phase === "signing" ?
           (
             <span className="relative grid place-items-center">
               <i
@@ -229,8 +256,12 @@ export function TradeBox(
               <Icon name="face-id" size={18} />
             </span>
           ) :
+          phase === "signed" ?
+          <ButtonCheck /> :
           <Icon name="face-id" size={18} />}
-        <TextMorph>{signing ? "Waiting for Face ID…" : `${side === "buy" ? "Buy" : "Sell"} with Face ID`}</TextMorph>
+        <TextMorph>
+          {phase === "form" ? `${side === "buy" ? "Buy" : "Sell"} with Face ID` : LABELS[phase]}
+        </TextMorph>
       </Button>
     </section>
   )

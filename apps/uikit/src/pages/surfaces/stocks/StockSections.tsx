@@ -1,7 +1,9 @@
-// The stocks surface's market pieces: the stock row, a price and its change, the market pill, a stock's header and
-// your holding of it.
+// The stocks surface's market pieces: the stock row, a price and its change, the market pill, a stock's header, its
+// price chart and your holding of it.
 import { HoldingDetail } from "@bluechip/ui/bluechip/holding-detail"
+import { IllustratedEmpty } from "@bluechip/ui/bluechip/illustrated-empty"
 import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
+import { PortfolioChart } from "@bluechip/ui/bluechip/portfolio-chart"
 import { Price, PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { Button } from "@bluechip/ui/components/button"
 import { toast } from "@bluechip/ui/components/toast"
@@ -10,7 +12,8 @@ import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { stockOf, STOCKS } from "../money/examples.ts"
-import { HELD_SHARES, NVIDIA } from "./examples.ts"
+import { opens } from "../money/opens.ts"
+import { HELD_SHARES, NVIDIA, NVIDIA_COSTS_SENTENCE, priceRanges } from "./examples.ts"
 import { MarketPill, PricesPausedBanner, StockHeader, StockListRow, StockRowSkeleton } from "./StockParts.tsx"
 
 const tesla = stockOf("TSLA")
@@ -198,7 +201,7 @@ export function StockSections() {
 
       <KitSection
         name="Stock header"
-        purpose="The stock, its price and Chainlink's."
+        purpose="The stock, its price and today's move."
         source="apps/web features/stocks/components/StockHeader.tsx"
         usedIn={["stocks"]}
       >
@@ -213,30 +216,95 @@ export function StockSections() {
               )
             },
             {
-              label: "Paused",
+              label: "Feed gone quiet",
               render: () => (
-                <InContext className="grid gap-4">
-                  <PricesPausedBanner />
-                  <StockHeader stock={NVIDIA} reference="paused" />
+                <InContext>
+                  <StockHeader stock={NVIDIA} price="quiet" />
                 </InContext>
               )
             },
             {
-              label: "Not updating",
+              label: "Paused",
+              render: () => (
+                <InContext className="grid gap-4">
+                  <PricesPausedBanner />
+                  <StockHeader stock={NVIDIA} />
+                </InContext>
+              )
+            },
+            {
+              label: "No price",
               render: () => (
                 <InContext>
-                  <StockHeader stock={NVIDIA} reference="stale" />
+                  <StockHeader stock={NVIDIA} price="none" />
+                </InContext>
+              )
+            },
+            {
+              label: "Not found",
+              render: () => (
+                <InContext>
+                  <IllustratedEmpty
+                    illustration="magnifier"
+                    size={120}
+                    title="We don't have that stock"
+                    action={<Button variant="secondary" onClick={opens("Stocks")}>See all stocks</Button>}
+                  >
+                    Check the symbol, or pick one from the list.
+                  </IllustratedEmpty>
                 </InContext>
               )
             }
           ]}
         />
-        <UsageNote when="Copy" copy={["\"Chainlink $182.36, 0.0% apart, updated 1 min ago\"."]} />
+        <UsageNote
+          when="Copy"
+          copy={[
+            "\"Last trade 19:58\" once the free feed has had no trade for 30 minutes.",
+            "Chainlink's price is in the trade box, not here.",
+            "\"Prices are paused for the weekend\", or the holiday."
+          ]}
+        />
+      </KitSection>
+
+      <KitSection
+        name="Price chart"
+        purpose="A stock's price over the day, week, month and all time."
+        source="@bluechip/ui/bluechip/portfolio-chart"
+        usedIn={["stocks"]}
+      >
+        <StateSwitch
+          states={[
+            {
+              label: "Loaded",
+              render: () => (
+                <InContext>
+                  <PortfolioChart ranges={priceRanges(NVIDIA)} defaultRange="1D" title="Price" />
+                </InContext>
+              )
+            },
+            {
+              label: "Loading",
+              render: () => (
+                <InContext>
+                  <PortfolioChart ranges={priceRanges(NVIDIA)} defaultRange="1D" title="Price" loading />
+                </InContext>
+              )
+            }
+          ]}
+        />
+        <UsageNote
+          when="Props"
+          props={[
+            ["ranges", "1D, 1W, 1M and All; the day ends at the live price, with the header's change."],
+            ["defaultRange", "1D."]
+          ]}
+        />
       </KitSection>
 
       <KitSection
         name="Holding detail"
-        purpose="What you hold of this stock."
+        purpose="What you hold of this stock, and what its trades cost."
         source="@bluechip/ui/bluechip/holding-detail"
         usedIn={["stocks"]}
       >
@@ -245,13 +313,16 @@ export function StockSections() {
             {
               label: "With return",
               render: () => (
-                <InContext>
+                <InContext className="grid gap-2">
                   <HoldingDetail
                     {...held}
                     cost={3412.8}
                     cap={30}
                     agents={[{ id: "agent-steady-growth", name: "Steady Growth" }]}
                   />
+                  <p className="px-1 text-label-sm text-g-600">
+                    Your trades of {NVIDIA.name} cost {NVIDIA_COSTS_SENTENCE}.
+                  </p>
                 </InContext>
               )
             },
@@ -262,26 +333,17 @@ export function StockSections() {
                   <HoldingDetail {...held} />
                 </InContext>
               )
-            },
-            {
-              label: "Loading",
-              render: () => (
-                <InContext>
-                  <HoldingDetail state="loading" />
-                </InContext>
-              )
-            },
-            {
-              label: "Didn't load",
-              render: () => (
-                <InContext>
-                  <HoldingDetail state="error" onRetry={() => toast("Trying again")} />
-                </InContext>
-              )
             }
           ]}
         />
-        <UsageNote when="Copy" copy={["\"27% of your money, 30% at most\".", "\"+$490.77 on $3,412.80 paid\"."]} />
+        <UsageNote
+          when="Copy"
+          copy={[
+            "\"27% of your money, 30% at most\": the most, when one agent alone trades it.",
+            "\"+$490.77 on $3,412.80 paid\".",
+            "Nothing at all while you hold none, or while your holdings load."
+          ]}
+        />
       </KitSection>
     </>
   )

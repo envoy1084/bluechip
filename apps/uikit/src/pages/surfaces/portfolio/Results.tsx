@@ -1,15 +1,17 @@
 // Your money on the portfolio, as `features/portfolio/components/YourMoney.tsx` lays it out: what it's worth with
-// today's move first, and its value or profit over time.
+// today's move first, its value or profit over time, then what your trades cost and any balance change from outside.
+import { LoadProblem } from "@bluechip/ui/bluechip/load-problem"
 import { ChartPlaceholder, PortfolioChart, type PortfolioRange } from "@bluechip/ui/bluechip/portfolio-chart"
 import { PriceChange } from "@bluechip/ui/bluechip/price-change"
 import { Tabs, TabsList, TabsTab } from "@bluechip/ui/components/tabs"
+import { toast } from "@bluechip/ui/components/toast"
 import { formatMoney } from "@bluechip/ui/lib/format"
 import { useState } from "react"
 import { DAY_CHANGE, profitRanges, TOTAL, valueRanges } from "../money/examples.ts"
-import { PROFIT } from "./examples.ts"
+import { COSTS_SENTENCE, PROFIT } from "./examples.ts"
 
-/** The card: drawn, its chart still loading, or its chart starting today. */
-export type YourMoneyState = "drawn" | "chartLoading" | "building"
+/** The card: drawn, its chart still loading, its chart starting today, or its history not loaded. */
+export type YourMoneyState = "drawn" | "chartLoading" | "building" | "chartFailed"
 
 // Today, then the week and the month: today is the month's last day of 4-hourly points, with today's move.
 const valueWithToday = (value: number, dayChange: number): ReadonlyArray<PortfolioRange> => {
@@ -19,9 +21,8 @@ const valueWithToday = (value: number, dayChange: number): ReadonlyArray<Portfol
     id: "1D",
     description: "Today",
     // Ticked by hour, as the app's today is: the last of the seven 4-hourly points is 20:00.
-    points: month.points.slice(-7).map(({ label, value: worth }, index) => ({
-      label,
-      value: worth,
+    points: month.points.slice(-7).map((point, index) => ({
+      ...point,
       tick: `${String((20 + index * 4) % 24).padStart(2, "0")}:00`
     })),
     change: { amount: dayChange, percent: (dayChange / (value - dayChange)) * 100 }
@@ -29,10 +30,14 @@ const valueWithToday = (value: number, dayChange: number): ReadonlyArray<Portfol
   return [today, ...ranges]
 }
 
-/** Your money in one card; `moved` is dollars a new price moved it by, so its value rolls. */
-export function YourMoneyCard({ state = "drawn", moved = 0 }: {
+/**
+ * Your money in one card; `moved` is dollars a new price moved it by, so its value rolls. `flagged` counts the balance
+ * changes that came from outside bluechip.
+ */
+export function YourMoneyCard({ state = "drawn", moved = 0, flagged = 0 }: {
   readonly state?: YourMoneyState
   readonly moved?: number
+  readonly flagged?: number
 }) {
   const [measure, setMeasure] = useState<"value" | "profit">("value")
   const ranges = measure === "value" ? valueWithToday(TOTAL + moved, DAY_CHANGE + moved) : profitRanges(PROFIT)
@@ -73,6 +78,15 @@ export function YourMoneyCard({ state = "drawn", moved = 0 }: {
             />
           </div>
         ) :
+        state === "chartFailed" ?
+        (
+          <LoadProblem
+            what={measure === "value" ? "your portfolio's history" : "your results"}
+            onRetry={() => toast("Trying again")}
+            size="sm"
+            className="px-5 pt-4 pb-5"
+          />
+        ) :
         (
           <PortfolioChart
             key={measure}
@@ -86,6 +100,19 @@ export function YourMoneyCard({ state = "drawn", moved = 0 }: {
             className="rounded-none bg-transparent pt-3 shadow-none"
           />
         )}
+
+      {state === "building" ? null : (
+        <p className="border-t border-g-100 px-5 py-3.5 text-label-sm text-g-600">
+          Your trades cost {COSTS_SENTENCE}.
+        </p>
+      )}
+
+      {flagged > 0 && (
+        <p className="border-t border-g-100 px-5 py-3.5 text-label-sm text-g-500">
+          {flagged === 1 ? "One balance change" : `${flagged} balance changes`}{" "}
+          came from outside bluechip. They count at the market price when we found them.
+        </p>
+      )}
     </section>
   )
 }

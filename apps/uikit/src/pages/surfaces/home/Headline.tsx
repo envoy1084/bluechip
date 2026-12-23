@@ -1,5 +1,6 @@
 // Home's top: the headline (`features/home/components/Headline.tsx`) and your money on the shared money card
-// (`MoneyCard.tsx`): its value, the week's shape, what it's in as one strip, and your cash.
+// (`MoneyCard.tsx`): its value, the week's shape, what it's in as one strip (whole percents that add up), and your
+// cash.
 import { AllocationBar, allocationColor } from "@bluechip/ui/bluechip/allocation-bar"
 import { MoneyCard } from "@bluechip/ui/bluechip/portfolio-summary"
 import { Sparkline, sparklineTone } from "@bluechip/ui/bluechip/sparkline"
@@ -7,7 +8,7 @@ import { SkeletonBlock } from "@bluechip/ui/components/skeleton"
 import { formatMoney } from "@bluechip/ui/lib/format"
 import { AddCashButton } from "../funding/AddCash.tsx"
 import { CASH, DAY_CHANGE, TOTAL } from "../money/examples.ts"
-import { HEADLINE, MIX, WEEK } from "./examples.ts"
+import { HEADLINE, MIX, MIX_PERCENTS, WEEK } from "./examples.ts"
 
 const TREND = { up: "up", down: "down", flat: "flat", brand: "flat" } as const
 
@@ -50,11 +51,11 @@ export function HomeMoneyCard({ moved = 0 }: { readonly moved?: number }) {
       <div className="grid gap-2">
         <AllocationBar parts={MIX} />
         <ul className="flex flex-wrap gap-x-3.5 gap-y-1 text-label-sm" aria-hidden>
-          {MIX.map((part) => (
+          {MIX.map((part, index) => (
             <li key={part.id} className="flex items-center gap-1.5">
               <i className="size-2 rounded-full" style={{ background: allocationColor(part.id) }} />
               <span className="text-g-700">{part.label}</span>
-              <span className="text-g-500 tabular-nums">{Math.round(part.percent)}%</span>
+              <span className="text-g-500 tabular-nums">{MIX_PERCENTS[index]}%</span>
             </li>
           ))}
         </ul>

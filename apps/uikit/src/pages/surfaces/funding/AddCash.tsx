@@ -14,6 +14,7 @@ import {
 import { Icon } from "@bluechip/ui/icons/icon"
 import { useState } from "react"
 import { ACCOUNT_ADDRESS, PAYMENT_REQUEST } from "../money/examples.ts"
+import { opens } from "../money/opens.ts"
 
 const FLAT = "rounded-none bg-transparent p-0 shadow-none"
 const TEST_MONEY = 1000
@@ -21,7 +22,10 @@ const DAILY_TEST_MONEY = 10_000
 
 export const ADD_CASH_LEAD = "Send USDC on Base to your bluechip account. It shows up here as soon as it lands."
 
-/** The account's address and QR code until cash lands, then the moment it arrived; test money on paper. */
+/**
+ * The account's address and QR code (with a way to claim a name to share instead) until cash lands, then the moment it
+ * arrived; test money on paper.
+ */
 export function AddCashPanel({ paper = false, flat = false }: {
   readonly paper?: boolean
   /** Inside a dialog: no card of its own around it. */
@@ -34,8 +38,27 @@ export function AddCashPanel({ paper = false, flat = false }: {
   return (
     <div className="grid gap-3">
       {landed === null ?
-        <DepositCard address={ACCOUNT_ADDRESS} paymentRequest={PAYMENT_REQUEST} {...surface} /> :
-        <DepositArrivedCard key={taken} amount={landed} celebrate={taken === TEST_MONEY} {...surface} />}
+        (
+          <DepositCard
+            address={ACCOUNT_ADDRESS}
+            paymentRequest={PAYMENT_REQUEST}
+            footer={
+              // Your name opens in place of Add cash, never on top of it.
+
+
+                <button
+                  type="button"
+                  onClick={opens("Your name")}
+                  className="cursor-pointer justify-self-start text-label font-medium text-blue hover:underline"
+                >
+                  Claim a name to share instead
+                </button>
+
+            }
+            {...surface}
+          />
+        ) :
+        <DepositArrivedCard key={taken} amount={landed} celebrate {...surface} />}
       {paper ?
         (
           <div>
@@ -50,9 +73,14 @@ export function AddCashPanel({ paper = false, flat = false }: {
             >
               <Icon name="play" size={14} />Get ${TEST_MONEY.toLocaleString("en-US")} test money
             </Button>
-            {taken === 0 ?
-              null :
-              <p className="mt-1.5 text-caption text-g-500">${TEST_MONEY.toLocaleString("en-US")} is on its way.</p>}
+            {/* Said only when there's news: it's on its way, or today's is used up. */}
+            <p className="mt-1.5 text-caption text-g-500 empty:mt-0" aria-live="polite">
+              {taken >= DAILY_TEST_MONEY ?
+                `You've had today's $${DAILY_TEST_MONEY.toLocaleString("en-US")} of test money. More at 01:00.` :
+                taken === 0 ?
+                "" :
+                `$${TEST_MONEY.toLocaleString("en-US")} is on its way.`}
+            </p>
           </div>
         ) :
         null}

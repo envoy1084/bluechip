@@ -7,9 +7,8 @@ import { Icon } from "@bluechip/ui/icons/icon"
 import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
 import { formatMoney } from "@bluechip/ui/lib/format"
-import type { ExampleHolding } from "../money/examples.ts"
 import { opens } from "../money/opens.ts"
-import type { Upcoming } from "./examples.ts"
+import type { Mover, Upcoming } from "./examples.ts"
 
 /** The coming week as a short timeline, then what live automations watch; nothing when nothing is coming. */
 export function ComingUpCard({ upcoming, watching }: {
@@ -43,7 +42,7 @@ export function ComingUpCard({ upcoming, watching }: {
                   <a href="#coming-up" className="text-body-sm font-semibold hover:underline focus-visible:underline">
                     {each.title}
                   </a>
-                  <span className="text-label-sm text-g-600">{each.detail}</span>
+                  {each.detail === "" ? null : <span className="text-label-sm text-g-600">{each.detail}</span>}
                 </span>
               </li>
             ))}
@@ -68,8 +67,11 @@ export function ComingUpCard({ upcoming, watching }: {
   )
 }
 
-/** The holdings that moved most today, with what you hold and its move, each leading to the stock. */
-export function MoversCard({ movers }: { readonly movers: ReadonlyArray<ExampleHolding> }) {
+/**
+ * The holdings that moved most today, with what you hold and what today did to it (its own day, so the percent and the
+ * dollars agree), each leading to the stock.
+ */
+export function MoversCard({ movers }: { readonly movers: ReadonlyArray<Mover> }) {
   if (movers.length === 0) return null
 
   return (
@@ -79,12 +81,12 @@ export function MoversCard({ movers }: { readonly movers: ReadonlyArray<ExampleH
     >
       <ul className="overflow-hidden rounded-lg bg-white shadow-e2">
         {movers.map((mover) => (
-          <li key={mover.stock.symbol} className="border-b border-g-100 last:border-b-0 [&>*]:border-b-0">
+          <li key={mover.symbol} className="border-b border-g-100 last:border-b-0 [&>*]:border-b-0">
             <StockRow
-              symbol={mover.stock.symbol}
-              name={mover.stock.name}
+              symbol={mover.symbol}
+              name={mover.name}
               detail={`${formatMoney(mover.value)} held`}
-              trailing={<PriceChange value={mover.stock.change} amount={mover.dayChange} className="text-label-sm" />}
+              trailing={<PriceChange value={mover.percent} amount={mover.dollars} className="text-label-sm" />}
               href="#moving-today"
             />
           </li>

@@ -11,6 +11,7 @@ import { useState } from "react"
 import { InContext, KitSection, UsageNote } from "../../../kit/Page.tsx"
 import { StateSwitch } from "../../../kit/StateSwitch.tsx"
 import { ACCOUNT_ADDRESS, CASH, OTHER_ADDRESS, PAYMENT_REQUEST } from "../money/examples.ts"
+import { opens } from "../money/opens.ts"
 import { OverlayHead } from "../money/OverlayHead.tsx"
 import { ADD_CASH_LEAD, AddCashDialog, AddCashPanel } from "./AddCash.tsx"
 import { WITHDRAW_LEAD, WithdrawBody, WithdrawButton, type WithdrawStep } from "./WithdrawFlow.tsx"
@@ -48,7 +49,9 @@ const WITHDRAW_STEPS: ReadonlyArray<readonly [label: string, step: WithdrawStep]
   ["Form", "form"],
   ["Not an address", "badAddress"],
   ["Couldn't prepare", "prepareFailed"],
+  ["Opening filled in", "prefilled"],
   ["Review", "review"],
+  ["Review, to a name", "reviewName"],
   ["First transaction", "reviewFirst"],
   ["No answer after Face ID", "reviewUnknown"],
   ["Didn't go through", "failed"]
@@ -78,6 +81,34 @@ export function FundingSections() {
               render: () => (
                 <InContext>
                   <DepositCard address={ACCOUNT_ADDRESS} name="alice.bchip.eth" paymentRequest={PAYMENT_REQUEST} />
+                </InContext>
+              )
+            },
+            {
+              label: "No name yet",
+              render: () => (
+                <InContext>
+                  <DepositCard
+                    address={ACCOUNT_ADDRESS}
+                    paymentRequest={PAYMENT_REQUEST}
+                    footer={
+                      <button
+                        type="button"
+                        onClick={opens("Your name")}
+                        className="cursor-pointer justify-self-start text-label font-medium text-blue hover:underline"
+                      >
+                        Claim a name to share instead
+                      </button>
+                    }
+                  />
+                </InContext>
+              )
+            },
+            {
+              label: "Name loading",
+              render: () => (
+                <InContext>
+                  <DepositCard address={ACCOUNT_ADDRESS} nameState="loading" paymentRequest={PAYMENT_REQUEST} />
                 </InContext>
               )
             },
@@ -116,7 +147,9 @@ export function FundingSections() {
           props={[
             ["paymentRequest", "The QR code: an EIP-681 USDC transfer on Base."],
             ["name", "Your name under bchip.eth, to share instead; the QR code stays the address."],
-            ["celebrate", "DepositArrivedCard: confetti, for the first deposit only."]
+            ["nameState", "loading while your name is read, so the card doesn't jump."],
+            ["footer", "Without a name: Claim a name to share instead, opening Your name in place of Add cash."],
+            ["celebrate", "DepositArrivedCard: confetti, for cash that lands while Add cash is open."]
           ]}
         />
       </KitSection>
@@ -135,7 +168,10 @@ export function FundingSections() {
         />
         <UsageNote
           when="Paper money"
-          copy={["Get test money sits under the card.", "\"$1,000 is on its way.\" once tapped"]}
+          copy={[
+            "Get test money sits under the card, $1,000 a tap (less when less is left).",
+            "\"$1,000 is on its way.\" once tapped; \"You've had today's $10,000 of test money. More at 01:00.\""
+          ]}
         />
       </KitSection>
 
@@ -164,8 +200,8 @@ export function FundingSections() {
         <UsageNote
           when="Copy"
           copy={[
-            "The review shows the whole address before a send that can't be undone.",
-            "\"Base didn't take it. Your cash is still in your account.\""
+            "The review shows the name with its face, the whole address it signs to on hover.",
+            "\"Base turned it down. Your cash is still in your account.\""
           ]}
         />
       </KitSection>

@@ -1,6 +1,8 @@
 // One item of activity (`features/activity/components/ActivityEntry.tsx`) on the web app's shared trade row
-// (`components/TradeRow.tsx`), with who sent it (`WhoChip.tsx`), and why a trade waits or was stopped.
+// (`components/TradeRow.tsx`), with who sent it (`WhoChip.tsx`); a trade not sent yet (`UnsentEntry.tsx`) says why it
+// waits or what stopped it, and opens nothing.
 import { AgentAvatar } from "@bluechip/ui/bluechip/agent-avatar"
+import { EnsName } from "@bluechip/ui/bluechip/ens-name"
 import { IllustrationTile } from "@bluechip/ui/bluechip/illustration-tile"
 import { LimitNotice } from "@bluechip/ui/bluechip/limit-notice"
 import { StatusPill } from "@bluechip/ui/bluechip/status-pill"
@@ -13,7 +15,7 @@ import { opens } from "../money/opens.ts"
 import type { ExampleActivity, TradeFacts, Who } from "./examples.ts"
 
 const CHIP =
-  "inline-flex h-[22px] w-fit shrink-0 items-center gap-1 rounded-full bg-g-100 px-2 text-caption font-medium whitespace-nowrap text-g-700"
+  "inline-flex h-[18px] w-fit shrink-0 items-center gap-1 rounded-full bg-g-100 px-1.5 text-caption-sm font-medium whitespace-nowrap text-g-700"
 
 /** Who asked, as a small grey chip: an agent with its butterfly, you with an icon. */
 function WhoChip({ who }: { readonly who: Who }) {
@@ -39,6 +41,17 @@ function Lead({ item }: { readonly item: ExampleActivity }) {
   return <IllustrationTile name={item.lead.kind === "deposit" ? "chip-stack" : "paper-plane"} />
 }
 
+/** "To jesse.base.eth on Base": a transfer's counterparty by name, which opens nothing inside the row. */
+function Counterparty({ item }: { readonly item: ExampleActivity }) {
+  return (
+    <span className="flex max-w-full min-w-0 items-baseline gap-1">
+      <span className="shrink-0">{item.lead._tag === "cash" && item.lead.kind === "deposit" ? "From" : "To"}</span>
+      <EnsName name={item.transfer?.name ?? ""} interactive={false} />
+      <span className="shrink-0">on Base</span>
+    </span>
+  )
+}
+
 /** What a filled trade moved, and how its price compared with Chainlink's. */
 function Facts({ fill }: { readonly fill: TradeFacts }) {
   const facts = [
@@ -51,7 +64,7 @@ function Facts({ fill }: { readonly fill: TradeFacts }) {
   return (
     <span className="mt-1 grid grid-cols-2 gap-3 rounded-[10px] px-3 py-2.5 surface-well sm:grid-cols-4">
       {facts.map((fact) => (
-        <span key={fact.label} className="grid gap-0.5">
+        <span key={fact.label} className="grid content-start gap-0.5">
           <span className="text-caption text-g-500">{fact.label}</span>
           <span className="text-[13.5px] font-semibold text-ink tabular-nums">{fact.value}</span>
         </span>
@@ -62,15 +75,16 @@ function Facts({ fill }: { readonly fill: TradeFacts }) {
 
 const TONES = { plain: null, failed: "bg-[linear-gradient(180deg,#fff8f6,#fff3ef)]" } as const
 
-/** One item, opening its details when pressed (`onOpen`). */
+/** One item, opening its details when pressed (`onOpen`); a trade not sent yet doesn't open. */
 export function ActivityEntry({ item, onOpen }: { readonly item: ExampleActivity; readonly onOpen?: () => void }) {
   const failed = item.problem !== undefined
   const body = (
     <>
       <Lead item={item} />
       <span className="grid min-w-0 gap-1.5">
-        <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          <span className="flex flex-wrap items-center gap-2">
+        {/* The time keeps the top right corner on a phone too; the title and its pill wrap beside it. */}
+        <span className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <b className="text-[14.5px] font-semibold tracking-[-0.01em]">{item.title}</b>
             <StatusPill tone={item.status.tone}>{item.status.label}</StatusPill>
           </span>
@@ -82,24 +96,40 @@ export function ActivityEntry({ item, onOpen }: { readonly item: ExampleActivity
           (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label-sm text-g-500">
               {item.who === undefined ? null : <WhoChip who={item.who} />}
-              {failed || item.trade?.filled === true ? null : <span className="min-w-0">{item.detail}</span>}
+              {failed || item.trade?.filled === true || item.detail === null ?
+                null :
+                (
+                  <span className="min-w-0">
+                    {item.transfer?.name === undefined ? item.detail : <Counterparty item={item} />}
+                  </span>
+                )}
             </span>
           )}
 
-        {item.problem === undefined ? null : (
-          <span className="grid gap-0.5 text-label-sm">
-            <span className="flex items-start gap-1.5 font-[550] text-loss">
+        {item.problem === undefined ?
+          null :
+          (
+            <span className="flex items-start gap-1.5 text-label-sm font-[550] text-loss">
               <Icon name="error" size={14} className="mt-px shrink-0" />
               {item.problem}
             </span>
-            <span className="text-g-600">{item.detail}</span>
-          </span>
-        )}
+          )}
 
         {item.trade?.filled === true ? <Facts fill={item.trade} /> : null}
-        {item.waiting === undefined ?
-          null :
-          <WaitingNote reason={item.waiting.reason} retryAt={item.waiting.retryAt} className="mt-1" />}
+
+        {item.waiting === undefined
+          ? null
+          : <WaitingNote reason={item.waiting.reason} retryAt={item.waiting.retryAt} />}
+        {item.limit === undefined ? null : (
+          <LimitNotice
+            title={item.limit.title}
+            resetsAt={item.limit.resetsAt}
+            lift={item.limit.lift}
+            action={<Button variant="secondary" size="sm" onClick={opens("your plan")}>See your plan</Button>}
+          >
+            {item.limit.sentence}
+          </LimitNotice>
+        )}
       </span>
     </>
   )
@@ -107,7 +137,7 @@ export function ActivityEntry({ item, onOpen }: { readonly item: ExampleActivity
 
   return (
     <li className={cn("border-b border-g-100 last:border-b-0", TONES[failed ? "failed" : "plain"])}>
-      {onOpen === undefined ? <div className={layout}>{body}</div> : (
+      {onOpen === undefined || item.unsent === true ? <div className={layout}>{body}</div> : (
         <button
           type="button"
           onClick={onOpen}
@@ -118,17 +148,6 @@ export function ActivityEntry({ item, onOpen }: { readonly item: ExampleActivity
         >
           {body}
         </button>
-      )}
-      {item.limit === undefined ? null : (
-        <LimitNotice
-          title={item.limit.title}
-          resetsAt={item.limit.resetsAt}
-          lift={item.limit.lift}
-          action={<Button variant="secondary" size="sm" onClick={opens("your plan")}>See plans</Button>}
-          className="mr-5 mb-4 ml-[86px]"
-        >
-          {item.limit.sentence}
-        </LimitNotice>
       )}
     </li>
   )

@@ -76,7 +76,8 @@ export function ActivitySummary({ kind, partial = false }: { readonly kind: Kind
 export function ActivitySummarySkeleton() {
   return (
     <div aria-busy className={CARD}>
-      <SkeletonBlock className="h-12 w-full" />
+      {/* As tall as the tiles: one row of four, two rows of two on a phone. */}
+      <SkeletonBlock className="h-[65px] w-full max-sm:h-[146px]" />
     </div>
   )
 }

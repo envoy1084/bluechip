@@ -1,10 +1,13 @@
-// "Needs you" on home (`features/home/components/NeedsYou.tsx`): one line each with its way to act.
+// "Needs you" on home (`features/home/components/NeedsYou.tsx`): one line each with its way to act, and a suggestion
+// dismissed for good with its close button.
 import { Button } from "@bluechip/ui/components/button"
+import { toast } from "@bluechip/ui/components/toast"
 import { Icon } from "@bluechip/ui/icons/icon"
 import { PageSection } from "@bluechip/ui/layout/page-section"
 import { cn } from "@bluechip/ui/lib/cn"
+import { useState } from "react"
 import { opens } from "../money/opens.ts"
-import type { Need, Tone } from "./examples.ts"
+import { DISMISSIBLE, type Need, type Tone } from "./examples.ts"
 
 const TONES: Readonly<Record<Tone, string>> = {
   urgent: "bg-loss-wash text-loss shadow-[inset_0_0_0_1px_var(--color-loss-line)]",
@@ -13,7 +16,9 @@ const TONES: Readonly<Record<Tone, string>> = {
 }
 
 /** What needs you, the most pressing first; nothing at all when nothing does. */
-export function NeedsYou({ needs }: { readonly needs: ReadonlyArray<Need> }) {
+export function NeedsYou({ needs: start }: { readonly needs: ReadonlyArray<Need> }) {
+  const [dismissed, setDismissed] = useState<ReadonlyArray<string>>([])
+  const needs = start.filter((need) => !dismissed.includes(need.key))
   if (needs.length === 0) return null
 
   return (
@@ -22,9 +27,9 @@ export function NeedsYou({ needs }: { readonly needs: ReadonlyArray<Need> }) {
         {needs.map((need) => (
           <li
             key={need.key}
-            className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-g-100 px-4 py-3.5 last:border-b-0"
+            className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-g-100 px-4 py-3.5 last:border-b-0 motion-safe:animate-fade-in"
           >
-            <span className="flex min-w-0 flex-[1_1_240px] items-start gap-3">
+            <span className="flex min-w-0 flex-[1_1_260px] items-start gap-3">
               <span
                 aria-hidden
                 className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-[10px]", TONES[need.tone])}
@@ -36,7 +41,7 @@ export function NeedsYou({ needs }: { readonly needs: ReadonlyArray<Need> }) {
                 <span className="text-label-sm text-pretty text-g-600">{need.detail}</span>
               </span>
             </span>
-            <span className="ml-auto shrink-0">
+            <span className="ml-auto flex shrink-0 items-center gap-1">
               <Button
                 variant={need.tone === "info" ? "ghost" : "secondary"}
                 size="sm"
@@ -44,6 +49,23 @@ export function NeedsYou({ needs }: { readonly needs: ReadonlyArray<Need> }) {
               >
                 {need.actionLabel}
               </Button>
+              {DISMISSIBLE.includes(need.key) ?
+                (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Dismiss: ${need.title}`}
+                    title="Don't show this again"
+                    onClick={() => {
+                      setDismissed([...dismissed, need.key])
+                      // The app only hides it; the kit offers it back, so the example can be seen again.
+                      toast("Dismissed for good", { action: { label: "Show again", onClick: () => setDismissed([]) } })
+                    }}
+                  >
+                    <Icon name="close" size={14} />
+                  </Button>
+                ) :
+                null}
             </span>
           </li>
         ))}

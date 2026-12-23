@@ -11,13 +11,18 @@ const PERFORMANCE = {
   realised: 312.4,
   unrealised: held - 12_240.5,
   fees: 18.22,
+  bluechipFees: 6.12,
   slippage: 6.91,
   gas: "0.00031 ETH",
-  trades: 37,
-  flagged: 0
+  trades: 37
 } as const
 
 export const PROFIT = PERFORMANCE.realised + PERFORMANCE.unrealised
+
+/** What every trade cost, as `costsSentence` says it under the chart. */
+export const COSTS_SENTENCE =
+  `$${PERFORMANCE.fees} in pool fees, $${PERFORMANCE.bluechipFees} in bluechip fees and $${PERFORMANCE.slippage} of ` +
+  `slippage, plus ${PERFORMANCE.gas} of gas`
 
 /** What a stock added: its cost and worth while held, or what selling it all realised. */
 interface StockLine {
@@ -55,6 +60,8 @@ export interface Withdrawal {
   readonly amount: number
   readonly date: string
   readonly to: string
+  /** The address's primary name on Base, when it has one. */
+  readonly name?: string
   readonly status: { readonly label: string; readonly tone: StatusTone }
   readonly onBase: boolean
 }
@@ -72,7 +79,8 @@ export const WITHDRAWALS: ReadonlyArray<Withdrawal> = [
     id: "w3",
     amount: 1200,
     date: "Fri 20 Nov",
-    to: OTHER_ADDRESS,
+    to: "0x5aE14c7B92d03F6e8A1b4C9D2e7f0A3b6C8d1E4f",
+    name: "jesse.base.eth",
     status: { label: "Sent", tone: "positive" },
     onBase: true
   },

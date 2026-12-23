@@ -23,17 +23,19 @@ const SCENARIOS: ReadonlyArray<readonly [label: string, scenario: TradeScenario]
   ["Quote failed", "quoteFailed"],
   ["Prices apart", "apart"],
   ["Paused", "paused"],
+  ["Last try failed", "lastTryFailed"],
   ["Can't trade", "notTradable"]
 ]
 
 /** A sent trade at `start`; Try again sends it once more, and it fills. */
-function Progress({ start }: { readonly start: TradeEnd }) {
+function Progress({ start, side = "buy" }: { readonly start: TradeEnd; readonly side?: "buy" | "sell" }) {
   const [end, setEnd] = useState(start)
   return (
     <InContext frame="sheet">
       <TradeProgress
         stock={NVIDIA}
         end={end}
+        side={side}
         onNext={() => {
           if (end !== "failed") return toast("Opens the trade box")
           setEnd("sending")
@@ -99,7 +101,10 @@ export function TradeSections() {
         />
         <UsageNote
           when="Copy"
-          copy={["\"Enter an amount. The smallest trade is $1.\""]}
+          copy={[
+            "The line under the amount speaks only when it can't trade: \"The smallest trade is $1.\"",
+            "The button says each step: Checking the price, Waiting for Face ID, Signed with Face ID."
+          ]}
         />
       </KitSection>
 
@@ -116,6 +121,14 @@ export function TradeSections() {
               render: () => (
                 <InContext frame="sheet">
                   <QuoteSummary stock={NVIDIA} />
+                </InContext>
+              )
+            },
+            {
+              label: "A sale",
+              render: () => (
+                <InContext frame="sheet">
+                  <QuoteSummary stock={NVIDIA} side="sell" />
                 </InContext>
               )
             },
@@ -141,7 +154,7 @@ export function TradeSections() {
           when="Props"
           props={[
             ["label", "OrderPreviewRow's words: You pay, Price, You get about."],
-            ["passed", "FairPriceCheck: false when too far from Chainlink's."]
+            ["passed", "FairPriceCheck: false when too far from Chainlink's: \"1.34% above Chainlink\"."]
           ]}
         />
       </KitSection>
@@ -156,6 +169,7 @@ export function TradeSections() {
           states={[
             { label: "Sending", render: () => <Progress start="sending" /> },
             { label: "Filled", render: () => <Progress start="filled" /> },
+            { label: "Sold", render: () => <Progress start="filled" side="sell" /> },
             { label: "Didn't go through", render: () => <Progress start="failed" /> }
           ]}
         />
@@ -163,7 +177,7 @@ export function TradeSections() {
           when="Props"
           props={[
             ["tone", "pending, success or failure."],
-            ["title", "What happened: Buying, Bought, Your buy didn't go through."]
+            ["title", "What happened: Buying $150.00 of Nvidia, Sold 0.5 shares of Tesla, Your buy didn't go through."]
           ]}
         />
       </KitSection>

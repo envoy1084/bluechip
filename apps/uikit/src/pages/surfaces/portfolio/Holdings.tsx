@@ -9,6 +9,7 @@ import { ListCardHeader } from "@bluechip/ui/layout/list-card-header"
 import { formatChange } from "@bluechip/ui/lib/format"
 import { useState } from "react"
 import { CASH, HOLDINGS, TOTAL } from "../money/examples.ts"
+import { opens } from "../money/opens.ts"
 import { AGENT_LINES, STOCK_LINES } from "./examples.ts"
 
 type Sort = "value" | "today" | "name"
@@ -16,7 +17,7 @@ type Sort = "value" | "today" | "name"
 const SORTS: ReadonlyArray<Sort> = ["value", "today", "name"]
 
 /** What you own, biggest first (or by today's move, or by name), with cash always last. */
-export function HoldingsCard({ cap, reserve }: { readonly cap?: number; readonly reserve?: number }) {
+export function HoldingsCard() {
   const [sort, setSort] = useState<Sort>("value")
   const holdings = HOLDINGS.toSorted((a, b) =>
     sort === "name" ?
@@ -58,10 +59,10 @@ export function HoldingsCard({ cap, reserve }: { readonly cap?: number; readonly
             value={holding.value}
             weight={holding.weight}
             change={holding.stock.change}
-            {...(cap === undefined ? {} : { cap })}
+            onClick={opens(holding.stock.name)}
           />
         ))}
-        <CashHoldingRow value={CASH} weight={(CASH / TOTAL) * 100} {...(reserve === undefined ? {} : { reserve })} />
+        <CashHoldingRow value={CASH} weight={(CASH / TOTAL) * 100} onClick={opens("Add cash")} />
       </div>
     </section>
   )
@@ -95,7 +96,10 @@ export function ContributionsCard() {
               href="#by-stock-and-agent"
               className="flex items-center gap-3 px-4 py-3 transition-colors duration-fast ease-brand hover:bg-g-50 focus-visible:shadow-[inset_0_0_0_2px_var(--color-blue)] focus-visible:outline-none"
             >
-              <AgentAvatar seed={line.id} size="sm" />
+              {/* As wide as a stock row's chip, so every name in the list starts at one edge. */}
+              <span className="flex w-12 shrink-0">
+                <AgentAvatar seed={line.id} size="sm" />
+              </span>
               <span className="grid min-w-0 flex-1 gap-px">
                 <b className="truncate text-body-sm font-[550]">{line.name}</b>
                 <span className="text-label-sm text-g-500 tabular-nums">{line.detail}</span>
